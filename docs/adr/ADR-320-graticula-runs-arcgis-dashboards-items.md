@@ -203,7 +203,14 @@ None recorded.
    `draw()` in the designer — and the page's and the designer's statuses are live regions drawn once and kept. The first
    review, 2026-11-24, **rejected** both screens (seventeen findings on the runtime, twelve on the designer); every
    critical and major one was repaired the same day on `g3-dash`, the minor ones that were cheap too, and what is left is
-   D-509. The second review has not run.)*
+   D-509. The second review, the same day, **rejected** both again, on regressions the repair had made: list and
+   table click handlers that multiplied with every redraw (one click asked the server 4, 8, 16, 32 times), an open
+   drop-down painted under the next selector at 390 px, focus lost after choosing a row with Enter, the designer's head
+   not sticking on a phone, 21 px choice rows, and an empty state that never drew. All were repaired on `g3-dash` and
+   measured on the fixture: a list click now makes one or two queries every time, a sort click one; the second option of
+   the open drop-down is hit at 390 px; focus stays on the chosen option; Save sits at 782 px of an 844 px phone screen;
+   choice rows are 32 px. `tests/studio-js/dashboard-core.test.js` counts the click handlers after repeated drawings.
+   The third render has not run.)*
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew
