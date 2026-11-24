@@ -198,8 +198,13 @@ None recorded.
    against layers of this server: those items' layers are a customer's, and no item was moved here.
 4. **Data expressions run** (D-499), or this ADR records that they will not.
 5. **The page and the designer pass the design review** at 390 px and on a desktop — focus kept across a redraw, live
-   regions for every asynchronous status — as every Studio screen does. *(Open: the review is the lead's. Checked here
-   only by rendering at 390 and 1440 px: a redraw gives focus back to the control that had it — `fill()` in the runtime,
+   regions for every asynchronous status — as every Studio screen does. **DISCHARGED 2026-11-25**: the third render of
+   the ux-designer review gave **SHIP** on both screens, after two rejections whose findings are recorded below and
+   repaired on `g3-dash`. Its last small batch was repaired in the same branch and measured on the fixture: no
+   horizontal overflow of the page or Studio's bar at 280, 320, 360 and 390 px, signed in and signed out (Sign in moves
+   into the menu below 400 px, and the menu is its icon alone below 340 px); Content marked `aria-current="true"`;
+   identifier fields left out of the category list; the empty canvas the only empty message. What it left is D-509.
+   *(History: the review is the lead's. Checked here first only by rendering at 390 and 1440 px: a redraw gives focus back to the control that had it — `fill()` in the runtime,
    `draw()` in the designer — and the page's and the designer's statuses are live regions drawn once and kept. The first
    review, 2026-11-24, **rejected** both screens (seventeen findings on the runtime, twelve on the designer); every
    critical and major one was repaired the same day on `g3-dash`, the minor ones that were cheap too, and what is left is
@@ -210,7 +215,7 @@ None recorded.
    measured on the fixture: a list click now makes one or two queries every time, a sort click one; the second option of
    the open drop-down is hit at 390 px; focus stays on the chosen option; Save sits at 782 px of an 844 px phone screen;
    choice rows are 32 px. `tests/studio-js/dashboard-core.test.js` counts the click handlers after repeated drawings.
-   The third render has not run.)*
+   The third render, 2026-11-25, gave SHIP.)*
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew

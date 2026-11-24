@@ -237,6 +237,7 @@
     for (const a of document.querySelectorAll(".navOrganization")) a.hidden = !organization.some(p => privileges.has(p));
     const signIn = $("dbSignIn");
     signIn.hidden = !!me.authenticated;
+    for (const a of document.querySelectorAll(".dbMenuSignIn")) a.hidden = !!me.authenticated;
     const account = $("dbAccount");
     account.hidden = !me.authenticated;
     if (me.authenticated && me.name) {
@@ -379,7 +380,8 @@
     $("dbClear").hidden = !Object.keys(state.selections).length;
 
     const all = [...m.widgets.values()];
-    if (!all.length) { say(state.designing ? "Nothing on the dashboard yet." : ""); scheduleRefresh(); return; }
+    // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
+    if (!all.length) { say(""); scheduleRefresh(); return; }
     say("Loading the dashboard…");
     loadAll(all).then(results => say(loadedSentence(results), results.includes(false)));
     scheduleRefresh();

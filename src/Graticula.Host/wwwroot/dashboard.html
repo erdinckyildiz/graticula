@@ -89,12 +89,13 @@
   #studioNav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); font-size: 15px; font-weight: 500;
                  text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
   #studioNav a:hover { color: var(--ink); }
-  #studioNav a[aria-current="page"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
-  #dbNavMenu .sheet a[aria-current="page"] { font-weight: 650; color: var(--accent-ink); }
+  #studioNav a[aria-current="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+  #dbNavMenu .sheet a[aria-current="true"] { font-weight: 650; color: var(--accent-ink); }
   #studioBar .end { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
   #studioBar .end a.btn { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--control-edge);
                           border-radius: var(--round); text-decoration: none; color: var(--ink); }
   #dbAccount { color: var(--ink); text-decoration: none; font-weight: 500; }
+  #dbNavMenu .sheet .dbMenuSignIn { display: none; }
   #dbNavMenu { display: none; position: relative; }
   #dbNavMenu > summary { list-style: none; cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
                          border: 1px solid var(--control-edge); border-radius: var(--round); }
@@ -284,6 +285,13 @@
     #studioBar { padding: 0 12px; }
     #studioNav { display: none; }
     #dbNavMenu { display: block; }
+    /* The bar fits a 280 px screen (third design review, WCAG 1.4.10): the surface name gives way, and the end shrinks. */
+    #brand .surf { display: none; }
+    #studioBar { gap: 8px; }
+    #studioBar .end { gap: 6px; flex: 0 1 auto; min-width: 0; }
+    #dbAccount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 30vw; }
+    #dbLayout > * + * { margin-top: 8px; }
+    #dbDesign .ddHead h2 { display: none; }
     #dbHead { padding: 8px 12px; }
     #frame, body.designing #frame { display: block; height: auto; }
     html, body { height: auto; }
@@ -301,6 +309,16 @@
                         box-shadow: 0 -6px 16px -10px rgba(0, 0, 0, .35); }
     .ddPhoneOnly { display: block; }
   }
+  /* Below 400 px Sign in is in the menu, not beside it. */
+  @media (max-width: 400px) {
+    #dbSignIn { display: none; }
+    #dbNavMenu .sheet .dbMenuSignIn:not([hidden]) { display: flex; }
+  }
+  /* And at the narrowest the menu is its icon alone (its name stays in aria-label). */
+  @media (max-width: 340px) {
+    #studioBar { padding: 0 10px; }
+    #dbNavMenu > summary .word { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -312,7 +330,7 @@
       <span class="surf">Studio</span>
     </a>
     <nav id="studioNav" aria-label="Studio">
-      <a href="/studio/content" aria-current="page">Content</a>
+      <a href="/studio/content" aria-current="true">Content</a>
       <a href="/studio/webmap.html">Map</a>
       <a href="/studio/scene.html">Scene</a>
       <a href="/studio/groups">Groups</a>
@@ -323,13 +341,14 @@
       <a id="dbAccount" href="/studio/" hidden></a>
       <details id="dbNavMenu">
         <summary aria-label="Studio menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg> Menu</summary>
+          stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg> <span class="word">Menu</span></summary>
         <nav class="sheet" aria-label="Studio">
-          <a href="/studio/content" aria-current="page">Content</a>
+          <a href="/studio/content" aria-current="true">Content</a>
           <a href="/studio/webmap.html">Map</a>
           <a href="/studio/scene.html">Scene</a>
           <a href="/studio/groups">Groups</a>
           <a href="/studio/members" class="navOrganization" hidden>Organization</a>
+          <a href="/studio/" class="dbMenuSignIn" hidden>Sign in</a>
         </nav>
       </details>
     </span>
