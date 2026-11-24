@@ -433,7 +433,8 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
         ("username", user), ("password", password),
     ];
 
-    private static async Task<(string FormToken, string Cookie, string Page)> SignInPageAsync(HttpClient browser, string url)
+    private static async Task<(string FormToken, string Cookie, string Page)> SignInPageAsync(
+        HttpClient browser, string url, string formTarget = "https://app.example")
     {
         using HttpResponseMessage response = await browser.GetAsync(url);
         string page = await response.Content.ReadAsStringAsync();
@@ -442,7 +443,7 @@ public sealed partial class OAuthConformanceTests : ArcGisClient
 
         // <b>No script may run on it</b>, and its form may post only here and to the one registered redirect.
         string policy = response.Headers.GetValues("Content-Security-Policy").Single();
-        Assert.Contains("form-action 'self' https://app.example", policy, StringComparison.Ordinal);
+        Assert.Contains("form-action 'self' " + formTarget, policy, StringComparison.Ordinal);
         Assert.DoesNotContain("script-src", policy, StringComparison.Ordinal);
         // The one script element is data — `oAuthInfo`, for the ArcGIS API for Python (Q-170) — typed so no browser runs it.
         Assert.DoesNotMatch("<script(?![^>]*type=\"application/json\")", page);
