@@ -226,7 +226,8 @@
   /** A field name as the query takes it: a plain identifier only, so nothing from the JSON reaches the where clause as SQL. */
   function field(name) {
     const text = String(name || "");
-    if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(text)) throw new Error(`"${text}" is not a field name this dashboard can query.`);
+    // An enterprise geodatabase names its shape measures with parentheses (`Shape.STLength()`), and ArcGIS sends them.
+    if (!/^[A-Za-z_][A-Za-z0-9_.]*(\(\))?$/.test(text)) throw new Error(`"${text}" is not a field name this dashboard can query.`);
     return text;
   }
 
@@ -649,7 +650,9 @@
    */
   function gaugeSpec(widget, values) {
     const w = widget.raw;
-    const axis = list(w.axes).find(isObject) || (isObject(w.chartConfig) ? list(w.chartConfig.axes).find(isObject) : null) || {};
+    const cfg = isObject(w.chartConfig) ? w.chartConfig : null;
+    const classicAxis = list(w.axes).find(isObject) || null;
+    const axis = classicAxis || {};
     const band = list(axis.bands).find(b => isObject(b) && b.id === "value") || {};
     const background = list(axis.bands).find(b => isObject(b) && b.id === "background") || {};
     const num = v => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -667,8 +670,10 @@
       colour: thresholdColour(percent ? shown : value, thresholds) || band.color || null,
       track: background.color || null,
       style: w.style === "meter" ? "meter" : "progress",
-      startAngle: num(axis.startAngle) ?? -120,
-      endAngle: num(axis.endAngle) ?? 120,
+      // The classic axis measures from the top; the current family's chartConfig from three o'clock (-210…30 is the
+      // same arc as -120…120), so its angles are turned a quarter to read the same way.
+      startAngle: num(axis.startAngle) ?? (cfg && num(cfg.startAngle) !== null ? num(cfg.startAngle) + 90 : -120),
+      endAngle: num(axis.endAngle) ?? (cfg && num(cfg.endAngle) !== null ? num(cfg.endAngle) + 90 : 120),
     };
   }
 

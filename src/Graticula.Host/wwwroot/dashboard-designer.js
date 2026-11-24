@@ -14,9 +14,13 @@
   const $ = id => document.getElementById(id);
   const h = D.escapeHtml;
 
-  /** The widget types the designer makes, in the order offered. */
-  const MAKES = ["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "tableWidget", "detailsWidget",
-    "mapWidget", "legendWidget", "richTextWidget", "embeddedContentWidget", "categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"];
+  /**
+   * The widget types the designer makes, in the order offered. <b>Not a table and not a number selector</b>: their shapes
+   * were never observed (D-500), and ArcGIS Dashboards answered the inferred ones with "No data" and "Unsupported
+   * visualization" (ADR-320 condition 2, 2026-11-24). The runtime still draws both from an item that has them.
+   */
+  const MAKES = ["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "detailsWidget",
+    "mapWidget", "legendWidget", "richTextWidget", "embeddedContentWidget", "categorySelectorWidget", "dateSelectorWidget"];
   const SELECTOR = new Set(["categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
   const DATA = new Set(["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "tableWidget", "detailsWidget", "categorySelectorWidget"]);
   const SOURCE_CAPABLE = new Set(["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget", "categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
@@ -34,6 +38,7 @@
   // --------------------------------------------------------------------------------------------- templates
 
   const STATE = { verticalAlignment: "middle", showCaption: true, showDescription: true };
+  const TEXT = weight => ({ type: "chartText", visible: true, content: { type: "esriTS", angle: 0, font: { family: "inherit", style: "normal", weight } } });
   const FORMAT = (name, style = "decimal") => ({ name, prefix: false, style, useGrouping: true, minimumFractionDigits: 0, maximumFractionDigits: style === "percent" ? 1 : 2, valuePrefix: "", valueSuffix: "" });
 
   /** A new widget of a type, in the current family's shape (ADR-320 §5.12). */
@@ -44,15 +49,30 @@
       case "indicatorWidget": return { ...base, valueType: "statistic", comparison: "none", datasets: [],
         defaultSettings: { topSection: { fontSize: 80, textInfo: {} }, middleSection: { fontSize: 160, textInfo: { text: "{value}" } }, bottomSection: { fontSize: 80, textInfo: {} } },
         valueFormat: FORMAT("value"), percentageFormat: FORMAT("percentage", "percent"), ratioFormat: FORMAT("ratio"), noValueState: { ...STATE } };
+      // The current family keeps a gauge's arc in `chartConfig` (format note §8); ArcGIS Dashboards stops with a fatal
+      // error on a gauge without one (measured 2026-11-24, ADR-320 condition 2), so it is written whole.
       case "gaugeWidget": return { ...base, valueType: "statistic", style: "progress", displayAsPercentage: false,
-        datasets: [{ type: "staticDataset", name: "min", data: 0 }, { type: "staticDataset", name: "max", data: 100 }], valueFormat: FORMAT("value") };
+        datasets: [{ type: "staticDataset", name: "min", data: 0 }, { type: "staticDataset", name: "max", data: 100 }], valueFormat: FORMAT("value"),
+        chartConfig: { version: "9.7.0", type: "chart", subType: "statisticGauge", innerRadius: 75, startAngle: -210, endAngle: 30,
+          axes: [{ type: "chartAxis", visible: true, title: TEXT("bold"),
+            valueFormat: { type: "number", intlOptions: { style: "decimal", notation: "standard", minimumFractionDigits: 0, maximumFractionDigits: 1 } },
+            lineSymbol: { type: "esriSLS", style: "esriSLSSolid", color: [200, 200, 200, 255], width: 0 },
+            labels: TEXT("normal"), guides: [], innerLabel: { ...TEXT("normal"), content: { ...TEXT("normal").content, verticalAlignment: "middle" } },
+            needle: { type: "gaugeNeedle", visible: false, startWidth: 8, endWidth: 1, innerRadius: 0, symbol: { type: "esriSFS", style: "esriSFSSolid", color: [80, 80, 80, 255] } },
+            ticks: { type: "gaugeAxisTick", visible: false }, onlyShowFirstAndLastLabels: true }],
+          series: [{ type: "gaugeSeries", id: "main", name: "main", x: "value", dataLabels: TEXT("normal"), dataTooltipVisible: true, dataTooltipReverseColor: true }] },
+        colorThresholds: [] };
       case "serialChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "singleSelection", datasets: [],
         category: { nullLabel: "null", blankLabel: "blank", labelOverrides: [] },
         chartConfig: { version: "9.7.0", type: "chart", series: [{ type: "barSeries", id: "main", name: "main", x: "", y: "value", stackedType: "sideBySide" }] },
         valueFormat: { ...FORMAT("value"), prefix: true }, labelFormat: { ...FORMAT("label"), prefix: true } };
       case "pieChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "singleSelection", datasets: [],
         category: { nullLabel: "null", blankLabel: "blank", labelOverrides: [] },
-        chartConfig: { version: "9.7.0", type: "chart", series: [{ type: "pieSeries", id: "main", name: "main", x: "", y: "value", innerRadius: 0, startAngle: 270 }] },
+        // A pie's slices take their colours from a unique-value renderer, which ArcGIS Dashboards reads unguarded (a pie
+        // without one is a fatal error there, measured 2026-11-24); empty, it gives every slice the default colour.
+        chartConfig: { version: "9.7.0", type: "chart", sortLabelsBy: "originalValue", colorMatch: true,
+          chartRenderer: { type: "uniqueValue", field1: "", uniqueValueInfos: [] },
+          series: [{ type: "pieSeries", id: "main", name: "main", x: "", y: "value", innerRadius: 0, startAngle: 270 }] },
         dataLabelsFormat: "percentage", valueFormat: { ...FORMAT("value"), prefix: true }, percentageFormat: FORMAT("percentage", "percent") };
       case "listWidget": return { ...base, actionMode: "singleSelection", iconType: "none", datasets: [], text: "<p>{OBJECTID}</p>" };
       case "tableWidget": return { ...base, actionMode: "singleSelection", datasets: [], fieldInfos: [] };
@@ -425,6 +445,7 @@
       main.groupByFields = f ? [f] : [];
       main.orderByFields = f ? (w.type === "categorySelectorWidget" ? [`${f} asc`] : ["value DESC"]) : [];
       if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = f;
+      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = f; w.chartConfig.chartRenderer.uniqueValueInfos = []; }
       if (w.category && w.type !== "categorySelectorWidget") w.category.fieldName = f;
       if (w.type === "categorySelectorWidget") { main.statisticDefinitions = [{ statisticType: "count", onStatisticField: f, outStatisticFieldName: "count_result" }]; main.maxFeatures = 100; }
       changed();
@@ -490,6 +511,7 @@
       const g = text ? text.name : oid;
       main = dataset(source, { groupByFields: [g], orderByFields: ["value DESC"], statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
       if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = g;
+      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = g; w.chartConfig.chartRenderer.uniqueValueInfos = []; }
       if (w.category) w.category.fieldName = g;
     } else if (w.type === "categorySelectorWidget") {
       const g = text ? text.name : oid;

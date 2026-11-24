@@ -113,6 +113,8 @@ test("a field name that is not an identifier and an operator nobody knows are re
   assert.throws(() => D.ruleSql({ field: { name: "a; drop table x" }, operator: "equal", constraint: { value: 1 } }), /not a field name/);
   assert.throws(() => D.ruleSql({ field: { name: "a" }, operator: "resembles", constraint: { value: 1 } }), /not one this runtime knows/);
   assert.throws(() => D.literal("NaN-ish", "esriFieldTypeInteger"), /not a number/);
+  assert.equal(D.field("Shape.STLength()"), "Shape.STLength()", "a geodatabase's shape measure is a field name");
+  assert.throws(() => D.field("f(x)"), /not a field name/);
 });
 
 // ------------------------------------------------------------------------------------------------- queries
@@ -260,6 +262,9 @@ test("a gauge reads static bounds, statistic bounds and the classic axis, and co
   assert.equal(c.shown, 0.375);
   assert.equal(c.colour, "#cc3333");
   assert.equal(c.startAngle, -120);
+  const cur = D.read({ desktopView: { widgets: [{ id: "g", type: "gaugeWidget", chartConfig: { startAngle: -210, endAngle: 30, axes: [{ type: "chartAxis" }] } }] } });
+  const cs = D.gaugeSpec(cur.widgets.get("g"), { main: 5 });
+  assert.deepEqual([cs.startAngle, cs.endAngle], [-120, 120], "the current family's angles are measured from three o'clock");
 });
 
 test("a table's columns come from fieldInfos, else the dataset's fields", () => {
