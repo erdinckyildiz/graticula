@@ -70,6 +70,7 @@
   button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: default; }
   input, select, textarea { border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface);
                             padding: 4px 8px; min-height: 32px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; padding: 0; margin: 0; width: 16px; height: 16px; flex: none; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -88,6 +89,17 @@
   #studioNav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); font-size: 15px; font-weight: 500;
                  text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
   #studioNav a:hover { color: var(--ink); }
+  #studioBar .end { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
+  #studioBar .end a.btn { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--control-edge);
+                          border-radius: var(--round); text-decoration: none; color: var(--ink); }
+  #dbAccount { color: var(--ink); text-decoration: none; font-weight: 500; }
+  #dbNavMenu { display: none; position: relative; }
+  #dbNavMenu > summary { list-style: none; cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+                         border: 1px solid var(--control-edge); border-radius: var(--round); }
+  #dbNavMenu > summary::-webkit-details-marker { display: none; }
+  #dbNavMenu .sheet { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px; display: flex; flex-direction: column;
+                      background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--float); padding: 6px 0; }
+  #dbNavMenu .sheet a { padding: 10px 16px; color: var(--ink); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
 
   /* The dashboard's own header: its title, subtitle and header selectors, and what the viewer can do. */
   #dbHead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 20px;
@@ -109,7 +121,7 @@
   #dbMain { grid-column: 1; min-height: 0; min-width: 0; padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
   #dbLayout { flex: 1 1 auto; min-height: 520px; display: flex; flex-direction: column; gap: 8px; }
   #dbLayout > .dbStack:first-child { flex: 1 1 auto; }
-  #dbLayout > .dbUnplaced { flex: 0 0 180px; }
+  #dbLayout > .dbUnplaced { flex: 0 0 120px; }
   .dbDropLabel { font-size: 12.5px; color: var(--muted); }
   .dbDrop { position: relative; }
   .dbDrop > summary { list-style: none; cursor: pointer; min-height: 32px; min-width: 10em; max-width: 22em; padding: 5px 28px 5px 10px;
@@ -117,7 +129,7 @@
                       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
   .dbDrop > summary::-webkit-details-marker { display: none; }
   .dbDrop > summary::after { content: "▾"; position: absolute; right: 9px; top: 5px; color: var(--muted); }
-  .dbDrop > .opts { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; padding: 6px 10px;
+  .dbDrop > .opts { position: absolute; z-index: 40; max-height: 280px; overflow: auto; top: calc(100% + 4px); left: 0; min-width: 100%; padding: 6px 10px;
                     background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--float); }
   .dbStack { display: flex; min-width: 0; min-height: 0; gap: 8px; flex: 1 1 auto; }
   .dbStack.col { flex-direction: row; }
@@ -138,6 +150,15 @@
   .dbWidget { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 10px 12px;
               background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); box-shadow: var(--lift);
               overflow: hidden; }
+  /* A selector is a few controls, not a box of content: nothing in it is clipped, so its drop-down opens over what is
+     below and its focus ring is whole (UX review R1, R7). */
+  .dbWidget[data-type$="SelectorWidget"], .dbWidget[data-type$="SelectorWidget"] .dbBody { overflow: visible; }
+  .dbWidget[data-type$="SelectorWidget"] { z-index: 2; }
+  .dbBody :focus-visible { outline-offset: -2px; }
+  .dbFilterNote { flex: none; margin: 0 0 4px; font-size: 12px; color: var(--accent-ink); }
+  .dbEmpty { margin: auto; text-align: center; padding: 40px 16px; }
+  .dbCount { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
+  .dbChart text.val { fill: var(--ink); font-size: 11px; }
   .dbWidget.selected-in-designer { outline: 2px solid var(--accent); outline-offset: 1px; }
   .dbCaption { flex: none; font-size: 14px; }
   .dbCaption :is(h1, h2, h3, h4, p) { margin: 0 0 4px; }
@@ -177,16 +198,19 @@
   .dbList li + li { border-top: 1px solid var(--rule); }
   .dbList .row { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 6px 4px;
                  min-height: 36px; }
+  .dbList li.row[role="option"] { cursor: pointer; }
   .dbList .row p { margin: 2px 0; }
-  .dbList .row[aria-pressed="true"] { background: var(--accent-soft); }
+  .dbList .row[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 
   .dbTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .dbTable th, .dbTable td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
   .dbTable th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; }
   .dbTable th button { border: 0; background: none; padding: 0; min-height: 0; font-weight: 600; }
-  .dbTable td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .dbTable tr[aria-selected="true"] td { background: var(--accent-soft); }
-  .dbTable tbody tr.pick { cursor: pointer; }
+  .dbTable td.num, .dbTable th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dbTable tr.on td { background: var(--accent-soft); }
+  .dbTable button.pickrow { border: 0; background: none; padding: 0; min-height: 28px; text-align: left; color: var(--accent-ink);
+                            text-decoration: underline; text-underline-offset: 2px; }
+  .dbTable button.pickrow[aria-pressed="true"] { font-weight: 650; }
 
   .dbDetails dl { margin: 0; display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 2px 12px; font-size: 13px; }
   .dbDetails dt { color: var(--muted); }
@@ -202,7 +226,8 @@
   .dbPopup { position: absolute; left: 8px; bottom: 8px; max-width: min(320px, calc(100% - 16px)); max-height: 60%; overflow: auto;
              background: var(--veil); border: 1px solid var(--rule); border-radius: var(--round); box-shadow: var(--float);
              padding: 8px 10px; font-size: 12.5px; }
-  .dbPopup button.close { position: absolute; top: 2px; right: 2px; min-height: 24px; padding: 0 6px; border: 0; background: none; font-size: 16px; }
+  .dbPopup button.close { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0;
+                          background: none; font-size: 18px; }
 
   .dbSelector { display: flex; flex-direction: column; gap: 4px; }
   .dbSelector label, .dbSelector legend { font-size: 12.5px; color: var(--muted); }
@@ -210,14 +235,17 @@
   .dbSelector .pair { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .dbSelector .pair { flex: 1 1 100%; }
   .dbSelector .pair input { flex: 1 1 6em; min-width: 0; width: 6em; }
+  .dbSelector .pair input[type="date"] { min-width: 9.5em; flex-basis: 9.5em; }
   .dbSelector .opts { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; }
   .dbSelector .opts label { color: var(--ink); font-size: 13px; display: flex; gap: 6px; align-items: center; min-height: 28px; }
   .dbSelector select[multiple] { min-height: 90px; }
 
   .dbGauge { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-  .dbGauge svg { flex: 1 1 0; min-height: 0; width: 100%; height: 100%; }
-  .dbGauge text.value { fill: var(--ink); font-weight: 650; }
-  .dbGauge text.bound { fill: var(--muted); font-size: 10px; }
+  .dbGauge .dial { position: relative; flex: 1 1 0; min-height: 60px; container-type: size; }
+  .dbGauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dbGauge .value { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-35%); text-align: center;
+                    font-weight: 650; color: var(--ink); font-size: clamp(16px, min(24cqh, 16cqw), 44px); line-height: 1; }
+  .dbGauge .bounds { flex: none; text-align: center; font-size: 12px; color: var(--muted); }
 
   /* The designer, beside the dashboard on a desktop and under it on a phone. */
   #dbDesign { grid-column: 2; grid-row: 4; min-height: 0; overflow: auto; background: var(--surface); border-left: 1px solid var(--rule);
@@ -233,12 +261,22 @@
   #dbDesign .wlist button { width: 100%; text-align: left; border-color: var(--rule); }
   #dbDesign .wlist button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
   #dbDesignSays { font-size: 13px; color: var(--muted); margin: 0; min-height: 1.2em; }
+  /* The designer's head stays in view while its panel scrolls (UX review D3). */
+  #dbDesign .ddHead { position: sticky; top: -12px; z-index: 5; margin: -12px -14px 0; padding: 12px 14px 8px; background: var(--surface);
+                      border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 6px; }
+  #dbDesign .ddHead .row { align-items: center; }
+  #ddSaved { font-size: 12.5px; }
+  #ddUndo { align-self: flex-start; }
+  #dbDesign button.danger { color: var(--alert); border-color: var(--alert-line); }
+  #dbDesign button.danger:hover { background: var(--alert-soft); color: var(--alert); border-color: var(--alert); }
+  .ddPhoneOnly { display: none; }
   #dbDesignSays.bad { color: var(--alert); }
 
   /* A phone: the widgets stack in the layout's reading order, each as tall as its kind needs (ADR-320 §5.10). */
   @media (max-width: 760px) {
     #studioBar { padding: 0 12px; }
     #studioNav { display: none; }
+    #dbNavMenu { display: block; }
     #dbHead { padding: 8px 12px; }
     #frame, body.designing #frame { display: block; height: auto; }
     html, body { height: auto; }
@@ -249,6 +287,11 @@
     .dbCell.fixed > .dbWidget, .dbCell.fixed > .dbTabs { height: var(--phone-h, 220px); }
     .dbCell > .dbTabs .dbTabPanel { min-height: 0; }
     #dbDesign { border-left: 0; border-top: 1px solid var(--rule); padding: 12px; }
+    /* On a phone the head is the last thing in the panel and sticks to the bottom of the screen while the panel is in
+       view, so Save is always within reach of a thumb (UX review D3). */
+    #dbDesign .ddHead { order: 99; top: auto; bottom: 0; margin: 0 -12px -12px; border-bottom: 0; border-top: 1px solid var(--rule);
+                        box-shadow: 0 -6px 16px -10px rgba(0, 0, 0, .35); }
+    .ddPhoneOnly { display: block; }
   }
 </style>
 </head>
@@ -265,7 +308,22 @@
       <a href="/studio/webmap.html">Map</a>
       <a href="/studio/scene.html">Scene</a>
       <a href="/studio/groups">Groups</a>
+      <a href="/studio/members" class="navOrganization" hidden>Organization</a>
     </nav>
+    <span class="end">
+      <a id="dbSignIn" class="btn" href="/studio/" hidden>Sign in</a>
+      <a id="dbAccount" href="/studio/" hidden></a>
+      <details id="dbNavMenu">
+        <summary aria-label="Studio menu"><span aria-hidden="true">☰</span> Menu</summary>
+        <nav class="sheet" aria-label="Studio">
+          <a href="/studio/content">Content</a>
+          <a href="/studio/webmap.html">Map</a>
+          <a href="/studio/scene.html">Scene</a>
+          <a href="/studio/groups">Groups</a>
+          <a href="/studio/members" class="navOrganization" hidden>Organization</a>
+        </nav>
+      </details>
+    </span>
   </header>
 
   <div id="dbHead">

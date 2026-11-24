@@ -226,6 +226,26 @@
 
   // --------------------------------------------------------------------------------------------- starting
 
+  /**
+   * Studio's bar as the map viewer draws it (UX review D7): Sign in for a reader who is not, the account for one who
+   * is, and Organization for the readers the console shows it to.
+   */
+  function drawStudioBar() {
+    const me = state.me || {};
+    const privileges = new Set(me.privileges || []);
+    const organization = ["admin:manageMembers", "admin:manageRoles", "admin:manageSecurity", "admin:manageServer"];
+    for (const a of document.querySelectorAll(".navOrganization")) a.hidden = !organization.some(p => privileges.has(p));
+    const signIn = $("dbSignIn");
+    signIn.hidden = !!me.authenticated;
+    const account = $("dbAccount");
+    account.hidden = !me.authenticated;
+    if (me.authenticated && me.name) {
+      account.textContent = me.name;
+      account.href = `/studio/user/${encodeURIComponent(me.name)}`;
+      account.setAttribute("aria-label", `Your profile, ${me.name}`);
+    }
+  }
+
   async function start() {
     if (!ITEM_ID || !/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) {
       say("This page opens a dashboard: its address needs ?id= and the dashboard item's id.", true);
@@ -233,6 +253,7 @@
     }
     try { state.me = await api("/rest/whoami"); } catch { state.me = null; }
     if (state.me && state.me.authenticated && !token) await exchangeSession();
+    drawStudioBar();
 
     try {
       state.item = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}`, { f: "json" });
@@ -276,6 +297,17 @@
     const wants = /(^|[#&])mode=edit\b/.test(location.hash) || QUERY.get("mode") === "edit";
     const open = wants && state.manages && typeof window.GraticulaDashboardDesigner === "object";
     if (wants && !state.manages && state.item) say("Only whoever may change this dashboard can edit it; it is open to read.");
+    if (!open && state.designing && window.GraticulaDashboardDesigner && window.GraticulaDashboardDesigner.isDirty()) {
+      // Back (or anything else that drops `mode=edit`) with unsaved changes asks first (UX review D1); kept, the address
+      // gets its `mode=edit` back, and left, the page is read again so that nothing unsaved is shown as if it were saved.
+      if (!window.confirm("Leave the designer without saving? Your changes are lost.")) {
+        history.pushState(null, "", `${location.pathname}${location.search}#mode=edit`);
+        return;
+      }
+      window.GraticulaDashboardDesigner.discard();
+      location.reload();
+      return;
+    }
     if (open !== state.designing) {
       state.designing = open;
       document.body.classList.toggle("designing", open);
@@ -302,12 +334,10 @@
     for (const id of Object.keys(state.selections)) if (!state.model.widgets.has(id)) delete state.selections[id];
 
     const m = state.model;
-    if (m.theme && !document.documentElement.dataset.themeChosen) {
-      // The dashboard's own theme, unless the reader chose one in Studio.
-      let chosen = null;
-      try { chosen = localStorage.getItem("gis-theme"); } catch { /* none */ }
-      if (!chosen) document.documentElement.dataset.theme = m.theme;
-    }
+    // <b>The dashboard's own theme wins</b> (UX review R6; INFERRED, ADR-320 §7 (l)): its author chose its colours for it,
+    // as ArcGIS Dashboards draws an item in the theme the item names whatever the viewer's portal theme is. Authored text
+    // colours are still guarded against the surface (`readable`).
+    if (m.theme) document.documentElement.dataset.theme = m.theme;
     const title = (m.header && m.header.title ? m.header.title : state.item.title || "Dashboard").replace(/\{item\/title\}/g, state.item.title || "");
     $("dbTitle").textContent = D.stripTags(title) || state.item.title || "Dashboard";
     document.title = `${$("dbTitle").textContent} · Graticula`;
@@ -315,7 +345,8 @@
     $("dbSubtitle").textContent = sub;
     $("dbSubtitle").hidden = !sub;
 
-    const notices = [...m.notices];
+    // What the reader of the JSON should know is the author's business, not the viewer's (UX review R12).
+    const notices = state.designing ? [...m.notices] : [];
     const notes = $("dbNotices");
     notes.textContent = notices.join(" ");
     notes.hidden = !notices.length;
@@ -332,24 +363,35 @@
     if (m.unplaced.length) {
       const rest = document.createElement("div");
       rest.className = "dbStack col dbUnplaced";
+      rest.setAttribute("aria-label", "Widgets the layout does not place");
       for (const id of m.unplaced) rest.appendChild(cell(frameFor(m.widgets.get(id)), 1, null));
       host.appendChild(rest);
     }
     if (!m.layout && !m.unplaced.length && !headerIds.length) {
-      host.innerHTML = `<p class="dbState">${state.designing ? "This dashboard is empty. Add a widget from the panel." : "This dashboard has no widgets yet."}</p>`;
+      host.innerHTML = state.designing
+        ? `<div class="dbEmpty"><p>This dashboard is empty.</p><button type="button" class="primary" id="dbEmptyAdd">Add a widget</button></div>`
+        : `<p class="dbState">This dashboard has no widgets yet.</p>`;
+      $("dbEmptyAdd")?.addEventListener("click", () => { const k = $("ddAddType"); if (k) { k.scrollIntoView({ block: "center" }); k.focus(); } });
     }
 
     $("dbRefresh").hidden = !m.widgets.size;
     $("dbClear").hidden = !Object.keys(state.selections).length;
 
     const all = [...m.widgets.values()];
-    const notDrawn = all.filter(w => !w.drawn).length;
-    say(`${all.length} widget${all.length === 1 ? "" : "s"}${notDrawn ? `, ${notDrawn} of a kind this page does not draw` : ""}. Loading their data…`);
-    loadAll(all).then(results => {
-      const failed = results.filter(r => r === false).length;
-      say(`${all.length} widget${all.length === 1 ? "" : "s"} drawn${failed ? `; ${failed} could not read their data` : ""}${notDrawn ? `; ${notDrawn} not drawn by this page` : ""}.`, failed > 0);
-    });
+    if (!all.length) { say(state.designing ? "Nothing on the dashboard yet." : ""); scheduleRefresh(); return; }
+    say("Loading the dashboard…");
+    loadAll(all).then(results => say(loadedSentence(results), results.includes(false)));
     scheduleRefresh();
+  }
+
+  /** What the page says once everything has answered: little when all is well, the problems when not (UX review R13). */
+  function loadedSentence(results) {
+    const failed = results.filter(r => r === false).length;
+    const shown = results.filter(r => r === "placeholder").length;
+    const parts = [];
+    if (failed) parts.push(`${failed} widget${failed === 1 ? "" : "s"} could not read ${failed === 1 ? "its" : "their"} data`);
+    if (shown) parts.push(`${shown} ${shown === 1 ? "is a kind" : "are kinds"} Graticula cannot show yet`);
+    return parts.length ? `Dashboard loaded; ${parts.join("; ")}.` : "Dashboard loaded.";
   }
 
   async function loadAll(widgets) {
@@ -377,7 +419,7 @@
   }
 
   const PHONE_HEIGHT = { mapWidget: 340, serialChartWidget: 280, pieChartWidget: 300, listWidget: 300, tableWidget: 300,
-    indicatorWidget: 150, gaugeWidget: 200, detailsWidget: 220, richTextWidget: 140, embeddedContentWidget: 200,
+    indicatorWidget: 150, gaugeWidget: 200, detailsWidget: 180, richTextWidget: 140, embeddedContentWidget: 200,
     legendWidget: 160, categorySelectorWidget: 0, numberSelectorWidget: 0, dateSelectorWidget: 0 };
 
   function cell(content, share, node) {
@@ -459,8 +501,10 @@
     const caption = widget.caption ? D.sanitizeHtml(widget.caption) : "";
     const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
     f.setAttribute("aria-label", label);
+    f.setAttribute("aria-busy", "true");
     f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}">${caption}</div>` : ""}
-      <div class="dbBody"></div>
+      <p class="dbFilterNote" hidden></p>
+      <div class="dbBody"><p class="dbState">Loading…</p></div>
       ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
     state.drawn.set(widget.id, { widget, frame: f, body });
@@ -489,27 +533,54 @@
 
   const stateLine = (text, bad = false) => `<p class="dbState${bad ? " bad" : ""}">${h(text)}</p>`;
 
-  /** Draws one widget, answering false when its data could not be read. */
+  /** The selections filtering a widget, as the reader reads them: category labels, dates as dates. */
+  function filtersOn(widget) {
+    const labels = {};
+    for (const [id, held] of state.drawn) if (held.labels) labels[id] = held.labels;
+    const format = v => (typeof v === "number" && Math.abs(v) > 1e11 ? new Date(v).toLocaleDateString(LOCALE)
+      : typeof v === "number" ? D.formatNumber(v, { maximumFractionDigits: 2 }, state.model.prefixes, LOCALE) : String(v));
+    return D.activeFilters(state.model, widget.id, state.selections, { wiring: state.wiring, labels, format });
+  }
+
+  /** The line under a widget's title saying what filters it now (UX review R3), or nothing. */
+  function sayFilters(widget) {
+    const held = state.drawn.get(widget.id);
+    const note = held && held.frame.querySelector(".dbFilterNote");
+    if (!note) return;
+    const filters = widget.selector ? [] : filtersOn(widget);
+    note.textContent = filters.length ? `Filtered by ${filters.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "";
+    note.hidden = !filters.length;
+  }
+
+  /**
+   * Draws one widget, answering true, false when its data could not be read, or "placeholder" for a kind this page
+   * cannot show. The frame is busy until it has answered (UX review R4).
+   */
   async function drawWidget(widget) {
     const held = state.drawn.get(widget.id);
     if (!held) return true;
-    const { body } = held;
+    const { body, frame } = held;
+    const finish = result => { frame.setAttribute("aria-busy", "false"); sayFilters(widget); return result; };
     if (!widget.drawn) {
-      fill(body, `<p class="dbPlaceholder">This dashboard has a <b>${h(D.typeName(widget.type))}</b> widget here${widget.name ? ` (“${h(widget.name)}”)` : ""}, which Graticula’s dashboards do not draw.</p>`);
-      return true;
+      // The kind is named, as ADR-320 §5.3 requires, after a sentence a reader can use (UX review R12).
+      fill(body, `<p class="dbPlaceholder">Graticula cannot show this kind of widget yet${widget.name ? ` (“${h(widget.name)}”` : " ("}${widget.name ? ", " : ""}a ${h(D.typeName(widget.type))}).</p>`);
+      return finish("placeholder");
     }
     const plan = D.plan(widget);
     if (plan.some(p => p.kind === "arcade")) {
-      fill(body, `<p class="dbPlaceholder"><b>${h(D.typeName(widget.type))}</b>${widget.name ? ` “${h(widget.name)}”` : ""} reads an Arcade data expression, which Studio cannot run yet (ADR-320, D-499).</p>`);
-      return true;
+      fill(body, `<p class="dbPlaceholder">This widget’s data comes from an Arcade data expression, which Graticula cannot run yet.</p>`);
+      return finish("placeholder");
     }
     try {
       const draw = DRAW[widget.type];
       await draw(widget, body, plan);
-      return true;
+      return finish(true);
     } catch (e) {
-      fill(body, stateLine(why(e), true));
-      return false;
+      // A selector keeps its name, so that "you do not have access" says to what (UX review R11).
+      const label = widget.selector ? (D.stripTags(widget.caption) || widget.name || D.typeName(widget.type)) : "";
+      const denied = e && (e.status === 401 || e.status === 403 || e.status === 498 || e.status === 499 || /does not exist or is inaccessible/i.test(e.message || ""));
+      fill(body, stateLine(label ? (denied ? `${label}: you do not have access to its values.` : `${label}: ${why(e)}`) : why(e), true));
+      return finish(false);
     }
   }
 
@@ -530,6 +601,7 @@
     for (const id of maps) {
       const ctx = await state.maps.get(id);
       if (ctx) await ctx.refilter();
+      sayFilters(state.model.widgets.get(id));
     }
     return widgets.size + maps.size;
   }
@@ -596,9 +668,35 @@
     return stateLine(text);
   }
 
+  /**
+   * Nothing to show: the widget's own *no data* text, or — when selections are filtering it — that nothing matches
+   * them, with the way to clear them (UX review R3).
+   */
   function noData(widget) {
+    if (filtersOn(widget).length) {
+      return `<div class="dbState"><p>Nothing matches the current selections.</p><button type="button" data-clear-all>Clear selections</button></div>`;
+    }
     return stateLine((widget.raw.noDataState && widget.raw.noDataState.text) || "No data.");
   }
+
+  document.addEventListener("click", e => {
+    if (e.target.closest?.("[data-clear-all]")) $("dbClear").click();
+    for (const drop of document.querySelectorAll("details.dbDrop[open], #dbNavMenu[open]")) if (!drop.contains(e.target)) drop.open = false;
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    const drop = e.target.closest?.("details.dbDrop[open], #dbNavMenu[open]") || document.querySelector("details.dbDrop[open], #dbNavMenu[open]");
+    if (drop) { drop.open = false; drop.querySelector("summary").focus(); e.preventDefault(); return; }
+    const card = e.target.closest?.(".dbPopup");
+    if (card) { const map = card.parentElement; card.remove(); map.querySelector(".ol-viewport")?.focus(); }
+  });
+
+  /** The page's surface colour now, which authored text colours are measured against (UX review R6). */
+  const surfaceColour = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#ffffff";
+
+  /** An authored text colour, or the theme's ink when it would read below 3:1 on this surface. */
+  const readable = c => (c ? D.readableColour(safeColour(c), surfaceColour(), "var(--ink)") : c);
 
   // ---- indicator
 
@@ -626,7 +724,7 @@
         spec.bottom.html = h(`Its formatting expression failed: ${e.message}`);
       }
     }
-    const style = (s, c) => `--s:${s.size};${c ? `color:${safeColour(c)};` : ""}`;
+    const style = (s, c) => `--s:${s.size};${c ? `color:${background ? safeColour(c) : readable(c)};` : ""}`;
     fill(body, `<div class="dbIndicator"${background ? ` style="background:${safeColour(background)}"` : ""}>
       ${spec.top.html ? `<div class="top" style="${style(spec.top, spec.top.colour)}">${spec.top.html}</div>` : ""}
       <div class="middle" style="${style(spec.middle, colour)}">${spec.middle.html}</div>
@@ -661,14 +759,18 @@
     };
     const a1 = spec.startAngle + (spec.endAngle - spec.startAngle) * spec.fraction;
     const colour = safeColour(spec.colour || "var(--c1)");
-    fill(body, `<div class="dbGauge">
-      <svg viewBox="0 0 200 150" role="img" aria-label="${h(`${shown}, between ${spec.min} and ${spec.max}`)}">
-        <path d="${arc(spec.startAngle, spec.endAngle)}" fill="none" stroke="${safeColour(spec.track || "var(--surface-3)")}" stroke-width="16" stroke-linecap="butt"/>
-        ${spec.fraction > 0 ? `<path d="${arc(spec.startAngle, Math.max(spec.startAngle + 0.5, a1))}" fill="none" stroke="${colour}" stroke-width="16"/>` : ""}
-        <text class="value" x="100" y="108" text-anchor="middle" font-size="26">${h(shown)}</text>
-        <text class="bound" x="38" y="146" text-anchor="middle">${h(D.formatNumber(spec.percent ? 0 : spec.min, fmt, state.model.prefixes, LOCALE))}</text>
-        <text class="bound" x="162" y="146" text-anchor="middle">${h(spec.percent ? D.formatNumber(1, { style: "percent" }, state.model.prefixes, LOCALE) : D.formatNumber(spec.max, fmt, state.model.prefixes, LOCALE))}</text>
-      </svg></div>`);
+    // The arc is drawn; the numbers are text of the page, at sizes that stay readable however small the box (UX review R5).
+    const low = D.formatNumber(spec.percent ? 0 : spec.min, spec.percent ? { style: "percent" } : fmt, state.model.prefixes, LOCALE);
+    const high = spec.percent ? D.formatNumber(1, { style: "percent" }, state.model.prefixes, LOCALE) : D.formatNumber(spec.max, fmt, state.model.prefixes, LOCALE);
+    fill(body, `<div class="dbGauge" role="img" aria-label="${h(`${shown}, on a scale from ${low} to ${high}`)}">
+      <div class="dial">
+        <svg viewBox="12 6 176 146" aria-hidden="true" focusable="false">
+          <path d="${arc(spec.startAngle, spec.endAngle)}" fill="none" stroke="${safeColour(spec.track || "var(--surface-3)")}" stroke-width="16" stroke-linecap="butt"/>
+          ${spec.fraction > 0 ? `<path d="${arc(spec.startAngle, Math.max(spec.startAngle + 0.5, a1))}" fill="none" stroke="${colour}" stroke-width="16"/>` : ""}
+        </svg>
+        <span class="value" aria-hidden="true">${h(shown)}</span>
+      </div>
+      <div class="bounds" aria-hidden="true">${h(low)} – ${h(high)}</div></div>`);
   };
 
   // ---- charts
@@ -709,6 +811,7 @@
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const spec = D.chartSpec(widget);
+    if (!spec.categoryField) { fill(body, stateLine("This chart has no category field yet.")); return; }
     const points = D.chartPoints(main.result.rows, spec);
     if (!points.length) { fill(body, noData(widget)); return; }
     const info = main.result.layer && main.result.layer.info;
@@ -720,22 +823,35 @@
     const selected = selectedValues(widget);
 
     sized(body, (W, H) => {
+      // A scale from zero with round ticks and gridlines, bars no thicker than 56 px, values on the bars when they fit,
+      // and category labels thinned so they never overlap (UX review R10, D6).
       const flat = spec.rotate;
-      const padL = flat ? Math.min(140, W * 0.35) : 44, padB = flat ? 22 : 40, padT = 8, padR = 12;
+      const longest = Math.min(18, Math.max(...categories.map(c => c.label.length)));
+      const scaleTicks = D.ticks(Math.min(0, ...points.map(p => p.value)), Math.max(0, ...points.map(p => p.value)), flat ? 3 : 4);
+      const tickText = scaleTicks.map(fmt);
+      const padL = flat ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8);
+      const padB = flat ? 22 : 34, padT = 10, padR = 14;
       const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
-      const max = Math.max(0, ...points.map(p => p.value));
-      const min = Math.min(0, ...points.map(p => p.value));
-      const span = max - min || 1;
+      const lo = scaleTicks[0], hi = scaleTicks[scaleTicks.length - 1];
+      const span = hi - lo || 1;
       const band = (flat ? ih : iw) / categories.length;
-      const inner = band * 0.78 / series.length;
-      const scale = v => ((v - min) / span) * (flat ? iw : ih);
+      const inner = Math.min(56, band * 0.78) / series.length;
+      const offset = (band - inner * series.length) / 2;
+      const scale = v => ((v - lo) / span) * (flat ? iw : ih);
+      let grid = "";
+      scaleTicks.forEach((t, i) => {
+        const at = scale(t);
+        grid += flat
+          ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${(padL + at).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h(tickText[i])}</text>`
+          : `<line x1="${padL}" x2="${padL + iw}" y1="${(padT + ih - at).toFixed(1)}" y2="${(padT + ih - at).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(padT + ih - at + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
+      });
       let marks = "";
       categories.forEach((c, ci) => {
         series.forEach((s, si) => {
           const p = points.find(q => valueKey(q.category) === valueKey(c.category) && (!spec.splitField || valueKey(q.series) === s));
           if (!p) return;
           const len = Math.abs(scale(p.value) - scale(0));
-          const at = ci * band + band * 0.11 + si * inner;
+          const at = ci * band + offset + si * inner;
           const x = flat ? padL + Math.min(scale(p.value), scale(0)) : padL + at;
           const y = flat ? padT + at : padT + ih - Math.max(scale(p.value), scale(0));
           const w = flat ? len : inner;
@@ -743,21 +859,26 @@
           const pressed = selected.has(valueKey(c.category));
           const dim = selected.size && !pressed;
           const label = `${c.label}${spec.splitField ? ` (${s === "\u0000null" ? "null" : s})` : ""}: ${fmt(p.value)}`;
+          const value = fmt(p.value);
+          const fits = flat ? inner >= 14 && W - padR - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y - padT > 14;
+          const valueMark = !fits ? "" : flat
+            ? `<text class="val" x="${(x + w + 4).toFixed(1)}" y="${(y + hh / 2 + 4).toFixed(1)}">${h(value)}</text>`
+            : `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle">${h(value)}</text>`;
           marks += `<g class="bar${dim ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="bar-${ci}-${si}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}">
-            <title>${h(label)}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${Math.max(1, hh).toFixed(1)}" fill="${colourOf(si, c.category)}" rx="1.5"/></g>`;
+            <title>${h(label)}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${Math.max(1, hh).toFixed(1)}" fill="${colourOf(si, c.category)}" rx="1.5"/>${valueMark}</g>`;
         });
       });
+      const step = flat ? D.labelStep(categories.length, ih, 1, 14) : D.labelStep(categories.length, iw, longest);
       const labels = categories.map((c, ci) => {
+        if (ci % step) return "";
         const mid = ci * band + band / 2;
-        const text = c.label.length > 18 ? `${c.label.slice(0, 17)}…` : c.label;
+        const room = flat ? Math.floor((padL - 10) / 6.5) : Math.max(4, Math.floor((band * step - 8) / 6.5));
+        const text = c.label.length > room ? `${c.label.slice(0, Math.max(1, room - 1))}…` : c.label;
         return flat
-          ? `<text x="${padL - 6}" y="${(padT + mid + 4).toFixed(1)}" text-anchor="end">${h(text)}</text>`
-          : `<text x="${(padL + mid).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle">${h(categories.length > 8 ? text.slice(0, 8) : text)}</text>`;
+          ? `<text x="${padL - 6}" y="${(padT + mid + 4).toFixed(1)}" text-anchor="end"><title>${h(c.label)}</title>${h(text)}</text>`
+          : `<text x="${(padL + mid).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle"><title>${h(c.label)}</title>${h(text)}</text>`;
       }).join("");
-      const axis = flat
-        ? `<line x1="${padL + scale(0)}" x2="${padL + scale(0)}" y1="${padT}" y2="${padT + ih}" stroke="var(--rule-strong)"/><text x="${padL + iw}" y="${H - 4}" text-anchor="end">${h(fmt(max))}</text>`
-        : `<line x1="${padL}" x2="${padL + iw}" y1="${padT + ih - scale(0)}" y2="${padT + ih - scale(0)}" stroke="var(--rule-strong)"/><text x="${padL - 4}" y="${padT + 10}" text-anchor="end">${h(fmt(max))}</text>`;
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${axis}${marks}${labels}</svg></div>`);
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${marks}${labels}</svg></div>`);
     });
 
     if (pickable) {
@@ -772,6 +893,7 @@
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const spec = D.chartSpec(widget);
+    if (!spec.categoryField) { fill(body, stateLine("This chart has no category field yet.")); return; }
     const points = D.chartPoints(main.result.rows, spec).filter(p => p.value > 0);
     if (!points.length) { fill(body, noData(widget)); return; }
     const info = main.result.layer && main.result.layer.info;
@@ -814,6 +936,38 @@
 
   // ---- features: list, table, details
 
+  /**
+   * One tab stop over a set of choices (UX review R9): the chosen one, else the first, takes Tab; Up, Down, Home and End
+   * move; Enter, Space and a click choose. `choose(el)` acts; `isOn(el)` says which is chosen.
+   */
+  function roving(container, selector, choose, isOn) {
+    const all = () => [...container.querySelectorAll(selector)];
+    const items = all();
+    if (!items.length) return;
+    const current = items.find(isOn) || items[0];
+    for (const el of items) el.tabIndex = el === current ? 0 : -1;
+    container.onkeydown = e => {
+      const el = e.target.closest(selector);
+      if (!el || !container.contains(el)) return;
+      const list = all();
+      const at = list.indexOf(el);
+      const to = e.key === "ArrowDown" ? Math.min(list.length - 1, at + 1) : e.key === "ArrowUp" ? Math.max(0, at - 1)
+        : e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : -1;
+      if (to >= 0) {
+        e.preventDefault();
+        for (const x of list) x.tabIndex = -1;
+        list[to].tabIndex = 0;
+        list[to].focus();
+        return;
+      }
+      if ((e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); choose(el); }
+    };
+    container.addEventListener("click", e => {
+      const el = e.target.closest(selector);
+      if (el && container.contains(el)) choose(el);
+    });
+  }
+
   /** Whether a widget needs its features' shapes: a map action, or a geometry filter, starts from it. */
   const needsGeometry = widget => widget.events.some(e => e.actions.some(a => a.type !== "filter" || a.targets.some(t => t.by === "geometry")));
 
@@ -854,18 +1008,17 @@
       const html = D.fillTemplate(template, values);
       const id = String(valueOf(row, result.idField));
       return pickable
-        ? `<li><button type="button" class="row" data-i="${i}" data-key="row-${h(id)}" aria-pressed="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</button></li>`
+        ? `<li class="row" role="option" data-i="${i}" data-key="row-${h(id)}" aria-selected="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</li>`
         : `<li><div class="row"${style ? ` style="${style}"` : ""}>${html}</div></li>`;
     });
-    fill(body, `<ul class="dbList" aria-label="${h(D.stripTags(widget.caption) || widget.name || "List")}">${rows.join("")}</ul>`);
+    const name = h(D.stripTags(widget.caption) || widget.name || "List");
+    fill(body, pickable
+      ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""}>${rows.join("")}</ul>`
+      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`);
     if (pickable) {
-      body.onclick = e => {
-        const b = e.target.closest("button.row");
-        if (!b) return;
-        const i = Number(b.dataset.i);
-        const already = b.getAttribute("aria-pressed") === "true";
-        pickFeatures(widget, result, already ? [] : [i]);
-      };
+      // One tab stop: the selected row, else the first; arrows, Home and End move, Enter and Space choose (UX review R9).
+      roving(body, "li.row", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
+        el => el.getAttribute("aria-selected") === "true");
     }
   };
 
@@ -891,33 +1044,34 @@
       });
     }
     const numeric = name => { const f = fieldOf(info, name); return f ? /Integer|Double|Single|OID/.test(f.type) : typeof valueOf(result.rows[0], name) === "number"; };
-    const head = columns.map(c => {
+    const head = columns.map((c, ci) => {
       const now = sort && sort.name === c.name ? (sort.desc ? "descending" : "ascending") : "none";
-      return `<th scope="col" aria-sort="${now}"><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}</button></th>`;
+      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}</button></th>`;
     }).join("");
     const bodyRows = order.map(i => {
       const row = result.rows[i];
       const id = String(valueOf(row, result.idField));
-      return `<tr data-i="${i}"${pickable ? ` class="pick" tabindex="0" data-key="tr-${h(id)}" aria-selected="${chosen.has(id)}"` : ""}>${columns.map(c =>
-        `<td${numeric(c.name) ? ' class="num"' : ""}>${h(displayValue(info, c.name, valueOf(row, c.name), c.format))}</td>`).join("")}</tr>`;
+      const on = pickable && chosen.has(id);
+      return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
+        const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format));
+        const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
+        return `<td${numeric(c.name) ? ' class="num"' : ""}>${cell}</td>`;
+      }).join("")}</tr>`;
     }).join("");
-    fill(body, `<table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? " — Enter on a row selects it" : ""}</caption>
-      <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`);
+    const count = result.rows.length;
+    fill(body, `<table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? "; the button in a row's first cell selects it" : ""}</caption>
+      <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>
+      <p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}</p>`);
     body.onclick = e => {
       const s = e.target.closest("[data-sort]");
       if (s) {
         const name = s.dataset.sort;
         held.sort = sort && sort.name === name ? { name, desc: !sort.desc } : { name, desc: false };
         DRAW.tableWidget(widget, body, plan);
-        return;
       }
-      const tr = pickable && e.target.closest("tr[data-i]");
-      if (tr) pickFeatures(widget, result, tr.getAttribute("aria-selected") === "true" ? [] : [Number(tr.dataset.i)]);
     };
-    body.onkeydown = e => {
-      const tr = pickable && (e.key === "Enter" || e.key === " ") && e.target.closest("tr[data-i]");
-      if (tr) { e.preventDefault(); pickFeatures(widget, result, tr.getAttribute("aria-selected") === "true" ? [] : [Number(tr.dataset.i)]); }
-    };
+    if (pickable) roving(body, "button.pickrow", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" ? [] : [Number(el.dataset.i)]),
+      el => el.getAttribute("aria-pressed") === "true");
   };
 
   DRAW.detailsWidget = async (widget, body, plan) => {
@@ -1016,6 +1170,8 @@
     }
     const chosen = selectedValues(widget);
     const id = `dbsel-${widget.id}`;
+    // The labels a value is shown by, for the other widgets' "Filtered by" lines (UX review R3).
+    state.drawn.get(widget.id).labels = Object.fromEntries(options.map(o => [valueKey(o.value), o.label]));
     const allowNone = !(raw.selection && raw.selection.allowNone === false);
     const multiple = widget.multiple;
     const display = raw.displayType || raw.preferredDisplayType || "dropdown";
@@ -1045,17 +1201,21 @@
     const kind = multiple ? "checkbox" : "radio";
     if (display === "dropdown") {
       // Several values from a drop-down: a disclosure holding the boxes, so a header selector stays one line high.
+      // The closed control says what it filters by: the names, or "3 of 7" (UX review R2); it is named by its label and
+      // that summary together.
       const names = options.filter(o => chosen.has(valueKey(o.value))).map(o => o.label);
       const held2 = state.drawn.get(widget.id);
       fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
-        <details class="dbDrop"${held2.dropOpen ? " open" : ""}><summary id="${h(id)}-sum" aria-describedby="${h(id)}-label">${h(names.length ? names.join(", ") : "All")}</summary>
+        <details class="dbDrop"${held2.dropOpen ? " open" : ""}><summary id="${h(id)}-sum" aria-labelledby="${h(id)}-label ${h(id)}-sum">${h(D.selectionSummary(names, options.length))}</summary>
         <div class="opts" role="group" aria-labelledby="${h(id)}-label">${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
         </details></div>`);
       const drop = body.querySelector("details.dbDrop");
       drop.addEventListener("toggle", () => { held2.dropOpen = drop.open; });
       body.onchange = e => {
         if (e.target.name !== id) return;
-        const picked = [...body.querySelectorAll(`input[name="${CSS.escape(id)}"]:checked`)].map(x => options[Number(x.value)].value);
+        const boxes = [...body.querySelectorAll(`input[name="${CSS.escape(id)}"]:checked`)];
+        const picked = boxes.map(x => options[Number(x.value)].value);
+        $(`${id}-sum`).textContent = D.selectionSummary(boxes.map(x => options[Number(x.value)].label), options.length);
         const f = fieldOf(info, fieldName);
         select(widget.id, picked.length ? { values: picked, fieldType: f ? f.type : undefined, field: fieldName } : null);
       };
@@ -1171,14 +1331,15 @@
         legend: breaks.map(b => ({ label: b.b.label || `≤ ${b.max}`, colour: css(b.b.symbol && b.b.symbol.color, fallback) })),
       };
     }
-    return { style: symbolStyle(renderer.symbol, fallback), legend: [{ label: renderer.label || "", colour: css(renderer.symbol && renderer.symbol.color, fallback) }] };
+    return { style: symbolStyle(renderer.symbol, fallback), legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback) }] };
   }
 
   DRAW.mapWidget = async (widget, body) => {
     const made = (async () => {
       if (!widget.raw.itemId) throw new Error("This map widget names no web map.");
       const webmap = await webmapOf(widget.raw.itemId);
-      fill(body, `<div class="dbMap" role="region" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Map")}"></div>`);
+      // Drawn hidden under the loading line until it is framed, so the reader never sees the world before the place (R4).
+      fill(body, `<p class="dbState dbMapLoading">Loading the map…</p><div class="dbMap" role="region" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Map")}" style="visibility:hidden"></div>`);
       const target = body.querySelector(".dbMap");
       const base = new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) });
       const map = new ol.Map({ target, layers: [base], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
@@ -1260,6 +1421,11 @@
         if (!ol.extent.isEmpty(all)) map.getView().fit(all, { padding: [30, 30, 30, 30], maxZoom: 16, size: map.getSize() || [400, 300] });
       }
       new ResizeObserver(() => map.updateSize()).observe(target);
+      body.querySelector(".dbMapLoading")?.remove();
+      target.style.visibility = "";
+      map.updateSize();
+      const viewport = target.querySelector(".ol-viewport");
+      if (viewport) { viewport.tabIndex = 0; viewport.setAttribute("aria-label", "Map; use the zoom buttons to zoom"); }
 
       if (widget.raw.showPopup !== false) {
         map.on("singleclick", e => {
@@ -1275,8 +1441,9 @@
           card.setAttribute("aria-label", held ? held.op.title || "Feature" : "Feature");
           card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><b>${h(held ? held.op.title || "" : "")}</b>
             <div class="dbDetails"><dl>${Object.entries(props).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(held && held.info, k) || {}).alias || k)}</dt><dd>${h(displayValue(held && held.info, k, v))}</dd>`).join("")}</dl></div>`;
-          card.querySelector(".close").onclick = () => card.remove();
+          card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
           target.appendChild(card);
+          card.querySelector(".close").focus({ preventScroll: true });
         });
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;
@@ -1297,8 +1464,14 @@
     const ctx = await state.maps.get(widget.raw.mapWidgetId);
     if (!ctx) { fill(body, stateLine("This legend's map is not on the dashboard or could not be drawn.")); return; }
     const rows = [...ctx.layers.values()].filter(l => l.legend).map(l => `<li><b>${h(l.op.title || l.info.name || "")}</b>
-      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li><span class="dbSwatch" style="background:${safeColour(r.colour)}"></span> ${h(r.label)}</li>`).join("")}</ul></li>`);
+      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li><span class="dbSwatch" style="background:${safeColour(r.colour)}"></span> ${h(r.label || l.op.title || "")}</li>`).join("")}</ul></li>`);
     fill(body, rows.length ? `<ul class="dbList">${rows.join("")}</ul>` : stateLine("Its map has no layers with a legend."));
+    // A legend longer than its box scrolls, and a keyboard has to be able to scroll it (UX review R14).
+    if (body.scrollHeight > body.clientHeight + 2) {
+      body.tabIndex = 0;
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-label", D.stripTags(widget.caption) || widget.name || "Legend");
+    }
   };
 
   // --------------------------------------------------------------------------------------------- refresh
