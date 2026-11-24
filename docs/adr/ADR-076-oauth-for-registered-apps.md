@@ -220,6 +220,12 @@ signing Pro in afterwards.
    now names the app ID and addresses it would take to register it again; its finding that the console
    is unreadable at phone width is real, shared by every screen, and is [D-273](../architecture-debt.md).
 
+*(2026-11-24: [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) §5.1 widens §3.1a's
+match: a registered `https://` address ending in `/` admits a page below it, because Esri's Experience Builder guide
+registers `https://localhost:3001/` and the builder returns to a page under it. A registration without the slash keeps
+the exact match. Experience Builder Developer Edition is also the second client that needs `supportsOAuth` — condition 3
+is unchanged by it.)*
+
 ## 8. Consequences
 
 - A web app with an `appId` signs its users in against this server without handling passwords.

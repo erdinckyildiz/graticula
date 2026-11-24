@@ -93,7 +93,8 @@ status and, for failures, its body.
 | 12 | `GET /sharing/rest/content/items/{webmap}`, `…/data`, the layer's item and data, `…/FeatureServer?f=json`, `/0?f=json` | 200 | — | — |
 | 13 | `…/FeatureServer/0/query` with `f=pbf` tiles, `returnCountOnly`, `outStatistics` (avg), `resultRecordCount=50` (the Table widget) | 200 | — | — |
 | 14 | `…/VectorTileServer?f=json`, `resources/styles/root.json`, sprites, `tilemap`, tiles | 200 / 204 | — | — |
-| 15 | Anonymous `GET /sharing/rest/content/items/{private webmap}?f=json` from the published experience | 400 *Item does not exist or is inaccessible.* | The Maps SDK asks its viewer to sign in only for an answer that says sign-in would help; with 400 it draws *"Creating map failed."* | §5.5 |
+| 15 | Anonymous `GET /sharing/rest/content/items/{private webmap}?f=json` from the published experience | 400 *Item does not exist or is inaccessible.* | The Maps SDK asks its viewer to sign in only for an answer that says sign-in would help; with 400 it draws *"Creating map failed."* With 403 `GWM_0003` it shows *"Please sign in to https://…"* | §5.5 |
+| 16 | The published experience's sign-in: `GET /sharing/oauth2/authorize?…&redirect_uri=https://localhost:3101/jimu-arcgis/oauth-callback.html` in a popup; from the downloaded app, `…redirect_uri=http://localhost:8765/cdn/2/jimu-arcgis/oauth-callback.html` | 400 before §5.1 | A page below the registered folder, as row 3 | §5.1 |
 
 **Save** wrote nothing to the portal. **Publish** wrote nothing to the portal either: the experience is the builder
 server's `public/apps/<n>/` folder, whose `info.json` names `"portalUrl"`, `"type": "Web Experience"`,
@@ -101,6 +102,9 @@ server's `public/apps/<n>/` folder, whose `info.json` names `"portalUrl"`, `"typ
 developer edition of ArcGIS Experience Builder can be downloaded and hosted on a web server"* and *"You must publish
 the application before you are able to download it"* —
 [Experience deployment](https://developers.arcgis.com/experience-builder/guide/experience-deployment/).
+
+After the fixes, the walk was repeated from an empty browser profile with the app registered **only** as
+`https://localhost:3101/` — what Esri's guide says — and every row above answered as its last column says.
 
 CORS needed nothing: every response to `https://localhost:3101` carried its origin back with credentials (ADR-072 §5a,
 Q-169), preflights included.
@@ -143,8 +147,11 @@ the Developer Edition is set up. Not changed here: that is ADR-076's.
 ### 5.4 Where a published experience is served from — measured
 
 Both work: the Developer Edition's own server at `https://localhost:3001/experience/<n>/`, and the zip its *Download*
-writes, unpacked onto any static web server, with the hosting address registered as a redirect on the same app (or on
-a second one) and its `clientId` set in `cdn/<n>/config.json` as Esri's deployment page says. A Developer Edition
+writes (*⋯ › Download › OK*, which the builder's server writes to its `temp` folder and the browser saves), unpacked
+onto any static web server, with the hosting address registered as a second app here and its `clientId` set in
+`cdn/<n>/config.json` as Esri's deployment page says. Measured: the zip served by Python's `http.server` on
+`http://localhost:8765/`, a second app registered with that address, signed a group member in through a popup and drew
+the map, the statistic and the table from this server. A Developer Edition
 experience is **not** a portal item; ADR-264's Web Experience store is what the hosted builder writes, and keeps working
 for experiences moved from Portal or ArcGIS Online.
 
@@ -157,6 +164,11 @@ still cannot tell a private item from a missing one (the rule `ItemAsync` keeps)
 unchanged: 400 *Item does not exist or is inaccessible*, because signing in again would not help them. **INFERRED**
 (§5.6 c).
 
+*What else carries this?* The item's other addresses (`…/resources`, `…/info/thumbnail`, comments, related items)
+keep their answers: a client reaches them only after reading the item, which is where it is now asked to sign in.
+Service URLs (`/rest/services/…`) already answer an anonymous caller 499 *Token Required* for a service it may not
+see, which the Maps SDK treats the same way.
+
 ### 5.6 INFERRED — for the owner to confirm
 
 - **(a)** Sub-path redirects (§5.1). Esri's REST reference says only that the redirect *"must match one of the URIs
@@ -168,23 +180,40 @@ unchanged: 400 *Item does not exist or is inaccessible*, because signing in agai
 - **(c)** The anonymous 403 `GWM_0003` (§5.5): the code ArcGIS portals answer an anonymous read of a private item, as
   seen in public forum threads and the Maps SDK's sign-in behaviour; no public reference page states it. Answering it
   for a missing id too is this ADR's, to keep the existence of private items private.
-- **(d)** `platformSelf`, `exchangeToken` and user resources stay unanswered (404). None is in a public reference page,
+- **(d)** `platformSelf`, `exchangeToken` and user resources stay unanswered (404) —
+  [D-504](../architecture-debt.md). None is in a public reference page,
   and none stopped anything the conditions walk; each is recorded here with what the builder said when it failed.
 
 ## Conditions
 
 1. **Sign in.** The Developer Edition, given this server's portal URL and a client ID registered through
    *Security › Apps* with Esri's documented redirect, completes OAuth with PKCE and shows its experiences page.
+   **DISCHARGED 2026-11-24** — Developer Edition 1.17 from an empty browser profile, the app registered only as
+   `https://localhost:3101/`, `Graticula:AdvertiseOAuth=true`: authorize → this server's page → code → token with
+   `code_verifier` → *Experiences* listed (§4 rows 1–7).
 2. **Build and save.** An experience with a **Map** widget on a web map stored here and a **Text** widget whose dynamic
    content is a statistic of a hosted layer here (and the template's **Table** widget on the same layer) draws the
    map, the number and the rows from this server, and saves.
+   **DISCHARGED 2026-11-24** — template *Foldable*; the Map widget on a web map stored here (basemap a vector tile
+   service here, operational layer a hosted layer here), the Text widget's dynamic content `AVERAGE({area_m2})`
+   showing 537.5 from an `outStatistics` query, the template's Table widget listing the layer's rows; saved.
 3. **Publish and serve.** It publishes, and the published experience opens from the Developer Edition's own server and
    from its downloaded zip on a static web server, drawing from this server.
+   **DISCHARGED 2026-11-24** — published; opened at `https://localhost:3101/experience/0/` and from the downloaded zip
+   on `http://localhost:8765/` (§5.4). Publishing writes no item here, which is measured and recorded (§3, §4).
 4. **Sharing decides who sees it.** Opened by a second member to whom the web map was shared through a group, it signs
    them in and draws; opened anonymously, it draws once the web map is public; opened by a member without access, it
    draws no map.
+   **DISCHARGED 2026-11-24** — web map shared with a group: a member of it (`viewer` user type) was asked to sign in,
+   signed in through the popup and saw the map and the table, from the builder's server and from the downloaded app; a
+   member outside the group signed in and saw *"Creating map failed."*; the web map shared with everyone, a browser
+   with no session drew it without a prompt.
 5. **Every fix has a test**: §5.1 and §5.2 in OAuth's conformance tests, §5.5 in the portal's.
+   **DISCHARGED 2026-11-24** — `OAuthConformanceTests.Experience_Builder_signs_in_below_the_folder_it_was_registered_with`
+   and `A_redirect_registered_without_a_slash_admits_no_path_below_it`, `AnAnonymousReaderIsAskedToSignInTests`, and
+   `ARedirectBelowARegisteredFolderIsAdmittedTests` (unit, the traversal edges).
 6. **The setup is documented** in `docs/deployment.md` for a customer who has never run Node.
+   **DISCHARGED 2026-11-24** — [deployment.md section 9](../deployment.md).
 
 ## 6. Consequences
 
