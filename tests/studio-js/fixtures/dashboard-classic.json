@@ -1,0 +1,87 @@
+{
+  "version": 27,
+  "headerPanel": {
+    "type": "headerPanel", "size": "small", "title": "Depot stock",
+    "selectors": [
+      { "id": "c-sel", "type": "categorySelectorWidget", "name": "Depot",
+        "category": { "type": "groupByValues", "nullLabel": "Null", "blankLabel": "Blank", "labelOverrides": [] },
+        "selection": { "type": "single", "defaultSelection": "first", "operator": "equal" },
+        "preferredDisplayType": "dropdown", "displayThreshold": 10,
+        "datasets": [ { "type": "serviceDataset",
+          "dataSource": { "type": "featureServiceDataSource", "itemId": "33333333333333333333333333333333", "layerId": 2, "table": false },
+          "outFields": ["*"], "groupByFields": ["depot"], "orderByFields": ["depot asc"],
+          "statisticDefinitions": [ { "onStatisticField": "depot", "outStatisticFieldName": "count_result", "statisticType": "count" } ],
+          "maxFeatures": 50, "querySpatialRelationship": "esriSpatialRelIntersects", "returnGeometry": false, "clientSideStatistics": false, "name": "main" } ],
+        "events": [ { "type": "selectionChanged", "actions": [
+          { "type": "filter", "by": "whereClause", "targetId": "c-ind#main" },
+          { "type": "filter", "by": "whereClause", "targetId": "c-bar#main", "fieldMap": [ { "sourceName": "depot", "targetName": "store" } ] }
+        ] } ],
+        "showLastUpdate": true, "noDataVerticalAlignment": "middle", "showCaptionWhenNoData": true, "showDescriptionWhenNoData": true },
+      { "id": "c-date", "type": "dateSelectorWidget", "name": "Delivered",
+        "optionType": "datePicker",
+        "datePickerOption": { "type": "datePicker", "selectionType": "range", "operator": "between", "minDefaultValue": null, "maxDefaultValue": null } }
+    ]
+  },
+  "widgets": [
+    { "id": "c-ind", "type": "indicatorWidget", "name": "Pallets",
+      "valueType": "statistic", "comparison": "none",
+      "datasets": [ { "type": "serviceDataset", "name": "main",
+        "dataSource": { "type": "featureServiceDataSource", "itemId": "33333333333333333333333333333333", "layerId": 2, "table": false },
+        "groupByFields": [], "orderByFields": [],
+        "statisticDefinitions": [ { "onStatisticField": "pallets", "outStatisticFieldName": "value", "statisticType": "sum" } ],
+        "filter": { "type": "filterGroup", "condition": "AND", "rules": [
+          { "type": "filterRule", "field": { "name": "delivered", "type": "esriFieldTypeDate" }, "operator": "is_on", "constraint": { "type": "period", "value": "thisMonth" } } ] } } ],
+      "defaultSettings": { "middleSection": { "fontSize": 160, "textInfo": { "text": "{value}" } } },
+      "valueFormat": { "name": "value", "prefix": true, "style": "decimal", "useGrouping": true, "maximumFractionDigits": 1 } },
+    { "id": "c-bar", "type": "serialChartWidget", "name": "Per store",
+      "categoryType": "groupByValues", "selectionMode": "multiple",
+      "category": { "fieldName": "store", "nullLabel": "null", "blankLabel": "blank", "labelOverrides": [] },
+      "datasets": [ { "type": "serviceDataset", "name": "main",
+        "dataSource": { "type": "itemDataSource", "itemId": "44444444444444444444444444444444", "layerId": 1 },
+        "groupByFields": ["store"], "orderByFields": [],
+        "statisticDefinitions": [ { "onStatisticField": "objectid", "outStatisticFieldName": "value", "statisticType": "count" } ] } ],
+      "graphs": [ { "type": "column", "valueField": "value", "lineColor": "#2f7a55" } ],
+      "rotate": true,
+      "valueFormat": { "name": "value", "prefix": true, "style": "decimal", "maximumFractionDigits": 1 } },
+    { "id": "c-pie", "type": "pieChartWidget", "name": "Kinds",
+      "categoryType": "groupByValues",
+      "category": { "fieldName": "kind" },
+      "datasets": [ { "type": "serviceDataset", "name": "main",
+        "dataSource": { "type": "itemDataSource", "itemId": "44444444444444444444444444444444", "layerId": 1 },
+        "groupByFields": ["kind"], "statisticDefinitions": [ { "onStatisticField": "objectid", "outStatisticFieldName": "value", "statisticType": "count" } ] } ],
+      "valueFormat": { "name": "value", "style": "decimal" }, "percentageFormat": { "name": "percentage", "style": "percent" } },
+    { "id": "c-gauge", "type": "gaugeWidget", "name": "Fill", "valueType": "statistic", "style": "progress", "displayAsPercentage": true,
+      "datasets": [ { "type": "staticDataset", "name": "min", "data": 0 },
+        { "type": "serviceDataset", "name": "main", "dataSource": { "type": "itemDataSource", "itemId": "44444444444444444444444444444444", "layerId": 1 },
+          "groupByFields": [], "statisticDefinitions": [ { "onStatisticField": "objectid", "outStatisticFieldName": "value", "statisticType": "count" } ] },
+        { "type": "serviceDataset", "name": "max", "dataSource": { "type": "itemDataSource", "itemId": "44444444444444444444444444444444", "layerId": 1 },
+          "groupByFields": [], "statisticDefinitions": [ { "onStatisticField": "objectid", "outStatisticFieldName": "value", "statisticType": "count" } ] } ],
+      "valueFormat": { "name": "value", "style": "percent", "maximumFractionDigits": 1 },
+      "axes": [ { "id": "main", "startAngle": -120, "endAngle": 120, "startValue": 0, "endValue": 1,
+        "bands": [ { "id": "background", "color": "#5c5c5c", "startValue": 0, "endValue": 1 },
+          { "id": "value", "color": "#55aa00", "startValue": 0, "endValue": 0.5, "colorThresholds": [ { "threshold": 0.3, "color": "#cc3333" } ] } ] } ] },
+    { "id": "c-list", "type": "listWidget", "name": "Deliveries", "selectionMode": "single", "iconType": "symbol",
+      "text": "<p>{store}: {pallets}</p>",
+      "datasets": [ { "type": "serviceDataset", "name": "main", "dataSource": { "type": "itemDataSource", "itemId": "44444444444444444444444444444444", "layerId": 1 },
+        "groupByFields": [], "orderByFields": ["store asc"], "statisticDefinitions": [], "maxFeatures": 200 } ],
+      "events": [ { "type": "selectionChanged", "actions": [ { "type": "pan", "by": "geometry", "targetId": "c-map" } ] } ] },
+    { "id": "c-map", "type": "mapWidget", "name": "Where", "itemId": "55555555555555555555555555555555",
+      "layers": [ { "type": "featureLayerDataSource", "layerId": "stores" } ], "showNavigation": true, "showPopup": true },
+    { "id": "c-embed", "type": "embeddedContentWidget", "name": "Link", "contentType": "document", "url": "https://example.org/stock?store={store}",
+      "datasets": [ { "type": "serviceDataset", "name": "main", "dataSource": { "type": "itemDataSource", "itemId": "44444444444444444444444444444444", "layerId": 1 }, "maxFeatures": 1 } ] }
+  ],
+  "layout": { "rootElement": { "type": "stackLayoutElement", "orientation": "col", "width": 1, "height": 1, "elements": [
+    { "type": "stackLayoutElement", "orientation": "row", "width": 0.3, "height": 1, "elements": [
+      { "type": "itemLayoutElement", "id": "c-ind", "width": 1, "height": 0.3 },
+      { "type": "tabsLayoutElement", "width": 1, "height": 0.7, "elements": [
+        { "type": "itemLayoutElement", "id": "c-bar", "width": 1, "height": 1, "tabName": "Stores" },
+        { "type": "itemLayoutElement", "id": "c-pie", "width": 1, "height": 1, "tabName": "Kinds" } ] } ] },
+    { "type": "itemLayoutElement", "id": "c-map", "width": 0.5, "height": 1 },
+    { "type": "stackLayoutElement", "orientation": "row", "width": 0.2, "height": 1, "elements": [
+      { "type": "itemLayoutElement", "id": "c-gauge", "width": 1, "height": 0.4 },
+      { "type": "itemLayoutElement", "id": "c-list", "width": 1, "height": 0.6 } ] } ] } },
+  "settings": { "maxPaginationRecords": 20000, "allowElementResizing": false },
+  "theme": "dark",
+  "themeOverrides": {},
+  "numberPrefixOverrides": [ { "key": "kilo", "symbol": "k", "enabled": true }, { "key": "base", "symbol": "", "enabled": true } ]
+}

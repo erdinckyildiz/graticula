@@ -1,0 +1,1088 @@
+/*
+  Studio's dashboards, the part with no page in it — ADR-320, 2026-11-24, by owner decision
+  ("Kendi çalıştırıcımız, ArcGIS JSON'unu okur").
+
+  An ArcGIS Dashboards item's JSON, read into one model whichever of the two observed families it is in
+  (docs/research/dashboards-item-format.md §1); the queries its widgets ask of their layers; the predicates its
+  selectors and actions add to other widgets; its number formats; the sanitising of its HTML; and the edits Studio's
+  designer makes to its layout. Nothing here touches the DOM or the network, so tests/studio-js runs all of it in Node.
+
+  Written from the observed JSON and Esri's public pages, never from the Dashboards app's code (CLAUDE.md §5).
+
+  One global, GraticulaDashboard, because Studio's classic scripts share one namespace.
+*/
+(function (root) {
+  "use strict";
+
+  // ------------------------------------------------------------------------------------------------ widget types
+
+  /** The widget types this runtime draws (ADR-320 §5.3), by the JSON's own `type`. */
+  const DRAWN = {
+    mapWidget: "Map",
+    legendWidget: "Map legend",
+    indicatorWidget: "Indicator",
+    gaugeWidget: "Gauge",
+    listWidget: "List",
+    tableWidget: "Table",
+    serialChartWidget: "Serial chart",
+    pieChartWidget: "Pie chart",
+    detailsWidget: "Details",
+    richTextWidget: "Rich text",
+    embeddedContentWidget: "Embedded content",
+    categorySelectorWidget: "Category selector",
+    numberSelectorWidget: "Number selector",
+    dateSelectorWidget: "Date selector",
+  };
+
+  /** Names for types this runtime knows of but does not draw, so a placeholder can say what it stands for. */
+  const KNOWN_NOT_DRAWN = {
+    histogramWidget: "Histogram",
+    headerPanel: "Header",
+  };
+
+  const SELECTORS = new Set(["categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
+
+  /** A widget type said in words: the drawn name, a known name, or the type itself. */
+  function typeName(type) {
+    return DRAWN[type] || KNOWN_NOT_DRAWN[type] || String(type || "unnamed widget");
+  }
+
+  const isDrawn = type => Object.prototype.hasOwnProperty.call(DRAWN, type);
+
+  // ------------------------------------------------------------------------------------------------ the reader
+
+  const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const list = value => (Array.isArray(value) ? value : []);
+
+  /**
+   * Reads a dashboard's JSON into one model (§1 of the format note). The family is told by structure — a
+   * `desktopView` is the current family — not by the number, so a later version of either is read as far as it goes.
+   * The raw object is kept as `raw`, and every widget's own object as `widget.raw`: the designer edits those in place,
+   * so whatever the reader does not understand is written back untouched.
+   */
+  function read(json) {
+    const raw = isObject(json) ? json : {};
+    const current = isObject(raw.desktopView);
+    const view = current ? raw.desktopView : raw;
+    const notices = [];
+
+    const header = current ? (isObject(view.header) ? view.header : null) : (isObject(raw.headerPanel) ? raw.headerPanel : null);
+    const left = isObject(view.leftPanel) ? view.leftPanel : null;
+
+    const widgets = new Map();
+    const order = [];
+    const take = (w, place) => {
+      if (!isObject(w) || typeof w.id !== "string" || widgets.has(w.id)) return;
+      widgets.set(w.id, normaliseWidget(w, place));
+      order.push(w.id);
+    };
+    for (const w of list(view.widgets)) take(w, "body");
+    if (header) for (const w of list(header.selectors)) take(w, "header");
+    if (left) for (const w of list(left.selectors)) take(w, "side");
+
+    const layoutRoot = isObject(view.layout) && isObject(view.layout.rootElement) ? view.layout.rootElement : null;
+    const layout = layoutRoot ? normaliseLayout(layoutRoot) : null;
+
+    // Widgets the body lists but the layout never places are still drawn, after the rest: a dashboard is not
+    // silently shorter than its JSON.
+    const placed = new Set(layout ? layoutIds(layout) : []);
+    const unplaced = order.filter(id => widgets.get(id).place === "body" && !placed.has(id));
+    if (layout && unplaced.length) notices.push(`${unplaced.length} widget(s) are not placed by the layout and are drawn after it.`);
+
+    if (!current && raw.version === undefined) notices.push("This JSON has no version; it is read as the classic family.");
+    if (current && raw.mobileView) notices.push("Its mobile view is kept but not drawn: a phone stacks the desktop widgets (ADR-320 §5.10).");
+
+    const theme = typeof raw.theme === "string" ? raw.theme : isObject(raw.theme) ? raw.theme.id : null;
+
+    return {
+      raw,
+      family: current ? "current" : "classic",
+      version: raw.version ?? null,
+      theme: theme === "dark" ? "dark" : theme === "light" ? "light" : null,
+      header: header ? {
+        title: typeof header.title === "string" ? header.title : "",
+        subtitle: typeof header.subtitle === "string" ? header.subtitle : "",
+        selectors: list(header.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
+        menuLinks: list(header.menuLinks || header.menuContents).filter(isObject),
+      } : null,
+      side: left ? { selectors: list(left.selectors).map(w => w && w.id).filter(id => widgets.has(id)) } : null,
+      layout,
+      unplaced,
+      widgets,
+      order,
+      arcadeItems: new Map(list(raw.arcadeDataSourceItems).filter(isObject).map(a => [a.itemId, a])),
+      prefixes: prefixesOf(raw.numberPrefixOverrides),
+      maxPaginationRecords: Number((current ? raw.maxPaginationRecords : (raw.settings || {}).maxPaginationRecords)) || 50000,
+      notices,
+    };
+  }
+
+  /** A layout element as the model holds it: stack (`dir` col | row), tabs, or item. */
+  function normaliseLayout(e) {
+    const size = { width: Number(e.width) || 1, height: Number(e.height) || 1 };
+    if (e.type === "stackLayoutElement") {
+      return { kind: "stack", dir: e.orientation === "row" ? "row" : "col", ...size, children: list(e.elements).filter(isObject).map(normaliseLayout), raw: e };
+    }
+    if (e.type === "tabsLayoutElement") {
+      return { kind: "tabs", ...size, children: list(e.elements).filter(isObject).map(normaliseLayout), raw: e };
+    }
+    return { kind: "item", id: typeof e.id === "string" ? e.id : null, tabName: typeof e.tabName === "string" ? e.tabName : null, ...size, raw: e };
+  }
+
+  /** Every widget id a layout places, in reading order: a column's children left to right, a row's top to bottom. */
+  function layoutIds(node) {
+    if (!node) return [];
+    if (node.kind === "item") return node.id ? [node.id] : [];
+    return node.children.flatMap(layoutIds);
+  }
+
+  /** A widget as the model holds it; `raw` is the JSON object itself. */
+  function normaliseWidget(w, place) {
+    return {
+      id: w.id,
+      type: String(w.type || ""),
+      name: typeof w.name === "string" ? w.name : "",
+      caption: typeof w.caption === "string" ? w.caption : "",
+      description: typeof w.description === "string" ? w.description : "",
+      drawn: isDrawn(w.type),
+      selector: SELECTORS.has(w.type),
+      place,
+      datasets: list(w.datasets).filter(isObject).map(normaliseDataset),
+      events: list(w.events).filter(isObject).map(normaliseEvent),
+      multiple: w.selectionMode === "multiple" || w.actionMode === "multiSelection"
+        || (isObject(w.selection) && w.selection.type === "multiple"),
+      raw: w,
+    };
+  }
+
+  function normaliseDataset(d) {
+    return {
+      name: typeof d.name === "string" ? d.name : "main",
+      type: d.type === "staticDataset" ? "static" : "service",
+      data: d.data,
+      source: isObject(d.dataSource) ? d.dataSource : null,
+      filter: isObject(d.filter) ? d.filter : null,
+      outFields: list(d.outFields).filter(f => typeof f === "string"),
+      groupBy: list(d.groupByFields).filter(f => typeof f === "string"),
+      orderBy: list(d.orderByFields).filter(f => typeof f === "string"),
+      statistics: list(d.statisticDefinitions).filter(isObject).filter(s => s.statisticType && s.outStatisticFieldName),
+      maxFeatures: Number(d.maxFeatures) || null,
+      distinct: d.returnDistinctValues === true,
+      clientSide: d.clientSideStatistics === true,
+      refreshInterval: Number(d.refreshInterval) || 0,
+      raw: d,
+    };
+  }
+
+  /**
+   * An event with each action's targets as `{ widgetId, dataset, by, requiresSelection, fieldMap }`. The classic 27
+   * form writes an action flat (`targetId`, `by`, `fieldMap`); later forms write a `targets` list. Both are read here.
+   */
+  function normaliseEvent(e) {
+    return {
+      type: String(e.type || ""),
+      actions: list(e.actions).filter(isObject).map(a => {
+        const targets = Array.isArray(a.targets) ? a.targets : (a.targetId ? [a] : []);
+        return {
+          type: String(a.type || ""),
+          targets: targets.filter(isObject).map(t => {
+            const [widgetId, dataset] = String(t.targetId || "").split("#");
+            return {
+              widgetId,
+              dataset: dataset || null,
+              by: t.by === "geometry" ? "geometry" : "whereClause",
+              requiresSelection: t.requiresSelection === true,
+              fieldMap: list(t.fieldMap || a.fieldMap).filter(isObject)
+                .map(m => ({ source: String(m.sourceName || ""), target: String(m.targetName || "") })),
+            };
+          }).filter(t => t.widgetId),
+        };
+      }),
+    };
+  }
+
+  /** Who points at whom: for each target key (`widget#dataset`, or `widget` for a map), the sources and actions. */
+  function wiring(model) {
+    const incoming = new Map();
+    for (const [sourceId, widget] of model.widgets) {
+      for (const event of widget.events) {
+        for (const action of event.actions) {
+          for (const target of action.targets) {
+            const key = target.dataset ? `${target.widgetId}#${target.dataset}` : target.widgetId;
+            if (!incoming.has(key)) incoming.set(key, []);
+            incoming.get(key).push({ sourceId, action: action.type, ...target });
+          }
+        }
+      }
+    }
+    return incoming;
+  }
+
+  // ------------------------------------------------------------------------------------------------ SQL
+
+  /** A text value as a SQL literal. */
+  const quote = value => `'${String(value).replace(/'/g, "''")}'`;
+
+  /** A field name as the query takes it: a plain identifier only, so nothing from the JSON reaches the where clause as SQL. */
+  function field(name) {
+    const text = String(name || "");
+    if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(text)) throw new Error(`"${text}" is not a field name this dashboard can query.`);
+    return text;
+  }
+
+  const DATE_TYPES = new Set(["esriFieldTypeDate", "date", "esriFieldTypeTimestampOffset", "esriFieldTypeDateOnly", "timestamp"]);
+  const NUMBER_TYPES = new Set(["esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeDouble",
+    "esriFieldTypeSingle", "esriFieldTypeOID", "esriFieldTypeBigInteger", "number", "integer", "double"]);
+
+  const pad = (n, w = 2) => String(n).padStart(w, "0");
+
+  /** A moment as a TIMESTAMP literal in UTC, which is what an ArcGIS date holds. */
+  function timestamp(moment) {
+    const d = moment instanceof Date ? moment : new Date(moment);
+    return `TIMESTAMP '${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}'`;
+  }
+
+  /** A literal for a value of a field of this type. */
+  function literal(value, type) {
+    if (value === null || value === undefined) return "NULL";
+    if (DATE_TYPES.has(type)) return timestamp(typeof value === "string" && !/^\d+$/.test(value) ? Date.parse(value) : Number(value));
+    if (NUMBER_TYPES.has(type) || (typeof value === "number" && !type)) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) throw new Error(`"${value}" is not a number.`);
+      return String(n);
+    }
+    return quote(value);
+  }
+
+  /**
+   * A named period as [start, end) in the viewer's time zone (ADR-320 §5.5, INFERRED: the zone; weeks begin on
+   * Sunday, as the observed items' locale's do). `now` is passed so a test can fix it.
+   */
+  function period(name, now = new Date()) {
+    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    const day = (dy, dm = m, dd = d) => new Date(dy, dm, dd);
+    const weekStart = day(y, m, d - now.getDay());
+    switch (name) {
+      case "today": return [day(y), day(y, m, d + 1)];
+      case "yesterday": return [day(y, m, d - 1), day(y)];
+      case "thisWeek": return [weekStart, new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7)];
+      case "lastWeek": return [new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() - 7), weekStart];
+      case "thisMonth": return [day(y, m, 1), day(y, m + 1, 1)];
+      case "lastMonth": return [day(y, m - 1, 1), day(y, m, 1)];
+      case "thisQuarter": { const q = Math.floor(m / 3) * 3; return [day(y, q, 1), day(y, q + 3, 1)]; }
+      case "lastQuarter": { const q = Math.floor(m / 3) * 3; return [day(y, q - 3, 1), day(y, q, 1)]; }
+      case "thisYear": return [day(y, 0, 1), day(y + 1, 0, 1)];
+      case "lastYear": return [day(y - 1, 0, 1), day(y, 0, 1)];
+      default: return null;
+    }
+  }
+
+  /** One filter rule as SQL (format note §5). Operators not observed are read by their names' plain meaning. */
+  function ruleSql(rule, now) {
+    const f = field(rule.field && rule.field.name);
+    const type = rule.field && rule.field.type;
+    const c = isObject(rule.constraint) ? rule.constraint : {};
+    const one = () => literal(c.value, type);
+    const many = () => {
+      const values = list(c.values);
+      if (!values.length) throw new Error(`The rule on ${f} lists no values.`);
+      return values.map(v => literal(v, type)).join(", ");
+    };
+    switch (rule.operator) {
+      case "equal": return `${f} = ${one()}`;
+      case "not_equal": return `${f} <> ${one()}`;
+      case "is_in": return `${f} IN (${many()})`;
+      case "is_not_in": return `${f} NOT IN (${many()})`;
+      case "is_null": return `${f} IS NULL`;
+      case "is_not_null": return `${f} IS NOT NULL`;
+      case "greater": case "greater_than": return `${f} > ${one()}`;
+      case "greater_or_equal": case "greater_than_or_equal": return `${f} >= ${one()}`;
+      case "less": case "less_than": return `${f} < ${one()}`;
+      case "less_or_equal": case "less_than_or_equal": return `${f} <= ${one()}`;
+      case "between": return `${f} BETWEEN ${literal(c.min ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? (list(c.values)[1]), type)}`;
+      case "not_between": return `${f} NOT BETWEEN ${literal(c.min ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? (list(c.values)[1]), type)}`;
+      case "contains": return `${f} LIKE ${quote(`%${c.value}%`)}`;
+      case "not_contains": return `${f} NOT LIKE ${quote(`%${c.value}%`)}`;
+      case "starts_with": return `${f} LIKE ${quote(`${c.value}%`)}`;
+      case "ends_with": return `${f} LIKE ${quote(`%${c.value}`)}`;
+      case "is_on": case "is_not_on": {
+        let range;
+        if (c.type === "period") range = period(c.value, now);
+        else if (c.value !== undefined) { const at = new Date(Number(c.value) || Date.parse(c.value)); range = [new Date(at.getFullYear(), at.getMonth(), at.getDate()), new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)]; }
+        if (!range) throw new Error(`The period "${c.value}" is not one this runtime knows.`);
+        const inside = `${f} >= ${timestamp(range[0])} AND ${f} < ${timestamp(range[1])}`;
+        return rule.operator === "is_on" ? `(${inside})` : `NOT (${inside})`;
+      }
+      case "is_before": return `${f} < ${one()}`;
+      case "is_after": return `${f} > ${one()}`;
+      default: throw new Error(`The filter operator "${rule.operator}" is not one this runtime knows.`);
+    }
+  }
+
+  /** A filter group (or rule) as SQL; an empty group is no condition. */
+  function filterSql(node, now = new Date()) {
+    if (!isObject(node)) return "";
+    if (node.type === "filterRule") return ruleSql(node, now);
+    const parts = list(node.rules).map(r => filterSql(r, now)).filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0];
+    const glue = node.condition === "OR" ? " OR " : " AND ";
+    return `(${parts.map(p => `(${p})`).join(glue)})`;
+  }
+
+  /** Clauses joined with AND, the empty ones left out; `1=1` when there are none, as ArcGIS clients write it. */
+  function and(...clauses) {
+    const parts = clauses.flat().filter(c => c && String(c).trim());
+    if (!parts.length) return "1=1";
+    if (parts.length === 1) return String(parts[0]);
+    return parts.map(p => `(${p})`).join(" AND ");
+  }
+
+  // ------------------------------------------------------------------------------------------------ queries
+
+  /** The parameters of a statistic query for a dataset (ADR-320 §5.4); `where` is the dataset's whole condition. */
+  function statisticQuery(dataset, where) {
+    const params = {
+      f: "json",
+      where: where || "1=1",
+      returnGeometry: "false",
+      outStatistics: JSON.stringify(dataset.statistics.map(s => ({
+        statisticType: String(s.statisticType),
+        onStatisticField: field(s.onStatisticField),
+        outStatisticFieldName: field(s.outStatisticFieldName),
+      }))),
+    };
+    if (dataset.groupBy.length) params.groupByFieldsForStatistics = dataset.groupBy.map(field).join(",");
+    if (dataset.orderBy.length) params.orderByFields = dataset.orderBy.map(orderPart).join(",");
+    return params;
+  }
+
+  /** `field asc` / `value DESC`, checked. */
+  function orderPart(text) {
+    const [name, way] = String(text).trim().split(/\s+/);
+    const dir = /^desc$/i.test(way || "") ? "DESC" : "ASC";
+    return `${field(name)} ${dir}`;
+  }
+
+  /** The parameters of a feature query for a dataset; `geometry` asks for shapes (a map, a geometry action). */
+  function featureQuery(dataset, where, options = {}) {
+    const fields = dataset.outFields.length ? dataset.outFields : ["*"];
+    const params = {
+      f: "json",
+      where: where || "1=1",
+      outFields: fields.map(f => (f === "*" ? "*" : field(f))).join(","),
+      returnGeometry: options.geometry ? "true" : "false",
+    };
+    if (options.geometry) params.outSR = "4326";
+    const limit = Math.min(dataset.maxFeatures || options.limit || 2000, options.ceiling || 50000);
+    params.resultRecordCount = String(limit);
+    if (dataset.orderBy.length) params.orderByFields = dataset.orderBy.map(orderPart).join(",");
+    if (dataset.distinct && !options.geometry) params.returnDistinctValues = "true";
+    if (options.envelope) {
+      params.geometry = JSON.stringify({ ...options.envelope, spatialReference: { wkid: 4326 } });
+      params.geometryType = "esriGeometryEnvelope";
+      params.inSR = "4326";
+      params.spatialRel = "esriSpatialRelIntersects";
+    }
+    return params;
+  }
+
+  /** Statistics computed in the page from features, for `clientSideStatistics` (§5.4). Answers rows like the server's. */
+  function clientStatistics(features, dataset) {
+    const groups = new Map();
+    for (const f of features) {
+      const a = f.attributes || f;
+      const key = JSON.stringify(dataset.groupBy.map(g => a[g] ?? null));
+      if (!groups.has(key)) groups.set(key, { by: dataset.groupBy.map(g => a[g] ?? null), rows: [] });
+      groups.get(key).rows.push(a);
+    }
+    if (!groups.size && !dataset.groupBy.length) groups.set("[]", { by: [], rows: [] });
+    const out = [];
+    for (const { by, rows } of groups.values()) {
+      const row = {};
+      dataset.groupBy.forEach((g, i) => { row[g] = by[i]; });
+      for (const s of dataset.statistics) {
+        const values = rows.map(r => r[s.onStatisticField]).filter(v => v !== null && v !== undefined);
+        const nums = values.map(Number).filter(Number.isFinite);
+        const sum = nums.reduce((t, n) => t + n, 0);
+        row[s.outStatisticFieldName] = {
+          count: values.length,
+          sum,
+          avg: nums.length ? sum / nums.length : null,
+          min: nums.length ? Math.min(...nums) : null,
+          max: nums.length ? Math.max(...nums) : null,
+          stddev: nums.length > 1 ? Math.sqrt(nums.reduce((t, n) => t + (n - sum / nums.length) ** 2, 0) / (nums.length - 1)) : null,
+          var: nums.length > 1 ? nums.reduce((t, n) => t + (n - sum / nums.length) ** 2, 0) / (nums.length - 1) : null,
+        }[String(s.statisticType).toLowerCase()] ?? null;
+      }
+      out.push(row);
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------------------ selections
+
+  /**
+   * The field a source's selection is about: a category selector's or a chart's group-by field, a number or date
+   * selector's own field, or the object id for a list or a table of features.
+   */
+  function selectionField(widget) {
+    const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+    const raw = widget.raw;
+    if (widget.type === "numberSelectorWidget" || widget.type === "dateSelectorWidget") return raw.field || "value";
+    if (raw.category && typeof raw.category.fieldName === "string" && raw.category.fieldName) return raw.category.fieldName;
+    if (main && main.groupBy.length) return main.groupBy[0];
+    return null;
+  }
+
+  /**
+   * The predicate one source's selection puts on one target (ADR-320 §5.5), or null for *no condition*.
+   *
+   * A selection is `{ values: [...], fieldType }` for categories, `{ min, max, fieldType }` for a number or date range,
+   * or `{ objectIds: [...], idField, extent }` for features. The target's field is the `fieldMap`'s target name for the
+   * source's field, else the same name.
+   */
+  function selectionPredicate(selection, target, sourceField) {
+    if (!selection) return null;
+    const mapped = name => {
+      const hit = (target.fieldMap || []).find(m => m.source === name) || (target.fieldMap || [])[0];
+      return hit && hit.target ? hit.target : name;
+    };
+    if (selection.objectIds) {
+      if (!selection.objectIds.length) return null;
+      if (target.sameSource === false && !(target.fieldMap || []).length) return null;
+      return `${field(mapped(selection.idField || "OBJECTID"))} IN (${selection.objectIds.map(n => literal(n, "esriFieldTypeOID")).join(", ")})`;
+    }
+    const f = field(mapped(sourceField));
+    if (selection.values) {
+      if (!selection.values.length) return null;
+      const nulls = selection.values.some(v => v === null);
+      const rest = selection.values.filter(v => v !== null);
+      const parts = [];
+      if (rest.length === 1) parts.push(`${f} = ${literal(rest[0], selection.fieldType)}`);
+      else if (rest.length > 1) parts.push(`${f} IN (${rest.map(v => literal(v, selection.fieldType)).join(", ")})`);
+      if (nulls) parts.push(`${f} IS NULL`);
+      return parts.length === 1 ? parts[0] : `(${parts.join(" OR ")})`;
+    }
+    const has = v => v !== null && v !== undefined && v !== "";
+    if (has(selection.min) && has(selection.max)) return `${f} BETWEEN ${literal(selection.min, selection.fieldType)} AND ${literal(selection.max, selection.fieldType)}`;
+    if (has(selection.min)) return `${f} >= ${literal(selection.min, selection.fieldType)}`;
+    if (has(selection.max)) return `${f} <= ${literal(selection.max, selection.fieldType)}`;
+    return null;
+  }
+
+  /**
+   * The whole condition of a target dataset: its own filter, and every filter action pointed at it whose source has a
+   * selection, by attribute. `selections` maps a source widget id to its selection. Answers `{ where, envelope,
+   * waiting }`: `waiting` is the name of a source with `requiresSelection` and nothing selected, and the widget shows
+   * its *no filter* state rather than querying (§6 of the format note).
+   */
+  function datasetCondition(model, widgetId, datasetName, selections, options = {}) {
+    const widget = model.widgets.get(widgetId);
+    const dataset = widget && widget.datasets.find(d => d.name === datasetName);
+    const own = dataset ? filterSql(dataset.filter, options.now) : "";
+    const incoming = (options.wiring || wiring(model)).get(`${widgetId}#${datasetName}`) || [];
+    const parts = [own, options.extraWhere || ""];
+    const boxes = [];
+    let waiting = null;
+
+    for (const link of incoming) {
+      if (link.action !== "filter") continue;
+      const source = model.widgets.get(link.sourceId);
+      if (!source) continue;
+      const selection = selections ? selections[link.sourceId] : null;
+      const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
+        || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
+      if (empty) {
+        if (link.requiresSelection && !waiting) waiting = source.caption ? stripTags(source.caption) : source.name || typeName(source.type);
+        continue;
+      }
+      if (link.by === "geometry") {
+        if (selection.extent) boxes.push(selection.extent);
+        continue;
+      }
+      const sameSource = dataset && sameSourceOf(source, dataset);
+      const predicate = selectionPredicate(selection, { ...link, sameSource }, selectionField(source) || selection.field);
+      if (predicate) parts.push(predicate);
+    }
+
+    return { where: and(parts), envelope: boxes.length ? unionBoxes(boxes) : null, waiting };
+  }
+
+  /** Whether a source widget's main dataset reads the same layer as a target dataset. */
+  function sameSourceOf(sourceWidget, dataset) {
+    const main = sourceWidget.datasets.find(d => d.name === "main") || sourceWidget.datasets[0];
+    return !!(main && main.source && dataset.source && sourceKey(main.source) === sourceKey(dataset.source));
+  }
+
+  /** A data source as one comparable string. */
+  function sourceKey(source) {
+    if (!source) return "";
+    if (source.type === "layerDataSource") return `map:${source.ownerId || source.itemId || ""}:${source.layerId}`;
+    if (source.type === "arcadeDataSource") return `arcade:${source.itemId}`;
+    return `item:${source.itemId}:${source.layerId}`;
+  }
+
+  function unionBoxes(boxes) {
+    return boxes.reduce((a, b) => ({
+      xmin: Math.min(a.xmin, b.xmin), ymin: Math.min(a.ymin, b.ymin), xmax: Math.max(a.xmax, b.xmax), ymax: Math.max(a.ymax, b.ymax),
+    }));
+  }
+
+  /** The map-layer filters pointed at a map widget's layers: `{ layerId: where }`. */
+  function mapLayerConditions(model, mapWidgetId, selections, options = {}) {
+    const out = {};
+    const links = options.wiring || wiring(model);
+    for (const [key, incoming] of links) {
+      const [wid, layerId] = key.split("#");
+      if (wid !== mapWidgetId || !layerId) continue;
+      const parts = [];
+      for (const link of incoming) {
+        if (link.action !== "filter" || link.by === "geometry") continue;
+        const source = model.widgets.get(link.sourceId);
+        const selection = selections ? selections[link.sourceId] : null;
+        if (!source || !selection) continue;
+        const predicate = selectionPredicate(selection, link, selectionField(source) || selection.field);
+        if (predicate) parts.push(predicate);
+      }
+      if (parts.length) out[layerId] = and(parts);
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------------------ what each widget asks
+
+  const STATISTIC_WIDGETS = new Set(["indicatorWidget", "gaugeWidget", "serialChartWidget", "pieChartWidget", "categorySelectorWidget"]);
+  const FEATURE_WIDGETS = new Set(["listWidget", "tableWidget", "detailsWidget", "embeddedContentWidget", "richTextWidget"]);
+
+  /**
+   * What a widget reads, dataset by dataset: `stat` (a statistic query), `features`, `static` (a number in the JSON),
+   * or `arcade` (a data expression, not run — D-499). A table whose dataset has statistics is a statistic table.
+   * A dataset with no source and no statistics answers nothing and is left out.
+   */
+  function plan(widget) {
+    return widget.datasets.map(d => {
+      if (d.type === "static") return { dataset: d, kind: "static" };
+      if (d.source && d.source.type === "arcadeDataSource") return { dataset: d, kind: "arcade" };
+      if (!d.source) return null;
+      if (STATISTIC_WIDGETS.has(widget.type) || (widget.type === "tableWidget" && d.statistics.length)) {
+        return d.statistics.length ? { dataset: d, kind: "stat" } : { dataset: d, kind: "features" };
+      }
+      if (FEATURE_WIDGETS.has(widget.type)) return { dataset: d, kind: "features" };
+      return null;
+    }).filter(Boolean);
+  }
+
+  /** A symbol's colour (`[r, g, b, a]` on 0–255) as CSS, or null for none. */
+  function colourOf(rgba) {
+    if (typeof rgba === "string") return rgba;
+    if (!Array.isArray(rgba) || rgba.length < 3 || rgba.slice(0, 3).some(c => !(Number(c) >= 0))) return null;
+    const a = rgba.length > 3 ? Math.max(0, Math.min(255, Number(rgba[3]))) / 255 : 1;
+    return `rgba(${rgba.slice(0, 3).map(Number).join(", ")}, ${Math.round(a * 1000) / 1000})`;
+  }
+
+  /** A category value's label: the override, the null or blank label, or the value itself. */
+  function categoryLabel(value, category = {}) {
+    const hit = list(category.labelOverrides).find(o => isObject(o) && String(o.key) === String(value));
+    if (hit && hit.label !== undefined) return String(hit.label);
+    if (value === null || value === undefined) return category.nullLabel || "Null";
+    if (value === "") return category.blankLabel || "Blank";
+    return String(value);
+  }
+
+  /**
+   * A serial or pie chart as one shape whichever family it came from: the category field, the value field, the split
+   * field, whether bars lie flat, the series kind and colours. Classic charts keep these on the widget (`category`,
+   * `graphs`, `rotate`); current ones in `chartConfig` (format note §8).
+   */
+  function chartSpec(widget) {
+    const w = widget.raw;
+    const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+    const cfg = isObject(w.chartConfig) ? w.chartConfig : null;
+    const series = cfg ? list(cfg.series).filter(isObject) : [];
+    const graphs = list(w.graphs).filter(isObject);
+    const first = series[0] || null;
+    const categoryField = (first && first.x) || (isObject(w.category) && w.category.fieldName) || (main && main.groupBy[0]) || null;
+    const valueField = (first && first.y) || (graphs[0] && graphs[0].valueField)
+      || (main && main.statistics[0] && main.statistics[0].outStatisticFieldName) || "value";
+    const splitField = isObject(w.splitBy) && typeof w.splitBy.fieldName === "string" && w.splitBy.fieldName ? w.splitBy.fieldName : null;
+    const kind = first ? (first.type === "lineSeries" ? "line" : "bar") : (graphs[0] && /line/i.test(graphs[0].type || "") ? "line" : "bar");
+    const colours = new Map();
+    const renderer = cfg && isObject(cfg.chartRenderer) ? cfg.chartRenderer : null;
+    if (renderer && renderer.type === "uniqueValue") {
+      for (const info of list(renderer.uniqueValueInfos).filter(isObject)) {
+        const c = colourOf(info.symbol && info.symbol.color);
+        if (c) colours.set(info.value === null ? null : String(info.value), c);
+      }
+    }
+    const seriesColour = colourOf(first && first.fillSymbol && first.fillSymbol.color) || (graphs[0] && graphs[0].lineColor) || null;
+    return {
+      categoryField, valueField, splitField, kind,
+      rotate: w.rotate === true || (cfg && cfg.rotated === true),
+      colours, seriesColour,
+      category: isObject(w.category) ? w.category : {},
+      innerRadius: Number(first && first.innerRadius) || Number(w.innerRadius) || 0,
+      valueFormat: isObject(w.valueFormat) ? w.valueFormat : {},
+      percentageFormat: isObject(w.percentageFormat) ? w.percentageFormat : { style: "percent", maximumFractionDigits: 1 },
+      labelsAsPercentage: w.dataLabelsFormat === "percentage",
+      categoryType: w.categoryType || "groupByValues",
+    };
+  }
+
+  /** Rows of a statistic answer as chart points: `{ category, label, value, series }`. */
+  function chartPoints(rows, spec) {
+    return list(rows).map(r => {
+      const a = r.attributes || r;
+      const category = a[spec.categoryField] ?? a[String(spec.categoryField || "").toLowerCase()] ?? null;
+      return {
+        category,
+        label: categoryLabel(category, spec.category),
+        value: Number(a[spec.valueField] ?? a[String(spec.valueField).toLowerCase()]) || 0,
+        series: spec.splitField ? (a[spec.splitField] ?? null) : null,
+      };
+    });
+  }
+
+  /**
+   * A gauge's bounds and colour: min and max from their datasets (static or statistic) or the classic axis, the value's
+   * band colour from `colorThresholds` on the value band or on the widget. `values` maps a dataset name to its number.
+   */
+  function gaugeSpec(widget, values) {
+    const w = widget.raw;
+    const axis = list(w.axes).find(isObject) || (isObject(w.chartConfig) ? list(w.chartConfig.axes).find(isObject) : null) || {};
+    const band = list(axis.bands).find(b => isObject(b) && b.id === "value") || {};
+    const background = list(axis.bands).find(b => isObject(b) && b.id === "background") || {};
+    const num = v => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+    let min = num(values.min);
+    let max = num(values.max);
+    const value = num(values.main);
+    const percent = w.displayAsPercentage === true;
+    if (min === null) min = percent ? 0 : num(axis.startValue) ?? 0;
+    if (max === null) max = percent ? 1 : num(axis.endValue) ?? 1;
+    const shown = value === null ? null : percent && max !== min ? (value - min) / (max - min) : value;
+    const fraction = value === null || max === min ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
+    const thresholds = list(band.colorThresholds).length ? band.colorThresholds : w.colorThresholds;
+    return {
+      min, max, value, shown, fraction, percent,
+      colour: thresholdColour(percent ? shown : value, thresholds) || band.color || null,
+      track: background.color || null,
+      style: w.style === "meter" ? "meter" : "progress",
+      startAngle: num(axis.startAngle) ?? -120,
+      endAngle: num(axis.endAngle) ?? 120,
+    };
+  }
+
+  /**
+   * An indicator's numbers and texts: value, reference, difference, percentage and ratio, and the three sections'
+   * texts filled with them formatted (format note §8). `values` maps a dataset name to its number.
+   */
+  function indicatorSpec(widget, values, prefixes, locale) {
+    const w = widget.raw;
+    const value = values.main ?? null;
+    const reference = values.reference ?? values.ref ?? null;
+    const has = v => v !== null && v !== undefined && Number.isFinite(Number(v));
+    const numbers = {
+      value,
+      reference,
+      difference: has(value) && has(reference) ? Number(value) - Number(reference) : null,
+      percentage: has(value) && has(reference) && Number(reference) !== 0 ? Number(value) / Number(reference) : null,
+      ratio: has(value) && has(reference) && Number(reference) !== 0 ? Number(value) / Number(reference) : null,
+    };
+    const vf = isObject(w.valueFormat) ? w.valueFormat : {};
+    const formats = { value: vf, reference: vf, difference: vf,
+      percentage: isObject(w.percentageFormat) ? w.percentageFormat : { style: "percent", maximumFractionDigits: 1 },
+      ratio: isObject(w.ratioFormat) ? w.ratioFormat : { style: "decimal", maximumFractionDigits: 3 } };
+    const formatted = {};
+    for (const k of Object.keys(numbers)) formatted[k] = formatNumber(numbers[k], formats[k], prefixes, locale);
+    const settings = isObject(w.defaultSettings) ? w.defaultSettings : {};
+    const section = name => {
+      const s = isObject(settings[name]) ? settings[name] : {};
+      const info = isObject(s.textInfo) ? s.textInfo : {};
+      const text = typeof info.text === "string" ? info.text : name === "middleSection" ? "{value}" : "";
+      return {
+        html: fillTemplate(text, formatted),
+        colour: info.fillColor || null,
+        size: Number(s.fontSize) || (name === "middleSection" ? 160 : 80),
+      };
+    };
+    const middle = section("middleSection");
+    const conditional = thresholdColour(value, w.colorThresholds);
+    if (conditional) middle.colour = conditional;
+    return { numbers, formatted, top: section("topSection"), middle, bottom: section("bottomSection") };
+  }
+
+  /** The columns a table shows: its `fieldInfos` (INFERRED, D-500), else the dataset's fields, else the answer's. */
+  function tableColumns(widget, answerFields = []) {
+    const infos = list(widget.raw.fieldInfos).filter(i => isObject(i) && i.visible !== false && typeof i.fieldName === "string");
+    if (infos.length) return infos.map(i => ({ name: i.fieldName, label: i.label || i.fieldName, format: isObject(i.format) ? i.format : null }));
+    const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+    const named = main ? [...main.groupBy, ...main.statistics.map(s => s.outStatisticFieldName), ...main.outFields.filter(f => f !== "*")] : [];
+    const names = named.length ? named : answerFields.map(f => f.name || f);
+    return [...new Set(names)].map(n => ({ name: n, label: (answerFields.find(f => f.name === n) || {}).alias || n, format: null }));
+  }
+
+  // ------------------------------------------------------------------------------------------------ numbers
+
+  const PREFIX_POWERS = { yotta: 24, zeta: 21, zetta: 21, exa: 18, peta: 15, tera: 12, giga: 9, mega: 6, kilo: 3, base: 0,
+    deci: -1, centi: -2, milli: -3, micro: -6, nano: -9 };
+  const DEFAULT_PREFIXES = [["yotta", "Y", true], ["zeta", "Z", true], ["exa", "E", true], ["peta", "P", true], ["tera", "T", true],
+    ["giga", "G", true], ["mega", "M", true], ["kilo", "k", true], ["base", "", true], ["deci", "d", false], ["centi", "c", false],
+    ["milli", "m", false], ["micro", "µ", false], ["nano", "n", false]];
+
+  /** The enabled SI prefixes, largest first, as `{power, symbol}`. */
+  function prefixesOf(overrides) {
+    const given = list(overrides).filter(o => isObject(o) && o.key in PREFIX_POWERS);
+    const rows = given.length ? given.map(o => [o.key, String(o.symbol ?? ""), o.enabled !== false]) : DEFAULT_PREFIXES;
+    return rows.filter(r => r[2]).map(([key, symbol]) => ({ power: PREFIX_POWERS[key], symbol })).sort((a, b) => b.power - a.power);
+  }
+
+  /**
+   * A number as a widget's format says (ADR-320 §5.7; format note §7): `Intl.NumberFormat`'s own arguments, the SI
+   * prefix when `prefix` is true, and `valuePrefix`/`valueSuffix` around it. `null` is an empty string.
+   */
+  function formatNumber(value, format = {}, prefixes = prefixesOf(null), locale = undefined) {
+    if (value === null || value === undefined || value === "") return "";
+    const n = Number(value);
+    if (!Number.isFinite(n)) return String(value);
+    const fmt = isObject(format) ? format : {};
+    let max = Number.isFinite(Number(fmt.maximumFractionDigits)) ? Math.max(0, Math.min(20, Number(fmt.maximumFractionDigits))) : undefined;
+    let min = Number.isFinite(Number(fmt.minimumFractionDigits)) ? Math.max(0, Math.min(20, Number(fmt.minimumFractionDigits))) : undefined;
+    if (min !== undefined && max !== undefined && min > max) min = max;
+    const options = { useGrouping: fmt.useGrouping !== false };
+    if (max !== undefined) options.maximumFractionDigits = max;
+    if (min !== undefined) options.minimumFractionDigits = min;
+    let text;
+    if (fmt.style === "percent") {
+      text = new Intl.NumberFormat(locale, { ...options, style: "percent" }).format(n);
+    } else if (fmt.prefix === true && n !== 0) {
+      const magnitude = Math.abs(n);
+      const pick = prefixes.find(p => magnitude >= 10 ** p.power) || prefixes[prefixes.length - 1] || { power: 0, symbol: "" };
+      text = new Intl.NumberFormat(locale, options).format(n / 10 ** pick.power) + pick.symbol;
+    } else {
+      text = new Intl.NumberFormat(locale, options).format(n);
+    }
+    return `${fmt.valuePrefix || ""}${text}${fmt.valueSuffix || ""}`;
+  }
+
+  /** The colour a value takes from `colorThresholds` (`{threshold, color}`, the last one the value reaches), or null. */
+  function thresholdColour(value, thresholds) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    let colour = null;
+    for (const t of list(thresholds).filter(isObject).sort((a, b) => Number(a.threshold) - Number(b.threshold))) {
+      if (n >= Number(t.threshold)) colour = t.color;
+    }
+    return colour;
+  }
+
+  // ------------------------------------------------------------------------------------------------ HTML
+
+  const ALLOWED_TAGS = new Set(["a", "b", "strong", "i", "em", "u", "s", "strike", "sub", "sup", "p", "br", "div", "span",
+    "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code", "hr", "small", "font",
+    "table", "thead", "tbody", "tr", "td", "th", "img", "figure", "figcaption"]);
+  const DROP_WITH_CONTENT = new Set(["script", "style", "iframe", "object", "embed", "noscript", "template", "svg", "math", "frame", "frameset", "applet", "form", "textarea", "select"]);
+  const VOID = new Set(["br", "hr", "img"]);
+  const ALLOWED_ATTRS = new Set(["href", "title", "style", "align", "colspan", "rowspan", "src", "alt", "width", "height", "color", "size", "target"]);
+  const ALLOWED_STYLE = new Set(["color", "background-color", "text-align", "font-size", "font-weight", "font-style",
+    "text-decoration", "line-height", "vertical-align", "margin", "margin-top", "margin-bottom", "padding"]);
+
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /** A URL the sanitiser lets through: http, https, mailto, or relative to this page. */
+  function safeUrl(url, forImage = false) {
+    const text = String(url || "").trim().replace(/[\u0000-\u001f\s]+/g, "");
+    if (!text) return null;
+    if (/^(https?:|mailto:)/i.test(text) && !(forImage && /^mailto:/i.test(text))) return url.trim();
+    if (/^[a-z][a-z0-9+.-]*:/i.test(text)) return null;
+    return url.trim();
+  }
+
+  function safeStyle(css) {
+    return String(css || "").split(";").map(rule => {
+      const at = rule.indexOf(":");
+      if (at < 0) return null;
+      const name = rule.slice(0, at).trim().toLowerCase();
+      const value = rule.slice(at + 1).trim();
+      if (!ALLOWED_STYLE.has(name) || /url\s*\(|expression|javascript|[<>\\]/i.test(value)) return null;
+      return `${name}: ${value}`;
+    }).filter(Boolean).join("; ");
+  }
+
+  /**
+   * HTML from a dashboard, kept to formatting (ADR-320 §5.3): an allow-list of elements and attributes, no script, no
+   * handler, no frame, links only http, https, mailto or relative. Written as a tokenizer rather than with the DOM so
+   * that it runs, and is tested, in Node.
+   */
+  function sanitizeHtml(html) {
+    const source = String(html ?? "");
+    let out = "";
+    let at = 0;
+    let dropping = null;
+    const tag = /<!--[\s\S]*?-->|<(\/?)([A-Za-z][A-Za-z0-9-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*(\/?)>/g;
+    let m;
+    while ((m = tag.exec(source))) {
+      const text = source.slice(at, m.index);
+      if (!dropping) out += text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      at = tag.lastIndex;
+      if (m[0].startsWith("<!--")) continue;
+      const closing = m[1] === "/";
+      const name = m[2].toLowerCase();
+      if (dropping) {
+        if (closing && name === dropping) dropping = null;
+        continue;
+      }
+      if (DROP_WITH_CONTENT.has(name)) {
+        if (!closing && m[4] !== "/") dropping = name;
+        continue;
+      }
+      if (!ALLOWED_TAGS.has(name)) continue;
+      if (closing) { if (!VOID.has(name)) out += `</${name}>`; continue; }
+      const attrs = [];
+      const attr = /([^\s"'>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g;
+      let a;
+      while ((a = attr.exec(m[3]))) {
+        const key = a[1].toLowerCase();
+        let value = a[2] === undefined ? "" : a[2].replace(/^["']|["']$/g, "");
+        value = value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+        if (!ALLOWED_ATTRS.has(key)) continue;
+        if (key === "href") { const u = safeUrl(value); if (!u) continue; value = u; }
+        if (key === "src") { if (name !== "img") continue; const u = safeUrl(value, true); if (!u) continue; value = u; }
+        if (key === "style") { value = safeStyle(value); if (!value) continue; }
+        if (key === "target") value = "_blank";
+        attrs.push(`${key}="${escapeHtml(value)}"`);
+      }
+      if (name === "a" && attrs.some(x => x.startsWith("target="))) attrs.push('rel="noopener noreferrer"');
+      out += `<${name}${attrs.length ? " " + attrs.join(" ") : ""}>`;
+    }
+    if (!dropping) out += source.slice(at).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return out;
+  }
+
+  /** Text without tags, for a name said in a sentence. */
+  function stripTags(html) {
+    return String(html || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+  }
+
+  /**
+   * A template with `{name}` placeholders filled from `values` — escaped, then sanitised as a whole, so a value can
+   * neither open a tag nor smuggle a script address into a link. `formatValue(name, value)` formats each one.
+   */
+  function fillTemplate(template, values, formatValue = (name, value) => value) {
+    const filled = String(template ?? "").replace(/\{([^{}\s][^{}]*)\}/g, (whole, name) => {
+      const key = name.trim();
+      if (!Object.prototype.hasOwnProperty.call(values || {}, key)) return whole;
+      const v = formatValue(key, values[key]);
+      return escapeHtml(v === null || v === undefined ? "" : v);
+    });
+    return sanitizeHtml(filled);
+  }
+
+  // ------------------------------------------------------------------------------------------------ the designer's edits
+
+  /** A new id in the GUID shape the observed items use. */
+  function newId(random = Math.random) {
+    const hex = n => Array.from({ length: n }, () => Math.floor(random() * 16).toString(16)).join("");
+    return `${hex(8)}-${hex(4)}-4${hex(3)}-${(8 + Math.floor(random() * 4)).toString(16)}${hex(3)}-${hex(12)}`;
+  }
+
+  /** The current family's empty dashboard (ADR-320 §5.12), as the designer saves it. */
+  function blankDashboard(title, options = {}) {
+    return {
+      version: "4.30.0",
+      authoringApp: "Graticula Studio",
+      authoringAppVersion: String(options.appVersion || "1"),
+      maxPaginationRecords: 50000,
+      maxChartRecords: 10000,
+      timeZone: "system",
+      theme: { type: "defined", id: options.theme === "dark" ? "dark" : "light" },
+      numberPrefixOverrides: DEFAULT_PREFIXES.map(([key, symbol, enabled]) => ({ key, symbol, enabled })),
+      desktopView: {
+        type: "desktop",
+        header: { type: "header", title: String(title || "Untitled dashboard"), logoSize: "small", showSignOutMenu: false, selectors: [] },
+        widgets: [],
+        layout: { type: "dockingLayout", rootElement: { type: "stackLayoutElement", id: newId(options.random), orientation: "col", width: 1, height: 1, elements: [] } },
+        settings: { allowElementResizing: false, allowElementExpansion: true, allowReset: false },
+      },
+    };
+  }
+
+  /** Where a dashboard's layout root and widget list are, in either family. */
+  function containers(raw) {
+    const view = isObject(raw.desktopView) ? raw.desktopView : raw;
+    if (!Array.isArray(view.widgets)) view.widgets = [];
+    if (!isObject(view.layout)) view.layout = {};
+    if (!isObject(view.layout.rootElement)) view.layout.rootElement = { type: "stackLayoutElement", orientation: "col", width: 1, height: 1, elements: [] };
+    return { view, root: view.layout.rootElement, widgets: view.widgets };
+  }
+
+  /** The raw layout element holding `id`, and its parent and index there. */
+  function findElement(node, id, parent = null) {
+    if (!isObject(node)) return null;
+    if (node.type === "itemLayoutElement" && node.id === id) return { node, parent, index: parent ? parent.elements.indexOf(node) : -1 };
+    for (const child of list(node.elements)) {
+      const hit = findElement(child, id, node);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  /** Spreads a stack's children evenly along its direction. */
+  function rebalance(stack) {
+    const kids = list(stack.elements);
+    if (!kids.length) return;
+    const along = stack.orientation === "row" ? "height" : "width";
+    const across = along === "height" ? "width" : "height";
+    for (const k of kids) { k[along] = 1 / kids.length; k[across] = 1; }
+  }
+
+  /** Sets the fractions of a stack's children so they sum to 1, keeping their ratios. */
+  function normaliseFractions(stack) {
+    const kids = list(stack.elements);
+    const along = stack.orientation === "row" ? "height" : "width";
+    const total = kids.reduce((t, k) => t + (Number(k[along]) > 0 ? Number(k[along]) : 0), 0);
+    if (!(total > 0)) { rebalance(stack); return; }
+    for (const k of kids) k[along] = (Number(k[along]) > 0 ? Number(k[along]) : 0) / total;
+  }
+
+  /**
+   * Adds a widget to a dashboard: into the widget list, and into the layout — beside `nextTo` on `side` (left, right,
+   * above, below), or at the end of the root when there is none. A side across the parent stack's direction wraps the
+   * neighbour and the new widget in a stack of their own. Answers the widget.
+   */
+  function addWidget(raw, widget, nextTo = null, side = "right", random = Math.random) {
+    const { root, widgets } = containers(raw);
+    widgets.push(widget);
+    const item = { type: "itemLayoutElement", id: widget.id, width: 1, height: 1 };
+    const hit = nextTo ? findElement(root, nextTo) : null;
+    if (!hit || !hit.parent) {
+      if (!Array.isArray(root.elements)) root.elements = [];
+      root.elements.push(item);
+      rebalance(root);
+      return widget;
+    }
+    const dir = side === "above" || side === "below" ? "row" : "col";
+    const after = side === "right" || side === "below";
+    const parent = hit.parent;
+    if (parent.type === "stackLayoutElement" && parent.orientation === dir) {
+      const along = dir === "row" ? "height" : "width";
+      const half = (Number(hit.node[along]) || 1 / parent.elements.length) / 2;
+      hit.node[along] = half;
+      item[along] = half;
+      item[dir === "row" ? "width" : "height"] = 1;
+      parent.elements.splice(after ? hit.index + 1 : hit.index, 0, item);
+      normaliseFractions(parent);
+      return widget;
+    }
+    const holder = parent.type === "tabsLayoutElement" ? findParentOf(root, parent) : null;
+    const target = holder ? holder : hit;
+    const wrapNode = holder ? parent : hit.node;
+    const wrapParent = holder ? holder.parent : parent;
+    const wrapIndex = wrapParent.elements.indexOf(wrapNode);
+    const stack = { type: "stackLayoutElement", id: newId(random), orientation: dir, width: wrapNode.width, height: wrapNode.height, elements: [] };
+    wrapNode.width = 1; wrapNode.height = 1;
+    stack.elements = after ? [wrapNode, item] : [item, wrapNode];
+    rebalance(stack);
+    wrapParent.elements.splice(wrapIndex, 1, stack);
+    void target;
+    return widget;
+  }
+
+  function findParentOf(node, child, parent = null) {
+    if (node === child) return { node, parent, index: parent ? parent.elements.indexOf(node) : -1 };
+    for (const c of list(node.elements)) {
+      const hit = findParentOf(c, child, node);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  /** Removes a widget from the list, from the header's selectors, from the layout, and from every action's targets. */
+  function removeWidget(raw, id) {
+    const { view, root, widgets } = containers(raw);
+    const at = widgets.findIndex(w => w && w.id === id);
+    if (at >= 0) widgets.splice(at, 1);
+    const header = view.header || raw.headerPanel;
+    if (isObject(header) && Array.isArray(header.selectors)) header.selectors = header.selectors.filter(w => w && w.id !== id);
+    pruneLayout(root, id);
+    const all = [...widgets, ...(isObject(header) ? list(header.selectors) : [])];
+    for (const w of all) {
+      for (const e of list(w.events)) {
+        for (const a of list(e.actions)) {
+          if (Array.isArray(a.targets)) a.targets = a.targets.filter(t => String(t.targetId || "").split("#")[0] !== id);
+        }
+        e.actions = list(e.actions).filter(a => !Array.isArray(a.targets) ? String(a.targetId || "").split("#")[0] !== id : a.targets.length);
+      }
+      if (Array.isArray(w.events)) w.events = w.events.filter(e => list(e.actions).length);
+    }
+  }
+
+  /** Takes an item out of the layout tree, collapsing a container left with one child or none. */
+  function pruneLayout(node, id) {
+    if (!isObject(node) || !Array.isArray(node.elements)) return;
+    node.elements = node.elements.filter(e => !(e.type === "itemLayoutElement" && e.id === id));
+    for (const child of node.elements) pruneLayout(child, id);
+    node.elements = node.elements.filter(e => e.type === "itemLayoutElement" || list(e.elements).length);
+    node.elements = node.elements.map(e => {
+      if (e.type === "stackLayoutElement" && e.elements.length === 1) {
+        const only = e.elements[0];
+        only.width = e.width; only.height = e.height;
+        return only;
+      }
+      return e;
+    });
+    if (node.type === "stackLayoutElement") normaliseFractions(node);
+  }
+
+  /** Moves a widget one place earlier (-1) or later (+1) among its siblings. */
+  function moveWidget(raw, id, by) {
+    const { root } = containers(raw);
+    const hit = findElement(root, id);
+    if (!hit || !hit.parent) return false;
+    const to = hit.index + by;
+    if (to < 0 || to >= hit.parent.elements.length) return false;
+    const [node] = hit.parent.elements.splice(hit.index, 1);
+    hit.parent.elements.splice(to, 0, node);
+    return true;
+  }
+
+  /**
+   * Grows (+) or shrinks (-) a widget along its parent stack by `step` of the parent, taking the space from (or giving
+   * it to) its siblings in proportion. Nothing goes below 5 %.
+   */
+  function resizeWidget(raw, id, step) {
+    const { root } = containers(raw);
+    let hit = findElement(root, id);
+    if (hit && hit.parent && hit.parent.type === "tabsLayoutElement") hit = findParentOf(root, hit.parent);
+    if (!hit || !hit.parent || hit.parent.type !== "stackLayoutElement" || hit.parent.elements.length < 2) return false;
+    const along = hit.parent.orientation === "row" ? "height" : "width";
+    normaliseFractions(hit.parent);
+    const others = hit.parent.elements.filter(e => e !== hit.node);
+    const room = others.reduce((t, e) => t + e[along], 0);
+    const next = Math.max(0.05, Math.min(1 - 0.05 * others.length, hit.node[along] + step));
+    const change = next - hit.node[along];
+    if (Math.abs(change) < 1e-9) return false;
+    hit.node[along] = next;
+    for (const e of others) e[along] = Math.max(0.05, e[along] - change * (room > 0 ? e[along] / room : 1 / others.length));
+    normaliseFractions(hit.parent);
+    return true;
+  }
+
+  // ------------------------------------------------------------------------------------------------ exports
+
+  const api = {
+    DRAWN, KNOWN_NOT_DRAWN, typeName, isDrawn,
+    read, layoutIds, wiring, sourceKey,
+    filterSql, ruleSql, period, timestamp, literal, and, field,
+    statisticQuery, featureQuery, clientStatistics,
+    selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
+    plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
+    prefixesOf, formatNumber, thresholdColour,
+    sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
+    newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
+  };
+
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.GraticulaDashboard = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

@@ -1,0 +1,369 @@
+// Studio's dashboards headless (ADR-320): the reader on both observed families, the queries widgets ask, the
+// predicates selectors and actions add, the number formats, the HTML sanitiser and the designer's layout edits —
+// on this project's own fixtures (tests/studio-js/fixtures), never on a customer's items. Run: node --test tests/studio-js
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+
+const D = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "dashboard-core.js"));
+const fixture = name => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8"));
+
+const current = () => D.read(fixture("dashboard-current.json"));
+const classic = () => D.read(fixture("dashboard-classic.json"));
+
+// ------------------------------------------------------------------------------------------------- reading
+
+test("the current family is read from desktopView: header selectors, body widgets, docking layout, theme object", () => {
+  const m = current();
+  assert.equal(m.family, "current");
+  assert.equal(m.version, "4.30.0");
+  assert.equal(m.theme, "light");
+  assert.equal(m.header.title, "Park inspections");
+  assert.deepEqual(m.header.selectors, ["sel-kind"]);
+  assert.equal(m.widgets.get("sel-kind").place, "header");
+  assert.equal(m.layout.kind, "stack");
+  assert.equal(m.layout.dir, "col");
+  assert.equal(m.layout.children.length, 3);
+  assert.ok(m.arcadeItems.has("c0ffee00-0000-4000-8000-000000000001"));
+  assert.deepEqual(m.unplaced, ["w-future"]);
+});
+
+test("the classic family is read from the top level: headerPanel, widgets, layout, theme string, settings", () => {
+  const m = classic();
+  assert.equal(m.family, "classic");
+  assert.equal(m.version, 27);
+  assert.equal(m.theme, "dark");
+  assert.deepEqual(m.header.selectors, ["c-sel", "c-date"]);
+  assert.equal(m.maxPaginationRecords, 20000);
+  assert.deepEqual(m.unplaced, ["c-embed"], "a widget the layout does not place is still drawn, after it");
+  assert.match(m.notices.join(" "), /not placed/);
+});
+
+test("the layout is read in reading order: a column's children left to right, a row's top to bottom, tabs in order", () => {
+  assert.deepEqual(D.layoutIds(current().layout), ["w-indicator", "w-gauge", "w-list", "w-map", "w-table", "w-number", "w-date",
+    "w-serial", "w-pie", "w-crews", "w-details", "w-legend", "w-rich", "w-embed"]);
+  const tabs = classic().layout.children[0].children[1];
+  assert.equal(tabs.kind, "tabs");
+  assert.deepEqual(tabs.children.map(c => c.tabName), ["Stores", "Kinds"]);
+});
+
+test("every widget type the runtime draws is in a fixture, and anything else is named, not drawn", () => {
+  const types = new Set([...current().widgets.values(), ...classic().widgets.values()].map(w => w.type));
+  for (const type of Object.keys(D.DRAWN)) assert.ok(types.has(type), `${type} is in a fixture`);
+  const future = current().widgets.get("w-future");
+  assert.equal(future.drawn, false);
+  assert.equal(D.typeName("sparkleWidget"), "sparkleWidget");
+  assert.equal(D.typeName("histogramWidget"), "Histogram");
+  assert.equal(D.typeName("tableWidget"), "Table");
+});
+
+test("actions are read in both shapes: the classic flat action with fieldMap, and the targets list", () => {
+  const c = classic().widgets.get("c-sel").events[0].actions;
+  assert.deepEqual(c[1].targets[0], { widgetId: "c-bar", dataset: "main", by: "whereClause", requiresSelection: false, fieldMap: [{ source: "depot", target: "store" }] });
+  const t = current().widgets.get("w-list").events[0].actions;
+  assert.deepEqual(t.map(a => a.type), ["zoom", "flashGeometry", "filter"]);
+  assert.equal(t[0].targets[0].widgetId, "w-map");
+  assert.equal(t[0].targets[0].dataset, null);
+  assert.equal(t[2].targets[0].requiresSelection, true);
+});
+
+test("selection modes are read from selectionMode, actionMode and a selector's selection type", () => {
+  assert.equal(classic().widgets.get("c-bar").multiple, true);
+  assert.equal(current().widgets.get("w-pie").multiple, true);
+  assert.equal(current().widgets.get("w-serial").multiple, false);
+  assert.equal(current().widgets.get("sel-kind").multiple, true);
+});
+
+test("a JSON that is not an object reads as an empty dashboard rather than throwing", () => {
+  const m = D.read(null);
+  assert.equal(m.widgets.size, 0);
+  assert.equal(m.layout, null);
+});
+
+// ------------------------------------------------------------------------------------------------- filters
+
+test("a dataset's filter tree becomes SQL: nested groups, IN, NOT IN, NULL, and quotes doubled", () => {
+  assert.equal(D.filterSql(current().widgets.get("w-indicator").datasets[0].filter), "status = 'open'");
+  const sql = D.filterSql({ type: "filterGroup", condition: "OR", rules: [
+    { type: "filterRule", field: { name: "kind", type: "esriFieldTypeString" }, operator: "is_in", constraint: { type: "values", values: ["bench", "o'clock"] } },
+    { type: "filterRule", field: { name: "score", type: "esriFieldTypeInteger" }, operator: "is_not_in", constraint: { type: "values", values: [1, 2] } },
+    { type: "filterRule", field: { name: "crew", type: "esriFieldTypeString" }, operator: "is_not_null", constraint: { type: "nil" } } ] });
+  assert.equal(sql, "((kind IN ('bench', 'o''clock')) OR (score NOT IN (1, 2)) OR (crew IS NOT NULL))");
+});
+
+test("a period is a half-open range in the viewer's zone, written as UTC timestamps", () => {
+  const now = new Date(2026, 10, 24, 15, 0, 0); // Tuesday 24 November 2026, local
+  const [s, e] = D.period("thisMonth", now);
+  assert.equal(s.getTime(), new Date(2026, 10, 1).getTime());
+  assert.equal(e.getTime(), new Date(2026, 11, 1).getTime());
+  const [ws] = D.period("thisWeek", now);
+  assert.equal(ws.getDay(), 0);
+  const [ls, le] = D.period("lastMonth", now);
+  assert.equal(ls.getMonth(), 9);
+  assert.equal(le.getMonth(), 10);
+  const sql = D.ruleSql({ type: "filterRule", field: { name: "delivered", type: "esriFieldTypeDate" }, operator: "is_on", constraint: { type: "period", value: "thisMonth" } }, now);
+  assert.equal(sql, `(delivered >= ${D.timestamp(new Date(2026, 10, 1))} AND delivered < ${D.timestamp(new Date(2026, 11, 1))})`);
+  assert.match(D.timestamp(Date.UTC(2026, 0, 2, 3, 4, 5)), /^TIMESTAMP '2026-01-02 03:04:05'$/);
+});
+
+test("a field name that is not an identifier and an operator nobody knows are refused, not passed on", () => {
+  assert.throws(() => D.ruleSql({ field: { name: "a; drop table x" }, operator: "equal", constraint: { value: 1 } }), /not a field name/);
+  assert.throws(() => D.ruleSql({ field: { name: "a" }, operator: "resembles", constraint: { value: 1 } }), /not one this runtime knows/);
+  assert.throws(() => D.literal("NaN-ish", "esriFieldTypeInteger"), /not a number/);
+});
+
+// ------------------------------------------------------------------------------------------------- queries
+
+test("a statistic widget asks outStatistics, groupByFieldsForStatistics and orderByFields", () => {
+  const serial = current().widgets.get("w-serial");
+  const q = D.statisticQuery(serial.datasets[0], "1=1");
+  assert.deepEqual(JSON.parse(q.outStatistics), [{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "value" }]);
+  assert.equal(q.groupByFieldsForStatistics, "status");
+  assert.equal(q.orderByFields, "value DESC");
+  assert.equal(q.returnGeometry, "false");
+});
+
+test("a feature widget asks for its fields, its order and at most maxFeatures; a geometry filter is an envelope", () => {
+  const list = current().widgets.get("w-list");
+  const q = D.featureQuery(list.datasets[0], "1=1", { geometry: true, envelope: { xmin: 1, ymin: 2, xmax: 3, ymax: 4 } });
+  assert.equal(q.outFields, "*");
+  assert.equal(q.resultRecordCount, "25");
+  assert.equal(q.orderByFields, "inspected DESC");
+  assert.equal(q.geometryType, "esriGeometryEnvelope");
+  assert.equal(JSON.parse(q.geometry).xmax, 3);
+  const t = D.featureQuery(current().widgets.get("w-table").datasets[0], "x = 1");
+  assert.equal(t.outFields, "kind,status,crew,cost,inspected");
+  assert.equal(t.returnGeometry, "false");
+});
+
+test("each widget's plan: statistics, features, static numbers, and a data expression set aside", () => {
+  const m = current();
+  const kinds = id => D.plan(m.widgets.get(id)).map(p => `${p.dataset.name}:${p.kind}`);
+  assert.deepEqual(kinds("w-indicator"), ["main:stat", "reference:stat"]);
+  assert.deepEqual(kinds("w-gauge"), ["min:static", "max:static", "main:stat"]);
+  assert.deepEqual(kinds("w-list"), ["main:features"]);
+  assert.deepEqual(kinds("w-table"), ["main:features"]);
+  assert.deepEqual(kinds("w-details"), ["main:features"]);
+  assert.deepEqual(kinds("w-crews"), ["main:arcade"]);
+  assert.deepEqual(kinds("sel-kind"), ["main:stat"]);
+  assert.deepEqual(kinds("w-rich"), []);
+});
+
+test("client-side statistics answer rows shaped like the server's", () => {
+  const rows = D.clientStatistics([{ attributes: { crew: "a", cost: 2 } }, { attributes: { crew: "a", cost: 4 } }, { attributes: { crew: "b", cost: 1 } }],
+    { groupBy: ["crew"], statistics: [{ statisticType: "sum", onStatisticField: "cost", outStatisticFieldName: "value" }, { statisticType: "avg", onStatisticField: "cost", outStatisticFieldName: "mean" }] });
+  assert.deepEqual(rows, [{ crew: "a", value: 6, mean: 3 }, { crew: "b", value: 1, mean: 1 }]);
+});
+
+// ------------------------------------------------------------------------------------------------- wiring
+
+test("a category selection filters each target through the source's field, added to the target's own filter", () => {
+  const m = current();
+  const c = D.datasetCondition(m, "w-indicator", "main", { "sel-kind": { values: ["bench", "lamp"] } });
+  assert.equal(c.where, "(status = 'open') AND (kind IN ('bench', 'lamp'))");
+  assert.equal(c.waiting, null);
+  const none = D.datasetCondition(m, "w-indicator", "main", {});
+  assert.equal(none.where, "status = 'open'");
+});
+
+test("a classic fieldMap renames the field on the target; a single value is =, and a null is IS NULL", () => {
+  const m = classic();
+  assert.equal(D.datasetCondition(m, "c-bar", "main", { "c-sel": { values: ["North"] } }).where, "store = 'North'");
+  assert.equal(D.datasetCondition(m, "c-bar", "main", { "c-sel": { values: ["North", null] } }).where, "(store = 'North' OR store IS NULL)");
+});
+
+test("a target that requires a selection waits, naming its source, until something is selected", () => {
+  const m = current();
+  const waiting = D.datasetCondition(m, "w-details", "main", {});
+  assert.equal(waiting.waiting, "Latest inspections");
+  const picked = D.datasetCondition(m, "w-details", "main", { "w-list": { objectIds: [7], idField: "objectid" } });
+  assert.equal(picked.waiting, null);
+  assert.equal(picked.where, "objectid IN (7)");
+});
+
+test("number and date selectors write ranges onto the field their fieldMap names", () => {
+  const m = current();
+  assert.equal(D.datasetCondition(m, "w-pie", "main", { "w-number": { min: 10, max: 250 } }).where, "cost BETWEEN 10 AND 250");
+  assert.equal(D.datasetCondition(m, "w-pie", "main", { "w-number": { min: 10, max: "" } }).where, "cost >= 10");
+  const at = Date.UTC(2026, 10, 1);
+  assert.equal(D.datasetCondition(m, "w-serial", "main", { "w-date": { min: at, max: null, fieldType: "esriFieldTypeDate" } }).where,
+    "inspected >= TIMESTAMP '2026-11-01 00:00:00'");
+});
+
+test("a selection in a chart filters a list; several sources on one target are joined with AND", () => {
+  const m = current();
+  const c = D.datasetCondition(m, "w-table", "main", { "sel-kind": { values: ["lamp"] }, "w-pie": { values: ["bench"] } });
+  assert.equal(c.where, "(kind = 'bench') AND (kind = 'lamp')");
+});
+
+test("a geometry filter collects the selection's extent rather than a where clause", () => {
+  const m = D.read({ widgets: [
+    { id: "a", type: "listWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "x", layerId: 0 } }],
+      events: [{ type: "selectionChanged", actions: [{ type: "filter", targets: [{ targetId: "b#main", by: "geometry" }] }] }] },
+    { id: "b", type: "indicatorWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "y", layerId: 0 }, statisticDefinitions: [{ statisticType: "count", onStatisticField: "id", outStatisticFieldName: "value" }] }] }] });
+  const c = D.datasetCondition(m, "b", "main", { a: { objectIds: [1, 2], extent: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } } });
+  assert.equal(c.where, "1=1");
+  assert.deepEqual(c.envelope, { xmin: 0, ymin: 0, xmax: 1, ymax: 1 });
+});
+
+test("a map layer target takes the filter on that layer", () => {
+  assert.deepEqual(D.mapLayerConditions(current(), "w-map", { "sel-kind": { values: ["bench"] } }), { "insp-layer": "kind = 'bench'" });
+});
+
+test("the selection field is a chart's category, a selector's group-by, or a number selector's own", () => {
+  const m = current();
+  assert.equal(D.selectionField(m.widgets.get("w-serial")), "status");
+  assert.equal(D.selectionField(m.widgets.get("sel-kind")), "kind");
+  assert.equal(D.selectionField(m.widgets.get("w-number")), "value");
+  assert.equal(D.selectionField(classic().widgets.get("c-bar")), "store");
+});
+
+// ------------------------------------------------------------------------------------------------- specs
+
+test("a chart's spec is read from chartConfig in the current family and from graphs in the classic", () => {
+  const s = D.chartSpec(current().widgets.get("w-serial"));
+  assert.equal(s.categoryField, "status");
+  assert.equal(s.valueField, "value");
+  assert.equal(s.seriesColour, "rgba(31, 95, 168, 1)");
+  const pie = D.chartSpec(current().widgets.get("w-pie"));
+  assert.equal(pie.colours.get("lamp"), "rgba(146, 98, 13, 1)");
+  assert.equal(pie.innerRadius, 45);
+  assert.equal(pie.labelsAsPercentage, true);
+  const c = D.chartSpec(classic().widgets.get("c-bar"));
+  assert.equal(c.categoryField, "store");
+  assert.equal(c.rotate, true);
+  assert.equal(c.seriesColour, "#2f7a55");
+  const points = D.chartPoints([{ attributes: { status: "open", value: 3 } }, { attributes: { status: null, value: 1 } }], s);
+  assert.deepEqual(points.map(p => p.label), ["Open", "None"]);
+});
+
+test("an indicator fills its sections with formatted value, reference and percentage, and takes a threshold colour", () => {
+  const ind = current().widgets.get("w-indicator");
+  const spec = D.indicatorSpec(ind, { main: 12, reference: 48 }, D.prefixesOf(null), "en-US");
+  assert.equal(spec.middle.html, "12");
+  assert.equal(spec.top.html, "of 48");
+  assert.equal(spec.bottom.html, "25% open");
+  assert.equal(spec.middle.colour, "#a5342a");
+  const low = D.indicatorSpec(ind, { main: 3, reference: 48 }, D.prefixesOf(null), "en-US");
+  assert.equal(low.middle.colour, "#1f6f43");
+});
+
+test("a gauge reads static bounds, statistic bounds and the classic axis, and colours by threshold", () => {
+  const g = D.gaugeSpec(current().widgets.get("w-gauge"), { min: 0, max: 10, main: 6 });
+  assert.equal(g.fraction, 0.6);
+  assert.equal(g.colour, "#92620d");
+  const c = D.gaugeSpec(classic().widgets.get("c-gauge"), { min: 0, max: 40, main: 15 });
+  assert.equal(c.percent, true);
+  assert.equal(c.shown, 0.375);
+  assert.equal(c.colour, "#cc3333");
+  assert.equal(c.startAngle, -120);
+});
+
+test("a table's columns come from fieldInfos, else the dataset's fields", () => {
+  assert.deepEqual(D.tableColumns(current().widgets.get("w-table")).map(c => c.label), ["Kind", "Status", "Crew", "Cost", "Inspected"]);
+  const bare = D.read({ widgets: [{ id: "t", type: "tableWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "x", layerId: 0 }, groupByFields: ["kind"], statisticDefinitions: [{ statisticType: "count", onStatisticField: "id", outStatisticFieldName: "n" }] }] }] });
+  assert.deepEqual(D.tableColumns(bare.widgets.get("t")).map(c => c.name), ["kind", "n"]);
+});
+
+// ------------------------------------------------------------------------------------------------- numbers
+
+test("numbers are formatted with the widget's own Intl arguments, prefixes and affixes", () => {
+  const p = D.prefixesOf(current().raw.numberPrefixOverrides);
+  assert.equal(D.formatNumber(12345, { prefix: true, maximumFractionDigits: 1 }, p, "en-US"), "12.3k");
+  assert.equal(D.formatNumber(2500000, { prefix: true, maximumFractionDigits: 2 }, p, "en-US"), "2.5M");
+  assert.equal(D.formatNumber(999, { prefix: true }, p, "en-US"), "999");
+  assert.equal(D.formatNumber(0.256, { style: "percent", maximumFractionDigits: 1 }, p, "en-US"), "25.6%");
+  assert.equal(D.formatNumber(1234.5, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 }, p, "en-US"), "1234.50");
+  assert.equal(D.formatNumber(1234.5, { useGrouping: true, maximumFractionDigits: 0, valuePrefix: "≈", valueSuffix: " ₺" }, p, "en-US"), "≈1,235 ₺");
+  assert.equal(D.formatNumber(1234.5, { maximumFractionDigits: 1 }, p, "tr-TR"), "1.234,5");
+  assert.equal(D.formatNumber(null, {}, p), "");
+  assert.equal(D.formatNumber(5, { minimumFractionDigits: 4, maximumFractionDigits: 1 }, p, "en-US"), "5.0", "a minimum above the maximum is clamped");
+});
+
+test("the default prefixes are those the observed items enable: none below the base", () => {
+  const p = D.prefixesOf(null);
+  assert.equal(D.formatNumber(0.004, { prefix: true, maximumFractionDigits: 3 }, p, "en-US"), "0.004");
+  assert.equal(D.formatNumber(3e9, { prefix: true }, p, "en-US"), "3G");
+});
+
+// ------------------------------------------------------------------------------------------------- HTML
+
+test("rich text keeps formatting and loses scripts, handlers, frames and script addresses", () => {
+  const rich = current().widgets.get("w-rich").raw.text;
+  const clean = D.sanitizeHtml(rich);
+  assert.doesNotMatch(clean, /script|onerror|alert/i);
+  assert.match(clean, /<h3>About this dashboard<\/h3>/);
+  assert.match(clean, /<p style="color: #566275">/);
+  assert.match(clean, /<a href="https:\/\/example.org\/parks">parks team<\/a>/);
+  assert.equal(D.sanitizeHtml('<a href="javascript:alert(1)">x</a>'), "<a>x</a>");
+  assert.equal(D.sanitizeHtml('<a href=" jav&#x09;ascript:x">x</a>').includes("javascript"), false);
+  assert.equal(D.sanitizeHtml('<iframe src="https://x"></iframe>ok'), "ok");
+  assert.equal(D.sanitizeHtml('<p style="background:url(x)">t</p>'), "<p>t</p>");
+  assert.equal(D.sanitizeHtml('<img src="data:image/png;base64,AA">'), "<img>");
+  assert.equal(D.sanitizeHtml("a < b > c"), "a &lt; b &gt; c");
+  assert.equal(D.sanitizeHtml('<a href="https://x" target="_top">x</a>'), '<a href="https://x" target="_blank" rel="noopener noreferrer">x</a>');
+});
+
+test("a template is filled with escaped values, so a value cannot open a tag", () => {
+  const out = D.fillTemplate("<p><b>{kind}</b> {missing}</p>", { kind: "<img src=x onerror=alert(1)>" });
+  assert.equal(out, "<p><b>&lt;img src=x onerror=alert(1)&gt;</b> {missing}</p>");
+  assert.equal(D.fillTemplate('<a href="{url}">go</a>', { url: "javascript:alert(1)" }), "<a>go</a>");
+});
+
+// ------------------------------------------------------------------------------------------------- the designer
+
+test("a blank dashboard is the current family and reads back as one", () => {
+  const raw = D.blankDashboard("New", { random: () => 0.5 });
+  const m = D.read(raw);
+  assert.equal(m.family, "current");
+  assert.equal(m.header.title, "New");
+  assert.equal(raw.desktopView.layout.type, "dockingLayout");
+});
+
+test("adding beside, removing, moving and resizing keep the layout a tree whose fractions sum to 1", () => {
+  const raw = D.blankDashboard("Edit", { random: () => 0.1 });
+  const w = id => ({ id, type: "richTextWidget", name: id, text: id });
+  D.addWidget(raw, w("a"));
+  D.addWidget(raw, w("b"));
+  D.addWidget(raw, w("c"), "b", "below");
+  let m = D.read(raw);
+  assert.deepEqual(D.layoutIds(m.layout), ["a", "b", "c"]);
+  assert.equal(m.layout.children[1].kind, "stack");
+  assert.equal(m.layout.children[1].dir, "row");
+  const sum = node => node.children.reduce((t, c) => t + (node.dir === "row" ? c.height : c.width), 0);
+  assert.ok(Math.abs(sum(m.layout) - 1) < 1e-9);
+
+  assert.equal(D.resizeWidget(raw, "a", 0.2), true);
+  m = D.read(raw);
+  assert.ok(Math.abs(m.layout.children[0].width - 0.7) < 1e-9);
+  assert.ok(Math.abs(sum(m.layout) - 1) < 1e-9);
+
+  assert.equal(D.moveWidget(raw, "c", -1), true);
+  assert.deepEqual(D.layoutIds(D.read(raw).layout), ["a", "c", "b"]);
+
+  D.removeWidget(raw, "c");
+  m = D.read(raw);
+  assert.deepEqual(D.layoutIds(m.layout), ["a", "b"]);
+  assert.equal(m.layout.children[1].kind, "item", "a stack left with one child collapses into it");
+  assert.equal(raw.desktopView.widgets.length, 2);
+});
+
+test("removing a widget removes the actions that target it", () => {
+  const raw = fixture("dashboard-current.json");
+  D.removeWidget(raw, "w-table");
+  const m = D.read(raw);
+  const targets = [...m.widgets.values()].flatMap(w => w.events.flatMap(e => e.actions.flatMap(a => a.targets.map(t => t.widgetId))));
+  assert.ok(!targets.includes("w-table"));
+  assert.ok(!D.layoutIds(m.layout).includes("w-table"));
+});
+
+test("an edit keeps what the reader does not understand", () => {
+  const raw = fixture("dashboard-current.json");
+  raw.desktopView.widgets[0].somethingNew = { kept: true };
+  D.addWidget(raw, { id: "z", type: "richTextWidget", text: "" }, "w-map", "right");
+  assert.deepEqual(raw.desktopView.widgets[0].somethingNew, { kept: true });
+  assert.equal(raw.desktopView.settings.allowReset, false);
+});
