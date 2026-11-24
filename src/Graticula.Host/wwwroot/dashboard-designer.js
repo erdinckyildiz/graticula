@@ -149,7 +149,8 @@
     $("dbDesign").hidden = true;
     $("dbDesign").innerHTML = "";
     if (page) page.state.onSelectWidget = null;
-    window.removeEventListener("beforeunload", warnUnsaved);
+    // Never dropped while something is unsaved (UX review D1): the page asks before it closes the designer that way.
+    if (!dirty) window.removeEventListener("beforeunload", warnUnsaved);
   }
 
   function warnUnsaved(e) {
@@ -164,13 +165,28 @@
   }
 
   /** Something changed: the dashboard is drawn again and the panel says it is unsaved. */
-  function changed(text = "Changed. Not saved yet.") {
+  function changed(text = "Changed. Not saved yet.", keepUndo = false) {
     dirty = true;
     page.render();
     markChosen();
     tell(text);
     const save = $("ddSave");
     if (save) save.removeAttribute("aria-disabled");
+    if ($("ddSaved")) $("ddSaved").textContent = "Not saved";
+    if (!keepUndo) { undoable = null; if ($("ddUndo")) $("ddUndo").hidden = true; }
+    window.addEventListener("beforeunload", warnUnsaved);
+  }
+
+  /** What Remove took away, until the next change: the whole JSON before it, and the widget's name and id. */
+  let undoable = null;
+
+  function undo() {
+    if (!undoable) return;
+    page.state.raw = JSON.parse(undoable.json);
+    chosen = undoable.id;
+    const name = undoable.name;
+    changed(`“${name}” is back.`);
+    draw().then(() => $(`ddPick-${chosen}`)?.focus());
   }
 
   function tell(text, bad = false) {
@@ -206,17 +222,24 @@
 
     // The heading, Save, Done and the live status are drawn once and kept, so that a sentence said after a redraw lands
     // in a live region that already existed (the second of the two faults every new screen has).
+    // The head stays in view while the panel scrolls (at the bottom of the screen on a phone), as Map Viewer keeps
+    // "Not saved · Save" in its header (UX review D3).
     if (!$("ddBody")) {
       panel.innerHTML = `
-        <h2 id="dbDesignTitle">Design this dashboard</h2>
-        <div class="row">
-          <button type="button" class="primary" id="ddSave"${dirty ? "" : ' aria-disabled="true"'}>Save</button>
-          <a href="#" id="ddDone">Done</a>
+        <div class="ddHead">
+          <h2 id="dbDesignTitle">Design this dashboard</h2>
+          <div class="row">
+            <button type="button" class="primary" id="ddSave"${dirty ? "" : ' aria-disabled="true"'}>Save</button>
+            <span id="ddSaved" class="hint">${dirty ? "Not saved" : ""}</span>
+            <a href="#" id="ddDone">Done</a>
+          </div>
+          <p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p>
+          <button type="button" id="ddUndo" hidden>Undo</button>
         </div>
-        <p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p>
         <div id="ddBody"></div>`;
       $("ddSave").addEventListener("click", save);
       $("ddDone").addEventListener("click", done);
+      $("ddUndo").addEventListener("click", undo);
     }
     $("ddBody").innerHTML = `
       <fieldset><legend>Dashboard</legend>
@@ -226,10 +249,7 @@
 
       <fieldset><legend>Add a widget</legend>
         <div class="field"><label for="ddAddType">Kind</label><select id="ddAddType">${MAKES.map(t => `<option value="${t}">${h(D.typeName(t))}</option>`).join("")}</select></div>
-        <div class="field"><label for="ddAddWhere">Where</label><select id="ddAddWhere">
-          <option value="end">At the end</option>
-          ${w && !SELECTOR.has(w.type) ? `<option value="right">Right of “${h(w.name)}”</option><option value="below">Below “${h(w.name)}”</option>` : ""}
-          <option value="header">In the header (selectors)</option></select></div>
+        <div class="field"><label for="ddAddWhere">Where</label><select id="ddAddWhere">${whereOptions(MAKES[0], w)}</select></div>
         <button type="button" id="ddAdd">Add</button>
       </fieldset>
 
@@ -242,6 +262,22 @@
       <div id="ddWidget">${w ? await widgetForm(raw, w) : ""}</div>`;
     if (had && $(had)) $(had).focus({ preventScroll: true });
     wire(panel);
+  }
+
+  /** The places a widget of this kind can be added (UX review D9): selectors in the header or the layout, others in the layout. */
+  function whereOptions(type, w) {
+    const beside = w && !SELECTOR.has(w.type) && !isHeaderWidget(w.id)
+      ? `<option value="right">Right of “${h(w.name)}”</option><option value="below">Below “${h(w.name)}”</option>` : "";
+    return SELECTOR.has(type)
+      ? `<option value="header">In the header</option><option value="end">In the layout, at the end</option>${beside}`
+      : `<option value="end">At the end of the layout</option>${beside}`;
+  }
+
+  /** Whether a widget is one of the header's selectors, which the layout does not place. */
+  function isHeaderWidget(id) {
+    const raw = page.state.raw;
+    const header = D.containers(raw).view.header || raw.headerPanel;
+    return !!(header && (header.selectors || []).some(x => x && x.id === id));
   }
 
   /** The chosen widget's settings, by its type. */
@@ -314,13 +350,18 @@
     }
     if (SOURCE_CAPABLE.has(w.type)) html += await targetsField(raw, w);
 
+    const headerOne = isHeaderWidget(w.id);
+    const holder = headerOne ? null : D.findElement(D.containers(raw).root, w.id);
+    const across = holder && holder.parent && holder.parent.type === "stackLayoutElement" ? holder.parent.orientation : null;
+    const [grow, shrink] = across === "row" ? ["Taller", "Shorter"] : ["Wider", "Narrower"];
     html += `</fieldset>
       <fieldset><legend>Place</legend>
-        <div class="row">
-          <button type="button" id="ddEarlier">Move earlier</button><button type="button" id="ddLater">Move later</button>
-          <button type="button" id="ddWider">Larger</button><button type="button" id="ddNarrower">Smaller</button>
+        ${headerOne ? `<p class="hint">It is in the dashboard's header, which keeps its selectors in a row.</p>` : `<div class="row">
+          <button type="button" id="ddEarlier">Move ${across === "row" ? "up" : "left"}</button><button type="button" id="ddLater">Move ${across === "row" ? "down" : "right"}</button>
+          ${across ? `<button type="button" id="ddWider">${grow}</button><button type="button" id="ddNarrower">${shrink}</button>` : ""}
         </div>
-        <button type="button" id="ddRemove">Remove this widget</button>
+        <p class="hint ddPhoneOnly">Sizes apply on a wide screen; a phone stacks the widgets one under another.</p>`}
+        <button type="button" class="danger" id="ddRemove">Remove this widget</button>
       </fieldset>`;
     return html;
   }
@@ -382,7 +423,12 @@
   function wire(panel) {
     const raw = page.state.raw;
     const w = chosen ? widgetById(raw, chosen) : null;
-    const on = (id, event, fn) => { const el = $(id); if (el) el.addEventListener(event, fn); };
+    const on = (id, event, fn) => {
+      const el = $(id);
+      if (!el) return;
+      if (event === "change" && el.tagName === "SELECT" && SETTLING.has(id)) onSettled(el, fn);
+      else el.addEventListener(event, fn);
+    };
 
     on("ddTitle", "change", e => {
       const { view } = D.containers(raw);
@@ -395,11 +441,12 @@
       document.documentElement.dataset.theme = e.target.value;
       changed();
     });
+    on("ddAddType", "change", e => { $("ddAddWhere").innerHTML = whereOptions(e.target.value, w); });
     on("ddAdd", "click", () => {
       const type = $("ddAddType").value;
       const where = $("ddAddWhere").value;
       const made = template(type, raw);
-      if (where === "header" || (SELECTOR.has(type) && where === "end" && raw.desktopView)) {
+      if (where === "header") {
         const { view } = D.containers(raw);
         const header = raw.desktopView ? (view.header = view.header || { type: "header", title: page.state.item.title, selectors: [] }) : (raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] });
         header.selectors = header.selectors || [];
@@ -408,7 +455,8 @@
         D.addWidget(raw, made, where === "right" || where === "below" ? chosen : null, where);
       }
       chosen = made.id;
-      changed(`${D.typeName(type)} added. Choose its data below.`);
+      const place = where === "header" ? "to the header" : where === "right" ? "to the right" : where === "below" ? "below" : "at the end of the layout";
+      changed(`${D.typeName(type)} added ${place}.${DATA.has(type) ? " Choose its data below." : ""}`);
       draw().then(() => $("ddName")?.focus());
     });
     panel.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { chosen = b.dataset.pick; markChosen(); draw(); }));
@@ -427,7 +475,10 @@
         source = { type: "itemDataSource", itemId: a, layerId: layers.length ? layers[0].id : 0 };
       }
       await setSource(w, source);
-      changed("Its data changed.");
+      const main = w.datasets.find(d => d.name === "main");
+      changed(["serialChartWidget", "pieChartWidget"].includes(w.type) && !main.groupByFields.length
+        ? "Its data changed. Choose a category field: no text field of this layer has between 2 and 25 values."
+        : "Its data changed.");
       draw();
     });
     on("ddLayer", "change", async e => {
@@ -479,17 +530,44 @@
     panel.querySelectorAll("[data-target], [data-target-field]").forEach(c => c.addEventListener("change", () => { writeTargets(w, panel); changed("What it filters changed."); draw(); }));
     panel.querySelectorAll("[data-act]").forEach(c => c.addEventListener("change", () => { writeMapActions(w, panel); changed(); }));
 
-    on("ddEarlier", "click", () => { if (D.moveWidget(raw, w.id, -1)) changed("Moved earlier."); else tell("It is already first in its row or column."); });
-    on("ddLater", "click", () => { if (D.moveWidget(raw, w.id, 1)) changed("Moved later."); else tell("It is already last in its row or column."); });
-    on("ddWider", "click", () => { if (D.resizeWidget(raw, w.id, 0.1)) changed("Made larger."); else tell("It cannot be made larger where it is."); });
-    on("ddNarrower", "click", () => { if (D.resizeWidget(raw, w.id, -0.1)) changed("Made smaller."); else tell("It cannot be made smaller where it is."); });
+    on("ddEarlier", "click", e => { if (D.moveWidget(raw, w.id, -1)) changed(`${e.target.textContent.replace("Move ", "Moved ")}.`); else tell("It is already first where it is."); });
+    on("ddLater", "click", e => { if (D.moveWidget(raw, w.id, 1)) changed(`${e.target.textContent.replace("Move ", "Moved ")}.`); else tell("It is already last where it is."); });
+    on("ddWider", "click", e => { if (D.resizeWidget(raw, w.id, 0.1)) changed(`Made ${e.target.textContent.toLowerCase()}.`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
+    on("ddNarrower", "click", e => { if (D.resizeWidget(raw, w.id, -0.1)) changed(`Made ${e.target.textContent.toLowerCase()}.`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
     on("ddRemove", "click", () => {
+      // Removed at once, with Undo beside the sentence until the next change (UX review D11).
       const name = w.name;
+      undoable = { json: JSON.stringify(raw), id: w.id, name };
       D.removeWidget(raw, w.id);
       chosen = null;
-      changed(`“${name}” removed.`);
-      draw().then(() => $("ddAddType")?.focus());
+      changed(`“${name}” removed.`, true);
+      $("ddUndo").hidden = false;
+      draw().then(() => $("ddUndo")?.focus());
     });
+  }
+
+  /** The selects whose choice re-asks the server or resets other settings, which commit only once settled. */
+  const SETTLING = new Set(["ddSource", "ddLayer", "ddGroup", "ddStat", "ddStatField", "ddWebmap", "ddLegendMap", "ddOrder"]);
+
+  /**
+   * A choice made with a pointer commits at once; one made with the keyboard on a closed select, where every arrow key
+   * changes the value, commits on Enter or when focus leaves it (UX review D2).
+   */
+  function onSettled(el, fn) {
+    let keyed = false;
+    let committed = el.value;
+    const commit = () => {
+      keyed = false;
+      if (el.value === committed) return;
+      committed = el.value;
+      fn({ target: el });
+    };
+    el.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); commit(); return; }
+      if (["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key) || e.key.length === 1) keyed = true;
+    });
+    el.addEventListener("change", () => { if (!keyed) commit(); });
+    el.addEventListener("blur", () => { if (keyed) commit(); });
   }
 
   /** Done: back to reading the dashboard; unsaved changes are asked about and, if left, thrown away by reloading. */
@@ -507,22 +585,44 @@
     return main.statisticDefinitions[0];
   }
 
+  /**
+   * The first text field with between 2 and 25 distinct values, asked of the layer (UX review D5), or null: a field of
+   * unique names gives a bar of 1 per feature, and one value gives one bar.
+   */
+  async function groupFieldOf(source, fields) {
+    const texts = fields.filter(f => /String|SmallInteger/.test(f.type)).slice(0, 8);
+    let layer;
+    try { layer = await page.layerFor(source); } catch { return null; }
+    const candidates = await Promise.all(texts.map(async f => {
+      try {
+        const body = await page.api(`${layer.url}/query`, { f: "json", where: "1=1", returnGeometry: "false", groupByFieldsForStatistics: f.name,
+          outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: f.name, outStatisticFieldName: "n" }]) });
+        return { name: f.name, distinct: (body.features || []).length };
+      } catch { return { name: f.name, distinct: 0 }; }
+    }));
+    return D.chooseGroupField(candidates);
+  }
+
   /** Points a widget's main dataset at a layer, with the statistics or fields its kind reads. */
   async function setSource(w, source) {
     const fields = await fieldsOf(source);
     const oid = (fields.find(f => f.type === "esriFieldTypeOID") || { name: "OBJECTID" }).name;
     const text = fields.find(f => /String/.test(f.type));
+    const grouped = ["serialChartWidget", "pieChartWidget", "categorySelectorWidget"].includes(w.type) ? await groupFieldOf(source, fields) : null;
+    let layerTitle = "";
+    try { layerTitle = (await page.layerFor(source)).title || ""; } catch { /* untitled */ }
+    if (["indicatorWidget", "gaugeWidget"].includes(w.type) && !w.caption && layerTitle) w.caption = `<h3>${h(`Count of ${layerTitle}`)}</h3>`;
     const rest = (w.datasets || []).filter(d => d.name !== "main");
     let main;
     if (["indicatorWidget", "gaugeWidget"].includes(w.type)) main = dataset(source, { statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
     else if (["serialChartWidget", "pieChartWidget"].includes(w.type)) {
-      const g = text ? text.name : oid;
-      main = dataset(source, { groupByFields: [g], orderByFields: ["value DESC"], statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
+      const g = grouped || "";
+      main = dataset(source, { groupByFields: g ? [g] : [], orderByFields: g ? ["value DESC"] : [], statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
       if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = g;
       if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = g; w.chartConfig.chartRenderer.uniqueValueInfos = []; }
       if (w.category) w.category.fieldName = g;
     } else if (w.type === "categorySelectorWidget") {
-      const g = text ? text.name : oid;
+      const g = grouped || (text ? text.name : oid);
       main = dataset(source, { groupByFields: [g], orderByFields: [`${g} asc`], maxFeatures: 100, statisticDefinitions: [{ statisticType: "count", onStatisticField: g, outStatisticFieldName: "count_result" }] });
     } else {
       main = dataset(source, { maxFeatures: w.type === "detailsWidget" ? 10 : 100 });
@@ -578,13 +678,19 @@
         { f: "json", text: JSON.stringify(raw) }, { method: "POST" });
       dirty = false;
       button.setAttribute("aria-disabled", "true");
+      if ($("ddSaved")) $("ddSaved").textContent = "Saved";
+      window.removeEventListener("beforeunload", warnUnsaved);
       tell("Saved.");
     } catch (e) {
-      tell(`It was not saved: ${e.message}`, true);
+      tell(`Not saved: ${e.message}. Your changes are still here; try Save again.`, true);
     } finally {
       button.removeAttribute("aria-busy");
     }
   }
 
-  window.GraticulaDashboardDesigner = { open, close, template, dataset };
+  window.GraticulaDashboardDesigner = {
+    open, close, template, dataset,
+    isDirty: () => dirty,
+    discard: () => { dirty = false; window.removeEventListener("beforeunload", warnUnsaved); },
+  };
 })();
