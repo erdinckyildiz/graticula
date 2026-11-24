@@ -367,7 +367,8 @@
       for (const id of m.unplaced) rest.appendChild(cell(frameFor(m.widgets.get(id)), 1, null));
       host.appendChild(rest);
     }
-    if (!m.layout && !m.unplaced.length && !headerIds.length) {
+    // A new dashboard's layout is an empty stack, so emptiness is no widget at all (second design review D12).
+    if (!m.widgets.size) {
       host.innerHTML = state.designing
         ? `<div class="dbEmpty"><p>This dashboard is empty.</p><button type="button" class="primary" id="dbEmptyAdd">Add a widget</button></div>`
         : `<p class="dbState">This dashboard has no widgets yet.</p>`;
@@ -388,9 +389,11 @@
   function loadedSentence(results) {
     const failed = results.filter(r => r === false).length;
     const shown = results.filter(r => r === "placeholder").length;
+    const arcade = results.filter(r => r === "arcade").length;
     const parts = [];
     if (failed) parts.push(`${failed} widget${failed === 1 ? "" : "s"} could not read ${failed === 1 ? "its" : "their"} data`);
     if (shown) parts.push(`${shown} ${shown === 1 ? "is a kind" : "are kinds"} Graticula cannot show yet`);
+    if (arcade) parts.push(`${arcade} ${arcade === 1 ? "reads" : "read"} an Arcade data expression Graticula cannot run yet`);
     return parts.length ? `Dashboard loaded; ${parts.join("; ")}.` : "Dashboard loaded.";
   }
 
@@ -569,7 +572,7 @@
     const plan = D.plan(widget);
     if (plan.some(p => p.kind === "arcade")) {
       fill(body, `<p class="dbPlaceholder">This widget’s data comes from an Arcade data expression, which Graticula cannot run yet.</p>`);
-      return finish("placeholder");
+      return finish("arcade");
     }
     try {
       const draw = DRAW[widget.type];
@@ -696,7 +699,7 @@
   const surfaceColour = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#ffffff";
 
   /** An authored text colour, or the theme's ink when it would read below 3:1 on this surface. */
-  const readable = c => (c ? D.readableColour(safeColour(c), surfaceColour(), "var(--ink)") : c);
+  const readable = (c, minimum = 3) => (c ? D.readableColour(safeColour(c), surfaceColour(), "var(--ink)", minimum) : c);
 
   // ---- indicator
 
@@ -724,10 +727,11 @@
         spec.bottom.html = h(`Its formatting expression failed: ${e.message}`);
       }
     }
-    const style = (s, c) => `--s:${s.size};${c ? `color:${background ? safeColour(c) : readable(c)};` : ""}`;
+    // The value is large text (3:1); the lines above and below it are body text (4.5:1).
+    const style = (s, c, minimum = 4.5) => `--s:${s.size};${c ? `color:${background ? D.readableColour(safeColour(c), safeColour(background), "inherit", minimum) : readable(c, minimum)};` : ""}`;
     fill(body, `<div class="dbIndicator"${background ? ` style="background:${safeColour(background)}"` : ""}>
       ${spec.top.html ? `<div class="top" style="${style(spec.top, spec.top.colour)}">${spec.top.html}</div>` : ""}
-      <div class="middle" style="${style(spec.middle, colour)}">${spec.middle.html}</div>
+      <div class="middle" style="${style(spec.middle, colour, 3)}">${spec.middle.html}</div>
       ${spec.bottom.html ? `<div class="bottom" style="${style(spec.bottom, spec.bottom.colour)}">${spec.bottom.html}</div>` : ""}
     </div>`);
   };
@@ -827,10 +831,13 @@
       // and category labels thinned so they never overlap (UX review R10, D6).
       const flat = spec.rotate;
       const longest = Math.min(18, Math.max(...categories.map(c => c.label.length)));
-      const scaleTicks = D.ticks(Math.min(0, ...points.map(p => p.value)), Math.max(0, ...points.map(p => p.value)), flat ? 3 : 4);
+      const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+      const whole = points.every(p => Number.isInteger(p.value)) || !!(main && main.statistics.some(st => /^count$/i.test(st.statisticType)));
+      const scaleTicks = D.ticks(Math.min(0, ...points.map(p => p.value)), Math.max(0, ...points.map(p => p.value)), flat ? 3 : 4, whole);
       const tickText = scaleTicks.map(fmt);
       const padL = flat ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8);
-      const padB = flat ? 22 : 34, padT = 10, padR = 14;
+      // Room above the tallest bar for its value (second design review).
+      const padB = flat ? 22 : 34, padT = flat ? 10 : 20, padR = flat ? 40 : 14;
       const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
       const lo = scaleTicks[0], hi = scaleTicks[scaleTicks.length - 1];
       const span = hi - lo || 1;
@@ -860,7 +867,7 @@
           const dim = selected.size && !pressed;
           const label = `${c.label}${spec.splitField ? ` (${s === "\u0000null" ? "null" : s})` : ""}: ${fmt(p.value)}`;
           const value = fmt(p.value);
-          const fits = flat ? inner >= 14 && W - padR - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y - padT > 14;
+          const fits = flat ? inner >= 14 && W - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y > 14;
           const valueMark = !fits ? "" : flat
             ? `<text class="val" x="${(x + w + 4).toFixed(1)}" y="${(y + hh / 2 + 4).toFixed(1)}">${h(value)}</text>`
             : `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle">${h(value)}</text>`;
@@ -936,37 +943,7 @@
 
   // ---- features: list, table, details
 
-  /**
-   * One tab stop over a set of choices (UX review R9): the chosen one, else the first, takes Tab; Up, Down, Home and End
-   * move; Enter, Space and a click choose. `choose(el)` acts; `isOn(el)` says which is chosen.
-   */
-  function roving(container, selector, choose, isOn) {
-    const all = () => [...container.querySelectorAll(selector)];
-    const items = all();
-    if (!items.length) return;
-    const current = items.find(isOn) || items[0];
-    for (const el of items) el.tabIndex = el === current ? 0 : -1;
-    container.onkeydown = e => {
-      const el = e.target.closest(selector);
-      if (!el || !container.contains(el)) return;
-      const list = all();
-      const at = list.indexOf(el);
-      const to = e.key === "ArrowDown" ? Math.min(list.length - 1, at + 1) : e.key === "ArrowUp" ? Math.max(0, at - 1)
-        : e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : -1;
-      if (to >= 0) {
-        e.preventDefault();
-        for (const x of list) x.tabIndex = -1;
-        list[to].tabIndex = 0;
-        list[to].focus();
-        return;
-      }
-      if ((e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); choose(el); }
-    };
-    container.addEventListener("click", e => {
-      const el = e.target.closest(selector);
-      if (el && container.contains(el)) choose(el);
-    });
-  }
+  const roving = D.roving;
 
   /** Whether a widget needs its features' shapes: a map action, or a geometry filter, starts from it. */
   const needsGeometry = widget => widget.events.some(e => e.actions.some(a => a.type !== "filter" || a.targets.some(t => t.by === "geometry")));
@@ -993,6 +970,9 @@
     const script = D.formattingScript(widget);
     const pickable = isSource(widget);
     const chosen = selectedIds(widget);
+    // The one tab stop is written into the markup (second design review N3): fill() gives focus back as it draws, before
+    // roving() runs, and an option with no tabindex cannot take it.
+    const stop = Math.max(0, result.rows.findIndex(r => chosen.has(String(valueOf(r, result.idField)))));
     const rows = result.rows.map((row, i) => {
       const values = {};
       for (const k of Object.keys(row)) values[k] = displayValue(info, k, row[k]);
@@ -1001,14 +981,16 @@
         try {
           const out = D.runFormatting(Arcade, script, { $datapoint: row }) || {};
           for (const [k, v] of Object.entries(out.attributes || {})) values[`expression/${k}`] = v;
-          if (out.textColor) style += `color:${safeColour(out.textColor)};`;
+          // Body text: 4.5:1 against what it is drawn on, the row's own background or the surface (second review, R6).
+          const ground = out.backgroundColor ? safeColour(out.backgroundColor) : surfaceColour();
+          if (out.textColor) style += `color:${D.readableColour(safeColour(out.textColor), ground, "var(--ink)", 4.5)};`;
           if (out.backgroundColor) style += `background:${safeColour(out.backgroundColor)};`;
         } catch { /* a failing expression leaves the row as its template draws it */ }
       }
       const html = D.fillTemplate(template, values);
       const id = String(valueOf(row, result.idField));
       return pickable
-        ? `<li class="row" role="option" data-i="${i}" data-key="row-${h(id)}" aria-selected="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</li>`
+        ? `<li class="row" role="option" tabindex="${i === stop ? 0 : -1}" data-i="${i}" data-key="row-${h(id)}" aria-selected="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</li>`
         : `<li><div class="row"${style ? ` style="${style}"` : ""}>${html}</div></li>`;
     });
     const name = h(D.stripTags(widget.caption) || widget.name || "List");
@@ -1048,30 +1030,35 @@
       const now = sort && sort.name === c.name ? (sort.desc ? "descending" : "ascending") : "none";
       return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}</button></th>`;
     }).join("");
+    const first = order.find(i => chosen.has(String(valueOf(result.rows[i], result.idField))));
+    const stopAt = first === undefined ? order[0] : first;
     const bodyRows = order.map(i => {
       const row = result.rows[i];
       const id = String(valueOf(row, result.idField));
       const on = pickable && chosen.has(id);
       return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
         const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format));
-        const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
+        const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" tabindex="${i === stopAt ? 0 : -1}" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
         return `<td${numeric(c.name) ? ' class="num"' : ""}>${cell}</td>`;
       }).join("")}</tr>`;
     }).join("");
     const count = result.rows.length;
-    fill(body, `<table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? "; the button in a row's first cell selects it" : ""}</caption>
-      <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>
-      <p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}</p>`);
-    body.onclick = e => {
-      const s = e.target.closest("[data-sort]");
-      if (s) {
-        const name = s.dataset.sort;
-        held.sort = sort && sort.name === name ? { name, desc: !sort.desc } : { name, desc: false };
-        DRAW.tableWidget(widget, body, plan);
-      }
+    // The count above the table, where it is seen without scrolling (second design review).
+    fill(body, `<p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}</p>
+      <table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? "; the button in a row's first cell selects it" : ""}</caption>
+      <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`);
+    const sortBy = e => {
+      const button = e.target.closest("[data-sort]");
+      if (!button) return false;
+      const name = button.dataset.sort;
+      held.sort = sort && sort.name === name ? { name, desc: !sort.desc } : { name, desc: false };
+      DRAW.tableWidget(widget, body, plan);
+      return true;
     };
+    // One handler for the body, assigned, whatever is drawn in it (second design review N1).
     if (pickable) roving(body, "button.pickrow", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" ? [] : [Number(el.dataset.i)]),
-      el => el.getAttribute("aria-pressed") === "true");
+      el => el.getAttribute("aria-pressed") === "true", sortBy);
+    else { body.onclick = sortBy; body.onkeydown = null; }
   };
 
   DRAW.detailsWidget = async (widget, body, plan) => {
@@ -1463,7 +1450,9 @@
   DRAW.legendWidget = async (widget, body) => {
     const ctx = await state.maps.get(widget.raw.mapWidgetId);
     if (!ctx) { fill(body, stateLine("This legend's map is not on the dashboard or could not be drawn.")); return; }
-    const rows = [...ctx.layers.values()].filter(l => l.legend).map(l => `<li><b>${h(l.op.title || l.info.name || "")}</b>
+    const rows = [...ctx.layers.values()].filter(l => l.legend).map(l => l.legend.length === 1 && !l.legend[0].label
+      ? `<li><span class="dbSwatch" style="background:${safeColour(l.legend[0].colour)}"></span> <b>${h(l.op.title || l.info.name || "")}</b></li>`
+      : `<li><b>${h(l.op.title || l.info.name || "")}</b>
       <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li><span class="dbSwatch" style="background:${safeColour(r.colour)}"></span> ${h(r.label || l.op.title || "")}</li>`).join("")}</ul></li>`);
     fill(body, rows.length ? `<ul class="dbList">${rows.join("")}</ul>` : stateLine("Its map has no layers with a legend."));
     // A legend longer than its box scrolls, and a keyboard has to be able to scroll it (UX review R14).

@@ -783,13 +783,16 @@
    * Axis ticks from zero (UX review R10): about `count` round steps covering [min, max], always including 0, so a chart
    * shows its zero and its scale rather than its largest value alone.
    */
-  function ticks(min, max, count = 4) {
+  function ticks(min, max, count = 4, integer = false) {
     let lo = Math.min(0, Number(min) || 0);
     let hi = Math.max(0, Number(max) || 0);
     if (hi === lo) hi = lo + 1;
     const raw = (hi - lo) / Math.max(1, count);
     const power = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 2.5, 5, 10].map(m => m * power).find(s => s >= raw) || raw;
+    // Counts and whole numbers step by whole numbers (second design review): 2.5 of a count is not a tick anybody reads.
+    const multiples = integer ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10];
+    let step = multiples.map(m => m * power).find(s => s >= raw) || raw;
+    if (integer) step = Math.max(1, Math.round(step));
     lo = Math.floor(lo / step) * step;
     hi = Math.ceil(hi / step) * step;
     const out = [];
@@ -813,8 +816,46 @@
    * values, which a bar per value can show; null when none has, and the designer asks for one.
    */
   function chooseGroupField(candidates) {
-    const hit = list(candidates).find(c => c && Number(c.distinct) >= 2 && Number(c.distinct) <= 25);
+    // A field whose every value is held by one feature is an identifier, however few features there are (second design
+    // review: 8 features gave 8 bars of 1), so a candidate whose largest group is 1 is refused when it says so.
+    const hit = list(candidates).find(c => c && Number(c.distinct) >= 2 && Number(c.distinct) <= 25
+      && !(c.largest !== undefined && Number(c.largest) <= 1));
     return hit ? hit.name : null;
+  }
+
+  /**
+   * One tab stop over a set of choices (UX review R9): the chosen one, else the first, takes Tab; Up, Down, Home and End
+   * move; Enter, Space and a click choose. `choose(el)` acts; `isOn(el)` says which is chosen; `before(event)` may take a
+   * click first and answer true to keep it. <b>The handlers are properties, not listeners</b> (second design review N1):
+   * the container outlives every redraw, so a listener added per redraw multiplied, and one click asked the server 4, 8,
+   * 16 and 32 times. Assigned, the last drawing's handler is the only one.
+   */
+  function roving(container, selector, choose, isOn, before = null) {
+    const all = () => Array.from(container.querySelectorAll(selector));
+    const items = all();
+    const current = items.find(isOn) || items[0];
+    for (const el of items) el.tabIndex = el === current ? 0 : -1;
+    container.onkeydown = e => {
+      const el = e.target && e.target.closest ? e.target.closest(selector) : null;
+      if (!el || !container.contains(el)) return;
+      const choices = all();
+      const at = choices.indexOf(el);
+      const to = e.key === "ArrowDown" ? Math.min(choices.length - 1, at + 1) : e.key === "ArrowUp" ? Math.max(0, at - 1)
+        : e.key === "Home" ? 0 : e.key === "End" ? choices.length - 1 : -1;
+      if (to >= 0) {
+        e.preventDefault();
+        for (const x of choices) x.tabIndex = -1;
+        choices[to].tabIndex = 0;
+        choices[to].focus();
+        return;
+      }
+      if ((e.key === "Enter" || e.key === " ") && el.tagName !== "BUTTON") { e.preventDefault(); choose(el); }
+    };
+    container.onclick = e => {
+      if (before && before(e)) return;
+      const el = e.target && e.target.closest ? e.target.closest(selector) : null;
+      if (el && container.contains(el)) choose(el);
+    };
   }
 
   /** A CSS colour as [r, g, b] on 0–255, or null for one this cannot read (a variable, a name). */
@@ -1238,7 +1279,7 @@
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
     runFormatting, formattingScript,
-    selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour,
+    selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
     prefixesOf, formatNumber, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,

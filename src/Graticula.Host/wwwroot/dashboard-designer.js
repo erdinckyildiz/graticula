@@ -597,8 +597,9 @@
       try {
         const body = await page.api(`${layer.url}/query`, { f: "json", where: "1=1", returnGeometry: "false", groupByFieldsForStatistics: f.name,
           outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: f.name, outStatisticFieldName: "n" }]) });
-        return { name: f.name, distinct: (body.features || []).length };
-      } catch { return { name: f.name, distinct: 0 }; }
+        const counts = (body.features || []).map(x => Number((x.attributes || {}).n) || 0);
+        return { name: f.name, distinct: counts.length, largest: counts.length ? Math.max(...counts) : 0 };
+      } catch { return { name: f.name, distinct: 0, largest: 0 }; }
     }));
     return D.chooseGroupField(candidates);
   }

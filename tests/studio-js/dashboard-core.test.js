@@ -436,3 +436,56 @@ test("an authored colour too faint for the background falls back", () => {
   assert.deepEqual(D.rgbOf("rgba(31, 95, 168, 1)"), [31, 95, 168]);
   assert.deepEqual(D.rgbOf("#abc"), [170, 187, 204]);
 });
+
+// ------------------------------------------------------------------------------------------------- the second design review
+
+/** A container and its options, with just what roving() touches. */
+function fakeList(n, selected = -1) {
+  const container = {
+    added: 0,
+    addEventListener() { this.added++; },
+    contains: el => options.includes(el),
+    querySelectorAll: () => options,
+  };
+  const options = Array.from({ length: n }, (_, i) => ({
+    i, tabIndex: null, tagName: "LI", focused: false, on: i === selected,
+    closest() { return this; }, focus() { this.focused = true; },
+  }));
+  return { container, options };
+}
+
+test("drawing a list again and again leaves one click handler, so one click chooses once", () => {
+  const { container, options } = fakeList(3);
+  let chosen = 0;
+  for (let draw = 0; draw < 5; draw++) D.roving(container, "li", () => chosen++, el => el.on);
+  container.onclick({ target: options[1] });
+  assert.equal(chosen, 1);
+  assert.equal(container.added, 0, "no listener is added to the container that outlives the drawings");
+  for (let click = 0; click < 4; click++) container.onclick({ target: options[0] });
+  assert.equal(chosen, 5, "four more clicks, four more choices — not 4, 8, 16, 32");
+});
+
+test("the chosen option holds the one tab stop, arrows move it, and a click can be taken first", () => {
+  const { container, options } = fakeList(3, 2);
+  let sorted = 0, chosen = 0;
+  D.roving(container, "li", () => chosen++, el => el.on, e => (e.sort ? (sorted++, true) : false));
+  assert.deepEqual(options.map(o => o.tabIndex), [-1, -1, 0]);
+  container.onkeydown({ key: "Home", target: options[2], preventDefault() {} });
+  assert.deepEqual(options.map(o => o.tabIndex), [0, -1, -1]);
+  assert.ok(options[0].focused);
+  container.onkeydown({ key: "Enter", target: options[0], preventDefault() {} });
+  container.onclick({ target: options[1], sort: true });
+  assert.equal(chosen, 1);
+  assert.equal(sorted, 1);
+});
+
+test("counts step by whole numbers", () => {
+  assert.deepEqual(D.ticks(0, 10, 4, true), [0, 5, 10]);
+  assert.deepEqual(D.ticks(0, 1, 4, true), [0, 1]);
+  assert.deepEqual(D.ticks(0, 7, 4, true), [0, 2, 4, 6, 8]);
+});
+
+test("a field every feature holds alone is not chosen to group by, however few features there are", () => {
+  assert.equal(D.chooseGroupField([{ name: "name", distinct: 8, largest: 1 }, { name: "kind", distinct: 3, largest: 4 }]), "kind");
+  assert.equal(D.chooseGroupField([{ name: "name", distinct: 8, largest: 1 }]), null);
+});
