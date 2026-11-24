@@ -22,7 +22,7 @@ test("the current family is read from desktopView: header selectors, body widget
   assert.equal(m.version, "4.30.0");
   assert.equal(m.theme, "light");
   assert.equal(m.header.title, "Park inspections");
-  assert.deepEqual(m.header.selectors, ["sel-kind"]);
+  assert.deepEqual(m.header.selectors, ["sel-kind", "w-number", "w-date"]);
   assert.equal(m.widgets.get("sel-kind").place, "header");
   assert.equal(m.layout.kind, "stack");
   assert.equal(m.layout.dir, "col");
@@ -43,7 +43,7 @@ test("the classic family is read from the top level: headerPanel, widgets, layou
 });
 
 test("the layout is read in reading order: a column's children left to right, a row's top to bottom, tabs in order", () => {
-  assert.deepEqual(D.layoutIds(current().layout), ["w-indicator", "w-gauge", "w-list", "w-map", "w-table", "w-number", "w-date",
+  assert.deepEqual(D.layoutIds(current().layout), ["w-indicator", "w-gauge", "w-list", "w-map", "w-table",
     "w-serial", "w-pie", "w-crews", "w-details", "w-legend", "w-rich", "w-embed"]);
   const tabs = classic().layout.children[0].children[1];
   assert.equal(tabs.kind, "tabs");
@@ -366,4 +366,17 @@ test("an edit keeps what the reader does not understand", () => {
   D.addWidget(raw, { id: "z", type: "richTextWidget", text: "" }, "w-map", "right");
   assert.deepEqual(raw.desktopView.widgets[0].somethingNew, { kept: true });
   assert.equal(raw.desktopView.settings.allowReset, false);
+});
+
+// ------------------------------------------------------------------------------------------------- Arcade
+
+test("a formatting expression runs in Studio's own Arcade interpreter and answers plain JSON", () => {
+  const Arcade = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "arcade.js"));
+  const out = D.runFormatting(Arcade,
+    "return { textColor: IIf($datapoint.value > 10, '#a5342a', '#1f6f43'), middleText: Text($datapoint.value, '#,###'), attributes: { share: Round($datapoint.value / $reference.value * 100) } }",
+    { $datapoint: { value: 1234 }, $reference: { value: 2468 } });
+  assert.deepEqual(out, { textColor: "#a5342a", middleText: "1,234", attributes: { share: 50 } });
+  assert.equal(D.formattingScript({ raw: { arcadeEnabled: false, expression: "return 1" } }), null);
+  assert.equal(D.formattingScript({ raw: { arcadeEnabled: true, expression: "return 1" } }), "return 1");
+  assert.throws(() => D.runFormatting(Arcade, "return FeatureSetByPortalItem(Portal('x'), 'y', 0)", {}), /not built/);
 });

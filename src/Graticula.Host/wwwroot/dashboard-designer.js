@@ -1,0 +1,560 @@
+/*
+  Studio's dashboard designer — ADR-320 §5.11. Smaller than the runtime by decision: it creates the widgets the runtime
+  draws, places, moves, resizes and removes them, picks each one's layer, fields and statistic, sets which widgets a
+  selector or a chart filters, and saves the dashboard's JSON — in the shape observed of ArcGIS's own (format note) —
+  through the item's `update`. What it does not edit (conditional formatting, Arcade, tabs, menu links, URL parameters,
+  a mobile view) is kept as it was (D-501).
+
+  One global, GraticulaDashboardDesigner, because Studio's classic scripts share one namespace.
+*/
+(function () {
+  "use strict";
+
+  const D = window.GraticulaDashboard;
+  const $ = id => document.getElementById(id);
+  const h = D.escapeHtml;
+
+  /** The widget types the designer makes, in the order offered. */
+  const MAKES = ["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "tableWidget", "detailsWidget",
+    "mapWidget", "legendWidget", "richTextWidget", "embeddedContentWidget", "categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"];
+  const SELECTOR = new Set(["categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
+  const DATA = new Set(["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "tableWidget", "detailsWidget", "categorySelectorWidget"]);
+  const SOURCE_CAPABLE = new Set(["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget", "categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
+  const STATISTICS = [["count", "Count"], ["sum", "Sum"], ["avg", "Average"], ["min", "Minimum"], ["max", "Maximum"]];
+
+  let page = null;
+  let chosen = null;      // the selected widget's id
+  let dirty = false;
+  let services = null;    // portal search: feature services the author can read
+  let webmapItems = null; // portal search: web maps
+  const fieldCache = new Map();
+
+  const stateSaid = { text: "", bad: false };
+
+  // --------------------------------------------------------------------------------------------- templates
+
+  const STATE = { verticalAlignment: "middle", showCaption: true, showDescription: true };
+  const FORMAT = (name, style = "decimal") => ({ name, prefix: false, style, useGrouping: true, minimumFractionDigits: 0, maximumFractionDigits: style === "percent" ? 1 : 2, valuePrefix: "", valueSuffix: "" });
+
+  /** A new widget of a type, in the current family's shape (ADR-320 §5.12). */
+  function template(type, raw) {
+    const count = D.containers(raw).widgets.filter(w => w && w.type === type).length + 1;
+    const base = { id: D.newId(), type, name: `${D.typeName(type)} (${count})`, showLastUpdate: false, noDataState: { ...STATE }, noFilterState: { ...STATE } };
+    switch (type) {
+      case "indicatorWidget": return { ...base, valueType: "statistic", comparison: "none", datasets: [],
+        defaultSettings: { topSection: { fontSize: 80, textInfo: {} }, middleSection: { fontSize: 160, textInfo: { text: "{value}" } }, bottomSection: { fontSize: 80, textInfo: {} } },
+        valueFormat: FORMAT("value"), percentageFormat: FORMAT("percentage", "percent"), ratioFormat: FORMAT("ratio"), noValueState: { ...STATE } };
+      case "gaugeWidget": return { ...base, valueType: "statistic", style: "progress", displayAsPercentage: false,
+        datasets: [{ type: "staticDataset", name: "min", data: 0 }, { type: "staticDataset", name: "max", data: 100 }], valueFormat: FORMAT("value") };
+      case "serialChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "singleSelection", datasets: [],
+        category: { nullLabel: "null", blankLabel: "blank", labelOverrides: [] },
+        chartConfig: { version: "9.7.0", type: "chart", series: [{ type: "barSeries", id: "main", name: "main", x: "", y: "value", stackedType: "sideBySide" }] },
+        valueFormat: { ...FORMAT("value"), prefix: true }, labelFormat: { ...FORMAT("label"), prefix: true } };
+      case "pieChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "singleSelection", datasets: [],
+        category: { nullLabel: "null", blankLabel: "blank", labelOverrides: [] },
+        chartConfig: { version: "9.7.0", type: "chart", series: [{ type: "pieSeries", id: "main", name: "main", x: "", y: "value", innerRadius: 0, startAngle: 270 }] },
+        dataLabelsFormat: "percentage", valueFormat: { ...FORMAT("value"), prefix: true }, percentageFormat: FORMAT("percentage", "percent") };
+      case "listWidget": return { ...base, actionMode: "singleSelection", iconType: "none", datasets: [], text: "<p>{OBJECTID}</p>" };
+      case "tableWidget": return { ...base, actionMode: "singleSelection", datasets: [], fieldInfos: [] };
+      case "detailsWidget": return { ...base, datasets: [] };
+      case "mapWidget": return { ...base, itemId: "", mapTools: [{ type: "legendTool" }], showNavigation: true, showPopup: true, scalebarStyle: "none", flashRepeats: 3 };
+      case "legendWidget": return { ...base, mapWidgetId: "" };
+      case "richTextWidget": return { ...base, text: "<p>Text</p>" };
+      case "embeddedContentWidget": return { ...base, url: "", contentType: "image", imageRefreshInterval: 0 };
+      case "categorySelectorWidget": return { ...base, category: { type: "groupByValues", nullLabel: "Null", blankLabel: "Blank", labelOverrides: [] },
+        selection: { type: "single", operator: "equal", allowNone: true, noneLabelPlacement: "first" }, displayType: "dropdown", datasets: [], events: [] };
+      case "numberSelectorWidget": return { ...base, selection: { type: "range", operator: "between", min: 0, max: 100, step: 1 }, events: [] };
+      case "dateSelectorWidget": return { ...base, optionType: "datePicker",
+        datePickerOption: { type: "datePicker", selectionType: "range", operator: "between", minDefaultValue: null, maxDefaultValue: null }, events: [] };
+      default: return base;
+    }
+  }
+
+  /** A service dataset named `main` (format note §4). */
+  function dataset(source, extra = {}) {
+    return { type: "serviceDataset", name: "main", dataSource: source, outFields: ["*"], groupByFields: [], orderByFields: [],
+      statisticDefinitions: [], clientSideStatistics: false, returnDistinctValues: false, allowSourceDownload: false, allowSummaryDownload: false, ...extra };
+  }
+
+  // --------------------------------------------------------------------------------------------- reading the portal
+
+  async function loadChoices() {
+    const search = q => page.api("/sharing/rest/search", { f: "json", q, num: 100, sortField: "title", sortOrder: "asc" }).then(r => r.results || []).catch(() => []);
+    if (!services) services = await search('type:"Feature Service"');
+    if (!webmapItems) webmapItems = await search('type:"Web Map"');
+  }
+
+  /** The layers a feature service item offers: `[{ id, name }]`. */
+  async function layersOfItem(itemId) {
+    const item = (services || []).find(s => s.id === itemId) || await page.itemOf(itemId);
+    if (!item || !item.url) return [];
+    const service = await page.api(item.url.replace(/\/\d+$/, ""), { f: "json" }).catch(() => null);
+    const layers = [...((service && service.layers) || []), ...((service && service.tables) || [])];
+    return layers.length ? layers.map(l => ({ id: l.id, name: l.name })) : /\/\d+$/.test(item.url) ? [{ id: Number(item.url.match(/(\d+)$/)[1]), name: item.title }] : [];
+  }
+
+  /** A data source's fields, by asking its layer. */
+  async function fieldsOf(source) {
+    if (!source) return [];
+    const key = D.sourceKey(source);
+    if (!fieldCache.has(key)) fieldCache.set(key, page.layerFor(source).then(l => (l.info && l.info.fields) || []).catch(() => []));
+    return fieldCache.get(key);
+  }
+
+  /** Every map layer the dashboard's maps draw: `[{ mapId, webmapId, opId, title }]`. */
+  async function mapLayers(raw) {
+    const out = [];
+    for (const w of D.containers(raw).widgets) {
+      if (!w || w.type !== "mapWidget" || !w.itemId) continue;
+      try {
+        const wm = await page.webmapOf(w.itemId);
+        for (const op of page.operationalLayers(wm)) if (op.url) out.push({ mapId: w.id, webmapId: w.itemId, opId: op.id, title: `${w.name}: ${op.title || op.id}` });
+      } catch { /* a map that cannot be read offers no layers */ }
+    }
+    return out;
+  }
+
+  // --------------------------------------------------------------------------------------------- the panel
+
+  function open(p) {
+    page = p;
+    page.state.onSelectWidget = id => { chosen = id; draw(); markChosen(); };
+    $("dbDesign").hidden = false;
+    loadChoices().then(draw);
+    draw();
+    window.addEventListener("beforeunload", warnUnsaved);
+  }
+
+  function close() {
+    $("dbDesign").hidden = true;
+    $("dbDesign").innerHTML = "";
+    if (page) page.state.onSelectWidget = null;
+    window.removeEventListener("beforeunload", warnUnsaved);
+  }
+
+  function warnUnsaved(e) {
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = "";
+  }
+
+  function markChosen() {
+    for (const f of document.querySelectorAll(".dbWidget.selected-in-designer")) f.classList.remove("selected-in-designer");
+    if (chosen) document.querySelector(`.dbWidget[data-widget="${CSS.escape(chosen)}"]`)?.classList.add("selected-in-designer");
+  }
+
+  /** Something changed: the dashboard is drawn again and the panel says it is unsaved. */
+  function changed(text = "Changed. Not saved yet.") {
+    dirty = true;
+    page.render();
+    markChosen();
+    tell(text);
+    const save = $("ddSave");
+    if (save) save.removeAttribute("aria-disabled");
+  }
+
+  function tell(text, bad = false) {
+    stateSaid.text = text;
+    stateSaid.bad = bad;
+    const p = $("dbDesignSays");
+    if (p) { p.textContent = text; p.classList.toggle("bad", bad); }
+  }
+
+  function allWidgets(raw) {
+    const { view, widgets } = D.containers(raw);
+    const header = view.header || raw.headerPanel;
+    return [...widgets, ...((header && header.selectors) || [])].filter(w => w && w.id);
+  }
+
+  const widgetById = (raw, id) => allWidgets(raw).find(w => w.id === id) || null;
+
+  /**
+   * Draws the panel. The control that had focus gets it back (the first of the two faults every new screen has), and
+   * every sentence the panel says after an action is in a live region.
+   */
+  async function draw() {
+    if (!page) return;
+    const panel = $("dbDesign");
+    const had = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.id : null;
+    const raw = page.state.raw;
+    const { view } = D.containers(raw);
+    const header = view.header || raw.headerPanel || null;
+    const widgets = allWidgets(raw);
+    if (chosen && !widgets.some(w => w.id === chosen)) chosen = null;
+    const w = chosen ? widgetById(raw, chosen) : null;
+    const theme = typeof raw.theme === "string" ? raw.theme : (raw.theme && raw.theme.id) || "light";
+
+    panel.innerHTML = `
+      <h2 id="dbDesignTitle">Design this dashboard</h2>
+      <div class="row">
+        <button type="button" class="primary" id="ddSave"${dirty ? "" : ' aria-disabled="true"'}>Save</button>
+        <a href="#" id="ddDone">Done</a>
+      </div>
+      <p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p>
+
+      <fieldset><legend>Dashboard</legend>
+        <div class="field"><label for="ddTitle">Title</label><input id="ddTitle" type="text" maxlength="200" value="${h(header && header.title ? header.title : page.state.item.title || "")}"></div>
+        <div class="field"><label for="ddTheme">Theme</label><select id="ddTheme"><option value="light"${theme === "light" ? " selected" : ""}>Light</option><option value="dark"${theme === "dark" ? " selected" : ""}>Dark</option></select></div>
+      </fieldset>
+
+      <fieldset><legend>Add a widget</legend>
+        <div class="field"><label for="ddAddType">Kind</label><select id="ddAddType">${MAKES.map(t => `<option value="${t}">${h(D.typeName(t))}</option>`).join("")}</select></div>
+        <div class="field"><label for="ddAddWhere">Where</label><select id="ddAddWhere">
+          <option value="end">At the end</option>
+          ${w && !SELECTOR.has(w.type) ? `<option value="right">Right of “${h(w.name)}”</option><option value="below">Below “${h(w.name)}”</option>` : ""}
+          <option value="header">In the header (selectors)</option></select></div>
+        <button type="button" id="ddAdd">Add</button>
+      </fieldset>
+
+      <section aria-labelledby="ddWidgetsTitle"><h3 id="ddWidgetsTitle">Widgets</h3>
+        ${widgets.length ? `<ul class="wlist">${widgets.map(x => `<li><button type="button" id="ddPick-${h(x.id)}" data-pick="${h(x.id)}" aria-current="${x.id === chosen}">${h(x.name || D.typeName(x.type))} <span class="hint">${h(D.typeName(x.type))}</span></button></li>`).join("")}</ul>`
+          : `<p class="hint">No widgets yet.</p>`}
+        <p class="hint">Or click a widget in the dashboard to choose it.</p>
+      </section>
+
+      <div id="ddWidget">${w ? await widgetForm(raw, w) : ""}</div>`;
+    if (had && $(had)) $(had).focus({ preventScroll: true });
+    wire(panel);
+  }
+
+  /** The chosen widget's settings, by its type. */
+  async function widgetForm(raw, w) {
+    const known = MAKES.includes(w.type);
+    const main = (w.datasets || []).find(d => d.name === "main") || null;
+    const source = main ? main.dataSource : null;
+    const fields = await fieldsOf(source);
+    const fieldOptions = (pick, numeric = false, chosenName = "") => fields.filter(f => !numeric || /Integer|Double|Single|OID/.test(f.type))
+      .map(f => `<option value="${h(f.name)}"${f.name === chosenName ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("");
+    const stat = main && main.statisticDefinitions && main.statisticDefinitions[0];
+    let html = `<fieldset><legend>${h(w.name || D.typeName(w.type))} — ${h(D.typeName(w.type))}</legend>
+      <div class="field"><label for="ddName">Name</label><input id="ddName" type="text" maxlength="120" value="${h(w.name || "")}"></div>
+      ${SELECTOR.has(w.type) || w.type === "richTextWidget" ? "" : `<div class="field"><label for="ddCaption">Title shown on the widget</label><input id="ddCaption" type="text" maxlength="200" value="${h(D.stripTags(w.caption || ""))}"></div>`}
+      ${!known ? `<p class="hint">This designer does not edit a ${h(D.typeName(w.type))}; it is kept as it is.</p>` : ""}`;
+
+    if (DATA.has(w.type)) html += await sourceField(raw, source);
+
+    if (["indicatorWidget", "gaugeWidget", "serialChartWidget", "pieChartWidget"].includes(w.type) && source) {
+      html += `<div class="field"><label for="ddStat">Statistic</label><select id="ddStat">${STATISTICS.map(([k, l]) => `<option value="${k}"${stat && stat.statisticType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field"><label for="ddStatField">Of the field</label><select id="ddStatField">${fieldOptions("stat", !(stat && stat.statisticType === "count") && !!stat, stat ? stat.onStatisticField : "")}</select></div>`;
+    }
+    if (["serialChartWidget", "pieChartWidget", "categorySelectorWidget"].includes(w.type) && source) {
+      html += `<div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, (main.groupByFields || [])[0] || "")}</select></div>`;
+    }
+    if (w.type === "gaugeWidget") {
+      const max = (w.datasets || []).find(d => d.name === "max");
+      html += `<div class="field"><label for="ddGaugeMax">Maximum</label><input id="ddGaugeMax" type="number" value="${h(max && max.type === "staticDataset" ? max.data : 100)}"></div>`;
+    }
+    if (w.type === "listWidget" && source) {
+      html += `<div class="field"><label for="ddText">Each row shows</label><textarea id="ddText" rows="3" aria-describedby="ddTextHint">${h(w.text || "")}</textarea>
+        <p class="hint" id="ddTextHint">HTML with a field in braces, as {${h((fields[1] || fields[0] || { name: "field" }).name)}}.</p></div>`;
+    }
+    if (["listWidget", "tableWidget", "detailsWidget"].includes(w.type) && source) {
+      html += `<div class="field"><label for="ddOrder">Sort by</label><select id="ddOrder"><option value="">The layer's order</option>${fieldOptions("order", false, String((main.orderByFields || [])[0] || "").split(" ")[0])}</select></div>
+        <div class="field"><label for="ddMax">At most this many</label><input id="ddMax" type="number" min="1" max="50000" value="${h(main.maxFeatures || (w.type === "detailsWidget" ? 10 : 100))}"></div>`;
+    }
+    if (w.type === "tableWidget" && source) {
+      const shown = new Set((w.fieldInfos || []).map(f => f.fieldName));
+      html += `<fieldset><legend>Columns</legend>${fields.map((f, i) => `<label><input type="checkbox" id="ddCol-${i}" data-col="${h(f.name)}"${shown.has(f.name) ? " checked" : ""}> ${h(f.alias || f.name)}</label>`).join("<br>")}</fieldset>`;
+    }
+    if (w.type === "richTextWidget") {
+      html += `<div class="field"><label for="ddText">Text (HTML; scripts are removed)</label><textarea id="ddText" rows="6">${h(w.text || "")}</textarea></div>`;
+    }
+    if (w.type === "embeddedContentWidget") {
+      html += `<div class="field"><label for="ddUrl">Address</label><input id="ddUrl" type="url" value="${h(w.url || "")}"></div>
+        <div class="field"><label for="ddContent">Content</label><select id="ddContent">${["image", "document", "video"].map(k => `<option${w.contentType === k ? " selected" : ""}>${k}</option>`).join("")}</select></div>`;
+    }
+    if (w.type === "mapWidget") {
+      html += `<div class="field"><label for="ddWebmap">Web map</label><select id="ddWebmap"><option value="">Choose a web map</option>${(webmapItems || []).map(m => `<option value="${h(m.id)}"${m.id === w.itemId ? " selected" : ""}>${h(m.title)}</option>`).join("")}</select></div>`;
+    }
+    if (w.type === "legendWidget") {
+      const maps = allWidgets(raw).filter(x => x.type === "mapWidget");
+      html += `<div class="field"><label for="ddLegendMap">Map</label><select id="ddLegendMap"><option value="">Choose a map widget</option>${maps.map(m => `<option value="${h(m.id)}"${m.id === w.mapWidgetId ? " selected" : ""}>${h(m.name)}</option>`).join("")}</select></div>`;
+    }
+    if (w.type === "categorySelectorWidget" || ["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(w.type)) {
+      const multiple = w.type === "categorySelectorWidget" ? (w.selection || {}).type === "multiple" : w.actionMode === "multiSelection";
+      html += `<div class="field"><label for="ddMultiple">Selection</label><select id="ddMultiple"><option value="single"${multiple ? "" : " selected"}>One at a time</option><option value="multiple"${multiple ? " selected" : ""}>Several</option></select></div>`;
+    }
+    if (w.type === "numberSelectorWidget") {
+      const s = w.selection || {};
+      html += `<div class="field"><label for="ddNumKind">Choose</label><select id="ddNumKind"><option value="range"${s.type !== "single" ? " selected" : ""}>A range</option><option value="single"${s.type === "single" ? " selected" : ""}>One value</option></select></div>
+        <div class="row"><div class="field"><label for="ddNumMin">Lowest</label><input id="ddNumMin" type="number" value="${h(s.min ?? "")}"></div>
+        <div class="field"><label for="ddNumMax">Highest</label><input id="ddNumMax" type="number" value="${h(s.max ?? "")}"></div>
+        <div class="field"><label for="ddNumStep">Step</label><input id="ddNumStep" type="number" min="0" value="${h(s.step ?? 1)}"></div></div>`;
+    }
+    if (w.type === "dateSelectorWidget") {
+      const s = w.datePickerOption || {};
+      html += `<div class="field"><label for="ddDateKind">Choose</label><select id="ddDateKind"><option value="range"${s.selectionType !== "single" ? " selected" : ""}>A range of days</option><option value="single"${s.selectionType === "single" ? " selected" : ""}>One day</option></select></div>`;
+    }
+    if (SOURCE_CAPABLE.has(w.type)) html += await targetsField(raw, w);
+
+    html += `</fieldset>
+      <fieldset><legend>Place</legend>
+        <div class="row">
+          <button type="button" id="ddEarlier">Move earlier</button><button type="button" id="ddLater">Move later</button>
+          <button type="button" id="ddWider">Larger</button><button type="button" id="ddNarrower">Smaller</button>
+        </div>
+        <button type="button" id="ddRemove">Remove this widget</button>
+      </fieldset>`;
+    return html;
+  }
+
+  /** The layer picker: a map layer of the dashboard's maps, or a layer of a feature service item. */
+  async function sourceField(raw, source) {
+    const maps = await mapLayers(raw);
+    const current = source ? D.sourceKey(source) : "";
+    const itemId = source && source.type !== "layerDataSource" ? source.itemId : "";
+    let layerSelect = "";
+    if (itemId) {
+      const layers = await layersOfItem(itemId).catch(() => []);
+      layerSelect = `<div class="field"><label for="ddLayer">Layer</label><select id="ddLayer">${layers.map(l => `<option value="${l.id}"${Number(source.layerId) === Number(l.id) ? " selected" : ""}>${h(l.name)}</option>`).join("")}</select></div>`;
+    }
+    return `<div class="field"><label for="ddSource">Data</label><select id="ddSource"><option value="">Choose a layer</option>
+      ${maps.length ? `<optgroup label="Layers of this dashboard's maps">${maps.map(m => {
+        const key = `map:${m.webmapId}:${m.opId}`;
+        const on = current === key || current === `map:${m.mapId}:${m.opId}`;
+        return `<option value="${h(`map|${m.webmapId}|${m.opId}`)}"${on ? " selected" : ""}>${h(m.title)}</option>`;
+      }).join("")}</optgroup>` : ""}
+      <optgroup label="Feature layers">${(services || []).map(s => `<option value="${h(`item|${s.id}`)}"${s.id === itemId ? " selected" : ""}>${h(s.title)}</option>`).join("")}</optgroup>
+      </select></div>${layerSelect}`;
+  }
+
+  /** What a selection here filters: the other widgets' datasets and the maps' layers, with a field for number and date selectors. */
+  async function targetsField(raw, w) {
+    const candidates = [];
+    for (const x of allWidgets(raw)) {
+      if (x.id === w.id) continue;
+      for (const d of x.datasets || []) if (d.type === "serviceDataset" && d.dataSource && d.dataSource.type !== "arcadeDataSource") candidates.push({ key: `${x.id}#${d.name}`, label: `${x.name}${d.name !== "main" ? ` (${d.name})` : ""}`, source: d.dataSource });
+    }
+    for (const m of await mapLayers(raw)) candidates.push({ key: `${m.mapId}#${m.opId}`, label: m.title, source: { type: "layerDataSource", itemId: m.webmapId, layerId: m.opId } });
+    const filter = ((w.events || [])[0] || { actions: [] }).actions.find(a => a.type === "filter");
+    const targets = new Map(((filter && filter.targets) || []).map(t => [t.targetId, t]));
+    const needsField = w.type === "numberSelectorWidget" || w.type === "dateSelectorWidget";
+    const rows = [];
+    for (const [i, c] of candidates.entries()) {
+      const t = targets.get(c.key);
+      let fieldPick = "";
+      if (needsField && t) {
+        const fields = (await fieldsOf(c.source)).filter(f => w.type === "dateSelectorWidget" ? /Date|Timestamp/.test(f.type) : /Integer|Double|Single|OID/.test(f.type));
+        const now = ((t.fieldMap || [])[0] || {}).targetName || "";
+        fieldPick = ` <label class="vh" for="ddTargetField-${i}">Field of ${h(c.label)}</label><select id="ddTargetField-${i}" data-target-field="${h(c.key)}"><option value="">Field…</option>${fields.map(f => `<option value="${h(f.name)}"${f.name === now ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>`;
+      }
+      rows.push(`<div><label><input type="checkbox" id="ddTarget-${i}" data-target="${h(c.key)}"${t ? " checked" : ""}> ${h(c.label)}</label>${fieldPick}</div>`);
+    }
+    const mapActs = ["listWidget", "tableWidget"].includes(w.type) ? allWidgets(raw).filter(x => x.type === "mapWidget") : [];
+    const acts = (w.events || []).flatMap(e => e.actions || []);
+    const has = (type, mapId) => acts.some(a => a.type === type && (a.targets || []).some(t => t.targetId === mapId));
+    return `<fieldset><legend>A selection here filters</legend>${rows.length ? rows.join("") : `<p class="hint">Nothing else on this dashboard reads data yet.</p>`}
+      ${needsField ? `<p class="hint">Choose which field of each widget the ${w.type === "dateSelectorWidget" ? "dates" : "numbers"} are compared with.</p>` : ""}</fieldset>
+      ${mapActs.map((m, i) => `<fieldset><legend>On the map “${h(m.name)}”</legend>
+        <label><input type="checkbox" id="ddZoom-${i}" data-act="zoom" data-map="${h(m.id)}"${has("zoom", m.id) ? " checked" : ""}> Zoom to the selection</label><br>
+        <label><input type="checkbox" id="ddFlash-${i}" data-act="flashGeometry" data-map="${h(m.id)}"${has("flashGeometry", m.id) ? " checked" : ""}> Flash it</label></fieldset>`).join("")}`;
+  }
+
+  // --------------------------------------------------------------------------------------------- edits
+
+  function wire(panel) {
+    const raw = page.state.raw;
+    const w = chosen ? widgetById(raw, chosen) : null;
+    const on = (id, event, fn) => { const el = $(id); if (el) el.addEventListener(event, fn); };
+
+    on("ddSave", "click", save);
+    on("ddDone", "click", e => {
+      e.preventDefault();
+      if (dirty && !window.confirm("Leave the designer without saving? Your changes are lost.")) return;
+      if (dirty) { dirty = false; location.hash = ""; location.reload(); return; }
+      history.replaceState(null, "", location.pathname + location.search);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    on("ddTitle", "change", e => {
+      const { view } = D.containers(raw);
+      if (raw.desktopView) { view.header = view.header || { type: "header", selectors: [] }; view.header.title = e.target.value; }
+      else { raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] }; raw.headerPanel.title = e.target.value; }
+      changed();
+    });
+    on("ddTheme", "change", e => {
+      if (typeof raw.theme === "string" || !raw.desktopView) raw.theme = e.target.value; else raw.theme = { type: "defined", id: e.target.value };
+      document.documentElement.dataset.theme = e.target.value;
+      changed();
+    });
+    on("ddAdd", "click", () => {
+      const type = $("ddAddType").value;
+      const where = $("ddAddWhere").value;
+      const made = template(type, raw);
+      if (where === "header" || (SELECTOR.has(type) && where === "end" && raw.desktopView)) {
+        const { view } = D.containers(raw);
+        const header = raw.desktopView ? (view.header = view.header || { type: "header", title: page.state.item.title, selectors: [] }) : (raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] });
+        header.selectors = header.selectors || [];
+        header.selectors.push(made);
+      } else {
+        D.addWidget(raw, made, where === "right" || where === "below" ? chosen : null, where);
+      }
+      chosen = made.id;
+      changed(`${D.typeName(type)} added. Choose its data below.`);
+      draw().then(() => $("ddName")?.focus());
+    });
+    panel.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { chosen = b.dataset.pick; markChosen(); draw(); }));
+    if (!w) return;
+
+    on("ddName", "change", e => { w.name = e.target.value.trim() || w.name; changed(); draw(); });
+    on("ddCaption", "change", e => { const t = e.target.value.trim(); w.caption = t ? `<h3>${h(t)}</h3>` : ""; changed(); });
+    on("ddSource", "change", async e => {
+      const v = e.target.value;
+      if (!v) return;
+      const [kind, a, b] = v.split("|");
+      let source;
+      if (kind === "map") source = { type: "layerDataSource", itemId: a, layerId: b };
+      else {
+        const layers = await layersOfItem(a);
+        source = { type: "itemDataSource", itemId: a, layerId: layers.length ? layers[0].id : 0 };
+      }
+      await setSource(w, source);
+      changed("Its data changed.");
+      draw();
+    });
+    on("ddLayer", "change", async e => {
+      const main = w.datasets.find(d => d.name === "main");
+      await setSource(w, { ...main.dataSource, layerId: Number(e.target.value) });
+      changed("Its layer changed.");
+      draw();
+    });
+    on("ddStat", "change", e => { statOf(w).statisticType = e.target.value; if (e.target.value === "count") statOf(w).onStatisticField = statOf(w).onStatisticField || "OBJECTID"; changed(); draw(); });
+    on("ddStatField", "change", e => { statOf(w).onStatisticField = e.target.value; changed(); });
+    on("ddGroup", "change", e => {
+      const main = w.datasets.find(d => d.name === "main");
+      const f = e.target.value;
+      main.groupByFields = f ? [f] : [];
+      main.orderByFields = f ? (w.type === "categorySelectorWidget" ? [`${f} asc`] : ["value DESC"]) : [];
+      if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = f;
+      if (w.category && w.type !== "categorySelectorWidget") w.category.fieldName = f;
+      if (w.type === "categorySelectorWidget") { main.statisticDefinitions = [{ statisticType: "count", onStatisticField: f, outStatisticFieldName: "count_result" }]; main.maxFeatures = 100; }
+      changed();
+    });
+    on("ddGaugeMax", "change", e => {
+      const max = w.datasets.find(d => d.name === "max");
+      if (max) { max.type = "staticDataset"; max.data = Number(e.target.value) || 0; delete max.dataSource; }
+      changed();
+    });
+    on("ddText", "change", e => { w.text = e.target.value; changed(); });
+    on("ddOrder", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.orderByFields = e.target.value ? [`${e.target.value} asc`] : []; changed(); });
+    on("ddMax", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.maxFeatures = Math.max(1, Math.min(50000, Number(e.target.value) || 100)); changed(); });
+    panel.querySelectorAll("[data-col]").forEach(c => c.addEventListener("change", () => {
+      const cols = [...panel.querySelectorAll("[data-col]:checked")].map(x => x.dataset.col);
+      w.fieldInfos = cols.map(n => ({ fieldName: n, label: n }));
+      const main = w.datasets.find(d => d.name === "main");
+      if (main) main.outFields = cols.length ? cols : ["*"];
+      changed();
+    }));
+    on("ddUrl", "change", e => { w.url = e.target.value.trim(); changed(); });
+    on("ddContent", "change", e => { w.contentType = e.target.value; changed(); });
+    on("ddWebmap", "change", e => { w.itemId = e.target.value; changed("Its web map changed."); draw(); });
+    on("ddLegendMap", "change", e => { w.mapWidgetId = e.target.value; changed(); });
+    on("ddMultiple", "change", e => {
+      if (w.type === "categorySelectorWidget") { w.selection = { ...(w.selection || {}), type: e.target.value, operator: e.target.value === "multiple" ? "is_in" : "equal" }; }
+      else w.actionMode = e.target.value === "multiple" ? "multiSelection" : "singleSelection";
+      changed();
+    });
+    on("ddNumKind", "change", e => { w.selection = { ...(w.selection || {}), type: e.target.value, operator: e.target.value === "single" ? "equal" : "between" }; changed(); });
+    for (const k of ["Min", "Max", "Step"]) on(`ddNum${k}`, "change", e => { w.selection = { ...(w.selection || {}), [k.toLowerCase()]: e.target.value === "" ? null : Number(e.target.value) }; changed(); });
+    on("ddDateKind", "change", e => { w.datePickerOption = { ...(w.datePickerOption || {}), selectionType: e.target.value, operator: e.target.value === "single" ? "is_on" : "between" }; changed(); });
+    panel.querySelectorAll("[data-target], [data-target-field]").forEach(c => c.addEventListener("change", () => { writeTargets(w, panel); changed("What it filters changed."); draw(); }));
+    panel.querySelectorAll("[data-act]").forEach(c => c.addEventListener("change", () => { writeMapActions(w, panel); changed(); }));
+
+    on("ddEarlier", "click", () => { if (D.moveWidget(raw, w.id, -1)) changed("Moved earlier."); else tell("It is already first in its row or column."); });
+    on("ddLater", "click", () => { if (D.moveWidget(raw, w.id, 1)) changed("Moved later."); else tell("It is already last in its row or column."); });
+    on("ddWider", "click", () => { if (D.resizeWidget(raw, w.id, 0.1)) changed("Made larger."); else tell("It cannot be made larger where it is."); });
+    on("ddNarrower", "click", () => { if (D.resizeWidget(raw, w.id, -0.1)) changed("Made smaller."); else tell("It cannot be made smaller where it is."); });
+    on("ddRemove", "click", () => {
+      const name = w.name;
+      D.removeWidget(raw, w.id);
+      chosen = null;
+      changed(`“${name}” removed.`);
+      draw().then(() => $("ddAddType")?.focus());
+    });
+  }
+
+  function statOf(w) {
+    const main = w.datasets.find(d => d.name === "main");
+    if (!main.statisticDefinitions.length) main.statisticDefinitions.push({ statisticType: "count", onStatisticField: "OBJECTID", outStatisticFieldName: "value" });
+    return main.statisticDefinitions[0];
+  }
+
+  /** Points a widget's main dataset at a layer, with the statistics or fields its kind reads. */
+  async function setSource(w, source) {
+    const fields = await fieldsOf(source);
+    const oid = (fields.find(f => f.type === "esriFieldTypeOID") || { name: "OBJECTID" }).name;
+    const text = fields.find(f => /String/.test(f.type));
+    const rest = (w.datasets || []).filter(d => d.name !== "main");
+    let main;
+    if (["indicatorWidget", "gaugeWidget"].includes(w.type)) main = dataset(source, { statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
+    else if (["serialChartWidget", "pieChartWidget"].includes(w.type)) {
+      const g = text ? text.name : oid;
+      main = dataset(source, { groupByFields: [g], orderByFields: ["value DESC"], statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
+      if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = g;
+      if (w.category) w.category.fieldName = g;
+    } else if (w.type === "categorySelectorWidget") {
+      const g = text ? text.name : oid;
+      main = dataset(source, { groupByFields: [g], orderByFields: [`${g} asc`], maxFeatures: 100, statisticDefinitions: [{ statisticType: "count", onStatisticField: g, outStatisticFieldName: "count_result" }] });
+    } else {
+      main = dataset(source, { maxFeatures: w.type === "detailsWidget" ? 10 : 100 });
+      if (w.type === "listWidget") w.text = `<p><b>{${(text || { name: oid }).name}}</b></p>`;
+      if (w.type === "tableWidget") w.fieldInfos = fields.filter(f => f.type !== "esriFieldTypeGeometry").slice(0, 6).map(f => ({ fieldName: f.name, label: f.alias || f.name }));
+    }
+    w.datasets = [...rest, main];
+  }
+
+  /** The filter action's targets, from the checkboxes (format note §6), keeping the widget's other actions. */
+  function writeTargets(w, panel) {
+    const targets = [...panel.querySelectorAll("[data-target]:checked")].map(c => {
+      const key = c.dataset.target;
+      const t = { targetId: key, by: "whereClause", requiresSelection: false };
+      const pick = panel.querySelector(`[data-target-field="${CSS.escape(key)}"]`);
+      if (pick && pick.value) t.fieldMap = [{ sourceName: "value", targetName: pick.value }];
+      return t;
+    });
+    setAction(w, "filter", targets);
+  }
+
+  function writeMapActions(w, panel) {
+    for (const type of ["zoom", "flashGeometry"]) {
+      const targets = [...panel.querySelectorAll(`[data-act="${type}"]:checked`)].map(c => ({ targetId: c.dataset.map, by: "geometry", requiresSelection: false }));
+      setAction(w, type, targets);
+    }
+  }
+
+  function setAction(w, type, targets) {
+    w.events = Array.isArray(w.events) ? w.events : [];
+    let event = w.events.find(e => e.type === "selectionChanged");
+    if (!event) { event = { type: "selectionChanged", actions: [] }; w.events.push(event); }
+    event.actions = (event.actions || []).filter(a => a.type !== type);
+    if (targets.length) event.actions.push({ type, targets });
+    w.events = w.events.filter(e => (e.actions || []).length);
+  }
+
+  // --------------------------------------------------------------------------------------------- saving
+
+  /** Saves the JSON through the item's own `update`, as ArcGIS's designer does (ADR-320 §5.11). */
+  async function save() {
+    const button = $("ddSave");
+    if (!dirty || (button && button.getAttribute("aria-busy") === "true")) { tell("Nothing to save."); return; }
+    button.setAttribute("aria-busy", "true");
+    tell("Saving…");
+    const raw = page.state.raw;
+    if (raw.desktopView) {
+      raw.authoringApp = raw.authoringApp || "Graticula Studio";
+    }
+    try {
+      const owner = page.state.item.owner;
+      await page.api(`/sharing/rest/content/users/${encodeURIComponent(owner)}/items/${encodeURIComponent(page.itemId)}/update`,
+        { f: "json", text: JSON.stringify(raw) }, { method: "POST" });
+      dirty = false;
+      button.setAttribute("aria-disabled", "true");
+      tell("Saved.");
+    } catch (e) {
+      tell(`It was not saved: ${e.message}`, true);
+    } finally {
+      button.removeAttribute("aria-busy");
+    }
+  }
+
+  window.GraticulaDashboardDesigner = { open, close, template, dataset };
+})();

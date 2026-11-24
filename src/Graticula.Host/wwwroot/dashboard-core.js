@@ -721,6 +721,35 @@
     return [...new Set(names)].map(n => ({ name: n, label: (answerFields.find(f => f.name === n) || {}).alias || n, format: null }));
   }
 
+  // ------------------------------------------------------------------------------------------------ Arcade formatting
+
+  /**
+   * A widget's formatting expression, run in Studio's one Arcade interpreter (ADR-313; ADR-320 §5.6) — never a second
+   * one. `profile` maps a variable (`$datapoint`, `$reference`, `$rows`) to plain JSON; the answer is plain JSON too
+   * (a dictionary becomes an object). The expression's property name, `expression` beside `arcadeEnabled: true`, is
+   * INFERRED (ADR-320 §7): the observed items carried `arcadeEnabled: false` and no expression.
+   */
+  function runFormatting(Arcade, script, profile = {}) {
+    if (!Arcade || typeof script !== "string" || !script.trim()) return null;
+    const given = {};
+    for (const [k, v] of Object.entries(profile)) given[k] = Arcade.fromJson(v);
+    const value = Arcade.run(script, given).value;
+    const plain = v => {
+      if (v instanceof Arcade.ArcDict) return Object.fromEntries(v.items().map(([k, x]) => [k, plain(x)]));
+      if (Array.isArray(v)) return v.map(plain);
+      return v;
+    };
+    return plain(value);
+  }
+
+  /** The expression a widget formats with, or null: only when `arcadeEnabled` is true. */
+  function formattingScript(widget) {
+    const w = widget.raw || widget;
+    if (w.arcadeEnabled !== true) return null;
+    const s = typeof w.expression === "string" ? w.expression : isObject(w.expression) && typeof w.expression.script === "string" ? w.expression.script : null;
+    return s && s.trim() ? s : null;
+  }
+
   // ------------------------------------------------------------------------------------------------ numbers
 
   const PREFIX_POWERS = { yotta: 24, zeta: 21, zetta: 21, exa: 18, peta: 15, tera: 12, giga: 9, mega: 6, kilo: 3, base: 0,
@@ -1077,6 +1106,7 @@
     filterSql, ruleSql, period, timestamp, literal, and, field,
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
+    runFormatting, formattingScript,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
     prefixesOf, formatNumber, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
