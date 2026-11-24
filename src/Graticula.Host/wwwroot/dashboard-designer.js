@@ -204,14 +204,21 @@
     const w = chosen ? widgetById(raw, chosen) : null;
     const theme = typeof raw.theme === "string" ? raw.theme : (raw.theme && raw.theme.id) || "light";
 
-    panel.innerHTML = `
-      <h2 id="dbDesignTitle">Design this dashboard</h2>
-      <div class="row">
-        <button type="button" class="primary" id="ddSave"${dirty ? "" : ' aria-disabled="true"'}>Save</button>
-        <a href="#" id="ddDone">Done</a>
-      </div>
-      <p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p>
-
+    // The heading, Save, Done and the live status are drawn once and kept, so that a sentence said after a redraw lands
+    // in a live region that already existed (the second of the two faults every new screen has).
+    if (!$("ddBody")) {
+      panel.innerHTML = `
+        <h2 id="dbDesignTitle">Design this dashboard</h2>
+        <div class="row">
+          <button type="button" class="primary" id="ddSave"${dirty ? "" : ' aria-disabled="true"'}>Save</button>
+          <a href="#" id="ddDone">Done</a>
+        </div>
+        <p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p>
+        <div id="ddBody"></div>`;
+      $("ddSave").addEventListener("click", save);
+      $("ddDone").addEventListener("click", done);
+    }
+    $("ddBody").innerHTML = `
       <fieldset><legend>Dashboard</legend>
         <div class="field"><label for="ddTitle">Title</label><input id="ddTitle" type="text" maxlength="200" value="${h(header && header.title ? header.title : page.state.item.title || "")}"></div>
         <div class="field"><label for="ddTheme">Theme</label><select id="ddTheme"><option value="light"${theme === "light" ? " selected" : ""}>Light</option><option value="dark"${theme === "dark" ? " selected" : ""}>Dark</option></select></div>
@@ -377,14 +384,6 @@
     const w = chosen ? widgetById(raw, chosen) : null;
     const on = (id, event, fn) => { const el = $(id); if (el) el.addEventListener(event, fn); };
 
-    on("ddSave", "click", save);
-    on("ddDone", "click", e => {
-      e.preventDefault();
-      if (dirty && !window.confirm("Leave the designer without saving? Your changes are lost.")) return;
-      if (dirty) { dirty = false; location.hash = ""; location.reload(); return; }
-      history.replaceState(null, "", location.pathname + location.search);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
     on("ddTitle", "change", e => {
       const { view } = D.containers(raw);
       if (raw.desktopView) { view.header = view.header || { type: "header", selectors: [] }; view.header.title = e.target.value; }
@@ -491,6 +490,15 @@
       changed(`“${name}” removed.`);
       draw().then(() => $("ddAddType")?.focus());
     });
+  }
+
+  /** Done: back to reading the dashboard; unsaved changes are asked about and, if left, thrown away by reloading. */
+  function done(e) {
+    e.preventDefault();
+    if (dirty && !window.confirm("Leave the designer without saving? Your changes are lost.")) return;
+    if (dirty) { dirty = false; history.replaceState(null, "", location.pathname + location.search); location.reload(); return; }
+    history.replaceState(null, "", location.pathname + location.search);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
 
   function statOf(w) {
