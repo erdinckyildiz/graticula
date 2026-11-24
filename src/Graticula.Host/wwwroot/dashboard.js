@@ -219,7 +219,9 @@
     if (error && (error.status === 401 || error.status === 498 || error.status === 499)) return "Sign in to see this: its layer is not shared with everyone.";
     if (error && error.status === 403) return "You do not have access to this widget's layer, so it is not shown to you.";
     if (error && error.status === 404) return "Its layer was not found on this server.";
-    return `It could not be read: ${(error && error.message) || "the server did not answer"}.`;
+    // The portal answers an item it will not show a reader as one that does not exist, inside a 400, as ArcGIS does.
+    if (error && /does not exist or is inaccessible/i.test(error.message || "")) return "Its layer does not exist, or is not shared with you.";
+    return `It could not be read: ${String((error && error.message) || "the server did not answer").replace(/\.+$/, "")}.`;
   }
 
   // --------------------------------------------------------------------------------------------- starting
