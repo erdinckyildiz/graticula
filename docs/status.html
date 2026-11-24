@@ -110,13 +110,13 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>b44efc4c</code> · 2026-11-24 23:50</p>
+<p class="stamp">Generated from commit <code>a3f23f2a</code> · 2026-11-25 00:18</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">306</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
 <div class="kpi good"><div class="kpi-v">785/836</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">40 live · 11 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
-<div class="kpi warn"><div class="kpi-v">50</div><div class="kpi-l">open debts</div><div class="kpi-n">359 repaid · 23 waiting on a trigger · 1 partly</div></div>
+<div class="kpi warn"><div class="kpi-v">49</div><div class="kpi-l">open debts</div><div class="kpi-n">359 repaid · 23 waiting on a trigger · 1 partly</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
 <div class="kpi good"><div class="kpi-v">7467</div><div class="kpi-l">tests</div><div class="kpi-n">781 source files, 348,176 lines</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">94 items</span></div><p><b>40 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>50 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">93 items</span></div><p><b>40 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>49 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -566,7 +566,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-503</td><td>A dashboard&#x27;s spatial filter uses the selection&#x27;s extent.</td><td class="muted-t">A report of a spatial filter that keeps too much</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-504</td><td>Three requests Experience Builder Developer Edition makes are answered 404.</td><td class="muted-t">A widget or flow of the Developer Edition (or another Esri web app) is seen to fail on one of them; or a public…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-509</td><td>What the first design review of the dashboard screens left.</td><td class="muted-t">The second design review, or a user who meets one</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-509</td><td>What the first design review of the dashboard screens left.</td><td class="muted-t">The second design review, or a user who meets one</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
 <p class="sub">359 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
 </section>
@@ -733,6 +732,10 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>a3f23f2a</code><time>2026-11-25</time><span>Merge branch &#x27;g3-dash&#x27; into g3-merge</span></li>
+<li><code>6db8648b</code><time>2026-11-25</time><span>Dashboards: the third design review&#x27;s last batch; ADR-320 condition 5 discharged</span></li>
+<li><code>ab12e1af</code><time>2026-11-25</time><span>ADR-320: the second design review and its repairs; D-509 names the map pages without phone navigation</span></li>
+<li><code>01d06d19</code><time>2026-11-25</time><span>Dashboards: the second design review&#x27;s regressions, repaired (ADR-320 condition 5)</span></li>
 <li><code>b44efc4c</code><time>2026-11-24</time><span>Status pages, English and Turkish, count ADR-320, ADR-321 and D-509</span></li>
 <li><code>7b865489</code><time>2026-11-24</time><span>Merge branch &#x27;g3-dash&#x27; into g3-merge</span></li>
 <li><code>df651058</code><time>2026-11-24</time><span>ADR-320: the first design review, repaired; D-509 for what it left</span></li>
@@ -743,10 +746,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>67b3b309</code><time>2026-11-24</time><span>Merge branch &#x27;g3-dash&#x27; into g3-merge</span></li>
 <li><code>ef0a4507</code><time>2026-11-24</time><span>Experience Builder Developer Edition: setup in deployment.md section 9, ADR-321 conditions measured, D-504</span></li>
 <li><code>14cf7f2f</code><time>2026-11-24</time><span>An anonymous reader of an item it may not see is asked to sign in (ADR-321 5.5)</span></li>
-<li><code>5abff3d9</code><time>2026-11-24</time><span>Experience Builder signs in below the folder it was registered with, and is told it may use Experience Builder (ADR-321 5.1, 5.2)</span></li>
-<li><code>429b5a3d</code><time>2026-11-24</time><span>Dashboards: a widget alone in a tab fills it (ADR-320)</span></li>
-<li><code>fead41dd</code><time>2026-11-24</time><span>ADR-320: conditions 1 and 6 discharged, 2 and 3 partly; what ArcGIS Dashboards needs, recorded (format note section 10)</span></li>
-<li><code>b7f05a2d</code><time>2026-11-24</time><span>Dashboards: a widget whose layer the viewer may not read says so plainly (ADR-320 condition 6)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>
