@@ -85,3 +85,4 @@ None.
 - [ADR-188](ADR-188-a-document-is-an-item.md) — documents as items.
 - [ADR-203](ADR-203-a-deleted-item-waits-in-the-recycle-bin.md) — the recycle bin, which keeps an item's rows, resources included.
 - [ADR-257](ADR-257-portal-content-adds-are-doors-onto-import.md) — `addItem` as a door onto Studio's store.
+- Depended on by [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) — Experience Builder Developer Edition runs against this portal; its experiences stay on its own server and are not Web Experience items here (measured 2026-11-24).
