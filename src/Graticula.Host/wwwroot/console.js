@@ -29307,6 +29307,11 @@ function drawItemKinds() {
         <span><b>Document</b>
           <span>Keep a PDF, an Office file, a CSV or a picture as an item people find in Content and download.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindDashboard">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Dashboard</b>
+          <span>Indicators, charts, lists and a map that filter one another — an ArcGIS Dashboards item Studio draws and designs.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindForm">
         <span class="glyph">${icon("document")}</span>
         <span><b>Form (XLSForm)</b>
@@ -35992,16 +35997,18 @@ async function showDocumentItem(id) {
     ${doc.kind === "webscene" ? `<a class="btn primary" id="docOpenScene" href="/studio/scene.html?id=${encodeURIComponent(doc.id)}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "slpk" ? `<a class="btn primary" id="docOpenScene"
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/SceneServer`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
+    ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
+    ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : doc.app && !doc.size ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" ? "" : "primary"}" id="docDownload">Download</button>`}
+      : doc.app && !doc.size ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen">Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
     ${doc.manages && !doc.app && !doc.sceneSource ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
@@ -36194,6 +36201,8 @@ function drawDocSide() {
       are kept as an XLSForm; publishing makes the layer its answers are stored in.</p>`
     : doc.app ? `<p class="hint">${doc.kind === "webscene"
       ? "A 3D scene: its layers, its ground and where the camera looks. Open it in Scene Viewer to look around or change it."
+      : doc.kind === "dashboard"
+      ? "An ArcGIS Dashboards dashboard. Studio draws it from its own JSON (ADR-320), and ArcGIS Dashboards can open the same item."
       : doc.link
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does

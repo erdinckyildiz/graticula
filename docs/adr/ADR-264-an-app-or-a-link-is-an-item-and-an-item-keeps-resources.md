@@ -12,6 +12,11 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Reopened for Dashboards on 2026-11-24 by [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md), owner
+> decision (*"Kendi çalıştırıcımız, ArcGIS JSON'unu okur"*).** §3.3 — *kept, not run* — no longer holds for the
+> `Dashboard` type: Studio draws and designs a Dashboard item from its own JSON at `/studio/dashboard.html`. It still
+> holds for every other app type. *Added rather than rewritten.*
+
 ---
 
 ## 1. Context

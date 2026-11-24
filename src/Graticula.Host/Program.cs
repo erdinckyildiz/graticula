@@ -2349,6 +2349,13 @@ public static class Program
         // answer is not stuck with it.
         app.MapGet("/console", () => Results.Redirect("/studio/"));
 
+        // <b>A dashboard's ArcGIS address — ADR-320 §5.1.</b> ArcGIS gives a dashboard the address `/apps/dashboards/{id}`
+        // and its designer `#mode=edit` after it; a link written in ArcGIS to a dashboard moved here lands on Studio's
+        // runtime, which reads the same item. The browser carries the fragment across the redirect itself.
+        app.MapGet("/apps/dashboards/{id}", (string id) => System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,64}$")
+            ? Results.Redirect($"/studio/dashboard.html?id={Uri.EscapeDataString(id)}")
+            : Results.NotFound());
+
         MapEndpoints(app);
 
         // <b>The two siblings, read once at boot — which is what
