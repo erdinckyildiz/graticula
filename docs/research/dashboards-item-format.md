@@ -207,3 +207,18 @@ inferred by analogy with the observed widgets and from the public element pages,
 The item is `type: "Dashboard"` with `typeKeywords` `["Dashboard", "Operations Dashboard"]` (older) or
 `["ArcGIS Dashboards", "Dashboard", "Operations Dashboard"]` (newer), sometimes with a `source-{itemId}` keyword when it
 was copied from another item.
+
+## 10. What ArcGIS Dashboards needs of a dashboard it opens (measured)
+
+Opening dashboards written by Studio in the Dashboards app of the same test portal (ADR-320 condition 2, 2026-11-24)
+showed what the app reads without a guard — the difference between a widget it draws and a page that stops with
+*Fatal errors*:
+
+- A current-family **gauge** must carry `chartConfig` with `axes` and a `gaugeSeries`; without it the whole dashboard
+  stops (*cannot read properties of undefined (reading 'series')*). The angles there are measured from three o'clock:
+  `startAngle: -210, endAngle: 30` is the same arc as the classic axis's `-120…120`.
+- A current-family **pie chart** must carry `chartConfig.chartRenderer` (a `uniqueValue` renderer, which may have no
+  `uniqueValueInfos`); without it the dashboard stops (*reading 'uniqueValueInfos'*).
+- A **details** widget with a feature dataset and a **rich text** widget with `text` are drawn as Studio infers them.
+- A **table** with `fieldInfos` answers *No data*, and a **number selector** with `selection.{type, min, max, step}`
+  is *Unsupported visualization*: their real shapes are still unknown (D-500).

@@ -115,7 +115,8 @@ open. The owner's answer names the ArcGIS JSON as the format. Not chosen.
 10. **Layout.** On a desktop the stack and tab tree is drawn with its fractions. **Below 760 px the widgets stack** in
     the tree's reading order, each at a height its type needs, and tabs stay tabs (`INFERRED`: a `mobileView` was not
     observed; when one is present it is kept and not drawn, D-501).
-11. **The designer's scope.** Create a dashboard; add, remove, move and resize widgets; for each supported widget pick a
+11. **The designer's scope.** Create a dashboard; add, remove, move and resize widgets — every type of §5.3 but a table
+    and a number selector, whose shapes are not known well enough to write (D-500); for each supported widget pick a
     layer (a hosted or registered layer the author can read, or a layer of the map widget's web map) and its fields,
     statistic and grouping; set a selector's targets; title and theme; **save as the current family's JSON** (the
     `4.x` shape) through the item's `update`. A dashboard saved here re-opens here. Conditional formatting, Arcade,
@@ -143,7 +144,7 @@ the other map pages use.
 
 | ID | Assumption | Status |
 |---|---|---|
-| — | `INFERRED`, listed for confirmation: (a) `/apps/dashboards/{id}` redirects to the page (§5.1); (b) embedded content of another site is a link, not a frame (§5.3); (c) a geometry filter uses the selection's extent (§5.5); (d) date periods are computed in the viewer's time zone (§5.5); (e) `refreshInterval` is read on a dataset (§5.9); (f) a phone stacks the desktop widgets and ignores a `mobileView` (§5.10); (g) the designer names itself as `authoringApp` (§5.12); (h) the shapes of `tableWidget`, `detailsWidget`, `richTextWidget` and `numberSelectorWidget` — not present in any observed item — are read as the format note §8 infers (D-500) | `INFERRED` |
+| — | `INFERRED`, listed for confirmation: (a) `/apps/dashboards/{id}` redirects to the page (§5.1); (b) embedded content of another site is a link, not a frame (§5.3); (c) a geometry filter uses the selection's extent (§5.5); (d) date periods are computed in the viewer's time zone (§5.5); (e) `refreshInterval` is read on a dataset (§5.9); (f) a phone stacks the desktop widgets and ignores a `mobileView` (§5.10); (g) the designer names itself as `authoringApp` (§5.12); (h) the shapes of `tableWidget`, `detailsWidget`, `richTextWidget` and `numberSelectorWidget` — not present in any observed item — are read as the format note §8 infers (D-500); ArcGIS Dashboards drew the inferred details and rich text and refused the table and the number selector (condition 2); (i) a formatting expression is `expression` beside `arcadeEnabled: true` (§5.6); (j) a value takes the colour of the highest `colorThresholds` entry it reaches; (k) a week begins on Sunday for `thisWeek`/`lastWeek` | `INFERRED` |
 
 ## 8. Dependencies
 
@@ -167,13 +168,41 @@ None recorded.
 ## 11. Conditions
 
 1. **The reader, the query builder, the selector wiring and the number formatting are tested headless** with this
-   project's own fixtures of both families, covering every widget type of §5.3 and an unknown type.
+   project's own fixtures of both families, covering every widget type of §5.3 and an unknown type. **DISCHARGED
+   2026-11-24**: `tests/studio-js/dashboard-core.test.js`, 35 tests (Node 24, `node --test tests/studio-js/*.test.js`),
+   on `tests/studio-js/fixtures/dashboard-current.json` (version `4.30.0`) and `dashboard-classic.json` (version 27);
+   *every widget type the runtime draws is in a fixture* checks all fourteen, and a `sparkleWidget` is read as not drawn
+   and named. They cover the reader, filters and periods, statistic and feature queries, client-side statistics, the
+   selector and action wiring (both action shapes, `fieldMap`, *render only when filtered*, a geometry filter, map
+   layers), chart, gauge, indicator and table specs, number formats with prefixes and locales, the HTML sanitiser and
+   templates, an Arcade formatting expression in `arcade.js`, and the designer's layout edits.
 2. **ArcGIS opens a dashboard Studio saved**: one saved by the designer is added to the test portal by `addItem`, opened
-   in the ArcGIS Dashboards app headless, drawn without an error, screenshotted, and deleted.
+   in the ArcGIS Dashboards app headless, drawn without an error, screenshotted, and deleted. **PARTLY DISCHARGED
+   2026-11-24**, on the test portal (Enterprise 2025.2), headless Chrome, items tagged `graticula-test` and deleted after
+   each run, against Esri's public `SF311` sample layer added there by URL. A dashboard saved through Studio's designer
+   (header, indicator, serial chart, category selector with filter actions) opened with no error and drew its title,
+   the selector and the chart from the layer. A second, built from the designer's own templates (pie, gauge, list, map,
+   legend, embedded image, date selector), **first stopped with a fatal error** — a gauge without `chartConfig`, then a
+   pie without `chartConfig.chartRenderer` — and both are now written (format note §10); after that it drew the pie, the
+   map with its layer, the legend, the image and the date selector. **Not yet:** the indicator draws its caption and no
+   value and the gauge says *Error* — an indicator copied from an ArcGIS-authored item does exactly the same against
+   that layer, so it is not attributed to the writer, but it is not shown either; a designer-written list draws empty
+   rows; a table and a number selector in the inferred shapes were answered *No data* and *Unsupported visualization*,
+   so the designer no longer makes them (D-500). The screenshots are kept outside the repository (they show Esri's
+   application): `D:\temp\g3-dash-work\interop-arcgis.png`, `interop-widgets.png`, `interop-inferred2.png`.
 3. **A dashboard authored in ArcGIS opens here**: an item of the current family made by the Dashboards app (not by hand)
-   draws every widget or names it, against layers of this server.
+   draws every widget or names it, against layers of this server. **PARTLY DISCHARGED 2026-11-24**: all 21 observed
+   items (179 widgets of ten types, both families, made by the Dashboards app between 2022 and 2026) were read by
+   `dashboard-core.js` and each widget's queries and specs built with no error — every widget drawn or named, two by
+   the data-expression placeholder — after one repair the run found (`Shape.STLength()` is a field name). Not yet drawn
+   against layers of this server: those items' layers are a customer's, and no item was moved here.
 4. **Data expressions run** (D-499), or this ADR records that they will not.
 5. **The page and the designer pass the design review** at 390 px and on a desktop — focus kept across a redraw, live
-   regions for every asynchronous status — as every Studio screen does.
+   regions for every asynchronous status — as every Studio screen does. *(Open: the review is the lead's. Checked here
+   only by rendering at 390 and 1440 px: a redraw gives focus back to the control that had it — `fill()` in the runtime,
+   `draw()` in the designer — and the page's and the designer's statuses are live regions drawn once and kept.)*
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
-   others draw, measured against a running server.
+   others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
+   dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew
+   the public count and said *Its layer does not exist, or is not shared with you* in the other's frame; the page's
+   status said one widget could not read its data. No request was made with any rights but the viewer's.
