@@ -26,18 +26,26 @@
       <button type="button" class="ghost" id="dsCancel">Cancel</button>
       <button type="button" class="primary" id="dsCreate">Create and design</button>`;
     $("dsTitle").focus();
+    // A title being typed clears the refusal (UX review D12).
+    $("dsTitle").addEventListener("input", () => {
+      $("dsTitle").removeAttribute("aria-invalid");
+      $("dsSays").classList.remove("bad-inline");
+      if ($("dsSays").textContent === "Give the dashboard a title.") $("dsSays").textContent = "";
+    });
   }
 
   async function dsCreate(button) {
     const says = $("dsSays");
     const title = $("dsTitle").value.trim();
     if (!title) {
-      says.textContent = "Give the dashboard a title first.";
+      says.textContent = "Give the dashboard a title.";
+      says.classList.add("bad-inline");
       $("dsTitle").setAttribute("aria-invalid", "true");
       $("dsTitle").focus();
       return;
     }
     button.disabled = true;
+    says.classList.remove("bad-inline");
     says.textContent = "Creating…";
     try {
       const headers = { Accept: "application/json" };
@@ -57,7 +65,8 @@
       if (!response.ok || !answer || answer.error || !answer.id) throw new Error((answer && answer.error && answer.error.message) || `${response.status}`);
       location.assign(`/studio/dashboard.html?id=${encodeURIComponent(answer.id)}#mode=edit`);
     } catch (e) {
-      says.textContent = `The dashboard was not created: ${e.message}.`;
+      says.textContent = `The dashboard was not created: ${String(e.message).replace(/\.+$/, "")}. Try again, or check that you are still signed in.`;
+      says.classList.add("bad-inline");
       button.disabled = false;
     }
   }

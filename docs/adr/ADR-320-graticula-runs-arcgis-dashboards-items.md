@@ -144,7 +144,7 @@ the other map pages use.
 
 | ID | Assumption | Status |
 |---|---|---|
-| — | `INFERRED`, listed for confirmation: (a) `/apps/dashboards/{id}` redirects to the page (§5.1); (b) embedded content of another site is a link, not a frame (§5.3); (c) a geometry filter uses the selection's extent (§5.5); (d) date periods are computed in the viewer's time zone (§5.5); (e) `refreshInterval` is read on a dataset (§5.9); (f) a phone stacks the desktop widgets and ignores a `mobileView` (§5.10); (g) the designer names itself as `authoringApp` (§5.12); (h) the shapes of `tableWidget`, `detailsWidget`, `richTextWidget` and `numberSelectorWidget` — not present in any observed item — are read as the format note §8 infers (D-500); ArcGIS Dashboards drew the inferred details and rich text and refused the table and the number selector (condition 2); (i) a formatting expression is `expression` beside `arcadeEnabled: true` (§5.6); (j) a value takes the colour of the highest `colorThresholds` entry it reaches; (k) a week begins on Sunday for `thisWeek`/`lastWeek` | `INFERRED` |
+| — | `INFERRED`, listed for confirmation: (a) `/apps/dashboards/{id}` redirects to the page (§5.1); (b) embedded content of another site is a link, not a frame (§5.3); (c) a geometry filter uses the selection's extent (§5.5); (d) date periods are computed in the viewer's time zone (§5.5); (e) `refreshInterval` is read on a dataset (§5.9); (f) a phone stacks the desktop widgets and ignores a `mobileView` (§5.10); (g) the designer names itself as `authoringApp` (§5.12); (h) the shapes of `tableWidget`, `detailsWidget`, `richTextWidget` and `numberSelectorWidget` — not present in any observed item — are read as the format note §8 infers (D-500); ArcGIS Dashboards drew the inferred details and rich text and refused the table and the number selector (condition 2); (i) a formatting expression is `expression` beside `arcadeEnabled: true` (§5.6); (j) a value takes the colour of the highest `colorThresholds` entry it reaches; (k) a week begins on Sunday for `thisWeek`/`lastWeek`; (l) the dashboard's own theme wins over the viewer's Studio theme, as ArcGIS Dashboards draws an item in the theme it names, and an authored text colour below 3:1 on the surface falls back to the theme's ink (UX review R6, 2026-11-24) | `INFERRED` |
 
 ## 8. Dependencies
 
@@ -200,7 +200,10 @@ None recorded.
 5. **The page and the designer pass the design review** at 390 px and on a desktop — focus kept across a redraw, live
    regions for every asynchronous status — as every Studio screen does. *(Open: the review is the lead's. Checked here
    only by rendering at 390 and 1440 px: a redraw gives focus back to the control that had it — `fill()` in the runtime,
-   `draw()` in the designer — and the page's and the designer's statuses are live regions drawn once and kept.)*
+   `draw()` in the designer — and the page's and the designer's statuses are live regions drawn once and kept. The first
+   review, 2026-11-24, **rejected** both screens (seventeen findings on the runtime, twelve on the designer); every
+   critical and major one was repaired the same day on `g3-dash`, the minor ones that were cheap too, and what is left is
+   D-509. The second review has not run.)*
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew

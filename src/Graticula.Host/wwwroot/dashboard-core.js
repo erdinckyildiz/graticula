@@ -726,6 +726,132 @@
     return [...new Set(names)].map(n => ({ name: n, label: (answerFields.find(f => f.name === n) || {}).alias || n, format: null }));
   }
 
+  // ------------------------------------------------------------------------------------------------ what a reader is told
+
+  /**
+   * A closed multi-value selector's summary (UX review R2): "All" with nothing chosen, the names when one or two are,
+   * "3 of 7" past that, so the closed control says what it is filtering by.
+   */
+  function selectionSummary(labels, total) {
+    const chosen = list(labels).map(String);
+    if (!chosen.length) return "All";
+    if (chosen.length <= 2) return chosen.join(", ");
+    return `${chosen.length} of ${total}`;
+  }
+
+  /**
+   * The selections filtering a widget now (UX review R3): `[{ sourceId, source, text }]`, one per source with a selection
+   * that a filter action carries to any of the widget's datasets or, for a map, to any of its layers. `text` is the
+   * selection said briefly: the values, a range, or how many features.
+   */
+  function activeFilters(model, widgetId, selections, options = {}) {
+    const links = options.wiring || wiring(model);
+    const out = [];
+    const seen = new Set();
+    for (const [key, incoming] of links) {
+      if (key.split("#")[0] !== widgetId) continue;
+      for (const link of incoming) {
+        if (link.action !== "filter" || seen.has(link.sourceId)) continue;
+        const selection = selections ? selections[link.sourceId] : null;
+        const text = selectionText(selection, options.labels && options.labels[link.sourceId], options.format);
+        if (!text) continue;
+        seen.add(link.sourceId);
+        const source = model.widgets.get(link.sourceId);
+        out.push({ sourceId: link.sourceId, source: source ? (stripTags(source.caption) || source.name || typeName(source.type)) : link.sourceId, text });
+      }
+    }
+    return out;
+  }
+
+  /** A selection in a few words, or "" for none. `labels` maps a value to how it is shown; `format` formats a bound. */
+  function selectionText(selection, labels = null, format = v => String(v)) {
+    if (!selection) return "";
+    if (selection.values) {
+      if (!selection.values.length) return "";
+      const names = selection.values.map(v => (labels && labels[v === null ? "\u0000null" : String(v)]) || (v === null ? "Null" : String(v)));
+      return selectionSummary(names, Infinity).replace(/ of Infinity$/, " values");
+    }
+    if (selection.objectIds) return selection.objectIds.length ? (selection.objectIds.length === 1 ? "1 feature" : `${selection.objectIds.length} features`) : "";
+    const has = v => v !== null && v !== undefined && v !== "";
+    if (has(selection.min) && has(selection.max)) return `${format(selection.min, "min")} – ${format(selection.max, "max")}`;
+    if (has(selection.min)) return `from ${format(selection.min, "min")}`;
+    if (has(selection.max)) return `up to ${format(selection.max, "max")}`;
+    return "";
+  }
+
+  /**
+   * Axis ticks from zero (UX review R10): about `count` round steps covering [min, max], always including 0, so a chart
+   * shows its zero and its scale rather than its largest value alone.
+   */
+  function ticks(min, max, count = 4) {
+    let lo = Math.min(0, Number(min) || 0);
+    let hi = Math.max(0, Number(max) || 0);
+    if (hi === lo) hi = lo + 1;
+    const raw = (hi - lo) / Math.max(1, count);
+    const power = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * power).find(s => s >= raw) || raw;
+    lo = Math.floor(lo / step) * step;
+    hi = Math.ceil(hi / step) * step;
+    const out = [];
+    for (let v = lo; v <= hi + step / 1e6; v += step) out.push(Math.round(v / step) * step === 0 ? 0 : Number((Math.round(v / step) * step).toPrecision(12)));
+    return out;
+  }
+
+  /**
+   * Every how many category labels to write along an axis so they do not overlap (UX review D6): labels of up to
+   * `chars` characters at about `charWidth` pixels each, in `width` pixels for `count` categories. 1 is every label.
+   */
+  function labelStep(count, width, chars, charWidth = 6.5) {
+    if (count <= 1) return 1;
+    const need = Math.max(1, chars) * charWidth + 8;
+    const each = width / count;
+    return Math.max(1, Math.ceil(need / Math.max(1, each)));
+  }
+
+  /**
+   * The field a new chart is grouped by (UX review D5): the first of the candidates with between 2 and 25 distinct
+   * values, which a bar per value can show; null when none has, and the designer asks for one.
+   */
+  function chooseGroupField(candidates) {
+    const hit = list(candidates).find(c => c && Number(c.distinct) >= 2 && Number(c.distinct) <= 25);
+    return hit ? hit.name : null;
+  }
+
+  /** A CSS colour as [r, g, b] on 0–255, or null for one this cannot read (a variable, a name). */
+  function rgbOf(colour) {
+    const text = String(colour || "").trim();
+    let m = /^#([0-9a-f]{3,8})$/i.exec(text);
+    if (m) {
+      let hex = m[1];
+      if (hex.length === 3 || hex.length === 4) hex = hex.slice(0, 3).split("").map(c => c + c).join("");
+      if (hex.length !== 6 && hex.length !== 8) return null;
+      return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+    }
+    m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(text);
+    return m ? [m[1], m[2], m[3]].map(Number) : null;
+  }
+
+  /** WCAG 2 contrast ratio of two colours, or null when either cannot be read. */
+  function contrast(a, b) {
+    const x = rgbOf(a), y = rgbOf(b);
+    if (!x || !y) return null;
+    const lum = c => {
+      const [r, g, bl] = c.map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    };
+    const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  /**
+   * An authored text colour, or `fallback` when it reads below `minimum` against the background it is drawn on (UX
+   * review R6): a dashboard's colours were chosen for its own theme, and a large number at 2.6:1 is not readable.
+   */
+  function readableColour(colour, background, fallback, minimum = 3) {
+    const ratio = contrast(colour, background);
+    return ratio !== null && ratio < minimum ? fallback : colour;
+  }
+
   // ------------------------------------------------------------------------------------------------ Arcade formatting
 
   /**
@@ -1112,6 +1238,7 @@
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
     runFormatting, formattingScript,
+    selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
     prefixesOf, formatNumber, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,

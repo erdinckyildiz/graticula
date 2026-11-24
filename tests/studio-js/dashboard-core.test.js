@@ -385,3 +385,54 @@ test("a formatting expression runs in Studio's own Arcade interpreter and answer
   assert.equal(D.formattingScript({ raw: { arcadeEnabled: true, expression: "return 1" } }), "return 1");
   assert.throws(() => D.runFormatting(Arcade, "return FeatureSetByPortalItem(Portal('x'), 'y', 0)", {}), /not built/);
 });
+
+// ------------------------------------------------------------------------------------------------- what a reader is told (UX review 2026-11-24)
+
+test("a closed selector's summary names one or two values and counts more", () => {
+  assert.equal(D.selectionSummary([], 4), "All");
+  assert.equal(D.selectionSummary(["bench"], 4), "bench");
+  assert.equal(D.selectionSummary(["bench", "lamp"], 4), "bench, lamp");
+  assert.equal(D.selectionSummary(["a", "b", "c"], 7), "3 of 7");
+});
+
+test("a widget knows which selections filter it, in a few words", () => {
+  const m = current();
+  assert.deepEqual(D.activeFilters(m, "w-indicator", {}), []);
+  const f = D.activeFilters(m, "w-table", { "sel-kind": { values: ["bench", "lamp"] }, "w-pie": { values: ["bench"] } });
+  assert.deepEqual(f.map(x => `${x.source}: ${x.text}`).sort(), ["By kind: bench", "Kind: bench, lamp"]);
+  assert.deepEqual(D.activeFilters(m, "w-map", { "sel-kind": { values: ["lamp"] } }).map(x => x.text), ["lamp"]);
+  assert.equal(D.selectionText({ min: 10, max: 250 }), "10 – 250");
+  assert.equal(D.selectionText({ min: "", max: 5 }), "up to 5");
+  assert.equal(D.selectionText({ objectIds: [3] }), "1 feature");
+  assert.equal(D.selectionText({ values: ["x"] }, { x: "Ex" }), "Ex");
+});
+
+test("axis ticks start at zero and step roundly", () => {
+  assert.deepEqual(D.ticks(0, 18), [0, 5, 10, 15, 20]);
+  assert.deepEqual(D.ticks(0, 1), [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(D.ticks(0, 0), [0, 0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(D.ticks(-30, 70), [-50, -25, 0, 25, 50, 75]);
+  assert.ok(D.ticks(-30, 70).includes(0));
+  assert.deepEqual(D.ticks(3, 9709).slice(0, 2), [0, 2500]);
+});
+
+test("category labels are thinned so they do not overlap", () => {
+  assert.equal(D.labelStep(3, 300, 6), 1);
+  assert.equal(D.labelStep(12, 300, 12), 4);
+  assert.equal(D.labelStep(1, 50, 30), 1);
+});
+
+test("a new chart is grouped by a field a bar per value can show", () => {
+  assert.equal(D.chooseGroupField([{ name: "name", distinct: 48 }, { name: "one", distinct: 1 }, { name: "status", distinct: 3 }]), "status");
+  assert.equal(D.chooseGroupField([{ name: "name", distinct: 48 }]), null);
+});
+
+test("an authored colour too faint for the background falls back", () => {
+  assert.ok(Math.abs(D.contrast("#ffffff", "#000000") - 21) < 1e-9);
+  assert.ok(D.contrast("#a5342a", "#0f1828") < 3);
+  assert.equal(D.readableColour("#a5342a", "#0f1828", "var(--ink)"), "var(--ink)");
+  assert.equal(D.readableColour("#a5342a", "#ffffff", "var(--ink)"), "#a5342a");
+  assert.equal(D.readableColour("var(--c1)", "#ffffff", "x"), "var(--c1)", "a colour it cannot read is left alone");
+  assert.deepEqual(D.rgbOf("rgba(31, 95, 168, 1)"), [31, 95, 168]);
+  assert.deepEqual(D.rgbOf("#abc"), [170, 187, 204]);
+});

@@ -35998,14 +35998,14 @@ async function showDocumentItem(id) {
     ${doc.kind === "slpk" ? `<a class="btn primary" id="docOpenScene"
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/SceneServer`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
-    ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
+    ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
     ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
-    ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" href="${
+    ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
       : doc.app && !doc.size ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
@@ -44430,7 +44430,9 @@ function phoneFoldActions(row) {
   const primary = own("a.btn.primary, button.primary");
   const share = own("[data-share], #mapShareOpen, #docShareOpen");
   let more = own("details.itemmore");
-  const extra = [...row.children].filter(child => child !== primary && child !== share && child !== more);
+  // `data-keep`: an action that stays beside the main one at every width — a dashboard's Edit, a form's Design (UX review
+  // 2026-11-24: folded into More they read as a menu entry drawn as a button, and the way to change the item was hidden).
+  const extra = [...row.children].filter(child => child !== primary && child !== share && child !== more && !child.hasAttribute("data-keep"));
   if (extra.length === 0) return;
 
   let made = false;
