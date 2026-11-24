@@ -329,6 +329,17 @@
     #maphead { flex-wrap: wrap; padding: 8px 12px; }
     #status { order: 10; flex: 1 0 100%; text-align: left; white-space: normal; }
   }
+  /* The bar fits a 280 px screen (WCAG 1.4.10; the dashboard page's third design review, 2026-11-25, found the same rule
+     here): the surface name gives way and the end may shrink. */
+  @media (max-width: 760px) {
+    #brand .surf { display: none; }
+    #studioBar { gap: 8px; }
+    #studioBar .end { gap: 6px; flex: 0 1 auto; min-width: 0; }
+  }
+  @media (max-width: 340px) {
+    #studioBar { padding: 0 10px; }
+    #backContent, #studio { padding: 0 8px; }
+  }
   /* A phone (ADR-259's): the scene whole, the scene's toolbar along the bottom, its panel a sheet over the scene; the
      right toolbar's icons at the scene's top right, its panel a sheet too. Targets of at least 44 px (WCAG 2.5.5). */
   @media (max-width: 760px) {

@@ -286,7 +286,11 @@
     const main = (w.datasets || []).find(d => d.name === "main") || null;
     const source = main ? main.dataSource : null;
     const fields = await fieldsOf(source);
+    // An identifier is one value per feature, never a category (third design review): the object id and global id
+    // fields, by type and by the names ArcGIS gives them, are left out of the category list.
+    const identifier = f => /OID|GlobalID/.test(f.type) || /^(objectid|globalid|fid)$/i.test(f.name);
     const fieldOptions = (pick, numeric = false, chosenName = "") => fields.filter(f => !numeric || /Integer|Double|Single|OID/.test(f.type))
+      .filter(f => pick !== "group" || !identifier(f))
       .map(f => `<option value="${h(f.name)}"${f.name === chosenName ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("");
     const stat = main && main.statisticDefinitions && main.statisticDefinitions[0];
     let html = `<fieldset><legend>${h(w.name || D.typeName(w.type))} — ${h(D.typeName(w.type))}</legend>
@@ -597,8 +601,9 @@
       try {
         const body = await page.api(`${layer.url}/query`, { f: "json", where: "1=1", returnGeometry: "false", groupByFieldsForStatistics: f.name,
           outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: f.name, outStatisticFieldName: "n" }]) });
-        return { name: f.name, distinct: (body.features || []).length };
-      } catch { return { name: f.name, distinct: 0 }; }
+        const counts = (body.features || []).map(x => Number((x.attributes || {}).n) || 0);
+        return { name: f.name, distinct: counts.length, largest: counts.length ? Math.max(...counts) : 0 };
+      } catch { return { name: f.name, distinct: 0, largest: 0 }; }
     }));
     return D.chooseGroupField(candidates);
   }
