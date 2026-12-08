@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -54,8 +55,26 @@ public sealed class AnAttachmentIsNamedTheSameByRestAndByAReplicaTests(OneStarte
 
             // What the replica is told.
             OfflineLayer shape = await client.ShapeAsync(layer);
-            string file1 = await client.FetchAsync(await client.DownloadSyncAsync(layer, replicaId, generation), directory, "delta.geodatabase");
-            OfflineLayerChanges changes = Assert.Single((await new SqliteOfflineDeltaReader().ReadDeltaAsync(file1, [shape], CancellationToken.None)).Layers);
+            // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on
+            // CI's shared database another test's open writer can end this window before the edits above: they are not
+            // lost, they come in the next sync — what Field Maps does next. Asked again from the same generation, as a
+            // device whose sync came back empty would, for at most thirty seconds (seen 2026-12-08 on g3-merge, D-498).
+            IReadOnlyList<OfflineLayerChanges> layers = [];
+            string file1 = string.Empty;
+
+            for (int attempt = 0; layers.Count == 0 && attempt < 30; attempt++)
+            {
+                if (attempt > 0)
+                {
+                    await Task.Delay(1000);
+                }
+
+                file1 = await client.FetchAsync(
+                    await client.DownloadSyncAsync(layer, replicaId, generation), directory, $"delta-{attempt}.geodatabase");
+                layers = (await new SqliteOfflineDeltaReader().ReadDeltaAsync(file1, [shape], CancellationToken.None)).Layers;
+            }
+
+            OfflineLayerChanges changes = Assert.Single(layers);
             // A generation closes at the oldest transaction still writing in the database (ADR-288, D-401), so on a busy
             // database — CI's, where every test shares one — the window can reach back before the replica was made and
             // carry the replaced attachment as a repeated insert rather than an update. Field Maps applies that as an
