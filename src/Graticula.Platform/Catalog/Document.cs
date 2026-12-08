@@ -120,6 +120,18 @@ public static class Documents
     // own resources, served as a FeatureServer of multipatch features. Made by the server, never uploaded.
     private static readonly DocumentKind MeshLayer = new("meshlayer", "application/json", "Feature Service", ".json");
 
+    // ADR-324: a stream service — its content is the stream's definition (fields, geometry, track), served as a
+    // StreamServer and fed over HTTP. Made by the server, never uploaded.
+    private static readonly DocumentKind StreamService = new("streamservice", "application/json", "Stream Service", ".json");
+
+    /// <summary>Whether a kind is a stream service (ADR-324).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a stream service.</returns>
+    public static bool IsStreamService(DocumentKind kind) => kind == StreamService;
+
+    /// <summary>The kind a stream service is kept as (ADR-324).</summary>
+    public static DocumentKind StreamServiceKind => StreamService;
+
     /// <summary>Whether a kind is a 3D object layer (ADR-280).</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>True for a mesh layer.</returns>
@@ -219,7 +231,7 @@ public static class Documents
     /// <returns>The kind.</returns>
     public static DocumentKind? Named(string? name)
     {
-        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer))
+        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(StreamService))
         {
             if (string.Equals(kind.Name, name, StringComparison.Ordinal))
             {

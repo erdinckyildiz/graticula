@@ -1,0 +1,61 @@
+<!doctype html>
+<!--
+  ADR-324 conditions 1 and 3: the Maps SDK's StreamLayer against a Graticula stream service. Query string:
+    server  the server's origin (https://127.0.0.1:18662)
+    id      the stream's item id
+    token   optional; registered with the IdentityManager for the server's /rest/services
+    where   optional definitionExpression; extent optional "xmin,ymin,xmax,ymax" (WGS 84) for geometryDefinition
+    sdk     optional SDK version (default 4.34)
+  The page draws the stream and keeps window.__state up to date: { ready, status, count, tracks, error }.
+  stream-drive.py posts observations while it watches.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>StreamLayer probe</title>
+<style>html, body, #view { margin: 0; width: 100%; height: 100%; background: #dfe7ee; }</style>
+<script>
+  const q = new URLSearchParams(location.search);
+  const sdk = q.get("sdk") || "4.34";
+  document.write('<link rel="stylesheet" href="https://js.arcgis.com/' + sdk + '/esri/themes/light/main.css">');
+  document.write('<script src="https://js.arcgis.com/' + sdk + '/"><\/script>');
+</script>
+</head>
+<body>
+<div id="view"></div>
+<script>
+window.__state = { ready: false, status: "loading", count: 0, tracks: [], error: null };
+require(["esri/Map", "esri/views/MapView", "esri/layers/StreamLayer", "esri/identity/IdentityManager", "esri/geometry/Extent"],
+function (EsriMap, MapView, StreamLayer, esriId, Extent) {
+  const server = q.get("server");
+  const id = q.get("id");
+  if (q.get("token")) {
+    esriId.registerToken({ server: server + "/rest/services", token: q.get("token"), ssl: true });
+  }
+  const options = { url: server + "/rest/services/hosted/" + id + "/StreamServer", purgeOptions: { displayCount: 10000 } };
+  if (q.get("where")) { options.definitionExpression = q.get("where"); }
+  if (q.get("extent")) {
+    const e = q.get("extent").split(",").map(Number);
+    options.geometryDefinition = new Extent({ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: 4326 } });
+  }
+  const layer = new StreamLayer(options);
+  const map = new EsriMap({ layers: [layer] });
+  const view = new MapView({ container: "view", map, center: [29.0, 41.0], scale: 2500000 });
+  view.whenLayerView(layer).then(function (layerView) {
+    window.__state.ready = true;
+    layerView.watch("connectionStatus", function (s) { window.__state.status = s; });
+    window.__state.status = layerView.connectionStatus;
+    setInterval(function () {
+      layerView.queryFeatures().then(function (result) {
+        window.__state.count = result.features.length;
+        window.__state.tracks = result.features.map(function (f) {
+          return [f.attributes.track_id, f.attributes.speed, Math.round(f.geometry.longitude * 1000) / 1000, Math.round(f.geometry.latitude * 1000) / 1000];
+        }).sort();
+      }).catch(function (e) { window.__state.error = String(e); });
+    }, 300);
+  }).catch(function (e) { window.__state.error = String(e && (e.message || e)); });
+  layer.load().catch(function (e) { window.__state.error = "load: " + String(e && (e.message || e)); });
+});
+</script>
+</body>
+</html>
