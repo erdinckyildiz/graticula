@@ -90,9 +90,9 @@ the matching is ours, in .NET, Tier 1 (CLAUDE.md §4).
 | `SubAddr`, `UnitType`, `UnitName`, `StAddr` | *"the full subunit value … <subunit type> + <subunit name>"*; *"the name or number of a unit"*; *"the classification of a unit"*; *"the street address of a place, without city and region"* | the same page |
 | `findAddressCandidates` parameters, `location` as a boost, `maxLocations` default 50, `distance` deprecated | the parameter table: `SingleLine`, `address`, `address2`, `address3`, `neighborhood`, `city`, `subregion`, `region`, `postal`, `postalExt`, `countryCode`, `magicKey`, `searchExtent`, `location`, `category`, `outSR`, `outFields`, `maxLocations`, `forStorage`, `matchOutOfRange`, `locationType`, `langCode`, `sourceCountry`, `preferredLabelValues`, `searchWithin`, `start`, `num`, `matchID`, `returnMatchNarrative`, `comprehensiveZoneMatch`, `returnPrimaryMatchID`, `excludeIntersectionType`, `interpolatePointAddress`, `matchIDFormat` | developers.arcgis.com/rest/geocode/find-address-candidates/, read 2026-12-08 (the first 100 000 characters; the rest was not read) |
 | `reverseGeocode` parameters | `location`, `outSR`, `langCode`, `forStorage`, `featureTypes`, `locationType`, `preferredLabelValues`, `outFields`, `returnInputLocation`; *"if a single value is included, the search tolerance for the input feature type is 500 meters"*; the page names no `distance` | developers.arcgis.com/rest/geocode/reverse-geocode/, read 2026-12-08 |
-| Build time and memory on ~1M address points | *condition 1* | `benchmarks/locator-index/` |
-| Precision and recall on misspelled queries | *condition 3* | the same |
-| A real client uses it | *condition 4* | `tools/sdk-probe/` |
+| Build time and memory on ~1M address points | **979,964 generated Turkish-shaped points (81 il, seed 20261208), Release build, this machine under other agents' load: build 3.8–11.9 s; index 58.9 MiB of managed heap after a full collection, about 63 bytes a point (the layer held in both readings); 2,000 misspelled queries p50 2.1–2.5 ms, p95 5.8–6.9 ms, p99 10–14 ms, worst ~80 ms; `reverseGeocode` p50 0.003–0.006 ms.** The same layer with only a full-address field: 552.7 MiB (592 B a point), p50 12 ms, p95 32 ms, p99 328 ms, worst 1.86 s ([D-527](../architecture-debt.md)) | `benchmarks/locator-index/` (`--full-only` for the second), measured 2026-12-08 |
+| Precision and recall on misspelled queries | **The first candidate is acceptable (same street, number, ilçe and il, and mahalle when one was given) for 99.4–99.7 % of 2,000 queries with one or two typing errors, misspelt or abbreviated type words and folded letters; at score ≥ 80, precision 99.4 % and recall 99.0 % (seed 7: 99.7 % and 99.6 %).** The misses left are the generator's own: it reuses a word as both a mahalle and an ilçe name, and a query that drops one cannot say which it meant. Full-address only: 96.7 %, precision 96.8 %, recall 96.0 % | the same |
+| A real client uses it | **Maps SDK for JavaScript 4.30, headless Chrome (`tools/sdk-probe/geocode.html` through `drive.py`):** with only `esriConfig.portalUrl` set, `Portal.helperServices.geocode` names the locator, the Search widget's default source is it, and `suggestLocations`, `addressToLocations` (by text and by `magicKey`), `locationToAddress`, the widget's `suggest` and `search` all answer; again with the locator given by URL. **ArcGIS API for Python 2.4 (`tools/sdk-probe/python-locator.py`):** `get_geocoders` finds it, `geocode` (single line and fields), `batch_geocode` (as rows and as a feature set, `out_sr` 3857, an unmatched row `U` 0), `reverse_geocode` (plain and `feature_types="PointAddress"`) and a `Geocoder` by URL all answer. **Observed on the wire:** `geocode` sends `matchOutOfRange=True` and `locationType=street` on every call, `reverse_geocode` `locationType=street`, `batch_geocode` both and `langCode` — so the first version, which refused both by name, refused this client outright (§5.6) | 2026-12-08, against the fixture of `tools/sdk-probe/locator-fixture.py` |
 
 ## 5. Decision
 
@@ -205,8 +205,17 @@ One function turns a request and every indexed value into the same tokens:
 - **Ties**: the higher score first, then `PointAddress` before `StreetName` before `Locality`, then the one nearer the
   request's `location`. `Status` is `M`, or `T` where the next candidate has the same score, or `U` at 0, as the
   reference defines them.
-- **`fullAddress`**, when mapped, is a second line for a point: a request is scored against the point's parts and
-  against its full address, and the better counts.
+- **`fullAddress`**, when mapped, is read **only for a point with no street**: such a point is found through the rarest
+  word of the request in its full address and scored on the words it shares, each word of the full address the request
+  left unsaid costing 0.25. It was first a second line for every point, the better of the two counting; measured on
+  980,000 points that cost 559 MiB and a p99 of 330 ms for a match the structured fields already made, so a layer with
+  both pays nothing for it now. A layer with only a full address pays it ([D-527](../architecture-debt.md)).
+- **A street-type word misspelt** (*Cadesi*, *Swkak*, *Bulvrı*, *Streeet*) is still the type, when it is within the
+  fuzzy distance of one and is not a word of the index's own vocabulary (*Sakarya* is not *sk*). INFERRED (§5.9 (9)).
+- **Up to three words before a street-type word are the street's**: a match of one of them to a locality word counts
+  0.85 of its weight, so *Ankara Caddesi* is a street before it is a city. INFERRED (§5.9 (9)).
+- **A street with the number asked also answers its own `StreetName` candidate**, below the point, so `category=Street
+  Name` finds something and the client sees both. INFERRED (§5.9 (10)).
 
 ### 5.6 The operations, and what is refused by name
 
@@ -222,9 +231,12 @@ ADR-258 §5.3's parameters, with these differences for a locator:
   `featureTypes` (empty or `PointAddress`, the one kind there is), `returnInputLocation`.
 - `geocodeAddresses`: as ADR-258 §5.8, at most `Graticula:Locators:MaxBatchSize` records (default 1000), each the best
   candidate; no engine to be down, so no 503 from it.
+- **Accepted with any value, because neither changes what single address points answer**: `matchOutOfRange` (what to
+  do with a number outside a street range — there are no ranges) and `locationType` (rooftop or street-side — each
+  address has one point). Both were refused by name in the first version; the ArcGIS API for Python sends both on every
+  call (§4), so that refused the client outright.
 - **Refused by name, with a sentence, when sent with a value**: `sourceCountry`, `countryCode`, `postalExt`,
-  `matchOutOfRange`, `interpolatePointAddress` (no ranges: the owner did not choose interpolation), `locationType`
-  other than `rooftop`, `preferredLabelValues`, `searchWithin`, `start`, `num`, `matchID`, `matchIDFormat`,
+  `interpolatePointAddress` (no ranges: the owner did not choose interpolation), `preferredLabelValues`, `searchWithin`, `start`, `num`, `matchID`, `matchIDFormat`,
   `returnMatchNarrative`, `comprehensiveZoneMatch`, `returnPrimaryMatchID`, `excludeIntersectionType`, and
   `featureTypes` other than `PointAddress`. Photon's service is unchanged.
 
@@ -233,11 +245,14 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 - **`portals/self` `helperServices.geocode` lists locators beside Photon**, appended, each with the shape ADR-258 §5.8
   gives (`url`, the four extent fields, `name` the locator's title, `singleLineFieldName`, `suggest`, `placefinding`,
   `batch`). **The order is a server setting**, `GET`/`PUT /admin/settings/locators` — an ordered list of locator ids and
-  `photon` — set in Studio's organisation settings beside the geometry service. A locator joins the end of the list when
-  it is made, and is listed only to a caller who may read it. INFERRED (§5.9 (6)).
-- **Studio** makes one from a layer — pick the layer, map its fields to the roles, name it — and tries it: a search box
-  that shows the candidates with their scores and kinds. When the locator is shared more widely than its layer, Studio
-  says so.
+  `photon`. A locator joins the end of the list when it is made, and is listed only to a caller who may read it.
+  INFERRED (§5.9 (6)). Each entry carries `zoomScale` 2000, a street's scale (§5.9 (11)). **Studio has no screen for the
+  order yet** — it is set through the API ([D-529](../architecture-debt.md)).
+- **Studio** (`locator-studio.js`, *New item › Locator*) makes one from a layer — pick the layer, map its fields to the
+  roles (guessed from Turkish and English field names), name it — and tries it: a search box that shows the candidates
+  with their scores and kinds. The organisation's locators are listed above, each with *Try*. A locator starts private;
+  **nothing warns when it is shared more widely than its layer**, which would let a reader find the addresses of a layer
+  they cannot open ([D-529](../architecture-debt.md)).
 
 ### 5.8 What is out, and v1-scope
 
@@ -258,21 +273,33 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 5. The score, the weights, the fuzzy distances and the tie order (§5.5).
 6. The portal order as a setting, and a new locator joining its end (§5.7).
 7. `reverseGeocode`'s default distance, 100 m, where the reference's tolerance for a single feature type is 500 m.
-8. `forStorage` and `langCode` accepted with nothing to change; the batch ceiling 1000.
+8. `forStorage` and `langCode` accepted with nothing to change; the batch ceiling 1000, and `SuggestedBatchSize`
+   the smaller of that and 150.
+9. A misspelt street-type word is still the type, and a street word matched to a locality counts 0.85 (§5.5).
+10. A `StreetName` candidate answered beside the point it contains (§5.5).
+11. `zoomScale` 2000 for a locator's portal entry (§5.7).
+12. `reverseGeocode`'s `outFields` honoured for a locator as for `findAddressCandidates`.
+13. The label's order: the number after the street (*Lale Sokak 12*), except when the street's last word is an English
+    street type (*10 Fifth Avenue*) — `GeocodeServerWriter.NumberFirst`, which Photon's answers now follow too.
+14. `matchOutOfRange` and `locationType` accepted with any value (§5.6).
 
 ## Conditions
 
 1. **Measured.** The index is built from ~1 000 000 generated address points, and its build time, its memory (managed
    heap after a full collection) and one request's latency at p50 and p95 are recorded in §4 from
-   `benchmarks/locator-index/`.
+   `benchmarks/locator-index/`. *(Discharged 2026-12-08: §4, 979,964 points, 58.9 MiB, p50 2.1–2.5 ms, p95 5.8–6.9 ms.)*
 2. **Tested.** Unit tests for the normaliser (every Turkish `i` case, every abbreviation of §5.4, every house-number
    form), the score and reverse geocoding; conformance tests for each of the four operations and the refusals of §5.6,
-   against a fixture locator.
+   against a fixture locator. *(Discharged 2026-12-08: `AddressTextTests` and `AddressIndexTests` in
+   Graticula.Core.Tests, 126; `LocatorServiceTests` in Graticula.Host.Tests, 32, every refusal of §5.6 among them;
+   `ALocatorIsBuiltFromAPointLayerTests` in Graticula.Conformance.Tests — each operation, a refusal, privacy until
+   shared and the portal entry — against the local fixture.)*
 3. **Measured quality.** Precision and recall of the first candidate on a held-out set of misspelled queries generated
-   from a fixture layer the queries were not written against, recorded in §4.
+   from a fixture layer the queries were not written against, recorded in §4. *(Discharged 2026-12-08: §4, 99.4–99.7 %
+   first candidate acceptable; precision 99.4 %, recall 99.0 % at score 80.)*
 4. **A real client.** The Maps SDK for JavaScript — the `locator` module and a Search widget whose source is the
    locator — in a headless browser, and the ArcGIS API for Python's `geocode`, `batch_geocode` and `reverse_geocode`,
-   against a fixture locator; recorded in §6.
+   against a fixture locator; recorded in §4. *(Discharged 2026-12-08: §4, both clients, every call named here.)*
 5. **Studio.** The screen that makes and tries a locator passes the lead's ux-designer review.
 
 ## 6. Consequences
