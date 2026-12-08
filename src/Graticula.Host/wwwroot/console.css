@@ -8198,3 +8198,10 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
   .cvs .cvsgroups td.cvsact { justify-content: flex-end; }
   .cvs td.cvsid { align-items: baseline; }
 }
+
+/* ADR-325 §5.10: Save as new layer on an image service's page (raster-save.js). */
+#rasterSaveHost .rsv { margin-top: 1rem; }
+#rasterSaveHost .rsv summary { cursor: pointer; font-weight: 600; }
+#rasterSaveHost .rsv label { display: block; margin-top: .5rem; }
+#rasterSaveHost .rsv input, #rasterSaveHost .rsv select, #rasterSaveHost .rsv textarea { width: 100%; max-width: 28rem; box-sizing: border-box; }
+#rsvRun[aria-disabled="true"] { opacity: .6; cursor: progress; }

@@ -10381,7 +10381,10 @@ function drawServiceHead(item) {
           item.created ? ` · published ${h(day(item.created))}` : ""}</div>
       </div>
 
-    </div>`;
+    </div>${imagery && token && item.status !== "stopped" ? `<div id="rasterSaveHost"></div>` : ""}`;
+
+  // ADR-325 §5.10: an image service's page offers its raster functions as a new layer (raster-save.js).
+  if (imagery && typeof rasterSaveDraw === "function") rasterSaveDraw($("rasterSaveHost"), item);
 
   // <b>The subtitle is the line this panel used to carry.</b> Kind, how many layers and whose it is. Who
   // may read it is the Sharing pill's, once — it was here, in the pill and in the facts column, three
