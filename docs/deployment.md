@@ -863,6 +863,26 @@ address's unmatched row, and only a Photon that answers none of the first ones f
 in `copyrightText` — *© OpenStreetMap contributors*, which OpenStreetMap's licence asks for wherever its data is shown.
 House numbers are only as complete as OpenStreetMap's; places, streets and districts are good.
 
+### Your own address points
+
+**Nothing to turn on, and nothing to run beside it** ([ADR-326](adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)).
+A point layer of addresses — a municipality's address register, hosted or registered — becomes a locator in
+**Studio › Content › New item › Locator**: choose the layer, say which field holds the house number, the street, the
+unit, the mahalle, the ilçe, the il and the postal code, and name it. It answers at
+`/rest/services/locators/<id>/GeocodeServer` with the same four operations, matches Turkish and English addresses
+misspelt or abbreviated, scores each candidate out of 100, and is found through the portal — after Photon, in an order
+`PUT /admin/settings/locators` sets — by whoever it is shared with. It starts private. House numbers are found where the
+layer has a point for them; nothing is interpolated along a street.
+
+Its index is built in memory on each node the first time it is asked, and again when a hosted layer changes: about
+60 MB and 4–12 seconds for a million address points (measured). A registered layer's index is rebuilt by age.
+
+| Setting | Default | |
+|---|---|---|
+| `Graticula__Locators__MaximumPoints` | 2000000 | The most points one locator is built from; a larger layer is refused with its count |
+| `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it; `POST /content/locators/<id>/rebuild` rebuilds at once |
+| `Graticula__Locators__MaxBatchSize` | 1000 | The most addresses one `geocodeAddresses` request geocodes |
+
 ## 6. Signing in with a certificate (PKI)
 
 **Optional, and off unless you turn it on** ([ADR-315](adr/ADR-315-a-member-signs-in-with-a-client-certificate.md)).
