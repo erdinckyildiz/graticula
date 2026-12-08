@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Graticula.Conformance.Tests;
+
+/// <summary>
+/// A stream service is fed over HTTP and subscribed to over a WebSocket — ADR-324. The root document carries the keys
+/// Esri's Stream Service reference lists, a POST to <c>broadcast</c> is checked whole before anything is sent, and a
+/// subscriber receives what was POSTed, filtered as it asked.
+/// </summary>
+/// <remarks>
+/// The keys are from https://developers.arcgis.com/rest/services-reference/enterprise/stream-service/ and the
+/// subscription from https://developers.arcgis.com/rest/services-reference/enterprise/subscribe-stream-service/; the
+/// Maps SDK's StreamLayer drawing what is POSTed is proved headless (tools/sdk-probe/stream-drive.py), which this suite
+/// does not repeat. The client is .NET's own <see cref="ClientWebSocket"/>.
+/// </remarks>
+[Collection("catalogue walk")]
+public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
+{
+    private static async Task<(string Root, string Token, string Id, string User)> MakeStreamAsync(HttpClient http)
+    {
+        string root = BaseUrl!.TrimEnd('/');
+        string? token = await TokenAsync(root);
+        Assert.False(token is null, "No administrator credential; set the suite's user and password.");
+        string user = Environment.GetEnvironmentVariable(UserVariable) ?? "root";
+
+        using HttpRequestMessage request = new(HttpMethod.Post, $"{root}/content/streams")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new
+            {
+                title = "Conformance vehicles " + Guid.NewGuid().ToString("N")[..8],
+                geometryType = "esriGeometryPoint",
+                wkid = 4326,
+                trackIdField = "track_id",
+                startTimeField = "observed",
+                fields = new object[]
+                {
+                    new { name = "track_id", type = "esriFieldTypeString", nullable = false },
+                    new { name = "speed", type = "esriFieldTypeDouble", nullable = true },
+                    new { name = "observed", type = "esriFieldTypeDate", nullable = true },
+                },
+            }), Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await http.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.Created, $"making a stream answered {(int)response.StatusCode}: {body}");
+        return (root, token!, JsonDocument.Parse(body).RootElement.GetProperty("id").GetString()!, user);
+    }
+
+    private async Task DeleteAsync(string root, string token, string user, string id)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, $"{root}/sharing/rest/content/users/{user}/items/{id}/delete")
+        {
+            Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("f", "json")]),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await Http.SendAsync(request);
+        Assert.True(response.IsSuccessStatusCode, $"deleting the stream answered {(int)response.StatusCode}");
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> BroadcastAsync(string root, string token, string id, string json)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, $"{root}/rest/services/hosted/{id}/StreamServer/broadcast")
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await Http.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, JsonDocument.Parse(body).RootElement.Clone());
+    }
+
+    private static async Task<ClientWebSocket> SubscribeAsync(string root, string id, string token, string query = "")
+    {
+        ClientWebSocket socket = new();
+        using HttpMessageInvoker invoker = new(new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+        });
+        string ws = root.StartsWith("https:", StringComparison.OrdinalIgnoreCase) ? "wss:" + root[6..] : "ws:" + root[5..];
+        await socket.ConnectAsync(
+            new Uri($"{ws}/ws/services/hosted/{id}/StreamServer/subscribe?token={Uri.EscapeDataString(token)}{query}"),
+            invoker, CancellationToken.None);
+        return socket;
+    }
+
+    /// <summary>
+    /// One socket's messages, read one at a time with the read left pending between waits: cancelling a
+    /// <see cref="ClientWebSocket"/> read aborts the socket, so "nothing arrived" is a race against a delay instead.
+    /// </summary>
+    private sealed class Listener(ClientWebSocket socket)
+    {
+        private Task<JsonElement>? _pending;
+
+        public async Task<JsonElement?> NextAsync(TimeSpan within)
+        {
+            _pending ??= ReadAsync();
+            if (await Task.WhenAny(_pending, Task.Delay(within)) != _pending)
+            {
+                return null;
+            }
+
+            JsonElement message = await _pending;
+            _pending = null;
+            return message;
+        }
+
+        private async Task<JsonElement> ReadAsync()
+        {
+            byte[] buffer = new byte[16384];
+            using MemoryStream message = new();
+            while (true)
+            {
+                WebSocketReceiveResult received = await socket.ReceiveAsync(buffer, CancellationToken.None);
+                Assert.NotEqual(WebSocketMessageType.Close, received.MessageType);
+                message.Write(buffer, 0, received.Count);
+                if (received.EndOfMessage)
+                {
+                    return JsonDocument.Parse(message.ToArray()).RootElement.Clone();
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task The_root_document_names_its_fields_geometry_track_and_socket()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        try
+        {
+            JsonElement service = await GetJsonAsync($"/rest/services/hosted/{id}/StreamServer?f=json");
+
+            Assert.Equal("esriGeometryPoint", service.GetProperty("geometryType").GetString());
+            Assert.Equal("objectid", service.GetProperty("objectIdField").GetString());
+            Assert.Equal(4326, service.GetProperty("spatialReference").GetProperty("wkid").GetInt32());
+            Assert.Equal("track_id", service.GetProperty("timeInfo").GetProperty("trackIdField").GetString());
+            Assert.Equal("observed", service.GetProperty("timeInfo").GetProperty("startTimeField").GetString());
+
+            List<string> fields = [];
+            foreach (JsonElement field in service.GetProperty("fields").EnumerateArray())
+            {
+                fields.Add(field.GetProperty("name").GetString()!);
+            }
+
+            Assert.Equal(["objectid", "track_id", "speed", "observed"], fields);
+
+            JsonElement stream = service.GetProperty("streamUrls")[0];
+            Assert.Equal("ws", stream.GetProperty("transport").GetString());
+            string socket = stream.GetProperty("urls")[0].GetString()!;
+            Assert.EndsWith($"/ws/services/hosted/{id}/StreamServer", socket, StringComparison.Ordinal);
+            Assert.StartsWith("ws", socket, StringComparison.Ordinal);
+
+            // The item is the type Esri's item reference names.
+            JsonElement item = await GetJsonAsync($"/sharing/rest/content/items/{id}?f=json");
+            Assert.Equal("Stream Service", item.GetProperty("type").GetString());
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
+
+    [Fact]
+    public async Task A_POST_with_one_bad_observation_sends_none_and_says_which()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        try
+        {
+            using ClientWebSocket socket = await SubscribeAsync(root, id, token);
+            Listener heardBy = new(socket);
+            await Task.Delay(300);
+
+            (HttpStatusCode status, JsonElement body) = await BroadcastAsync(root, token, id, """
+                [ { "geometry": { "x": 29.0, "y": 41.0 }, "attributes": { "track_id": "bus-1", "speed": 12.5 } },
+                  { "geometry": { "x": 29.1, "y": 41.1 }, "attributes": { "track_id": "bus-2", "speed": "fast" } } ]
+                """);
+            Assert.Equal(HttpStatusCode.BadRequest, status);
+            string details = body.GetProperty("error").GetProperty("details").ToString();
+            Assert.Contains("Feature 1", details, StringComparison.Ordinal);
+            Assert.Contains("speed", details, StringComparison.Ordinal);
+
+            // Nothing from the refused POST reached the subscriber.
+            Assert.Null(await heardBy.NextAsync(TimeSpan.FromSeconds(1)));
+
+            (status, body) = await BroadcastAsync(root, token, id, """
+                { "type": "FeatureCollection", "features": [
+                  { "type": "Feature", "geometry": { "type": "Point", "coordinates": [29.0, 41.0] },
+                    "properties": { "track_id": "bus-1", "speed": 12.5 } } ] }
+                """);
+            Assert.True(status == HttpStatusCode.OK, $"GeoJSON answered {(int)status}: {body}");
+            Assert.Equal(1, body.GetProperty("received").GetInt32());
+            JsonElement? heard = await heardBy.NextAsync(TimeSpan.FromSeconds(5));
+            Assert.True(heard is not null, "The accepted observation did not reach the subscriber.");
+            Assert.Equal("bus-1", heard!.Value.GetProperty("attributes").GetProperty("track_id").GetString());
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
+
+    [Fact]
+    public async Task A_subscriber_receives_what_its_where_and_envelope_keep()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        try
+        {
+            using ClientWebSocket fast = await SubscribeAsync(root, id, token, "&where=" + Uri.EscapeDataString("speed > 10"));
+            using ClientWebSocket inside = await SubscribeAsync(root, id, token, "&geometry=28.5,40.5,29.5,41.5");
+            Listener toFastSocket = new(fast);
+            Listener toInsideSocket = new(inside);
+            await Task.Delay(300);
+
+            (HttpStatusCode status, JsonElement body) = await BroadcastAsync(root, token, id, """
+                [ { "geometry": { "x": 29.0, "y": 41.0 }, "attributes": { "track_id": "slow-inside", "speed": 5 } },
+                  { "geometry": { "x": 32.0, "y": 39.0 }, "attributes": { "track_id": "fast-outside", "speed": 50 } } ]
+                """);
+            Assert.True(status == HttpStatusCode.OK, $"broadcast answered {(int)status}: {body}");
+
+            JsonElement? toFast = await toFastSocket.NextAsync(TimeSpan.FromSeconds(5));
+            JsonElement? toInside = await toInsideSocket.NextAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("fast-outside", toFast?.GetProperty("attributes").GetProperty("track_id").GetString());
+            Assert.Equal("slow-inside", toInside?.GetProperty("attributes").GetProperty("track_id").GetString());
+            Assert.Null(await toFastSocket.NextAsync(TimeSpan.FromMilliseconds(500)));
+            Assert.Null(await toInsideSocket.NextAsync(TimeSpan.FromMilliseconds(500)));
+
+            // A filter message changes what it keeps, and is answered.
+            byte[] change = Encoding.UTF8.GetBytes("""{"filter":{"where":"speed < 10"}}""");
+            await fast.SendAsync(change, WebSocketMessageType.Text, true, CancellationToken.None);
+            JsonElement? answer = await toFastSocket.NextAsync(TimeSpan.FromSeconds(5));
+            Assert.True(answer?.TryGetProperty("filter", out _) == true, $"The filter message was answered {answer}.");
+            Assert.Equal(JsonValueKind.Null, answer!.Value.GetProperty("error").ValueKind);
+
+            await BroadcastAsync(root, token, id, """
+                { "geometry": { "x": 29.0, "y": 41.0 }, "attributes": { "track_id": "slow-again", "speed": 3 } }
+                """);
+            Assert.Equal("slow-again", (await toFastSocket.NextAsync(TimeSpan.FromSeconds(5)))?.GetProperty("attributes").GetProperty("track_id").GetString());
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
+
+    [Fact]
+    public async Task Nobody_without_a_token_feeds_a_stream()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        try
+        {
+            using HttpRequestMessage request = new(HttpMethod.Post, $"{root}/rest/services/hosted/{id}/StreamServer/broadcast")
+            {
+                Content = new StringContent("""{ "geometry": { "x": 29, "y": 41 }, "attributes": { "track_id": "x" } }""", Encoding.UTF8, "application/json"),
+            };
+            using HttpResponseMessage response = await Http.SendAsync(request);
+            Assert.False(response.IsSuccessStatusCode, $"An anonymous POST to a private stream answered {(int)response.StatusCode}.");
+
+            // And the private stream's document is not shown to an anonymous caller either.
+            (HttpStatusCode status, string body) = await AnonymousAsync($"/rest/services/hosted/{id}/StreamServer");
+            Assert.True(status != HttpStatusCode.OK || body.Contains("\"error\"", StringComparison.Ordinal),
+                $"An anonymous caller read a private stream: {(int)status}");
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
+}
