@@ -206,15 +206,9 @@ internal static partial class StreamServerEndpoints
 
         // The reference must be one the projector knows, or no subscriber asking for another could be served.
         IProjector projector = context.RequestServices.GetRequiredService<IProjector>();
-        try
+        if (!await projector.KnowsAsync(definition.Wkid, cancellation).ConfigureAwait(false))
         {
-            await projector.ProjectAsync([new Point(0, 0)], definition.Wkid, 4326, cancellation).ConfigureAwait(false);
-        }
-#pragma warning disable CA1031
-        catch (Exception unknown) when (unknown is not OperationCanceledException)
-#pragma warning restore CA1031
-        {
-            return Error(400, $"{definition.Wkid} is not a spatial reference this server can project ({unknown.Message}).");
+            return Error(400, $"{definition.Wkid} is not a spatial reference this server knows.");
         }
 
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
@@ -515,19 +509,10 @@ internal static partial class StreamServerEndpoints
             return;
         }
 
-        if (outWkid != definition.Wkid)
+        if (outWkid != definition.Wkid && !await projector.KnowsAsync(outWkid, aborted).ConfigureAwait(false))
         {
-            try
-            {
-                await projector.ProjectAsync([new Point(0, 0)], definition.Wkid, outWkid, aborted).ConfigureAwait(false);
-            }
-#pragma warning disable CA1031
-            catch (Exception unknown) when (unknown is not OperationCanceledException)
-#pragma warning restore CA1031
-            {
-                await CloseAsync(socket, 4400, $"outSR {outWkid} cannot be projected to.").ConfigureAwait(false);
-                return;
-            }
+            await CloseAsync(socket, 4400, $"outSR {outWkid} is not a spatial reference this server knows.").ConfigureAwait(false);
+            return;
         }
 
         StreamSubscriber subscriber = new(document!.Id, outWkid, filter);
