@@ -59,7 +59,9 @@ test("a name the server would refuse is said before anything is sent", () => {
 
 test("each job state says where it is, and only an end is done", () => {
   assert.deepEqual(R.rsvJobSaid({ jobStatus: "esriJobSubmitted" }).done, false);
-  assert.equal(R.rsvJobSaid({ jobStatus: "esriJobExecuting", messages: [{ description: "Computed 40%." }] }).text, "Running: Computed 40%.");
+  const running = R.rsvJobSaid({ jobStatus: "esriJobExecuting", messages: [{ description: "Computed 40%." }] });
+  assert.equal(running.text, "Running…", "the live line says the stage only");
+  assert.equal(running.detail, "Computed 40%.");
   assert.deepEqual(R.rsvJobSaid({ jobStatus: "esriJobSucceeded" }, "dem_slope"), { done: true, ok: true, text: "Saved as dem_slope." });
   const failed = R.rsvJobSaid({ jobStatus: "esriJobFailed", messages: [{ description: "Started." }, { description: "Out of quota." }] });
   assert.equal(failed.done, true);
@@ -151,4 +153,19 @@ test("the server's refusal of an expression is said in Studio's words and points
   assert.equal(R.rsvFieldOf("An image service named 'x' already exists.", "Slope"), null);
   assert.equal(R.rsvFailureSaid(Object.assign(new Error(rest), { status: 400 })),
     "Not sent: The expression uses 'foo'. Use r, numbers, + - * / and parentheses.");
+});
+
+test("a step within a stage changes the progress line and leaves the live line as it was", () => {
+  const panel = fakePanel("hosted/dem");
+  const progress = { textContent: "" };
+  const find = panel.querySelector;
+  panel.querySelector = sel => (sel === "#rsvProgress" ? progress : find(sel));
+  R.rsvPaint(panel, "hosted/dem", R.rsvJobSaid({ jobStatus: "esriJobExecuting", messages: [{ description: "Computed 20%." }] }));
+  const said = panel.says.innerHTML;
+  R.rsvPaint(panel, "hosted/dem", R.rsvJobSaid({ jobStatus: "esriJobExecuting", messages: [{ description: "Computed 40%." }] }));
+  assert.equal(panel.says.innerHTML, said);
+  assert.equal(said, "Running…");
+  assert.equal(progress.textContent, "Computed 40%.");
+  R.rsvPaint(panel, "hosted/dem", R.rsvJobSaid({ jobStatus: "esriJobSucceeded" }, "x"));
+  assert.equal(progress.textContent, "");
 });

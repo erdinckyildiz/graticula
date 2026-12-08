@@ -10364,7 +10364,8 @@ function drawServiceHead(item) {
   thumb.hidden = false;
 
   // ADR-325 §5.10: which control of Save as new layer held focus, read before this card is rebuilt and its old panel goes.
-  const rsvFocused = document.activeElement?.closest?.("#rasterSaveHost") ? document.activeElement.id : null;
+  const rsvActive = document.activeElement?.closest?.("#rasterSaveHost") ? document.activeElement : null;
+  const rsvFocused = rsvActive ? { id: rsvActive.id, start: rsvActive.selectionStart ?? null, end: rsvActive.selectionEnd ?? null } : null;
 
   box.innerHTML = `
     <div class="itemhead">

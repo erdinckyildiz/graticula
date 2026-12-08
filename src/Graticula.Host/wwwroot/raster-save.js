@@ -138,7 +138,8 @@ function rsvJobSaid(job, name) {
     case "esriJobWaiting":
       return { done: false, text: "Waiting for its turn: one raster job runs at a time on this server." };
     case "esriJobExecuting":
-      return { done: false, text: last ? `Running: ${last}` : "Running…" };
+      // The stage is announced; the step within it is shown beside the line, not in the live region (M4).
+      return { done: false, text: "Running…", detail: last || "" };
     case "esriJobSucceeded":
       return { done: true, ok: true, text: name ? `Saved as ${name}.` : "Saved as a new layer." };
     case "esriJobCancelled":
@@ -223,6 +224,8 @@ function rsvStatusHtml(state) {
  */
 function rsvPaint(panel, name, state) {
   if (!panel || panel.dataset?.item !== name) return false;
+  const progress = panel.querySelector("#rsvProgress");
+  if (progress) progress.textContent = state && !state.done ? state.detail || "" : "";
   const says = panel.querySelector("#rsvSays");
   if (says) {
     const now = rsvStatusHtml(state);
@@ -259,6 +262,8 @@ function rsvMark(host, field, message) {
  * @param {string|null} focused the id of the control that held focus before the page rebuilt the host
  */
 function rasterSaveDraw(host, item, focused = null) {
+  // `focused` is the id, or {id, start, end} with the caret of a text field (M1).
+  const caret = focused && typeof focused === "object" ? focused : { id: focused };
   if (!host || !item || typeof document === "undefined") return;
   const job = rsvJobs.get(item.name);
   const kept = rsvForms.get(item.name) || {};
@@ -268,7 +273,7 @@ function rasterSaveDraw(host, item, focused = null) {
   host.dataset.item = item.name;
 
   host.innerHTML = `
-    <details class="rsv" id="rsvPanel"${running || kept.open ? " open" : ""}>
+    <details class="rsv" id="rsvPanel"${kept.open ?? running ? " open" : ""}>
       <summary>Save as new layer</summary>
       <p class="hint">Runs a raster function over this image service on the server and saves the result as a new
         imagery layer in your content. If you leave this page, the layer appears in My content when it finishes.</p>
@@ -284,10 +289,17 @@ function rasterSaveDraw(host, item, focused = null) {
         <p><button type="submit" class="btn primary" id="rsvRun">Run and save</button></p>
       </form>
       <p class="hint" id="rsvSays" role="status" aria-live="polite"></p>
+      <p class="hint" id="rsvProgress"></p>
     </details>`;
 
   rsvPaint(host, item.name, job);
-  if (focused && host.querySelector(`#${CSS.escape(focused)}`)) host.querySelector(`#${CSS.escape(focused)}`).focus();
+  const back = caret.id ? host.querySelector(`#${CSS.escape(caret.id)}`) : null;
+  if (back) {
+    back.focus();
+    if (caret.start != null && typeof back.setSelectionRange === "function") {
+      try { back.setSelectionRange(caret.start, caret.end ?? caret.start); } catch { /* not a text field */ }
+    }
+  }
 
   const pick = document.getElementById("rsvFunction");
   const remember = () => {
@@ -305,6 +317,12 @@ function rasterSaveDraw(host, item, focused = null) {
   });
   host.querySelector("#rsvForm").addEventListener("input", event => {
     if (event.target.getAttribute("aria-invalid")) rsvMark(host, null);
+    // A refusal that was never a job goes once the reader changes the form (M2).
+    const was = rsvJobs.get(item.name);
+    if (was && was.bad && !was.jobId) {
+      rsvJobs.delete(item.name);
+      rsvPaint(host, item.name, null);
+    }
     remember();
   });
   document.getElementById("rsvPanel").addEventListener("toggle", remember);
@@ -338,7 +356,9 @@ function rasterSaveDraw(host, item, focused = null) {
       rsvFollow(item.name, sent.jobId, name.replace(/ /g, "_"));
     } catch (e) {
       const field = e && e.status ? rsvFieldOf(e.message, pick.value) : null;
-      const said = rsvFailureSaid(e);
+      // A refusal about a field is said under the field; the status line only points there, so it is heard once (M3).
+      const label = field ? (rsvFunctions.find(f => f.id === pick.value)?.fields.find(x => x.id === field)?.label || field) : null;
+      const said = field ? `Not sent: see ${label}.` : rsvFailureSaid(e);
       const state = { done: true, bad: true, text: said };
       rsvJobs.set(item.name, state);
       rsvPaint(host, item.name, state);
