@@ -190,8 +190,12 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             Assert.Contains(named, u => u.EndsWith($"/rest/services/locators/{id}/GeocodeServer", StringComparison.Ordinal));
 
             (_, JsonElement anonymousSelf) = await GetAsync($"{root}/sharing/rest/portals/self?f=json", null);
-            Assert.DoesNotContain(anonymousSelf.GetProperty("helperServices").GetProperty("geocode").EnumerateArray(),
-                g => g.GetProperty("url").GetString()!.Contains(id, StringComparison.Ordinal));
+            // A server with no Photon and no locator shared publicly writes no `geocode` entry at all, which is the CI fixture.
+            if (anonymousSelf.GetProperty("helperServices").TryGetProperty("geocode", out JsonElement anonymousGeocode))
+            {
+                Assert.DoesNotContain(anonymousGeocode.EnumerateArray(),
+                    g => g.GetProperty("url").GetString()!.Contains(id, StringComparison.Ordinal));
+            }
 
             // D-528: a file put in its place through the portal's update is refused, and it is still a locator.
             using (MultipartFormDataContent upload = new())
