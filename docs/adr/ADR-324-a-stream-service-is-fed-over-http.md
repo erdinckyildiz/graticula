@@ -176,18 +176,20 @@ because it would tell a caller that a stream it may not see exists, which every 
 do), 4400 (a bad parameter, named). Over HTTP/2 the handshake is an extended `CONNECT` and is answered as the GET is.
 A refusal waits for the client's answering close before the request ends — returning straight after the frame let
 HTTP/2 reset the stream first, and a browser saw 1006 rather than 4401. A close the server starts on an open socket
-(4410 deleted, 4404 unshared, 1008 a reader that reads nothing) is sent under the send lock and the client's answer ends
+(1001 deleted, 4404 unshared, 1008 a reader that reads nothing) is sent under the send lock and the client's answer ends
 the read; cancelling the pending read instead had aborted the socket before any close frame went out (both found by the
-design review of 2026-12-08, both conformance-tested). Studio's live-feed page treats 4401, 4404, 4400 and 4410 as
-answers and does not retry them; 1001 and 1006 it retries.
+design review of 2026-12-08, both conformance-tested). Studio's live-feed page treats 4401, 4404, 4400 as
+answers and does not retry them.
 
-**A deleted stream closes with 4410, not Esri's 1001** — a deliberate departure from the close-code table in §4,
-taken at the second design review of 2026-12-08. 1001 is *going away* in general: this server sends it when it stops
-or restarts, and a reverse proxy sends it on a reload. A client that took 1001 as final stopped a live map for good
-over a restart; one that retried it could never learn the stream was gone. 4410 (4000–4999 is the application range;
-410 is HTTP's *Gone*) means deleted and nothing else, and is final. A client written to Esri's table sees an
-unfamiliar 4xxx close and stops, which is the right end for a deleted service — INFERRED, not measured against an
-Esri client.
+**The close codes follow Esri's table (§4), and a deleted stream closes with 1001.** 1001 is also what this server
+sends when it stops or restarts and what a reverse proxy sends on a reload, so the close alone cannot tell *gone for
+good* from *try again*. Studio's page tells them apart by reading the service's root after a 1001 or a 1006, with the
+tab's token: 404 (or an error body with code 404, or a message saying the service does not exist) is final — *This
+stream service was deleted.*; 401/499 is the private message and 403 the not-shared one, both final; 200, a 5xx or a
+request that fails is retried with the backoff, which also carries the page across a restart. A 4410 of our own was
+written and withdrawn the same day (second design review, 2026-12-08): Esri-written clients such as the Maps SDK's
+`StreamLayer` must behave as the table says, and an unknown code was an unmeasured risk to them for a problem only
+this page had.
 
 **One text frame per feature**, Esri feature JSON `{"geometry":…,"attributes":…}` in the subscriber's `outSR`
 (condition 3 confirms the shape against `StreamLayer`).
@@ -229,7 +231,7 @@ keeps the latest observations. Two nodes inserting the first row of one new trac
 ### 5.8 Sharing
 
 Reading the document and subscribing follow the item's sharing, as every document's does; a public stream is open to
-anonymous subscribers. POSTing follows §5.4. Deleting the item closes its subscribers with 4410 (§5.5).
+anonymous subscribers. POSTing follows §5.4. Deleting the item closes its subscribers with 1001 (§5.5).
 
 ### 5.9 Studio
 
@@ -258,7 +260,6 @@ what arrives after it connects); `maximumFeatureAge` purging of the latest-per-t
 7. A latest-per-track write failure does not refuse the POST (§5.7).
 8. ~~One message per feature on the wire (§5.5), until condition 3.~~ Confirmed by condition 3: the SDK draws it.
 9. A stream not shared with the caller closes with 4404 rather than Esri's 4403 (§5.5).
-10. A deleted stream closes with 4410 rather than Esri's 1001, and a client written to Esri's table stops on it (§5.5).
 
 ## 6. Consequences
 

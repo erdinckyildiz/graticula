@@ -428,18 +428,17 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
     }
 
     /// <summary>
-    /// Deleting a stream closes its subscribers with 4410 within a recheck — not 1001, which a restart or a proxy reload
-    /// also sends and a client must retry (second design review, 2026-12-08). The close is the server's while the client
+    /// Deleting a stream closes its subscribers with 1001 within a recheck, as Esri's close-code table says. The close is the server's while the client
     /// is reading; cancelling the read instead aborted the socket and the client saw 1006 (2026-12-08).
     /// </summary>
     [Fact]
-    public async Task A_deleted_stream_closes_its_subscribers_with_4410()
+    public async Task A_deleted_stream_closes_its_subscribers_with_1001()
     {
         await RequireServerAsync();
         (string root, string token, string id, string user) = await MakeStreamAsync(Http);
         using ClientWebSocket socket = await SubscribeAsync(root, id, token, http2: true);
         await DeleteAsync(root, token, user, id);
-        Assert.Equal((WebSocketCloseStatus)4410, await ClosedWithAsync(socket, TimeSpan.FromSeconds(45)));
+        Assert.Equal(WebSocketCloseStatus.EndpointUnavailable, await ClosedWithAsync(socket, TimeSpan.FromSeconds(45)));
     }
 
     /// <summary>

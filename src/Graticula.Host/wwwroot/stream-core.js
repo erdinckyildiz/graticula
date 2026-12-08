@@ -188,11 +188,32 @@
 
   /**
    * Closes that are the server's answer rather than a dropped line, and are said and not retried: 4401 a private stream
-   * with no token, 4404 not there or not shared, 4400 a refused parameter, 4410 deleted (ADR-324 §5.5). 1001 is not one:
-   * a restart or a proxy reload sends it too, so it is retried like 1006.
+   * with no token, 4404 not there or not shared, 4400 a refused parameter (ADR-324 §5.5). 1001 is not one: Esri's
+   * code for a deleted stream is also what a restart or a proxy reload sends, so after 1001 or 1006 the page reads the
+   * service's root and `afterGoingAway` decides.
    */
-  const FINAL_CLOSES = { 4401: "private", 4404: "missing", 4400: "refused", 4410: "deleted" };
+  const FINAL_CLOSES = { 4401: "private", 4404: "missing", 4400: "refused" };
   const isFinalClose = code => Object.prototype.hasOwnProperty.call(FINAL_CLOSES, code);
+
+  /** Closes after which the page asks the service's root before trying again: going away, and a dropped line. */
+  const askAfterClose = code => code === 1001 || code === 1006;
+
+  /**
+   * What the service's root says after a 1001 or a 1006: "retry", or a final "deleted", "missing" (not shared) or
+   * "private". `status` is null when the request itself failed — the server is down or restarting — and that is retried,
+   * as is a 5xx from a proxy in front of a restarting server. An Esri-style error body with code 404 is deleted even
+   * when it came with 200.
+   */
+  function afterGoingAway(status, body) {
+    if (status === null || status === undefined) return "retry";
+    const code = body && body.error && typeof body.error.code === "number" ? body.error.code : null;
+    if (status === 404 || code === 404) return "deleted";
+    if (status === 401 || status === 499 || code === 401 || code === 499) return "private";
+    if (status === 403 || code === 403) return "missing";
+    // The message only: this server's 401 details mention "one that does not exist" while saying nothing of this one.
+    if (body && body.error && /does not exist/i.test(String(body.error.message || ""))) return "deleted";
+    return "retry";
+  }
 
   /** The next wait before trying again, in seconds: doubled up to thirty. It goes back to two only once a connection proves itself. */
   const nextDelay = seconds => Math.min(Math.max(2, seconds) * 2, 30);
@@ -241,7 +262,7 @@
   const api = {
     FIELD_TYPES, GEOMETRY_TYPES, TEMPLATES,
     fromLayer, guessTrack, trackChoices, definition, problems,
-    sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count, trackRows, listRows, QUIET_AFTER_MS, FINAL_CLOSES, isFinalClose, nextDelay,
+    sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count, trackRows, listRows, QUIET_AFTER_MS, FINAL_CLOSES, isFinalClose, askAfterClose, afterGoingAway, nextDelay,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;

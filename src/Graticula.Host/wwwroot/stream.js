@@ -287,6 +287,22 @@
     state.classList.toggle("bad", !!bad);
   }
 
+  /** The service's root, asked after a 1001 or a 1006: its status and body, or a null status when the request failed. */
+  async function svAskRoot() {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 5000);
+    try {
+      const r = await fetch(`/rest/services/hosted/${encodeURIComponent(ID)}/StreamServer?f=json`, {
+        signal: stop.signal, cache: "no-store",
+        headers: svToken ? { Accept: "application/json", Authorization: "Bearer " + svToken } : { Accept: "application/json" } });
+      return { status: r.status, body: await r.json().catch(() => null) };
+    } catch {
+      return { status: null, body: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function svConnect(service) {
     const url = S.socketUrl(service, svToken, 3857);
     if (!url) {
@@ -313,14 +329,23 @@
       const message = S.readMessage(event.data, service.timeInfo && service.timeInfo.trackIdField);
       if (message && !message.filter) svHeard(message);
     });
-    socket.addEventListener("close", event => {
+    const end = (kind, code, reason) => {
+      const said = SAID[kind];
+      svState(code === 4400 && reason ? `${said} ${reason}` : said, true);
+      $("svSignIn").hidden = kind !== "private";
+      $("svSignIn").firstElementChild.href = SIGN_IN;
+    };
+    socket.addEventListener("close", async event => {
       clearTimeout(proven);
       if (S.isFinalClose(event.code)) {
-        const said = SAID[S.FINAL_CLOSES[event.code]];
-        svState(event.code === 4400 && event.reason ? `${said} ${event.reason}` : said, true);
-        $("svSignIn").hidden = event.code !== 4401;
-        $("svSignIn").firstElementChild.href = SIGN_IN;
+        end(S.FINAL_CLOSES[event.code], event.code, event.reason);
         return;
+      }
+      // 1001 is Esri's close for a deleted stream and also what a restart or a proxy reload sends; the root says which.
+      if (S.askAfterClose(event.code)) {
+        const { status, body } = await svAskRoot();
+        const kind = S.afterGoingAway(status, body);
+        if (kind !== "retry") { end(kind, event.code, ""); return; }
       }
       svState(`Disconnected. Trying again in ${svDelay} seconds…`, true);
       setTimeout(() => svConnect(service), svDelay * 1000);

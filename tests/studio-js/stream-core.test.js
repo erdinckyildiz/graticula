@@ -126,7 +126,7 @@ test("the track list is the latest twelve, newest first, says how many more, and
 });
 
 test("the server's answers end the feed and a dropped line is tried again, waiting longer each time", () => {
-  for (const code of [4401, 4404, 4400, 4410]) assert.ok(S.isFinalClose(code), code);
+  for (const code of [4401, 4404, 4400]) assert.ok(S.isFinalClose(code), code);
   for (const code of [1000, 1001, 1006, 1008, 1011]) assert.ok(!S.isFinalClose(code), code);
   assert.equal(S.FINAL_CLOSES[4401], "private");
   const waits = [];
@@ -158,4 +158,18 @@ test("the list holds its order while the reader is in it, and the chosen track i
   assert.equal(picked.rows[0].track, "t17");
   assert.equal(picked.rows.length, 12);
   assert.deepEqual(new Set(picked.rows.map(r => r.track)), new Set(shown));
+});
+
+test("after 1001 or 1006 the service's root tells a deleted stream from a restart", () => {
+  for (const code of [1001, 1006]) assert.ok(S.askAfterClose(code), code);
+  for (const code of [1000, 1008, 1011, 4401]) assert.ok(!S.askAfterClose(code), code);
+  assert.equal(S.afterGoingAway(200, { name: "Buses" }), "retry");
+  assert.equal(S.afterGoingAway(null, null), "retry");          // the request failed: the server is down
+  assert.equal(S.afterGoingAway(502, null), "retry");           // a proxy in front of a restarting server
+  assert.equal(S.afterGoingAway(404, { error: { code: 404, message: "Not found" } }), "deleted");
+  assert.equal(S.afterGoingAway(200, { error: { code: 404, message: "Not found" } }), "deleted");
+  assert.equal(S.afterGoingAway(400, { error: { code: 400, message: "Service Buses/StreamServer does not exist." } }), "deleted");
+  assert.equal(S.afterGoingAway(403, { error: { code: 403, message: "Not authorised" } }), "missing");
+  assert.equal(S.afterGoingAway(401, { error: { code: 499, message: "Token Required",
+    details: ["… one that does not exist answers 404 …"] } }), "private");
 });
