@@ -190,6 +190,7 @@ public static class GeocodeServerWriter
     {
         string? line = (place.Street, place.HouseNumber) switch
         {
+            ({ Length: > 0 } street, { Length: > 0 } number) when NumberFirst(street) => $"{number} {street}",
             ({ Length: > 0 } street, { Length: > 0 } number) => $"{street} {number}",
             ({ Length: > 0 } street, _) => street,
             _ => null,
@@ -197,6 +198,26 @@ public static class GeocodeServerWriter
 
         return line is not null && place.Unit is { Length: > 0 } unit ? $"{line} {unit}" : line;
     }
+
+    /// <summary>
+    /// Whether a street's number is written before it — <i>10 Fifth Avenue</i>, not <i>Fifth Avenue 10</i>. INFERRED
+    /// (ADR-326 §5.9): an English street type as the last word says the address is written the English way; every
+    /// other street keeps the number after it, as Turkish, German and most of Europe write it.
+    /// </summary>
+    private static bool NumberFirst(string street)
+    {
+        int space = street.TrimEnd().LastIndexOf(' ');
+        string last = (space < 0 ? street : street[(space + 1)..]).TrimEnd('.').Trim().ToUpperInvariant();
+
+        return space > 0 && EnglishStreetTypes.Contains(last);
+    }
+
+    private static readonly HashSet<string> EnglishStreetTypes = new(StringComparer.Ordinal)
+    {
+        "STREET", "ST", "AVENUE", "AVE", "AV", "ROAD", "RD", "LANE", "LN", "DRIVE", "DR", "BOULEVARD", "BLVD", "WAY",
+        "COURT", "CT", "PLACE", "PL", "TERRACE", "CRESCENT", "CLOSE", "GROVE", "HIGHWAY", "HWY", "PARKWAY", "PKWY",
+        "SQUARE", "SQ",
+    };
 
     /// <summary>The place's labels: the long one, the one without the country, and the short one.</summary>
     /// <param name="place">The place.</param>
