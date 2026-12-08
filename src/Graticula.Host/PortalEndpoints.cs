@@ -2958,6 +2958,8 @@ internal static partial class PortalEndpoints
                 : Documents.IsMeshLayer(document.Kind) ? new[] { "Hosted Service", "Feature Service", "Data", "Service", "3DObject" }
                 // ADR-326: a point-address locator, the geocode service it serves.
                 : Documents.IsLocator(document.Kind) ? new[] { "Tool", "Service", "Geocoding Service", "Locator Service", "Hosted Service" }
+                // ADR-324: a stream service, with the type keywords Esri's item-type list gives one.
+                : Documents.IsStreamService(document.Kind) ? new[] { "Data", "Service", "Stream Service", "ArcGIS Server" }
                 : Documents.IsApp(document.Kind) ? [] : new[] { "Data", "Document" }),
             description = document.Description ?? document.Snippet,
             thumbnail = document.HasThumbnail ? $"thumbnail/{ThumbnailFile}" : null,
@@ -2969,7 +2971,9 @@ internal static partial class PortalEndpoints
             url = Documents.IsScenePackage(document.Kind) ? SceneServerEndpoints.AddressOf(context.Request, document.Id)
                 : Documents.IsTilesArchive(document.Kind) ? SceneServerEndpoints.TilesetAddressOf(context.Request, document.Id)
                 : Documents.IsMeshLayer(document.Kind) ? AdminEndpoints.MeshAddressOf(context.Request, document.Id)
-                : Documents.IsLocator(document.Kind) ? Geocoding.GeocodeServerEndpoints.LocatorAddress(Origin(context), document.Id) : document.Url,
+                : Documents.IsLocator(document.Kind) ? Geocoding.GeocodeServerEndpoints.LocatorAddress(Origin(context), document.Id)
+                : Documents.IsStreamService(document.Kind) ? Graticula.Host.Streams.StreamServerEndpoints.AddressOf(context.Request, document.Id)
+                : document.Url,
             access = Access(document.Sharing),
             @protected = document.DeleteProtected,
             spatialReference = (string?)null,

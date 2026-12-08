@@ -10318,7 +10318,9 @@ function nameWithBreaks(name) {
 /** An item's type as Portal names it, from the service's kind. */
 function itemTypeName(kind) {
   return ({ FeatureServer: "Feature layer", ImageServer: "Imagery layer", MapServer: "Map image layer",
-    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service" })[kind] || kind || "Feature layer";
+    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service",
+    // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
+    "Stream Service": "Stream service" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -29326,6 +29328,11 @@ function drawItemKinds() {
         <span><b>Locator</b>
           <span>Find addresses in a point layer of your own — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindStream">
+        <span class="glyph">${icon("featurelayer")}</span>
+        <span><b>Stream service</b>
+          <span>Receive positions over HTTP and show them live on every map that subscribes: vehicles, sensors.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindForm">
         <span class="glyph">${icon("document")}</span>
         <span><b>Form (XLSForm)</b>
@@ -35845,7 +35852,9 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
   "Web Scene", "Scene Service",
   // ADR-326: a locator built from a point layer is kept as an item and opens its page, with its source and a try box.
-  "Geocoding Service"]);
+  "Geocoding Service",
+  // ADR-324: a stream service is a document whose content is its definition; its page opens the live feed.
+  "Stream Service"]);
 
 /** The document whose item page is open, as the server last described it. */
 let docOpen = null;
@@ -35870,10 +35879,15 @@ const DOC_KINDS = {
   featureservicelink: "Feature layer (by URL)", mapservicelink: "Map image layer (by URL)",
   vectortileservicelink: "Vector tile layer (by URL)", imageservicelink: "Imagery layer (by URL)", documentlink: "Document link",
   webscene: "Web scene", slpk: "Scene layer", locator: "Locator",
+  streamservice: "Stream service",
 };
 
+/** A document whose content is a service's definition rather than a file: no file to replace, no size (ADR-324, ADR-326). */
+const DEFINITION_DOC_KINDS = new Set(["locator", "streamservice"]);
+const definitionDoc = d => DEFINITION_DOC_KINDS.has(d.kind);
+
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
-const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.app ? "APP"
+const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.kind === "streamservice" ? "LIVE" : d.app ? "APP"
   : ({ jpeg: "JPG", docx: "DOC", xlsx: "XLS", pptx: "PPT" })[d.kind] || String(d.kind || "file").toUpperCase();
 
 /** Where a link points, as its host — what a reader needs to tell two links apart (ADR-264). */
@@ -35983,7 +35997,7 @@ async function showDocumentItem(id) {
   if (docOpen !== doc) return;
   $("docCrumb").innerHTML = contentCrumb(doc, doc.title);
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
-  $("docSub").textContent = [kind, doc.link ? docHost(doc) : doc.kind === "locator" ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
+  $("docSub").textContent = [kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
     .filter(Boolean).join(" · ");
   // D-321: a picture is its own thumbnail, as Portal shows one; a file of another kind keeps its kind's tile. Read with the
   // session's credential through the preview queue, and only below a size a thumbnail is worth fetching whole.
@@ -36014,21 +36028,22 @@ async function showDocumentItem(id) {
     ${doc.kind === "slpk" ? `<a class="btn primary" id="docOpenScene"
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/SceneServer`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "locator" ? `<button type="button" class="primary" id="lcItemTryGo">Try an address</button>` : ""}
+    ${doc.kind === "streamservice" ? `<a class="btn primary" id="docOpenStream" href="/studio/stream.html?id=${encodeURIComponent(doc.id)}">Open live feed</a>` : ""}
     ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
     ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : (doc.app && !doc.size) || doc.kind === "locator" ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen">Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
-    ${doc.manages && !doc.app && !doc.sceneSource && doc.kind !== "locator" ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
+    ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
     ${more ? `<details class="menu itemmore">
       <summary aria-label="More actions for this document" title="More actions">More <span aria-hidden="true">▾</span></summary>
       <div class="sheet">${more}</div>
@@ -36206,8 +36221,8 @@ function drawDocSide() {
           aria-label="Copy the item ID">Copy</button></dd>
       ${doc.url ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
         h(doc.url)}</a></dd>` : ""}
-      ${doc.app || doc.kind === "locator" ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
-      ${(doc.app && !doc.size) || doc.kind === "locator" ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
+      ${doc.app || definitionDoc(doc) ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
+      ${(doc.app && !doc.size) || definitionDoc(doc) ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
       <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
@@ -36218,6 +36233,8 @@ function drawDocSide() {
     </dl>
     ${doc.kind === "form" ? `<p class="hint">A form people fill in at its own address, online or offline. Its questions
       are kept as an XLSForm; publishing makes the layer its answers are stored in.</p>`
+    : doc.kind === "streamservice" ? `<p class="hint">A stream service: positions sent to it over HTTP are shown live on every
+      map that subscribes. Open live feed shows the address to send to and a sample request.</p>`
     : doc.app ? `<p class="hint">${doc.kind === "webscene"
       ? "A 3D scene: its layers, its ground and where the camera looks. Open it in Scene Viewer to look around or change it."
       : doc.kind === "dashboard"
@@ -36226,7 +36243,7 @@ function drawDocSide() {
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does
         not run ${h(doc.type || "the app")} itself.`}</p>` : ""}
-    ${doc.manages && !doc.app && doc.kind !== "locator" ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
+    ${doc.manages && !doc.app && !definitionDoc(doc) ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
       and changes only the file people download.</p>` : ""}`;
 }
 
@@ -36260,6 +36277,7 @@ function drawDocAbout(editing = false) {
       : doc.kind === "form" ? "A line on what this form asks and who fills it in"
       : doc.kind === "locator" ? "A line on which addresses this finds and who uses it"
       : doc.app ? "A line on what this app shows and who uses it"
+      : doc.kind === "streamservice" ? "A line on what this stream carries and who sends it"
       : "A line on what the file is"} makes it easier to find.</span>`}</p>
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
@@ -36268,6 +36286,7 @@ function drawDocAbout(editing = false) {
         : doc.kind === "webscene" ? "What the scene is for, which layers it draws and where its data comes from."
         : doc.kind === "form" ? "What the form is for, who fills it in and where its answers go."
         : doc.kind === "locator" ? "Which addresses it finds, where its layer comes from and how current it is."
+        : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title, summary, tags, description and terms</button>` : ""}

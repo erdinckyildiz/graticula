@@ -152,6 +152,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["PinnedServices._warmed"] = "one per pinned service, under Graticula:PinnedServiceLimit; an unpinned one is removed each round",
         ["PinnedServices._read"] = "one per layer of a pinned service; removed with its service each round",
         ["SiteAnnouncements._handlers"] = "fixed: one per kind of change a node announces, registered once at start (ADR-012)",
+        ["SiteAnnouncements._inline"] = "fixed: one per kind announced in arrival order, registered once at start — today only stream (ADR-324 §5.6)",
+        ["StreamHub._streams"] = "the stream services this process has had a subscriber for: added only after the stream is found readable, each holding its open sockets; a deleted stream's empty entry stays until restart (ADR-324 §5.5)",
+        ["StreamHub._rates"] = "the stream services this process has been POSTed to: one token bucket each, added only after the stream is found readable (ADR-324 §5.4)",
         ["ServiceThumbnails._held"] =
             "explicit capacity of 256 pictures with oldest-drawn eviction; an evicted "
             + "picture is read back from disk (D-58, ADR-071)",

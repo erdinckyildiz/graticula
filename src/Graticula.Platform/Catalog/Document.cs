@@ -132,6 +132,17 @@ public static class Documents
 
     /// <summary>The kind a point-address locator is kept as (ADR-326).</summary>
     public static DocumentKind LocatorKind => Locator;
+    // ADR-324: a stream service — its content is the stream's definition (fields, geometry, track), served as a
+    // StreamServer and fed over HTTP. Made by the server, never uploaded.
+    private static readonly DocumentKind StreamService = new("streamservice", "application/json", "Stream Service", ".json");
+
+    /// <summary>Whether a kind is a stream service (ADR-324).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a stream service.</returns>
+    public static bool IsStreamService(DocumentKind kind) => kind == StreamService;
+
+    /// <summary>The kind a stream service is kept as (ADR-324).</summary>
+    public static DocumentKind StreamServiceKind => StreamService;
 
     /// <summary>Whether a kind is a 3D object layer (ADR-280).</summary>
     /// <param name="kind">The kind.</param>
@@ -232,7 +243,7 @@ public static class Documents
     /// <returns>The kind.</returns>
     public static DocumentKind? Named(string? name)
     {
-        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(Locator))
+        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(Locator).Append(StreamService))
         {
             if (string.Equals(kind.Name, name, StringComparison.Ordinal))
             {

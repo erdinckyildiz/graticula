@@ -368,6 +368,14 @@ nodes unchanged, forwarded headers a client sends are replaced by Caddy's, and t
 anywhere but Caddy are ignored. Not run: Caddy reloading a changed node list under load, and a real compose network
 (the probe joined Caddy to the nodes through SSH tunnels).
 
+**Stream services hold WebSockets** ([ADR-324](adr/ADR-324-a-stream-service-is-fed-over-http.md)). A subscriber
+connects to `/ws/services/hosted/{id}/StreamServer/subscribe` and stays connected; the server pings every 30 seconds.
+Caddy's `reverse_proxy` passes a WebSocket upgrade through without configuration. nginx needs it said:
+`proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;`, `proxy_set_header Connection "upgrade";` and a
+`proxy_read_timeout` longer than 30 seconds. A subscriber may land on any node: an observation POSTed to one node
+reaches subscribers on every node through the site's `NOTIFY` channel, so no sticky routing is needed. Not run: a
+stream behind Caddy or nginx — the two-node relay was measured with the nodes reached directly.
+
 ### 1.5 Upgrading a site without stopping it (ADR-012 phase 4)
 
 A site of two or more nodes is upgraded one node at a time, and serves throughout. It works because migrations are
