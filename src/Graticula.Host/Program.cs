@@ -196,6 +196,7 @@ public static class Program
         HostSettings settings;
         Graticula.Host.Geocoding.GeocoderSettings? geocoding;
         Graticula.Host.Routing.RoutingSettings? routing;
+        Graticula.Host.Geocoding.LocatorSettings locators;
         Graticula.Host.Pki.ClientCertificateSettings clientCertificates;
         Graticula.Host.Iwa.WindowsSignIn windows;
 
@@ -230,6 +231,8 @@ public static class Program
 
             // ADR-323: an NAServer over a Valhalla the operator runs, only when one is configured.
             routing = Graticula.Host.Routing.RoutingSettings.Read(builder.Configuration);
+            // ADR-326: point-address locators, always available; their bounds are configuration.
+            locators = Graticula.Host.Geocoding.LocatorSettings.Read(builder.Configuration);
 
             // ADR-315: client certificates, read once; a setting that cannot work refuses to start, as TrustedProxies does.
             clientCertificates = Graticula.Host.Pki.ClientCertificateSettings.Read(
@@ -297,6 +300,10 @@ public static class Program
             builder.Services.AddSingleton(routing);
             builder.Services.AddSingleton<Graticula.Network.IRouteEngine>(new Graticula.Host.Routing.ValhallaRouteEngine(routing));
         }
+
+        // ADR-326: each locator's index on this node, built from its layer.
+        builder.Services.AddSingleton(locators);
+        builder.Services.AddSingleton<Graticula.Host.Geocoding.LocatorIndexes>();
         builder.Services.AddHostedService<BackupScheduler>();
 
         // ADR-317: validate and restore through the admin API, and the gate a restore closes on every node.
@@ -562,6 +569,9 @@ public static class Program
         // server, in the datastore.
         builder.Services.AddSingleton<Graticula.Platform.Jobs.IAnalysisStore>(services =>
             new PostgresAnalysisStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-325 §5.12: the image services the portal has promised to GenerateRaster, held in memory.
+        builder.Services.AddSingleton(services => new RasterOutputReservations(TimeProvider.System));
 
         builder.Services.AddHostedService(services =>
             ActivatorUtilities.CreateInstance<AnalysisRunner>(
@@ -1060,6 +1070,12 @@ public static class Program
             services.GetRequiredService<ILogger<SiteAnnouncements>>()));
         builder.Services.AddHostedService(services => services.GetRequiredService<SiteAnnouncements>());
 
+        // ADR-324: stream services — this node's subscribers, the relay from the site's other nodes, and the layer each
+        // stream may keep its latest observations in.
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamHub>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<Graticula.Host.Streams.StreamHub>());
+        builder.Services.AddSingleton<Graticula.Host.Streams.StreamLatestWriter>();
+
         // ADR-012 phase 2: what one request leaves for the next is kept where every node of a site reads it; nowhere on a
         // node of its own.
         SiteHandoff.Root = settings.ServerDirectories is { } sharedDirectories
@@ -1203,6 +1219,11 @@ public static class Program
             site.On(SiteAnnouncements.Annotations, _ => itemAnnotations.ReloadAsync(CancellationToken.None));
             site.On(SiteAnnouncements.Pins, _ => { pins.Wake(); return Task.CompletedTask; });
             site.On(SiteAnnouncements.Pyramids, _ => { pyramids.Ask(); return Task.CompletedTask; });
+
+            // ADR-324 §5.6: another node's stream observations, taken up in the order heard.
+            Graticula.Host.Streams.StreamHub streams = app.Services.GetRequiredService<Graticula.Host.Streams.StreamHub>();
+            streams.Site = site;
+            site.OnInline(SiteAnnouncements.Stream, streams.Heard);
 
             // ADR-317: another node's restore closes this one's gate until the store it reaches holds no restore marker.
             BackupOperations restores = app.Services.GetRequiredService<BackupOperations>();
@@ -1969,6 +1990,10 @@ public static class Program
         // platform store, and a store that has stopped answering would otherwise hold the
         // request open with nothing bounding it. Owner requirement 2026-08-18: every
         // service needs a timeout — see RequestDeadline for why it is two stages.
+        // ADR-324 §5.5: a stream's subscribers connect over a WebSocket. Before the deadline, which reads whether a request
+        // is one and leaves it unbounded: a subscription lasts as long as its client wants it.
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+
         app.UseRequestDeadline(settings.RequestDeadline);
 
         // <b>ADR-046's queue bound where the wait is — before authentication, which is the first read of the platform
@@ -3496,6 +3521,7 @@ public static class Program
             app, app.Services.GetService<Graticula.Host.Geocoding.GeocoderSettings>());  // ADR-258: absent unless configured
         Graticula.Host.Routing.RoutingNaServerEndpoints.Map(
             app, app.Services.GetService<Graticula.Host.Routing.RoutingSettings>());  // ADR-323: absent unless configured
+        Graticula.Host.Geocoding.GeocodeServerEndpoints.MapLocators(app);  // ADR-326: point-address locators, items made at run time
         HostedDataEndpoints.Map(app);
         OAuthEndpoints.Map(app);
         ArcGisAdminEndpoints.Map(app);
@@ -3521,6 +3547,8 @@ public static class Program
         // ADR-322: network analysis services, published from a line layer and served as NAServers.
         Graticula.Host.Network.NetworkServiceEndpoints.Map(app);
         Graticula.Host.Network.NaServerEndpoints.Map(app);
+        // ADR-325: the raster analysis service, where a portal's helperServices.rasterAnalytics says it is.
+        RasterAnalysisEndpoints.Map(app);
 
         // ADR-265: the print service, where a portal's helperServices.printTask says it is.
         PrintEndpoints.Map(app);
@@ -3535,6 +3563,7 @@ public static class Program
         WfsEndpoints.Map(app);
         // ADR-269: a scene layer package served as a SceneServer.
         SceneServerEndpoints.Map(app);
+        Graticula.Host.Streams.StreamServerEndpoints.Map(app);  // ADR-324: stream services, fed over HTTP
         WmsEndpoints.Map(app);
         MapServerEndpoints.Map(app);
         ExportOutputs.Map(app);

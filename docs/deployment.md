@@ -368,6 +368,14 @@ nodes unchanged, forwarded headers a client sends are replaced by Caddy's, and t
 anywhere but Caddy are ignored. Not run: Caddy reloading a changed node list under load, and a real compose network
 (the probe joined Caddy to the nodes through SSH tunnels).
 
+**Stream services hold WebSockets** ([ADR-324](adr/ADR-324-a-stream-service-is-fed-over-http.md)). A subscriber
+connects to `/ws/services/hosted/{id}/StreamServer/subscribe` and stays connected; the server pings every 30 seconds.
+Caddy's `reverse_proxy` passes a WebSocket upgrade through without configuration. nginx needs it said:
+`proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;`, `proxy_set_header Connection "upgrade";` and a
+`proxy_read_timeout` longer than 30 seconds. A subscriber may land on any node: an observation POSTed to one node
+reaches subscribers on every node through the site's `NOTIFY` channel, so no sticky routing is needed. Not run: a
+stream behind Caddy or nginx — the two-node relay was measured with the nodes reached directly.
+
 ### 1.5 Upgrading a site without stopping it (ADR-012 phase 4)
 
 A site of two or more nodes is upgraded one node at a time, and serves throughout. It works because migrations are
@@ -889,6 +897,26 @@ A value the server cannot use stops it at startup with the key named; a Valhalla
 503. Either kind of service becomes the portal's route, service-area and closest-facility utility — what ArcGIS
 clients read from `helperServices` — when an administrator chooses it in **System › Utility services › Routing
 service**.
+
+### Your own address points
+
+**Nothing to turn on, and nothing to run beside it** ([ADR-326](adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)).
+A point layer of addresses — a municipality's address register, hosted or registered — becomes a locator in
+**Studio › Content › New item › Locator**: choose the layer, say which field holds the house number, the street, the
+unit, the mahalle, the ilçe, the il and the postal code, and name it. It answers at
+`/rest/services/locators/<id>/GeocodeServer` with the same four operations, matches Turkish and English addresses
+misspelt or abbreviated, scores each candidate out of 100, and is found through the portal — after Photon, in an order
+`PUT /admin/settings/locators` sets — by whoever it is shared with. It starts private. House numbers are found where the
+layer has a point for them; nothing is interpolated along a street.
+
+Its index is built in memory on each node the first time it is asked, and again when a hosted layer changes: about
+60 MB and 4–12 seconds for a million address points (measured). A registered layer's index is rebuilt by age.
+
+| Setting | Default | |
+|---|---|---|
+| `Graticula__Locators__MaximumPoints` | 2000000 | The most points one locator is built from; a larger layer is refused with its count |
+| `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it; `POST /content/locators/<id>/rebuild` rebuilds at once |
+| `Graticula__Locators__MaxBatchSize` | 1000 | The most addresses one `geocodeAddresses` request geocodes |
 
 ## 6. Signing in with a certificate (PKI)
 

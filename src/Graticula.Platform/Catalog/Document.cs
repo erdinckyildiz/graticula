@@ -137,6 +137,30 @@ public static class Documents
     /// <summary>The type keywords a network analysis service's item carries, as ArcGIS's item-type list gives them.</summary>
     public static IReadOnlyList<string> NetworkServiceKeywords { get; } = ["Tool", "Service", "Network Analysis Service", "ArcGIS Server"];
 
+    // ADR-326: a point-address locator — a field map over a point layer, served as a GeocodeServer from an index this
+    // server builds. Its content is its definition; made by the server, never uploaded. "Geocoding Service" is ArcGIS's
+    // item type for a locator service.
+    private static readonly DocumentKind Locator = new("locator", "application/json", "Geocoding Service", ".json");
+
+    /// <summary>Whether a kind is a point-address locator (ADR-326).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a locator.</returns>
+    public static bool IsLocator(DocumentKind kind) => kind == Locator;
+
+    /// <summary>The kind a point-address locator is kept as (ADR-326).</summary>
+    public static DocumentKind LocatorKind => Locator;
+    // ADR-324: a stream service — its content is the stream's definition (fields, geometry, track), served as a
+    // StreamServer and fed over HTTP. Made by the server, never uploaded.
+    private static readonly DocumentKind StreamService = new("streamservice", "application/json", "Stream Service", ".json");
+
+    /// <summary>Whether a kind is a stream service (ADR-324).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a stream service.</returns>
+    public static bool IsStreamService(DocumentKind kind) => kind == StreamService;
+
+    /// <summary>The kind a stream service is kept as (ADR-324).</summary>
+    public static DocumentKind StreamServiceKind => StreamService;
+
     /// <summary>Whether a kind is a 3D object layer (ADR-280).</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>True for a mesh layer.</returns>
@@ -236,7 +260,7 @@ public static class Documents
     /// <returns>The kind.</returns>
     public static DocumentKind? Named(string? name)
     {
-        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(NetworkService))
+        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(Locator).Append(StreamService).Append(NetworkService))
         {
             if (string.Equals(kind.Name, name, StringComparison.Ordinal))
             {

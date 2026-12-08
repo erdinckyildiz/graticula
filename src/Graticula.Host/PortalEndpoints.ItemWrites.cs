@@ -185,6 +185,14 @@ internal static partial class PortalEndpoints
         HttpContext context, IAdminCatalog catalog, IWebMapStore maps, IDocumentStore documents, IItemAnnotationStore annotations,
         ItemAnnotations held, IAuditLog audit, string username, string id, CancellationToken cancellation)
     {
+        // ADR-325 §5.12: an image service promised to GenerateRaster and not yet written.
+        if (await PromisedWriteAsync(context, id, delete: false, cancellation).ConfigureAwait(false) is { } promised)
+        {
+            return promised;
+        }
+
+        id = await PromisedAsWrittenAsync(context, id, cancellation).ConfigureAwait(false);
+
         if (await ActingForAsync(context, username, cancellation).ConfigureAwait(false) is not { Caller: var current })
         {
             return Unknown("User");
@@ -513,6 +521,12 @@ internal static partial class PortalEndpoints
             return PortalError(400, $"'{document.Title}' was not changed: {why}");
         }
 
+        // ADR-326, D-528: a locator's content is its definition; a file would turn it into another kind of item.
+        if (Documents.IsLocator(document.Kind) && form.Files.GetFile("file") is not null)
+        {
+            return PortalError(400, $"'{document.Title}' was not changed: a locator has no file to replace. Make a new locator to build it from other fields.");
+        }
+
         (string FileName, DocumentKind Kind, byte[] Content)? replacement = null;
         (string Recorded, string Sha256, long Size)? replacementFile = null;
 
@@ -521,6 +535,13 @@ internal static partial class PortalEndpoints
         if (Documents.IsNetworkService(document.Kind) && form.Files.GetFile("file") is not null)
         {
             return PortalError(409, $"'{document.Title}' was not changed: a network service's definition is not a file to replace.");
+        }
+
+        // D-519: a stream service's content is its definition, checked when it is made; a file put over it would change
+        // the item's kind with it, so a stream's file is not replaced (ADR-324 §5.1).
+        if (Documents.IsStreamService(document.Kind) && form.Files.GetFile("file") is not null)
+        {
+            return PortalError(409, $"'{document.Title}' was not changed: a stream service's definition is not a file to replace.");
         }
 
         // ADR-274 condition 3: a scene layer package above the document limit is streamed to a file, as an upload is.
@@ -776,6 +797,14 @@ internal static partial class PortalEndpoints
     /// <summary>Portal's item <c>delete</c>.</summary>
     private static async Task<IResult> DeleteUserItemAsync(HttpContext context, string username, string id, CancellationToken cancellation)
     {
+        // ADR-325 §5.12: an image service promised to GenerateRaster and not yet written is forgotten.
+        if (await PromisedWriteAsync(context, id, delete: true, cancellation).ConfigureAwait(false) is { } promised)
+        {
+            return promised;
+        }
+
+        id = await PromisedAsWrittenAsync(context, id, cancellation).ConfigureAwait(false);
+
         if (await ActingForAsync(context, username, cancellation).ConfigureAwait(false) is not { Caller: var current })
         {
             return Unknown("User");

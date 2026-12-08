@@ -60,6 +60,17 @@ internal static partial class GeocodeServerEndpoints
             .AddEndpointFilter(SharingFilter)
             .Governed(SharingGovernedExtensions.ByConfiguration);
 
+        MapResources(group);
+    }
+
+    /// <summary>
+    /// The five resources of a GeocodeServer, under a group whose filter has chosen the engine (<see cref="EngineItem"/>) —
+    /// ADR-326 §5.2: one surface for ADR-258's service and every locator.
+    /// </summary>
+    /// <param name="group">The group, with its sharing filter.</param>
+    internal static void MapResources(RouteGroupBuilder group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
         group.MapMethods("", GetOrPost, Describe);
         group.MapMethods("/findAddressCandidates", GetOrPost, FindAddressCandidatesAsync);
         group.MapMethods("/suggest", GetOrPost, SuggestAsync);
@@ -135,6 +146,9 @@ internal static partial class GeocodeServerEndpoints
 
         if (Allowed(settings, current))
         {
+            context.Items[EngineItem] = new GeocodeEngine(
+                context.RequestServices.GetRequiredService<IGeocoder>(), "Photon", "Photon", Description: null,
+                GeocodeServerWriter.Attribution, settings.MaxBatchSize, settings.SuggestedBatchSize, Strict: false);
             return await next(invocation).ConfigureAwait(false);
         }
 
@@ -146,12 +160,49 @@ internal static partial class GeocodeServerEndpoints
                 statusCode: StatusCodes.Status404NotFound);
     }
 
+    // ---------- the engine ----------
+
+    /// <summary>The key the engine a request is answered by is left under in <see cref="HttpContext.Items"/>.</summary>
+    internal const string EngineItem = "graticula.geocode-engine";
+
+    /// <summary>
+    /// What answers a GeocodeServer request — ADR-326 §5.2: one surface, two engines. Each service's filter decides it
+    /// and leaves it on the request; every parameter is read and every answer written by the same handlers.
+    /// </summary>
+    /// <param name="Geocoder">The engine.</param>
+    /// <param name="Engine">What it is called in the service's description — <c>Photon</c>, or a locator's title.</param>
+    /// <param name="LocName">What candidates carry as <c>Loc_name</c>.</param>
+    /// <param name="Description">The service's <c>serviceDescription</c>, or null for Photon's own sentence.</param>
+    /// <param name="Copyright">The service's <c>copyrightText</c>.</param>
+    /// <param name="MaxBatchSize">The most records one <c>geocodeAddresses</c> request geocodes.</param>
+    /// <param name="SuggestedBatchSize">The batch size a client is advised to send.</param>
+    /// <param name="Strict">
+    /// Whether the parameters this engine does not implement are refused by name (ADR-326 §5.6) — a locator's; Photon's
+    /// service keeps ADR-258's acceptance as it was.
+    /// </param>
+    internal sealed record GeocodeEngine(
+        IGeocoder Geocoder,
+        string Engine,
+        string LocName,
+        string? Description,
+        string Copyright,
+        int MaxBatchSize,
+        int SuggestedBatchSize,
+        bool Strict);
+
+    /// <summary>The engine this request's service filter chose.</summary>
+    private static GeocodeEngine EngineOf(HttpContext context) =>
+        context.Items[EngineItem] as GeocodeEngine
+        ?? throw new InvalidOperationException("A GeocodeServer handler ran without its service's filter choosing an engine.");
+
     // ---------- the service ----------
 
-    private static IResult Describe(HttpContext context, GeocoderSettings settings)
+    private static IResult Describe(HttpContext context)
     {
+        GeocodeEngine engine = EngineOf(context);
         Dictionary<string, object?> document = GeocodeServerWriter.ServiceDocument(
-            FeatureServerMetadataWriter.CurrentVersion, "Photon", settings.MaxBatchSize, settings.SuggestedBatchSize);
+            FeatureServerMetadataWriter.CurrentVersion, engine.Engine, engine.MaxBatchSize, engine.SuggestedBatchSize,
+            engine.Description, engine.Copyright);
 
         if (RestDirectory.WantsHtml(context.Request.Query["f"], context.Request.Headers.Accept))
         {
@@ -160,7 +211,7 @@ internal static partial class GeocodeServerEndpoints
             return Results.Content(
                 RestDirectory.Document(
                     context.Request.Path,
-                    "Geocode (GeocodeServer)",
+                    $"{(engine.Strict ? engine.Engine : "Geocode")} (GeocodeServer)",
                     document,
                     [
                         ("findAddressCandidates", $"{root}/findAddressCandidates"),
@@ -178,9 +229,16 @@ internal static partial class GeocodeServerEndpoints
     // ---------- findAddressCandidates ----------
 
     private static async Task<IResult> FindAddressCandidatesAsync(
-        HttpContext context, IGeocoder geocoder, IProjector projector, CancellationToken cancellation)
+        HttpContext context, IProjector projector, CancellationToken cancellation)
     {
         Func<string, string?> p = await ArcGisParameters.LookupAsync(context, cancellation).ConfigureAwait(false);
+        GeocodeEngine engine = EngineOf(context);
+        IGeocoder geocoder = engine.Geocoder;
+
+        if (engine.Strict && Unimplemented(p, FindUnimplemented) is { } unimplemented)
+        {
+            return unimplemented;
+        }
 
         // `SingleLine` is matched without regard to case, so `singleLine` — what the Maps SDK sends — is the same name.
         string? line = p(GeocodeServerWriter.SingleLineField);
@@ -270,7 +328,7 @@ internal static partial class GeocodeServerEndpoints
             scored =
             [
                 .. places
-                    .Select(place => (Place: place, Score: GeocodeServerWriter.Score(line, place)))
+                    .Select(place => (Place: place, Score: place.Score ?? GeocodeServerWriter.Score(line, place)))
                     .OrderBy(c => radius is { } r && near is { } at
                         && GeocodeServerWriter.DistanceMeters(at.Item1, at.Item2, c.Place.Longitude, c.Place.Latitude) > r
                             ? 1
@@ -314,7 +372,7 @@ internal static partial class GeocodeServerEndpoints
                 Math.Max(xy[at + 2], xy[at + 4]), Math.Max(xy[at + 3], xy[at + 5]));
 
             Dictionary<string, object?> attributes =
-                GeocodeServerWriter.Attributes(place, score, xy[at], xy[at + 1], extent, distance);
+                GeocodeServerWriter.Attributes(place, score, xy[at], xy[at + 1], extent, distance, engine.LocName, place.Status);
 
             candidates.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
@@ -336,9 +394,16 @@ internal static partial class GeocodeServerEndpoints
     // ---------- suggest ----------
 
     private static async Task<IResult> SuggestAsync(
-        HttpContext context, IGeocoder geocoder, IProjector projector, CancellationToken cancellation)
+        HttpContext context, IProjector projector, CancellationToken cancellation)
     {
         Func<string, string?> p = await ArcGisParameters.LookupAsync(context, cancellation).ConfigureAwait(false);
+        GeocodeEngine engine = EngineOf(context);
+        IGeocoder geocoder = engine.Geocoder;
+
+        if (engine.Strict && Unimplemented(p, SuggestUnimplemented) is { } unimplemented)
+        {
+            return unimplemented;
+        }
 
         if (p("text") is not { } text || string.IsNullOrWhiteSpace(text))
         {
@@ -402,9 +467,37 @@ internal static partial class GeocodeServerEndpoints
     // ---------- reverseGeocode ----------
 
     private static async Task<IResult> ReverseGeocodeAsync(
-        HttpContext context, IGeocoder geocoder, IProjector projector, CancellationToken cancellation)
+        HttpContext context, IProjector projector, CancellationToken cancellation)
     {
         Func<string, string?> p = await ArcGisParameters.LookupAsync(context, cancellation).ConfigureAwait(false);
+        GeocodeEngine engine = EngineOf(context);
+        IGeocoder geocoder = engine.Geocoder;
+        bool returnInput = false;
+
+        if (engine.Strict)
+        {
+            if (Unimplemented(p, ReverseUnimplemented) is { } unimplemented)
+            {
+                return unimplemented;
+            }
+
+            // The one kind of feature a point-address locator has; any other is refused by name rather than answered
+            // with a kind that was not asked for (ADR-326 §5.6).
+            if (p("featureTypes") is { Length: > 0 } types
+                && types.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .FirstOrDefault(t => !t.Equals("PointAddress", StringComparison.OrdinalIgnoreCase)) is { } other)
+            {
+                return BadRequest(
+                    $"'featureTypes' names '{other}', which this locator does not have: it holds address points only, so "
+                    + "the one feature type it answers is PointAddress.");
+            }
+
+            if (p("returnInputLocation") is { Length: > 0 } returning
+                && !bool.TryParse(returning, out returnInput))
+            {
+                return BadRequest("'returnInputLocation' is true or false.");
+            }
+        }
 
         string? location = p("location");
 
@@ -428,6 +521,12 @@ internal static partial class GeocodeServerEndpoints
                 || d <= 0 || double.IsInfinity(d))
             {
                 return BadRequest("'distance' must be a positive number of metres.");
+            }
+
+            if (engine.Strict && d > Graticula.Geocoding.Locators.IndexGeocoder.MaximumRadiusMeters)
+            {
+                return BadRequest(
+                    $"'distance' is at most {Graticula.Geocoding.Locators.IndexGeocoder.MaximumRadiusMeters:0} metres for this locator.");
             }
 
             distance = d;
@@ -469,16 +568,37 @@ internal static partial class GeocodeServerEndpoints
             return refusal!;
         }
 
-        return Answer(context, "reverseGeocode", new Dictionary<string, object?>(StringComparer.Ordinal)
+        Dictionary<string, object?> address = GeocodeServerWriter.ReverseAddress(place, engine.LocName);
+
+        // A locator answers outFields as findAddressCandidates does; Photon's answer stays whole, as ADR-258 wrote it.
+        if (engine.Strict && p("outFields") is { Length: > 0 } outFields && outFields.Trim() != "*")
         {
-            ["address"] = GeocodeServerWriter.ReverseAddress(place),
+            address = GeocodeServerWriter.Choose(address, outFields);
+        }
+
+        Dictionary<string, object?> reversed = new(StringComparer.Ordinal)
+        {
+            ["address"] = address,
             ["location"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["x"] = xy[0],
                 ["y"] = xy[1],
                 ["spatialReference"] = GeocodeServerWriter.SpatialReference(outWkid),
             },
-        });
+        };
+
+        // The reference: returnInputLocation answers the location that was sent, as it was sent.
+        if (returnInput)
+        {
+            reversed["inputLocation"] = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["x"] = x,
+                ["y"] = y,
+                ["spatialReference"] = GeocodeServerWriter.SpatialReference(inWkid),
+            };
+        }
+
+        return Answer(context, "reverseGeocode", reversed);
     }
 
     // ---------- geocodeAddresses ----------
@@ -507,9 +627,16 @@ internal static partial class GeocodeServerEndpoints
     /// </para>
     /// </remarks>
     private static async Task<IResult> GeocodeAddressesAsync(
-        HttpContext context, IGeocoder geocoder, IProjector projector, GeocoderSettings settings, CancellationToken cancellation)
+        HttpContext context, IProjector projector, CancellationToken cancellation)
     {
         Func<string, string?> p = await ArcGisParameters.LookupAsync(context, cancellation).ConfigureAwait(false);
+        GeocodeEngine engine = EngineOf(context);
+        IGeocoder geocoder = engine.Geocoder;
+
+        if (engine.Strict && Unimplemented(p, BatchUnimplemented) is { } unimplemented)
+        {
+            return unimplemented;
+        }
 
         if (!TryRecords(p("addresses"), out List<(object Id, string Line)> records, out IResult? refusal)
             || !TryReference(p("outSR"), Wgs84, "outSR", out int outWkid, out refusal)
@@ -528,9 +655,9 @@ internal static partial class GeocodeServerEndpoints
 
         // The reference: records past MaxBatchSize are not geocoded. They are not answered either, so a client that
         // split its table by the advertised size never meets this, and one that did not sees which rows came back.
-        if (records.Count > settings.MaxBatchSize)
+        if (records.Count > engine.MaxBatchSize)
         {
-            records.RemoveRange(settings.MaxBatchSize, records.Count - settings.MaxBatchSize);
+            records.RemoveRange(engine.MaxBatchSize, records.Count - engine.MaxBatchSize);
         }
 
         string? language = p("langCode");
@@ -590,7 +717,7 @@ internal static partial class GeocodeServerEndpoints
                 Math.Max(xy[at + 2], xy[at + 4]), Math.Max(xy[at + 3], xy[at + 5]));
 
             Dictionary<string, object?> attributes =
-                GeocodeServerWriter.Attributes(match.Place, match.Score, xy[at], xy[at + 1], extent, null);
+                GeocodeServerWriter.Attributes(match.Place, match.Score, xy[at], xy[at + 1], extent, null, engine.LocName, match.Place.Status);
 
             locations.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
@@ -664,7 +791,7 @@ internal static partial class GeocodeServerEndpoints
 
                             foreach (GeocodePlace place in places)
                             {
-                                double score = GeocodeServerWriter.Score(line, place);
+                                double score = place.Score ?? GeocodeServerWriter.Score(line, place);
 
                                 if (score > 0 && (top is null || score > top.Value.Score))
                                 {

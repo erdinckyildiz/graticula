@@ -191,6 +191,10 @@ public readonly record struct PublishedLayerAddress(
 /// </param>
 /// <param name="Title">What the OGC faces call it, or null for its name (ADR-179).</param>
 /// <param name="DenseTile">The densest tile it was drawn into past its range's measure, or null — D-267.</param>
+/// <param name="GeometryType">
+/// Its declared geometry kind as <c>layer.geometry_type</c> stores it (<c>Point</c>, <c>Polygon</c>, …), or null for a
+/// table — so a caller choosing among point layers reads one listing rather than every layer's document (ADR-326).
+/// </param>
 public readonly record struct AdminLayer(
     Guid Id,
     string Name,
@@ -212,7 +216,8 @@ public readonly record struct AdminLayer(
     bool Tileable = false,
     string Kind = DataSourceKinds.PostGis,
     string? Title = null,
-    DenseTile? DenseTile = null)
+    DenseTile? DenseTile = null,
+    string? GeometryType = null)
 {
     /// <summary>Its address in the services directory, without the host.</summary>
     public string Address =>

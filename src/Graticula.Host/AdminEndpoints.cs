@@ -10486,6 +10486,12 @@ internal static partial class AdminEndpoints
         denseTile = l.DenseTile is { } d
             ? new { level = d.Level, x = d.X, y = d.Y, features = d.Features, noted = d.Noted, kept = d.Kept }
             : null,
+
+        // ADR-326: its ArcGIS geometry type, or null for a table — added on the end, so a caller that does not read it is
+        // unchanged, and New item › Locator lists point layers from this one read instead of every layer's document.
+        geometryType = l.GeometryType is { } g && Enum.TryParse(g, out GeometryKind declared) && Enum.IsDefined(declared)
+            ? ArcGisGeometryWriter.TypeName(declared)
+            : null,
     };
 
     /// <remarks>

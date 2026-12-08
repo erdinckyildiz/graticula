@@ -62,6 +62,18 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// <summary>A webhook was made, changed or removed: every node forgets which services have one (ADR-266).</summary>
     public const string Webhooks = "webhooks";
 
+    /// <summary>
+    /// Observations accepted onto a stream service on another node: the detail is the stream's id, a bar, and a JSON array
+    /// of features (ADR-324 §5.6). Taken up in the order heard, by a handler given to <see cref="OnInline"/>.
+    /// </summary>
+    public const string Stream = "stream";
+
+    /// <summary>
+    /// The longest detail a stream's announcement may carry, in UTF-8 bytes: PostgreSQL's payload limit is 8,000 bytes,
+    /// and the schema, node and kind go before it (ADR-324 §5.6).
+    /// </summary>
+    public const int MaximumStreamDetailBytes = 7600;
+
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Retry = TimeSpan.FromSeconds(5);
 
@@ -70,6 +82,7 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     private readonly string _node;
     private readonly ILogger<SiteAnnouncements> _log;
     private readonly ConcurrentDictionary<string, Func<string, Task>> _handlers = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Action<string>> _inline = new(StringComparer.Ordinal);
     private string? _schema;
     private long _heard;
 
@@ -107,12 +120,32 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// <param name="handler">Given the announcement's detail.</param>
     public void On(string kind, Func<string, Task> handler) => _handlers[kind] = handler;
 
+    /// <summary>
+    /// What to do when another node announces a kind of change, called on the listening session's own thread in the
+    /// order the announcements arrive — for a kind whose order matters (ADR-324's streams). The handler must return at
+    /// once: it holds up every announcement behind it.
+    /// </summary>
+    /// <param name="kind">One of this type's constants.</param>
+    /// <param name="handler">Given the announcement's detail.</param>
+    public void OnInline(string kind, Action<string> handler) => _inline[kind] = handler;
+
     /// <summary>Says to every other node that something changed. Never throws: a lost announcement waits for a timer.</summary>
     /// <param name="kind">One of this type's constants.</param>
     /// <param name="detail">What, where the kind needs it; never a secret, since every listening session hears it.</param>
-    public void Announce(string kind, string detail = "") => _ = SendAsync(kind, detail);
+    /// <param name="maximumDetail">
+    /// The longest detail sent, in UTF-8 bytes; a longer one is sent empty. 1,000 for every kind but a stream's
+    /// (<see cref="MaximumStreamDetailBytes"/>).
+    /// </param>
+    public void Announce(string kind, string detail = "", int maximumDetail = 1000) => _ = SendAsync(kind, detail, maximumDetail);
 
-    private async Task SendAsync(string kind, string detail)
+    /// <summary>Says it as <see cref="Announce"/> does, and finishes when the store has taken it — for a caller that measures.</summary>
+    /// <param name="kind">One of this type's constants.</param>
+    /// <param name="detail">What.</param>
+    /// <param name="maximumDetail">The longest detail sent, in UTF-8 bytes.</param>
+    /// <returns>When it was sent, or failed and was logged.</returns>
+    public Task AnnounceAsync(string kind, string detail, int maximumDetail) => SendAsync(kind, detail, maximumDetail);
+
+    private async Task SendAsync(string kind, string detail, int maximumDetail = 1000)
     {
         try
         {
@@ -121,7 +154,7 @@ internal sealed partial class SiteAnnouncements : BackgroundService
             command.Parameters.AddWithValue("channel", Channel);
             command.Parameters.AddWithValue("node", _node);
             command.Parameters.AddWithValue("kind", kind);
-            command.Parameters.AddWithValue("detail", detail.Length > 1000 ? "" : detail);
+            command.Parameters.AddWithValue("detail", System.Text.Encoding.UTF8.GetByteCount(detail) > maximumDetail ? "" : detail);
             await command.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
 #pragma warning disable CA1031
@@ -216,8 +249,29 @@ internal sealed partial class SiteAnnouncements : BackgroundService
 
         if (parts.Length < 4
             || !string.Equals(parts[0], _schema, StringComparison.Ordinal)
-            || string.Equals(parts[1], _node, StringComparison.Ordinal)
-            || !_handlers.TryGetValue(parts[2], out Func<string, Task>? handler))
+            || string.Equals(parts[1], _node, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (_inline.TryGetValue(parts[2], out Action<string>? inline))
+        {
+            Interlocked.Increment(ref _heard);
+            try
+            {
+                inline(parts[3]);
+            }
+#pragma warning disable CA1031
+            catch (Exception failure)
+#pragma warning restore CA1031
+            {
+                NotActedOn(_log, parts[2], failure.Message);
+            }
+
+            return;
+        }
+
+        if (!_handlers.TryGetValue(parts[2], out Func<string, Task>? handler))
         {
             return;
         }

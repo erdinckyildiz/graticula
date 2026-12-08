@@ -30,6 +30,7 @@ internal static partial class AdminEndpoints
         app.MapPost("/content/documents", CreateDocumentAsync).DisableAntiforgery();
         MapScenes(app);
         MapMeshes(app);
+        MapLocators(app);
         app.MapGet("/content/documents/{id}", GetDocumentAsync);
         app.MapPut("/content/documents/{id}", UpdateDocumentAsync);
         app.MapDelete("/content/documents/{id}", DeleteDocumentAsync);
@@ -327,6 +328,22 @@ internal static partial class AdminEndpoints
         if (Documents.IsNetworkService(before.Kind))
         {
             await Refuse(context, 409, $"'{before.Title}' is a network service: its definition is not a file to replace.").ConfigureAwait(false);
+            return;
+        }
+
+        // ADR-326, D-528: a locator's content is its definition, not a file; a file put in its place would make it another
+        // kind of item and leave every map that names its address with nothing.
+        if (Documents.IsLocator(before.Kind))
+        {
+            await Refuse(context, 400, $"'{before.Title}' is a locator, and a locator has no file to replace. To build it from other fields, make a new locator.").ConfigureAwait(false);
+            return;
+        }
+
+        // D-519: a stream service's content is its definition, checked when it is made; a file put over it would change the
+        // item's kind with it, so a stream's file is not replaced (ADR-324 §5.1).
+        if (Documents.IsStreamService(before.Kind))
+        {
+            await Refuse(context, 409, $"'{before.Title}' is a stream service: its definition is not a file to replace.").ConfigureAwait(false);
             return;
         }
 

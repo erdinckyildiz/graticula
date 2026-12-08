@@ -141,7 +141,7 @@ internal static partial class CoverageAdminEndpoints
 
         // The server's own name, so nothing the tool chose becomes a path; a copy, so the run's directory can go.
         string path = Path.Combine(directory, $"{Guid.NewGuid():N}.tif");
-        bool registered = false;
+        bool handed = false;
 
         try
         {
@@ -156,6 +156,69 @@ internal static partial class CoverageAdminEndpoints
                 }
             }
 
+            handed = true;
+            return await PublishWrittenAsync(
+                services, path, named, name, owner, job, ToolRunner.RasterCellLimit, "coverage.tool-output",
+                cancellation, ownerName, address).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!handed)
+            {
+                Forget([path]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A raster this server wrote itself under <see cref="ToolOutputsDirectory"/> — a tool's output once copied there
+    /// (D-324), or a raster analysis result (ADR-325 §5.7) — published as a private image service of
+    /// <paramref name="owner"/>'s, through the upload door's checks. The file is the server's from here: published, or
+    /// removed.
+    /// </summary>
+    /// <param name="services">The server's services.</param>
+    /// <param name="path">The file, under the tool-outputs directory, named by the server.</param>
+    /// <param name="named">What it is called in messages: never a path.</param>
+    /// <param name="name">The service's name, already checked against the name rule.</param>
+    /// <param name="owner">Who it is for.</param>
+    /// <param name="job">The run, for the audit record.</param>
+    /// <param name="cellLimit">The most cells it may have.</param>
+    /// <param name="action">The audit record's action.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <param name="ownerName">Their name when they submitted the run (D-325).</param>
+    /// <param name="address">Where they submitted it from, or null.</param>
+    /// <returns>The service as published, or why the file was refused.</returns>
+    internal static async Task<(PublishedCoverage? Published, string? Refusal)> PublishWrittenAsync(
+        IServiceProvider services, string path, string named, string name, Guid owner, Guid job, long cellLimit, string action,
+        CancellationToken cancellation, string? ownerName = null, string? address = null)
+    {
+        ICoverageCatalog coverages = services.GetRequiredService<ICoverageCatalog>();
+        ICoverageReaderFactory readers = services.GetRequiredService<ICoverageReaderFactory>();
+        HostSettings settings = services.GetRequiredService<HostSettings>();
+        const string folder = "hosted";
+        bool registered = false;
+
+        try
+        {
+            if (await coverages.FindAsync(folder, name, cancellation).ConfigureAwait(false) is not null)
+            {
+                return (null, $"There is already an image service '{Qualify(name, folder)}'. Choose another name for {named}.");
+            }
+
+            long size = new FileInfo(path).Length;
+
+            if (size > MaximumUploadBytes)
+            {
+                return (null, $"{named} is {size / (1024 * 1024)} MB; an image service is made from at most "
+                    + $"{MaximumUploadBytes / (1024 * 1024 * 1024)} GB.");
+            }
+
+            // D-325 (a): one organisation's runs cannot fill the volume every organisation is served from.
+            if (await OverQuotaAsync(services, coverages, settings, named, size, cancellation).ConfigureAwait(false) is { } over)
+            {
+                return (null, over);
+            }
+
             (CoverageInfo? read, string? refusal) = await AdmitAsync(services, readers, path, named, cancellation).ConfigureAwait(false);
 
             if (refusal is not null)
@@ -165,10 +228,9 @@ internal static partial class CoverageAdminEndpoints
 
             // A tool's raster is held to what a tool is given: the reader bounded the header, not what a pyramid of it
             // costs, and a small file can describe billions of cells (security review, 2026-10-30).
-            if ((long)read!.Width * read.Height > ToolRunner.RasterCellLimit)
+            if ((long)read!.Width * read.Height > cellLimit)
             {
-                return (null, $"{named} has {(long)read.Width * read.Height:N0} cells; a raster a tool answers is published "
-                    + $"with at most {ToolRunner.RasterCellLimit:N0}.");
+                return (null, $"{named} has {(long)read.Width * read.Height:N0} cells; it is published with at most {cellLimit:N0}.");
             }
 
             CoverageInfo info = await WithOverviewsAsync(services, readers, path, read!, cancellation).ConfigureAwait(false);
@@ -184,9 +246,9 @@ internal static partial class CoverageAdminEndpoints
                 await services.GetRequiredService<IAuditLog>().RecordAsync(
                     new AuditEvent(
                         owner,
-                        ownerName ?? $"tool job {job:N}",
+                        ownerName ?? (action == "coverage.tool-output" ? $"tool job {job:N}" : $"job {job:N}"),
                         address,
-                        "coverage.tool-output",
+                        action,
                         published.QualifiedName,
                         System.Text.Json.JsonSerializer.Serialize(new
                         {
