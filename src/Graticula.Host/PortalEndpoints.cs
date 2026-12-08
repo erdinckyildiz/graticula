@@ -378,6 +378,10 @@ internal static partial class PortalEndpoints
         if (current.Authorization.Allows(Privilege.ContentPublishFeatures))
         {
             held.Add("premium:user:spatialanalysis");
+
+            // ADR-325 §5.9 (INFERRED): GenerateRaster writes a hosted image service, by the same rule; ArcGIS's word for
+            // raster analysis, which a client may look for before it offers it.
+            held.Add("premium:publisher:rasteranalysis");
         }
 
         if (current.Authorization.Allows(Privilege.FeaturesEdit))
@@ -875,6 +879,9 @@ internal static partial class PortalEndpoints
         }
 
         helpers["analysis"] = new { url = $"{Origin(context)}{AnalysisEndpoints.ServicePath}" };
+
+        // ADR-325: the raster analysis service, where Map Viewer, Pro and the ArcGIS API for Python look for GenerateRaster.
+        helpers["rasterAnalytics"] = new { url = RasterAnalysisEndpoints.Url(Origin(context)) };
 
         // ADR-265: the print service, which Map Viewer, Experience Builder's Print widget, the Maps SDK and the ArcGIS API
         // for Python find here.
@@ -2252,6 +2259,12 @@ internal static partial class PortalEndpoints
         {
             return Results.Ok(CoverageItem(
                 context, image, await CoverageExtentAsync(image, projector, cancellation).ConfigureAwait(false)));
+        }
+
+        // ADR-325 §5.12: an image service the portal promised this caller for GenerateRaster.
+        if (await PromisedItemAsync(context, id, images, projector, cancellation).ConfigureAwait(false) is { } promised)
+        {
+            return Results.Ok(promised);
         }
 
         // <b>The same answer whether it does not exist or is not visible.</b> A

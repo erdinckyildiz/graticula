@@ -200,6 +200,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["CatalogManifest._layers"] = "one apply: the catalogue's layers",
         ["CatalogManifest._services"] = "one apply: the catalogue's services",
         ["CatalogManifest._sources"] = "one apply: the manifest's data sources",
+        ["RasterOutputReservations._held"] = "ADR-325 §5.12: at most 20 unwritten promises a member, and every promise, written or not, swept an hour after it was made or written — so the GenerateRaster runs and createService calls of the last hour",
         ["FeatureServerQueryParameters.AcceptedWhenFalse"] = "fixed: three parameter names, built once",
         ["FeatureServerQueryParameters.AcceptedAtDefault"] = "fixed: the parameters accepted at their default, built once",
         ["GeometryServerEndpoints.Blocked"] = "fixed: the operations this surface refuses",

@@ -1694,7 +1694,18 @@ internal static partial class AnalysisEndpoints
         }
 
         bool messages = !string.Equals(Asked(context, "returnMessages"), "false", StringComparison.OrdinalIgnoreCase);
-        answer["messages"] = messages ? JsonNode.Parse(run.Messages) : new JsonArray();
+        JsonArray said = messages && JsonNode.Parse(run.Messages) is JsonArray recorded ? recorded : new JsonArray();
+
+        // ADR-325 condition 7: a run failed by the store rather than by its runner — the reclaim after a server stopped —
+        // has its sentence on the job row and none in its messages, and a job that failed without saying why is the one
+        // a member cannot act on.
+        if (messages && run.Job.Status == JobStatus.Failed && !string.IsNullOrWhiteSpace(run.Job.Failure)
+            && !said.Any(m => m?["description"]?.GetValue<string>() == run.Job.Failure))
+        {
+            said.Add(new JsonObject { ["type"] = "esriJobMessageTypeError", ["description"] = run.Job.Failure });
+        }
+
+        answer["messages"] = said;
 
         if (run.Job.Status == JobStatus.Running)
         {
