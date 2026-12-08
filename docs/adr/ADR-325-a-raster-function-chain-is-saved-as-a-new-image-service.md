@@ -102,7 +102,10 @@ already computes them; a second implementation would answer a saved slope differ
 | Running raster analysis takes *create, update and delete content*, *publish hosted features* and publisher privileges | Esri's page, read 2026-12-08 | [Get started with the Raster Analysis service](https://developers.arcgis.com/rest/services-reference/enterprise/get-started-with-the-raster-analysis-service/) |
 | A chain is a function object in another's `Raster` argument; `RasterCalculator` takes `InputNames`, `Expression`, `Rasters`, `ExtentType`, `CellsizeType` | Esri's page, read 2026-12-08 | [Raster function objects](https://developers.arcgis.com/rest/services-reference/enterprise/raster-function-objects/) |
 | The job resources and status words | as ADR-222 read them | [docs/research/gp-research.md](../research/gp-research.md) |
-| Peak memory and time on a 10 000 × 10 000 DEM | **to be measured** — condition 3 | — |
+| Peak memory and time on a 10 000 × 10 000 DEM | **Measured 2026-12-08** on the development machine (Windows 11, Debug build, the fixture's PostgreSQL on the same disk) over a generated Float32 DEM in EPSG:3857, 10 m cells, uncompressed and tiled 512 × 512 (419 MB), uploaded through `/admin/coverages/upload` (19 s). Each figure is the whole job — submit to `esriJobSucceeded`, so it includes the overviews and the registration — with the server's working set sampled every 100 ms: **Slope 92.1 s, working set 191 → 263 MB (+72 MB), private bytes +83 MB**; Hillshade 70.4 s, +18 MB; RasterCalculator `a * 2 - 100` 53.3 s, +49 MB. The slope at three cells matched the analytic slope of the generating surface to four decimals (1.8758°, 3.2651°, 2.1292°). The result file is 388 MB with a 91 MB overview file: deflate does little for a float slope. Memory is bounded by the block, as §5.5 intends; time is about 1 µs a cell. | scratchpad `bench.py`, `ident.py`; the DEM is `D:\temp\g4r-bench\dem10k.tif` (`makedem.py`) |
+| The ArcGIS API for Python's `generate_raster` asks the portal's `createService` with `outputType=imageService` first, reads and titles the item it is answered, passes its id as `outputName.itemProperties.itemId`, and after the job updates that item's `properties` and deletes its placeholder | Observed 2026-12-08 against the fixture, every request logged by patching `requests` in the client (no source read): `arcgis` in `D:\temp\arcgis-env` | §5.12, D-523 |
+| The Maps SDK for JavaScript's `ImageryLayer` draws a result | Observed 2026-12-08, SDK 4.31 in headless Chrome (swiftshader): the layer loaded (`pixelType` f32, wkid 3857), asked `/`, `keyProperties`, `histograms`, `rasterFunctionInfos`, `exportImage` (LERC) and `identify`; its pixel block was 700 × 700 valid cells from 0.0155 to 3.435 degrees, and `identify` at cell (5000, 5000) answered 1.875761866569519 — the analytic 1.8758 | scratchpad `sdkimagery.py`, `D:\temp\g4r-bench\sdk-slope.png` |
+| A server stopped mid-run fails the job | Observed 2026-12-08: a 10k slope submitted, the fixture stopped 12 s in while `esriJobExecuting`, started again; the job read `esriJobFailed` 61 s later, the lease's reclaim. Its half-written 129 MB file stayed among the tool outputs under a finished file's name — repaired (§5.6) | scratchpad `restart.py` |
 
 ## 5. Decision
 
@@ -119,8 +122,9 @@ already computes them; a second implementation would answer a saved slope differ
    - `outputName` — required: `serviceProperties.name` (the image service's name, letters, digits, `_` and `-`, up to
      40; spaces become `_`, as ADR-222 §5.8), and `itemProperties.folderId`, which must be one of the caller's folders.
      `{"itemId":…}` and `{"url":…}` — writing into an existing item or service — are **refused by name**.
-   - `context` — `extent` (in the first input's reference, or WGS 84 when it says `wkid` 4326) trims the output grid to
-     the whole cells it covers; `outSR` is accepted only when it is the input's own reference, otherwise refused by
+   - `context` — `extent`, in the first input's own reference, trims the output grid to the whole cells it covers
+     (*corrected 2026-12-08 while building it: this said WGS 84 was accepted too; it is not — an extent in any other
+     reference is refused by name, D-521*); `outSR` is accepted only when it is the input's own reference, otherwise refused by
      name; `cellSize`, `snapRaster`, `mask` and any other key are refused by name. `parallelProcessingFactor` and
      `processorType` are accepted and do nothing, since they change how fast, not what (INFERRED).
    - `outputRasterProperties` — refused by name when it is not empty: the server keeps no key properties on an image.
@@ -146,8 +150,12 @@ already computes them; a second implementation would answer a saved slope differ
    with the reclaim's sentence, never forgotten and never run twice (`JobRerun.RefusedByTheStore`, ADR-222).
 6. **The file** is a tiled (512 × 512) GeoTIFF, deflate-compressed, written by this server (`TiledGeoTiffWriter`,
    beside `GeoTiffWriter`, for the same reason: what is written is small and fixed). Its bands are the chain's result
-   bands: 32-bit floats with NaN for no value for every function that derives values; the input's own sample type and
-   no-data value for Clip, Mask and ExtractBand.
+   bands: 32-bit floats for every function that derives values; the input's own sample type and no-data value for
+   Clip, Mask and ExtractBand. *(Corrected 2026-12-08: a float result's no value is written as `float.MinValue`, not
+   NaN, because the image service's document carries `noDataValue` as a JSON number and JSON has no NaN — an output
+   with NaN answered its own document 500, which is D-522 for every other NaN-nodata GeoTIFF.)* **The file is written
+   under `<name>.tif.writing` and renamed when whole**, so a server stopped mid-write leaves a file nothing mistakes for
+   a finished one; a later run removes such a file once it is a day old.
 7. **Publishing** is D-324's path, split so it takes a file the server wrote itself: under the tool-outputs directory
    (so it counts against the organisation's tool-output quota, D-325), opened first in the import reader's process,
    given overviews, registered as `hosted/<name>`, **private, owned by the caller**, its item moved into `folderId`
@@ -161,8 +169,9 @@ already computes them; a second implementation would answer a saved slope differ
    an image service already takes. ArcGIS's own raster analysis privilege is not in this server's role model
    (INFERRED, §5.11).
 10. **Studio.** An image service's page offers **Save as new layer**: a function (Slope, Aspect, Hillshade, Remap,
-    Arithmetic), its arguments, a name; it submits `GenerateRaster`, shows the job's status in a live region and links
-    to the new item when it succeeds.
+    Calculate), its arguments, a name; it submits `GenerateRaster`, shows the job's status in a live region and links
+    to the new item when it succeeds. *(Built as `raster-save.js`; "Arithmetic" became the calculator over this layer,
+    `r`, which is the same arithmetic with one input.)*
 11. **INFERRED** — not settled by the owner's answer, Esri's documentation or an earlier ADR:
     a. The privilege (§5.9): `content:publishFeatures`, not a raster analysis privilege of its own.
     b. Sharing the analysis runner's queue and its one-at-a-time (§5.5), and the per-member cap of 2 (§5.8).
@@ -171,21 +180,53 @@ already computes them; a second implementation would answer a saved slope differ
     e. `"$$"` as the only leaf variable of a function object, bound to `functionArguments.Raster` (§5.2).
     f. The output's folder `hosted` and private sharing, as every analysis and upload here starts (§5.7).
     g. Nearest-neighbour sampling of a calculator's second and later inputs (§5.4).
+    h. Holding `createService`'s promise in memory, for an hour, at most 20 per member (§5.12): a restart forgets it,
+       and the client then asks again.
+    i. Naming `premium:publisher:rasteranalysis` in the caller's `privileges` beside `premium:user:spatialanalysis`
+       for whoever may publish, because the Python API reads it before it offers the tools (§5.9).
+12. **The portal's empty image service** *(added 2026-12-08, when the Python API was observed — §4)*. The portal's
+    `content/users/{me}/createService` with `outputType=imageService` and `createParameters.name` promises that name
+    to the caller: it answers in the shape a created service is answered (`itemId`, `serviceurl`, `type` *Image
+    Service*), and **nothing is made** — a name already an image service is 409, a 21st promise is 429. The promised
+    item reads as an image service item with nothing in it; `update` takes its own title and its summary, description
+    and tags (kept, and given to the image service when it is written) and refuses any other key by name; `delete`
+    withdraws the promise. A `GenerateRaster` whose `outputName` carries `itemProperties.itemId` must name a live
+    promise of the caller's for the same name, else it is refused by name; the run writes the image service, and the
+    promised id then reads as its item. The promise is held in memory (INFERRED h): nothing is written to the database
+    for a thing that may never exist.
 
 ## Conditions
 
 1. **The chain's values checked by hand.** Unit tests over a small known raster: slope, aspect, hillshade, remap over
-   slope, the calculator over two inputs, clip, and a chain whose margin is two — each value worked out on paper.
+   slope, the calculator over two inputs, clip, and a chain whose margin is two — each value worked out on paper. **DISCHARGED
+   2026-12-08** — `RasterChainTests` (Graticula.Core.Tests): slope 45° inside a 10 m plane rising 10 a cell and
+   atan(0.5) on its edge, aspect 270, hillshade 255 · cos 45°, remap over slope, `a + b` over a coarser second grid,
+   no value through the calculator, clip, blocks equal to the whole for a chain of reach two, the refusals; and
+   `TiledGeoTiffWriterTests` reads what the writer wrote back through the server's own TIFF reader.
 2. **The door end to end.** A conformance test: `submitJob` → the job succeeds → `outRaster` names a new image service
    that answers `exportImage` (`format=tiff`) and `identify` with the computed values; a refused parameter answers by
-   name; another member cannot read the job.
+   name; another member cannot read the job. **DISCHARGED 2026-12-08** — `GenerateRasterConformanceTests`: Remap over
+   Slope identifies 1/2/1 at the hand-worked cells, `exportImage` answers a TIFF, `dem * 2 - 100` trimmed by
+   `context.extent` is 4 × 4 and identifies 200 and 240, five refusals each name what they refuse, and the
+   createService promise of §5.12 is read, titled, refused for another name and fulfilled. *The last clause was tested
+   as "no job under the Spatial Analysis Service's address, nor to someone signed out"*, which is what the shared job
+   routes guard; another member's read is `OwnRunAsync`'s, as ADR-222's tests have it.
 3. **Measured.** Peak working set and elapsed time for a slope over a generated 10 000 × 10 000 Float32 DEM, written
-   into §4.
+   into §4. **DISCHARGED 2026-12-08** — 92.1 s, +72 MB working set (§4).
 4. **A real client: the ArcGIS API for Python.** `arcgis.raster.analytics.generate_raster` against a fixture makes the
-   new imagery layer.
-5. **A real client: the Maps SDK.** An `ImageryLayer` on the result draws in a headless browser.
-6. **The Studio screen** at phone (390 px) and desktop width, reviewed by the ux-designer agent.
+   new imagery layer. **PARTLY DISCHARGED 2026-12-08** — with the dictionary form of the function the API's request
+   sequence runs here end to end (§5.12): the job succeeds and the image service is made, in the caller's content.
+   The client then sends its own `item.update(properties=…)` with no token and raises when it is refused, and the
+   layer form `generate_raster(remap(slope(layer)))` is sent as `str(layer)`: [D-523](../architecture-debt.md).
+5. **A real client: the Maps SDK.** An `ImageryLayer` on the result draws in a headless browser. **DISCHARGED
+   2026-12-08** — SDK 4.31, the 10k slope drawn and identified (§4).
+6. **The Studio screen** at phone (390 px) and desktop width, reviewed by the ux-designer agent. **DISCHARGED
+   2026-12-08** — the first review rejected it (a decimal keypad on the expression, errors indistinguishable from
+   progress, a live line repeating itself every two seconds, a redraw losing what was typed); each was repaired and
+   driven again in headless Chrome at 1280 and 390 px, the error state included. Cancel while running is not offered.
 7. **A restart fails the job.** A run whose worker stops is reclaimed as failed, with its sentence on the job.
+   **DISCHARGED 2026-12-08** — observed (§4): failed 61 s after the restart. The reclaim's sentence was on the job row
+   and not in the job's `messages`, for every analysis run; the job document now adds it (`AnalysisEndpoints`).
 
 ## 6. Consequences
 
