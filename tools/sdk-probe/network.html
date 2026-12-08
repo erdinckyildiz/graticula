@@ -1,0 +1,77 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>network probe</title>
+<script src="https://js.arcgis.com/4.30/"></script>
+</head><body>
+<script>
+// ADR-322 condition 6: the Maps SDK for JavaScript's route.solve, serviceArea.solve and closestFacility.solve against an
+// NAServer. Two ways in:
+//   ?portal=<https://server>       the three URLs are the ones the portal names in helperServices.route, .serviceArea and
+//                                  .closestFacility — nothing about the service is given to the page;
+//   ?service=<…/NAServer>          the layers under one NAServer by URL.
+// &x=&y=&step= place the inputs: two stops step apart diagonally, a facility between them, an incident near the second.
+var params = new URLSearchParams(location.search);
+require(["esri/config", "esri/portal/Portal", "esri/rest/route", "esri/rest/serviceArea", "esri/rest/closestFacility",
+         "esri/rest/support/RouteParameters", "esri/rest/support/ServiceAreaParameters",
+         "esri/rest/support/ClosestFacilityParameters", "esri/rest/support/FeatureSet", "esri/Graphic", "esri/geometry/Point"],
+function (esriConfig, Portal, route, serviceArea, closestFacility, RouteParameters, ServiceAreaParameters,
+          ClosestFacilityParameters, FeatureSet, Graphic, Point) {
+  var out = {};
+  var x = Number(params.get("x") || 32.85), y = Number(params.get("y") || 39.92), step = Number(params.get("step") || 0.001);
+  function fail(stepName) { return function (e) { out[stepName + "Error"] = String(e && (e.message || e.name) || e) + (e && e.details ? " " + JSON.stringify(e.details) : ""); }; }
+  function at(px, py, name) {
+    return new Graphic({ geometry: new Point({ x: px, y: py, spatialReference: { wkid: 4326 } }), attributes: { Name: name } });
+  }
+  function set(graphics) { return new FeatureSet({ features: graphics }); }
+
+  var ready;
+  if (params.get("portal")) {
+    esriConfig.portalUrl = params.get("portal");
+    var portal = Portal.getDefault();
+    ready = portal.load().then(function () {
+      var h = portal.helperServices || {};
+      out.portalHelpers = { route: h.route && h.route.url, serviceArea: h.serviceArea && h.serviceArea.url, closestFacility: h.closestFacility && h.closestFacility.url };
+      return out.portalHelpers;
+    });
+  } else {
+    var s = params.get("service");
+    ready = Promise.resolve({ route: s + "/Route", serviceArea: s + "/ServiceArea", closestFacility: s + "/ClosestFacility" });
+  }
+
+  ready.then(function (urls) {
+    if (!urls.route) { throw new Error("no route service named"); }
+    return route.solve(urls.route, new RouteParameters({
+      stops: set([at(x, y, "Depot"), at(x + 2 * step, y + 2 * step, "Clinic")]),
+      returnDirections: true, directionsLanguage: params.get("lang") || "en", returnStops: true,
+      outSpatialReference: { wkid: 4326 },
+    })).then(function (r) {
+      var first = r.routeResults[0];
+      out.route = {
+        name: first.routeName, kilometers: first.route.attributes.Total_Kilometers, minutes: first.route.attributes.Total_Minutes,
+        vertices: first.route.geometry.paths[0].length, sr: first.route.geometry.spatialReference.wkid,
+        stops: first.stops ? first.stops.length : null,
+        directions: first.directions ? first.directions.features.map(function (f) { return f.attributes.text; }) : null,
+        totalLength: first.directions ? first.directions.totalLength : null,
+      };
+    }, fail("route")).then(function () { return urls; });
+  }).then(function (urls) {
+    return serviceArea.solve(urls.serviceArea, new ServiceAreaParameters({
+      facilities: set([at(x + step, y + step, "Station")]), defaultBreaks: [0.2, 0.4], outSpatialReference: { wkid: 4326 },
+    })).then(function (r) {
+      out.serviceArea = (r.serviceAreaPolygons.features || []).map(function (f) {
+        return { name: f.attributes.Name, from: f.attributes.FromBreak, to: f.attributes.ToBreak, rings: f.geometry.rings.length, type: f.geometry.type };
+      });
+    }, fail("serviceArea")).then(function () { return urls; });
+  }).then(function (urls) {
+    return closestFacility.solve(urls.closestFacility, new ClosestFacilityParameters({
+      facilities: set([at(x, y, "Southwest"), at(x + 2 * step, y + 2 * step, "Northeast")]),
+      incidents: set([at(x + 1.5 * step, y + 2 * step, "Caller")]),
+      defaultTargetFacilityCount: 1, returnRoutes: true, returnFacilities: true, returnIncidents: true, outSpatialReference: { wkid: 4326 },
+    })).then(function (r) {
+      out.closestFacility = (r.routes.features || []).map(function (f) {
+        return { facility: f.attributes.FacilityID, rank: f.attributes.FacilityRank, kilometers: f.attributes.Total_Kilometers, geometry: !!f.geometry };
+      });
+      out.facilities = r.facilities ? r.facilities.features.length : null;
+    }, fail("closestFacility"));
+  }).catch(fail("probe")).then(function () { window.__result = JSON.stringify(out); });
+});
+</script></body></html>

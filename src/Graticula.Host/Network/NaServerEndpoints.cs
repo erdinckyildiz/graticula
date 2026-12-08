@@ -636,7 +636,12 @@ internal static class NaServerEndpoints
             return;
         }
 
-        JsonObject answer = new() { ["messages"] = new JsonArray() };
+        JsonObject answer = new()
+        {
+            ["messages"] = Messages(p.UntrimmedAsked
+                ? [$"Polygons were asked for untrimmed; they are trimmed to {trimMeters.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} m of the streets reached, the only shape this service draws (ADR-322 §5.5)."]
+                : []),
+        };
 
         if (polygonsOut != "esriNAOutputPolygonNone")
         {

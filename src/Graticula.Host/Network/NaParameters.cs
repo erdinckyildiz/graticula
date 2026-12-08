@@ -166,9 +166,10 @@ internal sealed class NaParameters
             ("polygonBarriers", NoFeatures(this["polygonBarriers"]), "polygon barriers are not supported; send point barriers in 'barriers'"),
             ("restrictionAttributeNames", Empty(this["restrictionAttributeNames"]), "this network has no restrictions; send none or leave it out"),
             ("attributeParameterValues", Empty(this["attributeParameterValues"]), "this network has no attribute parameters"),
-            ("useHierarchy", Is("useHierarchy", "false"), "this network has no hierarchy; send false or leave it out"),
+            // useHierarchy=true is not refused: a network without a hierarchy is solved exactly either way, and the ArcGIS API
+            // for Python sends true by default (found by its probe, 2026-12-08; ADR-322 §5.9 (m), INFERRED).
+            ("useHierarchy", Flag("useHierarchy", false) is not null, "send true or false"),
             ("restrictUTurns", Is("restrictUTurns", "esriNFSBAllowBacktrack"), "U-turn policies are not modelled; every junction allows backtracking (esriNFSBAllowBacktrack)"),
-            ("returnZ", Is("returnZ", "false"), "this network has no z values"),
             ("returnTraversedEdges", Is("returnTraversedEdges", "false"), "traversed edges are not returned"),
             ("returnTraversedJunctions", Is("returnTraversedJunctions", "false"), "traversed junctions are not returned"),
             ("returnTraversedTurns", Is("returnTraversedTurns", "false"), "this network has no turns"),
@@ -215,11 +216,14 @@ internal sealed class NaParameters
         {
             (string Name, bool Ok, string Why)[] area =
             [
-                ("overlapPolygons", Is("overlapPolygons", "true"), "polygons of different facilities may overlap; send true or leave it out"),
+                // false asks that facilities' polygons not overlap, which only means something with two or more of them; the
+                // Maps SDK sends false by default, and a single facility's answer is the same either way (found by its probe).
+                ("overlapPolygons", Is("overlapPolygons", "true") || FeatureCount("facilities") <= 1, "polygons of different facilities may overlap; send true or leave it out"),
                 ("mergeSimilarPolygonRanges", Is("mergeSimilarPolygonRanges", "false"), "polygons are not merged across facilities"),
-                ("trimOuterPolygons", Is("trimOuterPolygons", "true"), "polygons are always trimmed to trimPolygonDistance of the network (ADR-322 §5.5)"),
+                ("trimOuterPolygons", this["trimOuterPolygons"] is null || Flag("trimOuterPolygons", true) is not null, "send true or false"),
+                ("trimOuterPolygon", this["trimOuterPolygon"] is null || Flag("trimOuterPolygon", true) is not null, "send true or false"),
                 ("splitLinesAtBreaks", Is("splitLinesAtBreaks", "false"), "lines are returned whole with their cumulative costs"),
-                ("overlapLines", Is("overlapLines", "true"), "lines of different facilities may overlap"),
+                ("overlapLines", Is("overlapLines", "true") || FeatureCount("facilities") <= 1, "lines of different facilities may overlap"),
                 ("excludeSourcesFromPolygons", Empty(this["excludeSourcesFromPolygons"]), "this network has one source"),
             ];
 
@@ -234,6 +238,25 @@ internal sealed class NaParameters
 
         return null;
     }
+
+    /// <summary>How many features a feature-set parameter carries; 0 when it is missing or not a feature set.</summary>
+    public int FeatureCount(string parameter)
+    {
+        try
+        {
+            return this[parameter] is { } v && JsonNode.Parse(v) is JsonObject o && o["features"] is JsonArray a ? a.Count : 0;
+        }
+        catch (JsonException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// Whether polygons were asked for untrimmed: <c>trimOuterPolygons</c> is the REST name, <c>trimOuterPolygon</c> the
+    /// layer resource's and the Maps SDK's. Either false is answered with trimmed polygons and a warning (ADR-322 §5.9 (l)).
+    /// </summary>
+    public bool UntrimmedAsked => Flag("trimOuterPolygons", true) == false || Flag("trimOuterPolygon", true) == false;
 
     /// <summary>
     /// The impedance asked for — <c>impedanceAttributeName</c>, or a <c>travelMode</c>'s — or the layer's default; or why

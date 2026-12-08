@@ -227,9 +227,63 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
             Metres(East / 2, first.GetProperty("attributes").GetProperty("Total_Kilometers").GetDouble() * 1000);
 
             // ---- a documented parameter that is not modelled is refused by name
-            JsonElement refused = await FormAsync(http, token, $"{na}/Route/solve", new(eastward) { ["useHierarchy"] = "true" }, expectError: true);
+            JsonElement refused = await FormAsync(http, token, $"{na}/Route/solve", new(eastward) { ["restrictUTurns"] = "esriNFSBNoBacktrack" }, expectError: true);
             Assert.Equal(400, refused.GetProperty("error").GetProperty("code").GetInt32());
-            Assert.Contains("'useHierarchy'", refused.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+            Assert.Contains("'restrictUTurns'", refused.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+
+            // ---- every refusal of ADR-322 §5.6, each by its name
+            (string Operation, string Parameter, string Value)[] refusals =
+            [
+                ("Route/solve", "polygonBarriers", JsonSerializer.Serialize(new { features = new[] { new { geometry = new { rings = new[] { new[] { new[] { Lon0, Lat0 }, new[] { Lon0 + Step, Lat0 }, new[] { Lon0, Lat0 + Step }, new[] { Lon0, Lat0 } } } } } } })),
+                ("Route/solve", "findBestSequence", "true"),
+                ("Route/solve", "useTimeWindows", "true"),
+                ("Route/solve", "restrictionAttributeNames", "Oneway,HeightRestriction"),
+                ("Route/solve", "attributeParameterValues", "[{\"attributeName\":\"Height\",\"parameterName\":\"Vehicle\",\"value\":4}]"),
+                ("Route/solve", "outputLines", "esriNAOutputLineTrueShapeWithMeasure"),
+                ("Route/solve", "returnTraversedEdges", "true"),
+                ("Route/solve", "returnTraversedJunctions", "true"),
+                ("Route/solve", "returnTraversedTurns", "true"),
+                ("Route/solve", "directionsOutputType", "esriDOTFeatureSets"),
+                ("Route/solve", "returnEmptyResults", "true"),
+                ("Route/solve", "impedanceAttributeName", "Height"),
+                ("Route/solve", "accumulateAttributeNames", "Kilometers,Tolls"),
+                ("ClosestFacility/solveClosestFacility", "timeOfDay", "1796740000000"),
+                ("ServiceArea/solveServiceArea", "mergeSimilarPolygonRanges", "true"),
+                ("ServiceArea/solveServiceArea", "excludeSourcesFromPolygons", "Streets"),
+            ];
+
+            foreach ((string operation, string parameter, string value) in refusals)
+            {
+                Dictionary<string, string> form = operation switch
+                {
+                    "Route/solve" => new(eastward),
+                    "ClosestFacility/solveClosestFacility" => new()
+                    {
+                        ["facilities"] = Points((Lon0, Lat0, "F")), ["incidents"] = Points((Lon0 + Step, Lat0 + Step, "I")),
+                    },
+                    _ => new() { ["facilities"] = Points((Lon0 + Step, Lat0 + Step, "S")) },
+                };
+                form[parameter] = value;
+                JsonElement answer = await FormAsync(http, token, $"{na}/{operation}", form, expectError: true);
+                Assert.True(answer.GetProperty("error").GetProperty("code").GetInt32() == 400
+                    && answer.GetProperty("error").GetProperty("message").GetString()!.Contains($"'{parameter}'", StringComparison.Ordinal),
+                    $"{operation} with {parameter}={value} answered {answer}");
+            }
+
+            // ---- what the two ArcGIS clients send by default is answered, not refused (found by their probes)
+            await FormAsync(http, token, $"{na}/Route/solve", new(eastward) { ["useHierarchy"] = "true", ["returnZ"] = "true" });
+            JsonElement sdkArea = await FormAsync(http, token, $"{na}/ServiceArea/solveServiceArea", new()
+            {
+                ["facilities"] = Points((Lon0 + Step, Lat0 + Step, "Station")),
+                ["defaultBreaks"] = "0.2,0.4",
+                ["overlapPolygons"] = "false", ["overlapLines"] = "false", ["splitPolygonsAtBreaks"] = "false",
+                ["trimOuterPolygon"] = "false", ["mergeSimilarPolygonRanges"] = "false",
+            });
+            JsonElement[] disks = [.. sdkArea.GetProperty("saPolygons").GetProperty("features").EnumerateArray()];
+            Assert.All(disks, d => Assert.Equal(0, d.GetProperty("attributes").GetProperty("FromBreak").GetDouble()));
+            Assert.True(Inside(disks.Single(d => d.GetProperty("attributes").GetProperty("ToBreak").GetDouble() == 0.4), Lon0 + Step, Lat0 + Step),
+                "Unsplit, the 0–0.4 polygon is a disk that covers its facility.");
+            Assert.Contains("trimmed", sdkArea.GetProperty("messages")[0].GetProperty("description").GetString(), StringComparison.Ordinal);
             JsonElement lines = await FormAsync(http, token, $"{na}/Route/solve", new(eastward)
             {
                 ["polylineBarriers"] = JsonSerializer.Serialize(new { features = new[] { new { geometry = new { paths = new[] { new[] { new[] { Lon0, Lat0 }, new[] { Lon0, Lat0 + Step } } } } } } }),
