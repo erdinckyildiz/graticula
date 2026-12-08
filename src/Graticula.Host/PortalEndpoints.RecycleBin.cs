@@ -88,7 +88,6 @@ internal static partial class PortalEndpoints
             "web map" => "Web Map",
             "document" => "Document",
             "toolbox" => "Toolbox",
-            "network service" => "Network Analysis Service",
             _ => entry.Kind,
         },
         typeKeywords = Array.Empty<string>(),

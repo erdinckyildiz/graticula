@@ -186,7 +186,11 @@ internal sealed record NetworkMapping(
 /// <param name="DataChangedAt">The layer's <c>DataChangedAt</c> when it was read.</param>
 /// <param name="Mapping">The mapping it was built with.</param>
 /// <param name="UnknownOneWay">Rows whose one-way code was not one of the known ones, read as both ways.</param>
-internal sealed record BuiltNetwork(RoadNetwork Network, DateTimeOffset? DataChangedAt, string Mapping, int UnknownOneWay);
+internal sealed record BuiltNetwork(RoadNetwork Network, DateTimeOffset? DataChangedAt, string Mapping, int UnknownOneWay)
+{
+    /// <summary>When it was built, which the item page says beside its edge count.</summary>
+    public DateTimeOffset BuiltAt { get; init; } = DateTimeOffset.UtcNow;
+}
 
 /// <summary>A layer that cannot be built into a network, with the sentence why.</summary>
 internal sealed class NetworkBuildException(string message) : Exception(message);
@@ -272,6 +276,22 @@ internal sealed partial class NetworkGraphs(ServiceContexts contexts, ILogger<Ne
         lock (entry.Gate)
         {
             entry.Current = Task.FromResult(built);
+        }
+    }
+
+    /// <summary>The network a service has in memory now, without building one, or null.</summary>
+    /// <param name="serviceId">The service's item id.</param>
+    /// <returns>The last network built, or null when none has been built since this node started.</returns>
+    public BuiltNetwork? Peek(string serviceId)
+    {
+        if (!_entries.TryGetValue(serviceId, out Entry? entry))
+        {
+            return null;
+        }
+
+        lock (entry.Gate)
+        {
+            return entry.Current is { IsCompletedSuccessfully: true } done ? done.Result : null;
         }
     }
 

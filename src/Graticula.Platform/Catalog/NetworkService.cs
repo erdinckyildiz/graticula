@@ -46,7 +46,10 @@ public interface INetworkServiceStore
     /// <returns>It, or null.</returns>
     Task<NetworkService?> FindByNameAsync(string name, CancellationToken cancellationToken);
 
-    /// <summary>Publishes a network service: its item, private to start, and its layer and mapping beside it.</summary>
+    /// <summary>
+    /// Publishes a network service: its item — a document of the kind <c>networkservice</c> whose content is its
+    /// definition — private to start, and its name, layer and mapping beside it.
+    /// </summary>
     /// <param name="name">Its service name, already checked and free.</param>
     /// <param name="title">Its title.</param>
     /// <param name="owner">Who publishes it.</param>
@@ -55,11 +58,4 @@ public interface INetworkServiceStore
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The service.</returns>
     Task<NetworkService> CreateAsync(string name, string title, Guid owner, Guid layerId, string mapping, CancellationToken cancellationToken);
-
-    /// <summary>Changes who may solve on it.</summary>
-    /// <param name="id">The item id.</param>
-    /// <param name="sharing">The new scope.</param>
-    /// <param name="cancellationToken">Cancellation.</param>
-    /// <returns>Whether it was found.</returns>
-    Task<bool> ShareAsync(string id, SharingScope sharing, CancellationToken cancellationToken);
 }

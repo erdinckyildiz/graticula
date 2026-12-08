@@ -322,6 +322,14 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        // ADR-322: a network service's content is its definition, checked when it was published; a file put over it would
+        // change the item's kind with it, so it is not replaced.
+        if (Documents.IsNetworkService(before.Kind))
+        {
+            await Refuse(context, 409, $"'{before.Title}' is a network service: its definition is not a file to replace.").ConfigureAwait(false);
+            return;
+        }
+
         // ADR-274 condition 3: a scene layer package above the document limit replaces a file through the same streaming
         // path an upload takes — kept as a file under its hash, never held in memory — and the row then names it.
         if (await ReadDocumentUploadAsync(context, cancellation, mayBeLargePackage: true).ConfigureAwait(false) is not { } upload)
@@ -651,6 +659,7 @@ internal static partial class AdminEndpoints
             kind = document.Kind.Name,
             type = document.Kind.ArcGisType,
             // ADR-264: an app's or a link's address, and whether its content is an app's JSON rather than a file.
+            // ADR-322: a network service's url is its NAServer's path, origin-relative; Studio reads it against its own.
             url = document.Url,
             app = Documents.IsApp(document.Kind),
             link = Documents.IsLink(document.Kind),

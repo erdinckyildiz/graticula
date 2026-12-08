@@ -120,6 +120,23 @@ public static class Documents
     // own resources, served as a FeatureServer of multipatch features. Made by the server, never uploaded.
     private static readonly DocumentKind MeshLayer = new("meshlayer", "application/json", "Feature Service", ".json");
 
+    // ADR-322: a network analysis service — its content is its definition (name, line layer, field mapping), served as an
+    // NAServer. Made by the server, never uploaded. "Network Analysis Service" with the keywords Tool, Service, Network
+    // Analysis Service, ArcGIS Server is ArcGIS's item type for a routing service, from the public item-type list
+    // (https://developers.arcgis.com/rest/users-groups-and-items/items-and-item-types/, read 2026-12-08).
+    private static readonly DocumentKind NetworkService = new("networkservice", "application/json", "Network Analysis Service", ".json");
+
+    /// <summary>Whether a kind is a network analysis service (ADR-322).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a network analysis service.</returns>
+    public static bool IsNetworkService(DocumentKind kind) => kind == NetworkService;
+
+    /// <summary>The kind a network analysis service is kept as (ADR-322).</summary>
+    public static DocumentKind NetworkServiceKind => NetworkService;
+
+    /// <summary>The type keywords a network analysis service's item carries, as ArcGIS's item-type list gives them.</summary>
+    public static IReadOnlyList<string> NetworkServiceKeywords { get; } = ["Tool", "Service", "Network Analysis Service", "ArcGIS Server"];
+
     /// <summary>Whether a kind is a 3D object layer (ADR-280).</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>True for a mesh layer.</returns>
@@ -219,7 +236,7 @@ public static class Documents
     /// <returns>The kind.</returns>
     public static DocumentKind? Named(string? name)
     {
-        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer))
+        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(NetworkService))
         {
             if (string.Equals(kind.Name, name, StringComparison.Ordinal))
             {

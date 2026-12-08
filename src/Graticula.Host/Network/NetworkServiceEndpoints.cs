@@ -39,7 +39,6 @@ internal static partial class NetworkServiceEndpoints
         app.MapGet("/content/network-services", ListAsync);
         app.MapGet("/content/network-services/layers", LayersAsync);
         app.MapGet("/content/network-services/layers/{id}", LayerFieldsAsync);
-        app.MapPut("/content/network-services/{name}/sharing", ShareAsync);
         app.MapPost("/content/network-services/{name}/rebuild", RebuildAsync);
         app.MapDelete("/content/network-services/{name}", DeleteAsync);
         app.MapGet("/admin/settings/network-service", ChosenAsync);
@@ -207,7 +206,8 @@ internal static partial class NetworkServiceEndpoints
     }
 
     private static async Task ListAsync(
-        HttpContext context, INetworkServiceStore store, PostgresLayerCatalog catalog, IServerSettingStore settings, CancellationToken cancellation)
+        HttpContext context, INetworkServiceStore store, PostgresLayerCatalog catalog, IServerSettingStore settings, NetworkGraphs graphs,
+        CancellationToken cancellation)
     {
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
         IReadOnlyList<NetworkService> all = await store.ListAsync(cancellation).ConfigureAwait(false);
@@ -215,7 +215,15 @@ internal static partial class NetworkServiceEndpoints
 
         foreach (NetworkService service in all.Where(s => NaServerEndpoints.MayRead(s, current)))
         {
-            services.Add(Describe(context, service, await catalog.FindByIdAsync(service.LayerId, cancellation).ConfigureAwait(false), current));
+            JsonObject described = Describe(context, service, await catalog.FindByIdAsync(service.LayerId, cancellation).ConfigureAwait(false), current);
+
+            // What the item page says beside its mapping: the network this node holds now, if it has built one.
+            if (graphs.Peek(service.Id) is { } built)
+            {
+                described["report"] = Report(built);
+            }
+
+            services.Add(described);
         }
 
         string? chosen = (await settings.ReadAsync(Setting, cancellation).ConfigureAwait(false))?.Value;
@@ -276,59 +284,22 @@ internal static partial class NetworkServiceEndpoints
             return;
         }
 
-        (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
+        (IFeatureSource source, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
+
+        // How many lines it has, up to a ceiling, so Studio says a layer with none before anybody fills the form for it.
+        long lines = await source.CountUpToAsync(new FeatureQuery(1), LineCountCeiling, cancellation).ConfigureAwait(false);
 
         await Results.Json(new
         {
             id = layer.Id.ToString("N"),
-            fields = described.Fields.Select(f => new { name = f.Name, alias = f.Label, type = f.Type.ToString(), numeric = Numeric(f.Type) }),
+            lines,
+            linesAtLeast = lines >= LineCountCeiling,
+
+            // The fields a street's speed, time, direction or name can be in: not its id, its shape or a global id.
+            fields = described.Fields
+                .Where(f => Choosable(f, layer))
+                .Select(f => new { name = f.Name, alias = f.Label, type = f.Type.ToString(), numeric = Numeric(f.Type) }),
         }).ExecuteAsync(context).ConfigureAwait(false);
-    }
-
-    private static async Task ShareAsync(
-        HttpContext context, string name, INetworkServiceStore store, IAuditLog audit, CancellationToken cancellation)
-    {
-        if (await ManagedAsync(context, name, store, cancellation).ConfigureAwait(false) is not { } service)
-        {
-            return;
-        }
-
-        JsonObject? sent = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: cancellation).ConfigureAwait(false) as JsonObject;
-        SharingScope? sharing = Text(sent?["sharing"])?.ToLowerInvariant() switch
-        {
-            "private" => SharingScope.Private,
-            "group" or "shared" => SharingScope.Group,
-            "organization" or "org" => SharingScope.Organization,
-            "allorganizations" => SharingScope.AllOrganizations,
-            "public" => SharingScope.Public,
-            _ => null,
-        };
-
-        if (sharing is null)
-        {
-            await Refuse(context, 400, "sharing is private, group, organization, allorganizations or public.").ConfigureAwait(false);
-            return;
-        }
-
-        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
-        Privilege? needed = sharing switch
-        {
-            SharingScope.Organization => Privilege.SharingShareToOrganization,
-            SharingScope.AllOrganizations => Privilege.SharingShareToAllOrganizations,
-            SharingScope.Public => Privilege.SharingShareToPublic,
-            _ => null,
-        };
-
-        if (needed is { } privilege && !current.Authorization.Allows(privilege))
-        {
-            await Refuse(context, 403, $"Your role may not share this widely ({Roles.NameOf(privilege)}).").ConfigureAwait(false);
-            return;
-        }
-
-        await store.ShareAsync(service.Id, sharing.Value, cancellation).ConfigureAwait(false);
-        await AdminEndpoints.AuditAsync(context, audit, "network.share", name, AdminEndpoints.Detail(new { sharing = Text(sent?["sharing"]) }),
-            succeeded: true, cancellation).ConfigureAwait(false);
-        await Results.Json(new { name, sharing = Text(sent?["sharing"])!.ToLowerInvariant() }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     private static async Task RebuildAsync(
@@ -368,7 +339,7 @@ internal static partial class NetworkServiceEndpoints
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
         Guid id = Guid.Parse(service.Id);
         (Guid? entry, string? refused) = await recycle.RecycleRowsAsync(
-            "item", id, id, "network service", service.Title, service.Owner, current.Principal.Id, cancellation).ConfigureAwait(false);
+            "item", id, id, "document", service.Title, service.Owner, current.Principal.Id, cancellation).ConfigureAwait(false);
         bool gone = entry is not null;
 
         await AdminEndpoints.AuditAsync(context, audit, "network.delete", name,
@@ -488,6 +459,7 @@ internal static partial class NetworkServiceEndpoints
         ["unknownOneWay"] = built.UnknownOneWay,
         ["hasTime"] = built.Network.HasTime,
         ["milliseconds"] = built.Network.Report.Milliseconds,
+        ["builtAt"] = built.BuiltAt.ToUnixTimeMilliseconds(),
     };
 
     private static async Task<PublishedLayer?> LayerOfAsync(string? reference, PostgresLayerCatalog catalog, CancellationToken cancellation)
@@ -526,6 +498,15 @@ internal static partial class NetworkServiceEndpoints
 
     private static bool MayReadLayer(PublishedLayer layer, RequestPrincipal current) =>
         LayerAccess.Evaluate(layer.Sharing, layer.Owner, current.Principal, current.Authorization, layer.SharedWith).IsAllowed();
+
+    /// <summary>The most lines the layer picker counts before it says "or more".</summary>
+    private const long LineCountCeiling = 1_000_000;
+
+    private static bool Choosable(FieldDescription field, PublishedLayer layer) =>
+        field.Type is not (FieldType.Guid or FieldType.Binary)
+        && !string.Equals(field.Name, layer.Definition.IdentityColumn, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(field.Name, layer.Definition.GeometryColumn, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(field.Name, "globalid", StringComparison.OrdinalIgnoreCase);
 
     private static Dictionary<string, bool> Fields(LayerDescription described) =>
         described.Fields.ToDictionary(f => f.Name, f => Numeric(f.Type), StringComparer.OrdinalIgnoreCase);

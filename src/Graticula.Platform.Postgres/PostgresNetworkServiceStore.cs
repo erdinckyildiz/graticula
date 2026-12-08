@@ -21,7 +21,7 @@ public sealed class PostgresNetworkServiceStore : INetworkServiceStore
 
     private const string From =
         "from item i join network_service n on n.item_id = i.id join principal p on p.id = i.owner_principal_id "
-        + "where i.kind = 'network service'";
+        + "where i.kind = 'document'";
 
     private readonly NpgsqlDataSource _root;
 
@@ -67,12 +67,24 @@ public sealed class PostgresNetworkServiceStore : INetworkServiceStore
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(mapping);
 
-        // ADR-322 §5.3: private to start, as every published item here is.
+        // ADR-322 §5.3: private to start, as every published item here is. D-511: the item is a document of the kind
+        // `networkservice`, so every item surface — Content, search, content/items, sharing, the recycle bin — has it as it
+        // has a stream service or a locator; its content is its definition, and its url the NAServer's path.
+        byte[] definition = System.Text.Encoding.UTF8.GetBytes(
+            $"{{\"name\":{System.Text.Json.JsonSerializer.Serialize(name)},\"layer\":\"{layerId:N}\",\"mapping\":{mapping}}}");
+
         await using NpgsqlCommand command = _dataSource.CreateCommand(
             "with made as (insert into item (id, kind, title, owner_principal_id, sharing) "
-            + "values (@id, 'network service', @title, @owner, 'private') returning id) "
+            + "values (@id, 'document', @title, @owner, 'private') returning id), "
+            + "doc as (insert into document (item_id, file_name, kind, size, content, url) "
+            + "select id, @file, @kind, @size, @content, @url from made) "
             + "insert into network_service (item_id, name, layer_id, mapping) select id, @name, @layer, @mapping from made");
 
+        command.Parameters.AddWithValue("file", name + ".json");
+        command.Parameters.AddWithValue("kind", Documents.NetworkServiceKind.Name);
+        command.Parameters.AddWithValue("size", (long)definition.Length);
+        command.Parameters.AddWithValue("content", definition);
+        command.Parameters.AddWithValue("url", ServicePath(name));
         command.Parameters.AddWithValue("id", Guid.NewGuid());
         command.Parameters.AddWithValue("title", title);
         command.Parameters.AddWithValue("owner", owner);
@@ -84,20 +96,13 @@ public sealed class PostgresNetworkServiceStore : INetworkServiceStore
         return (await FindByNameAsync(name, cancellationToken).ConfigureAwait(false))!;
     }
 
-    /// <inheritdoc/>
-    public async Task<bool> ShareAsync(string id, SharingScope sharing, CancellationToken cancellationToken)
-    {
-        if (!WebMaps.IsId(id))
-        {
-            return false;
-        }
-
-        await using NpgsqlCommand command = _dataSource.CreateCommand(
-            "update item set sharing = @sharing where id = @id::uuid and kind = 'network service'");
-        command.Parameters.AddWithValue("id", id);
-        command.Parameters.AddWithValue("sharing", PostgresAdminCatalog.Wire(sharing));
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
-    }
+    /// <summary>
+    /// The NAServer's path, origin-relative, kept as the document's url: every item surface prefixes the origin it was
+    /// asked through.
+    /// </summary>
+    /// <param name="name">The service name.</param>
+    /// <returns>The path.</returns>
+    public static string ServicePath(string name) => $"/rest/services/Network/{name}/NAServer";
 
     private static NetworkService Read(NpgsqlDataReader reader) => new(
         reader.GetString(0),

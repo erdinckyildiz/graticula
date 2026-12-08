@@ -516,6 +516,13 @@ internal static partial class PortalEndpoints
         (string FileName, DocumentKind Kind, byte[] Content)? replacement = null;
         (string Recorded, string Sha256, long Size)? replacementFile = null;
 
+        // ADR-322: a network service's content is its definition, checked when it was published against its layer; a
+        // file put over it would change the item's kind with it, so it is not replaced — as a stream service's is not.
+        if (Documents.IsNetworkService(document.Kind) && form.Files.GetFile("file") is not null)
+        {
+            return PortalError(409, $"'{document.Title}' was not changed: a network service's definition is not a file to replace.");
+        }
+
         // ADR-274 condition 3: a scene layer package above the document limit is streamed to a file, as an upload is.
         if (form.Files.GetFile("file") is { } large && large.Length > limit && large.Length <= packageLimit
             && (large.FileName.EndsWith(".slpk", StringComparison.OrdinalIgnoreCase)

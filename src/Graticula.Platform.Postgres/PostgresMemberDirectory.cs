@@ -888,7 +888,7 @@ public sealed class PostgresMemberDirectory : IMemberDirectory
             documents.Transaction = transaction;
             documents.CommandText = """
                 delete from item
-                 where kind in ('document', 'toolbox', 'network service')
+                 where kind in ('document', 'toolbox')
                    and owner_principal_id in (select id from principal where id = graticula_principal_named(@name))
                 """;
             documents.Parameters.AddWithValue("name", name);

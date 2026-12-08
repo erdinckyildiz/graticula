@@ -54,6 +54,8 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
         string name = $"zz_net_{tag}";
         string? layerName = null;
         bool published = false;
+        string member = $"zz_netm_{tag}";
+        bool memberMade = false;
 
         try
         {
@@ -290,6 +292,48 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
             }, expectError: true);
             Assert.Contains("'polylineBarriers'", lines.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
 
+            // ---- an item like any other (D-511): searched, listed, opened, shared — ArcGIS's Network Analysis Service
+            string item = publish.GetProperty("id").GetString()!;
+            string owner = await UserAsync(http, token, root);
+            JsonElement described = await GetAsync(http, token, $"{root}/sharing/rest/content/items/{item}?f=json");
+            Assert.Equal("Network Analysis Service", described.GetProperty("type").GetString());
+            Assert.Equal(["Tool", "Service", "Network Analysis Service", "ArcGIS Server"],
+                described.GetProperty("typeKeywords").EnumerateArray().Select(e => e.GetString()));
+            Assert.Equal(na, described.GetProperty("url").GetString());
+            Assert.Equal("private", described.GetProperty("access").GetString());
+            JsonElement searched = await GetAsync(http, token, $"{root}/sharing/rest/search?q={name}&num=100&f=json");
+            Assert.Contains(searched.GetProperty("results").EnumerateArray(),
+                r => r.GetProperty("id").GetString() == item && r.GetProperty("type").GetString() == "Network Analysis Service");
+            JsonElement typed = await GetAsync(http, token,
+                $"{root}/sharing/rest/search?q={Uri.EscapeDataString($"{name} type:\"Network Analysis Service\"")}&num=100&f=json");
+            Assert.Contains(typed.GetProperty("results").EnumerateArray(), r => r.GetProperty("id").GetString() == item);
+            JsonElement mine = await GetAsync(http, token, $"{root}/sharing/rest/content/users/{owner}?num=100&f=json");
+            Assert.Contains(mine.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetString() == item);
+
+            // Another member: refused while it is private, solving once it is shared with the organisation.
+            await AdminAsync(HttpMethod.Delete, $"/admin/members/{member}?deleteOwned=true");
+            (int made, string madeBody) = await AdminAsync(HttpMethod.Post, "/admin/members",
+                JsonSerializer.Serialize(new { name = member, role = "user", userType = "creator" }));
+            Assert.True(made is 200 or 201, $"The probe member was not created: {made} {madeBody}");
+            memberMade = true;
+            string theirs = await MemberTokenAsync(http, root, member, JsonDocument.Parse(madeBody).RootElement.GetProperty("password").GetString()!);
+            string solve = $"{na}/Route/solve?stops={Uri.EscapeDataString(Points((Lon0, Lat0, "A"), (Lon0 + Step, Lat0 + Step, "B")))}&f=json";
+            (HttpStatusCode refusedStatus, string refusedBody) = await RawGetAsync(http, theirs, solve);
+            Assert.True(refusedStatus is HttpStatusCode.NotFound or HttpStatusCode.Forbidden || refusedBody.Contains("\"error\"", StringComparison.Ordinal),
+                $"A member was answered {(int)refusedStatus} on a private network service: {refusedBody}");
+            Assert.DoesNotContain("\"routes\"", refusedBody, StringComparison.Ordinal);
+            (_, string unseen) = await RawGetAsync(http, theirs, $"{root}/sharing/rest/content/items/{item}?f=json");
+            Assert.DoesNotContain("Network Analysis Service", unseen, StringComparison.Ordinal);
+            JsonElement shared = await FormAsync(http, token, $"{root}/sharing/rest/content/users/{owner}/items/{item}/share", new()
+            {
+                ["everyone"] = "false", ["org"] = "true", ["groups"] = string.Empty,
+            });
+            Assert.True(shared.GetProperty("notSharedWith").GetArrayLength() == 0, shared.ToString());
+            Assert.Equal("org", (await GetAsync(http, token, $"{root}/sharing/rest/content/items/{item}?f=json")).GetProperty("access").GetString());
+            JsonElement solved = await GetAsync(http, theirs, solve);
+            Assert.Equal(1, solved.GetProperty("routes").GetProperty("features").GetArrayLength());
+            Assert.Equal("Network Analysis Service", (await GetAsync(http, theirs, $"{root}/sharing/rest/content/items/{item}?f=json")).GetProperty("type").GetString());
+
             // ---- a stranger is not told it exists
             (HttpStatusCode anonymous, string anonymousBody) = await AnonymousAsync($"/rest/services/Network/{name}/NAServer/Route/solve?f=json");
             Assert.True(anonymous is HttpStatusCode.NotFound || (int)anonymous == 499 || anonymousBody.Contains("\"code\":404", StringComparison.Ordinal)
@@ -308,6 +352,11 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
         }
         finally
         {
+            if (memberMade)
+            {
+                await AdminAsync(HttpMethod.Delete, $"/admin/members/{member}?deleteOwned=true");
+            }
+
             if (published)
             {
                 using HttpRequestMessage delete = new(HttpMethod.Delete, new Uri($"{root}/content/network-services/{name}"));
@@ -409,6 +458,40 @@ public sealed class ANetworkIsSolvedOverALineLayerTests : ArcGisClient
         string body = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, $"GET {url} answered {(int)response.StatusCode}: {body}");
         return JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    /// <summary>Signs a new member in with the password its creation returned, and sets one it may keep.</summary>
+    private static async Task<string> MemberTokenAsync(HttpClient http, string root, string name, string generated)
+    {
+        string first = await SignInAsync(http, root, name, generated);
+        string wanted = $"Zz-{Guid.NewGuid():N}!";
+        using HttpRequestMessage change = new(HttpMethod.Post, new Uri($"{root}/rest/auth/password"))
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { currentPassword = generated, newPassword = wanted }), Encoding.UTF8, "application/json"),
+        };
+        change.Headers.Authorization = new AuthenticationHeaderValue("Bearer", first);
+        using HttpResponseMessage changed = await http.SendAsync(change);
+        Assert.True(changed.IsSuccessStatusCode, $"The probe member's password was not changed: {(int)changed.StatusCode}");
+        return await SignInAsync(http, root, name, wanted);
+    }
+
+    private static async Task<string> SignInAsync(HttpClient http, string root, string name, string password)
+    {
+        using HttpRequestMessage login = new(HttpMethod.Post, new Uri($"{root}/rest/auth/login"))
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { name, password }), Encoding.UTF8, "application/json"),
+        };
+        using HttpResponseMessage response = await http.SendAsync(login);
+        Assert.True(response.IsSuccessStatusCode, $"The probe member could not sign in: {(int)response.StatusCode}");
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("token").GetString()!;
+    }
+
+    private static async Task<(HttpStatusCode Status, string Body)> RawGetAsync(HttpClient http, string token, string url)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, new Uri(url));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await http.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
     private static async Task<JsonElement> FormAsync(HttpClient http, string token, string url, Dictionary<string, string> form, bool expectError = false)

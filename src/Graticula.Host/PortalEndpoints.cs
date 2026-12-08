@@ -2947,6 +2947,8 @@ internal static partial class PortalEndpoints
                 : Documents.IsTilesArchive(document.Kind) ? new[] { "Hosted Service", "3D Tiles", "3DTiles Service", "IntegratedMesh" }
                 // ADR-280: a 3D object layer, the associated layer of its scene layer.
                 : Documents.IsMeshLayer(document.Kind) ? new[] { "Hosted Service", "Feature Service", "Data", "Service", "3DObject" }
+                // ADR-322: a network analysis service, with the type keywords Esri's item-type list gives one.
+                : Documents.IsNetworkService(document.Kind) ? [.. Documents.NetworkServiceKeywords]
                 : Documents.IsApp(document.Kind) ? [] : new[] { "Data", "Document" }),
             description = document.Description ?? document.Snippet,
             thumbnail = document.HasThumbnail ? $"thumbnail/{ThumbnailFile}" : null,
@@ -2957,7 +2959,10 @@ internal static partial class PortalEndpoints
             // ADR-269: a scene layer package is the scene service it serves, at its own address.
             url = Documents.IsScenePackage(document.Kind) ? SceneServerEndpoints.AddressOf(context.Request, document.Id)
                 : Documents.IsTilesArchive(document.Kind) ? SceneServerEndpoints.TilesetAddressOf(context.Request, document.Id)
-                : Documents.IsMeshLayer(document.Kind) ? AdminEndpoints.MeshAddressOf(context.Request, document.Id) : document.Url,
+                : Documents.IsMeshLayer(document.Kind) ? AdminEndpoints.MeshAddressOf(context.Request, document.Id)
+                // ADR-322: the NAServer, kept as its path.
+                : Documents.IsNetworkService(document.Kind) && document.Url is { } path ? Origin(context) + path
+                : document.Url,
             access = Access(document.Sharing),
             @protected = document.DeleteProtected,
             spatialReference = (string?)null,

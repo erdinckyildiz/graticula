@@ -581,21 +581,19 @@ public static class PlatformMigrations
         """);
 
     /// <summary>
-    /// A network analysis service is an item, its line layer and field mapping beside it — ADR-322 §5.3.
+    /// A network analysis service is a document item, its name, line layer and field mapping beside it — ADR-322 §5.3.
     /// </summary>
     /// <remarks>
-    /// <b>149</b>, the slot this branch was given; renumbered at merge if another took it. <b>Expand</b>: an item kind
-    /// nothing older writes and a table nothing older reads. <b>The layer is referenced and cascades</b>, so deleting the
-    /// layer deletes its network service; the trigger then deletes the item the row belonged to, which would otherwise
-    /// be an item of a kind whose row is gone. Behind the tenant floor from its first day.
+    /// <b>149</b>, the slot this branch was given; renumbered at merge if another took it. <b>Expand</b>: a table nothing
+    /// older reads. <b>The item is a document</b> of the kind <c>networkservice</c> (D-511, closed 2026-12-08), so Content,
+    /// portal search, <c>content/items/{id}</c>, sharing and the recycle bin treat it as every other item; this table is
+    /// the index the NAServer finds it by name through, and holds the name unique. <b>The layer is referenced and
+    /// cascades</b>, so deleting the layer deletes its network service; the trigger then deletes the item the row belonged
+    /// to, which would otherwise be a document whose service is gone. Behind the tenant floor from its first day.
     /// </remarks>
     private static Migration ANetworkServiceIsAnItemV149 => Migration.Expand(
         new SchemaVersion(149),
-        "A network analysis service is an item over a line layer (ADR-322).",
-
-        "alter table item drop constraint item_kind_known",
-
-        "alter table item add constraint item_kind_known check (kind in ('service', 'web map', 'document', 'toolbox', 'map area', 'map area package', 'network service'))",
+        "A network analysis service is a document item over a line layer (ADR-322).",
 
         """
         create table if not exists network_service (
@@ -616,7 +614,11 @@ public static class PlatformMigrations
         """
         create or replace function network_service_takes_its_item() returns trigger language plpgsql as $$
         begin
-            delete from item where id = old.item_id and kind = 'network service';
+            -- Only when the layer went: a row deleted with its item (or set aside with it in the recycle bin) leaves the
+            -- item to whoever is deleting it.
+            if not exists (select 1 from layer where id = old.layer_id) then
+                delete from item where id = old.item_id;
+            end if;
             return old;
         end $$
         """,
