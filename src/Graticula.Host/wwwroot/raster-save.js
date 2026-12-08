@@ -3,25 +3,35 @@
 // The request and the sentences are plain functions so they can be tested in Node (tests/studio-js/raster-save.test.js).
 "use strict";
 
-/** The functions offered, each with the arguments its form asks for. Names are the raster function's own. */
+/**
+ * The functions offered, each with the arguments its form asks for. Field ids are the raster function's own argument
+ * names; `numeric` fields get a decimal keypad on a phone, and `min`/`max` bound what the function reads.
+ */
 const rsvFunctions = [
   { id: "Slope", label: "Slope (degrees)", fields: [] },
   { id: "Aspect", label: "Aspect (compass degrees)", fields: [] },
   {
     id: "Hillshade", label: "Hillshade",
     fields: [
-      { id: "Azimuth", label: "Sun azimuth, degrees", value: "315" },
-      { id: "Altitude", label: "Sun altitude, degrees", value: "45" },
-      { id: "ZFactor", label: "Z factor", value: "1" },
+      { id: "Azimuth", label: "Sun azimuth (degrees)", value: "315", numeric: true, min: 0, max: 360, example: "315" },
+      { id: "Altitude", label: "Sun altitude (degrees)", value: "45", numeric: true, min: 0, max: 90, example: "45" },
+      { id: "ZFactor", label: "Z factor", value: "1", numeric: true, example: "1" },
     ],
   },
   {
     id: "Remap", label: "Remap ranges to classes",
-    fields: [{ id: "Ranges", label: "Ranges, one per line: low high class", value: "0 30 1\n30 90 2", multiline: true }],
+    fields: [{
+      id: "Ranges", label: "Ranges", value: "0 30 1\n30 90 2", multiline: true,
+      hint: "One per line: from, to, class. 0 30 1 makes values from 0 up to, but not including, 30 class 1. "
+        + "Values outside every range have no value.",
+    }],
   },
   {
     id: "RasterCalculator", label: "Calculate (map algebra)",
-    fields: [{ id: "Expression", label: "Expression over r, this raster's first band", value: "r * 2" }],
+    fields: [{
+      id: "Expression", label: "Expression", value: "r * 2", code: true,
+      hint: "r is this layer's value. Numbers, + − × ÷ written as + - * /, and parentheses: (r - 100) / 2.",
+    }],
   },
 ];
 
@@ -30,12 +40,12 @@ function rsvNameProblem(name) {
   const n = String(name || "").trim();
   if (!n) return "Give the new layer a name.";
   if (!/^[A-Za-z0-9][A-Za-z0-9_ -]{0,39}$/.test(n)) {
-    return "A name is letters, digits, spaces, '_' and '-', at most 40, starting with a letter or digit.";
+    return "A name is letters, digits, spaces, '_' and '-', at most 40 characters, starting with a letter or digit.";
   }
   return null;
 }
 
-/** Remap's text, one "low high class" per line, as InputRanges and OutputValues; or the line that is wrong. */
+/** Remap's text, one "from to class" per line, as InputRanges and OutputValues; or the line that is wrong. */
 function rsvRanges(text) {
   const ranges = [];
   const values = [];
@@ -43,28 +53,35 @@ function rsvRanges(text) {
   for (const [i, line] of lines.entries()) {
     const parts = line.split(/[\s,;]+/).map(Number);
     if (parts.length !== 3 || parts.some(p => !Number.isFinite(p)) || parts[0] >= parts[1]) {
-      return { error: `Line ${i + 1} is not "low high class" with low below high: ${line}` };
+      return { error: `Line ${i + 1} is not "from to class" with from below to: ${line}` };
+    }
+    // A range includes its from and not its to, so 0 30 and 30 90 meet without overlapping.
+    for (let k = 0; k < ranges.length; k += 2) {
+      if (parts[0] < ranges[k + 1] && ranges[k] < parts[1]) {
+        return { error: `Line ${i + 1} overlaps line ${k / 2 + 1}: a value would be in two classes.` };
+      }
     }
     ranges.push(parts[0], parts[1]);
     values.push(parts[2]);
   }
-  if (values.length === 0) return { error: "Give at least one range: low high class." };
+  if (values.length === 0) return { error: "Give at least one range: from, to, class." };
   return { ranges, values };
 }
 
 /**
- * The submitJob form for one function over an image service, or why it cannot be sent.
+ * The submitJob form for one function over an image service, or why it cannot be sent and which field is wrong.
  * @param {string} fn one of rsvFunctions' ids
  * @param {Record<string,string>} args the form's values by field id
  * @param {string} serviceUrl the image service's absolute URL
  * @param {string} name the new layer's name
- * @returns {{form?: Record<string,string>, error?: string}}
+ * @returns {{form?: Record<string,string>, error?: string, field?: string}}
  */
 function rsvRequest(fn, args, serviceUrl, name) {
   const problem = rsvNameProblem(name);
-  if (problem) return { error: problem };
+  if (problem) return { error: problem, field: "name" };
   const outputName = JSON.stringify({ serviceProperties: { name: String(name).trim() } });
   const input = { url: serviceUrl };
+  const spec = rsvFunctions.find(f => f.id === fn);
   let rasterFunction;
 
   switch (fn) {
@@ -74,17 +91,21 @@ function rsvRequest(fn, args, serviceUrl, name) {
       break;
     case "Hillshade": {
       const numbers = {};
-      for (const key of ["Azimuth", "Altitude", "ZFactor"]) {
-        const v = Number(String(args?.[key] ?? "").trim());
-        if (String(args?.[key] ?? "").trim() === "" || !Number.isFinite(v)) return { error: `${key} is a number.` };
-        numbers[key] = v;
+      for (const f of spec.fields) {
+        const text = String(args?.[f.id] ?? "").trim();
+        const v = Number(text);
+        if (text === "" || !Number.isFinite(v)) return { error: `${f.label} must be a number, such as ${f.example}.`, field: f.id };
+        if ((f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max)) {
+          return { error: `${f.label} is from ${f.min} to ${f.max}.`, field: f.id };
+        }
+        numbers[f.id] = v;
       }
       rasterFunction = { rasterFunction: "Hillshade", rasterFunctionArguments: { ...numbers, Raster: input } };
       break;
     }
     case "Remap": {
       const read = rsvRanges(args?.Ranges);
-      if (read.error) return { error: read.error };
+      if (read.error) return { error: read.error, field: "Ranges" };
       rasterFunction = {
         rasterFunction: "Remap",
         rasterFunctionArguments: { InputRanges: read.ranges, OutputValues: read.values, Raster: input },
@@ -93,7 +114,7 @@ function rsvRequest(fn, args, serviceUrl, name) {
     }
     case "RasterCalculator": {
       const expression = String(args?.Expression || "").trim();
-      if (!expression) return { error: "Write an expression, such as r * 2." };
+      if (!expression) return { error: "Write an expression, such as r * 2.", field: "Expression" };
       rasterFunction = {
         rasterFunction: "RasterCalculator",
         rasterFunctionArguments: { InputNames: ["r"], Expression: expression, Rasters: [input] },
@@ -108,7 +129,7 @@ function rsvRequest(fn, args, serviceUrl, name) {
 }
 
 /** What the status line says for a job document, and whether it is finished. */
-function rsvJobSaid(job) {
+function rsvJobSaid(job, name) {
   const status = job?.jobStatus || "";
   const last = (job?.messages || []).map(m => m.description).filter(Boolean).pop();
   switch (status) {
@@ -118,29 +139,70 @@ function rsvJobSaid(job) {
     case "esriJobExecuting":
       return { done: false, text: last ? `Running: ${last}` : "Running…" };
     case "esriJobSucceeded":
-      return { done: true, ok: true, text: "Saved as a new layer." };
+      return { done: true, ok: true, text: name ? `Saved as ${name}.` : "Saved as a new layer." };
     case "esriJobCancelled":
     case "esriJobCancelling":
       return { done: status === "esriJobCancelled", text: "Cancelled." };
     case "esriJobFailed":
-      return { done: true, text: `It failed: ${last || "the server gave no reason."}` };
+      return { done: true, text: `Not saved: ${last || "the server gave no reason."}` };
     default:
       return { done: false, text: "Sent…" };
   }
 }
 
+/** A refusal's sentence: the server's own, or one that says what to do when the server was not reached. */
+function rsvFailureSaid(error) {
+  return error && error.status ? `Not sent: ${error.message}` : "Could not reach the server. Try again.";
+}
+
 const rsvService = "/rest/services/System/RasterAnalysisTools/GPServer/GenerateRaster";
 
-/** The job in flight or last finished, by the image service it was started from; it outlives a redraw of the page. */
-const rsvJobs = new Map();
+/** Polls in a row that may fail before the page stops asking about a job. */
+const rsvPollTries = 3;
 
-function rsvFieldsHtml(fn) {
+/** The job in flight or last finished, and what the form held, by image service; both outlive a redraw of the page. */
+const rsvJobs = new Map();
+const rsvForms = new Map();
+
+function rsvFieldsHtml(fn, kept = {}) {
   const spec = rsvFunctions.find(f => f.id === fn) || rsvFunctions[0];
-  return spec.fields.map(f => `
-      <label for="rsvArg-${h(f.id)}">${h(f.label)}</label>
-      ${f.multiline
-        ? `<textarea id="rsvArg-${h(f.id)}" data-rsv-arg="${h(f.id)}" rows="3">${h(f.value)}</textarea>`
-        : `<input id="rsvArg-${h(f.id)}" data-rsv-arg="${h(f.id)}" value="${h(f.value)}" inputmode="decimal">`}`).join("");
+  return spec.fields.map(f => {
+    const id = `rsvArg-${h(f.id)}`;
+    const value = kept[f.id] ?? f.value;
+    const hint = f.hint ? `<p class="hint" id="${id}-hint">${h(f.hint)}</p>` : "";
+    const described = `aria-describedby="${f.hint ? `${id}-hint ` : ""}${id}-error"`;
+    const control = f.multiline
+      ? `<textarea id="${id}" data-rsv-arg="${h(f.id)}" rows="4" spellcheck="false" ${described}>${h(value)}</textarea>`
+      : `<input id="${id}" data-rsv-arg="${h(f.id)}" value="${h(value)}" ${described}${
+        f.numeric ? ' inputmode="decimal"' : ""}${f.code ? ' autocapitalize="off" autocomplete="off" spellcheck="false"' : ""}>`;
+    return `
+      <label for="${id}">${h(f.label)}</label>${hint}
+      ${control}
+      <p class="rsv-error" id="${id}-error" hidden></p>`;
+  }).join("");
+}
+
+/** The status line's content for a job's state. */
+function rsvStatusHtml(state) {
+  if (!state) return "";
+  const open = state.itemId
+    ? ` <a href="#/item/${encodeURIComponent(state.itemId)}" id="rsvOpen">Open it</a>`
+    : state.ok ? ` <a href="#/content" id="rsvOpen">Find it in My content</a>` : "";
+  return `${h(state.text)}${open}`;
+}
+
+/** Marks the field a refusal is about, says why under it and moves focus there; clears every other mark. */
+function rsvMark(host, field, message) {
+  for (const el of host.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
+  for (const el of host.querySelectorAll(".rsv-error")) { el.hidden = true; el.textContent = ""; }
+  if (!field) return;
+  const control = host.querySelector(field === "name" ? "#rsvName" : `[data-rsv-arg="${field}"]`);
+  const error = control && host.querySelector(`#${control.id}-error`);
+  if (!control || !error) return;
+  control.setAttribute("aria-invalid", "true");
+  error.textContent = message;
+  error.hidden = false;
+  control.focus();
 }
 
 /** The panel, drawn into the host the service page gives it. Called again whenever that page is redrawn. */
@@ -148,92 +210,125 @@ function rasterSaveDraw(host, item) {
   if (!host || !item || typeof document === "undefined") return;
   const focused = host.contains(document.activeElement) ? document.activeElement.id : null;
   const job = rsvJobs.get(item.name);
+  const kept = rsvForms.get(item.name) || {};
+  const fn = kept.fn || rsvFunctions[0].id;
   const base = String(item.name).split("/").pop();
 
   host.innerHTML = `
-    <details class="rsv" id="rsvPanel"${job ? " open" : ""}>
+    <details class="rsv" id="rsvPanel"${job || kept.open ? " open" : ""}>
       <summary>Save as new layer</summary>
-      <p class="hint">Runs a raster function over this image service and writes the result as a new imagery layer
-        in your content. It runs on the server; you can leave this page.</p>
+      <p class="hint">Runs a raster function over this image service on the server and saves the result as a new
+        imagery layer in your content. If you leave this page, the layer appears in My content when it finishes.</p>
       <form id="rsvForm" novalidate>
         <label for="rsvFunction">Function</label>
-        <select id="rsvFunction">${rsvFunctions.map(f => `<option value="${h(f.id)}">${h(f.label)}</option>`).join("")}</select>
-        <div id="rsvArgs">${rsvFieldsHtml(rsvFunctions[0].id)}</div>
+        <select id="rsvFunction">${rsvFunctions.map(f =>
+          `<option value="${h(f.id)}"${f.id === fn ? " selected" : ""}>${h(f.label)}</option>`).join("")}</select>
+        <div id="rsvArgs">${rsvFieldsHtml(fn, kept.args)}</div>
         <label for="rsvName">New layer name</label>
-        <input id="rsvName" value="${h(`${base}_result`)}" maxlength="40" autocomplete="off">
-        <p><button type="submit" class="btn" id="rsvRun"${job && !job.done ? ' aria-disabled="true"' : ""}>Save as new layer</button></p>
+        <input id="rsvName" value="${h(kept.name ?? `${base}_result`)}" maxlength="40" autocomplete="off"
+          aria-describedby="rsvName-error">
+        <p class="rsv-error" id="rsvName-error" hidden></p>
+        <p><button type="submit" class="btn" id="rsvRun"${job && !job.done ? ' aria-disabled="true"' : ""}>Run and save</button></p>
       </form>
-      <p class="hint" id="rsvSays" role="status" aria-live="polite">${job ? h(job.text) : ""}${
-        job?.itemId ? ` <a href="#/item/${encodeURIComponent(job.itemId)}" id="rsvOpen">Open the new layer</a>` : ""}</p>
+      <p class="hint" id="rsvSays" role="status" aria-live="polite">${rsvStatusHtml(job)}</p>
     </details>`;
 
   if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
 
+  const remember = () => {
+    const args = {};
+    for (const el of host.querySelectorAll("[data-rsv-arg]")) args[el.dataset.rsvArg] = el.value;
+    rsvForms.set(item.name, {
+      open: document.getElementById("rsvPanel").open, fn: pick.value, args, name: document.getElementById("rsvName").value,
+    });
+    return args;
+  };
+
   const pick = document.getElementById("rsvFunction");
   pick.addEventListener("change", () => {
     document.getElementById("rsvArgs").innerHTML = rsvFieldsHtml(pick.value);
+    remember();
   });
+  host.querySelector("#rsvForm").addEventListener("input", event => {
+    if (event.target.getAttribute("aria-invalid")) rsvMark(host, null);
+    remember();
+  });
+  document.getElementById("rsvPanel").addEventListener("toggle", remember);
 
   document.getElementById("rsvForm").addEventListener("submit", async event => {
     event.preventDefault();
     const says = document.getElementById("rsvSays");
-    const args = {};
-    for (const el of host.querySelectorAll("[data-rsv-arg]")) args[el.dataset.rsvArg] = el.value;
-    const serviceUrl = `${location.origin}/rest/services/${item.name}/ImageServer`;
-    const built = rsvRequest(pick.value, args, serviceUrl, document.getElementById("rsvName").value);
-    if (built.error) {
-      says.textContent = built.error;
-      return;
-    }
-
     // aria-disabled rather than disabled while it runs: a disabled button drops the focus it holds to the page.
     const run = document.getElementById("rsvRun");
     if (run.getAttribute("aria-disabled") === "true") {
-      says.textContent = "It is still running; this page says when it has finished.";
+      says.textContent = "It is still running; this line says when it has finished.";
       return;
     }
+
+    const args = remember();
+    const name = document.getElementById("rsvName").value.trim();
+    const serviceUrl = `${location.origin}/rest/services/${item.name}/ImageServer`;
+    const built = rsvRequest(pick.value, args, serviceUrl, name);
+    rsvMark(host, null);
+    if (built.error) {
+      says.textContent = "";
+      rsvMark(host, built.field, built.error);
+      if (!built.field) says.textContent = built.error;
+      return;
+    }
+
     run.setAttribute("aria-disabled", "true");
     says.textContent = "Sending…";
     try {
       const sent = await api(`${rsvService}/submitJob`, { method: "POST", body: new URLSearchParams(built.form) });
-      if (sent?.error) throw new Error(sent.error.message);
-      rsvFollow(host, item, sent.jobId);
+      if (sent?.error) throw Object.assign(new Error(sent.error.message), { status: sent.error.code || 400 });
+      rsvFollow(host, item, sent.jobId, name.replace(/ /g, "_"));
     } catch (e) {
-      says.textContent = `Not sent: ${e.message}`;
+      says.textContent = rsvFailureSaid(e);
       run.removeAttribute("aria-disabled");
     }
   });
 }
 
 /** Asks for the job every two seconds until it finishes, keeping what it says on the page that started it. */
-async function rsvFollow(host, item, jobId) {
+async function rsvFollow(host, item, jobId, name) {
   const state = { jobId, done: false, text: "Sent…" };
   rsvJobs.set(item.name, state);
+  let failures = 0;
+  let shown = null;
 
   while (!state.done) {
     await new Promise(r => setTimeout(r, 2000));
     try {
-      const said = rsvJobSaid(await api(`${rsvService}/jobs/${encodeURIComponent(jobId)}?f=json`));
+      const said = rsvJobSaid(await api(`${rsvService}/jobs/${encodeURIComponent(jobId)}?f=json`), name);
+      failures = 0;
       Object.assign(state, said);
       if (said.ok) {
-        const result = await api(`${rsvService}/jobs/${encodeURIComponent(jobId)}/results/outRaster?f=json`);
+        const result = await api(`${rsvService}/jobs/${encodeURIComponent(jobId)}/results/outRaster?f=json`).catch(() => null);
         state.itemId = result?.value?.itemId || null;
       }
-    } catch (e) {
-      Object.assign(state, { done: true, text: `Its status could not be read: ${e.message}` });
+    } catch {
+      // A poll that fails says nothing about the job, which may still finish; three in a row and the page stops asking.
+      if (++failures >= rsvPollTries) {
+        Object.assign(state, {
+          done: true, text: "Lost contact with the job. It may still finish; look in My content in a few minutes.",
+        });
+      }
     }
 
-    // Only the status line and the button change, so focus stays where the reader left it.
+    // Only the status line and the button change, and the line only when what it says changes, so a screen reader
+    // does not hear the same sentence every two seconds and focus stays where the reader left it.
     const says = host.isConnected ? host.querySelector("#rsvSays") : null;
-    if (says) {
-      says.innerHTML = `${h(state.text)}${state.itemId
-        ? ` <a href="#/item/${encodeURIComponent(state.itemId)}" id="rsvOpen">Open the new layer</a>` : ""}`;
-      const run = host.querySelector("#rsvRun");
-      if (run && state.done) run.removeAttribute("aria-disabled");
+    const now = rsvStatusHtml(state);
+    if (says && now !== shown) {
+      says.innerHTML = now;
+      shown = now;
     }
+    const run = host.isConnected ? host.querySelector("#rsvRun") : null;
+    if (run && state.done) run.removeAttribute("aria-disabled");
   }
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { rsvFunctions, rsvNameProblem, rsvRanges, rsvRequest, rsvJobSaid };
+  module.exports = { rsvFunctions, rsvNameProblem, rsvRanges, rsvRequest, rsvJobSaid, rsvFailureSaid, rsvStatusHtml, rsvFieldsHtml };
 }

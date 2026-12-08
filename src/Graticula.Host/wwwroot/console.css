@@ -8205,3 +8205,6 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #rasterSaveHost .rsv label { display: block; margin-top: .5rem; }
 #rasterSaveHost .rsv input, #rasterSaveHost .rsv select, #rasterSaveHost .rsv textarea { width: 100%; max-width: 28rem; box-sizing: border-box; }
 #rsvRun[aria-disabled="true"] { opacity: .6; cursor: progress; }
+#rasterSaveHost { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 16px; }
+#rasterSaveHost .rsv-error { color: var(--alert); font-size: var(--t-small); margin: .25rem 0 0; }
+#rasterSaveHost [aria-invalid="true"] { border-color: var(--alert); }
