@@ -324,7 +324,7 @@ internal static class RasterAnalysisEndpoints
                 + "Trim it with context's extent.");
         }
 
-        (string? output, Guid? folder, string? outputWhy) = await OutputAsync(services, asked("outputName"), current, cancellation).ConfigureAwait(false);
+        (string? output, Guid? folder, string? reservation, string? outputWhy) = await OutputAsync(services, asked("outputName"), current, cancellation).ConfigureAwait(false);
 
         if (outputWhy is not null)
         {
@@ -346,6 +346,7 @@ internal static class RasterAnalysisEndpoints
             ["sent"] = sent,
             ["output"] = output,
             ["folder"] = folder?.ToString("N"),
+            ["reservation"] = reservation,
             ["functions"] = new JsonArray([.. chain.Names.Select(n => (JsonNode)n)]),
             ["inputs"] = new JsonArray([.. inputs.Select(c => (JsonNode)new JsonObject
             {
@@ -432,29 +433,31 @@ internal static class RasterAnalysisEndpoints
     }
 
     /// <summary>The output's name and folder from <c>outputName</c>, or why it is refused — ADR-325 §5.2.</summary>
-    private static async Task<(string? Name, Guid? Folder, string? Why)> OutputAsync(
+    private static async Task<(string? Name, Guid? Folder, string? Reservation, string? Why)> OutputAsync(
         IServiceProvider services, string? sent, RequestPrincipal current, CancellationToken cancellation)
     {
         if (string.IsNullOrWhiteSpace(sent))
         {
-            return (null, null, "outputName is required: {\"serviceProperties\": {\"name\": \"<name>\"}}. The result is written as a new "
+            return (null, null, null, "outputName is required: {\"serviceProperties\": {\"name\": \"<name>\"}}. The result is written as a new "
                 + "hosted image service.");
         }
 
         string? name;
         string? folderText = null;
+        string? promised = null;
 
         try
         {
             switch (JsonNode.Parse(sent))
             {
-                case JsonObject o when o.ContainsKey("itemId") || o.ContainsKey("url"):
-                    return (null, null, "outputName names an existing item or service to write into; GenerateRaster here writes a new "
+                case JsonObject o when (o.ContainsKey("itemId") || o.ContainsKey("url")) && !o.ContainsKey("serviceProperties"):
+                    return (null, null, null, "outputName names an existing item or service to write into; GenerateRaster here writes a new "
                         + "image service only. Give {\"serviceProperties\": {\"name\": \"<name>\"}}.");
 
                 case JsonObject o:
                     name = o["serviceProperties"]?["name"]?.GetValue<string>();
                     folderText = o["itemProperties"]?["folderId"]?.GetValue<string>();
+                    promised = o["itemProperties"]?["itemId"]?.GetValue<string>();
                     break;
 
                 case JsonValue v:
@@ -472,7 +475,7 @@ internal static class RasterAnalysisEndpoints
         }
         catch (InvalidOperationException)
         {
-            return (null, null, "outputName's serviceProperties.name and itemProperties.folderId are strings.");
+            return (null, null, null, "outputName's serviceProperties.name and itemProperties.folderId are strings.");
         }
 
         // As ADR-222 §5.8: a name with spaces has them as underscores.
@@ -480,15 +483,29 @@ internal static class RasterAnalysisEndpoints
 
         if (!Regex.IsMatch(name, "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$"))
         {
-            return (null, null, $"'{name}' cannot name an image service: letters, digits, _ and -, up to 40, starting with a letter or digit.");
+            return (null, null, null, $"'{name}' cannot name an image service: letters, digits, _ and -, up to 40, starting with a letter or digit.");
         }
 
         if (await services.GetRequiredService<ICoverageCatalog>().FindAsync("hosted", name, cancellation).ConfigureAwait(false) is not null)
         {
-            return (null, null, $"An image service named '{name}' already exists. Choose another output name.");
+            return (null, null, null, $"An image service named '{name}' already exists. Choose another output name.");
         }
 
         Guid? folder = null;
+
+        // ADR-325 §5.12: the item the portal's createService promised this member for this name, and its folder.
+        if (!string.IsNullOrWhiteSpace(promised))
+        {
+            if (services.GetRequiredService<RasterOutputReservations>().Find(promised, current.Principal.Id) is not { Made: null } held
+                || !string.Equals(held.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return (null, null, null, $"itemProperties.itemId '{promised}' is not an image service the portal's createService promised you "
+                    + $"for '{name}', or the promise has lapsed. GenerateRaster here writes a new image service: give its name alone, "
+                    + "or ask createService again.");
+            }
+
+            folder = held.Folder;
+        }
 
         if (!string.IsNullOrWhiteSpace(folderText))
         {
@@ -496,13 +513,13 @@ internal static class RasterAnalysisEndpoints
                 || await services.GetRequiredService<IContentFolderStore>().FindAsync(id, cancellation).ConfigureAwait(false) is not { } held
                 || held.Owner != current.Principal.Id)
             {
-                return (null, null, $"itemProperties.folderId '{folderText}' is not one of your folders.");
+                return (null, null, null, $"itemProperties.folderId '{folderText}' is not one of your folders.");
             }
 
             folder = id;
         }
 
-        return (name, folder, null);
+        return (name, folder, string.IsNullOrWhiteSpace(promised) ? null : promised, null);
     }
 
     private static bool IsEmpty(string text)
@@ -533,6 +550,61 @@ internal static class RasterAnalysisEndpoints
         };
 
         return wkid is 102100 or 102113 or 900913 ? 3857 : wkid;
+    }
+
+    // ------------------------------------------------------------------ the portal's empty image service (ADR-325 §5.12)
+
+    /// <summary>
+    /// The portal's <c>createService</c> with <c>outputType=imageService</c>: a name promised to one GenerateRaster of the
+    /// caller's, answered in the shape the portal answers a created service with (ADR-325 §5.12).
+    /// </summary>
+    internal static async Task<IResult> ReserveAsync(
+        HttpContext context, string? createParameters, RequestPrincipal current, Guid? folder, CancellationToken cancellation)
+    {
+        static IResult Error(int code, string message) =>
+            Results.Json(new { error = new { code, message, details = Array.Empty<string>() } });
+
+        string name;
+
+        try
+        {
+            name = (JsonNode.Parse(string.IsNullOrWhiteSpace(createParameters) ? "{}" : createParameters)?["name"]?.GetValue<string>() ?? string.Empty).Trim();
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+            return Error(400, "'createParameters' is a JSON object naming the image service: {\"name\": \"<name>\"}.");
+        }
+
+        if (!Regex.IsMatch(name, "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$"))
+        {
+            return Error(400, $"'{name}' is not an image service name here: letters, digits, '_' and '-', starting with a letter or digit, at most 40.");
+        }
+
+        if (await context.RequestServices.GetRequiredService<ICoverageCatalog>().FindAsync("hosted", name, cancellation).ConfigureAwait(false) is not null)
+        {
+            return Error(409, $"An image service named '{name}' already exists in hosted.");
+        }
+
+        if (context.RequestServices.GetRequiredService<RasterOutputReservations>().Reserve(current.Principal.Id, name, folder) is not { } id)
+        {
+            return Error(429, $"You hold {RasterOutputReservations.PerMember} image services promised to GenerateRaster and not yet written; "
+                + "run them, or wait an hour for them to lapse.");
+        }
+
+        string url = $"{TileFaces.Origin(context)}/rest/services/hosted/{Uri.EscapeDataString(name)}/ImageServer";
+
+        return Results.Ok(new
+        {
+            encodedServiceURL = url,
+            itemId = id,
+            name,
+            serviceItemId = id,
+            serviceurl = url,
+            size = -1,
+            success = true,
+            type = "Image Service",
+            isView = false,
+        });
     }
 
     // ------------------------------------------------------------------ the job, as the Spatial Analysis Service answers it

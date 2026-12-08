@@ -552,6 +552,9 @@ public static class Program
         builder.Services.AddSingleton<Graticula.Platform.Jobs.IAnalysisStore>(services =>
             new PostgresAnalysisStore(services.GetRequiredService<NpgsqlDataSource>()));
 
+        // ADR-325 §5.12: the image services the portal has promised to GenerateRaster, held in memory.
+        builder.Services.AddSingleton(services => new RasterOutputReservations(TimeProvider.System));
+
         builder.Services.AddHostedService(services =>
             ActivatorUtilities.CreateInstance<AnalysisRunner>(
                 services,

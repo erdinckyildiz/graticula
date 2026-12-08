@@ -288,6 +288,51 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
             Assert.Equal(4, (int)Math.Round((extent.GetProperty("ymax").GetDouble() - extent.GetProperty("ymin").GetDouble()) / Cell));
             Assert.Equal("200", await IdentifyAsync(http, token, algebra, At(5, 1)));
             Assert.Equal("240", await IdentifyAsync(http, token, algebra, At(7, 2)));
+
+            // ADR-325 §5.12, as the ArcGIS API for Python asks: the portal's createService promises an image service, the
+            // promised item is read and titled, and the job is given its id.
+            string promised = $"zz_pro_{stamp}";
+            made.Add(promised);
+            (int created, JsonElement promise) = await SendAsync(http, token, HttpMethod.Post, $"{root}/sharing/rest/content/users/ci/createService",
+                new Dictionary<string, string>
+                {
+                    ["outputType"] = "imageService",
+                    ["createParameters"] = Json(new { name = promised, capabilities = "Image, Metadata" }),
+                    ["f"] = "json",
+                });
+            Assert.True(created == 200 && promise.TryGetProperty("itemId", out _), promise.ToString());
+            string itemId = promise.GetProperty("itemId").GetString()!;
+
+            (_, JsonElement placeholder) = await SendAsync(http, token, HttpMethod.Get, $"{root}/sharing/rest/content/items/{itemId}?f=json");
+            Assert.Equal("Image Service", placeholder.GetProperty("type").GetString());
+            (int titled, JsonElement title) = await SendAsync(http, token, HttpMethod.Post, $"{root}/sharing/rest/content/users/ci/items/{itemId}/update",
+                new Dictionary<string, string> { ["title"] = promised, ["snippet"] = "Slope of a plane", ["f"] = "json" });
+            Assert.True(titled == 200 && !title.TryGetProperty("error", out _), title.ToString());
+
+            // A promise is only the caller's and only for its own name.
+            (int unpromised, JsonElement notPromised) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/submitJob",
+                new Dictionary<string, string>
+                {
+                    ["rasterFunction"] = "Slope",
+                    ["functionArguments"] = input,
+                    ["outputName"] = Json(new { serviceProperties = new { name = $"zz_other_{stamp}" }, itemProperties = new { itemId } }),
+                    ["f"] = "json",
+                });
+            Assert.Equal(400, unpromised);
+            Assert.Contains("promised", notPromised.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+
+            JsonElement kept = await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = "Slope",
+                ["functionArguments"] = input,
+                ["outputName"] = Json(new { serviceProperties = new { name = promised }, itemProperties = new { itemId } }),
+            });
+            Assert.EndsWith($"/rest/services/hosted/{promised}/ImageServer", kept.GetProperty("url").GetString(), StringComparison.Ordinal);
+
+            (_, JsonElement written) = await SendAsync(http, token, HttpMethod.Get, $"{root}/sharing/rest/content/items/{itemId}?f=json");
+            Assert.Equal("Image Service", written.GetProperty("type").GetString());
+            Assert.EndsWith($"/rest/services/hosted/{promised}/ImageServer", written.GetProperty("url").GetString(), StringComparison.Ordinal);
+            Assert.Equal("Slope of a plane", written.GetProperty("snippet").GetString());
         }
         finally
         {

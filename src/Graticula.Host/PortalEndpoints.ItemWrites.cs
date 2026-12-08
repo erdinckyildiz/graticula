@@ -185,6 +185,12 @@ internal static partial class PortalEndpoints
         HttpContext context, IAdminCatalog catalog, IWebMapStore maps, IDocumentStore documents, IItemAnnotationStore annotations,
         ItemAnnotations held, IAuditLog audit, string username, string id, CancellationToken cancellation)
     {
+        // ADR-325 §5.12: an image service promised to GenerateRaster and not yet written.
+        if (await PromisedWriteAsync(context, id, delete: false, cancellation).ConfigureAwait(false) is { } promised)
+        {
+            return promised;
+        }
+
         if (await ActingForAsync(context, username, cancellation).ConfigureAwait(false) is not { Caller: var current })
         {
             return Unknown("User");
@@ -769,6 +775,12 @@ internal static partial class PortalEndpoints
     /// <summary>Portal's item <c>delete</c>.</summary>
     private static async Task<IResult> DeleteUserItemAsync(HttpContext context, string username, string id, CancellationToken cancellation)
     {
+        // ADR-325 §5.12: an image service promised to GenerateRaster and not yet written is forgotten.
+        if (await PromisedWriteAsync(context, id, delete: true, cancellation).ConfigureAwait(false) is { } promised)
+        {
+            return promised;
+        }
+
         if (await ActingForAsync(context, username, cancellation).ConfigureAwait(false) is not { Caller: var current })
         {
             return Unknown("User");

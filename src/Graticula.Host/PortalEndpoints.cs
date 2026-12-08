@@ -2261,6 +2261,12 @@ internal static partial class PortalEndpoints
                 context, image, await CoverageExtentAsync(image, projector, cancellation).ConfigureAwait(false)));
         }
 
+        // ADR-325 §5.12: an image service the portal promised this caller for GenerateRaster.
+        if (await PromisedItemAsync(context, id, images, projector, cancellation).ConfigureAwait(false) is { } promised)
+        {
+            return Results.Ok(promised);
+        }
+
         // <b>The same answer whether it does not exist or is not visible.</b> A
         // caller who may not see an item must not be able to tell the two apart,
         // which is the rule every other surface here applies.

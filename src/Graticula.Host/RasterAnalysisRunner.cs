@@ -185,6 +185,22 @@ internal sealed class RasterAnalysisRunner
                     .MoveServiceAsync(published.ServiceId, folderId, CancellationToken.None).ConfigureAwait(false);
             }
 
+            // ADR-325 §5.12: the item the portal promised for this output now stands for what was made.
+            if (plan["reservation"]?.GetValue<string>() is { } promised)
+            {
+                RasterOutputReservations reservations = _services.GetRequiredService<RasterOutputReservations>();
+
+                // What its owner wrote on the promised item, given to the item that now exists.
+                if (reservations.Find(promised, job.Owner)?.Details is { } details)
+                {
+                    await PortalEndpoints.ApplyDetailsAsync(
+                        details, published.ServiceName, _services.GetRequiredService<Graticula.Platform.Admin.IAdminCatalog>(), CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+
+                reservations.Fulfil(promised, published.QualifiedName);
+            }
+
             say("esriJobMessageTypeInformative", $"Written as the image service {published.QualifiedName}.");
 
             return new JsonObject
