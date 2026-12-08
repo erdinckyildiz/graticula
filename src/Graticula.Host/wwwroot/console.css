@@ -4361,6 +4361,14 @@ table.logs-server tr.logrow td:last-child code { overflow-wrap: anywhere; white-
 .settingcard { max-width: 760px; }
 /* Server › General's pointer to Studio's Security (ADR-189): a link, not a button, because nothing is set here. */
 .settingcard .pointerlink { margin: var(--gap-3) 0 0; }
+/* New item › Network analysis service and its published list (network-studio.js, ADR-322). On a phone each row's
+   actions wrap under its name rather than squeezing it. */
+.netfields { border: 1px solid var(--rule); border-radius: 6px; padding: var(--gap-3); margin: var(--gap-3) 0; min-width: 0; }
+.netlist { list-style: none; margin: 0; padding: 0; }
+.netlist li { display: flex; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); align-items: center; justify-content: space-between;
+  padding: var(--gap-2) 0; border-top: 1px solid var(--rule); }
+.netlist .netname { min-width: 0; overflow-wrap: anywhere; }
+.netlist .netrow { display: flex; gap: var(--gap-2); align-items: center; }
 /* The map ground's own Save since ADR-221, at the foot of its card, edge to edge as the role editor's is. */
 #groundCard #groundSaveBar { margin: var(--gap-4) calc(-1 * var(--gap-5)) calc(-1 * var(--gap-4)); }
 /* The datastore's Pause on System › Status (ADR-221): under the card's figures, its sentence then its button. */

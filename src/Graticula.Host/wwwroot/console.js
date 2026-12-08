@@ -4540,6 +4540,8 @@ function openScreen(surface, screen, folder) {
   if (screen === "utilities") {
     section("utility services", loadSystemServices, "sysRows");
     section("settings", loadGeometryService);
+    // ADR-322 §5.8: the routing service the portal names, beside the geometry service (network-studio.js).
+    if (typeof netLoadChoice === "function") section("routing service", netLoadChoice);
   }
   if (screen === "collaborations") loadPartnerships();
   if (screen === "webhooks") section("webhooks", loadOrgWebhooks);
@@ -29322,6 +29324,11 @@ function drawItemKinds() {
         <span><b>Python toolbox</b>
           <span>Publish tools written against grapy as a geoprocessing service your organization can run.</span></span>
       </button>` : ""}
+      <button type="button" class="newtile" id="kindNetwork">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Network analysis service</b>
+          <span>Routes, service areas and the closest facility over the streets of a line layer (network-studio.js).</span></span>
+      </button>
       <button type="button" class="newtile" id="kindFeatureLayer">
         <span class="glyph">${icon("featurelayer")}</span>
         <span><b>Feature layer</b>
