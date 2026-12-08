@@ -257,6 +257,98 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
     }
 
     [Fact]
+    public async Task A_stream_keeps_each_tracks_latest_observation_in_a_hosted_layer()
+    {
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+        Assert.False(token is null, "No administrator credential.");
+        string user = Environment.GetEnvironmentVariable(UserVariable) ?? "root";
+
+        string layer = "zz_stream_latest_" + Guid.NewGuid().ToString("N")[..8];
+        (HttpStatusCode defined, string design) = await RequestAsync(HttpMethod.Post, $"{root}/admin/hosted/define", token!,
+            JsonSerializer.Serialize(new
+            {
+                name = layer,
+                geometryType = "Point",
+                srid = 4326,
+                fields = new object[] { new { name = "track_id", type = "text", nullable = true }, new { name = "speed", type = "double", nullable = true } },
+            }));
+        Assert.True(defined == HttpStatusCode.Created, $"Defining a layer answered {(int)defined}: {design}");
+        string feature = JsonDocument.Parse(design).RootElement.GetProperty("services").GetProperty("feature").GetString()!;
+        string[] parts = feature.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string service = parts[2] + "/" + parts[3];
+        string? id = null;
+
+        try
+        {
+            (HttpStatusCode made, string answer) = await RequestAsync(HttpMethod.Post, $"{root}/content/streams", token!,
+                JsonSerializer.Serialize(new
+                {
+                    title = "Latest " + layer,
+                    geometryType = "esriGeometryPoint",
+                    wkid = 4326,
+                    trackIdField = "track_id",
+                    fields = new object[]
+                    {
+                        new { name = "track_id", type = "esriFieldTypeString", nullable = false },
+                        new { name = "speed", type = "esriFieldTypeDouble", nullable = true },
+                    },
+                    latest = new { service, layer = 0 },
+                }));
+            Assert.True(made == HttpStatusCode.Created, $"making the stream answered {(int)made}: {answer}");
+            id = JsonDocument.Parse(answer).RootElement.GetProperty("id").GetString()!;
+
+            JsonElement root0 = await GetJsonAsync($"/rest/services/hosted/{id}/StreamServer?f=json");
+            Assert.EndsWith($"/rest/services/{service}/FeatureServer/0",
+                root0.GetProperty("keepLatestArchive").GetProperty("featuresUrl").GetString(), StringComparison.Ordinal);
+
+            (HttpStatusCode status, JsonElement body) = await BroadcastAsync(root, token!, id, """
+                [ { "geometry": { "x": 29.0, "y": 41.0 }, "attributes": { "track_id": "bus-1", "speed": 10 } },
+                  { "geometry": { "x": 29.5, "y": 41.5 }, "attributes": { "track_id": "bus-1", "speed": 20 } },
+                  { "geometry": { "x": 31.0, "y": 43.0 }, "attributes": { "track_id": "bus-2", "speed": 3 } } ]
+                """);
+            Assert.True(status == HttpStatusCode.OK, $"broadcast answered {(int)status}: {body}");
+            (status, body) = await BroadcastAsync(root, token!, id, """
+                { "geometry": { "x": 29.9, "y": 41.9 }, "attributes": { "track_id": "bus-1", "speed": 33 } }
+                """);
+            Assert.True(status == HttpStatusCode.OK, $"broadcast answered {(int)status}: {body}");
+
+            // The write follows the POST's answer rather than holding it, so it is waited for.
+            Dictionary<string, double> speeds = [];
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                JsonElement rows = await GetJsonAsync($"{feature}/query?where=1%3D1&outFields=track_id,speed");
+                speeds = [];
+                foreach (JsonElement row in rows.GetProperty("features").EnumerateArray())
+                {
+                    JsonElement attributes = row.GetProperty("attributes");
+                    speeds[attributes.GetProperty("track_id").GetString()!] = attributes.GetProperty("speed").GetDouble();
+                }
+
+                if (speeds.GetValueOrDefault("bus-1") == 33)
+                {
+                    break;
+                }
+
+                await Task.Delay(250);
+            }
+
+            Assert.Equal(2, speeds.Count);
+            Assert.Equal(33, speeds["bus-1"]);
+            Assert.Equal(3, speeds["bus-2"]);
+        }
+        finally
+        {
+            if (id is not null)
+            {
+                await DeleteAsync(root, token!, user, id);
+            }
+
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token!, json: null);
+        }
+    }
+
+    [Fact]
     public async Task Nobody_without_a_token_feeds_a_stream()
     {
         await RequireServerAsync();
