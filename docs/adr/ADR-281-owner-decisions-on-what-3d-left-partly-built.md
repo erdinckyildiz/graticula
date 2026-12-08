@@ -7,6 +7,7 @@
 | **Decided** | 2026-11-07, **by owner decision**, four numbered questions with a recommendation each, answered the same evening (§5). How each is carried out is this ADR's. |
 | **Supersedes** | [ADR-273](ADR-273-the-maps-sdk-is-4-34.md)'s choice of 4.34 (its revisit trigger, *a need only 5.x meets*, fired: b3dm and Gaussian splat). It also amends v1-scope's Scenes row for the three raster functions in §5.4. |
 | **Superseded by** | — |
+| **Amended by** | [ADR-325](ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md) (2026-12-08, owner decision) reopens §5.4's last two sentences: a result is saved as a new image service through `GenerateRaster`. |
 
 > Status values: `DRAFT`, `REQUIRES PROTOTYPE`, `REQUIRES BENCHMARK`,
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
@@ -117,7 +118,7 @@ All on the fixture server, 2026-11-07, with SDK 5.2.0.
    (elevation surfaces first) and draws **Hillshade**, **Slope** (degrees or percent rise) or **Aspect**, worked out by
    the server's own raster functions (`RasterFunction.cs`, ADR-136). The result is an imagery layer draped on the scene
    and kept in it with its raster function. Nothing new is stored on the server. **A result saved as a new image
-   service is not part of this decision.** It would need a raster write path the server does not have.
+   service is not part of this decision.** It would need a raster write path the server does not have. *(Reopened 2026-12-08 by [ADR-325](ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md).)*
 
 ## 6. Consequences
 
