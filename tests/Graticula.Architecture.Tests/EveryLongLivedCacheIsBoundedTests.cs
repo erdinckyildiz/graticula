@@ -65,6 +65,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
     /// </remarks>
     private static readonly Dictionary<string, string> Bounds = new(StringComparer.Ordinal)
     {
+        ["NetworkGraphs._entries"] = "one per network service — a count of published services — forgotten when one is deleted (ADR-322 §5.2); each holds at most two graphs of at most 2,000,000 edges, the one serving and the one being built",
+        ["NaParameters._values"] = "one request: an NaParameters is read per solve and holds that request's query and form fields (ADR-322 §5.4)",
+        ["NaServerEndpoints._snaps"] = "one request: a Geometries is built per solve and holds the snapped position of each of that request's input locations (ADR-322 §5.4)",
         ["FormDefinition.names"] = "one check: a Checker is built per FormDefinition.Check, and holds the names of one form's questions (ADR-287)",
         ["FormDefinition.searches"] = "one check: a Checker is built per FormDefinition.Check, and holds the search() appearances of one form's rows (ADR-287 §5.23)",
         ["FormDefinition.translated"] = "one sheet: a Columns is built per sheet of one check, and holds that sheet's translated headers (ADR-287)",

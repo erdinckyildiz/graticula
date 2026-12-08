@@ -83,9 +83,14 @@ internal sealed record RoutingSettings(Uri ValhallaUrl, string Costing, TimeSpan
             "organization" or "organisation" => SharingScope.Organization,
             "private" => SharingScope.Private,
             "allorganizations" => SharingScope.AllOrganizations,
+
+            // A group scope names groups an item is shared with; a service that lives in configuration has no item and no
+            // list, so it is refused by name rather than read as something narrower — the geocoder's rule (ADR-258).
+            "group" => throw new InvalidOperationException(
+                $"{Section}:Sharing cannot be group: the routing service is configuration, not an item, and has no groups "
+                + "to be shared with. Use organization, or private for administrators only."),
             string other => throw new InvalidOperationException(
-                $"{Section}:Sharing is '{other}'; it must be public, allorganizations, organization or private. "
-                + "The routing service is configuration, not an item, so it has no groups to be shared with."),
+                $"{Section}:Sharing is '{other}'; it must be public, allorganizations, organization or private."),
         };
 
         return new RoutingSettings(address, costing, TimeSpan.FromSeconds(seconds), sharing);
