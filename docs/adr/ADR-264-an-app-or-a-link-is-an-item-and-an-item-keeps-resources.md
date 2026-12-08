@@ -12,6 +12,11 @@
 > `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
 > Confidence: `HIGH`, `MEDIUM`, `LOW`.
 
+> **Reopened for Dashboards on 2026-11-24 by [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md), owner
+> decision (*"Kendi çalıştırıcımız, ArcGIS JSON'unu okur"*).** §3.3 — *kept, not run* — no longer holds for the
+> `Dashboard` type: Studio draws and designs a Dashboard item from its own JSON at `/studio/dashboard.html`. It still
+> holds for every other app type. *Added rather than rewritten.*
+
 ---
 
 ## 1. Context
@@ -80,3 +85,4 @@ None.
 - [ADR-188](ADR-188-a-document-is-an-item.md) — documents as items.
 - [ADR-203](ADR-203-a-deleted-item-waits-in-the-recycle-bin.md) — the recycle bin, which keeps an item's rows, resources included.
 - [ADR-257](ADR-257-portal-content-adds-are-doors-onto-import.md) — `addItem` as a door onto Studio's store.
+- Depended on by [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) — Experience Builder Developer Edition runs against this portal; its experiences stay on its own server and are not Web Experience items here (measured 2026-11-24).

@@ -51,6 +51,8 @@
     <Compile Include="..\shared\ContingentValuesPbfReader.cs" Link="ContingentValuesPbfReader.cs" />
     <Compile Include="..\shared\TilePackageReaders.cs" Link="TilePackageReaders.cs" />
     <Compile Include="..\shared\TestPictures.cs" Link="TestPictures.cs" />
+    <!-- ADR-320: the dashboards Studio's runtime is tested on headless, sent through the portal's doors here. -->
+    <None Include="..\studio-js\fixtures\dashboard-*.json" Link="studio-js-fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- No project reference, deliberately. This suite is a client: it may only

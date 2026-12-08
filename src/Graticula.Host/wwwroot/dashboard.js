@@ -1,0 +1,1529 @@
+/*
+  Studio's dashboard runtime — ADR-320. The page around dashboard-core.js: it reads the item, draws the layout and each
+  widget, asks each widget's layer through the layer's own REST with the viewer's own token, and carries selections from
+  sources to targets. Everything is inside one function, leaving one global (GraticulaDashboardPage) for the designer,
+  because Studio's classic scripts share one namespace.
+*/
+(function () {
+  "use strict";
+
+  const D = window.GraticulaDashboard;
+  const Arcade = window.GraticulaArcade || null;
+  const $ = id => document.getElementById(id);
+  const h = D.escapeHtml;
+  const QUERY = new URLSearchParams(location.search);
+  const ITEM_ID = (QUERY.get("id") || "").trim();
+  const PHONE = window.matchMedia("(max-width: 760px)");
+
+  // --------------------------------------------------------------------------------------------- the session
+
+  let token = (() => { try { return sessionStorage.getItem("gis-token"); } catch { return null; } })();
+
+  /** Trades the browsing cookie for a token of this tab's own, as the map viewer does (ADR-023 §4c). */
+  async function exchangeSession() {
+    try {
+      const r = await fetch("/rest/auth/session", { method: "POST", credentials: "same-origin" });
+      if (!r.ok) return false;
+      const body = await r.json();
+      if (!body || typeof body.token !== "string" || !body.token) return false;
+      token = body.token;
+      try { sessionStorage.setItem("gis-token", token); } catch { /* private mode */ }
+      return true;
+    } catch { return false; }
+  }
+
+  /**
+   * A request to this server, answering the parsed body or throwing an Error carrying the server's sentence and status.
+   * ArcGIS refusals arrive inside a 200 as `{ error }`, so both shapes fail here. A long query goes as a POST.
+   */
+  async function api(url, params = null, options = {}) {
+    const headers = { Accept: "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    let target = url;
+    let init = { headers, method: options.method || "GET", credentials: "same-origin" };
+    if (params) {
+      const body = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, String(v));
+      const text = body.toString();
+      if (init.method === "GET" && text.length + url.length < 1800) target = `${url}${url.includes("?") ? "&" : "?"}${text}`;
+      else { init.method = "POST"; init.body = body; headers["Content-Type"] = "application/x-www-form-urlencoded"; }
+    }
+    const response = await fetch(target, init);
+    const raw = await response.text();
+    let body = null;
+    try { body = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
+    const envelope = body && typeof body === "object" && body.error;
+    if (!response.ok || envelope) {
+      const failure = new Error((envelope && envelope.message) || `${response.status} ${response.statusText || ""}`.trim());
+      failure.status = (envelope && Number(envelope.code)) || response.status;
+      throw failure;
+    }
+    return body;
+  }
+
+  // --------------------------------------------------------------------------------------------- the page state
+
+  const state = {
+    item: null,           // the portal item
+    raw: null,            // the dashboard's JSON, which the designer edits in place
+    model: null,          // D.read(raw)
+    wiring: null,
+    me: null,             // /rest/whoami
+    manages: false,       // may change the item
+    selections: {},       // source widget id -> selection
+    drawn: new Map(),     // widget id -> { widget, body, frame, draw }
+    maps: new Map(),      // map widget id -> map context (promise)
+    timers: [],
+    designing: false,
+    onSelectWidget: null, // the designer's hook: a widget frame clicked while designing
+  };
+
+  const items = new Map();
+  const webmaps = new Map();
+  const layerInfos = new Map();
+
+  const cached = (map, key, make) => {
+    if (!map.has(key)) map.set(key, make().catch(e => { map.delete(key); throw e; }));
+    return map.get(key);
+  };
+
+  const itemOf = id => cached(items, id, () => api(`/sharing/rest/content/items/${encodeURIComponent(id)}`, { f: "json" }));
+  const webmapOf = id => cached(webmaps, id, () => api(`/sharing/rest/content/items/${encodeURIComponent(id)}/data`, { f: "json" }));
+  const layerInfoOf = url => cached(layerInfos, url, () => api(url, { f: "json" }));
+
+  /** Every operational layer of a web map, group layers opened, with their ids. */
+  function operationalLayers(webmap) {
+    const out = [];
+    const walk = layers => {
+      for (const l of layers || []) {
+        if (!l || typeof l !== "object") continue;
+        if (Array.isArray(l.layers) && l.layerType === "GroupLayer") walk(l.layers);
+        else out.push(l);
+      }
+    };
+    walk(webmap && webmap.operationalLayers);
+    return out;
+  }
+
+  /** An operational layer's query address: its own URL, with layer 0 when it names a whole service. */
+  function layerUrl(url, layerId) {
+    const u = String(url || "").replace(/\/+$/, "");
+    if (/\/(FeatureServer|MapServer)$/i.test(u)) return `${u}/${layerId ?? 0}`;
+    return u;
+  }
+
+  /**
+   * The layer a data source names (ADR-320 §5.4): `{ url, info, definitionExpression, refreshInterval }`. An item
+   * layer through the item's `url`; a map layer through the web map's operational layer.
+   */
+  async function layerFor(source) {
+    if (!source) throw new Error("This dataset names no data source.");
+    if (source.type === "layerDataSource") {
+      const mapId = source.itemId || (state.model.widgets.get(source.ownerId) || { raw: {} }).raw.itemId;
+      if (!mapId) throw new Error("This widget reads a map layer, but no map names it.");
+      const webmap = await webmapOf(mapId);
+      const op = operationalLayers(webmap).find(l => l.id === source.layerId);
+      if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
+      const url = layerUrl(op.url, op.layerId);
+      return { url, info: await layerInfoOf(url), definitionExpression: (op.layerDefinition || {}).definitionExpression || "",
+        refreshInterval: Number(op.refreshInterval) || 0, title: op.title || "" };
+    }
+    const item = await itemOf(source.itemId);
+    if (!item || !item.url) throw new Error(`The item ${source.itemId} has no service address.`);
+    const url = layerUrl(item.url, source.layerId);
+    return { url, info: await layerInfoOf(url), definitionExpression: "", refreshInterval: 0, title: item.title || "" };
+  }
+
+  const fieldOf = (info, name) => ((info && info.fields) || []).find(f => String(f.name).toLowerCase() === String(name || "").toLowerCase()) || null;
+
+  /** A row's value by field name, whatever case the server answered it in. */
+  function valueOf(row, name) {
+    if (!row) return null;
+    if (Object.prototype.hasOwnProperty.call(row, name)) return row[name];
+    const key = Object.keys(row).find(k => k.toLowerCase() === String(name).toLowerCase());
+    return key === undefined ? null : row[key];
+  }
+
+  /**
+   * Answers one plan entry of a widget: `{ rows, features, layer, waiting }`. A statistic entry answers rows; a feature
+   * entry answers features (with their geometries when `geometry`); a static one a row with its number as `value`.
+   */
+  async function answer(widget, entry, options = {}) {
+    const ds = entry.dataset;
+    if (entry.kind === "static") return { rows: [{ value: Number(ds.data) }], static: true };
+    if (entry.kind === "arcade") throw Object.assign(new Error("arcade"), { arcade: true });
+    const layer = await layerFor(ds.source);
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring });
+    if (condition.waiting) return { waiting: condition.waiting, layer };
+    const where = D.and(layer.definitionExpression, condition.where);
+    if (entry.kind === "stat" && !ds.clientSide) {
+      const params = D.statisticQuery(ds, where);
+      envelopeInto(params, condition.envelope);
+      const body = await api(`${layer.url}/query`, params);
+      return { rows: (body.features || []).map(f => f.attributes || {}), layer };
+    }
+    const params = D.featureQuery(ds, where, { geometry: !!options.geometry, envelope: condition.envelope, ceiling: state.model.maxPaginationRecords });
+    if (entry.kind === "stat") params.outFields = "*";
+    const body = await api(`${layer.url}/query`, params);
+    const features = body.features || [];
+    if (entry.kind === "stat") return { rows: D.clientStatistics(features, ds), layer };
+    return { features, rows: features.map(f => f.attributes || {}), layer, idField: body.objectIdFieldName || (layer.info && layer.info.objectIdField) || "OBJECTID" };
+  }
+
+  function envelopeInto(params, envelope) {
+    if (!envelope) return;
+    params.geometry = JSON.stringify({ ...envelope, spatialReference: { wkid: 4326 } });
+    params.geometryType = "esriGeometryEnvelope";
+    params.inSR = "4326";
+    params.spatialRel = "esriSpatialRelIntersects";
+  }
+
+  /** The first statistic of an answer: the dataset's first out-statistic field of its first row. */
+  function firstStatistic(result, dataset) {
+    const row = result && result.rows && result.rows[0];
+    if (!row) return null;
+    if (result.static) return row.value;
+    const name = (dataset.statistics[0] || {}).outStatisticFieldName || "value";
+    const v = valueOf(row, name);
+    return v === null || v === undefined ? null : Number(v);
+  }
+
+  // --------------------------------------------------------------------------------------------- values as text
+
+  const LOCALE = navigator.language || undefined;
+
+  /** A field's value as the reader reads it: dates as dates, numbers grouped, coded values by their names. */
+  function displayValue(info, name, value, format = null) {
+    if (value === null || value === undefined) return "";
+    const f = fieldOf(info, name);
+    const coded = f && f.domain && f.domain.type === "codedValue" ? (f.domain.codedValues || []).find(c => c.code === value) : null;
+    if (coded) return coded.name;
+    if (f && /Date|Timestamp/.test(f.type || "") && Number.isFinite(Number(value))) {
+      const d = new Date(Number(value));
+      return f.type === "esriFieldTypeDateOnly" ? d.toLocaleDateString(LOCALE) : d.toLocaleString(LOCALE);
+    }
+    if (typeof value === "number") return D.formatNumber(value, format || { maximumFractionDigits: 3 }, state.model.prefixes, LOCALE);
+    return String(value);
+  }
+
+  // --------------------------------------------------------------------------------------------- saying things
+
+  function say(text, bad = false) {
+    const p = $("dbSays");
+    p.textContent = text;
+    p.classList.toggle("bad", !!bad);
+  }
+
+  /** Why a request failed, as a sentence for the widget it failed in. */
+  function why(error) {
+    if (error && (error.status === 401 || error.status === 498 || error.status === 499)) return "Sign in to see this: its layer is not shared with everyone.";
+    if (error && error.status === 403) return "You do not have access to this widget's layer, so it is not shown to you.";
+    if (error && error.status === 404) return "Its layer was not found on this server.";
+    // The portal answers an item it will not show a reader as one that does not exist, inside a 400, as ArcGIS does.
+    if (error && /does not exist or is inaccessible/i.test(error.message || "")) return "Its layer does not exist, or is not shared with you.";
+    return `It could not be read: ${String((error && error.message) || "the server did not answer").replace(/\.+$/, "")}.`;
+  }
+
+  // --------------------------------------------------------------------------------------------- starting
+
+  /**
+   * Studio's bar as the map viewer draws it (UX review D7): Sign in for a reader who is not, the account for one who
+   * is, and Organization for the readers the console shows it to.
+   */
+  function drawStudioBar() {
+    const me = state.me || {};
+    const privileges = new Set(me.privileges || []);
+    const organization = ["admin:manageMembers", "admin:manageRoles", "admin:manageSecurity", "admin:manageServer"];
+    for (const a of document.querySelectorAll(".navOrganization")) a.hidden = !organization.some(p => privileges.has(p));
+    const signIn = $("dbSignIn");
+    signIn.hidden = !!me.authenticated;
+    for (const a of document.querySelectorAll(".dbMenuSignIn")) a.hidden = !!me.authenticated;
+    const account = $("dbAccount");
+    account.hidden = !me.authenticated;
+    if (me.authenticated && me.name) {
+      account.textContent = me.name;
+      account.href = `/studio/user/${encodeURIComponent(me.name)}`;
+      account.setAttribute("aria-label", `Your profile, ${me.name}`);
+    }
+  }
+
+  async function start() {
+    if (!ITEM_ID || !/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) {
+      say("This page opens a dashboard: its address needs ?id= and the dashboard item's id.", true);
+      return;
+    }
+    try { state.me = await api("/rest/whoami"); } catch { state.me = null; }
+    if (state.me && state.me.authenticated && !token) await exchangeSession();
+    drawStudioBar();
+
+    try {
+      state.item = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}`, { f: "json" });
+    } catch (e) {
+      say(e.status === 403 || e.status === 401 || e.status === 498
+        ? (state.me && state.me.authenticated ? "This dashboard is not shared with you." : "This dashboard is not shared publicly. Sign in to Studio to open it.")
+        : e.status === 404 ? "There is no dashboard with this id." : `The dashboard could not be read: ${e.message}`, true);
+      return;
+    }
+    if (state.item.type !== "Dashboard") {
+      say(`This item is a ${state.item.type || "different kind of item"}, not a dashboard.`, true);
+      return;
+    }
+    const itemLink = $("dbItem");
+    itemLink.href = `/studio/item/${encodeURIComponent(ITEM_ID)}`;
+    itemLink.hidden = !(state.me && state.me.authenticated);
+
+    try {
+      state.raw = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/data`, { f: "json" });
+    } catch (e) {
+      say(`The dashboard's content could not be read: ${e.message}`, true);
+      return;
+    }
+    if (!state.raw || typeof state.raw !== "object") state.raw = D.blankDashboard(state.item.title);
+
+    try {
+      const doc = await api(`/content/documents/${encodeURIComponent(ITEM_ID)}`);
+      state.manages = !!(doc && doc.manages);
+    } catch { state.manages = false; }
+
+    const edit = $("dbEdit");
+    edit.hidden = !state.manages;
+
+    render();
+    window.addEventListener("hashchange", syncMode);
+    syncMode();
+  }
+
+  /** The designer is open when the address says `mode=edit`, as ArcGIS's designer is addressed, and the reader may change it. */
+  function syncMode() {
+    const wants = /(^|[#&])mode=edit\b/.test(location.hash) || QUERY.get("mode") === "edit";
+    const open = wants && state.manages && typeof window.GraticulaDashboardDesigner === "object";
+    if (wants && !state.manages && state.item) say("Only whoever may change this dashboard can edit it; it is open to read.");
+    if (!open && state.designing && window.GraticulaDashboardDesigner && window.GraticulaDashboardDesigner.isDirty()) {
+      // Back (or anything else that drops `mode=edit`) with unsaved changes asks first (UX review D1); kept, the address
+      // gets its `mode=edit` back, and left, the page is read again so that nothing unsaved is shown as if it were saved.
+      if (!window.confirm("Leave the designer without saving? Your changes are lost.")) {
+        history.pushState(null, "", `${location.pathname}${location.search}#mode=edit`);
+        return;
+      }
+      window.GraticulaDashboardDesigner.discard();
+      location.reload();
+      return;
+    }
+    if (open !== state.designing) {
+      state.designing = open;
+      document.body.classList.toggle("designing", open);
+      $("dbEdit").hidden = open || !state.manages;
+      if (open) window.GraticulaDashboardDesigner.open(page);
+      else if (window.GraticulaDashboardDesigner) window.GraticulaDashboardDesigner.close(page);
+      render();
+    }
+  }
+
+  // --------------------------------------------------------------------------------------------- drawing
+
+  /**
+   * Draws the whole dashboard from `state.raw`. Called on load, after every designer edit, and when the designer opens
+   * or closes. Selections whose source still exists are kept.
+   */
+  function render() {
+    for (const t of state.timers) clearInterval(t);
+    state.timers = [];
+    state.drawn.clear();
+    state.maps.clear();
+    state.model = D.read(state.raw);
+    state.wiring = D.wiring(state.model);
+    for (const id of Object.keys(state.selections)) if (!state.model.widgets.has(id)) delete state.selections[id];
+
+    const m = state.model;
+    // <b>The dashboard's own theme wins</b> (UX review R6; INFERRED, ADR-320 §7 (l)): its author chose its colours for it,
+    // as ArcGIS Dashboards draws an item in the theme the item names whatever the viewer's portal theme is. Authored text
+    // colours are still guarded against the surface (`readable`).
+    if (m.theme) document.documentElement.dataset.theme = m.theme;
+    const title = (m.header && m.header.title ? m.header.title : state.item.title || "Dashboard").replace(/\{item\/title\}/g, state.item.title || "");
+    $("dbTitle").textContent = D.stripTags(title) || state.item.title || "Dashboard";
+    document.title = `${$("dbTitle").textContent} · Graticula`;
+    const sub = m.header && m.header.subtitle ? D.stripTags(m.header.subtitle) : "";
+    $("dbSubtitle").textContent = sub;
+    $("dbSubtitle").hidden = !sub;
+
+    // What the reader of the JSON should know is the author's business, not the viewer's (UX review R12).
+    const notices = state.designing ? [...m.notices] : [];
+    const notes = $("dbNotices");
+    notes.textContent = notices.join(" ");
+    notes.hidden = !notices.length;
+
+    // The header's selectors and the side panel's, drawn in the header.
+    const header = $("dbHeaderSelectors");
+    header.innerHTML = "";
+    const headerIds = [...(m.header ? m.header.selectors : []), ...(m.side ? m.side.selectors : [])];
+    for (const id of headerIds) header.appendChild(frameFor(m.widgets.get(id), true));
+
+    const host = $("dbLayout");
+    host.innerHTML = "";
+    if (m.layout) host.appendChild(drawLayout(m.layout));
+    if (m.unplaced.length) {
+      const rest = document.createElement("div");
+      rest.className = "dbStack col dbUnplaced";
+      rest.setAttribute("aria-label", "Widgets the layout does not place");
+      for (const id of m.unplaced) rest.appendChild(cell(frameFor(m.widgets.get(id)), 1, null));
+      host.appendChild(rest);
+    }
+    // A new dashboard's layout is an empty stack, so emptiness is no widget at all (second design review D12).
+    if (!m.widgets.size) {
+      host.innerHTML = state.designing
+        ? `<div class="dbEmpty"><p>This dashboard is empty.</p><button type="button" class="primary" id="dbEmptyAdd">Add a widget</button></div>`
+        : `<p class="dbState">This dashboard has no widgets yet.</p>`;
+      $("dbEmptyAdd")?.addEventListener("click", () => { const k = $("ddAddType"); if (k) { k.scrollIntoView({ block: "center" }); k.focus(); } });
+    }
+
+    $("dbRefresh").hidden = !m.widgets.size;
+    $("dbClear").hidden = !Object.keys(state.selections).length;
+
+    const all = [...m.widgets.values()];
+    // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
+    if (!all.length) { say(""); scheduleRefresh(); return; }
+    say("Loading the dashboard…");
+    loadAll(all).then(results => say(loadedSentence(results), results.includes(false)));
+    scheduleRefresh();
+  }
+
+  /** What the page says once everything has answered: little when all is well, the problems when not (UX review R13). */
+  function loadedSentence(results) {
+    const failed = results.filter(r => r === false).length;
+    const shown = results.filter(r => r === "placeholder").length;
+    const arcade = results.filter(r => r === "arcade").length;
+    const parts = [];
+    if (failed) parts.push(`${failed} widget${failed === 1 ? "" : "s"} could not read ${failed === 1 ? "its" : "their"} data`);
+    if (shown) parts.push(`${shown} ${shown === 1 ? "is a kind" : "are kinds"} Graticula cannot show yet`);
+    if (arcade) parts.push(`${arcade} ${arcade === 1 ? "reads" : "read"} an Arcade data expression Graticula cannot run yet`);
+    return parts.length ? `Dashboard loaded; ${parts.join("; ")}.` : "Dashboard loaded.";
+  }
+
+  async function loadAll(widgets) {
+    // Maps first, so that a legend and a map-layer source find their map.
+    const maps = widgets.filter(w => w.type === "mapWidget");
+    const rest = widgets.filter(w => w.type !== "mapWidget");
+    const results = await Promise.all(maps.map(w => drawWidget(w)));
+    return results.concat(await Promise.all(rest.map(w => drawWidget(w))));
+  }
+
+  /** A stack, a set of tabs, or a widget, as the layout tree says (format note §2). */
+  function drawLayout(node) {
+    if (node.kind === "item") {
+      const w = state.model.widgets.get(node.id);
+      return w ? frameFor(w) : placeholderFrame(`A layout cell names a widget (${node.id}) the dashboard does not have.`);
+    }
+    if (node.kind === "tabs") return drawTabs(node);
+    const stack = document.createElement("div");
+    stack.className = `dbStack ${node.dir}`;
+    for (const child of node.children) {
+      const share = node.dir === "row" ? child.height : child.width;
+      stack.appendChild(cell(drawLayout(child), share, child));
+    }
+    return stack;
+  }
+
+  const PHONE_HEIGHT = { mapWidget: 340, serialChartWidget: 280, pieChartWidget: 300, listWidget: 300, tableWidget: 300,
+    indicatorWidget: 150, gaugeWidget: 200, detailsWidget: 180, richTextWidget: 140, embeddedContentWidget: 200,
+    legendWidget: 160, categorySelectorWidget: 0, numberSelectorWidget: 0, dateSelectorWidget: 0 };
+
+  function cell(content, share, node) {
+    const c = document.createElement("div");
+    c.className = "dbCell";
+    c.style.flex = `${Math.max(0.01, Number(share) || 1)} 1 0px`;
+    const type = node && node.kind === "item" ? (state.model.widgets.get(node.id) || {}).type : null;
+    const tall = type in PHONE_HEIGHT ? PHONE_HEIGHT[type] : 240;
+    c.style.setProperty("--phone-h", tall ? `${tall}px` : "0px");
+    if (tall) c.classList.add("fixed");
+    c.appendChild(content);
+    return c;
+  }
+
+  function drawTabs(node) {
+    const box = document.createElement("div");
+    box.className = "dbTabs";
+    const strip = document.createElement("div");
+    strip.setAttribute("role", "tablist");
+    box.appendChild(strip);
+    const tabId = `dbtabs-${Math.random().toString(36).slice(2, 8)}`;
+    node.children.forEach((child, i) => {
+      const w = child.kind === "item" ? state.model.widgets.get(child.id) : null;
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.setAttribute("role", "tab");
+      tab.id = `${tabId}-t${i}`;
+      tab.setAttribute("aria-controls", `${tabId}-p${i}`);
+      tab.setAttribute("aria-selected", String(i === 0));
+      tab.tabIndex = i === 0 ? 0 : -1;
+      tab.textContent = child.tabName || (w && (D.stripTags(w.caption) || w.name)) || `Tab ${i + 1}`;
+      strip.appendChild(tab);
+      const panel = document.createElement("div");
+      panel.className = "dbTabPanel";
+      panel.id = `${tabId}-p${i}`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.hidden = i !== 0;
+      panel.appendChild(drawLayout(child));
+      box.appendChild(panel);
+    });
+    const choose = (tab, focus) => {
+      for (const t of strip.querySelectorAll("[role=tab]")) {
+        const on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        $(t.getAttribute("aria-controls")).hidden = !on;
+      }
+      if (focus) tab.focus();
+      // A map drawn while its panel was hidden has no size until it is shown.
+      for (const ctx of state.maps.values()) Promise.resolve(ctx).then(c => c && c.map && c.map.updateSize()).catch(() => {});
+    };
+    strip.addEventListener("click", e => { const t = e.target.closest("[role=tab]"); if (t) choose(t, false); });
+    strip.addEventListener("keydown", e => {
+      const tabs = [...strip.querySelectorAll("[role=tab]")];
+      const at = tabs.indexOf(document.activeElement);
+      if (at < 0) return;
+      const to = e.key === "ArrowRight" ? (at + 1) % tabs.length : e.key === "ArrowLeft" ? (at - 1 + tabs.length) % tabs.length
+        : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
+      if (to >= 0) { e.preventDefault(); choose(tabs[to], true); }
+    });
+    return box;
+  }
+
+  function placeholderFrame(text) {
+    const f = document.createElement("section");
+    f.className = "dbWidget";
+    f.innerHTML = `<div class="dbBody"><p class="dbPlaceholder">${h(text)}</p></div>`;
+    return f;
+  }
+
+  /** A widget's frame: caption, body, description — the body is filled by drawWidget. */
+  function frameFor(widget, inHeader = false) {
+    const f = document.createElement("section");
+    f.className = "dbWidget";
+    f.dataset.widget = widget.id;
+    f.dataset.type = widget.type;
+    const captionId = `dbcap-${widget.id}`;
+    const caption = widget.caption ? D.sanitizeHtml(widget.caption) : "";
+    const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
+    f.setAttribute("aria-label", label);
+    f.setAttribute("aria-busy", "true");
+    f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}">${caption}</div>` : ""}
+      <p class="dbFilterNote" hidden></p>
+      <div class="dbBody"><p class="dbState">Loading…</p></div>
+      ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
+    const body = f.querySelector(".dbBody");
+    state.drawn.set(widget.id, { widget, frame: f, body });
+    if (state.designing) {
+      f.tabIndex = -1;
+      f.addEventListener("click", e => {
+        if (typeof state.onSelectWidget === "function" && !e.target.closest("a, input, select, textarea")) state.onSelectWidget(widget.id);
+      }, true);
+    }
+    return f;
+  }
+
+  /**
+   * Replaces a widget's body, keeping keyboard focus on the control that had it (the first of the two faults every new
+   * screen has: a redraw drops focus).
+   */
+  function fill(body, html) {
+    const active = document.activeElement;
+    const hadId = active && body.contains(active) ? active.id || active.dataset.key : null;
+    body.innerHTML = html;
+    if (hadId) {
+      const again = body.querySelector(`[id="${CSS.escape(hadId)}"]`) || body.querySelector(`[data-key="${CSS.escape(hadId)}"]`);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+
+  const stateLine = (text, bad = false) => `<p class="dbState${bad ? " bad" : ""}">${h(text)}</p>`;
+
+  /** The selections filtering a widget, as the reader reads them: category labels, dates as dates. */
+  function filtersOn(widget) {
+    const labels = {};
+    for (const [id, held] of state.drawn) if (held.labels) labels[id] = held.labels;
+    const format = v => (typeof v === "number" && Math.abs(v) > 1e11 ? new Date(v).toLocaleDateString(LOCALE)
+      : typeof v === "number" ? D.formatNumber(v, { maximumFractionDigits: 2 }, state.model.prefixes, LOCALE) : String(v));
+    return D.activeFilters(state.model, widget.id, state.selections, { wiring: state.wiring, labels, format });
+  }
+
+  /** The line under a widget's title saying what filters it now (UX review R3), or nothing. */
+  function sayFilters(widget) {
+    const held = state.drawn.get(widget.id);
+    const note = held && held.frame.querySelector(".dbFilterNote");
+    if (!note) return;
+    const filters = widget.selector ? [] : filtersOn(widget);
+    note.textContent = filters.length ? `Filtered by ${filters.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "";
+    note.hidden = !filters.length;
+  }
+
+  /**
+   * Draws one widget, answering true, false when its data could not be read, or "placeholder" for a kind this page
+   * cannot show. The frame is busy until it has answered (UX review R4).
+   */
+  async function drawWidget(widget) {
+    const held = state.drawn.get(widget.id);
+    if (!held) return true;
+    const { body, frame } = held;
+    const finish = result => { frame.setAttribute("aria-busy", "false"); sayFilters(widget); return result; };
+    if (!widget.drawn) {
+      // The kind is named, as ADR-320 §5.3 requires, after a sentence a reader can use (UX review R12).
+      fill(body, `<p class="dbPlaceholder">Graticula cannot show this kind of widget yet${widget.name ? ` (“${h(widget.name)}”` : " ("}${widget.name ? ", " : ""}a ${h(D.typeName(widget.type))}).</p>`);
+      return finish("placeholder");
+    }
+    const plan = D.plan(widget);
+    if (plan.some(p => p.kind === "arcade")) {
+      fill(body, `<p class="dbPlaceholder">This widget’s data comes from an Arcade data expression, which Graticula cannot run yet.</p>`);
+      return finish("arcade");
+    }
+    try {
+      const draw = DRAW[widget.type];
+      await draw(widget, body, plan);
+      return finish(true);
+    } catch (e) {
+      // A selector keeps its name, so that "you do not have access" says to what (UX review R11).
+      const label = widget.selector ? (D.stripTags(widget.caption) || widget.name || D.typeName(widget.type)) : "";
+      const denied = e && (e.status === 401 || e.status === 403 || e.status === 498 || e.status === 499 || /does not exist or is inaccessible/i.test(e.message || ""));
+      fill(body, stateLine(label ? (denied ? `${label}: you do not have access to its values.` : `${label}: ${why(e)}`) : why(e), true));
+      return finish(false);
+    }
+  }
+
+  /** Redraws the widgets an action points at, and refilters the maps whose layers it points at. */
+  async function redrawTargets(sourceId) {
+    const source = state.model.widgets.get(sourceId);
+    const widgets = new Set();
+    const maps = new Set();
+    for (const e of source.events) for (const a of e.actions) {
+      if (a.type !== "filter") continue;
+      for (const t of a.targets) {
+        const w = state.model.widgets.get(t.widgetId);
+        if (!w) continue;
+        if (w.type === "mapWidget") maps.add(w.id); else widgets.add(w);
+      }
+    }
+    await Promise.all([...widgets].map(w => drawWidget(w)));
+    for (const id of maps) {
+      const ctx = await state.maps.get(id);
+      if (ctx) await ctx.refilter();
+      sayFilters(state.model.widgets.get(id));
+    }
+    return widgets.size + maps.size;
+  }
+
+  /**
+   * A source's selection changed (ADR-320 §5.5): kept, its filter targets redrawn, and its zoom, pan and flash actions
+   * done on their maps. `geometries` are the selected features' shapes in WGS84, for the map actions.
+   */
+  async function select(sourceId, selection, geometries = []) {
+    const source = state.model.widgets.get(sourceId);
+    if (!source) return;
+    const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
+      || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
+    if (empty) delete state.selections[sourceId]; else state.selections[sourceId] = selection;
+    $("dbClear").hidden = !Object.keys(state.selections).length;
+    const count = await redrawTargets(sourceId);
+    // A chart, a list or a table shows what is selected in it, so it is drawn again too; a selector's own control
+    // already shows it.
+    if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(source.type)) await drawWidget(source);
+    for (const e of source.events) for (const a of e.actions) {
+      if (!["zoom", "pan", "flashGeometry"].includes(a.type) || empty || !geometries.length) continue;
+      for (const t of a.targets) {
+        const ctx = await state.maps.get(t.widgetId);
+        if (ctx) ctx[a.type === "flashGeometry" ? "flash" : a.type](geometries);
+      }
+    }
+    const name = D.stripTags(source.caption) || source.name || D.typeName(source.type);
+    if (count) say(empty ? `${name}: selection cleared; ${count} widget${count === 1 ? "" : "s"} updated.` : `${name}: ${count} widget${count === 1 ? "" : "s"} filtered.`);
+  }
+
+  /** Whether a widget is the source of any action — only then are its items selectable. */
+  const isSource = widget => widget.events.some(e => e.actions.some(a => a.targets.length));
+
+  /** The extent of WGS84 Esri geometries, for a geometry filter. */
+  function extentOf(geometries) {
+    let box = null;
+    const add = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      box = box ? { xmin: Math.min(box.xmin, x), ymin: Math.min(box.ymin, y), xmax: Math.max(box.xmax, x), ymax: Math.max(box.ymax, y) } : { xmin: x, ymin: y, xmax: x, ymax: y };
+    };
+    for (const g of geometries) {
+      if (!g) continue;
+      if ("x" in g) add(g.x, g.y);
+      for (const path of g.paths || g.rings || []) for (const p of path) add(p[0], p[1]);
+      for (const p of g.points || []) add(p[0], p[1]);
+    }
+    return box;
+  }
+
+  // --------------------------------------------------------------------------------------------- widgets
+
+  const DRAW = {};
+
+  /** Each plan entry answered, by dataset name. */
+  async function answers(widget, plan, options) {
+    const out = {};
+    await Promise.all(plan.map(async entry => { out[entry.dataset.name] = { entry, result: await answer(widget, entry, options) }; }));
+    return out;
+  }
+
+  /** A waiting target's message: its own *no filter* text, or the source's name (format note §6). */
+  function waitingLine(widget, waiting) {
+    const text = (widget.raw.noFilterState && widget.raw.noFilterState.text) || `Make a selection in ${waiting} to see this.`;
+    return stateLine(text);
+  }
+
+  /**
+   * Nothing to show: the widget's own *no data* text, or — when selections are filtering it — that nothing matches
+   * them, with the way to clear them (UX review R3).
+   */
+  function noData(widget) {
+    if (filtersOn(widget).length) {
+      return `<div class="dbState"><p>Nothing matches the current selections.</p><button type="button" data-clear-all>Clear selections</button></div>`;
+    }
+    return stateLine((widget.raw.noDataState && widget.raw.noDataState.text) || "No data.");
+  }
+
+  document.addEventListener("click", e => {
+    if (e.target.closest?.("[data-clear-all]")) $("dbClear").click();
+    for (const drop of document.querySelectorAll("details.dbDrop[open], #dbNavMenu[open]")) if (!drop.contains(e.target)) drop.open = false;
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    const drop = e.target.closest?.("details.dbDrop[open], #dbNavMenu[open]") || document.querySelector("details.dbDrop[open], #dbNavMenu[open]");
+    if (drop) { drop.open = false; drop.querySelector("summary").focus(); e.preventDefault(); return; }
+    const card = e.target.closest?.(".dbPopup");
+    if (card) { const map = card.parentElement; card.remove(); map.querySelector(".ol-viewport")?.focus(); }
+  });
+
+  /** The page's surface colour now, which authored text colours are measured against (UX review R6). */
+  const surfaceColour = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#ffffff";
+
+  /** An authored text colour, or the theme's ink when it would read below 3:1 on this surface. */
+  const readable = (c, minimum = 3) => (c ? D.readableColour(safeColour(c), surfaceColour(), "var(--ink)", minimum) : c);
+
+  // ---- indicator
+
+  DRAW.indicatorWidget = async (widget, body, plan) => {
+    const got = await answers(widget, plan);
+    const waiting = Object.values(got).find(g => g.result.waiting);
+    if (waiting) { fill(body, waitingLine(widget, waiting.result.waiting)); return; }
+    const values = {};
+    const rows = {};
+    for (const [name, g] of Object.entries(got)) { values[name] = firstStatistic(g.result, g.entry.dataset); rows[name] = (g.result.rows || [])[0] || {}; }
+    if (values.main === null || values.main === undefined) { fill(body, noData(widget)); return; }
+    const spec = D.indicatorSpec(widget, values, state.model.prefixes, LOCALE);
+    let colour = spec.middle.colour;
+    let background = null;
+    const script = D.formattingScript(widget);
+    if (script) {
+      try {
+        const out = D.runFormatting(Arcade, script, { $datapoint: { ...rows.main, value: values.main }, $reference: { ...rows.reference, value: values.reference ?? null } }) || {};
+        if (out.textColor) colour = out.textColor;
+        if (out.backgroundColor) background = out.backgroundColor;
+        for (const [k, section] of [["topText", spec.top], ["middleText", spec.middle], ["bottomText", spec.bottom]]) {
+          if (out[k] !== undefined && out[k] !== null) section.html = h(String(out[k]));
+        }
+      } catch (e) {
+        spec.bottom.html = h(`Its formatting expression failed: ${e.message}`);
+      }
+    }
+    // The value is large text (3:1); the lines above and below it are body text (4.5:1).
+    const style = (s, c, minimum = 4.5) => `--s:${s.size};${c ? `color:${background ? D.readableColour(safeColour(c), safeColour(background), "inherit", minimum) : readable(c, minimum)};` : ""}`;
+    fill(body, `<div class="dbIndicator"${background ? ` style="background:${safeColour(background)}"` : ""}>
+      ${spec.top.html ? `<div class="top" style="${style(spec.top, spec.top.colour)}">${spec.top.html}</div>` : ""}
+      <div class="middle" style="${style(spec.middle, colour, 3)}">${spec.middle.html}</div>
+      ${spec.bottom.html ? `<div class="bottom" style="${style(spec.bottom, spec.bottom.colour)}">${spec.bottom.html}</div>` : ""}
+    </div>`);
+  };
+
+  /** A colour from the JSON, admitted only in shapes that cannot close a style attribute. */
+  function safeColour(c) {
+    const text = String(c || "").trim();
+    return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]{3,20}|var\(--[a-z0-9-]+\))$/i.test(text) ? text : "inherit";
+  }
+
+  // ---- gauge
+
+  DRAW.gaugeWidget = async (widget, body, plan) => {
+    const got = await answers(widget, plan);
+    const waiting = Object.values(got).find(g => g.result.waiting);
+    if (waiting) { fill(body, waitingLine(widget, waiting.result.waiting)); return; }
+    const values = {};
+    for (const [name, g] of Object.entries(got)) values[name] = firstStatistic(g.result, g.entry.dataset);
+    if (values.main === null || values.main === undefined) { fill(body, noData(widget)); return; }
+    const spec = D.gaugeSpec(widget, values);
+    const fmt = widget.raw.valueFormat || {};
+    const shown = D.formatNumber(spec.shown, spec.percent ? { ...fmt, style: "percent" } : fmt, state.model.prefixes, LOCALE);
+    const r = 80, cx = 100, cy = 100;
+    const rad = a => (a - 90) * Math.PI / 180;
+    const arc = (a0, a1) => {
+      const p0 = [cx + r * Math.cos(rad(a0)), cy + r * Math.sin(rad(a0))];
+      const p1 = [cx + r * Math.cos(rad(a1)), cy + r * Math.sin(rad(a1))];
+      return `M${p0[0].toFixed(2)},${p0[1].toFixed(2)} A${r},${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${p1[0].toFixed(2)},${p1[1].toFixed(2)}`;
+    };
+    const a1 = spec.startAngle + (spec.endAngle - spec.startAngle) * spec.fraction;
+    const colour = safeColour(spec.colour || "var(--c1)");
+    // The arc is drawn; the numbers are text of the page, at sizes that stay readable however small the box (UX review R5).
+    const low = D.formatNumber(spec.percent ? 0 : spec.min, spec.percent ? { style: "percent" } : fmt, state.model.prefixes, LOCALE);
+    const high = spec.percent ? D.formatNumber(1, { style: "percent" }, state.model.prefixes, LOCALE) : D.formatNumber(spec.max, fmt, state.model.prefixes, LOCALE);
+    fill(body, `<div class="dbGauge" role="img" aria-label="${h(`${shown}, on a scale from ${low} to ${high}`)}">
+      <div class="dial">
+        <svg viewBox="12 6 176 146" aria-hidden="true" focusable="false">
+          <path d="${arc(spec.startAngle, spec.endAngle)}" fill="none" stroke="${safeColour(spec.track || "var(--surface-3)")}" stroke-width="16" stroke-linecap="butt"/>
+          ${spec.fraction > 0 ? `<path d="${arc(spec.startAngle, Math.max(spec.startAngle + 0.5, a1))}" fill="none" stroke="${colour}" stroke-width="16"/>` : ""}
+        </svg>
+        <span class="value" aria-hidden="true">${h(shown)}</span>
+      </div>
+      <div class="bounds" aria-hidden="true">${h(low)} – ${h(high)}</div></div>`);
+  };
+
+  // ---- charts
+
+  const PALETTE = ["--c1", "--c2", "--c3", "--c4", "--c5", "--c6", "--c7", "--c8"].map(v => `var(${v})`);
+
+  /** The values currently selected in a category source, as strings, for drawing them pressed. */
+  const selectedValues = widget => new Set(((state.selections[widget.id] || {}).values || []).map(v => (v === null ? "\u0000null" : String(v))));
+  const valueKey = v => (v === null || v === undefined ? "\u0000null" : String(v));
+
+  /** A category clicked in a chart or a selector: toggled into the selection, or made the only one. */
+  async function toggleCategory(widget, value, info, fieldName) {
+    const current = (state.selections[widget.id] || {}).values || [];
+    const has = current.some(v => valueKey(v) === valueKey(value));
+    const values = widget.multiple ? (has ? current.filter(v => valueKey(v) !== valueKey(value)) : [...current, value]) : (has ? [] : [value]);
+    const f = fieldOf(info, fieldName);
+    await select(widget.id, { values, fieldType: f ? f.type : undefined, field: fieldName });
+  }
+
+  async function chartData(widget, plan) {
+    const got = await answers(widget, plan);
+    const main = got.main || Object.values(got)[0];
+    return main;
+  }
+
+  /** Watches a chart's box and redraws it at its own size. */
+  function sized(body, draw) {
+    const run = () => { const r = body.getBoundingClientRect(); if (r.width > 20 && r.height > 20) draw(r.width, r.height); };
+    run();
+    if (body._dbObserver) body._dbObserver.disconnect();
+    const o = new ResizeObserver(() => run());
+    o.observe(body);
+    body._dbObserver = o;
+  }
+
+  DRAW.serialChartWidget = async (widget, body, plan) => {
+    const main = await chartData(widget, plan);
+    if (!main) { fill(body, noData(widget)); return; }
+    if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
+    const spec = D.chartSpec(widget);
+    if (!spec.categoryField) { fill(body, stateLine("This chart has no category field yet.")); return; }
+    const points = D.chartPoints(main.result.rows, spec);
+    if (!points.length) { fill(body, noData(widget)); return; }
+    const info = main.result.layer && main.result.layer.info;
+    const pickable = isSource(widget);
+    const categories = [...new Map(points.map(p => [valueKey(p.category), p])).values()];
+    const series = spec.splitField ? [...new Set(points.map(p => valueKey(p.series)))] : ["\u0000one"];
+    const colourOf = (i, cat) => spec.colours.get(cat === null ? null : String(cat)) || (spec.splitField ? PALETTE[i % PALETTE.length] : safeColour(spec.seriesColour || "var(--c1)"));
+    const fmt = v => D.formatNumber(v, spec.valueFormat, state.model.prefixes, LOCALE);
+    const selected = selectedValues(widget);
+
+    sized(body, (W, H) => {
+      // A scale from zero with round ticks and gridlines, bars no thicker than 56 px, values on the bars when they fit,
+      // and category labels thinned so they never overlap (UX review R10, D6).
+      const flat = spec.rotate;
+      const longest = Math.min(18, Math.max(...categories.map(c => c.label.length)));
+      const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+      const whole = points.every(p => Number.isInteger(p.value)) || !!(main && main.statistics.some(st => /^count$/i.test(st.statisticType)));
+      const scaleTicks = D.ticks(Math.min(0, ...points.map(p => p.value)), Math.max(0, ...points.map(p => p.value)), flat ? 3 : 4, whole);
+      const tickText = scaleTicks.map(fmt);
+      const padL = flat ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8);
+      // Room above the tallest bar for its value (second design review).
+      const padB = flat ? 22 : 34, padT = flat ? 10 : 20, padR = flat ? 40 : 14;
+      const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
+      const lo = scaleTicks[0], hi = scaleTicks[scaleTicks.length - 1];
+      const span = hi - lo || 1;
+      const band = (flat ? ih : iw) / categories.length;
+      const inner = Math.min(56, band * 0.78) / series.length;
+      const offset = (band - inner * series.length) / 2;
+      const scale = v => ((v - lo) / span) * (flat ? iw : ih);
+      let grid = "";
+      scaleTicks.forEach((t, i) => {
+        const at = scale(t);
+        grid += flat
+          ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${(padL + at).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h(tickText[i])}</text>`
+          : `<line x1="${padL}" x2="${padL + iw}" y1="${(padT + ih - at).toFixed(1)}" y2="${(padT + ih - at).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(padT + ih - at + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
+      });
+      let marks = "";
+      categories.forEach((c, ci) => {
+        series.forEach((s, si) => {
+          const p = points.find(q => valueKey(q.category) === valueKey(c.category) && (!spec.splitField || valueKey(q.series) === s));
+          if (!p) return;
+          const len = Math.abs(scale(p.value) - scale(0));
+          const at = ci * band + offset + si * inner;
+          const x = flat ? padL + Math.min(scale(p.value), scale(0)) : padL + at;
+          const y = flat ? padT + at : padT + ih - Math.max(scale(p.value), scale(0));
+          const w = flat ? len : inner;
+          const hh = flat ? inner : len;
+          const pressed = selected.has(valueKey(c.category));
+          const dim = selected.size && !pressed;
+          const label = `${c.label}${spec.splitField ? ` (${s === "\u0000null" ? "null" : s})` : ""}: ${fmt(p.value)}`;
+          const value = fmt(p.value);
+          const fits = flat ? inner >= 14 && W - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y > 14;
+          const valueMark = !fits ? "" : flat
+            ? `<text class="val" x="${(x + w + 4).toFixed(1)}" y="${(y + hh / 2 + 4).toFixed(1)}">${h(value)}</text>`
+            : `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle">${h(value)}</text>`;
+          marks += `<g class="bar${dim ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="bar-${ci}-${si}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}">
+            <title>${h(label)}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${Math.max(1, hh).toFixed(1)}" fill="${colourOf(si, c.category)}" rx="1.5"/>${valueMark}</g>`;
+        });
+      });
+      const step = flat ? D.labelStep(categories.length, ih, 1, 14) : D.labelStep(categories.length, iw, longest);
+      const labels = categories.map((c, ci) => {
+        if (ci % step) return "";
+        const mid = ci * band + band / 2;
+        const room = flat ? Math.floor((padL - 10) / 6.5) : Math.max(4, Math.floor((band * step - 8) / 6.5));
+        const text = c.label.length > room ? `${c.label.slice(0, Math.max(1, room - 1))}…` : c.label;
+        return flat
+          ? `<text x="${padL - 6}" y="${(padT + mid + 4).toFixed(1)}" text-anchor="end"><title>${h(c.label)}</title>${h(text)}</text>`
+          : `<text x="${(padL + mid).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle"><title>${h(c.label)}</title>${h(text)}</text>`;
+      }).join("");
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${marks}${labels}</svg></div>`);
+    });
+
+    if (pickable) {
+      const pick = target => { const g = target.closest(".bar[data-cat]"); if (g) toggleCategory(widget, categories[Number(g.dataset.cat)].category, info, spec.categoryField); };
+      body.onclick = e => pick(e.target);
+      body.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".bar")) { e.preventDefault(); pick(e.target); } };
+    }
+  };
+
+  DRAW.pieChartWidget = async (widget, body, plan) => {
+    const main = await chartData(widget, plan);
+    if (!main) { fill(body, noData(widget)); return; }
+    if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
+    const spec = D.chartSpec(widget);
+    if (!spec.categoryField) { fill(body, stateLine("This chart has no category field yet.")); return; }
+    const points = D.chartPoints(main.result.rows, spec).filter(p => p.value > 0);
+    if (!points.length) { fill(body, noData(widget)); return; }
+    const info = main.result.layer && main.result.layer.info;
+    const total = points.reduce((t, p) => t + p.value, 0);
+    const pickable = isSource(widget);
+    const selected = selectedValues(widget);
+    const colour = (p, i) => spec.colours.get(p.category === null ? null : String(p.category)) || PALETTE[i % PALETTE.length];
+    const fmt = v => D.formatNumber(v, spec.valueFormat, state.model.prefixes, LOCALE);
+    const pct = v => D.formatNumber(v, spec.percentageFormat, state.model.prefixes, LOCALE);
+    let angle = -Math.PI / 2;
+    const R = 90, r0 = R * Math.max(0, Math.min(0.9, spec.innerRadius / 100));
+    const slices = points.map((p, i) => {
+      const a = (p.value / total) * Math.PI * 2;
+      const a0 = angle, a1 = angle + Math.min(a, Math.PI * 2 - 1e-6);
+      angle += a;
+      const big = a1 - a0 > Math.PI ? 1 : 0;
+      const P = (rr, t) => `${(100 + rr * Math.cos(t)).toFixed(2)},${(100 + rr * Math.sin(t)).toFixed(2)}`;
+      const d = r0 > 0
+        ? `M${P(R, a0)} A${R},${R} 0 ${big} 1 ${P(R, a1)} L${P(r0, a1)} A${r0},${r0} 0 ${big} 0 ${P(r0, a0)} Z`
+        : `M100,100 L${P(R, a0)} A${R},${R} 0 ${big} 1 ${P(R, a1)} Z`;
+      const pressed = selected.has(valueKey(p.category));
+      const label = `${p.label}: ${fmt(p.value)} (${pct(p.value / total)})`;
+      return { p, i, d, pressed, label, dim: selected.size && !pressed };
+    });
+    fill(body, `<div class="dbChart">
+      <svg class="plot" viewBox="0 0 200 200" role="img" aria-label="${h(slices.map(s => s.label).join("; "))}">
+        ${slices.map(s => `<g class="bar${s.dim ? " dim" : ""}" data-i="${s.i}"><title>${h(s.label)}</title><path d="${s.d}" fill="${colour(s.p, s.i)}" stroke="var(--surface)" stroke-width="1"/></g>`).join("")}
+      </svg>
+      <ul class="dbLegend">${slices.map(s => `<li>${pickable
+        ? `<button type="button" data-i="${s.i}" data-key="pie-${s.i}" aria-pressed="${s.pressed}"><span class="dbSwatch" style="background:${colour(s.p, s.i)}"></span>${h(s.label)}</button>`
+        : `<span><span class="dbSwatch" style="background:${colour(s.p, s.i)}"></span> ${h(s.label)}</span>`}</li>`).join("")}</ul>
+    </div>`);
+    if (pickable) {
+      body.onclick = e => {
+        const el = e.target.closest("[data-i]");
+        if (el) toggleCategory(widget, points[Number(el.dataset.i)].category, info, spec.categoryField);
+      };
+    }
+  };
+
+  // ---- features: list, table, details
+
+  const roving = D.roving;
+
+  /** Whether a widget needs its features' shapes: a map action, or a geometry filter, starts from it. */
+  const needsGeometry = widget => widget.events.some(e => e.actions.some(a => a.type !== "filter" || a.targets.some(t => t.by === "geometry")));
+
+  /** A feature picked in a list or a table: its id selected, its shape handed to the map actions. */
+  async function pickFeatures(widget, result, indexes) {
+    const ids = indexes.map(i => valueOf(result.rows[i], result.idField)).filter(v => v !== null && v !== undefined);
+    const geometries = indexes.map(i => (result.features[i] || {}).geometry).filter(Boolean);
+    await select(widget.id, ids.length ? { objectIds: ids, idField: result.idField, extent: extentOf(geometries) } : null, geometries);
+  }
+
+  const selectedIds = widget => new Set(((state.selections[widget.id] || {}).objectIds || []).map(String));
+
+  DRAW.listWidget = async (widget, body, plan) => {
+    const got = await answers(widget, plan, { geometry: needsGeometry(widget) });
+    const main = got.main || Object.values(got)[0];
+    if (!main) { fill(body, noData(widget)); return; }
+    if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
+    const result = main.result;
+    if (!result.rows.length) { fill(body, noData(widget)); return; }
+    const info = result.layer.info;
+    const template = typeof widget.raw.text === "string" && widget.raw.text.trim() ? widget.raw.text
+      : `{${(info && info.displayField) || result.idField}}`;
+    const script = D.formattingScript(widget);
+    const pickable = isSource(widget);
+    const chosen = selectedIds(widget);
+    // The one tab stop is written into the markup (second design review N3): fill() gives focus back as it draws, before
+    // roving() runs, and an option with no tabindex cannot take it.
+    const stop = Math.max(0, result.rows.findIndex(r => chosen.has(String(valueOf(r, result.idField)))));
+    const rows = result.rows.map((row, i) => {
+      const values = {};
+      for (const k of Object.keys(row)) values[k] = displayValue(info, k, row[k]);
+      let style = "";
+      if (script) {
+        try {
+          const out = D.runFormatting(Arcade, script, { $datapoint: row }) || {};
+          for (const [k, v] of Object.entries(out.attributes || {})) values[`expression/${k}`] = v;
+          // Body text: 4.5:1 against what it is drawn on, the row's own background or the surface (second review, R6).
+          const ground = out.backgroundColor ? safeColour(out.backgroundColor) : surfaceColour();
+          if (out.textColor) style += `color:${D.readableColour(safeColour(out.textColor), ground, "var(--ink)", 4.5)};`;
+          if (out.backgroundColor) style += `background:${safeColour(out.backgroundColor)};`;
+        } catch { /* a failing expression leaves the row as its template draws it */ }
+      }
+      const html = D.fillTemplate(template, values);
+      const id = String(valueOf(row, result.idField));
+      return pickable
+        ? `<li class="row" role="option" tabindex="${i === stop ? 0 : -1}" data-i="${i}" data-key="row-${h(id)}" aria-selected="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</li>`
+        : `<li><div class="row"${style ? ` style="${style}"` : ""}>${html}</div></li>`;
+    });
+    const name = h(D.stripTags(widget.caption) || widget.name || "List");
+    fill(body, pickable
+      ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""}>${rows.join("")}</ul>`
+      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`);
+    if (pickable) {
+      // One tab stop: the selected row, else the first; arrows, Home and End move, Enter and Space choose (UX review R9).
+      roving(body, "li.row", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
+        el => el.getAttribute("aria-selected") === "true");
+    }
+  };
+
+  DRAW.tableWidget = async (widget, body, plan) => {
+    const got = await answers(widget, plan, { geometry: needsGeometry(widget) });
+    const main = got.main || Object.values(got)[0];
+    if (!main) { fill(body, noData(widget)); return; }
+    if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
+    const result = main.result;
+    if (!result.rows.length) { fill(body, noData(widget)); return; }
+    const info = result.layer.info;
+    const columns = D.tableColumns(widget, (info && info.fields) || []);
+    const pickable = isSource(widget) && !!result.features;
+    const chosen = selectedIds(widget);
+    const held = state.drawn.get(widget.id);
+    const sort = held.sort || null;
+    const order = result.rows.map((_, i) => i);
+    if (sort) {
+      order.sort((a, b) => {
+        const x = valueOf(result.rows[a], sort.name), y = valueOf(result.rows[b], sort.name);
+        const c = x === y ? 0 : x === null ? 1 : y === null ? -1 : x < y ? -1 : 1;
+        return sort.desc ? -c : c;
+      });
+    }
+    const numeric = name => { const f = fieldOf(info, name); return f ? /Integer|Double|Single|OID/.test(f.type) : typeof valueOf(result.rows[0], name) === "number"; };
+    const head = columns.map((c, ci) => {
+      const now = sort && sort.name === c.name ? (sort.desc ? "descending" : "ascending") : "none";
+      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}</button></th>`;
+    }).join("");
+    const first = order.find(i => chosen.has(String(valueOf(result.rows[i], result.idField))));
+    const stopAt = first === undefined ? order[0] : first;
+    const bodyRows = order.map(i => {
+      const row = result.rows[i];
+      const id = String(valueOf(row, result.idField));
+      const on = pickable && chosen.has(id);
+      return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
+        const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format));
+        const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" tabindex="${i === stopAt ? 0 : -1}" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
+        return `<td${numeric(c.name) ? ' class="num"' : ""}>${cell}</td>`;
+      }).join("")}</tr>`;
+    }).join("");
+    const count = result.rows.length;
+    // The count above the table, where it is seen without scrolling (second design review).
+    fill(body, `<p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}</p>
+      <table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? "; the button in a row's first cell selects it" : ""}</caption>
+      <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`);
+    const sortBy = e => {
+      const button = e.target.closest("[data-sort]");
+      if (!button) return false;
+      const name = button.dataset.sort;
+      held.sort = sort && sort.name === name ? { name, desc: !sort.desc } : { name, desc: false };
+      DRAW.tableWidget(widget, body, plan);
+      return true;
+    };
+    // One handler for the body, assigned, whatever is drawn in it (second design review N1).
+    if (pickable) roving(body, "button.pickrow", el => pickFeatures(widget, result, el.getAttribute("aria-pressed") === "true" ? [] : [Number(el.dataset.i)]),
+      el => el.getAttribute("aria-pressed") === "true", sortBy);
+    else { body.onclick = sortBy; body.onkeydown = null; }
+  };
+
+  DRAW.detailsWidget = async (widget, body, plan) => {
+    const got = await answers(widget, plan);
+    const main = got.main || Object.values(got)[0];
+    if (!main) { fill(body, noData(widget)); return; }
+    if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
+    const result = main.result;
+    if (!result.rows.length) { fill(body, noData(widget)); return; }
+    const info = result.layer.info;
+    const held = state.drawn.get(widget.id);
+    const at = Math.min(held.at || 0, result.rows.length - 1);
+    const row = result.rows[at];
+    const values = {};
+    for (const k of Object.keys(row)) values[k] = displayValue(info, k, row[k]);
+    const content = typeof widget.raw.text === "string" && widget.raw.text.trim()
+      ? `<div class="dbRich">${D.fillTemplate(widget.raw.text, values)}</div>`
+      : `<dl>${Object.keys(row).filter(k => k !== result.idField).map(k => {
+        const f = fieldOf(info, k);
+        return `<dt>${h((f && f.alias) || k)}</dt><dd>${h(values[k])}</dd>`;
+      }).join("")}</dl>`;
+    fill(body, `<div class="dbDetails">${content}
+      ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
+        <span>${at + 1} of ${result.rows.length}</span>
+        <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
+    body.onclick = e => {
+      const b = e.target.closest("[data-step]");
+      if (!b) return;
+      held.at = Math.max(0, Math.min(result.rows.length - 1, at + Number(b.dataset.step)));
+      DRAW.detailsWidget(widget, body, plan);
+    };
+  };
+
+  // ---- text and content
+
+  /** The first answer's first row as template values, for rich text and embedded content that read a dataset. */
+  async function firstRowValues(widget, plan) {
+    if (!plan.length) return {};
+    const got = await answers(widget, plan);
+    const main = got.main || Object.values(got)[0];
+    if (!main || main.result.waiting || !main.result.rows.length) return {};
+    const row = main.result.rows[0];
+    const info = main.result.layer && main.result.layer.info;
+    const values = {};
+    for (const k of Object.keys(row)) values[k] = displayValue(info, k, row[k]);
+    return values;
+  }
+
+  DRAW.richTextWidget = async (widget, body, plan) => {
+    const values = await firstRowValues(widget, plan);
+    const text = typeof widget.raw.text === "string" ? widget.raw.text : "";
+    fill(body, text.trim() ? `<div class="dbRich">${D.fillTemplate(text, values)}</div>` : stateLine("This rich text is empty."));
+  };
+
+  DRAW.embeddedContentWidget = async (widget, body, plan) => {
+    const values = await firstRowValues(widget, plan);
+    const raw = String(widget.raw.url || "").replace(/\{([^{}]+)\}/g, (m, k) => (k in values ? encodeURIComponent(values[k]) : m));
+    const url = D.safeUrl(raw);
+    if (!url) { fill(body, stateLine("This embedded content has no address it can open.")); return; }
+    let parsed = null;
+    try { parsed = new URL(url, location.href); } catch { /* not an address */ }
+    const own = parsed && parsed.origin === location.origin;
+    if (widget.raw.contentType === "image" && own) {
+      fill(body, `<div class="dbEmbed"><img src="${h(parsed.href)}" alt="${h(widget.name || "Embedded image")}"></div>`);
+      return;
+    }
+    // Another site is never framed here (ADR-320 §5.3): it is a link that opens in its own tab.
+    fill(body, `<p class="dbState">${h(widget.raw.contentType === "image" ? "An image from another site" : widget.raw.contentType === "video" ? "A video" : "A page")}
+      is embedded here. <a href="${h(parsed ? parsed.href : url)}" target="_blank" rel="noopener noreferrer">Open it in a new tab</a>${parsed && !own ? ` (${h(parsed.host)})` : ""}.</p>`);
+  };
+
+  // ---- selectors
+
+  DRAW.categorySelectorWidget = async (widget, body, plan) => {
+    const raw = widget.raw;
+    const label = D.stripTags(widget.caption) || widget.name || "Category";
+    const cat = raw.category || {};
+    let options = [];
+    let info = null;
+    let fieldName = D.selectionField(widget);
+    if (cat.type === "static" || cat.type === "staticValues") {
+      options = (cat.staticValues || cat.values || []).map(v => (v && typeof v === "object" ? { value: v.value, label: v.label || String(v.value) } : { value: v, label: String(v) }));
+      fieldName = cat.fieldName || fieldName;
+    } else {
+      const got = await answers(widget, plan);
+      const main = got.main || Object.values(got)[0];
+      if (!main) { fill(body, stateLine("This selector reads no data.")); return; }
+      if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
+      info = main.result.layer && main.result.layer.info;
+      options = main.result.rows.map(r => {
+        const v = valueOf(r, fieldName);
+        const f = fieldOf(info, fieldName);
+        const coded = f && f.domain && f.domain.type === "codedValue" ? (f.domain.codedValues || []).find(c => c.code === v) : null;
+        return { value: v, label: coded ? coded.name : D.categoryLabel(v, cat) };
+      });
+    }
+    const chosen = selectedValues(widget);
+    const id = `dbsel-${widget.id}`;
+    // The labels a value is shown by, for the other widgets' "Filtered by" lines (UX review R3).
+    state.drawn.get(widget.id).labels = Object.fromEntries(options.map(o => [valueKey(o.value), o.label]));
+    const allowNone = !(raw.selection && raw.selection.allowNone === false);
+    const multiple = widget.multiple;
+    const display = raw.displayType || raw.preferredDisplayType || "dropdown";
+
+    // The single selector's default, applied once (format note §8, `defaultSelection: "first"`).
+    const held = state.drawn.get(widget.id);
+    if (!held.defaulted && !multiple && raw.selection && raw.selection.defaultSelection === "first" && options.length && !state.selections[widget.id]) {
+      held.defaulted = true;
+      const f = fieldOf(info, fieldName);
+      state.selections[widget.id] = { values: [options[0].value], fieldType: f ? f.type : undefined, field: fieldName };
+      chosen.add(valueKey(options[0].value));
+      queueMicrotask(() => redrawTargets(widget.id));
+    }
+
+    if (display === "dropdown" && !multiple) {
+      fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label>
+        <select id="${h(id)}">${allowNone ? `<option value="">All</option>` : ""}${options.map((o, i) =>
+          `<option value="${i}"${chosen.has(valueKey(o.value)) ? " selected" : ""}>${h(o.label)}</option>`).join("")}</select></div>`);
+      body.onchange = e => {
+        if (e.target.id !== id) return;
+        const i = e.target.value;
+        const f = fieldOf(info, fieldName);
+        select(widget.id, i === "" ? null : { values: [options[Number(i)].value], fieldType: f ? f.type : undefined, field: fieldName });
+      };
+      return;
+    }
+    const kind = multiple ? "checkbox" : "radio";
+    if (display === "dropdown") {
+      // Several values from a drop-down: a disclosure holding the boxes, so a header selector stays one line high.
+      // The closed control says what it filters by: the names, or "3 of 7" (UX review R2); it is named by its label and
+      // that summary together.
+      const names = options.filter(o => chosen.has(valueKey(o.value))).map(o => o.label);
+      const held2 = state.drawn.get(widget.id);
+      fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
+        <details class="dbDrop"${held2.dropOpen ? " open" : ""}><summary id="${h(id)}-sum" aria-labelledby="${h(id)}-label ${h(id)}-sum">${h(D.selectionSummary(names, options.length))}</summary>
+        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
+        </details></div>`);
+      const drop = body.querySelector("details.dbDrop");
+      drop.addEventListener("toggle", () => { held2.dropOpen = drop.open; });
+      body.onchange = e => {
+        if (e.target.name !== id) return;
+        const boxes = [...body.querySelectorAll(`input[name="${CSS.escape(id)}"]:checked`)];
+        const picked = boxes.map(x => options[Number(x.value)].value);
+        $(`${id}-sum`).textContent = D.selectionSummary(boxes.map(x => options[Number(x.value)].label), options.length);
+        const f = fieldOf(info, fieldName);
+        select(widget.id, picked.length ? { values: picked, fieldType: f ? f.type : undefined, field: fieldName } : null);
+      };
+      return;
+    }
+    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="opts">
+      ${!multiple && allowNone ? `<label><input type="radio" name="${h(id)}" id="${h(id)}-none" value=""${chosen.size ? "" : " checked"}> All</label>` : ""}
+      ${options.map((o, i) => `<label><input type="${kind}" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}
+      </div></fieldset></div>`);
+    body.onchange = e => {
+      if (e.target.name !== id) return;
+      const picked = [...body.querySelectorAll(`input[name="${CSS.escape(id)}"]:checked`)].map(x => x.value).filter(v => v !== "").map(i => options[Number(i)].value);
+      const f = fieldOf(info, fieldName);
+      select(widget.id, picked.length ? { values: picked, fieldType: f ? f.type : undefined, field: fieldName } : null);
+    };
+  };
+
+  /** The field type a number or date selector's targets read, for its literals. */
+  DRAW.numberSelectorWidget = async (widget, body) => {
+    const raw = widget.raw;
+    const sel = raw.selection || {};
+    const label = D.stripTags(widget.caption) || widget.name || "Number";
+    const id = `dbnum-${widget.id}`;
+    const now = state.selections[widget.id] || {};
+    const range = sel.type !== "single";
+    const step = Number(sel.step) > 0 ? Number(sel.step) : "any";
+    const attrs = `${Number.isFinite(Number(sel.min)) ? ` min="${Number(sel.min)}"` : ""}${Number.isFinite(Number(sel.max)) ? ` max="${Number(sel.max)}"` : ""} step="${step}"`;
+    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="pair">
+      ${range
+        ? `<label for="${h(id)}-min" class="vh">${h(label)}, from</label><input type="number" id="${h(id)}-min" placeholder="From"${attrs} value="${h(now.min ?? "")}">
+           <span aria-hidden="true">–</span>
+           <label for="${h(id)}-max" class="vh">${h(label)}, to</label><input type="number" id="${h(id)}-max" placeholder="To"${attrs} value="${h(now.max ?? "")}">`
+        : `<label for="${h(id)}-v" class="vh">${h(label)}</label><input type="number" id="${h(id)}-v"${attrs} value="${h(now.min ?? now.max ?? "")}">`}
+      </div></fieldset></div>`);
+    body.onchange = () => {
+      const read = x => { const el = $(x); return el && el.value !== "" && Number.isFinite(Number(el.value)) ? Number(el.value) : ""; };
+      if (range) { select(widget.id, { min: read(`${id}-min`), max: read(`${id}-max`), fieldType: "esriFieldTypeDouble" }); return; }
+      const v = read(`${id}-v`);
+      const op = sel.operator || "equal";
+      const selection = op === "greater_or_equal" || op === "greater" ? { min: v, max: "" } : op === "less_or_equal" || op === "less" ? { min: "", max: v } : { min: v, max: v };
+      select(widget.id, { ...selection, fieldType: "esriFieldTypeDouble" });
+    };
+  };
+
+  DRAW.dateSelectorWidget = async (widget, body) => {
+    const raw = widget.raw;
+    const option = raw.datePickerOption || {};
+    const label = D.stripTags(widget.caption) || widget.name || "Date";
+    const id = `dbdate-${widget.id}`;
+    const now = state.selections[widget.id] || {};
+    const range = option.selectionType !== "single";
+    const day = ms => { if (ms === "" || ms === null || ms === undefined) return ""; const d = new Date(Number(ms)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="pair">
+      <label for="${h(id)}-min" class="vh">${h(label)}${range ? ", from" : ""}</label><input type="date" id="${h(id)}-min" value="${h(day(now.min))}">
+      ${range ? `<span aria-hidden="true">–</span><label for="${h(id)}-max" class="vh">${h(label)}, to</label><input type="date" id="${h(id)}-max" value="${h(day(now.maxDay))}">` : ""}
+      </div></fieldset></div>`);
+    body.onchange = () => {
+      const local = (x, end) => {
+        const el = $(x);
+        if (!el || !el.value) return "";
+        const [y, m, d] = el.value.split("-").map(Number);
+        return end ? new Date(y, m - 1, d + 1).getTime() - 1000 : new Date(y, m - 1, d).getTime();
+      };
+      const min = local(`${id}-min`, false);
+      const max = range ? local(`${id}-max`, true) : (min === "" ? "" : local(`${id}-min`, true));
+      select(widget.id, { min, max, maxDay: range ? local(`${id}-max`, false) : "", fieldType: "esriFieldTypeDate" });
+    };
+  };
+
+  // ---- map and legend
+
+  const ESRI = new ol.format.EsriJSON();
+  const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+  /** An Esri colour array as CSS. */
+  const css = (rgba, fallback) => D.colourOf(rgba) || fallback;
+
+  /**
+   * A small reading of an Esri symbol as an OpenLayers style: simple marker, line and fill. The map viewer draws more;
+   * this is its own smaller copy because the viewer's page script cannot be loaded beside a dashboard (D-502).
+   */
+  function symbolStyle(symbol, fallback) {
+    const colour = css(symbol && symbol.color, fallback);
+    if (!symbol || symbol.type === "esriSMS" || symbol.type === "esriPMS") {
+      const size = Math.max(4, Math.min(30, Number(symbol && symbol.size) || 8)) * 1.33 / 2;
+      const outline = symbol && symbol.outline ? css(symbol.outline.color, "#ffffff") : "#ffffff";
+      return new ol.style.Style({ image: new ol.style.Circle({ radius: size, fill: new ol.style.Fill({ color: colour }), stroke: new ol.style.Stroke({ color: outline, width: 1 }) }) });
+    }
+    if (symbol.type === "esriSLS") return new ol.style.Style({ stroke: new ol.style.Stroke({ color: colour, width: Math.max(1, (Number(symbol.width) || 1) * 1.33) }) });
+    const outline = symbol.outline || {};
+    return new ol.style.Style({
+      fill: new ol.style.Fill({ color: css(symbol.color, "rgba(0,0,0,0)") }),
+      stroke: new ol.style.Stroke({ color: css(outline.color, fallback), width: Math.max(0.5, (Number(outline.width) || 1) * 1.33) }),
+    });
+  }
+
+  /** A layer's renderer as a style function and legend rows: simple, unique value, class breaks (D-502). */
+  function rendererStyle(drawingInfo, fallback) {
+    const renderer = drawingInfo && drawingInfo.renderer;
+    if (!renderer) { const s = symbolStyle(null, fallback); return { style: s, legend: [{ label: "", colour: fallback }] }; }
+    if (renderer.type === "uniqueValue" && renderer.field1) {
+      const by = new Map((renderer.uniqueValueInfos || []).map(u => [String(u.value), symbolStyle(u.symbol, fallback)]));
+      const other = renderer.defaultSymbol ? symbolStyle(renderer.defaultSymbol, fallback) : null;
+      return {
+        style: f => by.get(String(f.get(renderer.field1))) || other,
+        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback) })),
+      };
+    }
+    if (renderer.type === "classBreaks" && renderer.field) {
+      const breaks = (renderer.classBreakInfos || []).map(b => ({ max: Number(b.classMaxValue), style: symbolStyle(b.symbol, fallback), b })).sort((a, b) => a.max - b.max);
+      return {
+        style: f => { const v = Number(f.get(renderer.field)); const hit = breaks.find(b => v <= b.max); return hit ? hit.style : null; },
+        legend: breaks.map(b => ({ label: b.b.label || `≤ ${b.max}`, colour: css(b.b.symbol && b.b.symbol.color, fallback) })),
+      };
+    }
+    return { style: symbolStyle(renderer.symbol, fallback), legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback) }] };
+  }
+
+  DRAW.mapWidget = async (widget, body) => {
+    const made = (async () => {
+      if (!widget.raw.itemId) throw new Error("This map widget names no web map.");
+      const webmap = await webmapOf(widget.raw.itemId);
+      // Drawn hidden under the loading line until it is framed, so the reader never sees the world before the place (R4).
+      fill(body, `<p class="dbState dbMapLoading">Loading the map…</p><div class="dbMap" role="region" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Map")}" style="visibility:hidden"></div>`);
+      const target = body.querySelector(".dbMap");
+      const base = new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) });
+      const map = new ol.Map({ target, layers: [base], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
+      const layers = new Map();
+      const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
+      const ops = operationalLayers(webmap).filter(l => l.url && l.visibility !== false);
+      for (const [i, op] of ops.entries()) {
+        const url = layerUrl(op.url, op.layerId);
+        let info = null;
+        try { info = await layerInfoOf(url); } catch (e) { layers.set(op.id, { op, url, error: e }); continue; }
+        if (!info || !/Feature Layer|Table/i.test(info.type || "Feature Layer") || !info.geometryType) { layers.set(op.id, { op, url, info, skipped: true }); continue; }
+        const drawingInfo = (op.layerDefinition && op.layerDefinition.drawingInfo) || info.drawingInfo;
+        const look = rendererStyle(drawingInfo, colours[i % colours.length]);
+        const source = new ol.source.Vector();
+        const layer = new ol.layer.Vector({ source, style: look.style });
+        map.addLayer(layer);
+        layers.set(op.id, { op, url, info, layer, source, legend: look.legend });
+      }
+      const flashLayer = new ol.layer.Vector({ source: new ol.source.Vector(), style: new ol.style.Style({
+        image: new ol.style.Circle({ radius: 11, stroke: new ol.style.Stroke({ color: "#ff00ff", width: 3 }) }),
+        stroke: new ol.style.Stroke({ color: "#ff00ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(255,0,255,.15)" }) }) });
+      map.addLayer(flashLayer);
+
+      const ctx = { widget, map, layers, webmap,
+        async refilter() {
+          const filters = D.mapLayerConditions(state.model, widget.id, state.selections, { wiring: state.wiring });
+          let refused = 0;
+          await Promise.all([...layers.values()].filter(l => l.source).map(async l => {
+            const where = D.and((l.op.layerDefinition || {}).definitionExpression || "", filters[l.op.id] || "");
+            try {
+              const body = await api(`${l.url}/query`, { f: "json", where, outFields: "*", returnGeometry: "true", outSR: "4326", resultRecordCount: String(Math.min(state.model.maxPaginationRecords, 5000)) });
+              const features = ESRI.readFeatures(body, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" });
+              l.source.clear();
+              l.source.addFeatures(features);
+            } catch { refused++; l.source.clear(); }
+          }));
+          return refused;
+        },
+        geometriesToExtent(geometries) {
+          const features = geometries.map(g => new ol.Feature(ESRI.readGeometry(g, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" })));
+          const extent = ol.extent.createEmpty();
+          for (const f of features) ol.extent.extend(extent, f.getGeometry().getExtent());
+          return { extent, features };
+        },
+        zoom(geometries) {
+          const { extent } = ctx.geometriesToExtent(geometries);
+          if (!ol.extent.isEmpty(extent)) map.getView().fit(extent, { padding: [40, 40, 40, 40], maxZoom: 17, duration: 300 });
+        },
+        pan(geometries) {
+          const { extent } = ctx.geometriesToExtent(geometries);
+          if (!ol.extent.isEmpty(extent)) map.getView().animate({ center: ol.extent.getCenter(extent), duration: 300 });
+        },
+        flash(geometries) {
+          const { features } = ctx.geometriesToExtent(geometries);
+          const src = flashLayer.getSource();
+          let n = 0;
+          const repeats = Math.max(1, Math.min(10, Number(widget.raw.flashRepeats) || 3));
+          clearInterval(ctx.flashing);
+          ctx.flashing = setInterval(() => {
+            if (n % 2 === 0) src.addFeatures(features); else src.clear();
+            if (++n >= repeats * 2) { clearInterval(ctx.flashing); src.clear(); }
+          }, 260);
+        },
+      };
+      const refused = await ctx.refilter();
+
+      // Where to look: the web map's own viewpoint, else every feature drawn.
+      const vp = webmap.initialState && webmap.initialState.viewpoint && webmap.initialState.viewpoint.targetGeometry;
+      let framed = false;
+      if (vp && Number.isFinite(vp.xmin)) {
+        const wkid = (vp.spatialReference && (vp.spatialReference.latestWkid || vp.spatialReference.wkid)) || 102100;
+        const proj = wkid === 4326 ? "EPSG:4326" : "EPSG:3857";
+        const extent = ol.proj.transformExtent([vp.xmin, vp.ymin, vp.xmax, vp.ymax], proj, "EPSG:3857");
+        if (extent.every(Number.isFinite)) { map.getView().fit(extent, { size: map.getSize() || [400, 300] }); framed = true; }
+      }
+      if (!framed) {
+        const all = ol.extent.createEmpty();
+        for (const l of layers.values()) if (l.source && l.source.getFeatures().length) ol.extent.extend(all, l.source.getExtent());
+        if (!ol.extent.isEmpty(all)) map.getView().fit(all, { padding: [30, 30, 30, 30], maxZoom: 16, size: map.getSize() || [400, 300] });
+      }
+      new ResizeObserver(() => map.updateSize()).observe(target);
+      body.querySelector(".dbMapLoading")?.remove();
+      target.style.visibility = "";
+      map.updateSize();
+      const viewport = target.querySelector(".ol-viewport");
+      if (viewport) { viewport.tabIndex = 0; viewport.setAttribute("aria-label", "Map; use the zoom buttons to zoom"); }
+
+      if (widget.raw.showPopup !== false) {
+        map.on("singleclick", e => {
+          const hit = map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 });
+          target.querySelector(".dbPopup")?.remove();
+          if (!hit || hit.layer === flashLayer) return;
+          const held = [...layers.values()].find(l => l.layer === hit.layer);
+          const props = { ...hit.f.getProperties() };
+          delete props.geometry;
+          const card = document.createElement("div");
+          card.className = "dbPopup";
+          card.setAttribute("role", "dialog");
+          card.setAttribute("aria-label", held ? held.op.title || "Feature" : "Feature");
+          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><b>${h(held ? held.op.title || "" : "")}</b>
+            <div class="dbDetails"><dl>${Object.entries(props).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(held && held.info, k) || {}).alias || k)}</dt><dd>${h(displayValue(held && held.info, k, v))}</dd>`).join("")}</dl></div>`;
+          card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
+          target.appendChild(card);
+          card.querySelector(".close").focus({ preventScroll: true });
+        });
+      }
+      const problems = [...layers.values()].filter(l => l.error).length + refused;
+      if (problems) {
+        const note = document.createElement("p");
+        note.className = "dbState bad";
+        note.style.cssText = "position:absolute;top:6px;left:50%;transform:translateX(-50%);background:var(--veil);margin:0;padding:4px 8px;border-radius:4px";
+        note.textContent = `${problems} of its layers could not be read for you.`;
+        target.appendChild(note);
+      }
+      return ctx;
+    })();
+    state.maps.set(widget.id, made.catch(() => null));
+    await made;
+  };
+
+  DRAW.legendWidget = async (widget, body) => {
+    const ctx = await state.maps.get(widget.raw.mapWidgetId);
+    if (!ctx) { fill(body, stateLine("This legend's map is not on the dashboard or could not be drawn.")); return; }
+    const rows = [...ctx.layers.values()].filter(l => l.legend).map(l => l.legend.length === 1 && !l.legend[0].label
+      ? `<li><span class="dbSwatch" style="background:${safeColour(l.legend[0].colour)}"></span> <b>${h(l.op.title || l.info.name || "")}</b></li>`
+      : `<li><b>${h(l.op.title || l.info.name || "")}</b>
+      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li><span class="dbSwatch" style="background:${safeColour(r.colour)}"></span> ${h(r.label || l.op.title || "")}</li>`).join("")}</ul></li>`);
+    fill(body, rows.length ? `<ul class="dbList">${rows.join("")}</ul>` : stateLine("Its map has no layers with a legend."));
+    // A legend longer than its box scrolls, and a keyboard has to be able to scroll it (UX review R14).
+    if (body.scrollHeight > body.clientHeight + 2) {
+      body.tabIndex = 0;
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-label", D.stripTags(widget.caption) || widget.name || "Legend");
+    }
+  };
+
+  // --------------------------------------------------------------------------------------------- refresh
+
+  /** Re-asks a widget's queries on its refresh interval while the page is visible (ADR-320 §5.9). */
+  async function scheduleRefresh() {
+    for (const widget of state.model.widgets.values()) {
+      if (!widget.drawn) continue;
+      const minutes = [];
+      for (const d of widget.datasets) {
+        if (d.refreshInterval) minutes.push(d.refreshInterval);
+        if (d.source && d.source.type === "arcadeDataSource") {
+          const item = state.model.arcadeItems.get(d.source.itemId);
+          if (item && Number(item.refreshInterval)) minutes.push(Number(item.refreshInterval));
+        }
+        if (d.source && d.source.type === "layerDataSource") {
+          try { const l = await layerFor(d.source); if (l.refreshInterval) minutes.push(l.refreshInterval); } catch { /* said in the widget */ }
+        }
+      }
+      if (widget.type === "mapWidget" && widget.raw.itemId) {
+        try { for (const op of operationalLayers(await webmapOf(widget.raw.itemId))) if (Number(op.refreshInterval)) minutes.push(Number(op.refreshInterval)); } catch { /* said in the widget */ }
+      }
+      if (!minutes.length) continue;
+      const every = Math.max(0.1, Math.min(...minutes)) * 60000;
+      state.timers.push(setInterval(async () => {
+        if (document.hidden) return;
+        if (widget.type === "mapWidget") { const ctx = await state.maps.get(widget.id); if (ctx) ctx.refilter(); }
+        else drawWidget(widget);
+      }, every));
+    }
+  }
+
+  $("dbRefresh").addEventListener("click", async () => {
+    say("Refreshing…");
+    layerInfos.clear();
+    const results = await loadAll([...state.model.widgets.values()].filter(w => w.type !== "mapWidget"));
+    for (const ctx of state.maps.values()) { const c = await ctx; if (c) await c.refilter(); }
+    const failed = results.filter(r => r === false).length;
+    say(`Refreshed${failed ? `; ${failed} widget${failed === 1 ? "" : "s"} could not read their data` : ""}.`, failed > 0);
+  });
+
+  $("dbClear").addEventListener("click", async () => {
+    const sources = Object.keys(state.selections);
+    state.selections = {};
+    $("dbClear").hidden = true;
+    for (const id of sources) {
+      const held = state.drawn.get(id);
+      if (held) drawWidget(held.widget);
+      await redrawTargets(id);
+    }
+    say("Every selection was cleared.");
+    $("dbRefresh").focus();
+  });
+
+  // --------------------------------------------------------------------------------------------- for the designer
+
+  const page = {
+    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl,
+    get itemId() { return ITEM_ID; },
+  };
+  window.GraticulaDashboardPage = page;
+
+  start();
+})();

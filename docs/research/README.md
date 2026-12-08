@@ -81,3 +81,5 @@ or undocumented internals.
   own would cost, and why the answer became *adopt `pyogrio` in a Python worker* once GDAL and
   non-.NET were both allowed. Answers [Q-108](../open-questions.md), opens
   [Q-120](../open-questions.md).
+- [dashboards-item-format.md](dashboards-item-format.md) — the ArcGIS Dashboards item JSON, two families, read from
+  real items in our own words and examples, for [ADR-320](../adr/ADR-320-graticula-runs-arcgis-dashboards-items.md).

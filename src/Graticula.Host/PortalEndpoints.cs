@@ -2257,17 +2257,41 @@ internal static partial class PortalEndpoints
         // <b>The same answer whether it does not exist or is not visible.</b> A
         // caller who may not see an item must not be able to tell the two apart,
         // which is the rule every other surface here applies.
-        return Results.Json(
-            new
-            {
-                error = new
+        return ItemRefused(context);
+    }
+
+    /// <summary>
+    /// What a caller is told about an item it may not read, or one that is not there: the same answer for both.
+    /// </summary>
+    /// <remarks>
+    /// <b>An anonymous caller is told that signing in would help — ADR-321 §5.5.</b> A Maps SDK page offers its viewer
+    /// sign-in only for an answer that says permission is missing; given 400 *does not exist* for a private web map, an
+    /// Experience Builder experience drew "Creating map failed" and never asked (measured 2026-11-24). ArcGIS portals
+    /// answer an anonymous read of a private item 403 <c>GWM_0003</c>. Here a missing id gets it too, so an anonymous
+    /// caller still cannot tell a private item from no item; a signed-in caller keeps the 400, since signing in again
+    /// would not help them.
+    /// </remarks>
+    internal static IResult ItemRefused(HttpContext context)
+    {
+        RequestPrincipal? current = context.Features.Get<RequestPrincipal>();
+
+        if (current is null || current.Principal == Principal.Anonymous)
+        {
+            return Results.Json(
+                new
                 {
-                    code = 400,
-                    message = "Item does not exist or is inaccessible.",
-                    details = Array.Empty<string>(),
+                    error = new
+                    {
+                        code = 403,
+                        messageCode = "GWM_0003",
+                        message = "You do not have permissions to access this resource or perform this operation.",
+                        details = Array.Empty<string>(),
+                    },
                 },
-            },
-            statusCode: StatusCodes.Status400BadRequest);
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        return Unknown("Item");
     }
 
     /// <summary>The file name an item's <c>thumbnail</c> field names, under <c>info/</c>.</summary>
@@ -2474,7 +2498,7 @@ internal static partial class PortalEndpoints
             return Results.Ok(new { });
         }
 
-        return Unknown("Item");
+        return ItemRefused(context);
     }
 
     /// <summary>Every service this caller may see, running.</summary>

@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's dashboards — ADR-320, by owner decision ("Kendi çalıştırıcımız, ArcGIS JSON'unu okur").
+
+  <b>An ArcGIS Dashboards item, drawn from its own JSON.</b> `?id=` names a Dashboard item; the page reads its data
+  (`/sharing/rest/content/items/{id}/data`) in either observed family (dashboard-core.js), asks each widget's layer the
+  query any ArcGIS client would ask, with the viewer's own rights, and wires the selectors and actions between widgets.
+  `#mode=edit` (or `?mode=edit`) opens the designer beside it (dashboard-designer.js), which saves the same JSON back
+  through the item's `update`.
+
+  <b>No inline script</b>, because the console's policy has no `'unsafe-inline'` and
+  `No_console_page_carries_an_inline_script` enforces it. The style block is allowed.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+
+<style>
+  /* TOKENS-FROM: console.css. Copies of the console's :root (light) and :root[data-theme="dark"] values, as the other
+     map pages (webmap.html, view.html, map.html, scene.html) carry them; --veil, --map-bg and --float are the map pages'. */
+  :root {
+    color-scheme: light;
+    --paper: #f4f6f9; --surface: #ffffff; --surface-2: #f1f4f8; --surface-3: #e7ecf3;
+    --ink: #101826; --muted: #566275; --faint: #616b7a;
+    --rule: #e3e8ef; --rule-strong: #cfd7e3; --control-edge: #7e889a;
+    --accent: #1565d8; --accent-soft: #e8f0fe; --accent-ink: #1257c2; --accent-line: #bcd2fa; --on-accent: #ffffff;
+    --alert: #a5342a; --alert-soft: #fceceb; --alert-line: #edc4c0;
+    --warn: #8a5a08; --warn-soft: #fdf2e0; --warn-line: #e8d3a8;
+    --veil: rgba(255, 255, 255, .94); --map-bg: #dce7ec;
+    --lift: 0 1px 2px rgba(16, 24, 38, .05); --float: 0 8px 24px -12px rgba(16, 24, 38, .35);
+    --round: 5px; --round-lg: 8px;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
+    --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink);
+    --ol-subtle-foreground-color: var(--muted); --ol-subtle-background-color: transparent;
+    /* A chart's categorical colours when the dashboard names none: distinguishable, and AA on both grounds. */
+    --c1: #1f5fa8; --c2: #b8422e; --c3: #2f7a55; --c4: #92620d; --c5: #6b3fa0; --c6: #0b6157; --c7: #a63a6b; --c8: #4d5b70;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0a1120; --surface: #0f1828; --surface-2: #142034; --surface-3: #1b2840;
+    --ink: #e6ebf4; --muted: #9aa7bd; --faint: #8592aa;
+    --rule: #1f2b40; --rule-strong: #2b3a55; --control-edge: #62739a;
+    --accent: #2563eb; --accent-soft: #11264a; --accent-ink: #6aa6ff; --accent-line: #24497f;
+    --alert: #f58a7f; --alert-soft: #3a1714; --alert-line: #6a2a24;
+    --warn: #f0bd5c; --warn-soft: #33260c; --warn-line: #5a4416;
+    --veil: rgba(15, 24, 40, .94); --map-bg: #13233a;
+    --lift: 0 1px 2px rgba(0, 0, 0, .4); --float: 0 8px 24px -10px rgba(0, 0, 0, .7);
+    --c1: #6aa6ff; --c2: #f58a7f; --c3: #6fcf9b; --c4: #f0bd5c; --c5: #c39bf0; --c6: #4fd1c5; --c7: #f08cbf; --c8: #a9b6cc;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--paper); }
+  a { color: var(--accent-ink); }
+  button, select, input, textarea { font: inherit; font-size: 13px; color: inherit; }
+  button { padding: 5px 12px; cursor: pointer; border: 1px solid var(--control-edge); border-radius: var(--round);
+           background: var(--surface); min-height: 32px; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.primary:hover:not(:disabled) { color: var(--on-accent); filter: brightness(1.08); }
+  button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: default; }
+  input, select, textarea { border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface);
+                            padding: 4px 8px; min-height: 32px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; padding: 0; margin: 0; width: 16px; height: 16px; flex: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  #frame { display: grid; grid-template-rows: auto auto auto 1fr; height: 100%; }
+  body.designing #frame { grid-template-columns: minmax(0, 1fr) 360px; }
+  #studioBar { grid-row: 1; } #dbHead { grid-row: 2; } #dbNotices { grid-row: 3; } #dbMain { grid-row: 4; }
+
+  /* Studio's bar, as the map pages draw it. */
+  #studioBar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 20px; min-height: 52px;
+               background: var(--surface); border-bottom: 1px solid var(--rule); min-width: 0; }
+  #brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; flex: none; }
+  #brand svg { width: 28px; height: 28px; display: block; }
+  #brand .name { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  #brand .surf { font-size: 14px; font-weight: 500; color: var(--muted); }
+  #studioNav { display: flex; gap: 2px; margin-left: 8px; min-width: 0; overflow: auto; align-self: stretch; }
+  #studioNav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); font-size: 15px; font-weight: 500;
+                 text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
+  #studioNav a:hover { color: var(--ink); }
+  #studioNav a[aria-current="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+  #dbNavMenu .sheet a[aria-current="true"] { font-weight: 650; color: var(--accent-ink); }
+  #studioBar .end { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
+  #studioBar .end a.btn { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--control-edge);
+                          border-radius: var(--round); text-decoration: none; color: var(--ink); }
+  #dbAccount { color: var(--ink); text-decoration: none; font-weight: 500; }
+  #dbNavMenu .sheet .dbMenuSignIn { display: none; }
+  #dbNavMenu { display: none; position: relative; }
+  #dbNavMenu > summary { list-style: none; cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+                         border: 1px solid var(--control-edge); border-radius: var(--round); }
+  #dbNavMenu > summary::-webkit-details-marker { display: none; }
+  #dbNavMenu .sheet { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px; display: flex; flex-direction: column;
+                      background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--float); padding: 6px 0; }
+  #dbNavMenu .sheet a { padding: 10px 16px; color: var(--ink); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+
+  /* The dashboard's own header: its title, subtitle and header selectors, and what the viewer can do. */
+  #dbHead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 20px;
+            background: var(--surface); border-bottom: 1px solid var(--rule); min-width: 0; }
+  #dbTitleBox { min-width: 0; flex: 1 1 240px; }
+  #dbTitle { margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
+  #dbSubtitle { margin: 0; font-size: 13px; color: var(--muted); }
+  #dbHeaderSelectors { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; }
+  #dbHeaderSelectors .dbWidget { border: 0; box-shadow: none; padding: 0; background: none; min-height: 0; }
+  #dbActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #dbActions a.btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--control-edge);
+                     border-radius: var(--round); text-decoration: none; color: var(--ink); background: var(--surface); }
+  #dbActions a.btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+  #dbSays { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--muted); min-height: 1.2em; }
+  #dbSays.bad { color: var(--alert); }
+  #dbNotices { grid-column: 1 / -1; margin: 0; padding: 6px 20px; font-size: 13px; color: var(--warn); background: var(--warn-soft);
+               border-bottom: 1px solid var(--warn-line); }
+
+  #dbMain { grid-column: 1; min-height: 0; min-width: 0; padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  #dbLayout { flex: 1 1 auto; min-height: 520px; display: flex; flex-direction: column; gap: 8px; }
+  #dbLayout > .dbStack:first-child { flex: 1 1 auto; }
+  #dbLayout > .dbUnplaced { flex: 0 0 120px; }
+  .dbDropLabel { font-size: 12.5px; color: var(--muted); }
+  .dbDrop { position: relative; }
+  .dbDrop > summary { list-style: none; cursor: pointer; min-height: 32px; min-width: 10em; max-width: 22em; padding: 5px 28px 5px 10px;
+                      border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface);
+                      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+  .dbDrop > summary::-webkit-details-marker { display: none; }
+  .dbDrop > summary::after { content: "▾"; position: absolute; right: 9px; top: 5px; color: var(--muted); }
+  .dbDrop > .opts { position: absolute; z-index: 40; max-height: 280px; overflow: auto; top: calc(100% + 4px); left: 0; min-width: 100%; padding: 6px 10px;
+                    background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--float); }
+  .dbStack { display: flex; min-width: 0; min-height: 0; gap: 8px; flex: 1 1 auto; }
+  .dbStack.col { flex-direction: row; }
+  .dbStack.row { flex-direction: column; }
+  .dbCell { display: flex; min-width: 0; min-height: 0; }
+  .dbCell > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
+
+  .dbTabs { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border: 1px solid var(--rule);
+            border-radius: var(--round-lg); box-shadow: var(--lift); }
+  .dbTabs [role="tablist"] { display: flex; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--rule); overflow-x: auto; flex: none; }
+  .dbTabs [role="tab"] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted);
+                         padding: 6px 10px; white-space: nowrap; }
+  .dbTabs [role="tab"][aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .dbTabs .dbTabPanel { flex: 1 1 auto; min-height: 0; display: flex; }
+  .dbTabs .dbTabPanel > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
+  .dbTabs .dbTabPanel > .dbWidget { border: 0; box-shadow: none; border-radius: 0; }
+
+  .dbWidget { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 10px 12px;
+              background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); box-shadow: var(--lift);
+              overflow: hidden; }
+  /* A selector is a few controls, not a box of content: nothing in it is clipped, so its drop-down opens over what is
+     below and its focus ring is whole (UX review R1, R7). */
+  .dbWidget[data-type$="SelectorWidget"], .dbWidget[data-type$="SelectorWidget"] .dbBody { overflow: visible; }
+  .dbWidget[data-type$="SelectorWidget"] { z-index: 2; }
+  /* The selector whose drop-down is open is above every other, whichever comes after it (second design review N2). */
+  .dbWidget:has(details.dbDrop[open]) { z-index: 50; }
+  .dbBody :focus-visible { outline-offset: -2px; }
+  .dbFilterNote { flex: none; margin: 0 0 4px; font-size: 12px; color: var(--accent-ink); }
+  .dbEmpty { margin: auto; text-align: center; padding: 40px 16px; }
+  .dbCount { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
+  .dbChart text.val { fill: var(--ink); font-size: 11px; }
+  .dbWidget.selected-in-designer { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dbCaption { flex: none; font-size: 14px; }
+  .dbCaption :is(h1, h2, h3, h4, p) { margin: 0 0 4px; }
+  .dbCaption h3 { font-size: 15px; }
+  .dbDescription { flex: none; font-size: 12.5px; color: var(--muted); }
+  .dbDescription p { margin: 2px 0; }
+  .dbBody { flex: 1 1 auto; min-height: 0; position: relative; overflow: auto; }
+  .dbState { margin: auto; padding: 12px; text-align: center; color: var(--muted); font-size: 13px; max-width: 32em; }
+  .dbState.bad { color: var(--alert); }
+  .dbPlaceholder { margin: auto; padding: 14px; border: 1px dashed var(--rule-strong); border-radius: var(--round); text-align: center;
+                   color: var(--muted); font-size: 13px; }
+  .dbPlaceholder b { color: var(--ink); }
+  .dbUpdated { flex: none; font-size: 11.5px; color: var(--faint); text-align: right; }
+
+  /* Indicator: the number sized by its own box (container query units), as the dashboard's font sizes ask. */
+  .dbIndicator { container-type: size; display: flex; flex-direction: column; justify-content: center; align-items: center;
+                 text-align: center; height: 100%; min-height: 0; gap: 2px; }
+  .dbIndicator .top, .dbIndicator .bottom { font-size: clamp(11px, calc(var(--s, 80) / 80 * 9cqh), 22px); color: var(--muted); }
+  .dbIndicator .middle { font-size: clamp(18px, min(calc(var(--s, 160) / 160 * 34cqh), 22cqw), 96px); font-weight: 650; line-height: 1.05; }
+  .dbIndicator :is(p, h1, h2, h3) { margin: 0; font-size: inherit; }
+
+  .dbChart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .dbChart { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  .dbChart .plot { flex: 1 1 auto; min-height: 0; }
+  .dbChart text { fill: var(--muted); font-size: 11px; }
+  .dbChart .bar { cursor: pointer; }
+  .dbChart .bar:focus-visible { outline: none; }
+  .dbChart .bar:focus-visible rect, .dbChart .bar:focus-visible path { stroke: var(--ink); stroke-width: 2px; }
+  .dbChart .bar[aria-pressed="true"] rect, .dbChart .bar[aria-pressed="true"] path { stroke: var(--ink); stroke-width: 2.5px; }
+  .dbChart .dim { opacity: .35; }
+  .dbLegend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; }
+  .dbLegend button { border: 0; background: none; padding: 2px 4px; min-height: 24px; display: inline-flex; align-items: center; gap: 6px; }
+  .dbLegend button[aria-pressed="true"] { font-weight: 650; text-decoration: underline; }
+  .dbSwatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; flex: none; }
+
+  .dbList { list-style: none; margin: 0; padding: 0; }
+  .dbList li + li { border-top: 1px solid var(--rule); }
+  .dbList .row { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 6px 4px;
+                 min-height: 36px; }
+  .dbList li.row[role="option"] { cursor: pointer; }
+  .dbList .row p { margin: 2px 0; }
+  .dbList .row[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+
+  .dbTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .dbTable th, .dbTable td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  .dbTable th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; }
+  .dbTable th button { border: 0; background: none; padding: 0; min-height: 0; font-weight: 600; }
+  .dbTable td.num, .dbTable th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dbTable tr.on td { background: var(--accent-soft); }
+  .dbTable button.pickrow { border: 0; background: none; padding: 0; min-height: 28px; text-align: left; color: var(--accent-ink);
+                            text-decoration: underline; text-underline-offset: 2px; }
+  .dbTable button.pickrow[aria-pressed="true"] { font-weight: 650; }
+
+  .dbDetails dl { margin: 0; display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 2px 12px; font-size: 13px; }
+  .dbDetails dt { color: var(--muted); }
+  .dbDetails dd { margin: 0; overflow-wrap: anywhere; }
+  .dbPager { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 6px; font-size: 12px; }
+
+  .dbRich { font-size: 14px; overflow-wrap: anywhere; }
+  .dbRich img { max-width: 100%; }
+  .dbEmbed img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; margin: auto; }
+
+  .dbMap { position: relative; height: 100%; min-height: 220px; background: var(--map-bg); border-radius: var(--round); }
+  .dbMap .ol-viewport { border-radius: var(--round); }
+  .dbPopup { position: absolute; left: 8px; bottom: 8px; max-width: min(320px, calc(100% - 16px)); max-height: 60%; overflow: auto;
+             background: var(--veil); border: 1px solid var(--rule); border-radius: var(--round); box-shadow: var(--float);
+             padding: 8px 10px; font-size: 12.5px; }
+  .dbPopup button.close { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0;
+                          background: none; font-size: 18px; }
+
+  .dbSelector { display: flex; flex-direction: column; gap: 4px; }
+  .dbSelector label, .dbSelector legend { font-size: 12.5px; color: var(--muted); }
+  .dbSelector fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .dbSelector .pair { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .dbSelector .pair { flex: 1 1 100%; }
+  .dbSelector .pair input { flex: 1 1 6em; min-width: 0; width: 6em; }
+  .dbSelector .pair input[type="date"] { min-width: 9.5em; flex-basis: 9.5em; }
+  .dbSelector .opts { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; }
+  .dbSelector .opts label { color: var(--ink); font-size: 13px; display: flex; gap: 6px; align-items: center; min-height: 28px; }
+  .dbSelector select[multiple] { min-height: 90px; }
+
+  .dbGauge { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  .dbGauge .dial { position: relative; flex: 1 1 0; min-height: 60px; container-type: size; }
+  .dbGauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dbGauge .value { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-35%); text-align: center;
+                    font-weight: 650; color: var(--ink); font-size: clamp(16px, min(24cqh, 16cqw), 44px); line-height: 1; }
+  .dbGauge .bounds { flex: none; text-align: center; font-size: 12px; color: var(--muted); }
+
+  /* The designer, beside the dashboard on a desktop and under it on a phone. */
+  #dbDesign { grid-column: 2; grid-row: 4; min-height: 0; overflow: auto; background: var(--surface); border-left: 1px solid var(--rule);
+              padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+  #dbDesign h2 { margin: 0; font-size: 16px; }
+  #dbDesign h3 { margin: 0 0 4px; font-size: 14px; }
+  #dbDesign .field { display: flex; flex-direction: column; gap: 3px; }
+  #dbDesign .field label, #dbDesign legend { font-size: 12.5px; color: var(--muted); }
+  #dbDesign .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #dbDesign fieldset { border: 1px solid var(--rule); border-radius: var(--round); padding: 8px 10px; margin: 0; }
+  /* A choice's whole row is its target, 32 px high (second design review, axe target-size). */
+  #dbDesign fieldset label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  #dbDesign fieldset label + br { display: none; }
+  #dbDesign .hint { font-size: 12px; color: var(--muted); margin: 0; }
+  #dbDesign .wlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  #dbDesign .wlist button { width: 100%; text-align: left; border-color: var(--rule); }
+  #dbDesign .wlist button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  #dbDesignSays { font-size: 13px; color: var(--muted); margin: 0; min-height: 1.2em; }
+  /* The designer's head stays in view while its panel scrolls (UX review D3). */
+  #dbDesign .ddHead { position: sticky; top: -12px; z-index: 5; margin: -12px -14px 0; padding: 12px 14px 8px; background: var(--surface);
+                      border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 6px; }
+  #dbDesign .ddHead .row { align-items: center; }
+  #ddSaved { font-size: 12.5px; }
+  #ddUndo { align-self: flex-start; }
+  #dbDesign button.danger { color: var(--alert); border-color: var(--alert-line); }
+  #dbDesign button.danger:hover { background: var(--alert-soft); color: var(--alert); border-color: var(--alert); }
+  .ddPhoneOnly { display: none; }
+  #dbDesignSays.bad { color: var(--alert); }
+
+  /* A phone: the widgets stack in the layout's reading order, each as tall as its kind needs (ADR-320 §5.10). */
+  @media (max-width: 760px) {
+    #studioBar { padding: 0 12px; }
+    #studioNav { display: none; }
+    #dbNavMenu { display: block; }
+    /* The bar fits a 280 px screen (third design review, WCAG 1.4.10): the surface name gives way, and the end shrinks. */
+    #brand .surf { display: none; }
+    #studioBar { gap: 8px; }
+    #studioBar .end { gap: 6px; flex: 0 1 auto; min-width: 0; }
+    #dbAccount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 30vw; }
+    #dbLayout > * + * { margin-top: 8px; }
+    #dbDesign .ddHead h2 { display: none; }
+    #dbHead { padding: 8px 12px; }
+    #frame, body.designing #frame { display: block; height: auto; }
+    html, body { height: auto; }
+    #dbMain { padding: 8px 12px; overflow: visible; }
+    #dbLayout { display: block; min-height: 0; }
+    .dbStack { display: flex; flex-direction: column !important; }
+    .dbCell { flex: none !important; }
+    .dbCell.fixed > .dbWidget, .dbCell.fixed > .dbTabs { height: var(--phone-h, 220px); }
+    .dbCell > .dbTabs .dbTabPanel { min-height: 0; }
+    /* Not a scroll box on a phone: the page scrolls, so the sticky head sticks to the screen (second design review D3). */
+    #dbDesign { border-left: 0; border-top: 1px solid var(--rule); padding: 12px; overflow: visible; }
+    /* On a phone the head is the last thing in the panel and sticks to the bottom of the screen while the panel is in
+       view, so Save is always within reach of a thumb (UX review D3). */
+    #dbDesign .ddHead { order: 99; top: auto; bottom: 0; margin: 0 -12px -12px; border-bottom: 0; border-top: 1px solid var(--rule);
+                        box-shadow: 0 -6px 16px -10px rgba(0, 0, 0, .35); }
+    .ddPhoneOnly { display: block; }
+  }
+  /* Below 400 px Sign in is in the menu, not beside it. */
+  @media (max-width: 400px) {
+    #dbSignIn { display: none; }
+    #dbNavMenu .sheet .dbMenuSignIn:not([hidden]) { display: flex; }
+  }
+  /* And at the narrowest the menu is its icon alone (its name stays in aria-label). */
+  @media (max-width: 340px) {
+    #studioBar { padding: 0 10px; }
+    #dbNavMenu > summary .word { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="frame">
+  <header id="studioBar">
+    <a id="brand" href="/studio/content" aria-label="Graticula Studio, Content">
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="none"><circle cx="16" cy="16" r="13.5" stroke="#1565d8" stroke-width="2"/><ellipse cx="16" cy="16" rx="6.5" ry="13.5" stroke="#8fb4ea" stroke-width="1.2"/><path d="M2.5 16h27M4.3 9.3h23.4M4.3 22.7h23.4" stroke="#8fb4ea" stroke-width="1.2"/><path d="M3.4 20.6 28.6 11.4" stroke="#1565d8" stroke-width="2"/></g></svg>
+      <span class="name">Graticula</span>
+      <span class="surf">Studio</span>
+    </a>
+    <nav id="studioNav" aria-label="Studio">
+      <a href="/studio/content" aria-current="true">Content</a>
+      <a href="/studio/webmap.html">Map</a>
+      <a href="/studio/scene.html">Scene</a>
+      <a href="/studio/groups">Groups</a>
+      <a href="/studio/members" class="navOrganization" hidden>Organization</a>
+    </nav>
+    <span class="end">
+      <a id="dbSignIn" class="btn" href="/studio/" hidden>Sign in</a>
+      <a id="dbAccount" href="/studio/" hidden></a>
+      <details id="dbNavMenu">
+        <summary aria-label="Studio menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg> <span class="word">Menu</span></summary>
+        <nav class="sheet" aria-label="Studio">
+          <a href="/studio/content" aria-current="true">Content</a>
+          <a href="/studio/webmap.html">Map</a>
+          <a href="/studio/scene.html">Scene</a>
+          <a href="/studio/groups">Groups</a>
+          <a href="/studio/members" class="navOrganization" hidden>Organization</a>
+          <a href="/studio/" class="dbMenuSignIn" hidden>Sign in</a>
+        </nav>
+      </details>
+    </span>
+  </header>
+
+  <div id="dbHead">
+    <div id="dbTitleBox">
+      <h1 id="dbTitle">Dashboard</h1>
+      <p id="dbSubtitle" hidden></p>
+    </div>
+    <div id="dbHeaderSelectors" aria-label="Dashboard filters"></div>
+    <div id="dbActions">
+      <a class="btn" id="dbItem" href="/studio/content" hidden>Item details</a>
+      <button type="button" id="dbRefresh" hidden>Refresh</button>
+      <button type="button" id="dbClear" hidden>Clear selections</button>
+      <a class="btn" id="dbEdit" href="#mode=edit" hidden>Edit</a>
+    </div>
+    <!-- Every asynchronous sentence on the page is spoken as well as shown. -->
+    <p id="dbSays" role="status" aria-live="polite">Loading the dashboard&hellip;</p>
+  </div>
+  <p id="dbNotices" hidden></p>
+
+  <main id="dbMain" aria-label="Dashboard">
+    <div id="dbLayout"></div>
+  </main>
+
+  <aside id="dbDesign" aria-labelledby="dbDesignTitle" hidden></aside>
+</div>
+
+<script src="arcade.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="dashboard.js" defer></script>
+<script src="dashboard-designer.js" defer></script>
+</body>
+</html>

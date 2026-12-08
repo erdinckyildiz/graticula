@@ -115,6 +115,9 @@ internal static class OAuthEndpoints
 
     private static readonly string[] NoSuchApp = ["client_id names no app registered here."];
 
+    /// <summary>The client id Experience Builder Developer Edition asks <c>validateAppAccess</c> about — ADR-321 §5.2.</summary>
+    internal const string ExperienceBuilderAppId = "experienceBuilder";
+
     /// <summary>
     /// Whether the token's holder may use the app <c>client_id</c> names — <c>{"valid": true, "viewOnlyUserTypeApp": false}</c>.
     /// </summary>
@@ -148,7 +151,12 @@ internal static class OAuthEndpoints
             return;
         }
 
-        if (string.IsNullOrEmpty(clientId) || await store.FindAppAsync(clientId, cancellation).ConfigureAwait(false) is null)
+        // ADR-321 §5.2: Experience Builder's own name in an ArcGIS portal, asked by the Developer Edition after sign-in about
+        // the member rather than about the customer's registration. Nobody signs in through it — it has no redirect — so it
+        // is answered without a row, as every registered app is answered: every member may use it.
+        if (string.IsNullOrEmpty(clientId)
+            || (!string.Equals(clientId, ExperienceBuilderAppId, StringComparison.Ordinal)
+                && await store.FindAppAsync(clientId, cancellation).ConfigureAwait(false) is null))
         {
             await Results.Json(new { error = new { code = 400, message = "Invalid request", details = NoSuchApp } })
                 .ExecuteAsync(context).ConfigureAwait(false);
@@ -427,10 +435,66 @@ internal static class OAuthEndpoints
 
         int query = requested.IndexOf('?', StringComparison.Ordinal);
 
-        return query > 0
-            && !registered.Contains('?', StringComparison.Ordinal)
-            && !requested.Contains('#', StringComparison.Ordinal)
-            && string.Equals(registered.TrimEnd('/'), requested[..query].TrimEnd('/'), StringComparison.Ordinal);
+        return (query > 0
+                && !registered.Contains('?', StringComparison.Ordinal)
+                && !requested.Contains('#', StringComparison.Ordinal)
+                && string.Equals(registered.TrimEnd('/'), requested[..query].TrimEnd('/'), StringComparison.Ordinal))
+            || BelowRegistered(registered, requested);
+    }
+
+    /// <summary>
+    /// A requested redirect below a registered web address that ends in <c>/</c> — ADR-321 §5.1.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Because Esri's own guide registers the folder and the client sends a page in it.</b> Experience Builder
+    /// Developer Edition's install guide has the customer register <c>https://localhost:3001/</c>, and the builder then
+    /// sends <c>https://localhost:3001/jimu-core/oauth-callback.html?…</c> (measured 2026-11-24 on 1.17); a published
+    /// experience sends its own page. A portal that refused that refused everyone who followed the guide.
+    /// </para>
+    /// <para>
+    /// <b>Narrower than a prefix.</b> Only an <c>https</c> (or loopback <c>http</c>) registration whose path ends in
+    /// <c>/</c>, so <c>https://app.example/cb</c> still matches only itself and its query; the same scheme, host and port;
+    /// and no path that could climb out of the folder once a browser or a server normalises it — a <c>.</c> or <c>..</c>
+    /// segment, an encoded dot, slash or backslash, or a backslash. No fragment, as everywhere here.
+    /// </para>
+    /// </remarks>
+    internal static bool BelowRegistered(string registered, string requested)
+    {
+        if (!registered.EndsWith('/')
+            || registered.Contains('?', StringComparison.Ordinal)
+            || requested.Contains('#', StringComparison.Ordinal)
+            || requested.Contains('\\', StringComparison.Ordinal)
+            || !Uri.TryCreate(registered, UriKind.Absolute, out Uri? folder)
+            || !(folder.Scheme == Uri.UriSchemeHttps || (folder.Scheme == Uri.UriSchemeHttp && folder.IsLoopback)))
+        {
+            return false;
+        }
+
+        int query = requested.IndexOf('?', StringComparison.Ordinal);
+        string path = query < 0 ? requested : requested[..query];
+
+        if (!path.StartsWith(registered, StringComparison.Ordinal) || path.Length == registered.Length)
+        {
+            return false;
+        }
+
+        string below = path[registered.Length..];
+
+        if (below.Contains("%2e", StringComparison.OrdinalIgnoreCase)
+            || below.Contains("%2f", StringComparison.OrdinalIgnoreCase)
+            || below.Contains("%5c", StringComparison.OrdinalIgnoreCase)
+            || below.Split('/').Any(segment => segment is "." or ".."))
+        {
+            return false;
+        }
+
+        // The scheme, host and port are the registered one's because the text starts with it; parsing confirms the
+        // whole is still one absolute URL of that origin, which a userinfo trick in the remainder could not survive.
+        return Uri.TryCreate(requested, UriKind.Absolute, out Uri? asked)
+            && string.Equals(asked.Scheme, folder.Scheme, StringComparison.Ordinal)
+            && string.Equals(asked.Host, folder.Host, StringComparison.OrdinalIgnoreCase)
+            && asked.Port == folder.Port;
     }
 
     private static void Redirect(HttpContext context, Request request, params (string Key, string Value)[] values)

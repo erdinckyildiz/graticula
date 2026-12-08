@@ -245,6 +245,16 @@ public static class Program
             // <b>ADR-318 §5.3: said on the port too, and the process stays up until it is stopped</b>, so compose's
             // `unless-stopped` has no exit to loop on. 78 is still what it exits with when it is stopped, and when
             // there is nothing to listen with at all.
+            //
+            // <b>Serving only — a command exits.</b> `migrate`, `store promote`, `backup` and `restore` are run by a
+            // person or a script that waits for them, and none of them is restarted by compose; held on the port, a
+            // `migrate --apply` with a bad setting never returned (found 2026-12-08: a fixture script waited ten
+            // minutes for one). ADR-318 §5.3 is about the server a restart policy watches, not about these.
+            if (IsCommand(args))
+            {
+                return 78;
+            }
+
             return await RefuseConfigurationAsync(builder.Configuration, misconfigured.Message).ConfigureAwait(false);
         }
 
@@ -2349,6 +2359,13 @@ public static class Program
         // answer is not stuck with it.
         app.MapGet("/console", () => Results.Redirect("/studio/"));
 
+        // <b>A dashboard's ArcGIS address — ADR-320 §5.1.</b> ArcGIS gives a dashboard the address `/apps/dashboards/{id}`
+        // and its designer `#mode=edit` after it; a link written in ArcGIS to a dashboard moved here lands on Studio's
+        // runtime, which reads the same item. The browser carries the fragment across the redirect itself.
+        app.MapGet("/apps/dashboards/{id}", (string id) => System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,64}$")
+            ? Results.Redirect($"/studio/dashboard.html?id={Uri.EscapeDataString(id)}")
+            : Results.NotFound());
+
         MapEndpoints(app);
 
         // <b>The two siblings, read once at boot — which is what
@@ -2744,6 +2761,13 @@ public static class Program
             logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
         }
     }
+
+    /// <summary>
+    /// The verbs read after configuration, each of which runs and exits rather than serving — what a configuration refusal
+    /// must not hold on the port.
+    /// </summary>
+    internal static bool IsCommand(IReadOnlyList<string> args) =>
+        args is ["migrate", ..] or ["store", ..] or ["backup", ..] or ["restore", ..];
 
     /// <summary>
     /// ADR-318 §5.3: a configuration that could not be read is said on the port as well as on stderr, and the process stays

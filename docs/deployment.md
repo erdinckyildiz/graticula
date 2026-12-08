@@ -1015,7 +1015,115 @@ portal's sign-in page in its own window instead.
 | ArcGIS Pro, sign-in through its own window | Not offered by the portal | **Not yet seen to work** (ADR-076 condition 3 is open) |
 | arcpy and the ArcGIS API for Python by name and password | Works | Works (measured 2026-11-20 on dev) |
 | Field Maps | Works | Works |
+| Experience Builder Developer Edition | **Cannot be given a client ID**, so cannot sign in | Works (section 9, ADR-321) |
 
 **Leave it off** until Pro's own sign-in has been tried on a non-production server with it on; dev.graticula.com
 carries it on for that trial. Pro is the client this project has lost three times to a capability it advertised
 before it was proved.
+
+## 9. Experience Builder Developer Edition against this portal
+
+Esri's Experience Builder has two forms. The one inside ArcGIS Online and ArcGIS Enterprise is part of Esri's portal
+and cannot be downloaded; Graticula does not have it. The **Developer Edition** is a zip that you download from Esri
+and run on your own computer with Node.js. It asks for a portal URL and a client ID, and Graticula can be that portal
+([ADR-321](adr/ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md)). Measured with Developer
+Edition 1.17.
+
+Graticula does not include, distribute or change the Developer Edition. You get it from Esri, under Esri's terms.
+
+### 9.1 What you need
+
+- This server on **HTTPS**, at an address the builder's computer can reach. The Developer Edition itself runs on
+  `https://localhost:3001/`.
+- `Graticula__AdvertiseOAuth=true` in the server's environment (section 8). Without it, the portal document says
+  `supportsOAuth: false`, the builder does not show its *Client ID* field, and *Sign in* does nothing. Read section 8
+  before you turn it on: the same switch changes what ArcGIS Pro is offered.
+- An administrator account, to register the app.
+- On the builder's computer: the Node.js version that Esri's release notes give for your Developer Edition.
+
+### 9.2 Get the Developer Edition
+
+Download it from Esri, as Esri's
+[install guide](https://developers.arcgis.com/experience-builder/guide/install-guide/) says. Unzip it to a folder of
+your choice. Do not put it in a folder that this server serves.
+
+### 9.3 Register the app in Graticula
+
+Esri's guide says *New item › Application* in the portal. In Graticula the same registration is on the Security
+settings:
+
+1. Sign in to Studio as an administrator.
+2. Open **Organization › Settings › Security**, and go to the **Apps** section (the address is `/studio/#/apps`).
+3. Click **Register an app**.
+4. **Name**: `Experience Builder`. People see this name on the sign-in page.
+5. **Addresses it may be returned to**: `https://localhost:3001/`, with the slash at the end. If you start the
+   builder on another port, use that port.
+6. **App ID**: leave it empty, and Graticula makes one. Or type your own (letters, digits, `.`, `_` and `-`).
+7. Click **Register**. Copy the **App ID** from the list. This is the client ID that the builder asks for.
+
+The builder sends people back to pages below the address you registered, for example
+`https://localhost:3001/jimu-core/oauth-callback.html`. Graticula accepts a page below an `https://` address that
+ends in `/`, as ArcGIS portals do for the address Esri's guide gives. It does not accept a page on another host,
+port or scheme.
+
+### 9.4 Start the builder
+
+In a terminal, in the Developer Edition's `server` folder:
+
+```text
+npm ci
+npm start
+```
+
+For another port: `npm start -- --port 3000 --https_port 3001`. Then open `https://localhost:3001/` in a browser. The
+builder uses its own self-signed certificate; accept it or replace it, as Esri's guide says.
+
+### 9.5 Sign in
+
+1. **Portal URL**: this server's address, for example `https://gis.example.org`. Use the address at which people
+   reach the portal (with `/studio` only if that is how your portal is published).
+2. **Client ID**: the App ID from 9.3.
+3. Click **Sign in**. This server's sign-in page opens. Sign in with a Graticula account that may create content.
+
+The builder then lists your experiences. If it says that the account *"requires an ArcGIS organization account with
+a user type that includes privileges to create content"*, the server is older than ADR-321.
+
+### 9.6 Build and publish
+
+The builder finds your web maps and hosted layers through this portal's search (*My content*, *My groups*, *My
+organization*). The *ArcGIS Online* tab is Esri's and has nothing to do with this server.
+
+**Save** and **Publish** keep the experience on the Developer Edition's own server, in its
+`server/public/apps/<number>/` folder. They do not create an item in Graticula. A Web Experience item in Graticula
+comes only from Esri's hosted builder (an experience moved from ArcGIS Online or Portal), which Graticula keeps
+([ADR-264](adr/ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md)).
+
+### 9.7 Where people open a published experience
+
+Both of these were measured:
+
+- **From the Developer Edition's own server**: `https://localhost:3001/experience/<number>/`. Use this to try an
+  experience. It works only while the builder runs, and only for people who can reach that computer.
+- **From your own web server.** In the builder, open the experience, click **⋯ › Download**, and click **OK**. You get
+  a zip of a static web app. Unzip it to any web server (IIS, nginx, Caddy, or other). In Graticula, register a
+  second app as in 9.3, with the address where the app is served, for example `https://apps.example.org/parcels/`.
+  Then put that App ID in the app's `cdn/<number>/config.json`, under `attributes`, as `"clientId"`. Esri's
+  [deployment page](https://developers.arcgis.com/experience-builder/guide/experience-deployment/) describes the same
+  step for an Esri portal.
+
+### 9.8 Who can see it
+
+The experience is not an item here, so Graticula does not share the experience itself. **The sharing of the web maps
+and layers that it uses decides who sees what**:
+
+- Web map and layers shared with **everyone**: anyone opens the experience without signing in.
+- Shared with a **group** or with the organisation: a person who is not signed in is asked to sign in to this server.
+  After sign-in, a member of the group sees the map. A member without access sees *"Creating map failed."*
+
+Measured on 1.17 with a member of a group, a member outside it, and a person who was not signed in.
+
+### 9.9 What does not work
+
+- The builder also asks this server for `oauth2/platformSelf`, `oauth2/exchangeToken` and a user's `resources`.
+  Graticula answers these with 404. In 1.17 nothing stopped because of this (ADR-321 §5.6 d, D-504).
+- Only Developer Edition 1.17 was measured. A later release can ask for something new.
