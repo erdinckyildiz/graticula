@@ -339,6 +339,12 @@ public sealed class TiledGeoTiffWriter
 
     private void Put(Span<byte> at, double v)
     {
+        // A value nothing could be worked out for is written as the file's no-data value, when it has one that is a number.
+        if (double.IsNaN(v) && _noData is { } absent && !double.IsNaN(absent))
+        {
+            v = absent;
+        }
+
         switch (_kind)
         {
             case SampleKind.Unsigned8: at[0] = double.IsNaN(v) ? (byte)0 : (byte)Math.Clamp(Math.Round(v), 0, 255); break;

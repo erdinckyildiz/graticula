@@ -98,6 +98,34 @@ public sealed class TiledGeoTiffWriterTests
     }
 
     [Fact]
+    public async Task A_value_nothing_was_worked_out_for_is_written_as_the_no_data_value()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"graticula-tiled-{Guid.NewGuid():N}.tif");
+
+        try
+        {
+            await using (FileStream file = new(path, FileMode.CreateNew, FileAccess.ReadWrite))
+            {
+                TiledGeoTiffWriter writer = new(file, 16, 16, 1, SampleKind.Real32, 16, 0, 0, 1, 1, 3857, false, float.MinValue);
+                double[] samples = new double[256];
+                samples[17] = double.NaN;
+                writer.WriteTile(0, 0, new CoverageWindow(16, 16, 1, samples));
+                writer.Finish();
+            }
+
+            using TiffCoverageReader reader = TiffCoverageReader.Open(path);
+            Assert.Equal(float.MinValue, reader.Info.Bands[0].NoData);
+            CoverageWindow read = await reader.ReadAsync(0, 0, 0, 16, 16, CancellationToken.None);
+            Assert.Equal(float.MinValue, read.At(1, 1, 0));
+            Assert.Equal(0, read.At(0, 0, 0));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void A_tile_missing_at_the_end_is_refused_rather_than_written_as_zero()
     {
         using MemoryStream file = new();

@@ -378,6 +378,10 @@ internal static partial class PortalEndpoints
         if (current.Authorization.Allows(Privilege.ContentPublishFeatures))
         {
             held.Add("premium:user:spatialanalysis");
+
+            // ADR-325 §5.9 (INFERRED): GenerateRaster writes a hosted image service, by the same rule; ArcGIS's word for
+            // raster analysis, which a client may look for before it offers it.
+            held.Add("premium:publisher:rasteranalysis");
         }
 
         if (current.Authorization.Allows(Privilege.FeaturesEdit))

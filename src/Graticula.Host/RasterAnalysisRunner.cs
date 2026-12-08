@@ -226,17 +226,27 @@ internal sealed class RasterAnalysisRunner
     }
 
     /// <summary>
-    /// What the file's values are written as — ADR-325 §5.6: the result bands' own type and no-data value, except that an
-    /// integer band whose no-data is NaN (a clip of an image that had none) is written as 32-bit floats, which hold every
-    /// 8- and 16-bit value exactly and can say NaN.
+    /// The no-data value a float result is written with where the chain says NaN: the lowest 32-bit float, which is what
+    /// ArcGIS's own float rasters carry, and a number — an image service's document says its no-data value in JSON, which
+    /// has no NaN (D-522).
+    /// </summary>
+    internal const double FloatNoData = float.MinValue;
+
+    /// <summary>
+    /// What the file's values are written as — ADR-325 §5.6: the result bands' own type and no-data value, except that a
+    /// no-data value of NaN becomes <see cref="FloatNoData"/>, and an integer band with one (a clip of an image that had
+    /// none) is written as 32-bit floats, which hold every 8- and 16-bit value exactly.
     /// </summary>
     internal static (SampleKind Kind, double? NoData) OutputType(IReadOnlyList<BandInfo> bands)
     {
         BandInfo band = bands[0];
         bool integer = band.Kind is SampleKind.Unsigned8 or SampleKind.Signed16 or SampleKind.Unsigned16 or SampleKind.Signed32;
 
-        return integer && band.NoData is { } nd && double.IsNaN(nd)
-            ? (SampleKind.Real32, double.NaN)
-            : (band.Kind, band.NoData);
+        if (band.NoData is { } nd && double.IsNaN(nd))
+        {
+            return (integer ? SampleKind.Real32 : band.Kind, FloatNoData);
+        }
+
+        return (band.Kind, band.NoData);
     }
 }
