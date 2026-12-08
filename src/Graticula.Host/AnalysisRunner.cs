@@ -59,6 +59,9 @@ internal sealed partial class AnalysisRunner : BackgroundService
     private readonly ILogger<AnalysisRunner> _log;
     private readonly LeaseSweep _leases = new();
 
+    // ADR-325: what a GenerateRaster run is handed to; null where the runner is built without the server's services.
+    private readonly IServiceProvider? _services;
+
     /// <summary>Creates the runner.</summary>
     public AnalysisRunner(
         IJobStore jobs,
@@ -70,8 +73,10 @@ internal sealed partial class AnalysisRunner : BackgroundService
         PostGisImporter importer,
         TimeProvider clock,
         ILogger<AnalysisRunner> log,
-        ITileCache tiles)
+        ITileCache tiles,
+        IServiceProvider? services = null)
     {
+        _services = services;
         _tiles = tiles;
         _jobs = jobs;
         _runs = runs;
@@ -163,6 +168,20 @@ internal sealed partial class AnalysisRunner : BackgroundService
 
             JsonObject plan = (JsonObject)JsonNode.Parse(run.Parameters)!;
             string? output = plan["output"]?.GetValue<string>();
+
+            // ADR-325 §5.5: a GenerateRaster run is the raster runner's, on this job's lease, cancel and messages.
+            if (run.Task == RasterAnalysisEndpoints.Task)
+            {
+                JsonObject raster = await new RasterAnalysisRunner(
+                        _services ?? throw new InvalidOperationException("This server was started without its raster analysis."), _jobs)
+                    .RunAsync(job, plan, (type, words) => Say(messages, type, words), stop.Token).ConfigureAwait(false);
+                double took = (_clock.GetUtcNow() - started).TotalSeconds;
+                Say(messages, "esriJobMessageTypeInformative",
+                    $"Succeeded at {_clock.GetUtcNow().ToString("R", CultureInfo.InvariantCulture)} (Elapsed Time: {took:0.00} seconds)");
+                await _runs.RecordAsync(job.Id, raster.ToJsonString(), new JsonArray([.. messages]).ToJsonString(), stopping).ConfigureAwait(false);
+                await _jobs.FinishAsync(job.Id, JobStatus.Done, null, null, stopping, Who).ConfigureAwait(false);
+                return;
+            }
 
             AnalysisInput input = await InputAsync(plan, job.Id, 1, run.Task, stop.Token).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("The submission named no input.");

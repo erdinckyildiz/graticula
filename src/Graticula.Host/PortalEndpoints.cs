@@ -876,6 +876,9 @@ internal static partial class PortalEndpoints
 
         helpers["analysis"] = new { url = $"{Origin(context)}{AnalysisEndpoints.ServicePath}" };
 
+        // ADR-325: the raster analysis service, where Map Viewer, Pro and the ArcGIS API for Python look for GenerateRaster.
+        helpers["rasterAnalytics"] = new { url = RasterAnalysisEndpoints.Url(Origin(context)) };
+
         // ADR-265: the print service, which Map Viewer, Experience Builder's Print widget, the Maps SDK and the ArcGIS API
         // for Python find here.
         helpers["printTask"] = new { url = PrintEndpoints.TaskUrl(Origin(context)) };
