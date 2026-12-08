@@ -195,6 +195,7 @@ public static class Program
 
         HostSettings settings;
         Graticula.Host.Geocoding.GeocoderSettings? geocoding;
+        Graticula.Host.Routing.RoutingSettings? routing;
         Graticula.Host.Pki.ClientCertificateSettings clientCertificates;
         Graticula.Host.Iwa.WindowsSignIn windows;
 
@@ -226,6 +227,9 @@ public static class Program
 
             // ADR-258: a GeocodeServer over a Photon the operator runs, only when one is configured.
             geocoding = Graticula.Host.Geocoding.GeocoderSettings.Read(builder.Configuration);
+
+            // ADR-323: an NAServer over a Valhalla the operator runs, only when one is configured.
+            routing = Graticula.Host.Routing.RoutingSettings.Read(builder.Configuration);
 
             // ADR-315: client certificates, read once; a setting that cannot work refuses to start, as TrustedProxies does.
             clientCertificates = Graticula.Host.Pki.ClientCertificateSettings.Read(
@@ -285,6 +289,13 @@ public static class Program
             builder.Services.AddSingleton(geocoding);
             builder.Services.AddSingleton<Graticula.Geocoding.IGeocoder>(
                 new Graticula.Host.Geocoding.PhotonGeocoder(geocoding));
+        }
+
+        // ADR-323: the same rule — registered only when configured, absent rather than broken otherwise.
+        if (routing is not null)
+        {
+            builder.Services.AddSingleton(routing);
+            builder.Services.AddSingleton<Graticula.Network.IRouteEngine>(new Graticula.Host.Routing.ValhallaRouteEngine(routing));
         }
         builder.Services.AddHostedService<BackupScheduler>();
 
@@ -3483,6 +3494,8 @@ public static class Program
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(
             app, app.Services.GetService<Graticula.Host.Geocoding.GeocoderSettings>());  // ADR-258: absent unless configured
+        Graticula.Host.Routing.RoutingNaServerEndpoints.Map(
+            app, app.Services.GetService<Graticula.Host.Routing.RoutingSettings>());  // ADR-323: absent unless configured
         HostedDataEndpoints.Map(app);
         OAuthEndpoints.Map(app);
         ArcGisAdminEndpoints.Map(app);
@@ -4029,6 +4042,13 @@ public static class Program
             systemServices.Add(($"{folder}/{Graticula.Host.Geocoding.GeocoderSettings.Name}", "GeocodeServer"));
         }
 
+        // ADR-323: the routing service, from configuration, listed by the geocoder's rule.
+        if (Graticula.Host.Routing.RoutingNaServerEndpoints.DirectoryLists(
+                context.RequestServices.GetService<Graticula.Host.Routing.RoutingSettings>(), folder, current))
+        {
+            systemServices.Add(($"{folder}/{Graticula.Host.Routing.RoutingSettings.Name}", "NAServer"));
+        }
+
         // <b>The print service, ADR-265</b> — always there and open to every caller, so listed while blind too.
         if (string.Equals(folder, "Utilities", StringComparison.OrdinalIgnoreCase))
         {
@@ -4154,6 +4174,26 @@ public static class Program
                         context.RequestServices.GetService<Graticula.Host.Geocoding.GeocoderSettings>())
                     .ConfigureAwait(false)
                 : null;
+
+            // ADR-322 and ADR-323: the network services and the routing service, counted by the rules their folders list by.
+            if (counts is not null)
+            {
+                Dictionary<string, int> more = new(counts, StringComparer.OrdinalIgnoreCase);
+                int networks = (await Network.NetworkServiceEndpoints.VisibleAsync(context, current, cancellation).ConfigureAwait(false)).Count;
+
+                if (networks > 0)
+                {
+                    more[Network.NaServerEndpoints.Folder] = networks;
+                }
+
+                if (Graticula.Host.Routing.RoutingNaServerEndpoints.DirectoryLists(
+                        context.RequestServices.GetService<Graticula.Host.Routing.RoutingSettings>(), Graticula.Host.Routing.RoutingSettings.Folder, current))
+                {
+                    more[Graticula.Host.Routing.RoutingSettings.Folder] = more.GetValueOrDefault(Graticula.Host.Routing.RoutingSettings.Folder) + 1;
+                }
+
+                counts = more;
+            }
 
             return Results.Content(
                 RestDirectory.Folder(

@@ -57,8 +57,21 @@ internal static partial class NetworkServiceEndpoints
         {
             IServerSettingStore settings = context.RequestServices.GetRequiredService<IServerSettingStore>();
 
-            if ((await settings.ReadAsync(Setting, cancellation).ConfigureAwait(false))?.Value is not { Length: > 0 } chosen
-                || context.RequestServices.GetService<INetworkServiceStore>() is not { } store
+            if ((await settings.ReadAsync(Setting, cancellation).ConfigureAwait(false))?.Value is not { Length: > 0 } chosen)
+            {
+                return [];
+            }
+
+            // ADR-323: the operator's Valhalla, named by the same setting.
+            if (chosen == Routing.RoutingSettings.SettingValue)
+            {
+                return context.RequestServices.GetService<Routing.RoutingSettings>() is { } routing
+                    && Routing.RoutingNaServerEndpoints.Allowed(routing, current)
+                    ? Routing.RoutingNaServerEndpoints.PortalEntries(origin)
+                    : [];
+            }
+
+            if (context.RequestServices.GetService<INetworkServiceStore>() is not { } store
                 || await store.FindByNameAsync(chosen, cancellation).ConfigureAwait(false) is not { } service
                 || !NaServerEndpoints.MayRead(service, current))
             {
@@ -213,6 +226,18 @@ internal static partial class NetworkServiceEndpoints
             ["mayPublish"] = current.Authorization.Allows(Privilege.ContentPublishFeatures),
             ["mayChoose"] = current.Authorization.Allows(Privilege.AdminManageServer),
             ["chosen"] = chosen,
+
+            // ADR-323: the operator's Valhalla, when configured and this caller may use it, choosable by the same setting.
+            ["routing"] = context.RequestServices.GetService<Routing.RoutingSettings>() is { } routing
+                && Routing.RoutingNaServerEndpoints.Allowed(routing, current)
+                ? new JsonObject
+                {
+                    ["name"] = Routing.RoutingSettings.SettingValue,
+                    ["title"] = $"Valhalla routing ({routing.Costing})",
+                    ["sharing"] = routing.Sharing.ToString().ToLowerInvariant(),
+                    ["url"] = $"{TileFaces.Origin(context)}{Routing.RoutingSettings.Path}",
+                }
+                : null,
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
@@ -384,7 +409,9 @@ internal static partial class NetworkServiceEndpoints
         JsonObject? sent = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: cancellation).ConfigureAwait(false) as JsonObject;
         string? name = Text(sent?["name"]);
 
-        if (name is not null && await store.FindByNameAsync(name, cancellation).ConfigureAwait(false) is not { } found)
+        bool valhalla = name == Routing.RoutingSettings.SettingValue && context.RequestServices.GetService<Routing.RoutingSettings>() is not null;
+
+        if (name is not null && !valhalla && await store.FindByNameAsync(name, cancellation).ConfigureAwait(false) is not { } found)
         {
             await Refuse(context, 400, $"No network service named '{name}'.").ConfigureAwait(false);
             return;

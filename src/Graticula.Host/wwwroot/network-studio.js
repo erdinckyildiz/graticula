@@ -267,12 +267,19 @@ async function netLoadChoice() {
     <label for="netChosen" style="display:block">Network service:</label>
     <select id="netChosen" style="width:100%" aria-describedby="netChoiceSays"${netAnswer.mayChoose ? "" : " disabled"}>
       <option value="">None</option>
-      ${services.map(s => `<option value="${h(s.name)}"${s.name === chosen ? " selected" : ""}>${h(s.title)} (${h(s.name)}, ${h(s.sharing)})</option>`).join("")}
+      ${netChoiceOptions(services, netAnswer.routing, chosen)}
     </select>
     <div class="row"><button class="primary" id="netChoiceSave"${netAnswer.mayChoose ? "" : " disabled"}>Save routing service</button></div>
-    <p class="hint" id="netChoiceSays" role="status" aria-live="polite">${services.length === 0
+    <p class="hint" id="netChoiceSays" role="status" aria-live="polite">${services.length === 0 && !netAnswer.routing
       ? "No network analysis service is published yet: Content › New item › Network analysis service makes one."
       : chosen ? `Clients use ${h(chosen)}.` : "Clients are offered no routing service."}</p>`;
+}
+
+/** The choices after None: the network services, then the operator's Valhalla when one is configured (ADR-323). */
+function netChoiceOptions(services, routing, chosen) {
+  const options = services.map(s => ({ value: s.name, label: `${s.title} (${s.name}, ${s.sharing})` }));
+  if (routing) options.push({ value: routing.name, label: `${routing.title} — ${routing.name}, ${routing.sharing}` });
+  return options.map(o => `<option value="${h(o.value)}"${o.value === chosen ? " selected" : ""}>${h(o.label)}</option>`).join("");
 }
 
 async function netSaveChoice(button) {
@@ -321,4 +328,4 @@ if (typeof document !== "undefined") document.addEventListener("input", event =>
 });
 
 // For tests under node: the pure helpers, without a document.
-if (typeof module !== "undefined" && module.exports) module.exports = { netGuess, netFieldOptions, netReportSentence };
+if (typeof module !== "undefined" && module.exports) module.exports = { netGuess, netFieldOptions, netReportSentence, netChoiceOptions };

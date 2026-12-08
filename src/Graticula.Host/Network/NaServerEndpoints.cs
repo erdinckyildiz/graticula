@@ -1238,7 +1238,7 @@ internal static class NaServerEndpoints
     private static JsonArray Messages(IEnumerable<string> warnings) =>
         new([.. warnings.Select(w => (JsonNode)new JsonObject { ["type"] = 50, ["description"] = w })]);
 
-    private static string? Breaks(string? text, string parameter, double[] fallback, out double[] breaks)
+    internal static string? Breaks(string? text, string parameter, double[] fallback, out double[] breaks)
     {
         breaks = fallback;
 

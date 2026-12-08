@@ -61,3 +61,13 @@ test("a publish says what the publisher should fix", () => {
   assert.match(said, /2 rows had no line/);
   assert.match(said, /answers by distance only/);
 });
+
+test("the routing choice offers the operator's Valhalla after the network services, and keeps the chosen one", () => {
+  const html = N.netChoiceOptions(
+    [{ name: "streets", title: "Streets", sharing: "organization" }],
+    { name: "Utilities/Routing", title: "Valhalla routing (auto)", sharing: "organization" },
+    "Utilities/Routing");
+  assert.match(html, /^<option value="streets">Streets \(streets, organization\)<\/option>/);
+  assert.match(html, /<option value="Utilities\/Routing" selected>Valhalla routing \(auto\) — Utilities\/Routing, organization<\/option>$/);
+  assert.doesNotMatch(N.netChoiceOptions([], null, ""), /Valhalla/);
+});
