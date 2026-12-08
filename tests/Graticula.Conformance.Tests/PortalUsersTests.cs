@@ -160,24 +160,43 @@ public sealed class PortalUsersTests : ArcGisClient
     /// <c>community/self</c>, <c>community/users/{me}</c>, <c>portals/self</c>'s user and an administrator's member list —
     /// tells the same two numbers, and the quota leaves room.
     /// </summary>
+    /// <remarks>
+    /// <b>Compared inside a quiet window.</b> Usage is counted when asked, and the suite's other tests add and delete this
+    /// member's items in parallel, so four reads can see four numbers without any door being wrong: CI saw 40 then 0
+    /// (v1.0.533), a local run 12144 then 0. The doors are read between two reads of <c>community/self</c>, and compared
+    /// only when those two agree — nothing changed meanwhile — trying at most ten times.
+    /// </remarks>
     [Fact]
     public async Task A_members_profile_tells_their_storage_and_quota_through_every_door()
     {
-        JsonElement self = await SendAsync(HttpMethod.Get, "/sharing/rest/community/self?f=json");
-        string me = self.GetProperty("username").GetString()!;
-        JsonElement user = await SendAsync(HttpMethod.Get, $"/sharing/rest/community/users/{me}?f=json");
-        JsonElement portal = (await SendAsync(HttpMethod.Get, "/sharing/rest/portals/self?f=json")).GetProperty("user");
-        JsonElement listed = await FindAsync(me) ?? throw new InvalidOperationException($"'{me}' is not in the member list.");
-
-        long quota = self.GetProperty("storageQuota").GetInt64();
-        long usage = self.GetProperty("storageUsage").GetInt64();
-        Assert.Equal(2L * 1024 * 1024 * 1024 * 1024, quota);
-        Assert.InRange(usage, 0, quota - 1);
-
-        foreach (JsonElement door in new[] { user, portal, listed })
+        for (int attempt = 1; ; attempt++)
         {
-            Assert.Equal(quota, door.GetProperty("storageQuota").GetInt64());
-            Assert.Equal(usage, door.GetProperty("storageUsage").GetInt64());
+            JsonElement self = await SendAsync(HttpMethod.Get, "/sharing/rest/community/self?f=json");
+            string me = self.GetProperty("username").GetString()!;
+            JsonElement user = await SendAsync(HttpMethod.Get, $"/sharing/rest/community/users/{me}?f=json");
+            JsonElement portal = (await SendAsync(HttpMethod.Get, "/sharing/rest/portals/self?f=json")).GetProperty("user");
+            JsonElement listed = await FindAsync(me) ?? throw new InvalidOperationException($"'{me}' is not in the member list.");
+            JsonElement after = await SendAsync(HttpMethod.Get, "/sharing/rest/community/self?f=json");
+
+            long quota = self.GetProperty("storageQuota").GetInt64();
+            long usage = self.GetProperty("storageUsage").GetInt64();
+            Assert.Equal(2L * 1024 * 1024 * 1024 * 1024, quota);
+            Assert.InRange(usage, 0, quota - 1);
+
+            if (after.GetProperty("storageUsage").GetInt64() != usage)
+            {
+                Assert.True(attempt < 10, "the member's usage changed during every one of ten windows; the suite never went quiet");
+                await Task.Delay(200);
+                continue;
+            }
+
+            foreach (JsonElement door in new[] { user, portal, listed })
+            {
+                Assert.Equal(quota, door.GetProperty("storageQuota").GetInt64());
+                Assert.Equal(usage, door.GetProperty("storageUsage").GetInt64());
+            }
+
+            return;
         }
     }
 }
