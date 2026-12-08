@@ -184,9 +184,7 @@ public sealed class LocatorServiceTests
     [Theory]
     [InlineData("sourceCountry", "TR")]
     [InlineData("countryCode", "TR")]
-    [InlineData("matchOutOfRange", "true")]
     [InlineData("interpolatePointAddress", "true")]
-    [InlineData("locationType", "street")]
     [InlineData("preferredLabelValues", "postalCity")]
     [InlineData("searchWithin", "x")]
     [InlineData("start", "1")]
@@ -206,13 +204,20 @@ public sealed class LocatorServiceTests
     }
 
     [Fact]
-    public async Task Rooftop_and_for_storage_are_accepted()
+    public async Task What_the_ArcGIS_API_for_Python_always_sends_is_accepted()
     {
         await using WebApplication app = await ServeAsync();
         (HttpStatusCode status, _) = await GetAsync(app,
             $"{Root}/findAddressCandidates?f=json&SingleLine=Atat%C3%BCrk&locationType=rooftop&forStorage=true&langCode=tr");
 
         Assert.Equal(HttpStatusCode.OK, status);
+
+        // The ArcGIS API for Python's geocode and reverse_geocode, as observed on the wire 2026-12-08.
+        (HttpStatusCode python, _) = await GetAsync(app,
+            $"{Root}/findAddressCandidates?f=json&SingleLine=Atat%C3%BCrk&outFields=*&maxLocations=20&forStorage=False&matchOutOfRange=True&locationType=street");
+        Assert.Equal(HttpStatusCode.OK, python);
+        (HttpStatusCode reverse, _) = await GetAsync(app, $"{Root}/reverseGeocode?f=json&location=32.85401,39.92001&locationType=street");
+        Assert.Equal(HttpStatusCode.OK, reverse);
     }
 
     [Fact]

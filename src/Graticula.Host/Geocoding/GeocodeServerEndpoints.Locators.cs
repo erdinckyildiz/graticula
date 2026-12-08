@@ -135,9 +135,12 @@ internal static partial class GeocodeServerEndpoints
         new("sourceCountry", null, OneCountry),
         new("countryCode", null, OneCountry),
         new("postalExt", null, "this locator matches postal codes whole"),
-        new("matchOutOfRange", null, NoRanges),
+        // matchOutOfRange and locationType are not here, and no list below has them. locationType chooses between an
+        // address's rooftop and street-side points, and each address here has one point, answered for either value.
+        // matchOutOfRange says what to do with a number outside a street range, and a locator with no
+        // ranges does the same with either value. The ArcGIS API for Python sends it on every geocode (observed
+        // 2026-12-08), as it sends locationType=street, so refusing either refused that client outright.
         new("interpolatePointAddress", null, NoRanges),
-        new("locationType", "rooftop", OneLocation),
         new("preferredLabelValues", null, OneLabel),
         new("searchWithin", null, NotBuilt),
         new("start", null, NotBuilt),
@@ -159,15 +162,12 @@ internal static partial class GeocodeServerEndpoints
 
     private static readonly NotServed[] ReverseUnimplemented =
     [
-        new("locationType", "rooftop", OneLocation),
         new("preferredLabelValues", null, OneLabel),
     ];
 
     private static readonly NotServed[] BatchUnimplemented =
     [
         new("sourceCountry", null, OneCountry),
-        new("matchOutOfRange", null, NoRanges),
-        new("locationType", "rooftop", OneLocation),
         new("preferredLabelValues", null, OneLabel),
     ];
 
