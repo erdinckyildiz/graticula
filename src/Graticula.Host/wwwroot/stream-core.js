@@ -1,0 +1,200 @@
+/*
+  Studio's stream services, the part with no page in it — ADR-324.
+
+  The schemas a new stream can start from (a template, or a hosted layer's own fields), the definition
+  `POST /content/streams` takes, the sample `curl` the live-feed page shows, the subscribe address and the reading of
+  one pushed observation. Nothing here touches the DOM or the network, so tests/studio-js runs all of it in Node.
+
+  One global, GraticulaStream, because Studio's classic scripts share one namespace.
+*/
+(function (root) {
+  "use strict";
+
+  /** The field types a stream carries (ADR-324 §5.2); a layer's other fields are left out of a schema taken from it. */
+  const FIELD_TYPES = ["esriFieldTypeString", "esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeDouble",
+    "esriFieldTypeSingle", "esriFieldTypeDate", "esriFieldTypeGUID"];
+
+  /** The geometry types a stream carries. */
+  const GEOMETRY_TYPES = ["esriGeometryPoint", "esriGeometryMultipoint", "esriGeometryPolyline", "esriGeometryPolygon"];
+
+  /** Names the server keeps for itself: every observation is given an objectid, and a layer's own are not observed. */
+  const RESERVED = new Set(["objectid", "globalid", "shape", "shape_length", "shape_area"]);
+
+  /** The templates a stream can start from. Field names are lower case, as a hosted layer's are. */
+  const TEMPLATES = {
+    vehicles: {
+      label: "Vehicles",
+      geometryType: "esriGeometryPoint",
+      trackIdField: "track_id",
+      startTimeField: "observed",
+      fields: [
+        { name: "track_id", type: "esriFieldTypeString", alias: "Vehicle", nullable: false },
+        { name: "speed", type: "esriFieldTypeDouble", alias: "Speed", nullable: true },
+        { name: "heading", type: "esriFieldTypeDouble", alias: "Heading", nullable: true },
+        { name: "observed", type: "esriFieldTypeDate", alias: "Observed", nullable: true },
+      ],
+    },
+    sensors: {
+      label: "Sensors",
+      geometryType: "esriGeometryPoint",
+      trackIdField: "sensor_id",
+      startTimeField: "observed",
+      fields: [
+        { name: "sensor_id", type: "esriFieldTypeString", alias: "Sensor", nullable: false },
+        { name: "reading", type: "esriFieldTypeDouble", alias: "Reading", nullable: true },
+        { name: "status", type: "esriFieldTypeString", alias: "Status", nullable: true },
+        { name: "observed", type: "esriFieldTypeDate", alias: "Observed", nullable: true },
+      ],
+    },
+  };
+
+  /** A field a track can be named by: text or a whole number. */
+  const canName = field => ["esriFieldTypeString", "esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeGUID"].includes(field.type);
+
+  /**
+   * A schema from a layer's document (`…/FeatureServer/{n}?f=json`): its geometry type and the fields a stream can
+   * carry, with the ones left out named so the screen can say so.
+   */
+  function fromLayer(layer) {
+    const kept = [];
+    const left = [];
+    for (const field of (layer && Array.isArray(layer.fields) ? layer.fields : [])) {
+      const name = String(field.name || "");
+      if (!name || RESERVED.has(name.toLowerCase()) || field.type === "esriFieldTypeOID" || field.type === "esriFieldTypeGlobalID"
+        || field.type === "esriFieldTypeGeometry") continue;
+      if (!FIELD_TYPES.includes(field.type)) { left.push(name); continue; }
+      kept.push({ name, type: field.type, alias: field.alias || name, nullable: field.nullable !== false });
+    }
+    const geometryType = GEOMETRY_TYPES.includes(layer && layer.geometryType) ? layer.geometryType : null;
+    const dates = kept.filter(f => f.type === "esriFieldTypeDate");
+    return { geometryType, fields: kept, left, trackIdField: guessTrack(kept), startTimeField: dates.length ? dates[0].name : null };
+  }
+
+  /** The field most likely to name a track: one whose name says so, else the first text field, else the first that can. */
+  function guessTrack(fields) {
+    const able = fields.filter(canName);
+    return (able.find(f => /(^|_)(track|vehicle|device|sensor|unit|asset)(_?id)?$|(^|_)id$/i.test(f.name))
+      || able.find(f => f.type === "esriFieldTypeString") || able[0] || {}).name || null;
+  }
+
+  /** The fields a track may be named by, for the screen's choice. */
+  const trackChoices = fields => fields.filter(canName).map(f => f.name);
+
+  /**
+   * The body `POST /content/streams` takes. `latest`, when given, is `{ service, layer }` — the hosted layer that keeps
+   * each track's latest observation (ADR-324 §5.9).
+   */
+  function definition({ title, schema, trackIdField, wkid = 4326, latest = null }) {
+    const body = {
+      title: String(title || "").trim(),
+      geometryType: schema.geometryType,
+      wkid,
+      trackIdField,
+      fields: schema.fields.map(f => ({ name: f.name, type: f.type, alias: f.alias || f.name, nullable: f.name === trackIdField ? false : f.nullable !== false })),
+    };
+    if (schema.startTimeField) body.startTimeField = schema.startTimeField;
+    if (latest) body.latest = { service: latest.service, layer: latest.layer || 0 };
+    return body;
+  }
+
+  /** What is wrong with a definition before it is sent, or [] — the server checks again (ADR-324 §5.2). */
+  function problems(body) {
+    const said = [];
+    if (!body.title) said.push("Give the stream a title.");
+    if (!body.geometryType) said.push("The layer's geometry is not one a stream carries.");
+    if (!body.fields.length) said.push("The stream has no fields.");
+    if (!body.trackIdField || !body.fields.some(f => f.name === body.trackIdField)) said.push("Choose the field that names each track.");
+    return said;
+  }
+
+  /** A sample value of a field's type, for the sample observation. */
+  function sampleValue(field, index) {
+    switch (field.type) {
+      case "esriFieldTypeString": return /status/i.test(field.name) ? "ok" : `${field.name.replace(/_?id$/i, "") || "track"}-${index + 1}`;
+      case "esriFieldTypeInteger": case "esriFieldTypeSmallInteger": return 10 + index;
+      case "esriFieldTypeDouble": case "esriFieldTypeSingle": return 12.5 + index;
+      case "esriFieldTypeDate": return 1765180800000;
+      case "esriFieldTypeGUID": return "{00000000-0000-4000-8000-00000000000" + (index + 1) + "}";
+      default: return null;
+    }
+  }
+
+  /** A geometry of the stream's type near a point, in the stream's own reference (4326 here). */
+  function sampleGeometry(geometryType) {
+    switch (geometryType) {
+      case "esriGeometryMultipoint": return { points: [[29.0, 41.0], [29.01, 41.01]] };
+      case "esriGeometryPolyline": return { paths: [[[29.0, 41.0], [29.01, 41.01]]] };
+      case "esriGeometryPolygon": return { rings: [[[29.0, 41.0], [29.01, 41.0], [29.01, 41.01], [29.0, 41.0]]] };
+      default: return { x: 29.0, y: 41.0 };
+    }
+  }
+
+  /** One sample observation in Esri JSON, which `broadcast` takes as it is (ADR-324 §5.5). */
+  function sampleObservation(service) {
+    const attributes = {};
+    for (const f of service.fields || []) {
+      if (f.name !== (service.objectIdField || "objectid")) attributes[f.name] = sampleValue(f, 0);
+    }
+    return { geometry: sampleGeometry(service.geometryType), attributes };
+  }
+
+  /** Single quotes for a POSIX shell. */
+  const shellQuote = text => `'${String(text).replace(/'/g, `'"'"'`)}'`;
+
+  /**
+   * The sample `curl` the page shows: a POST of one observation, with `$TOKEN` where a token goes — the page never
+   * prints a token, since what is on a screen is copied into tickets and chat.
+   */
+  function curl(ingestUrl, service) {
+    return [
+      `curl -X POST ${shellQuote(ingestUrl)} \\`,
+      `  -H "Authorization: Bearer $TOKEN" \\`,
+      `  -H 'Content-Type: application/json' \\`,
+      `  -d ${shellQuote(JSON.stringify(sampleObservation(service)))}`,
+    ].join("\n");
+  }
+
+  /** The subscribe address for a service document, asking for Web Mercator, which the page's map draws in. */
+  function socketUrl(service, token, outSR = 3857) {
+    const stream = service && Array.isArray(service.streamUrls) ? service.streamUrls.find(s => s.transport === "ws") : null;
+    const base = stream && Array.isArray(stream.urls) ? stream.urls[0] : null;
+    if (!base) return null;
+    const query = new URLSearchParams({ outSR: String(outSR) });
+    if (token) query.set("token", token);
+    return `${base}/subscribe?${query}`;
+  }
+
+  /**
+   * One pushed message read: an observation (`{ track, x, y, attributes }` for a point, `geometry` for the rest), a
+   * filter's answer (`{ filter }`), or null for anything else.
+   */
+  function readMessage(text, trackIdField) {
+    let message;
+    try { message = JSON.parse(text); } catch { return null; }
+    if (!message || typeof message !== "object") return null;
+    if ("filter" in message) return { filter: message.filter, error: message.error || null };
+    const attributes = message.attributes;
+    if (!attributes || typeof attributes !== "object") return null;
+    const geometry = message.geometry || null;
+    const track = attributes[trackIdField];
+    return {
+      track: track === undefined || track === null ? null : String(track),
+      attributes,
+      geometry,
+      x: geometry && typeof geometry.x === "number" ? geometry.x : null,
+      y: geometry && typeof geometry.y === "number" ? geometry.y : null,
+    };
+  }
+
+  /** "1 observation" / "12 observations". */
+  const count = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
+  const api = {
+    FIELD_TYPES, GEOMETRY_TYPES, TEMPLATES,
+    fromLayer, guessTrack, trackChoices, definition, problems,
+    sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count,
+  };
+
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.GraticulaStream = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

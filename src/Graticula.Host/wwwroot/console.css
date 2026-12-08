@@ -8198,3 +8198,6 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
   .cvs .cvsgroups td.cvsact { justify-content: flex-end; }
   .cvs td.cvsid { align-items: baseline; }
 }
+
+/* New item › Stream service (stream-studio.js, ADR-324): a checkbox beside its sentence. */
+#addItemBody label.check { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }

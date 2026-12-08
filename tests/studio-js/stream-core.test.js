@@ -1,0 +1,110 @@
+// Studio's stream services headless (ADR-324): a schema from a template or a layer, the definition POSTed to
+// /content/streams, the sample curl (which never carries a token), the subscribe address and the reading of one pushed
+// message. Run: node --test tests/studio-js
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+const S = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "stream-core.js"));
+
+const layer = {
+  geometryType: "esriGeometryPoint",
+  fields: [
+    { name: "objectid", type: "esriFieldTypeOID" },
+    { name: "globalid", type: "esriFieldTypeGlobalID" },
+    { name: "label", type: "esriFieldTypeString", alias: "Label" },
+    { name: "vehicle_id", type: "esriFieldTypeString", nullable: false },
+    { name: "reading", type: "esriFieldTypeInteger" },
+    { name: "photo", type: "esriFieldTypeBlob" },
+    { name: "seen", type: "esriFieldTypeDate" },
+  ],
+};
+
+test("a layer's schema keeps the fields a stream carries, names what it left out, and guesses the track", () => {
+  const schema = S.fromLayer(layer);
+  assert.equal(schema.geometryType, "esriGeometryPoint");
+  assert.deepEqual(schema.fields.map(f => f.name), ["label", "vehicle_id", "reading", "seen"]);
+  assert.deepEqual(schema.left, ["photo"]);
+  assert.equal(schema.trackIdField, "vehicle_id");
+  assert.equal(schema.startTimeField, "seen");
+  assert.deepEqual(S.trackChoices(schema.fields), ["label", "vehicle_id", "reading"]);
+});
+
+test("a layer with no field named like a track offers its first text field, and a geometry a stream cannot carry is null", () => {
+  const schema = S.fromLayer({ geometryType: "esriGeometryEnvelope", fields: [{ name: "n", type: "esriFieldTypeInteger" }, { name: "who", type: "esriFieldTypeString" }] });
+  assert.equal(schema.trackIdField, "who");
+  assert.equal(schema.geometryType, null);
+  assert.ok(S.problems(S.definition({ title: "x", schema, trackIdField: "who" })).includes("The layer's geometry is not one a stream carries."));
+});
+
+test("the definition is what POST /content/streams takes, with the track field never nullable and latest when asked", () => {
+  const schema = S.fromLayer(layer);
+  const body = S.definition({ title: "  Buses ", schema, trackIdField: "label", latest: { service: "hosted/buses", layer: 0 } });
+  assert.equal(body.title, "Buses");
+  assert.equal(body.wkid, 4326);
+  assert.equal(body.trackIdField, "label");
+  assert.equal(body.startTimeField, "seen");
+  assert.equal(body.fields.find(f => f.name === "label").nullable, false);
+  assert.equal(body.fields.find(f => f.name === "reading").nullable, true);
+  assert.deepEqual(body.latest, { service: "hosted/buses", layer: 0 });
+  assert.deepEqual(S.problems(body), []);
+  assert.equal(S.definition({ title: "t", schema, trackIdField: "label" }).latest, undefined);
+});
+
+test("what is wrong is said before anything is sent", () => {
+  const schema = { geometryType: "esriGeometryPoint", fields: S.TEMPLATES.vehicles.fields, startTimeField: null };
+  assert.deepEqual(S.problems(S.definition({ title: " ", schema, trackIdField: "track_id" })), ["Give the stream a title."]);
+  assert.deepEqual(S.problems(S.definition({ title: "t", schema, trackIdField: "" })), ["Choose the field that names each track."]);
+  assert.deepEqual(S.problems(S.definition({ title: "t", schema, trackIdField: "nope" })), ["Choose the field that names each track."]);
+});
+
+test("every template is a definition the screen can send as it is", () => {
+  for (const [key, t] of Object.entries(S.TEMPLATES)) {
+    const body = S.definition({ title: key, schema: t, trackIdField: t.trackIdField });
+    assert.deepEqual(S.problems(body), [], key);
+    assert.ok(body.fields.every(f => S.FIELD_TYPES.includes(f.type)), key);
+  }
+});
+
+test("the sample curl POSTs one observation of the stream's own fields, with $TOKEN and never a token", () => {
+  const service = {
+    geometryType: "esriGeometryPoint", objectIdField: "objectid",
+    fields: [{ name: "objectid", type: "esriFieldTypeOID" }, { name: "track_id", type: "esriFieldTypeString" },
+      { name: "speed", type: "esriFieldTypeDouble" }, { name: "observed", type: "esriFieldTypeDate" }, { name: "note", type: "esriFieldTypeString" }],
+    streamUrls: [{ transport: "ws", urls: ["wss://h/ws/services/hosted/abc/StreamServer"], token: "SECRET-TOKEN" }],
+  };
+  const text = S.curl("https://h/rest/services/hosted/abc/StreamServer/broadcast", service);
+  assert.ok(text.startsWith("curl -X POST 'https://h/rest/services/hosted/abc/StreamServer/broadcast'"));
+  assert.ok(text.includes('Authorization: Bearer $TOKEN'));
+  assert.ok(!text.includes("SECRET-TOKEN"));
+  const json = JSON.parse(text.split("\n")[3].replace(/^ {2}-d '/, "").replace(/'$/, ""));
+  assert.deepEqual(json.geometry, { x: 29, y: 41 });
+  assert.deepEqual(Object.keys(json.attributes), ["track_id", "speed", "observed", "note"]);
+  assert.equal(typeof json.attributes.speed, "number");
+  assert.equal(typeof json.attributes.observed, "number");
+});
+
+test("a single quote in the sample survives the shell", () => {
+  assert.equal(S.shellQuote("it's"), `'it'"'"'s'`);
+});
+
+test("the subscribe address asks for Web Mercator and carries the page's token only when it has one", () => {
+  const service = { streamUrls: [{ transport: "ws", urls: ["wss://h/ws/services/hosted/abc/StreamServer"] }] };
+  assert.equal(S.socketUrl(service, null), "wss://h/ws/services/hosted/abc/StreamServer/subscribe?outSR=3857");
+  assert.equal(S.socketUrl(service, "t k"), "wss://h/ws/services/hosted/abc/StreamServer/subscribe?outSR=3857&token=t+k");
+  assert.equal(S.socketUrl({ streamUrls: [] }, null), null);
+});
+
+test("a pushed message is an observation, a filter's answer, or nothing", () => {
+  const point = S.readMessage('{"geometry":{"x":1,"y":2},"attributes":{"objectid":7,"track_id":"bus-1"}}', "track_id");
+  assert.deepEqual([point.track, point.x, point.y], ["bus-1", 1, 2]);
+  const line = S.readMessage('{"geometry":{"paths":[[[0,0],[1,1]]]},"attributes":{"track_id":5}}', "track_id");
+  assert.equal(line.track, "5");
+  assert.equal(line.x, null);
+  assert.ok(line.geometry.paths);
+  assert.deepEqual(S.readMessage('{"filter":{"where":"a > 1"},"error":null}', "track_id"), { filter: { where: "a > 1" }, error: null });
+  assert.equal(S.readMessage("not json", "track_id"), null);
+  assert.equal(S.readMessage('{"geometry":{"x":1,"y":2}}', "track_id"), null);
+});

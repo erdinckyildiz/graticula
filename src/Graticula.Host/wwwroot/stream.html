@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream service · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  A stream service's live feed — ADR-324 §5.10. `?id=` names a Stream Service item. The page says where observations
+  are POSTed and shows a sample request with `$TOKEN` where a token goes (it never prints one), and draws what the
+  stream pushes on a map: each track at its latest position, as the Maps SDK's StreamLayer draws it.
+
+  <b>No inline script</b>, because the console's policy has no `'unsafe-inline'` for scripts. The style block is allowed.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+
+<style>
+  /* TOKENS-FROM: console.css. Copies of the console's :root (light) and :root[data-theme="dark"] values, as the other
+     map pages (webmap.html, view.html, map.html, scene.html) carry them; --veil, --map-bg and --float are the map pages'. */
+  :root {
+    color-scheme: light;
+    --paper: #f4f6f9; --surface: #ffffff; --surface-2: #f1f4f8; --surface-3: #e7ecf3;
+    --ink: #101826; --muted: #566275; --faint: #616b7a;
+    --rule: #e3e8ef; --rule-strong: #cfd7e3; --control-edge: #7e889a;
+    --accent: #1565d8; --accent-soft: #e8f0fe; --accent-ink: #1257c2; --accent-line: #bcd2fa; --on-accent: #ffffff;
+    --alert: #a5342a; --alert-soft: #fceceb; --alert-line: #edc4c0;
+    --warn: #8a5a08; --warn-soft: #fdf2e0; --warn-line: #e8d3a8;
+    --veil: rgba(255, 255, 255, .94); --map-bg: #dce7ec;
+    --lift: 0 1px 2px rgba(16, 24, 38, .05); --float: 0 8px 24px -12px rgba(16, 24, 38, .35);
+    --round: 5px; --round-lg: 8px;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
+    --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink);
+    --ol-subtle-foreground-color: var(--muted); --ol-subtle-background-color: transparent;
+    /* A chart's categorical colours when the dashboard names none: distinguishable, and AA on both grounds. */
+    --c1: #1f5fa8; --c2: #b8422e; --c3: #2f7a55; --c4: #92620d; --c5: #6b3fa0; --c6: #0b6157; --c7: #a63a6b; --c8: #4d5b70;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0a1120; --surface: #0f1828; --surface-2: #142034; --surface-3: #1b2840;
+    --ink: #e6ebf4; --muted: #9aa7bd; --faint: #8592aa;
+    --rule: #1f2b40; --rule-strong: #2b3a55; --control-edge: #62739a;
+    --accent: #2563eb; --accent-soft: #11264a; --accent-ink: #6aa6ff; --accent-line: #24497f;
+    --alert: #f58a7f; --alert-soft: #3a1714; --alert-line: #6a2a24;
+    --warn: #f0bd5c; --warn-soft: #33260c; --warn-line: #5a4416;
+    --veil: rgba(15, 24, 40, .94); --map-bg: #13233a;
+    --lift: 0 1px 2px rgba(0, 0, 0, .4); --float: 0 8px 24px -10px rgba(0, 0, 0, .7);
+    --c1: #6aa6ff; --c2: #f58a7f; --c3: #6fcf9b; --c4: #f0bd5c; --c5: #c39bf0; --c6: #4fd1c5; --c7: #f08cbf; --c8: #a9b6cc;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--paper); }
+  a { color: var(--accent-ink); }
+  button, input { font: inherit; font-size: 13px; color: inherit; }
+  button { padding: 5px 12px; cursor: pointer; border: 1px solid var(--control-edge); border-radius: var(--round);
+           background: var(--surface); min-height: 32px; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+  input { border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface-2); padding: 4px 8px;
+          min-height: 32px; width: 100%; font-family: var(--mono); font-size: 12.5px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  #svFrame { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+  #svBar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--surface);
+           border-bottom: 1px solid var(--rule); min-width: 0; }
+  #svBar .crumb { color: var(--muted); text-decoration: none; white-space: nowrap; }
+  #svBar .crumb:hover { color: var(--accent-ink); text-decoration: underline; }
+  #svBar h1 { font-size: 16px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #svMain { display: grid; grid-template-columns: 380px minmax(0, 1fr); min-height: 0; }
+  #svSide { overflow: auto; padding: 16px; background: var(--surface); border-right: 1px solid var(--rule); }
+  #svSide h2 { font-size: 14px; margin: 18px 0 6px; }
+  #svSide h2:first-child { margin-top: 0; }
+  #svSide p { margin: 6px 0; color: var(--muted); }
+  #svSide code { font-family: var(--mono); font-size: .95em; }
+  .svCopyRow { display: flex; gap: 6px; align-items: stretch; }
+  .svCopyRow input { flex: 1; min-width: 0; }
+  pre#svCurl { margin: 0; padding: 10px; background: var(--surface-2); border: 1px solid var(--rule-strong);
+               border-radius: var(--round); font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
+  .svCurlHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  #svState { margin: 0; font-weight: 600; color: var(--ink); }
+  #svState.bad { color: var(--alert); }
+  #svCounts { margin: 2px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #svTracks { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+  #svTracks li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--rule);
+                 font-variant-numeric: tabular-nums; }
+  #svTracks li span:last-child { color: var(--muted); }
+  #svMap { position: relative; min-height: 0; background: var(--map-bg); }
+  #svProblem { margin: 24px; padding: 14px 16px; background: var(--alert-soft); border: 1px solid var(--alert-line);
+               border-radius: var(--round-lg); color: var(--ink); max-width: 640px; }
+
+  /* A phone: the panel above, the map below at half the screen. */
+  @media (max-width: 760px) {
+    #svFrame { height: auto; min-height: 100%; }
+    #svMain { grid-template-columns: 1fr; }
+    #svSide { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; }
+    #svMap { height: 55vh; }
+  }
+</style>
+</head>
+<body>
+<div id="svFrame">
+  <header id="svBar">
+    <a class="crumb" id="svBack" href="/studio/content">← Content</a>
+    <h1 id="svTitle">Stream service</h1>
+  </header>
+  <main id="svMain">
+    <section id="svSide" aria-labelledby="svFeedHead">
+      <h2 id="svFeedHead">Live feed</h2>
+      <p id="svState" role="status" aria-live="polite">Connecting…</p>
+      <p id="svCounts">No observations yet.</p>
+      <ul id="svTracks" aria-label="Tracks, latest first"></ul>
+
+      <h2 id="svSendHead">Send observations</h2>
+      <p>POST Esri JSON or GeoJSON features to this address. Each is checked against the stream's fields, and a request
+        with one bad feature sends none.</p>
+      <div class="svCopyRow">
+        <label class="vh" for="svIngest">Address to POST to</label>
+        <input id="svIngest" type="text" readonly value="">
+        <button type="button" id="svCopyIngest" aria-describedby="svCopied">Copy</button>
+      </div>
+      <div class="svCurlHead">
+        <h2 id="svCurlHead">Sample request</h2>
+        <button type="button" id="svCopyCurl" aria-describedby="svCopied">Copy</button>
+      </div>
+      <pre id="svCurl" aria-labelledby="svCurlHead" tabindex="0"></pre>
+      <p>Put a token in <code>$TOKEN</code>: one from <code>/sharing/rest/generateToken</code> for an account that may
+        edit this item, or that is in a group it is shared with for updating.</p>
+      <p id="svCopied" role="status" aria-live="polite" class="vh"></p>
+    </section>
+    <div id="svMap" role="region" aria-label="Map of the stream's tracks"></div>
+  </main>
+</div>
+<script src="stream-core.js"></script>
+<script src="stream.js" defer></script>
+</body>
+</html>
