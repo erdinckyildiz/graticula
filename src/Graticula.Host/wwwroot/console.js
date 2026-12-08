@@ -10318,7 +10318,9 @@ function nameWithBreaks(name) {
 /** An item's type as Portal names it, from the service's kind. */
 function itemTypeName(kind) {
   return ({ FeatureServer: "Feature layer", ImageServer: "Imagery layer", MapServer: "Map image layer",
-    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service" })[kind] || kind || "Feature layer";
+    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service",
+    // ADR-322: a network analysis service is a document item, its ArcGIS type said in Studio's sentence case.
+    "Network Analysis Service": "Network analysis service" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -35836,7 +35838,9 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
   "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Document Link",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
-  "Web Scene", "Scene Service"]);
+  "Web Scene", "Scene Service",
+  // ADR-322 (D-511): a network analysis service is a document whose content is its definition; its page is network-studio.js's.
+  "Network Analysis Service"]);
 
 /** The document whose item page is open, as the server last described it. */
 let docOpen = null;
@@ -35861,10 +35865,15 @@ const DOC_KINDS = {
   featureservicelink: "Feature layer (by URL)", mapservicelink: "Map image layer (by URL)",
   vectortileservicelink: "Vector tile layer (by URL)", imageservicelink: "Imagery layer (by URL)", documentlink: "Document link",
   webscene: "Web scene", slpk: "Scene layer",
+  networkservice: "Network analysis service",
 };
+
+/** Whether a document is a network analysis service — no file to download or replace, an NAServer address (ADR-322). */
+const docIsNet = d => d.kind === "networkservice";
 
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
 const docBadge = d => d.link ? "LINK" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.app ? "APP"
+  : docIsNet(d) ? "NET"
   : ({ jpeg: "JPG", docx: "DOC", xlsx: "XLS", pptx: "PPT" })[d.kind] || String(d.kind || "file").toUpperCase();
 
 /** Where a link points, as its host — what a reader needs to tell two links apart (ADR-264). */
@@ -35904,7 +35913,7 @@ function docRow(i) {
     i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
     folderNote(i).replace(/^ · /, ""),
     // ADR-264: a link says where it points; an app or a file says its size.
-    d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : `<span title="File">${h(fileSize(d.size))}</span>`,
+    d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : docIsNet(d) ? "" : `<span title="File">${h(fileSize(d.size))}</span>`,
     `<span title="Modified">${day(i.updated)}</span>`,
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
@@ -35925,9 +35934,9 @@ function docRow(i) {
     <td class="acts"><details class="menu">
       <summary title="More" aria-label="More actions for ${h(i.name)}">⋯</summary>
       <div class="sheet">
-        ${d.url ? `<a href="${h(d.url)}" target="_blank" rel="noopener noreferrer"
+        ${d.url && !docIsNet(d) ? `<a href="${h(d.url)}" target="_blank" rel="noopener noreferrer"
           aria-label="${d.link ? "Open link" : "Open app"} (opens in a new tab)">${d.link ? "Open link" : "Open app"}</a>` : ""}
-        ${d.app && !d.size ? "" : `<button type="button" data-doc-download="${h(d.id)}">Download</button>`}
+        ${(d.app && !d.size) || docIsNet(d) ? "" : `<button type="button" data-doc-download="${h(d.id)}">Download</button>`}
         ${i.scope === "mine" ? `<button type="button" data-move-document="${h(d.id)}" data-move-title="${h(i.name)}"
           data-move-folder="${h(i.contentFolder || "")}">Move to folder…</button>` : ""}
         ${d.manages ? `<a class="danger" href="${open}?tab=settings">Delete…</a>` : ""}
@@ -35974,7 +35983,7 @@ async function showDocumentItem(id) {
   if (docOpen !== doc) return;
   $("docCrumb").innerHTML = contentCrumb(doc, doc.title);
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
-  $("docSub").textContent = [kind, doc.link ? docHost(doc) : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
+  $("docSub").textContent = [kind, doc.link ? docHost(doc) : docIsNet(doc) ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
     .filter(Boolean).join(" · ");
   // D-321: a picture is its own thumbnail, as Portal shows one; a file of another kind keeps its kind's tile. Read with the
   // session's credential through the preview queue, and only below a size a thumbnail is worth fetching whole.
@@ -36009,16 +36018,16 @@ async function showDocumentItem(id) {
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : doc.app && !doc.size ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
-    ${doc.manages ? `<button type="button" id="docShareOpen">Share</button>` : ""}
+      : (doc.app && !doc.size) || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
+    ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
-    ${doc.manages && !doc.app && !doc.sceneSource ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
+    ${doc.manages && !doc.app && !doc.sceneSource && !docIsNet(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
     ${more ? `<details class="menu itemmore">
       <summary aria-label="More actions for this document" title="More actions">More <span aria-hidden="true">▾</span></summary>
       <div class="sheet">${more}</div>
@@ -36035,6 +36044,8 @@ async function showDocumentItem(id) {
   loadDocExtras(doc);
   drawDocForm(doc);   // ADR-287 §5.7: a form's state, its publishing and its answers
   if (!again) drawDocScene(doc);
+  // ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild — network-studio.js draws them.
+  if (typeof netItem === "function") netItem(doc, $("docNetwork"));
   imcMount("doc");   // ADR-267: its metadata and comments
   // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
   if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
@@ -36192,10 +36203,10 @@ function drawDocSide() {
         h(bareId(doc.id).slice(16))}</code>
         <button type="button" class="tiny" data-copy="${h(bareId(doc.id))}" data-copied="The item ID is on the clipboard."
           aria-label="Copy the item ID">Copy</button></dd>
-      ${doc.url ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
+      ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
         h(doc.url)}</a></dd>` : ""}
-      ${doc.app ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
-      ${doc.app && !doc.size ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
+      ${doc.app || docIsNet(doc) ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
+      ${(doc.app && !doc.size) || docIsNet(doc) ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
       <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
@@ -36206,6 +36217,8 @@ function drawDocSide() {
     </dl>
     ${doc.kind === "form" ? `<p class="hint">A form people fill in at its own address, online or offline. Its questions
       are kept as an XLSForm; publishing makes the layer its answers are stored in.</p>`
+    : docIsNet(doc) ? `<p class="hint">Routes, service areas and closest facilities over a line layer. ArcGIS clients that may
+      read this item solve on it at its service URL; share it to let others use it.</p>`
     : doc.app ? `<p class="hint">${doc.kind === "webscene"
       ? "A 3D scene: its layers, its ground and where the camera looks. Open it in Scene Viewer to look around or change it."
       : doc.kind === "dashboard"
@@ -36214,7 +36227,7 @@ function drawDocSide() {
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does
         not run ${h(doc.type || "the app")} itself.`}</p>` : ""}
-    ${doc.manages && !doc.app ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
+    ${doc.manages && !doc.app && !docIsNet(doc) ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
       and changes only the file people download.</p>` : ""}`;
 }
 
@@ -36247,6 +36260,7 @@ function drawDocAbout(editing = false) {
       ? "A line on what this points to and who runs it" : doc.kind === "webscene" ? "A line on what this scene shows and who uses it"
       : doc.kind === "form" ? "A line on what this form asks and who fills it in"
       : doc.app ? "A line on what this app shows and who uses it"
+      : docIsNet(doc) ? "A line on which streets this routes over and who uses it"
       : "A line on what the file is"} makes it easier to find.</span>`}</p>
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
@@ -36254,7 +36268,9 @@ function drawDocAbout(editing = false) {
       : `<p class="hint">No description yet.<span class="widewords"> ${doc.link ? "What it is, who runs it and what it is for."
         : doc.kind === "webscene" ? "What the scene is for, which layers it draws and where its data comes from."
         : doc.kind === "form" ? "What the form is for, who fills it in and where its answers go."
-        : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
+        : doc.app ? "What the app is for, who uses it and what it reads."
+        : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
+        : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
     <p class="hint" id="docAboutSays" role="status" aria-live="polite"></p>`;

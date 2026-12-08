@@ -43,12 +43,13 @@ test("a field's alias is shown beside its name, escaped", () => {
   assert.match(html, /Sokak &lt;adı&gt; \(ad\)/);
 });
 
-test("a clean publish says its counts and its address", () => {
+test("a clean publish says its counts, without a build time; the address is a link beside it", () => {
   const said = N.netReportSentence({
-    url: "https://gis.example/rest/services/Network/streets/NAServer",
-    report: { edges: 12, junctions: 9, parts: 1, largestPart: 12, unknownOneWay: 0, skippedNoShape: 0, hasTime: true, milliseconds: 3 },
+    name: "streets", title: "Streets", url: "https://gis.example/rest/services/Network/streets/NAServer",
+    report: { edges: 12, junctions: 9, parts: 1, largestPart: 12, unknownOneWay: 0, skippedNoShape: 0, hasTime: true, milliseconds: 0 },
   });
-  assert.equal(said, "Published: 12 streets, 9 junctions, built in 3 ms. Clients reach it at https://gis.example/rest/services/Network/streets/NAServer.");
+  assert.equal(said, "Published Streets: 12 streets, 9 junctions.");
+  assert.doesNotMatch(said, /ms|https:/);
 });
 
 test("a publish says what the publisher should fix", () => {
@@ -64,10 +65,62 @@ test("a publish says what the publisher should fix", () => {
 
 test("the routing choice offers the operator's Valhalla after the network services, and keeps the chosen one", () => {
   const html = N.netChoiceOptions(
-    [{ name: "streets", title: "Streets", sharing: "organization" }],
+    [{ name: "streets", title: "Streets", sharing: "organization" }, { name: "net_245ac7", title: "net_245ac7", sharing: "private" }],
     { name: "Utilities/Routing", title: "Valhalla routing (auto)", sharing: "organization" },
     "Utilities/Routing");
-  assert.match(html, /^<option value="streets">Streets \(streets, organization\)<\/option>/);
-  assert.match(html, /<option value="Utilities\/Routing" selected>Valhalla routing \(auto\) — Utilities\/Routing, organization<\/option>$/);
+  assert.match(html, /^<option value="streets">Streets — streets · organization<\/option>/);
+  // A title that is its name is said once (design review 2026-12-08, item 9).
+  assert.match(html, /<option value="net_245ac7">net_245ac7 · private<\/option>/);
+  assert.match(html, /<option value="Utilities\/Routing" selected>Valhalla routing \(auto\) — Utilities\/Routing · organization<\/option>$/);
   assert.doesNotMatch(N.netChoiceOptions([], null, ""), /Valhalla/);
+});
+
+test("a published row says its sharing, and its name only when the title differs", () => {
+  assert.equal(N.netRowFacts({ name: "net_245ac7", title: "net_245ac7", sharing: "private", layer: { title: "Roads" } }), "private · Roads");
+  assert.equal(N.netRowFacts({ name: "streets", title: "City streets", sharing: "organization" }), "streets · organization");
+});
+
+const fields = [
+  { name: "street", type: "Text", numeric: false }, { name: "kmh", type: "Double", numeric: true },
+  { name: "mins", type: "Double", numeric: true },
+];
+const form = (mapping, name = "streets") => ({ name, mapping: { speedField: null, minutesField: null, defaultSpeedKmh: null, ...mapping } });
+
+test("the form is checked in plain words, and the refusal names the control to fix", () => {
+  assert.deepEqual(N.netCheck(form({ speedField: "street" }), fields),
+    { field: "netSpeed", text: "The speed field must hold numbers; street holds text. Choose another." });
+  assert.equal(N.netCheck(form({}, "bad name"), fields).field, "netName");
+  assert.equal(N.netCheck(form({ speedField: "kmh", minutesField: "mins" }), fields).field, "netMinutes");
+  assert.equal(N.netCheck(form({ defaultSpeedKmh: 0 }), fields).field, "netDefault");
+  assert.equal(N.netCheck(form({ speedField: "kmh", defaultSpeedKmh: 50 }), fields), null);
+});
+
+test("a refusal from the server is said in Studio's words, on the control it is about", () => {
+  assert.deepEqual(N.netRefusal("speedField names 'street', which is not a number.", fields),
+    { field: "netSpeed", text: "The speed field must hold numbers; street holds text. Choose another." });
+  assert.equal(N.netRefusal("A network service named 'x' already exists. Choose another name.", fields).field, "netName");
+  assert.equal(N.netRefusal("oneWayField names 'dir', which the layer does not have. Its fields: a, b.", fields).field, "netOneway");
+  assert.equal(N.netRefusal("The layer has no lines to build a network from.", fields).field, "netLayer");
+  assert.deepEqual(N.netRefusal("Something else.", fields), { field: "netSays", text: "It was not published: Something else." });
+});
+
+test("a layer with no lines is said when it is picked, and cannot be published from", () => {
+  assert.equal(N.netLinesSentence({ lines: 0 }, 4).usable, false);
+  const some = N.netLinesSentence({ lines: 1200 }, 4);
+  assert.equal(some.usable, true);
+  assert.match(some.text, /^1,200 lines and 4 fields/);
+  assert.match(N.netLinesSentence({ lines: 1000000, linesAtLeast: true }, 2).text, /^1,000,000 or more lines/);
+});
+
+test("the item page says the mapping and the network in words", () => {
+  const facts = Object.fromEntries(N.netMappingFacts({ speedField: "kmh", speedUnits: "mph", oneWayField: null }));
+  assert.equal(facts["Speed field"], "kmh (mph)");
+  assert.equal(facts["One-way field"], "None: every street both ways");
+  assert.match(N.netNetworkFact({}), /^Not built since the server started/);
+  assert.match(N.netNetworkFact({ report: { edges: 12, junctions: 9, parts: 2 } }), /^12 streets, 9 junctions, in 2 unconnected parts/);
+});
+
+test("the routing card points a private choice at its item's Share", () => {
+  assert.match(N.netShareLink({ id: "abc", title: "Streets", sharing: "private" }), /href="\/studio\/item\/abc">Share it from its item page/);
+  assert.equal(N.netShareLink({ name: "Utilities/Routing" }), "");
 });

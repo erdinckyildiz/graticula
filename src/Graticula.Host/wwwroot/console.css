@@ -4368,7 +4368,12 @@ table.logs-server tr.logrow td:last-child code { overflow-wrap: anywhere; white-
 .netlist li { display: flex; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); align-items: center; justify-content: space-between;
   padding: var(--gap-2) 0; border-top: 1px solid var(--rule); }
 .netlist .netname { min-width: 0; overflow-wrap: anywhere; }
-.netlist .netrow { display: flex; gap: var(--gap-2); align-items: center; }
+.netlist .netrow { display: flex; flex-wrap: wrap; gap: var(--gap-2); align-items: center; }
+/* A publish or a rebuild that worked says so in the success colour; a refusal keeps .bad-inline's. */
+.netsays.netgood { color: var(--ok); }
+.netmade { overflow-wrap: anywhere; }
+/* Publish refuses a press with aria-disabled rather than disabled, so the focus stays on it (design review 2026-12-08). */
+#netPublish[aria-disabled="true"], #netChoiceSave[aria-disabled="true"], #netItemRebuild[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 /* The map ground's own Save since ADR-221, at the foot of its card, edge to edge as the role editor's is. */
 #groundCard #groundSaveBar { margin: var(--gap-4) calc(-1 * var(--gap-5)) calc(-1 * var(--gap-4)); }
 /* The datastore's Pause on System › Status (ADR-221): under the card's figures, its sentence then its button. */
