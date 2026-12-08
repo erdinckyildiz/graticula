@@ -208,7 +208,7 @@ function netDrawPublished() {
     <h4 id="netPublishedTitle" tabindex="-1">Published network services</h4>
     <ul class="netlist">${services.map(s => `
       <li>
-        <span class="netname"><b>${h(s.title)}</b> <span class="val">${h(s.name)}${s.layer ? ` · ${h(s.layer.title)}` : ""}</span></span>
+        <span class="netname"><b>${h(s.title)}</b> <span class="val">${[s.title !== s.name ? s.name : "", s.layer ? s.layer.title : ""].filter(Boolean).map(h).join(" · ")}</span></span>
         <span class="netrow">
           <a href="${h(s.url)}" target="_blank" rel="noopener">REST</a>
           ${s.mayChange ? `<button type="button" class="tiny" data-net-rebuild="${h(s.name)}" data-net-key="r:${h(s.name)}">Rebuild</button>

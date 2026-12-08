@@ -195,21 +195,31 @@ break, is stamped onto a grid in the local metric frame as all cells whose centr
 holes counter-clockwise, as Esri JSON wants), and collinear vertices removed. The cell is a fifth of the distance, or
 coarser when the grid would pass 4 million cells. **Checkable by hand**: a single straight street of length L reached
 end to end gives a stadium of area `2·d·L + π·d²`; the unit test measures it within the grid's error. ArcGIS's
-`trimOuterPolygons=false` (an untrimmed, generalised polygon) is refused by name, because this polygon is always the
-trimmed one; the layer resource says `trimOuterPolygon: true`.
+`trimOuterPolygons=false` (an untrimmed, generalised polygon) ~~is refused by name~~ **is answered with the trimmed polygon
+and a warning in `messages`** (amended 2026-12-08, INFERRED l): the Maps SDK for JavaScript sends `trimOuterPolygon=false`
+by default — the layer resource's spelling, without the *s* of the REST reference — and refusing it refused the SDK's
+plainest `serviceArea.solve`. Both spellings are read. The layer resource says `trimOuterPolygon: true`.
 
 ### 5.6 What is refused, by name
 
 A documented parameter whose value asks for something not done here answers 400 naming it: `polylineBarriers`,
 `polygonBarriers`, `findBestSequence=true`, `useTimeWindows=true`, `restrictionAttributeNames` other than empty or
-`none`, `attributeParameterValues`, `useHierarchy=true`, `restrictUTurns` other than `esriNFSBAllowBacktrack`,
-`outputLines=esriNAOutputLineTrueShapeWithMeasure`, `returnZ=true`, `returnTraversedEdges`/`Junctions`/`Turns=true`,
+`none`, `attributeParameterValues`, ~~`useHierarchy=true`~~, `restrictUTurns` other than `esriNFSBAllowBacktrack`,
+`outputLines=esriNAOutputLineTrueShapeWithMeasure`, ~~`returnZ=true`~~, `returnTraversedEdges`/`Junctions`/`Turns=true`,
 `directionsOutputType=esriDOTFeatureSets`, `locateSettings`, `overrides`, `returnEmptyResults=true`, `timeOfDayUsage`
-and `timeOfDay` in a closest facility or service area (no time-dependent cost), `trimOuterPolygons=false`,
-`overlapPolygons=false`, `mergeSimilarPolygonRanges=true`, `excludeSourcesFromPolygons`, an `impedanceAttributeName` or
+and `timeOfDay` in a closest facility or service area (no time-dependent cost), ~~`trimOuterPolygons=false`~~,
+`overlapPolygons=false` and `overlapLines=false` with more than one facility, `mergeSimilarPolygonRanges=true`, `excludeSourcesFromPolygons`, an `impedanceAttributeName` or
 an `accumulateAttributeNames` entry the network does not have, and a `travelMode` whose `impedanceAttributeName` it
 does not have or that names restrictions. A parameter sent with the value that means what this server does anyway
 (`useHierarchy=false`, `returnZ=false`) is accepted.
+
+**Amended 2026-12-08, after the real clients of condition 6 were run.** Four refusals came out, because each refused a
+value a client sends by default and asks for nothing this server does differently: `returnZ=true` (the Maps SDK's
+default; the network has no z, so the answer is 2-D, as ArcGIS answers on a network without z), `useHierarchy=true` (the
+ArcGIS API for Python's default; a network without a hierarchy is solved exactly either way — INFERRED m),
+`overlapPolygons=false` and `overlapLines=false` with one facility (the SDK's default; one facility's answer is the same
+either way), and `trimOuterPolygons=false` (§5.5). A refusal that stops the commonest call of a real client is a defect
+in the refusal, not in the client.
 
 ### 5.7 The solver
 
@@ -231,7 +241,8 @@ does not have or that names restrictions. A parameter sent with the value that m
 
 `portals/self` `helperServices.route`, `closestFacility` and `serviceArea` each name `{url}` of the chosen network
 service's layer when an organisation's administrator has chosen one (*Studio › Organization › Settings*, the same
-`admin:manageServer` setting store as the geometry service, key `network_service`), and only to a caller who may read
+`admin:manageServer` setting store as the geometry service, key `network_service`; drawn on *System › Utility services*
+beside the geometry service's card, where that setting already lives — INFERRED n), and only to a caller who may read
 it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the other entries; none is replaced.
 
 ### 5.9 INFERRED — for the owner to confirm
@@ -248,28 +259,56 @@ it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the oth
 - (i) The default break of `5,10,15` and the default speed field unit km/h; the layer default impedance is `Minutes`
   when time is mapped, `Kilometers` otherwise.
 - (j) Directions' wording and the bearing thresholds of §5.7.
+- (k) A closest facility's `routes` records are always returned — one per incident and facility found, with
+  `FacilityRank` and `Total_…` — and carry a geometry only when `returnCFRoutes` is true.
+- (l) `trimOuterPolygons=false` (or the SDK's `trimOuterPolygon=false`) answered with the trimmed polygon and a warning
+  message rather than refused (§5.5).
+- (m) `useHierarchy=true` accepted on a network without a hierarchy, and `returnZ=true` answered in 2-D (§5.6).
+- (n) The routing-service card on *System › Utility services*, beside the geometry service, rather than a new
+  *Organization › Settings* page; the network services are listed with Rebuild and Delete under the New item form, not
+  in Content (D-511).
 
 ## Conditions
 
 1. **The graph.** Unit tests: shared endpoints and the snapping tolerance join and keep apart as specified; one-way
-   codes; a multi-part line; a row with no usable speed; the build's report.
+   codes; a multi-part line; a row with no usable speed; the build's report. **DISCHARGED 2026-12-08** —
+   `tests/Graticula.Core.Tests/Network/RoadNetworkTests.cs`, part of the 45 tests of `Graticula.Core.Tests.Network`, all
+   passing.
 2. **The solver.** Unit tests: a hand-computed shortest path on a small grid with one-way streets under both costs;
    A* agrees with Dijkstra on random pairs; a point barrier blocks and an added-cost barrier adds; a location on the
    middle of an edge; closest facility ranks and the cutoff; service-area reach on a hand-checkable network; the
-   stadium area of §5.5 within the grid's error; directions on a hand-built turn.
+   stadium area of §5.5 within the grid's error; directions on a hand-built turn. **DISCHARGED 2026-12-08** —
+   `NetworkSolverTests.cs` and `ServiceAreaPolygonsTests.cs`, with a stop on a junction added after the fixture showed
+   a turn announced onto a street of no length (commit "A stop on a junction no longer announces…").
 3. **Measured at 100,000 segments.** Build time, memory and solve time (route across the network, a 10-minute service
-   area, closest of 10 facilities for 100 incidents), recorded in `benchmarks/network-solver/RESULTS.md`.
+   area, closest of 10 facilities for 100 incidents), recorded in `benchmarks/network-solver/RESULTS.md`. **DISCHARGED
+   2026-12-08** — 99,904 edges built in 283 ms in 30.9 MB; a route under time cost median 5.1 ms (A\*), p95 22.4 ms; a
+   service area's reach 9 ms and its polygons 247 ms; 100 incidents × 10 facilities 117 ms.
 4. **Publish, rebuild, refuse.** Conformance tests against a fixture: publish from a hosted line layer; the service and
    layer resources; each of the three operations' answers; an edit to the layer changes the next answer; each refusal
-   of §5.6 is by name; an unshared service is 404 to a stranger.
+   of §5.6 is by name; an unshared service is 404 to a stranger. **DISCHARGED 2026-12-08** —
+   `tests/Graticula.Conformance.Tests/ANetworkIsSolvedOverALineLayerTests.cs` against the local fixture: a 12-block grid
+   whose every length is a sum of two hand-computed steps; one-way, a point barrier, two service-area breaks checked by
+   point-in-polygon, closest of two ranked; the one-way row edited to two-way changes the next route; sixteen refusals
+   each by name; an anonymous caller is not answered. The stranger is anonymous, not a signed-in member of another
+   group.
 5. **The portal names it.** `helperServices.route`, `closestFacility` and `serviceArea` appear when an administrator
-   chose a service and only to a caller who may read it; the other entries stay. A conformance test.
+   chose a service and only to a caller who may read it; the other entries stay. A conformance test. **DISCHARGED
+   2026-12-08** — the same conformance test chooses the service, finds the three URLs beside `printTask`, clears the
+   choice and finds them gone; an anonymous `portals/self` did not list a private service (probe).
 6. **A real ArcGIS client uses it.** The Maps SDK for JavaScript's `route.solve`, `serviceArea.solve` and
    `closestFacility.solve` in a headless browser against a fixture, and `arcgis.network` from the ArcGIS API for Python
-   if it reaches this portal.
+   if it reaches this portal. **DISCHARGED 2026-12-08** — `tools/sdk-probe/network.html` (Maps SDK 4.30, headless
+   Chrome) took the three URLs from `portal.helperServices` alone and solved all three: the route 0.3929 km with Turkish
+   directions, two service-area polygons, the closest facility ranked 1. `tools/sdk-probe/network-arcgis-python.py`
+   (`arcgis.network`, password sign-in) did the same. **Both first failed** on refusals of their default values, which
+   is §5.6's amendment.
 7. **Studio publishes it**: Content › New network analysis service, the field mapping, the build's report, and the
    organisation's choice of route service; phone and desktop, keyboard focus kept across re-renders, status
-   paragraphs live.
+   paragraphs live. **DISCHARGED 2026-12-08** — `network-studio.js`: New item › Network analysis service (layer,
+   guessed field mapping, the build's report sentence, the published list with Rebuild and Delete) and the Routing
+   service card on System › Utility services; rendered at 390 px and 1280 px with no horizontal overflow and no page
+   error, focus kept on the layer select across the field redraw; `tests/studio-js/network-studio.test.js`, 6 tests.
 
 ## 6. Consequences
 
