@@ -339,7 +339,7 @@ internal static partial class NetworkServiceEndpoints
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
         Guid id = Guid.Parse(service.Id);
         (Guid? entry, string? refused) = await recycle.RecycleRowsAsync(
-            "item", id, id, "document", service.Title, service.Owner, current.Principal.Id, cancellation).ConfigureAwait(false);
+            "item", id, id, Documents.RecycleKindOf(Documents.NetworkServiceKind), service.Title, service.Owner, current.Principal.Id, cancellation).ConfigureAwait(false);
         bool gone = entry is not null;
 
         await AdminEndpoints.AuditAsync(context, audit, "network.delete", name,

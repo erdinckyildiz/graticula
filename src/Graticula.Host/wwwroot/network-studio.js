@@ -135,7 +135,14 @@ function netReportSentence(made) {
 
 /** A published service's line in the list: its title, then its name when that differs, its sharing and its layer. */
 function netRowFacts(s) {
-  return [s.title !== s.name ? s.name : "", s.sharing || "private", s.layer ? s.layer.title : ""].filter(Boolean).join(" · ");
+  return [s.title !== s.name ? s.name : "", netScope(s.sharing), s.layer ? s.layer.title : ""].filter(Boolean).join(" · ");
+}
+
+/** A sharing scope in the words the Share dialog and the pills use: console.js's SCOPE_WORDS where it is loaded. */
+function netScope(value) {
+  const words = typeof SCOPE_WORDS !== "undefined" ? SCOPE_WORDS // eslint-disable-line no-undef
+    : { private: "Owner only", group: "Groups", organization: "Organization", allorganizations: "All organizations", public: "Everyone (public)" };
+  return words[String(value || "private").toLowerCase()] || value;
 }
 
 /** A button that refuses a press without losing focus, because a disabled button drops it to the page. */
@@ -203,7 +210,8 @@ async function netDraw() {
       <input type="text" id="netName" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="netNameHint">
       <span class="hint" id="netNameHint">Letters, digits, _ and -. It is part of the address.</span></div>
     <div class="stacked"><label for="netTitle">Title</label>
-      <input type="text" id="netTitle" maxlength="250" autocomplete="off"></div>`;
+      <input type="text" id="netTitle" maxlength="250" autocomplete="off" aria-describedby="netTitleHint">
+      <span class="hint" id="netTitleHint">Leave it empty to use the service name.</span></div>`;
   $("netLayer").focus();
 }
 
@@ -261,7 +269,6 @@ async function netLayerPicked() {
     </fieldset>`;
   const layer = netLayers.find(l => l.id === id);
   if (layer && !$("netName").value) $("netName").value = String(layer.service || "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 32) + "_network";
-  if (layer && !$("netTitle").value) $("netTitle").value = `${layer.title} network`;
   netHold($("netPublish"), false);
   netSay("netSays", lines.text);
 }
@@ -278,9 +285,10 @@ async function netPublish(button) {
   if (netBusy) return;
   if (button.getAttribute("aria-disabled") === "true") {
     // Nothing to publish yet: say what is missing where the reader is, rather than a button that does nothing.
+    // A layer already said to have no lines keeps that sentence; the reader is only put back on the select.
     const layer = $("netLayer");
     if (layer) {
-      netSay("netSays", layer.value ? "This layer cannot be published from. Choose another." : "Choose a line layer first.", "bad");
+      if (!layer.value) netSay("netSays", "Choose a line layer first.", "bad");
       layer.focus();
     }
     return;
@@ -372,8 +380,22 @@ async function netRebuild(name, says = "netSays") {
   }
 }
 
+/** The sentence a delete confirmation adds when the service is the portal's routing service, or nothing. */
+function netChosenWarning(name, chosen) {
+  return name && name === chosen
+    ? ` It is the portal's routing service: until another is chosen in System › Utility services, ArcGIS clients are offered none.`
+    : "";
+}
+
+/** For console.js's delete confirmation on the item page: the warning when this item is the chosen routing service. */
+function netDeleteWarning(doc) {
+  if (!doc || doc.kind !== "networkservice") return "";
+  const service = (netAnswer.services || []).find(s => s.id === doc.id);
+  return service ? netChosenWarning(service.name, netAnswer.chosen) : "";
+}
+
 async function netDelete(name) {
-  if (!confirm(`Delete the network service ${name}? Its line layer is kept. It goes to the recycle bin.`)) return;
+  if (!confirm(`Delete the network service ${name}? Its line layer is kept. It goes to the recycle bin.${netChosenWarning(name, netAnswer.chosen)}`)) return;
   try {
     await api(`/content/network-services/${encodeURIComponent(name)}`, { method: "DELETE" });
     netAnswer = (await api("/content/network-services").catch(() => null)) || netAnswer;
@@ -399,12 +421,20 @@ function netMappingFacts(m) {
   ];
 }
 
+/** A moment as the page says dates — console.js's day() — with the time, since a rebuild is the same day. */
+function netWhen(ms) {
+  const at = new Date(ms);
+  const date = typeof day === "function" ? day(ms) // eslint-disable-line no-undef
+    : at.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return `${date}, ${at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+}
+
 /** The network the server holds now, in words. */
 function netNetworkFact(s) {
   const r = s.report;
   if (!r) return "Not built since the server started. It is built at the first solve, or by Rebuild.";
   const parts = r.parts > 1 ? `, in ${r.parts} unconnected parts` : "";
-  const when = r.builtAt ? `, built ${new Date(r.builtAt).toLocaleString()}` : "";
+  const when = r.builtAt ? `, built ${netWhen(r.builtAt)}` : "";
   return `${r.edges} streets, ${r.junctions} junctions${parts}${when}`;
 }
 
@@ -472,7 +502,7 @@ function netShareLink(service) {
   return service.sharing === "private"
     ? `${h(service.title)} is private, so only you see it. <a href="/studio/item/${encodeURIComponent(service.id)}">Share it from its item page</a>
        with the organization for everyone.`
-    : `<a href="/studio/item/${encodeURIComponent(service.id)}">${h(service.title)}</a> is shared: ${h(service.sharing)}. Its item page changes that.`;
+    : `<a href="/studio/item/${encodeURIComponent(service.id)}">${h(service.title)}</a> is shared: ${h(netScope(service.sharing))}. Its item page changes that.`;
 }
 
 /** Draws the card from GET /content/network-services; called by console.js when Utilities is shown. */
@@ -499,16 +529,58 @@ async function netLoadChoice() {
       ${netChoiceOptions(services, netAnswer.routing, chosen)}
     </select>
     <div class="row"><button class="primary" id="netChoiceSave"${netAnswer.mayChoose ? "" : " disabled"}>Save routing service</button></div>
-    <p class="hint netsays" id="netChoiceSays" role="status" aria-live="polite">${services.length === 0 && !netAnswer.routing
-      ? "No network analysis service is published yet: Content › New item › Network analysis service makes one."
-      : chosen ? `Clients use ${h(chosen)}.` : "Clients are offered no routing service."}</p>
+    <p class="hint netsays" id="netChoiceSays" role="status" aria-live="polite">${h(netChoiceSentence(netAnswer))}</p>
     <p class="hint" id="netChoiceShare">${netShareLink(services.find(s => s.name === chosen))}</p>`;
+}
+
+/** What the card says about the choice: none, the one clients use, or one that was deleted and waits in the recycle bin. */
+function netChoiceSentence(answer) {
+  const services = answer.services || [];
+  const chosen = answer.chosen || "";
+  const known = services.some(s => s.name === chosen) || (answer.routing && answer.routing.name === chosen);
+  if (chosen && !known) {
+    return `${chosen} was deleted and waits in the recycle bin, so clients are offered no routing service. Restore it from the recycle bin, or choose another.`;
+  }
+  if (chosen) return `Clients use ${chosen}.`;
+  return services.length === 0 && !answer.routing
+    ? "No network analysis service is published yet: Content › New item › Network analysis service makes one."
+    : "Clients are offered no routing service.";
+}
+
+/**
+ * Reads the services again and brings the card up to date without redrawing its select or its button, so focus stays:
+ * after a save, and when the page is looked at again — a share made on the item page in another tab shows here.
+ */
+async function netRefreshChoice(keepSays = false) {
+  const select = $("netChosen");
+  if (!select) return;
+  let answer;
+  try {
+    answer = await api("/content/network-services");
+  } catch {
+    return;   // the card keeps what it said; the next look tries again
+  }
+  if (!answer || !$("netChosen")) return;
+  netAnswer = answer;
+  const picked = select.value;
+  const chosen = answer.chosen || "";
+  select.innerHTML = `<option value="">None</option>${netChoiceOptions(answer.services || [], answer.routing, chosen)}`;
+  // What the reader had picked and not yet saved stays picked.
+  if ([...select.options].some(o => o.value === picked)) select.value = picked;
+  const share = $("netChoiceShare");
+  if (share) share.innerHTML = netShareLink((answer.services || []).find(s => s.name === chosen));
+  // Said again only when it changed, since the line is read out.
+  const says = $("netChoiceSays");
+  const sentence = netChoiceSentence(answer);
+  if (!keepSays && says && says.textContent.trim() !== sentence) netSay("netChoiceSays", sentence);
 }
 
 /** The choices after None: the network services, then the operator's Valhalla when one is configured (ADR-323). */
 function netChoiceOptions(services, routing, chosen) {
-  const options = services.map(s => ({ value: s.name, label: `${s.title !== s.name ? `${s.title} — ${s.name}` : s.name} · ${s.sharing}` }));
-  if (routing) options.push({ value: routing.name, label: `${routing.title} — ${routing.name} · ${routing.sharing}` });
+  const options = services.map(s => ({ value: s.name, label: `${s.title !== s.name ? `${s.title} — ${s.name}` : s.name} · ${netScope(s.sharing)}` }));
+  if (routing) options.push({ value: routing.name, label: `${routing.title} — ${routing.name} · ${netScope(routing.sharing)}` });
+  // The chosen one no longer listed: deleted, so in the recycle bin. Kept as the selection so the card does not claim None.
+  if (chosen && !options.some(o => o.value === chosen)) options.push({ value: chosen, label: `${chosen} · in the recycle bin` });
   return options.map(o => `<option value="${h(o.value)}"${o.value === chosen ? " selected" : ""}>${h(o.label)}</option>`).join("");
 }
 
@@ -525,7 +597,7 @@ async function netSaveChoice(button) {
     });
     netAnswer.chosen = r.name;
     netSay("netChoiceSays", `Saved. ${r.note}`, "good");
-    $("netChoiceShare").innerHTML = netShareLink((netAnswer.services || []).find(s => s.name === r.name));
+    await netRefreshChoice(true);
   } catch (e) {
     netSay("netChoiceSays", `Not saved: ${e.message}`, "bad");
     $("netChosen").focus();
@@ -564,10 +636,16 @@ if (typeof document !== "undefined") document.addEventListener("input", event =>
   if (event.target instanceof Element && (event.target.id === "netName" || event.target.id === "netDefault")) event.target.removeAttribute("aria-invalid");
 });
 
+// A share or a delete made on the item page, in this tab or another, reaches the card when it is looked at again.
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") netRefreshChoice(); });
+  window.addEventListener("focus", () => netRefreshChoice());
+}
+
 // For tests under node: the pure helpers, without a document.
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     netGuess, netFieldOptions, netReportSentence, netChoiceOptions, netCheck, netRefusal, netLinesSentence, netRowFacts,
-    netMappingFacts, netNetworkFact, netShareLink,
+    netMappingFacts, netNetworkFact, netShareLink, netScope, netChoiceSentence, netChosenWarning, netWhen,
   };
 }

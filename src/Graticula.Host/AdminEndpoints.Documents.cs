@@ -457,7 +457,7 @@ internal static partial class AdminEndpoints
 
         // ADR-203: into the recycle bin, its bytes with it, until it expires.
         (Guid? entry, string? refused) = await recycle.RecycleRowsAsync(
-            "item", Guid.Parse(id), Guid.Parse(id), "document", before.Title, before.Owner, current.Principal.Id, cancellation)
+            "item", Guid.Parse(id), Guid.Parse(id), Documents.RecycleKindOf(before.Kind), before.Title, before.Owner, current.Principal.Id, cancellation)
             .ConfigureAwait(false);
         bool gone = entry is not null;
 

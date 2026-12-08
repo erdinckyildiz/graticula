@@ -4372,6 +4372,9 @@ table.logs-server tr.logrow td:last-child code { overflow-wrap: anywhere; white-
 /* A publish or a rebuild that worked says so in the success colour; a refusal keeps .bad-inline's. */
 .netsays.netgood { color: var(--ok); }
 .netmade { overflow-wrap: anywhere; }
+/* The Network panel's facts at 320 px: the label column never wider than 40 %, every value wraps (design review 2026-12-08). */
+#docNetwork .facts2 { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); }
+#docNetwork .facts2 dt, #docNetwork .facts2 dd { overflow-wrap: anywhere; min-width: 0; }
 /* Publish refuses a press with aria-disabled rather than disabled, so the focus stays on it (design review 2026-12-08). */
 #netPublish[aria-disabled="true"], #netChoiceSave[aria-disabled="true"], #netItemRebuild[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 /* The map ground's own Save since ADR-221, at the foot of its card, edge to edge as the role editor's is. */

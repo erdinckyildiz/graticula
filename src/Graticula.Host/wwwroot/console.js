@@ -5532,7 +5532,7 @@ function drawRecycleBin() {
       return `
       <tr>
         <td class="name"><b>${h(slash >= 0 ? title.slice(slash + 1) : title)}</b>
-          <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || e.kind || "Item")}${slash >= 0 ? ` in ${h(title.slice(0, slash))}` : ""}${e.tables
+          <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || (e.kind ? itemTypeName(e.kind) : "Item"))}${slash >= 0 ? ` in ${h(title.slice(0, slash))}` : ""}${e.tables
             ? ` · ${num(e.tables)} table${e.tables === 1 ? "" : "s"} of data` : ""}</div></td>
         <td class="val" data-l="Deleted"><span>${h(day(e.deleted))}</span></td>
         <td class="val" data-l="Deleted for good"><span>${h(day(e.expires))}</span></td>
@@ -5900,6 +5900,8 @@ function drawMyContentList() {
     .filter(i => contentKinds.size === 0 || contentKinds.has(i.kind))
     .filter(i => !contentIdle || idleItem(i))
     .filter(i => !needle || [i.name, bareOf(i), i.title, i.kind, i.description, i.owner, i.folder,
+      // A document's file name and address: a network service's name is in both (design review 2026-12-08).
+      i.doc ? i.doc.fileName : "", i.doc ? i.doc.url : "",
       i.scope === "mine" ? myFolders.find(f => f.id === i.contentFolder)?.title : "", ...(i.tags || [])]
       .some(v => (v || "").toLowerCase().includes(needle)))
     .sort(order);
@@ -10324,7 +10326,7 @@ function itemTypeName(kind) {
     // ADR-322: a network analysis service is a document item, its ArcGIS type said in Studio's sentence case.
     "Network Analysis Service": "Network analysis service",
     // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
-    "Stream Service": "Stream service" })[kind] || kind || "Feature layer";
+    "Stream Service": "Stream service", "Geocoding Service": "Locator" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -35901,6 +35903,14 @@ const DEFINITION_DOC_KINDS = new Set(["locator", "streamservice", "networkservic
 const docIsNet = d => d.kind === "networkservice";
 const definitionDoc = d => DEFINITION_DOC_KINDS.has(d.kind);
 
+/**
+ * How the share dialog, the delete confirmation and their sentences speak of a document: a definition is a service
+ * people use, named by its own type; any other document is a file people download (design review 2026-12-08).
+ */
+const docWords = d => definitionDoc(d)
+  ? { thing: String(DOC_KINDS[d.kind] || "service").toLowerCase(), verb: "use", type: DOC_KINDS[d.kind] || d.type || "Service" }
+  : { thing: "document", verb: "download", type: "Document" };
+
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
 const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.kind === "streamservice" ? "LIVE" : d.app ? "APP"
   : docIsNet(d) ? "NET"
@@ -36324,9 +36334,9 @@ function drawDocSettings() {
     <p class="hint" id="docDeleteNote">${doc.deleteProtected
       ? "It is protected, so it cannot be deleted. Untick Protect from deletion first."
       : `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then
-        nobody it was shared with can download it.`}</p>
+        nobody it was shared with can ${docWords(doc).verb} it.`}</p>
     <button type="button" class="danger" id="docDelete" aria-describedby="docDeleteNote"${doc.deleteProtected
-      ? " disabled" : ""}>Delete this document</button>` : "";
+      ? " disabled" : ""}>Delete this ${docWords(doc).thing}</button>` : "";
 }
 
 /** The tab strip, and which tab's panel shows. */
@@ -36534,7 +36544,7 @@ document.addEventListener("click", async event => {
     const doc = docOpen;
     // ADR-287 §5.11 (l): a form is shared through its own route, which opens a submit-only view of its layers.
     if (doc.kind === "form") { drawFormShare(doc); return; }
-    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>Who can download this document</legend>
+    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>Who can ${docWords(doc).verb} this ${docWords(doc).thing}</legend>
       ${MAP_SCOPES.filter(([value]) => value !== "allorganizations" || allOrganizationsOffer(doc.sharing))
         .map(([value, label, said]) => {
           const off = value === "allorganizations" && allOrganizationsOffer(doc.sharing).state === "off";
@@ -36587,7 +36597,7 @@ document.addEventListener("click", async event => {
       await saveDocItem({ sharing });
       $("docShare").close();
       await showDocumentItem(docOpen.id);
-      $("docSays").textContent = sharing === "private" ? "Only you can download it now."
+      $("docSays").textContent = sharing === "private" ? `Only you can ${docWords(docOpen).verb} it now.`
         : `Shared: ${MAP_SCOPES.find(([v]) => v === sharing)?.[1] || sharing}.`;
       $("docShareOpen")?.focus();
     } catch (e) {
@@ -36615,8 +36625,10 @@ document.addEventListener("click", async event => {
     if (!await askServerConfirm({
       title: `Delete ${docOpen.title}?`,
       body: `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared `
-        + "with can download it.",
-      action: "Delete this document",
+        + `with can ${docWords(docOpen).verb} it.`
+        // ADR-322: the portal's routing service, when this is the one chosen — network-studio.js knows.
+        + (typeof netDeleteWarning === "function" ? netDeleteWarning(docOpen) : ""),
+      action: `Delete this ${docWords(docOpen).thing}`,
     })) return;
     try {
       const gone = docOpen.title;
@@ -41024,10 +41036,13 @@ document.addEventListener("submit", event => {
 
 /** Everything the search looks through, read once a visit to the page and kept while the reader types. */
 async function readSearchable() {
-  const [items, maps, groups] = await Promise.all([
+  const [items, maps, groups, documents] = await Promise.all([
     api("/content/items").catch(() => ({})),
     api("/content/webmaps").catch(() => ({})),
     api("/admin/groups").catch(() => ({})),
+    // Documents too — files, apps and the services kept as definitions (locators, streams, network services), which
+    // Content lists and search did not find (design review 2026-12-08).
+    api("/content/documents").catch(() => ({})),
   ]);
   const content = [
     ...(items.items || []).map(i => ({
@@ -41045,6 +41060,13 @@ async function readSearchable() {
       id: m.id, title: m.title || m.id, kind: "Web map", owner: m.owner || "", sharing: m.sharing,
       words: [m.snippet, m.description, ...(m.tags || [])].join(" "), href: `#/item/${m.id}`,
       thumb: m.thumbnail || null,
+    })),
+    ...(documents.documents || []).map(d => ({
+      id: d.id, title: d.title || d.fileName || d.id, kind: DOC_KINDS[d.kind] || itemTypeName(d.type || "Document"),
+      owner: d.owner || "", sharing: d.sharing,
+      // The file's name and the address are words too: a network service's file is named after its service name.
+      words: [d.snippet, d.description, d.fileName, d.url, d.type, ...(d.tags || [])].join(" "), href: `#/item/${d.id}`,
+      thumb: null,
     })),
   ];
   return { content, groups: groups.groups || [] };

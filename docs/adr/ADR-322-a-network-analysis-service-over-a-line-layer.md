@@ -326,7 +326,12 @@ it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the oth
    error, focus kept on the layer select across the field redraw; `tests/studio-js/network-studio.test.js`, 6 tests. **The design review of the same day rejected these screens** (no item to find, open or share; focus dropping to the
    page after Publish and Save; API wording in refusals); repaired the same day — the service is an item in Content
    (D-511 repaid), Publish and Save keep their focus and put it on the control a refusal is about, a layer with no lines
-   is said when picked, refusals are Studio's words; 13 tests.
+   is said when picked, refusals are Studio's words; 13 tests. **A second review rejected them again**: Studio search did not read documents, Share and Delete
+   spoke of downloading a document, the recycle bin said *Document*, and the routing card went stale. Repaired the same
+   day for every definition document (network, stream, locator): search and Content's filter read documents and their
+   file names, Share and Delete say *who can use this network analysis service* and the bin records the item's own type,
+   the card reads the services again after a save and when the page is looked at again, and deleting the chosen
+   service warns and leaves the card saying it waits in the recycle bin.
 
 ## 6. Consequences
 

@@ -68,16 +68,16 @@ test("the routing choice offers the operator's Valhalla after the network servic
     [{ name: "streets", title: "Streets", sharing: "organization" }, { name: "net_245ac7", title: "net_245ac7", sharing: "private" }],
     { name: "Utilities/Routing", title: "Valhalla routing (auto)", sharing: "organization" },
     "Utilities/Routing");
-  assert.match(html, /^<option value="streets">Streets — streets · organization<\/option>/);
+  assert.match(html, /^<option value="streets">Streets — streets · Organization<\/option>/);
   // A title that is its name is said once (design review 2026-12-08, item 9).
-  assert.match(html, /<option value="net_245ac7">net_245ac7 · private<\/option>/);
-  assert.match(html, /<option value="Utilities\/Routing" selected>Valhalla routing \(auto\) — Utilities\/Routing · organization<\/option>$/);
+  assert.match(html, /<option value="net_245ac7">net_245ac7 · Owner only<\/option>/);
+  assert.match(html, /<option value="Utilities\/Routing" selected>Valhalla routing \(auto\) — Utilities\/Routing · Organization<\/option>$/);
   assert.doesNotMatch(N.netChoiceOptions([], null, ""), /Valhalla/);
 });
 
 test("a published row says its sharing, and its name only when the title differs", () => {
-  assert.equal(N.netRowFacts({ name: "net_245ac7", title: "net_245ac7", sharing: "private", layer: { title: "Roads" } }), "private · Roads");
-  assert.equal(N.netRowFacts({ name: "streets", title: "City streets", sharing: "organization" }), "streets · organization");
+  assert.equal(N.netRowFacts({ name: "net_245ac7", title: "net_245ac7", sharing: "private", layer: { title: "Roads" } }), "Owner only · Roads");
+  assert.equal(N.netRowFacts({ name: "streets", title: "City streets", sharing: "organization" }), "streets · Organization");
 });
 
 const fields = [
@@ -123,4 +123,24 @@ test("the item page says the mapping and the network in words", () => {
 test("the routing card points a private choice at its item's Share", () => {
   assert.match(N.netShareLink({ id: "abc", title: "Streets", sharing: "private" }), /href="\/studio\/item\/abc">Share it from its item page/);
   assert.equal(N.netShareLink({ name: "Utilities/Routing" }), "");
+});
+
+test("a chosen service that is no longer listed is said to wait in the recycle bin, and stays the selection", () => {
+  const answer = { services: [{ name: "streets", title: "Streets", sharing: "organization" }], chosen: "gone" };
+  assert.match(N.netChoiceSentence(answer), /^gone was deleted and waits in the recycle bin/);
+  assert.match(N.netChoiceOptions(answer.services, null, "gone"), /<option value="gone" selected>gone · in the recycle bin<\/option>$/);
+  assert.equal(N.netChoiceSentence({ services: answer.services, chosen: "streets" }), "Clients use streets.");
+  assert.equal(N.netChoiceSentence({ services: answer.services, chosen: null }), "Clients are offered no routing service.");
+});
+
+test("deleting the chosen routing service warns; deleting another does not", () => {
+  assert.match(N.netChosenWarning("streets", "streets"), /portal's routing service/);
+  assert.equal(N.netChosenWarning("other", "streets"), "");
+  assert.equal(N.netChosenWarning("streets", null), "");
+});
+
+test("a scope is said in the Share dialog's words", () => {
+  assert.equal(N.netScope("organization"), "Organization");
+  assert.equal(N.netScope("private"), "Owner only");
+  assert.match(N.netWhen(Date.UTC(2026, 11, 8, 15, 51)), /2026/);
 });

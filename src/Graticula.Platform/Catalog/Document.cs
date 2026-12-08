@@ -134,6 +134,22 @@ public static class Documents
     /// <summary>The kind a network analysis service is kept as (ADR-322).</summary>
     public static DocumentKind NetworkServiceKind => NetworkService;
 
+    /// <summary>
+    /// Whether a kind is a service whose content is its definition rather than a file — a locator, a stream service, a
+    /// network analysis service: shared, deleted and listed in the recycle bin as the service it is.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a definition.</returns>
+    public static bool IsDefinition(DocumentKind kind) => kind == Locator || kind == StreamService || kind == NetworkService;
+
+    /// <summary>
+    /// What the recycle bin records a document as: its ArcGIS type for a definition (the type a portal client is told
+    /// when it lists the bin), <c>document</c> for every other.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The recycle entry's kind.</returns>
+    public static string RecycleKindOf(DocumentKind kind) => IsDefinition(kind) ? kind.ArcGisType : "document";
+
     /// <summary>The type keywords a network analysis service's item carries, as ArcGIS's item-type list gives them.</summary>
     public static IReadOnlyList<string> NetworkServiceKeywords { get; } = ["Tool", "Service", "Network Analysis Service", "ArcGIS Server"];
 
