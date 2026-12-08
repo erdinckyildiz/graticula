@@ -68,7 +68,7 @@
   #svFrame { display: grid; grid-template-rows: auto 1fr; height: 100%; }
   #svBar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--surface);
            border-bottom: 1px solid var(--rule); min-width: 0; }
-  #svBar .crumb { color: var(--muted); text-decoration: none; white-space: nowrap; }
+  #svBar .crumb { color: var(--muted); text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: 32px; }
   #svBar .crumb:hover { color: var(--accent-ink); text-decoration: underline; }
   #svBar h1 { font-size: 16px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #svMain { display: grid; grid-template-columns: 380px minmax(0, 1fr); min-height: 0; }
@@ -133,7 +133,7 @@
       <p id="svState" role="status" aria-live="polite">Connecting…</p>
       <p id="svSignIn" hidden><a href="/studio/">Sign in</a></p>
       <p id="svCounts">No observations yet.</p>
-      <ul id="svTracks" aria-label="Tracks, latest first. Choose one to find it on the map."></ul>
+      <ul id="svTracks" tabindex="-1" aria-label="Tracks: the chosen one first, then the latest. The arrow keys move between them; choose one to find it on the map."></ul>
       <p id="svSelected" hidden></p>
 
       <h2 id="svSendHead">Send observations</h2>

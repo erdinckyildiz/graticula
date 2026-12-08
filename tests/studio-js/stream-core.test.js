@@ -126,11 +126,36 @@ test("the track list is the latest twelve, newest first, says how many more, and
 });
 
 test("the server's answers end the feed and a dropped line is tried again, waiting longer each time", () => {
-  for (const code of [4401, 4404, 4400, 1001]) assert.ok(S.isFinalClose(code), code);
-  for (const code of [1000, 1006, 1008, 1011]) assert.ok(!S.isFinalClose(code), code);
+  for (const code of [4401, 4404, 4400, 4410]) assert.ok(S.isFinalClose(code), code);
+  for (const code of [1000, 1001, 1006, 1008, 1011]) assert.ok(!S.isFinalClose(code), code);
   assert.equal(S.FINAL_CLOSES[4401], "private");
   const waits = [];
   let wait = 2;
   for (let i = 0; i < 6; i++) { waits.push(wait); wait = S.nextDelay(wait); }
   assert.deepEqual(waits, [2, 4, 8, 16, 30, 30]);
+});
+
+test("the list holds its order while the reader is in it, and the chosen track is row 1", () => {
+  const heard = new Map();
+  for (let i = 0; i < 20; i++) heard.set(`t${i}`, new Date(1000 + i));
+  const now = 2000;
+  const free = S.listRows(heard, now, 12);
+  assert.deepEqual(free.rows.map(r => r.track).slice(0, 3), ["t19", "t18", "t17"]);
+  assert.equal(free.more, 8);
+  const chosen = S.listRows(heard, now, 12, "t2");
+  assert.equal(chosen.rows[0].track, "t2");
+  assert.equal(chosen.rows.length, 12);
+  assert.equal(chosen.rows[1].track, "t19");
+  // Held: t5 heard again does not move it, and no shown row leaves however busy the stream is.
+  const shown = chosen.rows.map(r => r.track);
+  heard.delete("t5"); heard.set("t5", new Date(3000));
+  heard.delete("t9"); heard.set("t9", new Date(3001));
+  const held = S.listRows(heard, 4000, 12, "t2", shown);
+  assert.deepEqual(held.rows.map(r => r.track), shown);
+  assert.equal(held.more, 8);
+  // Choosing a shown row while held moves it to the top and drops nothing.
+  const picked = S.listRows(heard, 4000, 12, "t17", shown);
+  assert.equal(picked.rows[0].track, "t17");
+  assert.equal(picked.rows.length, 12);
+  assert.deepEqual(new Set(picked.rows.map(r => r.track)), new Set(shown));
 });

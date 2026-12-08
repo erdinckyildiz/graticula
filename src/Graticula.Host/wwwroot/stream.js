@@ -132,17 +132,26 @@
     });
   }
 
+  /** The chosen track's line: its last time, refreshed with the counts â€” not a live region either. */
+  function svSaySelected() {
+    if (svSelected === null) return;
+    const feature = svFeatures.get(svSelected);
+    const when = svLast.get(svSelected);
+    $("svSelected").hidden = false;
+    $("svSelected").textContent = feature && when ? `${svSelected}, last heard at ${when.toLocaleTimeString()}.` : `${svSelected} has no position yet.`;
+  }
+
   function svChoose(track, zoom) {
     svSelected = track;
+    svRover = track;
     const feature = svFeatures.get(track);
-    const said = $("svSelected");
-    said.hidden = false;
-    said.textContent = feature ? `${track}, last heard at ${(svLast.get(track) || new Date()).toLocaleTimeString()}.` : `${track} has no position yet.`;
+    svSaySelected();
     if (feature && zoom) {
       const extent = feature.getGeometry().getExtent();
       svMap.getView().fit(extent, { maxZoom: Math.max(14, svMap.getView().getZoom() || 0), duration: 250, padding: [64, 64, 64, 64] });
     }
     svSource.changed();
+    // The chosen track moves to row 1 even while the list is held: it is the reader's own act.
     svDrawList();
   }
 
@@ -171,36 +180,79 @@
     svSoon();
   }
 
-  /** The list, redrawn whole; the row that had focus gets it back, so a busy stream does not take it away. */
-  function svDrawList() {
-    const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.track : undefined;
-    const { rows, more } = S.trackRows(svLast, Date.now(), LIST_LENGTH);
-    const items = rows.map(({ track, when, quiet }) => {
-      const item = document.createElement("li");
+  // The list is updated in place, row by row, keyed by track. While focus or the pointer is inside it the order is held
+  // (S.listRows), so the row under the pointer is the one clicked and the focused row is never pushed out. It is one tab
+  // stop â€” the rover has tabindex 0, the rest -1 â€” and the arrow keys, Home and End move within it.
+  const svRows = new Map();       // track â†’ its <li>
+  let svPointerIn = false;
+  let svRover = null;             // the row that takes the list's one tab stop
+
+  const svList = () => $("svTracks");
+  const svHeld = () => svPointerIn || svList().contains(document.activeElement);
+  const svShown = () => [...svList().querySelectorAll("button[data-track]")].map(b => b.dataset.track);
+
+  function svRow(track) {
+    let item = svRows.get(track);
+    if (!item) {
+      item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.track = track;
-      button.setAttribute("aria-pressed", String(track === svSelected));
-      if (quiet) button.classList.add("quiet");
-      const name = document.createElement("span");
-      name.textContent = track;
-      const time = document.createElement("span");
-      time.textContent = quiet ? `quiet since ${when.toLocaleTimeString()}` : when.toLocaleTimeString();
-      button.append(name, time);
+      button.append(document.createElement("span"), document.createElement("span"));
+      button.firstElementChild.textContent = track;
       item.append(button);
-      return item;
+      svRows.set(track, item);
+    }
+    return item;
+  }
+
+  function svDrawList() {
+    const list = svList();
+    const focused = list.contains(document.activeElement) && document.activeElement !== list ? document.activeElement : null;
+    const held = svHeld();
+    const { rows, more } = S.listRows(svLast, Date.now(), LIST_LENGTH, svSelected, held ? svShown() : null);
+    const keep = new Set(rows.map(r => r.track));
+    // Coming into the list lands on the chosen track, or on row 1; inside it, the row the arrow keys last reached.
+    if (!held || svRover === null || !keep.has(svRover)) svRover = keep.has(svSelected) ? svSelected : (rows[0] ? rows[0].track : null);
+    for (const [track, item] of svRows) {
+      if (!keep.has(track)) { item.remove(); svRows.delete(track); }
+    }
+    rows.forEach(({ track, when, quiet }, i) => {
+      const item = svRow(track);
+      const button = item.firstElementChild;
+      button.setAttribute("aria-pressed", String(track === svSelected));
+      button.tabIndex = track === svRover ? 0 : -1;
+      button.classList.toggle("quiet", quiet);
+      const said = quiet ? `quiet since ${when.toLocaleTimeString()}` : when.toLocaleTimeString();
+      if (button.lastElementChild.textContent !== said) button.lastElementChild.textContent = said;
+      if (list.children[i] !== item) list.insertBefore(item, list.children[i] || null);
     });
+    let tail = list.querySelector("li.more");
     if (more) {
-      const item = document.createElement("li");
-      item.className = "more";
-      item.textContent = `+${S.count(more, "more track", "more tracks")}`;
-      items.push(item);
-    }
-    $("svTracks").replaceChildren(...items);
-    if (had !== undefined) {
-      const again = $("svTracks").querySelector(`button[data-track="${CSS.escape(had)}"]`);
-      if (again) again.focus({ preventScroll: true });
-    }
+      if (!tail) { tail = document.createElement("li"); tail.className = "more"; }
+      tail.textContent = `+${S.count(more, "more track", "more tracks")}`;
+      if (list.lastElementChild !== tail) list.append(tail);
+    } else if (tail) tail.remove();
+    // A row moved by the reader's own choice is focused again; a row that left takes focus to the list, never to the body.
+    if (focused && !focused.isConnected) list.focus({ preventScroll: true });
+    else if (focused && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  }
+
+  function svListKeys(event) {
+    const buttons = [...svList().querySelectorAll("button[data-track]")];
+    if (!buttons.length) return;
+    const at = buttons.indexOf(document.activeElement);
+    let next = null;
+    if (event.key === "ArrowDown") next = at < 0 ? 0 : Math.min(at + 1, buttons.length - 1);
+    else if (event.key === "ArrowUp") next = at < 0 ? 0 : Math.max(at - 1, 0);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = buttons.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    for (const b of buttons) b.tabIndex = -1;
+    buttons[next].tabIndex = 0;
+    svRover = buttons[next].dataset.track;
+    buttons[next].focus();
   }
 
   // The counts and the list are redrawn at most twice a second; neither is a live region, so a busy stream does not talk
@@ -213,6 +265,7 @@
       svPending = false;
       $("svCounts").textContent = `${S.count(svObservations, "observation", "observations")} from ${S.count(svLast.size, "track", "tracks")}.`;
       svDrawList();
+      svSaySelected();
       if (!svFitted && svSource.getFeatures().length) {
         svFitted = true;
         svMap.getView().fit(svSource.getExtent(), { padding: [48, 48, 48, 48], maxZoom: 14, duration: 250 });
@@ -226,6 +279,7 @@
   const SAID = { private: PRIVATE, missing: "This stream is not there, or is not shared with you.",
     deleted: "This stream service was deleted.", refused: "The server refused the subscription." };
   let svDelay = 2;
+  let svConnectedBefore = false;
 
   function svState(text, bad) {
     const state = $("svState");
@@ -242,19 +296,22 @@
     const socket = new WebSocket(url);
     // The wait before trying again grows until a connection proves itself — a first message, or ten seconds open — so a
     // server that accepts and drops at once is not asked every two seconds, and the state does not flicker.
+    // "Connected" is said only then too: a refusal or a drop a moment after the handshake would otherwise be announced as
+    // a connection and taken back a tenth of a second later.
     let proven = null;
-    const prove = () => { clearTimeout(proven); proven = null; svDelay = 2; };
-    socket.addEventListener("open", () => {
-      proven = setTimeout(prove, 10000);
-      svState(svObservations ? "Connected again." : "Connected. Waiting for observations…");
-    });
+    const prove = heard => {
+      clearTimeout(proven);
+      proven = null;
+      svDelay = 2;
+      svState(svConnectedBefore ? "Connected again." : heard ? "Connected." : "Connected. Waiting for observations…");
+      svConnectedBefore = true;
+    };
+    socket.addEventListener("open", () => { proven = setTimeout(() => prove(false), 10000); });
     socket.addEventListener("message", event => {
-      if (proven) prove();
+      if (proven) prove(true);
+      else if (svObservations === 0 && $("svState").textContent.endsWith("Waiting for observations…")) svState("Connected.");
       const message = S.readMessage(event.data, service.timeInfo && service.timeInfo.trackIdField);
-      if (message && !message.filter) {
-        if (svObservations === 0) svState("Connected.");
-        svHeard(message);
-      }
+      if (message && !message.filter) svHeard(message);
     });
     socket.addEventListener("close", event => {
       clearTimeout(proven);
@@ -300,6 +357,12 @@
     $("svTracks").addEventListener("click", event => {
       const row = event.target instanceof Element ? event.target.closest("button[data-track]") : null;
       if (row) svChoose(row.dataset.track, true);
+    });
+    $("svTracks").addEventListener("keydown", svListKeys);
+    $("svTracks").addEventListener("pointerenter", () => { svPointerIn = true; });
+    $("svTracks").addEventListener("pointerleave", () => { svPointerIn = false; svSoon(); });
+    $("svTracks").addEventListener("focusout", event => {
+      if (!$("svTracks").contains(event.relatedTarget)) svSoon();
     });
     svDrawMap();
     svConnect(service);

@@ -36,7 +36,7 @@
   function sstDraw() {
     $("addItemTitle").textContent = "New stream service";
     const templates = Object.entries(S().TEMPLATES)
-      .map(([key, t]) => `<option value="template:${key}">Template: ${sstEscape(t.label)} (${t.fields.map(f => sstEscape(f.name)).join(", ")})</option>`).join("");
+      .map(([key, t]) => `<option value="template:${key}">${sstEscape(t.label)}</option>`).join("");
     $("addItemBody").innerHTML = `
       <div class="stacked"><label for="sstTitle">Title</label>
         <input type="text" id="sstTitle" maxlength="250" autocomplete="off" aria-describedby="sstTitleSays">

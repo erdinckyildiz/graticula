@@ -188,9 +188,10 @@
 
   /**
    * Closes that are the server's answer rather than a dropped line, and are said and not retried: 4401 a private stream
-   * with no token, 4404 not there or not shared, 4400 a refused parameter, 1001 deleted (ADR-324 §5.5).
+   * with no token, 4404 not there or not shared, 4400 a refused parameter, 4410 deleted (ADR-324 §5.5). 1001 is not one:
+   * a restart or a proxy reload sends it too, so it is retried like 1006.
    */
-  const FINAL_CLOSES = { 4401: "private", 4404: "missing", 4400: "refused", 1001: "deleted" };
+  const FINAL_CLOSES = { 4401: "private", 4404: "missing", 4400: "refused", 4410: "deleted" };
   const isFinalClose = code => Object.prototype.hasOwnProperty.call(FINAL_CLOSES, code);
 
   /** The next wait before trying again, in seconds: doubled up to thirty. It goes back to two only once a connection proves itself. */
@@ -211,13 +212,36 @@
     };
   }
 
+  /**
+   * The rows the list shows. The chosen track is row 1. While the reader is in the list — focus or pointer inside it —
+   * `frozen` is the order on screen and is kept: the times and quiet marks change, the rows do not move, so a row is
+   * still the one under the pointer when it is clicked and the focused row is never pushed out (second design review,
+   * 2026-12-08). Otherwise the newest are first. `more` counts the tracks not shown.
+   */
+  function listRows(heard, now, limit = 12, chosen = null, frozen = null) {
+    const row = track => {
+      const when = heard.get(track);
+      return { track, when, quiet: now - when > QUIET_AFTER_MS };
+    };
+    let order;
+    if (frozen) {
+      order = frozen.filter(track => heard.has(track));
+      if (chosen !== null && heard.has(chosen)) order = [chosen, ...order.filter(track => track !== chosen)]; // nothing dropped: one may have focus
+    } else {
+      order = [...heard.keys()].reverse();
+      if (chosen !== null && heard.has(chosen)) order = [chosen, ...order.filter(track => track !== chosen)];
+      order = order.slice(0, limit);
+    }
+    return { rows: order.map(row), more: Math.max(0, heard.size - order.length) };
+  }
+
   /** "1 observation" / "12 observations". */
   const count = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
   const api = {
     FIELD_TYPES, GEOMETRY_TYPES, TEMPLATES,
     fromLayer, guessTrack, trackChoices, definition, problems,
-    sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count, trackRows, QUIET_AFTER_MS, FINAL_CLOSES, isFinalClose, nextDelay,
+    sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count, trackRows, listRows, QUIET_AFTER_MS, FINAL_CLOSES, isFinalClose, nextDelay,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;

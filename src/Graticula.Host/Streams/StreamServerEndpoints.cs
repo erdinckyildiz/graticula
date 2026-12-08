@@ -41,6 +41,9 @@ internal static partial class StreamServerEndpoints
     private const string Root = "/rest/services/hosted/{id}/StreamServer";
     private const string SocketRoot = "/ws/services/hosted/{id}/StreamServer";
 
+    /// <summary>The close a deleted stream's subscribers get: an application code, final, unlike 1001 (ADR-324 §5.5).</summary>
+    internal const int DeletedClose = 4410;
+
     /// <summary>How often an open socket checks that its stream is still there and still shared with it.</summary>
     internal static TimeSpan RecheckEvery { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -539,7 +542,7 @@ internal static partial class StreamServerEndpoints
 
         // A close the server starts while the client may still be reading: the frame goes out under the send lock and the
         // client's answering close ends the receive loop. Cancelling the pending receive instead aborts a server socket, and
-        // the close frame — 1001, 4404, 1008 — never reaches the client, which sees 1006 (found 2026-12-08).
+        // the close frame — 4410, 4404, 1008 — never reaches the client, which sees 1006 (found 2026-12-08).
         async Task CloseFromServerAsync(int code, string reason)
         {
             if (Interlocked.CompareExchange(ref closeCode, code, 0) != 0)
@@ -598,7 +601,9 @@ internal static partial class StreamServerEndpoints
                     RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
                     if (still is null)
                     {
-                        await CloseFromServerAsync(1001, "The stream service was deleted.").ConfigureAwait(false);
+                        // 4410, not Esri's 1001: 1001 is also what a restart or a proxy reload sends, so a client cannot tell "gone for
+                        // good" from "try again" by it. 4410 is ours and only ever means deleted (ADR-324 §5.5).
+                        await CloseFromServerAsync(DeletedClose, "The stream service was deleted.").ConfigureAwait(false);
                         return;
                     }
 
