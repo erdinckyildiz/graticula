@@ -206,6 +206,8 @@ internal static class TenantRouting
     [
         "/admin/tenants", "/admin/backups", "/admin/logs/server", "/admin/health", "/admin/usage", "/admin/routes", "/admin/site",
         "/admin/settings/style-origins", "/admin/settings/geometry-service", "/admin/settings/ground",
+        // ADR-322 §5.8: the routing service the portal names, kept as a server setting beside the geometry service.
+        "/admin/settings/network-service",
     ];
 
     /// <summary>

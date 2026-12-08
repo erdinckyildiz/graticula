@@ -282,6 +282,11 @@ it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the oth
   the published ones, in every state it can draw, as a convenience pointing at their items; the card points a private
   choice at its item's Share. The Studio label *Network analysis service* rather than ArcGIS Enterprise 11's *routing
   service* stays INFERRED.
+- (o) **The routing choice is the system's, not an organisation's** — `/admin/settings/network-service` is in
+  `TenantRouting.SystemOnly` beside the geometry service, because it is kept as a server setting and the card is on
+  *System*. Added 2026-12-08 when CI's route-classification test found the route unclassified. On a multi-tenant
+  server this means one routing service for every organisation; per-organisation routing, as the locators' order is,
+  would be a change of storage, not of a list.
 
 ## Conditions
 
