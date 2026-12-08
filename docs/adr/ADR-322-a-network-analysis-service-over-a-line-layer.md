@@ -148,9 +148,18 @@ in memory, and answers `NAServer` at `/rest/services/Network/{name}/NAServer` wi
   can read, the fields for minutes or speed (and its unit), one-way and street name, the default speed and the snapping
   tolerance. It needs `content:publishFeatures` (INFERRED d — ArcGIS has no separate privilege for publishing a
   routing service from a layer; this is the privilege that publishes a service).
-- **It is an item** of the new kind `network service` (migration 149), with the item's owner, sharing and groups;
-  private to start, as every item here. **Who may solve is who may read the item.** Deleting the layer deletes the
-  network service with it (a foreign key).
+- **It is an item** — ~~of the new kind `network service` (migration 149)~~ **a document item of the kind
+  `networkservice`, whose ArcGIS type is `Network Analysis Service` with the type keywords `Tool, Service, Network
+  Analysis Service, ArcGIS Server`** (amended 2026-12-08, D-511 closed; the type and keywords are Esri's public item-type
+  list, <https://developers.arcgis.com/rest/users-groups-and-items/items-and-item-types/>, which says a routing service
+  is still this item type since Enterprise 11.0). Its content is its definition (name, layer, mapping) and its `url` the
+  NAServer; `network_service` (migration 149) stays beside it as the index the NAServer finds it by name through, and
+  holds the name unique. So Content, `/sharing/rest/search`, `content/items/{id}`, the user's content listing, the
+  standard Share control (everyone, organization, groups) and the recycle bin have it as they have a stream service or
+  a locator, with nothing of their own written for it. Its file is not replaced (409), as a stream service's is not.
+  With the item's owner, sharing and groups; private to start, as every item here. **Who may solve is who may read the
+  item.** Deleting the layer deletes the network service with it (a foreign key, then a trigger that deletes the item
+  only when the layer is gone).
 - Publishing builds the graph once and answers with what it found: edges, junctions, connected parts, rows skipped and
   why — so a layer that will not route is known before anyone asks it a question.
 
@@ -265,8 +274,14 @@ it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the oth
   message rather than refused (§5.5).
 - (m) `useHierarchy=true` accepted on a network without a hierarchy, and `returnZ=true` answered in 2-D (§5.6).
 - (n) The routing-service card on *System › Utility services*, beside the geometry service, rather than a new
-  *Organization › Settings* page; the network services are listed with Rebuild and Delete under the New item form, not
-  in Content (D-511).
+  *Organization › Settings* page. ~~The network services are listed with Rebuild and Delete under the New item form, not
+  in Content (D-511).~~ **Amended 2026-12-08 after the design review rejected the screens: a network service is an item
+  in Content** — listed and filtered by type in My content, found by the portal's search, opened on the item page every
+  document has (its service URL with Copy, its line layer, its mapping, its network's counts and when it was built, and
+  Rebuild), shared with the standard Share control and deleted through the recycle bin. The New item form still lists
+  the published ones, in every state it can draw, as a convenience pointing at their items; the card points a private
+  choice at its item's Share. The Studio label *Network analysis service* rather than ArcGIS Enterprise 11's *routing
+  service* stays INFERRED.
 
 ## Conditions
 
@@ -308,7 +323,10 @@ it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the oth
    paragraphs live. **DISCHARGED 2026-12-08** — `network-studio.js`: New item › Network analysis service (layer,
    guessed field mapping, the build's report sentence, the published list with Rebuild and Delete) and the Routing
    service card on System › Utility services; rendered at 390 px and 1280 px with no horizontal overflow and no page
-   error, focus kept on the layer select across the field redraw; `tests/studio-js/network-studio.test.js`, 6 tests.
+   error, focus kept on the layer select across the field redraw; `tests/studio-js/network-studio.test.js`, 6 tests. **The design review of the same day rejected these screens** (no item to find, open or share; focus dropping to the
+   page after Publish and Save; API wording in refusals); repaired the same day — the service is an item in Content
+   (D-511 repaid), Publish and Save keep their focus and put it on the control a refusal is about, a layer with no lines
+   is said when picked, refusals are Studio's words; 13 tests.
 
 ## 6. Consequences
 
@@ -319,8 +337,8 @@ extension; the graph follows edits made through this server.
 polygons and wording); a registered table changed elsewhere needs a rebuild by hand; one more service kind in the
 directory, the portal and Studio.
 
-**State.** In the catalogue: one `item` row of kind `network service` and one `network_service` row (the layer, the
-field mapping, the tolerance), shared by every node. At runtime: each node builds and holds its own graph in memory
+**State.** In the catalogue: one `item` row and one `document` row of kind `networkservice` (the definition), and one
+`network_service` row (the name, the layer, the field mapping, the tolerance), shared by every node. At runtime: each node builds and holds its own graph in memory
 (node-local, rebuilt on start and when the layer's `DataChangedAt` moves), so two nodes answer from the same layer state
 within one request of each other.
 
