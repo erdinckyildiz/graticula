@@ -120,6 +120,19 @@ public static class Documents
     // own resources, served as a FeatureServer of multipatch features. Made by the server, never uploaded.
     private static readonly DocumentKind MeshLayer = new("meshlayer", "application/json", "Feature Service", ".json");
 
+    // ADR-326: a point-address locator — a field map over a point layer, served as a GeocodeServer from an index this
+    // server builds. Its content is its definition; made by the server, never uploaded. "Geocoding Service" is ArcGIS's
+    // item type for a locator service.
+    private static readonly DocumentKind Locator = new("locator", "application/json", "Geocoding Service", ".json");
+
+    /// <summary>Whether a kind is a point-address locator (ADR-326).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a locator.</returns>
+    public static bool IsLocator(DocumentKind kind) => kind == Locator;
+
+    /// <summary>The kind a point-address locator is kept as (ADR-326).</summary>
+    public static DocumentKind LocatorKind => Locator;
+
     /// <summary>Whether a kind is a 3D object layer (ADR-280).</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>True for a mesh layer.</returns>
@@ -219,7 +232,7 @@ public static class Documents
     /// <returns>The kind.</returns>
     public static DocumentKind? Named(string? name)
     {
-        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer))
+        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(Locator))
         {
             if (string.Equals(kind.Name, name, StringComparison.Ordinal))
             {

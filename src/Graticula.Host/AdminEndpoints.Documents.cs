@@ -30,6 +30,7 @@ internal static partial class AdminEndpoints
         app.MapPost("/content/documents", CreateDocumentAsync).DisableAntiforgery();
         MapScenes(app);
         MapMeshes(app);
+        MapLocators(app);
         app.MapGet("/content/documents/{id}", GetDocumentAsync);
         app.MapPut("/content/documents/{id}", UpdateDocumentAsync);
         app.MapDelete("/content/documents/{id}", DeleteDocumentAsync);

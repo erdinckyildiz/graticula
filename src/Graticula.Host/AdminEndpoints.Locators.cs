@@ -1,0 +1,335 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Graticula.Features;
+using Graticula.Geocoding.Locators;
+using Graticula.Geometries;
+using Graticula.Host.Geocoding;
+using Graticula.Platform.Admin;
+using Graticula.Platform.Catalog;
+using Graticula.Platform.Identity;
+using Graticula.Platform.Postgres;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Graticula.Host;
+
+/// <summary>What making a point-address locator asks for — ADR-326 §5.1.</summary>
+/// <param name="Title">Its name.</param>
+/// <param name="Folder">The source service's folder, or null for the root.</param>
+/// <param name="Service">The source service.</param>
+/// <param name="Layer">The source layer's index.</param>
+/// <param name="Fields">Each role to the layer field that fills it.</param>
+internal sealed record LocatorRequest(string? Title, string? Folder, string? Service, int? Layer, Dictionary<string, string>? Fields);
+
+/// <summary>The portal's locator order — ADR-326 §5.7: <c>photon</c> and locator ids, first first.</summary>
+/// <param name="Order">The entries; empty for none.</param>
+internal sealed record LocatorOrderRequest(IReadOnlyList<string>? Order);
+
+/// <summary>
+/// ADR-326 §5.1 and §5.7: making, reading and rebuilding a point-address locator, and the order the portal names the
+/// organisation's locators in.
+/// </summary>
+internal static partial class AdminEndpoints
+{
+    private static void MapLocators(WebApplication app)
+    {
+        app.MapGet("/content/locators", ListLocatorsAsync);
+        app.MapPost("/content/locators", CreateLocatorAsync);
+        app.MapGet("/content/locators/{id}", GetLocatorAsync);
+        app.MapPost("/content/locators/{id}/rebuild", RebuildLocatorAsync);
+        app.MapGet("/admin/settings/locators", LocatorOrderAsync);
+        app.MapPut("/admin/settings/locators", SetLocatorOrderAsync);
+    }
+
+    /// <summary>The locators this caller may use, newest change first, with their index state on this node.</summary>
+    private static async Task<IResult> ListLocatorsAsync(
+        HttpContext context, IDocumentStore documents, LocatorIndexes indexes, CancellationToken cancellation)
+    {
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        if (current.Principal.IsAnonymous)
+        {
+            return Refuse(401, "This lists the locators you can use, so it needs to know who you are. Sign in at /rest/auth/login.");
+        }
+
+        List<object> found = [];
+
+        foreach (Document document in await documents.ListAsync(cancellation).ConfigureAwait(false))
+        {
+            if (Documents.IsLocator(document.Kind)
+                && LayerAccess.Evaluate(document.Sharing, document.Owner, current.Principal, current.Authorization, document.SharedWith).IsAllowed())
+            {
+                found.Add(LocatorSummary(context, document, null, indexes.StateOf(document.Id)));
+            }
+        }
+
+        return Results.Json(new { locators = found });
+    }
+
+    private static object LocatorSummary(HttpContext context, Document document, LocatorDefinition? definition, LocatorIndexState state)
+    {
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        return new
+        {
+            id = document.Id,
+            title = document.Title,
+            owner = document.OwnerName,
+            sharing = LocatorAccess(document.Sharing),
+            mayManage = LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization),
+            url = GeocodeServerEndpoints.LocatorAddress(
+                $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}", document.Id),
+            source = definition is null ? null : new { folder = definition.Folder, service = definition.Service, layer = definition.Layer },
+            fields = definition?.Fields,
+            index = state,
+            modified = document.Modified,
+        };
+    }
+
+    private static string LocatorAccess(SharingScope scope) => scope switch
+    {
+        SharingScope.Public => "public",
+        SharingScope.Organization => "org",
+        SharingScope.AllOrganizations => "org",
+        SharingScope.Group => "shared",
+        _ => "private",
+    };
+
+    /// <summary>
+    /// Makes a locator from a point layer and a field map, private to its maker, builds its index and adds it to the end
+    /// of the portal's locator order (ADR-326 §5.1, §5.7).
+    /// </summary>
+    private static async Task<IResult> CreateLocatorAsync(
+        HttpContext context, LocatorRequest request, CatalogFallback catalog, ServiceContexts contexts, IDocumentStore documents,
+        LocatorIndexes indexes, IServerSettingStore settings, IAuditLog audit, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!await Authorize.RequireAsync(context, Privilege.ContentCreate).ConfigureAwait(false))
+        {
+            return Results.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Service) || request.Layer is null)
+        {
+            return Refuse(400, "Name the layer: its service, its folder if it has one, and its layer index.");
+        }
+
+        Dictionary<string, string> fields = new(StringComparer.Ordinal);
+
+        foreach ((string role, string field) in request.Fields ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(field))
+            {
+                fields[role] = field.Trim();
+            }
+        }
+
+        if (LocatorDefinition.Refusal(fields) is { } wrong)
+        {
+            return Refuse(400, wrong);
+        }
+
+        // The maker must be able to read the layer: ServiceLookup answers as the layer's own door would.
+        string? folder = string.IsNullOrWhiteSpace(request.Folder) ? null : request.Folder.Trim();
+
+        if (await ServiceLookup.ServiceAsync(context, catalog, request.Service.Trim(), cancellation, folder ?? string.Empty).ConfigureAwait(false)
+            is not { } service)
+        {
+            return Results.Empty;
+        }
+
+        if (service.LayerOrTable(request.Layer.Value) is not { } layer)
+        {
+            return Refuse(404, $"'{service.QualifiedName}' has no layer {request.Layer.Value}.");
+        }
+
+        if (layer.GeometryType is not (GeometryKind.Point or GeometryKind.MultiPoint))
+        {
+            return Refuse(400, $"'{layer.Definition.Name}' is not a point layer. A point-address locator is built from one point per address.");
+        }
+
+        (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
+        Dictionary<string, string> actual = new(StringComparer.Ordinal);
+
+        foreach ((string role, string field) in fields)
+        {
+            if (described.Fields.FirstOrDefault(f => f.Name.Equals(field, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name })
+            {
+                return Refuse(400, $"'{field}', mapped to {role}, is not a field of '{layer.Definition.Name}'. Its fields are "
+                    + string.Join(", ", described.Fields.Select(f => f.Name)) + ".");
+            }
+
+            actual[role] = name;
+        }
+
+        LocatorDefinition definition = new(service.Folder, service.Name, request.Layer.Value, actual);
+        string title = string.IsNullOrWhiteSpace(request.Title) ? $"{layer.Definition.Name} locator" : request.Title.Trim();
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        Document document = await documents.CreateAsync(
+            title, "A point-address locator built from a layer of this organisation's addresses.", current.Principal.Id,
+            SharingScope.Private, SafeFileName(title) + ".json", Documents.LocatorKind, definition.ToJson(), cancellation).ConfigureAwait(false);
+
+        // ADR-326 §5.7, INFERRED: a new locator joins the end of the portal's order; an administrator moves or removes it.
+        List<string> order = await GeocodeServerEndpoints.LocatorOrderAsync(settings, cancellation).ConfigureAwait(false)
+            ?? [GeocodeServerEndpoints.PhotonEntry];
+        order.Add(document.Id);
+        await settings.WriteAsync(GeocodeServerEndpoints.LocatorOrderSetting, JsonSerializer.Serialize(order), current.Principal.Id, cancellation)
+            .ConfigureAwait(false);
+
+        // Built now, so the maker learns at once what the layer gave — or why it could not.
+        (IndexGeocoder? index, int status, string? why) = await indexes.GetAsync(document, definition, force: true, cancellation).ConfigureAwait(false);
+
+        await AuditAsync(context, audit, "document.create", document.Id,
+            Detail(new { title, kind = "locator", service = service.QualifiedName, layer = request.Layer.Value, points = index?.Index.Count }),
+            succeeded: true, cancellation).ConfigureAwait(false);
+
+        return Results.Json(new
+        {
+            locator = LocatorSummary(context, document, definition, indexes.StateOf(document.Id)),
+            warning = index is null ? why : null,
+            status = index is null ? status : 200,
+        }, statusCode: StatusCodes.Status201Created);
+    }
+
+    private static async Task<(Document? Document, LocatorDefinition? Definition, IResult? Refused)> LocatorOfAsync(
+        HttpContext context, string id, IDocumentStore documents, CancellationToken cancellation)
+    {
+        if (await GeocodeServerEndpoints.ReadableLocatorAsync(context, documents, id, cancellation).ConfigureAwait(false) is not { } document)
+        {
+            return (null, null, Refuse(404, "No locator by that id is visible to you."));
+        }
+
+        LocatorDefinition? definition = LocatorDefinition.Read(
+            await documents.ContentAsync(document.Id, cancellation).ConfigureAwait(false), out string? why);
+
+        return definition is null ? (null, null, Refuse(500, why!)) : (document, definition, null);
+    }
+
+    /// <summary>A locator: its definition and its index's state on this node.</summary>
+    private static async Task<IResult> GetLocatorAsync(
+        HttpContext context, string id, IDocumentStore documents, LocatorIndexes indexes, CancellationToken cancellation)
+    {
+        (Document? document, LocatorDefinition? definition, IResult? refused) =
+            await LocatorOfAsync(context, id, documents, cancellation).ConfigureAwait(false);
+
+        return refused ?? Results.Json(LocatorSummary(context, document!, definition, indexes.StateOf(document!.Id)));
+    }
+
+    /// <summary>Rebuilds a locator's index now and waits for it — its owner's or an administrator's (ADR-326 §5.3).</summary>
+    private static async Task<IResult> RebuildLocatorAsync(
+        HttpContext context, string id, IDocumentStore documents, LocatorIndexes indexes, CancellationToken cancellation)
+    {
+        (Document? document, LocatorDefinition? definition, IResult? refused) =
+            await LocatorOfAsync(context, id, documents, cancellation).ConfigureAwait(false);
+
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        if (!LayerAccess.MayManage(document!.Owner, current.Principal, current.Authorization))
+        {
+            return Refuse(403, $"Only the locator's owner, {document.OwnerName}, or an administrator can rebuild '{document.Title}'.");
+        }
+
+        (IndexGeocoder? index, int status, string? why) = await indexes.GetAsync(document, definition!, force: true, cancellation).ConfigureAwait(false);
+
+        return index is null
+            ? Refuse(status, why ?? "The index could not be built.")
+            : Results.Json(LocatorSummary(context, document, definition, indexes.StateOf(document.Id)));
+    }
+
+    /// <summary>The portal's locator order, with what each entry is — ADR-326 §5.7.</summary>
+    private static async Task LocatorOrderAsync(
+        HttpContext context, IServerSettingStore settings, IDocumentStore documents, CancellationToken cancellation)
+    {
+        if (!await Authorize.RequireAsync(context, Privilege.AdminManageServer).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        List<string> order = await GeocodeServerEndpoints.LocatorOrderAsync(settings, cancellation).ConfigureAwait(false)
+            ?? [GeocodeServerEndpoints.PhotonEntry];
+        bool photon = context.RequestServices.GetService<GeocoderSettings>() is not null;
+        List<object> entries = [];
+
+        foreach (string entry in order)
+        {
+            if (entry == GeocodeServerEndpoints.PhotonEntry)
+            {
+                entries.Add(new { id = entry, title = "Photon geocoder (OpenStreetMap)", available = photon });
+            }
+            else if (await documents.FindAsync(entry, cancellation).ConfigureAwait(false) is { } document && Documents.IsLocator(document.Kind))
+            {
+                entries.Add(new { id = entry, title = document.Title, available = true });
+            }
+        }
+
+        // The locators not in the order, so an administrator can put one back.
+        List<object> others = [];
+
+        foreach (Document document in await documents.ListAsync(cancellation).ConfigureAwait(false))
+        {
+            if (Documents.IsLocator(document.Kind) && !order.Contains(document.Id))
+            {
+                others.Add(new { id = document.Id, title = document.Title, available = true });
+            }
+        }
+
+        if (photon && !order.Contains(GeocodeServerEndpoints.PhotonEntry))
+        {
+            others.Add(new { id = GeocodeServerEndpoints.PhotonEntry, title = "Photon geocoder (OpenStreetMap)", available = true });
+        }
+
+        await Results.Json(new { order = entries, others }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>Sets the portal's locator order — ADR-326 §5.7. Every entry is <c>photon</c> or a locator's id.</summary>
+    private static async Task SetLocatorOrderAsync(
+        HttpContext context, LocatorOrderRequest request, IServerSettingStore settings, IDocumentStore documents, IAuditLog audit,
+        CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!await Authorize.RequireAsync(context, Privilege.AdminManageServer).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        List<string> order = [];
+
+        foreach (string raw in request.Order ?? [])
+        {
+            string entry = raw.Trim().ToLowerInvariant();
+
+            if (entry != GeocodeServerEndpoints.PhotonEntry
+                && (!WebMaps.IsId(entry) || await documents.FindAsync(entry, cancellation).ConfigureAwait(false) is not { } document
+                    || !Documents.IsLocator(document.Kind)))
+            {
+                await Refuse(context, 400, $"'{raw}' is neither 'photon' nor a locator's id.").ConfigureAwait(false);
+                return;
+            }
+
+            if (!order.Contains(entry))
+            {
+                order.Add(entry);
+            }
+        }
+
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+        StoredSetting? before = await settings.WriteAsync(
+            GeocodeServerEndpoints.LocatorOrderSetting, JsonSerializer.Serialize(order), current.Principal.Id, cancellation).ConfigureAwait(false);
+        await AuditAsync(context, audit, "server.settings", GeocodeServerEndpoints.LocatorOrderSetting,
+            Detail(new { from = before?.Value, to = order }), succeeded: true, cancellation).ConfigureAwait(false);
+        await Results.Json(new { order }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+}

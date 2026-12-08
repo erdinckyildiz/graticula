@@ -724,6 +724,10 @@ internal static partial class PortalEndpoints
             // The store unreachable: this server's own, as before the setting existed.
         }
 
+        // ADR-326 §5.7: the organisation's locators — Photon's and the point-address ones — in the order an administrator set.
+        List<Dictionary<string, object?>> geocoders =
+            await Geocoding.GeocodeServerEndpoints.PortalLocatorsAsync(context, current, Origin(context), cancellation).ConfigureAwait(false);
+
         // ADR-184: the basemap gallery, named where a portal client looks for it.
         BasemapGallery.Reading gallery = await GalleryAsync(context, cancellation).ConfigureAwait(false);
         object defaultBasemap = await DefaultBasemapAsync(context, current, cancellation).ConfigureAwait(false);
@@ -848,7 +852,7 @@ internal static partial class PortalEndpoints
             defaultVectorBasemap = defaultBasemap,
 
             // ADR-222: the analysis tools, at the address every client that runs analysis reads from here.
-            helperServices = HelperServices(context, current, elsewhere, geometryOffered),
+            helperServices = HelperServices(context, current, elsewhere, geometryOffered, geocoders),
         });
     }
 
@@ -861,7 +865,8 @@ internal static partial class PortalEndpoints
     /// ArcGIS API for Python's <c>get_geocoders</c> builds a <c>Geocoder</c> for each entry.
     /// </remarks>
     private static Dictionary<string, object> HelperServices(
-        HttpContext context, RequestPrincipal current, string? elsewhere, bool geometryOffered)
+        HttpContext context, RequestPrincipal current, string? elsewhere, bool geometryOffered,
+        List<Dictionary<string, object?>> geocoders)
     {
         Dictionary<string, object> helpers = new(StringComparer.Ordinal);
 
@@ -885,10 +890,10 @@ internal static partial class PortalEndpoints
         // name its sibling entries (`geometry`, `printTask`, `analysis`) suggest.
         helpers["packaging"] = new { url = OfflinePackagingEndpoints.Url(Origin(context)) };
 
-        if (Geocoding.GeocodeServerEndpoints.PortalLocator(
-                context.RequestServices.GetService<Geocoding.GeocoderSettings>(), current, Origin(context)) is { } locator)
+        // ADR-326 §5.7: Photon's entry (ADR-258 §5.8) and the point-address locators', appended in the order set.
+        if (geocoders.Count > 0)
         {
-            helpers["geocode"] = new object[] { locator };
+            helpers["geocode"] = geocoders.ToArray();
         }
 
         return helpers;
@@ -2938,6 +2943,8 @@ internal static partial class PortalEndpoints
                 : Documents.IsTilesArchive(document.Kind) ? new[] { "Hosted Service", "3D Tiles", "3DTiles Service", "IntegratedMesh" }
                 // ADR-280: a 3D object layer, the associated layer of its scene layer.
                 : Documents.IsMeshLayer(document.Kind) ? new[] { "Hosted Service", "Feature Service", "Data", "Service", "3DObject" }
+                // ADR-326: a point-address locator, the geocode service it serves.
+                : Documents.IsLocator(document.Kind) ? new[] { "Tool", "Service", "Geocoding Service", "Locator Service", "Hosted Service" }
                 : Documents.IsApp(document.Kind) ? [] : new[] { "Data", "Document" }),
             description = document.Description ?? document.Snippet,
             thumbnail = document.HasThumbnail ? $"thumbnail/{ThumbnailFile}" : null,
@@ -2948,7 +2955,8 @@ internal static partial class PortalEndpoints
             // ADR-269: a scene layer package is the scene service it serves, at its own address.
             url = Documents.IsScenePackage(document.Kind) ? SceneServerEndpoints.AddressOf(context.Request, document.Id)
                 : Documents.IsTilesArchive(document.Kind) ? SceneServerEndpoints.TilesetAddressOf(context.Request, document.Id)
-                : Documents.IsMeshLayer(document.Kind) ? AdminEndpoints.MeshAddressOf(context.Request, document.Id) : document.Url,
+                : Documents.IsMeshLayer(document.Kind) ? AdminEndpoints.MeshAddressOf(context.Request, document.Id)
+                : Documents.IsLocator(document.Kind) ? Geocoding.GeocodeServerEndpoints.LocatorAddress(Origin(context), document.Id) : document.Url,
             access = Access(document.Sharing),
             @protected = document.DeleteProtected,
             spatialReference = (string?)null,

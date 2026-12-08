@@ -195,6 +195,7 @@ public static class Program
 
         HostSettings settings;
         Graticula.Host.Geocoding.GeocoderSettings? geocoding;
+        Graticula.Host.Geocoding.LocatorSettings locators;
         Graticula.Host.Pki.ClientCertificateSettings clientCertificates;
         Graticula.Host.Iwa.WindowsSignIn windows;
 
@@ -226,6 +227,9 @@ public static class Program
 
             // ADR-258: a GeocodeServer over a Photon the operator runs, only when one is configured.
             geocoding = Graticula.Host.Geocoding.GeocoderSettings.Read(builder.Configuration);
+
+            // ADR-326: point-address locators, always available; their bounds are configuration.
+            locators = Graticula.Host.Geocoding.LocatorSettings.Read(builder.Configuration);
 
             // ADR-315: client certificates, read once; a setting that cannot work refuses to start, as TrustedProxies does.
             clientCertificates = Graticula.Host.Pki.ClientCertificateSettings.Read(
@@ -286,6 +290,10 @@ public static class Program
             builder.Services.AddSingleton<Graticula.Geocoding.IGeocoder>(
                 new Graticula.Host.Geocoding.PhotonGeocoder(geocoding));
         }
+
+        // ADR-326: each locator's index on this node, built from its layer.
+        builder.Services.AddSingleton(locators);
+        builder.Services.AddSingleton<Graticula.Host.Geocoding.LocatorIndexes>();
         builder.Services.AddHostedService<BackupScheduler>();
 
         // ADR-317: validate and restore through the admin API, and the gate a restore closes on every node.
@@ -3478,6 +3486,7 @@ public static class Program
         GeometryServerEndpoints.Map(app);
         Graticula.Host.Geocoding.GeocodeServerEndpoints.Map(
             app, app.Services.GetService<Graticula.Host.Geocoding.GeocoderSettings>());  // ADR-258: absent unless configured
+        Graticula.Host.Geocoding.GeocodeServerEndpoints.MapLocators(app);  // ADR-326: point-address locators, items made at run time
         HostedDataEndpoints.Map(app);
         OAuthEndpoints.Map(app);
         ArcGisAdminEndpoints.Map(app);
