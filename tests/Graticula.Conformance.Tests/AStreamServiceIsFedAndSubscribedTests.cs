@@ -81,7 +81,7 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
         return (response.StatusCode, JsonDocument.Parse(body).RootElement.Clone());
     }
 
-    private static async Task<ClientWebSocket> SubscribeAsync(string root, string id, string token, string query = "", bool http2 = false)
+    private static async Task<ClientWebSocket> SubscribeAsync(string root, string id, string? token, string query = "", bool http2 = false)
     {
         ClientWebSocket socket = new();
         if (http2)
@@ -97,7 +97,8 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
         });
         string ws = root.StartsWith("https:", StringComparison.OrdinalIgnoreCase) ? "wss:" + root[6..] : "ws:" + root[5..];
         await socket.ConnectAsync(
-            new Uri($"{ws}/ws/services/hosted/{id}/StreamServer/subscribe?token={Uri.EscapeDataString(token)}{query}"),
+            new Uri($"{ws}/ws/services/hosted/{id}/StreamServer/subscribe?outSR=4326"
+                + (token is null ? string.Empty : $"&token={Uri.EscapeDataString(token)}") + query),
             invoker, CancellationToken.None);
         return socket;
     }
@@ -375,6 +376,107 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
                 """);
             Assert.True(status == HttpStatusCode.OK, $"broadcast answered {(int)status}: {body}");
             Assert.Equal("over-h2", (await heard.NextAsync(TimeSpan.FromSeconds(5)))?.GetProperty("attributes").GetProperty("track_id").GetString());
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
+
+    /// <summary>The close a socket ends with, read to the end; null when it was not closed within the time.</summary>
+    private static async Task<WebSocketCloseStatus?> ClosedWithAsync(ClientWebSocket socket, TimeSpan within)
+    {
+        using CancellationTokenSource limit = new(within);
+        byte[] buffer = new byte[4096];
+        try
+        {
+            while (true)
+            {
+                WebSocketReceiveResult received = await socket.ReceiveAsync(buffer, limit.Token);
+                if (received.MessageType == WebSocketMessageType.Close)
+                {
+                    return received.CloseStatus;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A private stream opened with no token is refused with Esri's 4401, as a close frame the client reads — over HTTP/2
+    /// too, where returning right after the frame let the stream be reset first and a browser saw 1006 (2026-12-08).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_private_stream_subscribed_to_without_a_token_closes_with_4401(bool http2)
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        try
+        {
+            using ClientWebSocket socket = await SubscribeAsync(root, id, null, http2: http2);
+            Assert.Equal((WebSocketCloseStatus)4401, await ClosedWithAsync(socket, TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
+
+    /// <summary>
+    /// Deleting a stream closes its subscribers with 1001 within a recheck. The close is the server's while the client
+    /// is reading; cancelling the read instead aborted the socket and the client saw 1006 (2026-12-08).
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_stream_closes_its_subscribers_with_1001()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        using ClientWebSocket socket = await SubscribeAsync(root, id, token, http2: true);
+        await DeleteAsync(root, token, user, id);
+        Assert.Equal(WebSocketCloseStatus.EndpointUnavailable, await ClosedWithAsync(socket, TimeSpan.FromSeconds(45)));
+    }
+
+    /// <summary>
+    /// D-519: a stream's definition is not a file to replace — not through Studio's document door, not through the
+    /// portal's item update — and the stream still answers as itself afterwards.
+    /// </summary>
+    [Fact]
+    public async Task A_streams_file_is_not_replaced_through_either_door()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        try
+        {
+            using (MultipartFormDataContent form = new())
+            {
+                form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("%PDF-1.4 not a stream")), "file", "replaced.pdf");
+                using HttpRequestMessage request = new(HttpMethod.Put, $"{root}/content/documents/{id}/data") { Content = form };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage response = await Http.SendAsync(request);
+                string body = await response.Content.ReadAsStringAsync();
+                Assert.True(response.StatusCode == HttpStatusCode.Conflict, $"Studio's replace answered {(int)response.StatusCode}: {body}");
+            }
+
+            using (MultipartFormDataContent form = new())
+            {
+                form.Add(new StringContent("json"), "f");
+                form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("{\"not\":\"a stream\"}")), "file", "replaced.json");
+                using HttpRequestMessage request = new(HttpMethod.Post, $"{root}/sharing/rest/content/users/{user}/items/{id}/update") { Content = form };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage response = await Http.SendAsync(request);
+                string body = await response.Content.ReadAsStringAsync();
+                Assert.Contains("not a file to replace", body, StringComparison.Ordinal);
+            }
+
+            JsonElement service = await GetJsonAsync($"/rest/services/hosted/{id}/StreamServer?f=json");
+            Assert.Equal("track_id", service.GetProperty("timeInfo").GetProperty("trackIdField").GetString());
+            JsonElement item = await GetJsonAsync($"/sharing/rest/content/items/{id}?f=json");
+            Assert.Equal("Stream Service", item.GetProperty("type").GetString());
         }
         finally
         {

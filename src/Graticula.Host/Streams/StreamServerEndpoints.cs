@@ -468,7 +468,7 @@ internal static partial class StreamServerEndpoints
         // not shared with this caller — one answer for both, as every face here gives.
         if (access != Access.Allowed)
         {
-            await CloseAsync(socket, access == Access.NeedsToken ? 4401 : 4404,
+            await RefuseAsync(socket, access == Access.NeedsToken ? 4401 : 4404,
                 access == Access.NeedsToken ? "This stream needs a token." : "No such stream service.").ConfigureAwait(false);
             return;
         }
@@ -509,13 +509,13 @@ internal static partial class StreamServerEndpoints
 
         if (filter is null || errors.Count > 0)
         {
-            await CloseAsync(socket, 4400, errors.FirstOrDefault() ?? "A parameter is not valid.").ConfigureAwait(false);
+            await RefuseAsync(socket, 4400, errors.FirstOrDefault() ?? "A parameter is not valid.").ConfigureAwait(false);
             return;
         }
 
         if (outWkid != definition.Wkid && !await projector.KnowsAsync(outWkid, aborted).ConfigureAwait(false))
         {
-            await CloseAsync(socket, 4400, $"outSR {outWkid} is not a spatial reference this server knows.").ConfigureAwait(false);
+            await RefuseAsync(socket, 4400, $"outSR {outWkid} is not a spatial reference this server knows.").ConfigureAwait(false);
             return;
         }
 
@@ -537,6 +537,36 @@ internal static partial class StreamServerEndpoints
             ending.Cancel();
         }
 
+        // A close the server starts while the client may still be reading: the frame goes out under the send lock and the
+        // client's answering close ends the receive loop. Cancelling the pending receive instead aborts a server socket, and
+        // the close frame — 1001, 4404, 1008 — never reaches the client, which sees 1006 (found 2026-12-08).
+        async Task CloseFromServerAsync(int code, string reason)
+        {
+            if (Interlocked.CompareExchange(ref closeCode, code, 0) != 0)
+            {
+                return;
+            }
+
+            closeReason = reason;
+            await sending.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await CloseAsync(socket, code, reason).ConfigureAwait(false);
+            }
+            finally
+            {
+                sending.Release();
+            }
+
+            try
+            {
+                ending.CancelAfter(TimeSpan.FromSeconds(5));
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
         Task sender = Task.Run(async () =>
         {
             try
@@ -545,7 +575,7 @@ internal static partial class StreamServerEndpoints
                 {
                     if (!await SendAsync(socket, sending, message, ending.Token).ConfigureAwait(false))
                     {
-                        End(1008, "The subscriber read nothing for 30 seconds.");
+                        await CloseFromServerAsync(1008, "The subscriber read nothing for 30 seconds.").ConfigureAwait(false);
                         return;
                     }
                 }
@@ -568,11 +598,14 @@ internal static partial class StreamServerEndpoints
                     RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
                     if (still is null)
                     {
-                        End(1001, "The stream service was deleted.");
+                        await CloseFromServerAsync(1001, "The stream service was deleted.").ConfigureAwait(false);
+                        return;
                     }
-                    else if (!LayerAccess.Evaluate(still.Sharing, still.Owner, current.Principal, current.Authorization, still.SharedWith).IsAllowed())
+
+                    if (!LayerAccess.Evaluate(still.Sharing, still.Owner, current.Principal, current.Authorization, still.SharedWith).IsAllowed())
                     {
-                        End(4404, "No such stream service.");
+                        await CloseFromServerAsync(4404, "No such stream service.").ConfigureAwait(false);
+                        return;
                     }
                 }
             }
@@ -794,6 +827,34 @@ internal static partial class StreamServerEndpoints
 
         wkid = 0;
         return false;
+    }
+
+    /// <summary>
+    /// A refusal before anything else is read: the close frame, then the client's answer to it. Returning straight after
+    /// sending the frame let HTTP/2 reset the stream first, and a browser reported 1006 instead of the code.
+    /// </summary>
+    private static async Task RefuseAsync(WebSocket socket, int code, string reason)
+    {
+        try
+        {
+            using CancellationTokenSource limit = new(TimeSpan.FromSeconds(5));
+            await socket.CloseAsync((WebSocketCloseStatus)code, Clip(reason), limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (failure is WebSocketException or OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    private static string Clip(string reason)
+    {
+        // A close frame's reason is at most 123 bytes.
+        string said = reason;
+        while (Encoding.UTF8.GetByteCount(said) > 123)
+        {
+            said = said[..^1];
+        }
+
+        return said;
     }
 
     private static async Task CloseAsync(WebSocket socket, int code, string reason)

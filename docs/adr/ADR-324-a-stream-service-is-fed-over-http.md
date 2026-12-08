@@ -174,6 +174,12 @@ parameter, the bearer header or the session cookie as for every face. Refusals a
 upgrade: 4401 (no token, not public), 4404 (no such stream, **or one not shared with the caller** — 4403 is not sent,
 because it would tell a caller that a stream it may not see exists, which every other door of this server refuses to
 do), 4400 (a bad parameter, named). Over HTTP/2 the handshake is an extended `CONNECT` and is answered as the GET is.
+A refusal waits for the client's answering close before the request ends — returning straight after the frame let
+HTTP/2 reset the stream first, and a browser saw 1006 rather than 4401. A close the server starts on an open socket
+(1001 deleted, 4404 unshared, 1008 a reader that reads nothing) is sent under the send lock and the client's answer ends
+the read; cancelling the pending read instead had aborted the socket before any close frame went out (both found by the
+design review of 2026-12-08, both conformance-tested). Studio's live-feed page treats 4401, 4404, 4400 and 1001 as
+answers and does not retry them.
 
 **One text frame per feature**, Esri feature JSON `{"geometry":…,"attributes":…}` in the subscriber's `outSR`
 (condition 3 confirms the shape against `StreamLayer`).
@@ -223,7 +229,10 @@ A small screen: make a stream (*New item › Stream service*: a title, fields fr
 points — or from one of the caller's hosted layers, whose geometry type it takes; the track field; and, for a layer,
 whether it keeps each track's latest observation); see its ingest URL and a sample `curl`, which carries `$TOKEN` and
 never a token; watch its live feed on a map drawn with OpenLayers, which Studio already uses, fed by the same
-WebSocket an ArcGIS client uses (`/studio/stream.html?id=`). The item page opens it with *Open live feed*.
+WebSocket an ArcGIS client uses (`/studio/stream.html?id=`). The item page opens it with *Open live feed*, and does not
+offer *Replace file*: a stream's definition is not replaced as a file, through Studio or the portal's `update`
+([D-519](../architecture-debt.md), repaid). The page trades the browsing cookie for a token before it subscribes,
+since a WebSocket carries no header; a track is chosen from the list or by its dot.
 
 ### 5.10 Not offered
 

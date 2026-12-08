@@ -322,6 +322,14 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        // D-519: a stream service's content is its definition, checked when it is made; a file put over it would change the
+        // item's kind with it, so a stream's file is not replaced (ADR-324 §5.1).
+        if (Documents.IsStreamService(before.Kind))
+        {
+            await Refuse(context, 409, $"'{before.Title}' is a stream service: its definition is not a file to replace.").ConfigureAwait(false);
+            return;
+        }
+
         // ADR-274 condition 3: a scene layer package above the document limit replaces a file through the same streaming
         // path an upload takes — kept as a file under its hash, never held in memory — and the row then names it.
         if (await ReadDocumentUploadAsync(context, cancellation, mayBeLargePackage: true).ConfigureAwait(false) is not { } upload)
