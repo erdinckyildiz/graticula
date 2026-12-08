@@ -1,12 +1,13 @@
 /*
   New item › Locator — ADR-326 §5.7. Make a point-address locator from a point layer by saying which of its fields holds
   the house number, the street and the rest, then try it: a search box answers candidates with their scores, as the
-  locator's own findAddressCandidates scores them. The organisation's locators are listed first, each with Try.
+  locator's own findAddressCandidates scores them. A locator's item page (console.js `showDocumentItem`) calls `lcItem`
+  for its source, its fields, its index, Rebuild and the same try box.
 
   Its own file, and every name in it starts with `lc`: Studio's classic scripts share one namespace, and a second
   function of the same name silently replaces the first. Only the parts that change are redrawn — the role table when a
   layer is chosen, the hit list when a search answers — so the control the reader is in keeps its focus, and every
-  sentence that arrives later is said in a region with aria-live.
+  sentence that arrives later is said in a region with aria-live that was on the page before it.
 */
 (function (root) {
   "use strict";
@@ -16,7 +17,7 @@
     { role: "houseNumber", label: "House number", hint: "12, 12/A, 12A" },
     { role: "street", label: "Street", hint: "Lale Sokak, Maple Street" },
     { role: "unit", label: "Unit", hint: "Daire 4, Unit 7" },
-    { role: "neighborhood", label: "Neighbourhood", hint: "mahalle" },
+    { role: "neighborhood", label: "Neighborhood", hint: "mahalle" },
     { role: "district", label: "District", hint: "ilçe" },
     { role: "city", label: "City", hint: "il" },
     { role: "postal", label: "Postal code", hint: "" },
@@ -33,6 +34,11 @@
     city: /^(il|sehir|city|locality|province)$/,
     postal: /^(posta(_?kodu)?|postal(_?code)?|post_?code|zip(_?code)?|postcode)$/,
     fullAddress: /^(adres|address|full_?address|tam_?adres|single_?line)$/,
+  };
+
+  /** What each kind of candidate is called on screen, for the codes the service answers in Addr_type. */
+  const lcTypeWords = {
+    PointAddress: "Address point", Subaddress: "Unit", StreetName: "Street", Locality: "Place", Postal: "Postal code",
   };
 
   function lcFold(text) {
@@ -57,30 +63,45 @@
     return (fields || []).filter(f => usable.has(f.type));
   }
 
-  /** Why a mapping cannot be sent, or null when it can — the same rule the server applies (ADR-326 §5.1). */
+  /** Whether a layer document is one a locator can be built from. */
+  const lcIsPointLayer = doc => !!doc && (doc.geometryType === "esriGeometryPoint" || doc.geometryType === "esriGeometryMultipoint");
+
+  /**
+   * Why a mapping cannot be sent, and the role whose control the reader is sent to, or null when it can — the same rule
+   * the server applies (ADR-326 §5.1).
+   */
   function lcMappingProblem(chosen) {
-    if (!chosen.street && !chosen.fullAddress) return "Choose the field that holds the street, or one that holds the full address.";
-    if (!chosen.houseNumber && !chosen.fullAddress) return "Choose the field that holds the house number, or one that holds the full address.";
-    const used = Object.values(chosen);
-    const twice = used.find((v, i) => used.indexOf(v) !== i);
-    return twice ? `'${twice}' is chosen for two roles; a field fills one.` : null;
+    if (!chosen.street && !chosen.fullAddress) return { role: "street", text: "Choose the field that holds the street, or one that holds the full address." };
+    if (!chosen.houseNumber && !chosen.fullAddress) return { role: "houseNumber", text: "Choose the field that holds the house number, or one that holds the full address." };
+    const roles = Object.keys(chosen);
+    for (let i = 0; i < roles.length; i++) {
+      const earlier = roles.slice(0, i).find(r => chosen[r] === chosen[roles[i]]);
+      if (earlier) return { role: roles[i], text: `'${chosen[roles[i]]}' is chosen for two roles; a field fills one.` };
+    }
+    return null;
   }
+
+  /** A score as the try box shows it: one decimal, out of 100. */
+  const lcScore = value => (Math.round(Number(value) * 10) / 10).toFixed(1);
 
   /** The rows the hit list draws, from a findAddressCandidates answer. */
   function lcHitRows(answer) {
-    return ((answer && answer.candidates) || []).map(c => ({
-      address: c.address,
-      score: Math.round(Number(c.score) * 100) / 100,
-      type: (c.attributes && c.attributes.Addr_type) || "",
-      status: (c.attributes && c.attributes.Status) || "",
-    }));
+    return ((answer && answer.candidates) || []).map(c => {
+      const code = (c.attributes && c.attributes.Addr_type) || "";
+      return {
+        address: c.address,
+        score: lcScore(c.score),
+        type: lcTypeWords[code] || code,
+        status: (c.attributes && c.attributes.Status) || "",
+      };
+    });
   }
 
   /** What the try box says once a search has answered. */
   function lcHitSentence(rows, text) {
     if (!rows.length) return `Nothing was found for “${text}”.`;
     const best = rows[0];
-    return `${rows.length} ${rows.length === 1 ? "candidate" : "candidates"} for “${text}”; the best scores ${best.score}${best.status === "T" ? ", tied with another" : ""}.`;
+    return `${rows.length} ${rows.length === 1 ? "candidate" : "candidates"} for “${text}”; the best scores ${best.score} of 100${best.status === "T" ? ", tied with another" : ""}.`;
   }
 
   /** Who a locator is shared with, in the words Content uses. */
@@ -88,11 +109,13 @@
     return { public: "Everyone (public)", org: "Organization", shared: "Groups", private: "Owner only" }[sharing] || "Owner only";
   }
 
-  const api = { lcSharingLabel, lcRoles, lcGuessRoles, lcUsableFields, lcMappingProblem, lcHitRows, lcHitSentence, lcFold };
+  const api = {
+    lcSharingLabel, lcRoles, lcGuessRoles, lcUsableFields, lcIsPointLayer, lcMappingProblem, lcHitRows, lcHitSentence, lcFold, lcScore,
+  };
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
   root.GraticulaLocatorStudio = api;
 
-  // ---------- the dialog ----------
+  // ---------- shared by the dialog and the item page ----------
 
   const $ = id => document.getElementById(id);
   const lcEscape = value => String(value ?? "").replace(/[&<>"']/g,
@@ -101,6 +124,7 @@
   let lcLayers = [];
   let lcLayerFields = [];
   let lcTrying = null;
+  let lcBusy = false;
 
   function lcHeaders(json) {
     const headers = { Accept: "application/json" };
@@ -113,7 +137,7 @@
     const response = await fetch(url, init || { headers: lcHeaders() });
     const answer = await response.json().catch(() => null);
     if (!response.ok || !answer || answer.error) {
-      const said = (answer && ((answer.error && answer.error.message) || answer.message || answer.title)) || `${response.status}`;
+      const said = (answer && ((answer.error && (answer.error.message || answer.error)) || answer.message || answer.title)) || `${response.status}`;
       throw new Error(String(said).replace(/\.+$/, ""));
     }
     return answer;
@@ -127,7 +151,7 @@
       .lc-roles { display: grid; grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr); gap: 6px 12px; align-items: center; margin: 8px 0; }
       .lc-roles label { font-weight: 600; }
       .lc-roles label span { display: block; font-weight: 400; color: var(--muted); font-size: var(--t-small); }
-      .lc-roles select, #lcLayer, #lcTitle, #lcQuery { width: 100%; min-width: 0; min-height: 36px; }
+      .lc-roles select, #lcLayer, #lcTitle, .lc-search input { width: 100%; min-width: 0; min-height: 36px; }
       .lc-list { list-style: none; margin: 0 0 12px; padding: 0; }
       .lc-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rule); }
       .lc-list li > span { min-width: 0; overflow-wrap: anywhere; }
@@ -137,37 +161,76 @@
       .lc-hits li { padding: 6px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
       .lc-hits .lc-score { font-variant-numeric: tabular-nums; font-weight: 600; margin-right: 6px; }
       .lc-hits .lc-type, .lc-list .lc-type { color: var(--muted); font-size: var(--t-small); }
-      .lc-address code { overflow-wrap: anywhere; word-break: break-all; }
+      .lc-address code, .lc-facts code { overflow-wrap: anywhere; word-break: break-all; }
+      .lc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 12px; }
+      .lc-facts dt { font-weight: 600; }
+      .lc-facts dd { margin: 0; min-width: 0; }
+      button[aria-disabled="true"] { opacity: .6; cursor: progress; }
       @media (max-width: 480px) {
         .lc-roles { grid-template-columns: minmax(0, 1fr); gap: 2px; }
         .lc-roles select { margin-bottom: 8px; }
         .lc-search { flex-direction: column; }
+        .lc-facts { grid-template-columns: minmax(0, 1fr); }
+        .lc-facts dd { margin-bottom: 6px; }
       }`;
     document.head.appendChild(style);
   }
 
+  /** The try box's markup; `p` prefixes its ids, so the dialog's and the item page's never share one. */
+  function lcTryMarkup(p) {
+    return `
+      <form class="lc-search" id="${p}Search" role="search" data-lc-try="${p}">
+        <label for="${p}Query" class="sr-only">Address</label>
+        <input type="search" id="${p}Query" autocomplete="off" placeholder="Lale Sk. No:12 Çankaya" aria-describedby="${p}TrySays">
+        <button type="submit" class="primary" id="${p}Find">Find</button>
+      </form>
+      <p class="hint" id="${p}TrySays" role="status" aria-live="polite"></p>
+      <ol class="lc-hits" id="${p}Hits"></ol>`;
+  }
+
+  async function lcFind(p, url) {
+    const text = $(`${p}Query`).value.trim();
+    const says = $(`${p}TrySays`);
+    if (!text) { says.textContent = "Type an address to find."; return; }
+    says.textContent = "Finding…";
+    try {
+      const answer = await lcJson(`${url}/findAddressCandidates?f=json&outFields=Addr_type,Status&maxLocations=10&SingleLine=${encodeURIComponent(text)}`);
+      const rows = lcHitRows(answer);
+      $(`${p}Hits`).innerHTML = rows.map(r => `<li><span class="lc-score"><span class="sr-only">Score </span>${r.score}<span class="sr-only"> of 100</span></span>${lcEscape(r.address)}
+        <span class="lc-type">${lcEscape(r.type)}</span></li>`).join("");
+      says.textContent = lcHitSentence(rows, text);
+    } catch (e) {
+      $(`${p}Hits`).innerHTML = "";
+      says.textContent = `The locator did not answer: ${e.message}.`;
+    }
+  }
+
+  // ---------- the New item dialog ----------
+
   function lcDraw() {
     lcStyle();
     lcTrying = null;
+    lcBusy = false;
     $("addItemTitle").textContent = "New locator";
+    // The form first and the list of locators after it: the list arrives later, and above the form it pushed the focused
+    // select under the dialog's footer on a phone (design review 2026-12-08, WCAG 2.4.11).
     $("addItemBody").innerHTML = `
       <p class="hint">A locator finds addresses in a point layer of your own: each point is one address, matched in
-        Turkish or English, misspelt or abbreviated, and scored out of 100. Maps, the Search widget and ArcGIS clients
-        find it through this organisation's portal.</p>
-      <h3 class="lc-head">Your locators</h3>
-      <ul class="lc-list" id="lcList"><li><span>Reading…</span></li></ul>
-      <h3 class="lc-head">Make one from a layer</h3>
+        Turkish or English, misspelled or abbreviated, and scored out of 100. Maps, the Search widget and ArcGIS clients
+        find it through this organization's portal.</p>
       <div class="stacked"><label for="lcLayer">Point layer</label>
         <select id="lcLayer" aria-describedby="lcSays"><option value="">Reading layers…</option></select></div>
       <div id="lcRoles"></div>
       <div class="stacked"><label for="lcTitle">Title</label>
         <input type="text" id="lcTitle" maxlength="250" autocomplete="off"></div>
-      <p class="hint" id="lcSays" role="status" aria-live="polite"></p>`;
+      <p class="hint" id="lcSays" role="status" aria-live="polite"></p>
+      <h3 class="lc-head">Your locators</h3>
+      <ul class="lc-list" id="lcList"><li><span>Reading…</span></li></ul>`;
     $("addItemFoot").innerHTML = `
       <button type="button" class="ghost" id="lcBack">Back</button>
       <span class="fill"></span>
       <button type="button" class="ghost" id="lcCancel">Cancel</button>
-      <button type="button" class="primary" id="lcCreate">Create locator</button>`;
+      <button type="button" class="primary" id="lcCreate" aria-describedby="lcSays">Create locator</button>`;
     $("lcLayer").focus();
     lcReadList();
     lcReadLayers();
@@ -179,8 +242,9 @@
       const answer = await lcJson("/content/locators");
       if (!$("lcList")) return;
       list.innerHTML = answer.locators.length
-        ? answer.locators.map(l => `<li><span>${lcEscape(l.title)} <span class="lc-type">· ${lcEscape(lcSharingLabel(l.sharing))}</span></span>
-            <button type="button" class="ghost lc-try" data-lc="${lcEscape(l.id)}">Try</button></li>`).join("")
+        ? answer.locators.map(l => `<li><span><a href="#/item/${encodeURIComponent(l.id)}" class="lc-open">${lcEscape(l.title)}</a>
+            <span class="lc-type">· ${lcEscape(lcSharingLabel(l.sharing))}</span></span>
+            <button type="button" class="ghost lc-try" data-lc="${lcEscape(l.id)}">Try<span class="sr-only"> ${lcEscape(l.title)}</span></button></li>`).join("")
         : "<li><span>None yet.</span></li>";
       list.lcLocators = answer.locators;
     } catch (e) {
@@ -188,17 +252,36 @@
     }
   }
 
+  function lcCreateEnabled(on) {
+    const button = $("lcCreate");
+    if (!button) return;
+    if (on) button.removeAttribute("aria-disabled"); else button.setAttribute("aria-disabled", "true");
+  }
+
   async function lcReadLayers() {
     const select = $("lcLayer");
+    const says = $("lcSays");
+    lcCreateEnabled(false);
     try {
       const answer = await lcJson("/admin/layers");
-      lcLayers = (answer.layers || answer || []).filter(l => l.arcGisServable && l.url && l.service);
+      const candidates = (answer.layers || answer || []).filter(l => l.arcGisServable && l.url && l.service);
+      // Only point layers can hold address points; each layer's own document says what it is.
+      const docs = await Promise.all(candidates.map(l => lcJson(`${l.url}?f=json`).catch(() => null)));
+      lcLayers = candidates.filter((l, i) => lcIsPointLayer(docs[i]));
       if (!$("lcLayer")) return;
-      select.innerHTML = `<option value="">Choose a layer</option>` + lcLayers.map((l, i) =>
+      if (!lcLayers.length) {
+        select.innerHTML = `<option value="">No point layers</option>`;
+        select.disabled = true;
+        says.textContent = "None of your layers holds points. Publish a point layer of addresses first.";
+        return;
+      }
+      select.innerHTML = `<option value="">Choose a point layer</option>` + lcLayers.map((l, i) =>
         `<option value="${i}">${lcEscape(l.title || l.name)} (${lcEscape(l.folder ? l.folder + "/" : "")}${lcEscape(l.service)})</option>`).join("");
+      says.textContent = `${lcLayers.length} point ${lcLayers.length === 1 ? "layer" : "layers"} to choose from.`;
+      lcCreateEnabled(true);
     } catch (e) {
       select.innerHTML = `<option value="">No layers</option>`;
-      $("lcSays").textContent = `The layers could not be read: ${e.message}.`;
+      says.textContent = `The layers could not be read: ${e.message}.`;
     }
   }
 
@@ -212,10 +295,6 @@
     says.textContent = "Reading the layer's fields…";
     try {
       const doc = await lcJson(`${layer.url}?f=json`);
-      if (doc.geometryType !== "esriGeometryPoint" && doc.geometryType !== "esriGeometryMultipoint") {
-        says.textContent = `${layer.title || layer.name} is not a point layer, and a locator finds addresses in points. Choose another.`;
-        return;
-      }
       lcLayerFields = lcUsableFields(doc.fields);
       const chosen = lcGuessRoles(lcLayerFields);
       const options = selected => `<option value="">Not in this layer</option>` + lcLayerFields.map(f =>
@@ -239,83 +318,158 @@
     return chosen;
   }
 
+  /** A refusal said beside the form's last line, and the reader sent to the control it is about. */
+  function lcRefuse(text, control) {
+    const says = $("lcSays");
+    says.textContent = text;
+    says.classList.add("bad-inline");
+    if (control) control.focus();
+    says.scrollIntoView({ block: "nearest" });
+  }
+
   async function lcCreate(button) {
+    // Busy is aria-disabled, not disabled: a disabled button drops the focus to the page (design review 2026-12-08).
+    if (lcBusy || button.getAttribute("aria-disabled") === "true") {
+      if (!lcBusy && !lcLayers.length) lcRefuse("None of your layers holds points. Publish a point layer of addresses first.");
+      return;
+    }
     const says = $("lcSays");
     says.classList.remove("bad-inline");
     const layer = lcLayers[Number($("lcLayer").value)];
-    if (!layer || $("lcLayer").value === "") { says.textContent = "Choose a point layer."; says.classList.add("bad-inline"); $("lcLayer").focus(); return; }
-    if (!lcLayerFields.length) { says.textContent = "Choose a point layer whose fields can be read."; says.classList.add("bad-inline"); $("lcLayer").focus(); return; }
+    if (!layer || $("lcLayer").value === "") { lcRefuse("Choose a point layer.", $("lcLayer")); return; }
+    if (!lcLayerFields.length) { lcRefuse("Choose a point layer whose fields can be read.", $("lcLayer")); return; }
     const chosen = lcChosen();
     const problem = lcMappingProblem(chosen);
-    if (problem) { says.textContent = problem; says.classList.add("bad-inline"); ($("lcRole-street") || $("lcLayer")).focus(); return; }
+    if (problem) { lcRefuse(problem.text, $(`lcRole-${problem.role}`) || $("lcLayer")); return; }
     const title = $("lcTitle").value.trim();
-    if (!title) { says.textContent = "Give the locator a title."; says.classList.add("bad-inline"); $("lcTitle").focus(); return; }
-    button.disabled = true;
+    if (!title) { lcRefuse("Give the locator a title.", $("lcTitle")); return; }
+    lcBusy = true;
+    button.setAttribute("aria-disabled", "true");
     says.textContent = "Building the locator's index…";
     try {
       const answer = await lcJson("/content/locators", {
         method: "POST", headers: lcHeaders(true),
         body: JSON.stringify({ title, folder: layer.folder || null, service: layer.service, layer: layer.layerIndex, fields: chosen }),
       });
-      lcTry(answer.locator, answer.warning);
+      lcBusy = false;
+      lcTry(answer.locator, answer.warning, "Created. Try an address.");
     } catch (e) {
-      says.textContent = `The locator was not made: ${e.message}.`;
-      says.classList.add("bad-inline");
-      button.disabled = false;
+      lcBusy = false;
+      button.removeAttribute("aria-disabled");
+      lcRefuse(`The locator was not made: ${e.message}.`, button);
     }
   }
 
-  function lcTry(locator, warning) {
+  function lcTry(locator, warning, said) {
     lcStyle();
     lcTrying = locator;
     $("addItemTitle").textContent = `Try ${locator.title}`;
-    const points = locator.index && locator.index.points != null ? `${Number(locator.index.points).toLocaleString("en-US")} address points. ` : "";
+    const points = locator.index && locator.index.points ? `${Number(locator.index.points).toLocaleString("en-US")} address points. ` : "";
     $("addItemBody").innerHTML = `
-      <p class="hint">${lcEscape(points)}Type an address the way people write it — misspelt, abbreviated, Turkish or
+      <p class="hint">${lcEscape(points)}Type an address the way people write it — misspelled, abbreviated, Turkish or
         English. Each candidate shows the score out of 100 the locator gives it. ${warning ? lcEscape(warning) : ""}</p>
       <p class="hint lc-address">Its address: <code>${lcEscape(locator.url)}</code>. Shared with:
-        ${lcEscape(lcSharingLabel(locator.sharing))} — share it as any item to let others use it.</p>
-      <form class="lc-search" id="lcSearch" role="search">
-        <label for="lcQuery" class="sr-only">Address</label>
-        <input type="search" id="lcQuery" autocomplete="off" placeholder="Lale Sk. No:12 Çankaya" aria-describedby="lcTrySays">
-        <button type="submit" class="primary" id="lcFind">Find</button>
-      </form>
-      <p class="hint" id="lcTrySays" role="status" aria-live="polite"></p>
-      <ol class="lc-hits" id="lcHits"></ol>`;
+        ${lcEscape(lcSharingLabel(locator.sharing))} — <a href="#/item/${encodeURIComponent(locator.id)}" id="lcItemLink">open its page</a>
+        to share it, rebuild it or delete it.</p>
+      ${lcTryMarkup("lc")}`;
     $("addItemFoot").innerHTML = `
       <button type="button" class="ghost" id="lcToList">All locators</button>
       <span class="fill"></span>
       <button type="button" class="primary" id="lcDone">Done</button>`;
     $("lcQuery").focus();
+    // The status region is on the page before its sentence, so a screen reader says it.
+    if (said) setTimeout(() => { if ($("lcTrySays")) $("lcTrySays").textContent = said; }, 150);
   }
 
-  async function lcFind() {
-    const text = $("lcQuery").value.trim();
-    const says = $("lcTrySays");
-    if (!text) { says.textContent = "Type an address to find."; return; }
-    says.textContent = "Finding…";
-    try {
-      const answer = await lcJson(`${lcTrying.url}/findAddressCandidates?f=json&outFields=Addr_type,Status&maxLocations=10&SingleLine=${encodeURIComponent(text)}`);
-      const rows = lcHitRows(answer);
-      $("lcHits").innerHTML = rows.map(r => `<li><span class="lc-score"><span class="sr-only">Score </span>${r.score}</span>${lcEscape(r.address)}
-        <span class="lc-type">${lcEscape(r.type)}</span></li>`).join("");
-      says.textContent = lcHitSentence(rows, text);
-    } catch (e) {
-      $("lcHits").innerHTML = "";
-      says.textContent = `The locator did not answer: ${e.message}.`;
-    }
+  // ---------- the item page ----------
+
+  /** A date and time as the item page writes them. */
+  const lcWhen = value => {
+    const at = new Date(value);
+    return Number.isNaN(at.getTime()) ? "" : `${at.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}, ${
+      at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+  };
+
+  function lcIndexLine(state) {
+    if (!state || state.state === "none") return "Not built on this server yet; the first search builds it.";
+    if (state.state === "building" || state.rebuilding) return "Building…";
+    if (state.state === "failed") return `The last build failed: ${state.error || "the server did not say why"}.`;
+    return `${Number(state.points).toLocaleString("en-US")} address points, ${Number(state.streets).toLocaleString("en-US")} streets; built ${lcWhen(state.builtAt)}${
+      state.buildMilliseconds ? ` in ${(state.buildMilliseconds / 1000).toFixed(1)} s` : ""}.`;
   }
+
+  /** Fills a locator's item page section: what it is built from, its index, Rebuild, and a try box. */
+  async function lcItem(doc, box) {
+    if (!box) return;
+    box.hidden = true;
+    box.innerHTML = "";
+    if (!doc || doc.kind !== "locator") return;
+    lcStyle();
+    let locator;
+    try {
+      locator = await lcJson(`/content/locators/${encodeURIComponent(doc.id)}`);
+    } catch (e) {
+      box.innerHTML = `<h3>Locator</h3><p class="bad-inline">Its definition could not be read: ${lcEscape(e.message)}.</p>`;
+      box.hidden = false;
+      return;
+    }
+    const source = locator.source || {};
+    const service = `${source.folder ? source.folder + "/" : ""}${source.service || ""}`;
+    const roles = lcRoles.filter(r => locator.fields && locator.fields[r.role])
+      .map(r => `${lcEscape(r.label)}: <code>${lcEscape(locator.fields[r.role])}</code>`).join("<br>");
+    box.innerHTML = `
+      <h3>Locator</h3>
+      <dl class="lc-facts">
+        <dt>Service URL</dt><dd><code>${lcEscape(locator.url)}</code>
+          <button type="button" class="tiny" data-copy="${lcEscape(locator.url)}" data-copied="The locator's URL is on the clipboard."
+            aria-label="Copy the locator's URL">Copy</button></dd>
+        <dt>Source layer</dt><dd><a href="#/service/${lcEscape(service)}">${lcEscape(service)}</a>, layer ${lcEscape(String(source.layer ?? ""))}</dd>
+        <dt>Fields</dt><dd>${roles || "—"}</dd>
+        <dt>Index</dt><dd id="lcItemIndex">${lcEscape(lcIndexLine(locator.index))}</dd>
+      </dl>
+      ${locator.mayManage ? `<button type="button" id="lcRebuild" aria-describedby="lcItemSays">Rebuild</button>
+        <span class="hint">Reads the layer again now. A hosted layer's locator is rebuilt on its own when the layer changes.</span>` : ""}
+      <p class="hint" id="lcItemSays" role="status" aria-live="polite"></p>
+      <h3>Try it</h3>
+      ${lcTryMarkup("lcItem")}`;
+    box.dataset.lcUrl = locator.url;
+    box.dataset.lcId = doc.id;
+    box.hidden = false;
+  }
+
+  async function lcRebuild(button) {
+    if (button.getAttribute("aria-disabled") === "true") return;
+    const box = button.closest("[data-lc-id]");
+    const says = $("lcItemSays");
+    button.setAttribute("aria-disabled", "true");
+    says.textContent = "Rebuilding…";
+    try {
+      const locator = await lcJson(`/content/locators/${encodeURIComponent(box.dataset.lcId)}/rebuild`, { method: "POST", headers: lcHeaders() });
+      $("lcItemIndex").textContent = lcIndexLine(locator.index);
+      says.textContent = `Rebuilt: ${lcIndexLine(locator.index)}`;
+    } catch (e) {
+      says.textContent = `Not rebuilt: ${e.message}.`;
+    }
+    button.removeAttribute("aria-disabled");
+  }
+
+  root.GraticulaLocatorStudio.lcItem = lcItem;
 
   document.addEventListener("change", event => {
     if (event.target instanceof Element && event.target.id === "lcLayer") lcChooseLayer();
   });
 
   document.addEventListener("submit", event => {
-    if (event.target instanceof Element && event.target.id === "lcSearch") { event.preventDefault(); lcFind(); }
+    const form = event.target instanceof Element ? event.target.closest("form[data-lc-try]") : null;
+    if (!form) return;
+    event.preventDefault();
+    const p = form.dataset.lcTry;
+    const url = p === "lc" ? lcTrying && lcTrying.url : form.closest("[data-lc-url]") && form.closest("[data-lc-url]").dataset.lcUrl;
+    if (url) lcFind(p, url);
   });
 
   document.addEventListener("click", event => {
-    const t = event.target instanceof Element ? event.target.closest("#kindLocator, #lcBack, #lcCancel, #lcCreate, #lcToList, #lcDone, .lc-try") : null;
+    const t = event.target instanceof Element ? event.target.closest("#kindLocator, #lcBack, #lcCancel, #lcCreate, #lcToList, #lcDone, .lc-try, #lcRebuild, #lcItemLink, .lc-open") : null;
     if (!t) return;
     if (t.id === "kindLocator" || t.id === "lcToList") lcDraw();
     else if (t.id === "lcBack") {
@@ -323,6 +477,8 @@
       if (typeof drawAddItem === "function") { itemStep = "item"; drawAddItem(); } // eslint-disable-line no-undef
     } else if (t.id === "lcCancel" || t.id === "lcDone") $("addItem").close();
     else if (t.id === "lcCreate") lcCreate(t);
+    else if (t.id === "lcRebuild") lcRebuild(t);
+    else if (t.id === "lcItemLink" || t.classList.contains("lc-open")) $("addItem").close();
     else if (t.classList.contains("lc-try")) {
       const found = ($("lcList").lcLocators || []).find(l => l.id === t.dataset.lc);
       if (found) lcTry(found);

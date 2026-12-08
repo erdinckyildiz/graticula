@@ -35,12 +35,23 @@ test("only text and whole-number fields can fill a role", () => {
   assert.deepEqual(usable.map(f => f.name), ["a", "b", "f"]);
 });
 
-test("a mapping needs a street and a number, or a full address, and a field once", () => {
-  assert.match(L.lcMappingProblem({ houseNumber: "no" }), /street/);
-  assert.match(L.lcMappingProblem({ street: "s" }), /house number/);
+test("a mapping needs a street and a number, or a full address, and a field once — and names the role to go to", () => {
+  assert.deepEqual(L.lcMappingProblem({ houseNumber: "no" }).role, "street");
+  assert.match(L.lcMappingProblem({ houseNumber: "no" }).text, /street/);
+  assert.deepEqual(L.lcMappingProblem({ street: "s" }).role, "houseNumber");
+  assert.match(L.lcMappingProblem({ street: "s" }).text, /house number/);
   assert.equal(L.lcMappingProblem({ street: "s", houseNumber: "n" }), null);
   assert.equal(L.lcMappingProblem({ fullAddress: "adres" }), null);
-  assert.match(L.lcMappingProblem({ street: "s", houseNumber: "s" }), /'s' is chosen for two roles/);
+  const twice = L.lcMappingProblem({ street: "s", houseNumber: "n", city: "s" });
+  assert.equal(twice.role, "city");
+  assert.match(twice.text, /'s' is chosen for two roles/);
+});
+
+test("only a point or multipoint layer can be a locator's source", () => {
+  assert.equal(L.lcIsPointLayer({ geometryType: "esriGeometryPoint" }), true);
+  assert.equal(L.lcIsPointLayer({ geometryType: "esriGeometryMultipoint" }), true);
+  assert.equal(L.lcIsPointLayer({ geometryType: "esriGeometryPolygon" }), false);
+  assert.equal(L.lcIsPointLayer(null), false);
 });
 
 test("the hit list reads the candidates with their scores, and the status says how many and the best", () => {
@@ -48,10 +59,12 @@ test("the hit list reads the candidates with their scores, and the status says h
     { address: "Lale Sokak 12", score: 96.8421, attributes: { Addr_type: "PointAddress", Status: "M" } },
     { address: "Lale Sokak", score: 60, attributes: { Addr_type: "StreetName", Status: "M" } },
   ] });
-  assert.deepEqual(rows[0], { address: "Lale Sokak 12", score: 96.84, type: "PointAddress", status: "M" });
-  assert.equal(L.lcHitSentence(rows, "lale sk 12"), "2 candidates for “lale sk 12”; the best scores 96.84.");
+  assert.deepEqual(rows[0], { address: "Lale Sokak 12", score: "96.8", type: "Address point", status: "M" });
+  assert.equal(rows[1].type, "Street");
+  assert.equal(rows[1].score, "60.0");
+  assert.equal(L.lcHitSentence(rows, "lale sk 12"), "2 candidates for “lale sk 12”; the best scores 96.8 of 100.");
   assert.equal(L.lcHitSentence([], "qqq"), "Nothing was found for “qqq”.");
-  assert.match(L.lcHitSentence([{ score: 100, status: "T" }], "x"), /1 candidate .*tied with another/);
+  assert.match(L.lcHitSentence([{ score: "100.0", status: "T" }], "x"), /1 candidate .*100\.0 of 100, tied with another/);
 });
 
 test("who a locator is shared with is said in Content's words", () => {

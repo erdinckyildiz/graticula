@@ -207,6 +207,8 @@ const ICONS = {
   // A table: rows and a header, because what is published is a table and nothing is copied.
   // A page with a folded corner: a file kept as it was uploaded (ADR-188).
   document: '<path d="M4 1.8h5.4l3 3v9.4H4z"/><path d="M9.2 1.8v3.2h3.2M6 8.4h4.4M6 10.8h4.4"/>',
+  // A map pin: a locator answers where an address is (ADR-326).
+  locator: '<path d="M8 14.2s-4.4-4.3-4.4-7.6a4.4 4.4 0 0 1 8.8 0c0 3.3-4.4 7.6-4.4 7.6z"/><circle cx="8" cy="6.5" r="1.6"/>',
   // ADR-223: a toolbox — two overlapping areas over a ground line, the sign the analysis tools have in the map's rail.
   analysis: '<circle cx="6" cy="6.8" r="3.2"/><circle cx="10.4" cy="9.6" r="3.6"/><path d="M1.6 14.2h12.8"/>',
 
@@ -29313,9 +29315,9 @@ function drawItemKinds() {
           <span>Indicators, charts, lists and a map that filter one another — an ArcGIS Dashboards item Studio draws and designs.</span></span>
       </button>
       <button type="button" class="newtile" id="kindLocator">
-        <span class="glyph">${icon("table")}</span>
+        <span class="glyph">${icon("locator")}</span>
         <span><b>Locator</b>
-          <span>Find addresses in a point layer of your own — Turkish or English, misspelt or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
+          <span>Find addresses in a point layer of your own — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
       </button>
       <button type="button" class="newtile" id="kindForm">
         <span class="glyph">${icon("document")}</span>
@@ -35834,7 +35836,9 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
   "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Document Link",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
-  "Web Scene", "Scene Service"]);
+  "Web Scene", "Scene Service",
+  // ADR-326: a locator built from a point layer is kept as an item and opens its page, with its source and a try box.
+  "Geocoding Service"]);
 
 /** The document whose item page is open, as the server last described it. */
 let docOpen = null;
@@ -35858,11 +35862,11 @@ const DOC_KINDS = {
   // ADR-264's review: a registered service is named as Studio names a layer, with where it is said beside it.
   featureservicelink: "Feature layer (by URL)", mapservicelink: "Map image layer (by URL)",
   vectortileservicelink: "Vector tile layer (by URL)", imageservicelink: "Imagery layer (by URL)", documentlink: "Document link",
-  webscene: "Web scene", slpk: "Scene layer",
+  webscene: "Web scene", slpk: "Scene layer", locator: "Locator",
 };
 
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
-const docBadge = d => d.link ? "LINK" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.app ? "APP"
+const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.app ? "APP"
   : ({ jpeg: "JPG", docx: "DOC", xlsx: "XLS", pptx: "PPT" })[d.kind] || String(d.kind || "file").toUpperCase();
 
 /** Where a link points, as its host — what a reader needs to tell two links apart (ADR-264). */
@@ -35892,7 +35896,7 @@ function docAsItem(d) {
 
 /** The tile a document shows where a service shows its picture: its kind's letters on the kind's own colour. */
 const docTile = (d, cls = "") => `<div class="thumb doctile ${cls}" data-kind="${h(d.kind || "")}" aria-hidden="true">${
-  icon(d.link ? "external" : "document")}<span>${h(docBadge(d))}</span></div>`;
+  icon(d.link ? "external" : d.kind === "locator" ? "locator" : "document")}<span>${h(docBadge(d))}</span></div>`;
 
 function docRow(i) {
   const d = i.doc;
@@ -35902,7 +35906,7 @@ function docRow(i) {
     i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
     folderNote(i).replace(/^ · /, ""),
     // ADR-264: a link says where it points; an app or a file says its size.
-    d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : `<span title="File">${h(fileSize(d.size))}</span>`,
+    d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : d.kind === "locator" ? "" : `<span title="File">${h(fileSize(d.size))}</span>`,
     `<span title="Modified">${day(i.updated)}</span>`,
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
@@ -35925,7 +35929,7 @@ function docRow(i) {
       <div class="sheet">
         ${d.url ? `<a href="${h(d.url)}" target="_blank" rel="noopener noreferrer"
           aria-label="${d.link ? "Open link" : "Open app"} (opens in a new tab)">${d.link ? "Open link" : "Open app"}</a>` : ""}
-        ${d.app && !d.size ? "" : `<button type="button" data-doc-download="${h(d.id)}">Download</button>`}
+        ${(d.app && !d.size) || d.kind === "locator" ? "" : `<button type="button" data-doc-download="${h(d.id)}">Download</button>`}
         ${i.scope === "mine" ? `<button type="button" data-move-document="${h(d.id)}" data-move-title="${h(i.name)}"
           data-move-folder="${h(i.contentFolder || "")}">Move to folder…</button>` : ""}
         ${d.manages ? `<a class="danger" href="${open}?tab=settings">Delete…</a>` : ""}
@@ -35972,7 +35976,7 @@ async function showDocumentItem(id) {
   if (docOpen !== doc) return;
   $("docCrumb").innerHTML = contentCrumb(doc, doc.title);
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
-  $("docSub").textContent = [kind, doc.link ? docHost(doc) : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
+  $("docSub").textContent = [kind, doc.link ? docHost(doc) : doc.kind === "locator" ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
     .filter(Boolean).join(" · ");
   // D-321: a picture is its own thumbnail, as Portal shows one; a file of another kind keeps its kind's tile. Read with the
   // session's credential through the preview queue, and only below a size a thumbnail is worth fetching whole.
@@ -36013,10 +36017,10 @@ async function showDocumentItem(id) {
     ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : doc.app && !doc.size ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen">Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
-    ${doc.manages && !doc.app && !doc.sceneSource ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
+    ${doc.manages && !doc.app && !doc.sceneSource && doc.kind !== "locator" ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
     ${more ? `<details class="menu itemmore">
       <summary aria-label="More actions for this document" title="More actions">More <span aria-hidden="true">▾</span></summary>
       <div class="sheet">${more}</div>
@@ -36033,6 +36037,8 @@ async function showDocumentItem(id) {
   loadDocExtras(doc);
   drawDocForm(doc);   // ADR-287 §5.7: a form's state, its publishing and its answers
   if (!again) drawDocScene(doc);
+  // ADR-326: a locator's source, its fields, its index and a try box — locator-studio.js draws them.
+  if (!again) globalThis.GraticulaLocatorStudio?.lcItem?.(doc, $("docLocator"));
   imcMount("doc");   // ADR-267: its metadata and comments
   // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
   if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
@@ -36192,8 +36198,8 @@ function drawDocSide() {
           aria-label="Copy the item ID">Copy</button></dd>
       ${doc.url ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
         h(doc.url)}</a></dd>` : ""}
-      ${doc.app ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
-      ${doc.app && !doc.size ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
+      ${doc.app || doc.kind === "locator" ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
+      ${(doc.app && !doc.size) || doc.kind === "locator" ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
       <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
@@ -36212,7 +36218,7 @@ function drawDocSide() {
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does
         not run ${h(doc.type || "the app")} itself.`}</p>` : ""}
-    ${doc.manages && !doc.app ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
+    ${doc.manages && !doc.app && doc.kind !== "locator" ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
       and changes only the file people download.</p>` : ""}`;
 }
 
