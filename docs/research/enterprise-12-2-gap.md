@@ -101,10 +101,10 @@ Both are band 1.
 | Branch versioning | Missing. Non-default `gdbVersion` was ignored until band 1 | Q-41 open; ADR-205; ADR-217 refuses versioned classes |
 | Parcel fabric service | Missing (grapy, ADR-250) | No decision |
 | SDE and ST_GEOMETRY | Missing | Out of scope, ADR-205 |
-| Raster analytics | Missing | Out of scope, ADR-281 |
-| Own locator from customer address data | Missing (Photon/OSM only, ADR-258) | Out of scope, v1-scope §3d, Q-84 |
-| Network analysis service | Missing (algorithms in grapy, ADR-239) | No decision |
-| Stream services | Missing | No decision. GeoEvent is deprecated (last release 12.3) |
+| Raster analytics | ~~Missing~~ **2026-12-08:** `GenerateRaster` writes a raster function chain's result as a new hosted image service ([ADR-325](../adr/ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md)); no mosaic inputs, no distributed processing | ~~Out of scope, ADR-281~~ ADR-281 §5.4 reopened by ADR-325 |
+| Own locator from customer address data | ~~Missing (Photon/OSM only, ADR-258)~~ **2026-12-08:** a point layer becomes a `GeocodeServer` ([ADR-326](../adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)); point addresses only | ~~Out of scope, v1-scope §3d, Q-84~~ Both reopened by ADR-326 |
+| Network analysis service | ~~Missing (algorithms in grapy, ADR-239)~~ **2026-12-08:** route, service area and closest facility over a line layer, solved here ([ADR-322](../adr/ADR-322-a-network-analysis-service-over-a-line-layer.md)); optionally from a Valhalla the operator runs ([ADR-323](../adr/ADR-323-an-optional-valhalla-adapter-behind-naserver.md)) | Decided 2026-12-08 |
+| Stream services | ~~Missing~~ **2026-12-08:** a `StreamServer` fed over HTTP and pushed over WebSockets, across a site's nodes ([ADR-324](../adr/ADR-324-a-stream-service-is-fed-over-http.md)); no GeoEvent processing | Decided 2026-12-08. GeoEvent is deprecated (last release 12.3) |
 | Knowledge graph, Notebooks, Workflow Manager, Hub | Missing | No decision (`supportsHostedNotebooks = false`) |
 | Offline sync | Built: on-demand and preplanned areas in Field Maps, Download Map and Sync in Pro | ADR-288 ~~`REQUIRES PROTOTYPE`~~ `ACCEPTED` 2026-11-22; D-401 repaid |
 | Dashboards, Experience Builder, StoryMaps, Instant Apps | ~~Stored, not run~~ **2026-11-24:** Dashboards items run and are designed in Studio (ADR-320); Experience Builder Developer Edition signs in here and builds on this portal's maps and layers (ADR-321). StoryMaps and Instant Apps are still stored, not run | ADR-264, ADR-320, ADR-321 |
@@ -148,6 +148,8 @@ which is the order they were offered in, and ~~**the order itself is `INFERRED`*
 Group 1's open decisions were answered the same day, each with the recommended option: `extractChanges` on hosted layers that keep history, with the webhook's `changesUrl` made real (ADR-311, amending ADR-266); contingent values and field groups stored, served and authored in Studio, not enforced by `applyEdits`, as in ArcGIS (ADR-312); a form designer in Studio that writes `formInfo`, applied by Studio's own editor through a browser Arcade interpreter (ADR-313); and ADR-288 moved out of prototype, with the emulator used to measure D-401.
 Group 2's decisions were answered on 2026-11-23: IWA and PKI both, PKI first (*"İkisi de, önce PKI"*, ADR-315, ADR-316); validate and restore through the admin API, reopening ADR-193 §5.5 (*"Validate + API'den restore"*, ADR-317); the store's availability **with automatic failover** (*"Otomatik devralma da"* — the owner chose this over the recommended standby with manual promotion, ADR-319); and D-391 answered by a server that refuses to serve but stays alive, so the restart policy can be `unless-stopped` (*"Reddederken ayakta kal"*, ADR-318, amending ADR-016 §4b).
 Group 3's decisions were answered on 2026-11-24, each with the recommended option: Graticula's own Dashboards runtime and designer, whose format is the ArcGIS Dashboards item JSON derived by observation (*"Kendi çalıştırıcımız, ArcGIS JSON'unu okur"*, ADR-320, reopening ADR-264 §3.3 for Dashboards); and Esri's Experience Builder Developer Edition, installed by the customer, run against this portal (*"Developer Edition'ı portala karşı çalıştır"*, ADR-321). The second found that the Developer Edition keeps an experience in its own folder and writes no portal item, so ADR-264's Web Experience store is not on its path.
+
+Group 4's decisions were answered on 2026-12-08: for network analysis both — Graticula's own solver over a line layer first, then an optional adapter onto a router the operator runs (*"İkisi de"*); a stream service fed over HTTP (*"StreamServer, HTTP ile beslenir"*); a raster analysis whose result is written as a new image service (*"Sonucu yeni görüntü servisi olarak yaz"*); and a point-address locator built from the customer's own layer (*"Nokta adres bulucu, kendi katmanından"*). They are ADR-322 to ADR-326. The choices each ADR makes without the owner are listed as `INFERRED` in it for confirmation.
 Each item still names the record it is waiting on. Being chosen does not decide an item. Every item that
 reopens an ADR or a scope line gets its own ADR before any code is written.
 
@@ -169,10 +171,10 @@ reopens an ADR or a scope line gets its own ADR before any code is written.
 | Restore and validate through the API, for DR | M | ~~Reopening ADR-193 §5.5, which chose CLI-only on purpose~~ Decided 2026-11-23: reopened (ADR-317) |
 | ~~HA phase 2~~ The store's availability, with automatic failover; and D-391 | L | ~~ADR-012, D-391~~ Decided 2026-11-23: ADR-319 (the server tier of ADR-012 was already built, so "phase 2" named the wrong thing); D-391 by ADR-318 |
 | Running Dashboards and Experience Builder, or a path that replaces them | L | ~~Reopening ADR-264~~ Decided and built 2026-11-24: ADR-320 (Dashboards), ADR-321 (Experience Builder Developer Edition) |
-| Own locator from customer address data | L | Reopening Q-84 and v1-scope §3d |
-| Stream service | L | A decision |
-| Network analysis service (routing, service areas) | L | A decision. The algorithms are in grapy (ADR-239) |
-| Basic raster analysis | L | Reopening ADR-281 |
+| Own locator from customer address data | L | ~~Reopening Q-84 and v1-scope §3d~~ Decided and built 2026-12-08: [ADR-326](../adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md) |
+| Stream service | L | ~~A decision~~ Decided and built 2026-12-08: [ADR-324](../adr/ADR-324-a-stream-service-is-fed-over-http.md) |
+| Network analysis service (routing, service areas) | L | ~~A decision. The algorithms are in grapy (ADR-239)~~ Decided and built 2026-12-08: [ADR-322](../adr/ADR-322-a-network-analysis-service-over-a-line-layer.md), [ADR-323](../adr/ADR-323-an-optional-valhalla-adapter-behind-naserver.md) |
+| Basic raster analysis | L | ~~Reopening ADR-281~~ Decided and built 2026-12-08: [ADR-325](../adr/ADR-325-a-raster-function-chain-is-saved-as-a-new-image-service.md) |
 
 ### Band 3: recorded, stays out
 
