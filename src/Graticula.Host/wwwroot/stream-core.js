@@ -186,13 +186,38 @@
     };
   }
 
+  /**
+   * Closes that are the server's answer rather than a dropped line, and are said and not retried: 4401 a private stream
+   * with no token, 4404 not there or not shared, 4400 a refused parameter, 1001 deleted (ADR-324 §5.5).
+   */
+  const FINAL_CLOSES = { 4401: "private", 4404: "missing", 4400: "refused", 1001: "deleted" };
+  const isFinalClose = code => Object.prototype.hasOwnProperty.call(FINAL_CLOSES, code);
+
+  /** The next wait before trying again, in seconds: doubled up to thirty. It goes back to two only once a connection proves itself. */
+  const nextDelay = seconds => Math.min(Math.max(2, seconds) * 2, 30);
+
+    /** How long a track goes unheard before the list calls it quiet. */
+  const QUIET_AFTER_MS = 60000;
+
+  /**
+   * The list's rows from tracks in the order they were last heard (oldest first, as a Map keeps re-inserted keys): the
+   * latest `limit`, newest first, each quiet when unheard for a minute, and how many more there are.
+   */
+  function trackRows(heard, now, limit = 12) {
+    const all = [...heard].reverse();
+    return {
+      rows: all.slice(0, limit).map(([track, when]) => ({ track, when, quiet: now - when > QUIET_AFTER_MS })),
+      more: Math.max(0, all.length - limit),
+    };
+  }
+
   /** "1 observation" / "12 observations". */
   const count = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
   const api = {
     FIELD_TYPES, GEOMETRY_TYPES, TEMPLATES,
     fromLayer, guessTrack, trackChoices, definition, problems,
-    sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count,
+    sampleValue, sampleObservation, curl, shellQuote, socketUrl, readMessage, count, trackRows, QUIET_AFTER_MS, FINAL_CLOSES, isFinalClose, nextDelay,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;

@@ -10316,7 +10316,9 @@ function nameWithBreaks(name) {
 /** An item's type as Portal names it, from the service's kind. */
 function itemTypeName(kind) {
   return ({ FeatureServer: "Feature layer", ImageServer: "Imagery layer", MapServer: "Map image layer",
-    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service" })[kind] || kind || "Feature layer";
+    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service",
+    // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
+    "Stream Service": "Stream service" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -29315,7 +29317,7 @@ function drawItemKinds() {
       <button type="button" class="newtile" id="kindStream">
         <span class="glyph">${icon("featurelayer")}</span>
         <span><b>Stream service</b>
-          <span>Observations POSTed over HTTP and pushed live to every map that subscribes — vehicles, sensors (stream-studio.js, ADR-324).</span></span>
+          <span>Receive positions over HTTP and show them live on every map that subscribes: vehicles, sensors.</span></span>
       </button>
       <button type="button" class="newtile" id="kindForm">
         <span class="glyph">${icon("document")}</span>
@@ -36020,7 +36022,7 @@ async function showDocumentItem(id) {
       : doc.app && !doc.size ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">Download</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen">Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
-    ${doc.manages && !doc.app && !doc.sceneSource ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
+    ${doc.manages && !doc.app && !doc.sceneSource && doc.kind !== "streamservice" ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
     ${more ? `<details class="menu itemmore">
       <summary aria-label="More actions for this document" title="More actions">More <span aria-hidden="true">▾</span></summary>
       <div class="sheet">${more}</div>
@@ -36196,8 +36198,8 @@ function drawDocSide() {
           aria-label="Copy the item ID">Copy</button></dd>
       ${doc.url ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
         h(doc.url)}</a></dd>` : ""}
-      ${doc.app ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
-      ${doc.app && !doc.size ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
+      ${doc.app || doc.kind === "streamservice" ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
+      ${(doc.app && !doc.size) || doc.kind === "streamservice" ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
       <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
@@ -36208,6 +36210,8 @@ function drawDocSide() {
     </dl>
     ${doc.kind === "form" ? `<p class="hint">A form people fill in at its own address, online or offline. Its questions
       are kept as an XLSForm; publishing makes the layer its answers are stored in.</p>`
+    : doc.kind === "streamservice" ? `<p class="hint">A stream service: positions sent to it over HTTP are shown live on every
+      map that subscribes. Open live feed shows the address to send to and a sample request.</p>`
     : doc.app ? `<p class="hint">${doc.kind === "webscene"
       ? "A 3D scene: its layers, its ground and where the camera looks. Open it in Scene Viewer to look around or change it."
       : doc.kind === "dashboard"
@@ -36216,7 +36220,7 @@ function drawDocSide() {
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does
         not run ${h(doc.type || "the app")} itself.`}</p>` : ""}
-    ${doc.manages && !doc.app ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
+    ${doc.manages && !doc.app && doc.kind !== "streamservice" ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
       and changes only the file people download.</p>` : ""}`;
 }
 
@@ -36249,6 +36253,7 @@ function drawDocAbout(editing = false) {
       ? "A line on what this points to and who runs it" : doc.kind === "webscene" ? "A line on what this scene shows and who uses it"
       : doc.kind === "form" ? "A line on what this form asks and who fills it in"
       : doc.app ? "A line on what this app shows and who uses it"
+      : doc.kind === "streamservice" ? "A line on what this stream carries and who sends it"
       : "A line on what the file is"} makes it easier to find.</span>`}</p>
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
@@ -36256,7 +36261,9 @@ function drawDocAbout(editing = false) {
       : `<p class="hint">No description yet.<span class="widewords"> ${doc.link ? "What it is, who runs it and what it is for."
         : doc.kind === "webscene" ? "What the scene is for, which layers it draws and where its data comes from."
         : doc.kind === "form" ? "What the form is for, who fills it in and where its answers go."
-        : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
+        : doc.app ? "What the app is for, who uses it and what it reads."
+        : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
+        : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
     <p class="hint" id="docAboutSays" role="status" aria-live="polite"></p>`;

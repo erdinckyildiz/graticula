@@ -81,24 +81,43 @@
   .svCopyRow input { flex: 1; min-width: 0; }
   pre#svCurl { margin: 0; padding: 10px; background: var(--surface-2); border: 1px solid var(--rule-strong);
                border-radius: var(--round); font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
-  .svCurlHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .svCurlHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 12px; }
   #svState { margin: 0; font-weight: 600; color: var(--ink); }
   #svState.bad { color: var(--alert); }
   #svCounts { margin: 2px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
   #svTracks { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--rule); }
-  #svTracks li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--rule);
-                 font-variant-numeric: tabular-nums; }
-  #svTracks li span:last-child { color: var(--muted); }
+  #svTracks li { border-bottom: 1px solid var(--rule); }
+  #svTracks button { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%;
+                     min-height: 36px; padding: 5px 6px; border: 0; border-radius: 0; background: transparent; text-align: left;
+                     font-variant-numeric: tabular-nums; }
+  #svTracks button span:last-child { color: var(--muted); }
+  #svTracks button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+  #svTracks button.quiet span:first-child { color: var(--muted); }
+  #svTracks li.more { padding: 6px; color: var(--muted); }
+  #svSelected { margin: 8px 0 0; color: var(--ink); }
+  #svSignIn { margin: 4px 0 0; }
   #svMap { position: relative; min-height: 0; background: var(--map-bg); }
-  #svProblem { margin: 24px; padding: 14px 16px; background: var(--alert-soft); border: 1px solid var(--alert-line);
+  #svProblem { grid-column: 1 / -1; align-self: start; margin: 24px; padding: 14px 16px; background: var(--alert-soft); border: 1px solid var(--alert-line);
                border-radius: var(--round-lg); color: var(--ink); max-width: 640px; }
 
-  /* A phone: the panel above, the map below at half the screen. */
+  /* The map's own buttons, at least 40 px whatever the width — the rules webmap.html carries (UX sweep M2). */
+  .ol-zoom { top: 12px; left: 12px; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+             border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
+  .ol-zoom button { width: 40px; height: 40px; margin: 0; font-size: 22px; font-weight: 400; line-height: 1;
+                    border-radius: 0; background: var(--surface); color: var(--ink); }
+  .ol-zoom button + button { border-top: 1px solid var(--rule); }
+  .ol-zoom button:hover, .ol-zoom button:focus { background: var(--surface-2); color: var(--ink); outline: 0; }
+  .ol-zoom button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ol-control button { min-width: 28px; min-height: 28px; }
+  .ol-attribution { background: var(--veil); color: var(--muted); }
+  .ol-attribution a { color: var(--accent-ink); }
+
+  /* A phone: the map first, under half the screen, and the panel below it (UX review 2026-12-08, M4). */
   @media (max-width: 760px) {
     #svFrame { height: auto; min-height: 100%; }
-    #svMain { grid-template-columns: 1fr; }
-    #svSide { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; }
-    #svMap { height: 55vh; }
+    #svMain { display: flex; flex-direction: column; }
+    #svMap { order: -1; height: 45vh; flex: none; }
+    #svSide { border-right: 0; border-top: 1px solid var(--rule); overflow: visible; }
   }
 </style>
 </head>
@@ -112,8 +131,10 @@
     <section id="svSide" aria-labelledby="svFeedHead">
       <h2 id="svFeedHead">Live feed</h2>
       <p id="svState" role="status" aria-live="polite">Connecting…</p>
+      <p id="svSignIn" hidden><a href="/studio/">Sign in</a></p>
       <p id="svCounts">No observations yet.</p>
-      <ul id="svTracks" aria-label="Tracks, latest first"></ul>
+      <ul id="svTracks" aria-label="Tracks, latest first. Choose one to find it on the map."></ul>
+      <p id="svSelected" hidden></p>
 
       <h2 id="svSendHead">Send observations</h2>
       <p>POST Esri JSON or GeoJSON features to this address. Each is checked against the stream's fields, and a request
@@ -121,11 +142,11 @@
       <div class="svCopyRow">
         <label class="vh" for="svIngest">Address to POST to</label>
         <input id="svIngest" type="text" readonly value="">
-        <button type="button" id="svCopyIngest" aria-describedby="svCopied">Copy</button>
+        <button type="button" id="svCopyIngest" aria-label="Copy address">Copy</button>
       </div>
       <div class="svCurlHead">
         <h2 id="svCurlHead">Sample request</h2>
-        <button type="button" id="svCopyCurl" aria-describedby="svCopied">Copy</button>
+        <button type="button" id="svCopyCurl" aria-label="Copy sample request">Copy</button>
       </div>
       <pre id="svCurl" aria-labelledby="svCurlHead" tabindex="0"></pre>
       <p>Put a token in <code>$TOKEN</code>: one from <code>/sharing/rest/generateToken</code> for an account that may

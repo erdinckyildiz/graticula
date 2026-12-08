@@ -11,6 +11,9 @@
   const ID = (new URLSearchParams(location.search).get("id") || "").trim();
   const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const LIST_LENGTH = 12;
+  /** Studio keeps the address across its sign-in and opens it after, so the item page is where a sign-in returns to. */
+  const SIGN_IN = `/studio/#/item/${encodeURIComponent(ID)}`;
+  const PRIVATE = "This stream is private. Sign in to see it.";
 
   let svToken = (() => { try { return sessionStorage.getItem("gis-token"); } catch { return null; } })();
 
@@ -43,15 +46,16 @@
     return body;
   }
 
+  /** The page's one refusal, across the whole page rather than in the panel's column. */
   function svProblem(text, signIn) {
     $("svMain").innerHTML = `<div id="svProblem" role="alert"></div>`;
     const box = $("svProblem");
     box.textContent = text;
     if (signIn) {
       const link = document.createElement("a");
-      link.href = "/studio/";
-      link.textContent = " Sign in";
-      box.append(link);
+      link.href = SIGN_IN;
+      link.textContent = "Sign in";
+      box.append(" ", link);
     }
   }
 
@@ -69,36 +73,83 @@
   // -------------------------------------------------------------------------------------------------------- map
 
   const svFeatures = new Map();   // track → ol.Feature
-  const svLast = new Map();       // track → time it was last heard
+  const svLast = new Map();       // track → time it was last heard, in the order heard
   let svObservations = 0;
   let svFitted = false;
   let svSource = null;
   let svMap = null;
+  let svSelected = null;          // the track chosen in the list or on the map
 
-  function svDrawMap() {
-    svSource = new ol.source.Vector();
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#1565d8";
-    const style = new ol.style.Style({
+  function svStyles() {
+    const css = getComputedStyle(document.documentElement);
+    const accent = css.getPropertyValue("--accent").trim() || "#1565d8";
+    const ink = css.getPropertyValue("--ink").trim() || "#101826";
+    const plain = new ol.style.Style({
       image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: accent }), stroke: new ol.style.Stroke({ color: "#ffffff", width: 1.5 }) }),
       stroke: new ol.style.Stroke({ color: accent, width: 2 }),
       fill: new ol.style.Fill({ color: "rgba(21, 101, 216, .2)" }),
     });
+    const chosen = new ol.style.Style({
+      image: new ol.style.Circle({ radius: 9, fill: new ol.style.Fill({ color: accent }), stroke: new ol.style.Stroke({ color: ink, width: 3 }) }),
+      stroke: new ol.style.Stroke({ color: ink, width: 4 }),
+      fill: new ol.style.Fill({ color: "rgba(21, 101, 216, .35)" }),
+      zIndex: 10,
+    });
+    const label = text => new ol.style.Style({
+      text: new ol.style.Text({
+        text, offsetY: -16, font: "600 12px system-ui, sans-serif",
+        fill: new ol.style.Fill({ color: "#101826" }), stroke: new ol.style.Stroke({ color: "#ffffff", width: 3 }),
+      }),
+    });
+    // A label from zoom 12 on, where the dots are far enough apart to carry one, and always on the chosen track.
+    return (feature, resolution) => {
+      const track = feature.get("track");
+      const isChosen = track === svSelected;
+      const styles = [isChosen ? chosen : plain];
+      if (isChosen || resolution <= 40) styles.push(label(track));
+      return styles;
+    };
+  }
+
+  function svDrawMap() {
+    svSource = new ol.source.Vector();
     svMap = new ol.Map({
       target: "svMap",
       layers: [
         new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) }),
-        new ol.layer.Vector({ source: svSource, style }),
+        new ol.layer.Vector({ source: svSource, style: svStyles() }),
       ],
       view: new ol.View({ center: [0, 0], zoom: 2 }),
       controls: ol.control.defaults.defaults({ rotate: false }),
     });
+    // A dot names its track: it is chosen, as a row of the list is.
+    svMap.on("singleclick", event => {
+      const hit = svMap.forEachFeatureAtPixel(event.pixel, f => f, { hitTolerance: 6 });
+      if (hit) svChoose(hit.get("track"), false);
+    });
+    svMap.on("pointermove", event => {
+      svMap.getTargetElement().style.cursor = svMap.hasFeatureAtPixel(event.pixel, { hitTolerance: 6 }) ? "pointer" : "";
+    });
+  }
+
+  function svChoose(track, zoom) {
+    svSelected = track;
+    const feature = svFeatures.get(track);
+    const said = $("svSelected");
+    said.hidden = false;
+    said.textContent = feature ? `${track}, last heard at ${(svLast.get(track) || new Date()).toLocaleTimeString()}.` : `${track} has no position yet.`;
+    if (feature && zoom) {
+      const extent = feature.getGeometry().getExtent();
+      svMap.getView().fit(extent, { maxZoom: Math.max(14, svMap.getView().getZoom() || 0), duration: 250, padding: [64, 64, 64, 64] });
+    }
+    svSource.changed();
+    svDrawList();
   }
 
   const svEsri = new ol.format.EsriJSON();
 
   function svHeard(observation) {
     svObservations++;
-    if (svObservations === 1) svState("Connected.");
     const track = observation.track ?? `#${svObservations}`;
     let geometry = null;
     if (observation.x !== null && observation.y !== null) geometry = new ol.geom.Point([observation.x, observation.y]);
@@ -108,7 +159,7 @@
     if (geometry) {
       let feature = svFeatures.get(track);
       if (!feature) {
-        feature = new ol.Feature({ geometry });
+        feature = new ol.Feature({ geometry, track });
         svFeatures.set(track, feature);
         svSource.addFeature(feature);
       } else {
@@ -120,6 +171,38 @@
     svSoon();
   }
 
+  /** The list, redrawn whole; the row that had focus gets it back, so a busy stream does not take it away. */
+  function svDrawList() {
+    const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.track : undefined;
+    const { rows, more } = S.trackRows(svLast, Date.now(), LIST_LENGTH);
+    const items = rows.map(({ track, when, quiet }) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.track = track;
+      button.setAttribute("aria-pressed", String(track === svSelected));
+      if (quiet) button.classList.add("quiet");
+      const name = document.createElement("span");
+      name.textContent = track;
+      const time = document.createElement("span");
+      time.textContent = quiet ? `quiet since ${when.toLocaleTimeString()}` : when.toLocaleTimeString();
+      button.append(name, time);
+      item.append(button);
+      return item;
+    });
+    if (more) {
+      const item = document.createElement("li");
+      item.className = "more";
+      item.textContent = `+${S.count(more, "more track", "more tracks")}`;
+      items.push(item);
+    }
+    $("svTracks").replaceChildren(...items);
+    if (had !== undefined) {
+      const again = $("svTracks").querySelector(`button[data-track="${CSS.escape(had)}"]`);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+
   // The counts and the list are redrawn at most twice a second; neither is a live region, so a busy stream does not talk
   // over the screen reader. The connection state is the live region, and it changes only when the connection does.
   let svPending = false;
@@ -129,16 +212,7 @@
     setTimeout(() => {
       svPending = false;
       $("svCounts").textContent = `${S.count(svObservations, "observation", "observations")} from ${S.count(svLast.size, "track", "tracks")}.`;
-      const latest = [...svLast.entries()].reverse().slice(0, LIST_LENGTH);
-      $("svTracks").replaceChildren(...latest.map(([track, when]) => {
-        const item = document.createElement("li");
-        const name = document.createElement("span");
-        name.textContent = track;
-        const time = document.createElement("span");
-        time.textContent = when.toLocaleTimeString();
-        item.append(name, time);
-        return item;
-      }));
+      svDrawList();
       if (!svFitted && svSource.getFeatures().length) {
         svFitted = true;
         svMap.getView().fit(svSource.getExtent(), { padding: [48, 48, 48, 48], maxZoom: 14, duration: 250 });
@@ -148,7 +222,9 @@
 
   // ------------------------------------------------------------------------------------------------- the socket
 
-  const FINAL = { 4401: "This stream needs a sign-in.", 4404: "This stream is not there, or is not shared with you.", 1008: "The server closed the feed." };
+  /** Closes that are an answer, not a dropped line: they are said and not retried. */
+  const SAID = { private: PRIVATE, missing: "This stream is not there, or is not shared with you.",
+    deleted: "This stream service was deleted.", refused: "The server refused the subscription." };
   let svDelay = 2;
 
   function svState(text, bad) {
@@ -164,22 +240,34 @@
       return;
     }
     const socket = new WebSocket(url);
+    // The wait before trying again grows until a connection proves itself — a first message, or ten seconds open — so a
+    // server that accepts and drops at once is not asked every two seconds, and the state does not flicker.
+    let proven = null;
+    const prove = () => { clearTimeout(proven); proven = null; svDelay = 2; };
     socket.addEventListener("open", () => {
-      svDelay = 2;
+      proven = setTimeout(prove, 10000);
       svState(svObservations ? "Connected again." : "Connected. Waiting for observations…");
     });
     socket.addEventListener("message", event => {
+      if (proven) prove();
       const message = S.readMessage(event.data, service.timeInfo && service.timeInfo.trackIdField);
-      if (message && !message.filter) svHeard(message);
+      if (message && !message.filter) {
+        if (svObservations === 0) svState("Connected.");
+        svHeard(message);
+      }
     });
     socket.addEventListener("close", event => {
-      if (FINAL[event.code]) {
-        svState(FINAL[event.code] + (event.reason ? ` ${event.reason}` : ""), true);
+      clearTimeout(proven);
+      if (S.isFinalClose(event.code)) {
+        const said = SAID[S.FINAL_CLOSES[event.code]];
+        svState(event.code === 4400 && event.reason ? `${said} ${event.reason}` : said, true);
+        $("svSignIn").hidden = event.code !== 4401;
+        $("svSignIn").firstElementChild.href = SIGN_IN;
         return;
       }
       svState(`Disconnected. Trying again in ${svDelay} seconds…`, true);
       setTimeout(() => svConnect(service), svDelay * 1000);
-      svDelay = Math.min(svDelay * 2, 30);
+      svDelay = S.nextDelay(svDelay);
     });
   }
 
@@ -190,15 +278,18 @@
       svProblem("No stream service is named. Open one from its item page in Content.");
       return;
     }
-    $("svBack").href = `/studio/#/item/${encodeURIComponent(ID)}`;
+    $("svBack").href = SIGN_IN;
     $("svBack").textContent = "← Item";
     let service;
     try {
       service = await svService();
     } catch (e) {
-      svProblem(`The stream service could not be opened: ${String(e.message).replace(/\.+$/, "")}.`, e.status === 401 || e.status === 403 || e.status === 499);
+      const refused = e.status === 401 || e.status === 403 || e.status === 499;
+      svProblem(refused ? PRIVATE : `The stream service could not be opened: ${String(e.message).replace(/\.+$/, "")}.`, refused);
       return;
     }
+    // The document can be read on the browsing cookie, and a WebSocket carries no header: it needs this tab's own token.
+    if (!svToken) await svExchangeSession();
     $("svTitle").textContent = service.name || "Stream service";
     document.title = `${service.name || "Stream service"} · Graticula`;
     const ingest = `${location.origin}/rest/services/hosted/${encodeURIComponent(ID)}/StreamServer/broadcast`;
@@ -206,8 +297,14 @@
     $("svCurl").textContent = S.curl(ingest, service);
     $("svCopyIngest").addEventListener("click", () => svCopy(ingest, "address"));
     $("svCopyCurl").addEventListener("click", () => svCopy($("svCurl").textContent, "sample request"));
+    $("svTracks").addEventListener("click", event => {
+      const row = event.target instanceof Element ? event.target.closest("button[data-track]") : null;
+      if (row) svChoose(row.dataset.track, true);
+    });
     svDrawMap();
     svConnect(service);
+    // A track goes quiet without a message saying so; the list looks again every five seconds.
+    setInterval(() => { if (svLast.size) svDrawList(); }, 5000);
   }
 
   svStart();

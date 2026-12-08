@@ -39,7 +39,8 @@
       .map(([key, t]) => `<option value="template:${key}">Template: ${sstEscape(t.label)} (${t.fields.map(f => sstEscape(f.name)).join(", ")})</option>`).join("");
     $("addItemBody").innerHTML = `
       <div class="stacked"><label for="sstTitle">Title</label>
-        <input type="text" id="sstTitle" maxlength="250" autocomplete="off"></div>
+        <input type="text" id="sstTitle" maxlength="250" autocomplete="off" aria-describedby="sstTitleSays">
+        <span class="hint bad-inline" id="sstTitleSays" hidden></span></div>
       <div class="stacked"><label for="sstFrom">Fields</label>
         <select id="sstFrom" aria-describedby="sstFields">${templates}<option value="layer">From one of my hosted layers…</option></select></div>
       <div class="stacked" id="sstLayerRow" hidden><label for="sstLayer">Hosted layer</label>
@@ -59,13 +60,20 @@
       <button type="button" class="ghost" id="sstCancel">Cancel</button>
       <button type="button" class="primary" id="sstCreate">Create stream</button>`;
     sstUseTemplate(Object.keys(S().TEMPLATES)[0]);
-    $("sstTitle").focus();
+    sstFocusTitle();
     $("sstTitle").addEventListener("input", () => {
       $("sstTitle").removeAttribute("aria-invalid");
-      if ($("sstSays").textContent === "Give the stream a title.") sstSay("");
+      $("sstTitleSays").hidden = true;
+      $("sstTitleSays").textContent = "";
     });
     $("sstFrom").addEventListener("change", sstFromChanged);
     $("sstLayer").addEventListener("change", sstLayerChanged);
+  }
+
+  /** The title field, with the dialog scrolled to its top first: on a short phone it opened scrolled past it. */
+  function sstFocusTitle() {
+    for (const box of [$("addItem"), $("addItemBody")]) if (box) box.scrollTop = 0;
+    $("sstTitle").focus({ preventScroll: true });
   }
 
   function sstUseTemplate(key) {
@@ -147,10 +155,14 @@
     });
     const said = S().problems(body);
     if (said.length) {
-      sstSay(said[0], true);
       if (!body.title) {
+        // Said under the field it is about, and read with it (UX review 2026-12-08, m10).
+        $("sstTitleSays").textContent = said[0];
+        $("sstTitleSays").hidden = false;
         $("sstTitle").setAttribute("aria-invalid", "true");
-        $("sstTitle").focus();
+        sstFocusTitle();
+      } else {
+        sstSay(said[0], true);
       }
       return;
     }

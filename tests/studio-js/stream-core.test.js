@@ -108,3 +108,29 @@ test("a pushed message is an observation, a filter's answer, or nothing", () => 
   assert.equal(S.readMessage("not json", "track_id"), null);
   assert.equal(S.readMessage('{"geometry":{"x":1,"y":2}}', "track_id"), null);
 });
+
+test("the track list is the latest twelve, newest first, says how many more, and calls a minute's silence quiet", () => {
+  const heard = new Map();
+  for (let i = 0; i < 15; i++) heard.set(`t${i}`, 1000 * i);
+  heard.delete("t0");
+  heard.set("t0", 100000);
+  const { rows, more } = S.trackRows(heard, 100000, 12);
+  assert.equal(rows.length, 12);
+  assert.equal(more, 3);
+  assert.equal(rows[0].track, "t0");
+  assert.equal(rows[0].quiet, false);
+  assert.equal(rows[1].track, "t14");
+  assert.equal(rows[1].quiet, true); // heard 86 s before now
+  assert.ok(rows.at(-1).quiet);
+  assert.deepEqual(S.trackRows(new Map(), 0), { rows: [], more: 0 });
+});
+
+test("the server's answers end the feed and a dropped line is tried again, waiting longer each time", () => {
+  for (const code of [4401, 4404, 4400, 1001]) assert.ok(S.isFinalClose(code), code);
+  for (const code of [1000, 1006, 1008, 1011]) assert.ok(!S.isFinalClose(code), code);
+  assert.equal(S.FINAL_CLOSES[4401], "private");
+  const waits = [];
+  let wait = 2;
+  for (let i = 0; i < 6; i++) { waits.push(wait); wait = S.nextDelay(wait); }
+  assert.deepEqual(waits, [2, 4, 8, 16, 30, 30]);
+});
