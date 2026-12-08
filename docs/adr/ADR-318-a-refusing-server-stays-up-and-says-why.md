@@ -118,6 +118,11 @@ first reboot. The owner did not choose it.
    under the state directory). When even that cannot listen — no certificate can be loaded or made — it exits 78 as
    before, because there is then nothing to answer with. *(`INFERRED`: the owner's answer named the store; a missing
    setting under `unless-stopped` is the same loop.)*
+   **Amended 2026-12-08: the server only.** A command read after configuration — `migrate`, `store promote`,
+   `backup`, `restore` — prints the reason and exits 78 at once, as before this ADR. As shipped in v1.0.530 it held the
+   port like the server, so `migrate --apply` with an unreadable key never returned; it was found when a fixture script
+   waited ten minutes for one. Nothing restarts a command, so there is no loop to avoid. `Program.IsCommand`;
+   `ACommandIsNotHeldOnThePortTests`, `ARefusingServerStaysUpTests.A_command_with_a_bad_setting_exits_78_rather_than_holding_the_port`.
 4. **Stopped while refusing**, it exits with the code the refusal used to exit with — 78 for configuration, 1 for the
    rest — so a person reading `docker ps -a` still sees why it last stopped.
 5. **`compose.yaml` restarts the server `unless-stopped`**, and its comment says why that is now safe. No other file

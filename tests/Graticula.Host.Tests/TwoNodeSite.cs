@@ -254,11 +254,15 @@ public sealed partial class TwoNodeSite : IAsyncLifetime
     public Task<(int Exit, string Said)> RunAsync(IReadOnlyList<string> arguments, string? build = null) =>
         RunAsync(arguments, new Dictionary<string, string>(), build);
 
+    /// <summary>A command with settings of its own, which win over the site's store and key.</summary>
+    public Task<(int Exit, string Said)> RunWithAsync(IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> settings) =>
+        RunAsync(arguments, new Dictionary<string, string>(settings));
+
     private async Task<(int Exit, string Said)> RunAsync(
         IReadOnlyList<string> arguments, Dictionary<string, string> settings, string? build = null)
     {
-        settings["Graticula__PlatformStore"] = Store;
-        settings["Graticula__SecretKey"] = Key;
+        settings.TryAdd("Graticula__PlatformStore", Store);
+        settings.TryAdd("Graticula__SecretKey", Key);
 
         using Process process = Start(arguments, settings, build ?? _build);
         Task<string> output = process.StandardOutput.ReadToEndAsync();

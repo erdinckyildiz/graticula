@@ -133,6 +133,35 @@ public sealed class ARefusingServerStaysUpTests
         }
     }
 
+    /// <summary>
+    /// A command is not a server: <c>migrate --apply</c> with a key that cannot be read says so and exits 78, rather than
+    /// holding the port as serving does. Before 2026-12-08 it held, and a script running it waited until it was killed.
+    /// </summary>
+    [Fact]
+    public async Task A_command_with_a_bad_setting_exits_78_rather_than_holding_the_port()
+    {
+        TwoNodeSite site = new(build: null, migrate: false);
+        await site.InitializeAsync();
+
+        try
+        {
+            Task<(int Exit, string Said)> run = site.RunWithAsync(
+                ["migrate", "--apply", "--no-backup"],
+                new Dictionary<string, string> { ["Graticula__SecretKey"] = "not base64 at all" });
+
+            Task finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(60)));
+            Assert.True(finished == run, "migrate with a bad key was still running after 60 s: it held the port");
+
+            (int exit, string said) = await run;
+            Assert.True(exit == 78, $"exit {exit}:\n{said}");
+            Assert.Contains("SecretKey", said, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await site.DisposeAsync();
+        }
+    }
+
     private static JsonElement Json(string body) => JsonDocument.Parse(body).RootElement;
 
     private static async Task<(int Status, string Body)> GetAsync(TwoNodeSite.Node node, string path)
