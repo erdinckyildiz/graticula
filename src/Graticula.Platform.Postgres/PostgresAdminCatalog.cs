@@ -1128,7 +1128,10 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                    l.title,
 
                    -- D-267: the densest tile drawn past the range's measure, so the range is suggested again.
-                   l.dense_tile::text
+                   l.dense_tile::text,
+
+                   -- ADR-326: the declared geometry kind, so New item › Locator lists point layers from this one read.
+                   l.geometry_type
             from layer l
             join data_source d on d.id = l.data_source_id
             join service s on s.id = l.service_id
@@ -1166,7 +1169,8 @@ public sealed class PostgresAdminCatalog : IAdminCatalog
                 TileSources.Tiled(reader.GetBoolean(10)),
                 reader.GetString(18),
                 reader.IsDBNull(19) ? null : reader.GetString(19),
-                reader.IsDBNull(20) ? null : DenseTileOf(reader.GetString(20))));
+                reader.IsDBNull(20) ? null : DenseTileOf(reader.GetString(20)),
+                reader.IsDBNull(21) ? null : reader.GetString(21)));
         }
 
         return layers;

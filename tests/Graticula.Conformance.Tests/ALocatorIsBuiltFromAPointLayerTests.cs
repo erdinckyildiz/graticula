@@ -101,6 +101,13 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             (HttpStatusCode added, JsonElement edits) = await FormAsync($"{root}{feature}/applyEdits", token, ("adds", adds), ("f", "json"));
             Assert.True(added == HttpStatusCode.OK && edits.GetProperty("addResults").GetArrayLength() == Points.Length, $"applyEdits: {edits}");
 
+            // The layer listing names each layer's geometry type, so Studio lists point layers from one read.
+            (HttpStatusCode listed, string layers) = await RequestAsync(HttpMethod.Get, $"{root}/admin/layers", token!, json: null);
+            Assert.True(listed == HttpStatusCode.OK, $"/admin/layers answered {(int)listed}");
+            JsonElement row = JsonDocument.Parse(layers).RootElement.GetProperty("layers").EnumerateArray()
+                .Single(l => l.GetProperty("name").GetString() == layer);
+            Assert.Equal("esriGeometryPoint", row.GetProperty("geometryType").GetString());
+
             // A field that is not the layer's is refused before anything is made.
             (HttpStatusCode wrong, string why) = await RequestAsync(HttpMethod.Post, $"{root}/content/locators", token!,
                 JsonSerializer.Serialize(new { title = "zz wrong", folder = parts[2], service = parts[3], layer = int.Parse(parts[5], System.Globalization.CultureInfo.InvariantCulture), fields = new Dictionary<string, string> { ["street"] = "no_such_field", ["houseNumber"] = "kapi" } }));
