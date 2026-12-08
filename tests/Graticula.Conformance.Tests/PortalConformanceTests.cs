@@ -131,8 +131,13 @@ public sealed class PortalConformanceTests : ArcGisClient
             bool inDirectory = folder.TryGetProperty("services", out JsonElement services)
                 && services.EnumerateArray().Any(s => s.GetProperty("type").GetString() == "GeocodeServer");
 
-            bool named = self.GetProperty("helperServices").TryGetProperty("geocode", out JsonElement geocode)
-                && geocode.ValueKind == JsonValueKind.Array && geocode.GetArrayLength() > 0;
+            // ADR-326: the organisation's own locators are named beside the Utilities one, at /rest/services/locators/,
+            // which the Utilities folder does not list; the agreement asked here is the Utilities locator's.
+            JsonElement[] entries = self.GetProperty("helperServices").TryGetProperty("geocode", out JsonElement all)
+                && all.ValueKind == JsonValueKind.Array ? [.. all.EnumerateArray()] : [];
+            Assert.All(entries, e => Assert.EndsWith("/GeocodeServer", e.GetProperty("url").GetString(), StringComparison.Ordinal));
+            JsonElement[] utilities = [.. entries.Where(e => e.GetProperty("url").GetString()!.Contains("/rest/services/Utilities/", StringComparison.Ordinal))];
+            bool named = utilities.Length > 0;
 
             Assert.True(
                 inDirectory == named,
@@ -141,7 +146,7 @@ public sealed class PortalConformanceTests : ArcGisClient
 
             if (named)
             {
-                JsonElement locator = geocode[0];
+                JsonElement locator = utilities[0];
                 Assert.EndsWith("/GeocodeServer", locator.GetProperty("url").GetString(), StringComparison.Ordinal);
                 Assert.Equal("Ymax", locator.GetProperty("northLat").GetString());
                 Assert.True(locator.GetProperty("placefinding").GetBoolean());

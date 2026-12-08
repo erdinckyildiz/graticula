@@ -368,6 +368,14 @@ nodes unchanged, forwarded headers a client sends are replaced by Caddy's, and t
 anywhere but Caddy are ignored. Not run: Caddy reloading a changed node list under load, and a real compose network
 (the probe joined Caddy to the nodes through SSH tunnels).
 
+**Stream services hold WebSockets** ([ADR-324](adr/ADR-324-a-stream-service-is-fed-over-http.md)). A subscriber
+connects to `/ws/services/hosted/{id}/StreamServer/subscribe` and stays connected; the server pings every 30 seconds.
+Caddy's `reverse_proxy` passes a WebSocket upgrade through without configuration. nginx needs it said:
+`proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;`, `proxy_set_header Connection "upgrade";` and a
+`proxy_read_timeout` longer than 30 seconds. A subscriber may land on any node: an observation POSTed to one node
+reaches subscribers on every node through the site's `NOTIFY` channel, so no sticky routing is needed. Not run: a
+stream behind Caddy or nginx — the two-node relay was measured with the nodes reached directly.
+
 ### 1.5 Upgrading a site without stopping it (ADR-012 phase 4)
 
 A site of two or more nodes is upgraded one node at a time, and serves throughout. It works because migrations are
@@ -862,6 +870,53 @@ answer 503 with the reason and the service document keeps answering; in a batch,
 address's unmatched row, and only a Photon that answers none of the first ones fails the batch. The service names its data's source
 in `copyrightText` — *© OpenStreetMap contributors*, which OpenStreetMap's licence asks for wherever its data is shown.
 House numbers are only as complete as OpenStreetMap's; places, streets and districts are good.
+
+### Routing, if you want it
+
+**Two ways, and the first needs nothing beside the server** ([ADR-322](adr/ADR-322-a-network-analysis-service-over-a-line-layer.md)).
+A line layer of your streets — hosted or registered — is published as a network analysis service in **Studio › Content
+› New item › Network analysis service**, choosing the fields that hold each street's speed or travel time, its one-way
+code and its name. It answers at `/rest/services/Network/{name}/NAServer` with routes, service areas and the closest
+facility, solved in the server's memory; the network is rebuilt when the layer is edited through the server, and by
+*Rebuild* when its table was changed by something else (D-510). Up to 2,000,000 lines per network; 100,000 build in
+about a third of a second and take about 31 MB.
+
+**Or a [Valhalla](https://github.com/valhalla/valhalla) you run** ([ADR-323](adr/ADR-323-an-optional-valhalla-adapter-behind-naserver.md)),
+over an OpenStreetMap extract, which answers the same three operations at `Utilities/Routing/NAServer`. The container
+`ghcr.io/valhalla/valhalla-scripted` builds its tiles from an extract named by `tile_urls`; Monaco's took a few
+minutes on the showcase's arm64 VPS. Keep it on a private address; the server is its only client.
+
+| Setting | Default | |
+|---|---|---|
+| `Graticula__Routing__ValhallaUrl` | unset: no service | Valhalla's address, such as `http://127.0.0.1:8002/` |
+| `Graticula__Routing__Costing` | `auto` | `auto`, `truck`, `bicycle` or `pedestrian` |
+| `Graticula__Routing__TimeoutSeconds` | 10 | How long one request may wait for Valhalla |
+| `Graticula__Routing__Sharing` | `organization` | `public`, `allorganizations`, `organization` or `private` |
+
+A value the server cannot use stops it at startup with the key named; a Valhalla that is down or slow is answered
+503. Either kind of service becomes the portal's route, service-area and closest-facility utility — what ArcGIS
+clients read from `helperServices` — when an administrator chooses it in **System › Utility services › Routing
+service**.
+
+### Your own address points
+
+**Nothing to turn on, and nothing to run beside it** ([ADR-326](adr/ADR-326-a-point-address-locator-built-from-the-customers-own-layer.md)).
+A point layer of addresses — a municipality's address register, hosted or registered — becomes a locator in
+**Studio › Content › New item › Locator**: choose the layer, say which field holds the house number, the street, the
+unit, the mahalle, the ilçe, the il and the postal code, and name it. It answers at
+`/rest/services/locators/<id>/GeocodeServer` with the same four operations, matches Turkish and English addresses
+misspelt or abbreviated, scores each candidate out of 100, and is found through the portal — after Photon, in an order
+`PUT /admin/settings/locators` sets — by whoever it is shared with. It starts private. House numbers are found where the
+layer has a point for them; nothing is interpolated along a street.
+
+Its index is built in memory on each node the first time it is asked, and again when a hosted layer changes: about
+60 MB and 4–12 seconds for a million address points (measured). A registered layer's index is rebuilt by age.
+
+| Setting | Default | |
+|---|---|---|
+| `Graticula__Locators__MaximumPoints` | 2000000 | The most points one locator is built from; a larger layer is refused with its count |
+| `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it; `POST /content/locators/<id>/rebuild` rebuilds at once |
+| `Graticula__Locators__MaxBatchSize` | 1000 | The most addresses one `geocodeAddresses` request geocodes |
 
 ## 6. Signing in with a certificate (PKI)
 

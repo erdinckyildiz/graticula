@@ -207,6 +207,8 @@ const ICONS = {
   // A table: rows and a header, because what is published is a table and nothing is copied.
   // A page with a folded corner: a file kept as it was uploaded (ADR-188).
   document: '<path d="M4 1.8h5.4l3 3v9.4H4z"/><path d="M9.2 1.8v3.2h3.2M6 8.4h4.4M6 10.8h4.4"/>',
+  // A map pin: a locator answers where an address is (ADR-326).
+  locator: '<path d="M8 14.2s-4.4-4.3-4.4-7.6a4.4 4.4 0 0 1 8.8 0c0 3.3-4.4 7.6-4.4 7.6z"/><circle cx="8" cy="6.5" r="1.6"/>',
   // ADR-223: a toolbox — two overlapping areas over a ground line, the sign the analysis tools have in the map's rail.
   analysis: '<circle cx="6" cy="6.8" r="3.2"/><circle cx="10.4" cy="9.6" r="3.6"/><path d="M1.6 14.2h12.8"/>',
 
@@ -4540,6 +4542,8 @@ function openScreen(surface, screen, folder) {
   if (screen === "utilities") {
     section("utility services", loadSystemServices, "sysRows");
     section("settings", loadGeometryService);
+    // ADR-322 §5.8: the routing service the portal names, beside the geometry service (network-studio.js).
+    if (typeof netLoadChoice === "function") section("routing service", netLoadChoice);
   }
   if (screen === "collaborations") loadPartnerships();
   if (screen === "webhooks") section("webhooks", loadOrgWebhooks);
@@ -5528,7 +5532,7 @@ function drawRecycleBin() {
       return `
       <tr>
         <td class="name"><b>${h(slash >= 0 ? title.slice(slash + 1) : title)}</b>
-          <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || e.kind || "Item")}${slash >= 0 ? ` in ${h(title.slice(0, slash))}` : ""}${e.tables
+          <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || (e.kind ? itemTypeName(e.kind) : "Item"))}${slash >= 0 ? ` in ${h(title.slice(0, slash))}` : ""}${e.tables
             ? ` · ${num(e.tables)} table${e.tables === 1 ? "" : "s"} of data` : ""}</div></td>
         <td class="val" data-l="Deleted"><span>${h(day(e.deleted))}</span></td>
         <td class="val" data-l="Deleted for good"><span>${h(day(e.expires))}</span></td>
@@ -5896,6 +5900,8 @@ function drawMyContentList() {
     .filter(i => contentKinds.size === 0 || contentKinds.has(i.kind))
     .filter(i => !contentIdle || idleItem(i))
     .filter(i => !needle || [i.name, bareOf(i), i.title, i.kind, i.description, i.owner, i.folder,
+      // A document's file name and address: a network service's name is in both (design review 2026-12-08).
+      i.doc ? i.doc.fileName : "", i.doc ? i.doc.url : "",
       i.scope === "mine" ? myFolders.find(f => f.id === i.contentFolder)?.title : "", ...(i.tags || [])]
       .some(v => (v || "").toLowerCase().includes(needle)))
     .sort(order);
@@ -10316,7 +10322,11 @@ function nameWithBreaks(name) {
 /** An item's type as Portal names it, from the service's kind. */
 function itemTypeName(kind) {
   return ({ FeatureServer: "Feature layer", ImageServer: "Imagery layer", MapServer: "Map image layer",
-    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service" })[kind] || kind || "Feature layer";
+    VectorTileServer: "Vector tile layer", GeometryServer: "Geometry service",
+    // ADR-322: a network analysis service is a document item, its ArcGIS type said in Studio's sentence case.
+    "Network Analysis Service": "Network analysis service",
+    // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
+    "Stream Service": "Stream service", "Geocoding Service": "Locator" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -10363,6 +10373,10 @@ function drawServiceHead(item) {
         : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}`;
   thumb.hidden = false;
 
+  // ADR-325 §5.10: which control of Save as new layer held focus, read before this card is rebuilt and its old panel goes.
+  const rsvActive = document.activeElement?.closest?.("#rasterSaveHost") ? document.activeElement : null;
+  const rsvFocused = rsvActive ? { id: rsvActive.id, start: rsvActive.selectionStart ?? null, end: rsvActive.selectionEnd ?? null } : null;
+
   box.innerHTML = `
     <div class="itemhead">
       <h4>Description</h4>
@@ -10381,7 +10395,10 @@ function drawServiceHead(item) {
           item.created ? ` · published ${h(day(item.created))}` : ""}</div>
       </div>
 
-    </div>`;
+    </div>${imagery && token && item.status !== "stopped" ? `<div id="rasterSaveHost"></div>` : ""}`;
+
+  // ADR-325 §5.10: an image service's page offers its raster functions as a new layer (raster-save.js).
+  if (imagery && typeof rasterSaveDraw === "function") rasterSaveDraw($("rasterSaveHost"), item, rsvFocused);
 
   // <b>The subtitle is the line this panel used to carry.</b> Kind, how many layers and whose it is. Who
   // may read it is the Sharing pill's, once — it was here, in the pill and in the facts column, three
@@ -29312,6 +29329,16 @@ function drawItemKinds() {
         <span><b>Dashboard</b>
           <span>Indicators, charts, lists and a map that filter one another — an ArcGIS Dashboards item Studio draws and designs.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindLocator">
+        <span class="glyph">${icon("locator")}</span>
+        <span><b>Locator</b>
+          <span>Find addresses in a point layer of your own — Turkish or English, misspelled or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
+      </button>
+      <button type="button" class="newtile" id="kindStream">
+        <span class="glyph">${icon("featurelayer")}</span>
+        <span><b>Stream service</b>
+          <span>Receive positions over HTTP and show them live on every map that subscribes: vehicles, sensors.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindForm">
         <span class="glyph">${icon("document")}</span>
         <span><b>Form (XLSForm)</b>
@@ -29322,6 +29349,11 @@ function drawItemKinds() {
         <span><b>Python toolbox</b>
           <span>Publish tools written against grapy as a geoprocessing service your organization can run.</span></span>
       </button>` : ""}
+      <button type="button" class="newtile" id="kindNetwork">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>Network analysis service</b>
+          <span>Routes, service areas and the closest facility over the streets of a line layer (network-studio.js).</span></span>
+      </button>
       <button type="button" class="newtile" id="kindFeatureLayer">
         <span class="glyph">${icon("featurelayer")}</span>
         <span><b>Feature layer</b>
@@ -35829,7 +35861,13 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   "Shapefile", "File Geodatabase", "GeoJson", "GeoPackage", "KML", "CSV Collection", "Feature Collection",
   "Dashboard", "Web Experience", "Web Mapping Application", "Form", "StoryMap", "Document Link",
   // ADR-269: a web scene is kept as an app is, and opens in the scene viewer; a scene layer package is the scene service.
-  "Web Scene", "Scene Service"]);
+  "Web Scene", "Scene Service",
+  // ADR-322 (D-511): a network analysis service is a document whose content is its definition; its page is network-studio.js's.
+  "Network Analysis Service",
+  // ADR-326: a locator built from a point layer is kept as an item and opens its page, with its source and a try box.
+  "Geocoding Service",
+  // ADR-324: a stream service is a document whose content is its definition; its page opens the live feed.
+  "Stream Service"]);
 
 /** The document whose item page is open, as the server last described it. */
 let docOpen = null;
@@ -35853,11 +35891,29 @@ const DOC_KINDS = {
   // ADR-264's review: a registered service is named as Studio names a layer, with where it is said beside it.
   featureservicelink: "Feature layer (by URL)", mapservicelink: "Map image layer (by URL)",
   vectortileservicelink: "Vector tile layer (by URL)", imageservicelink: "Imagery layer (by URL)", documentlink: "Document link",
-  webscene: "Web scene", slpk: "Scene layer",
+  webscene: "Web scene", slpk: "Scene layer", locator: "Locator",
+  streamservice: "Stream service",
+  networkservice: "Network analysis service",
 };
 
+/** A document whose content is a service's definition rather than a file: no file to replace, no size (ADR-324, ADR-326). */
+const DEFINITION_DOC_KINDS = new Set(["locator", "streamservice", "networkservice"]);
+
+/** Whether a document is a network analysis service, for what is said about it alone (ADR-322). */
+const docIsNet = d => d.kind === "networkservice";
+const definitionDoc = d => DEFINITION_DOC_KINDS.has(d.kind);
+
+/**
+ * How the share dialog, the delete confirmation and their sentences speak of a document: a definition is a service
+ * people use, named by its own type; any other document is a file people download (design review 2026-12-08).
+ */
+const docWords = d => definitionDoc(d)
+  ? { thing: String(DOC_KINDS[d.kind] || "service").toLowerCase(), verb: "use", type: DOC_KINDS[d.kind] || d.type || "Service" }
+  : { thing: "document", verb: "download", type: "Document" };
+
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
-const docBadge = d => d.link ? "LINK" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.app ? "APP"
+const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.kind === "streamservice" ? "LIVE" : d.app ? "APP"
+  : docIsNet(d) ? "NET"
   : ({ jpeg: "JPG", docx: "DOC", xlsx: "XLS", pptx: "PPT" })[d.kind] || String(d.kind || "file").toUpperCase();
 
 /** Where a link points, as its host — what a reader needs to tell two links apart (ADR-264). */
@@ -35887,7 +35943,7 @@ function docAsItem(d) {
 
 /** The tile a document shows where a service shows its picture: its kind's letters on the kind's own colour. */
 const docTile = (d, cls = "") => `<div class="thumb doctile ${cls}" data-kind="${h(d.kind || "")}" aria-hidden="true">${
-  icon(d.link ? "external" : "document")}<span>${h(docBadge(d))}</span></div>`;
+  icon(d.link ? "external" : d.kind === "locator" ? "locator" : "document")}<span>${h(docBadge(d))}</span></div>`;
 
 function docRow(i) {
   const d = i.doc;
@@ -35897,7 +35953,7 @@ function docRow(i) {
     i.scope !== "mine" && i.owner ? `<span title="Owner">${h(i.owner)}</span>` : "",
     folderNote(i).replace(/^ · /, ""),
     // ADR-264: a link says where it points; an app or a file says its size.
-    d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : `<span title="File">${h(fileSize(d.size))}</span>`,
+    d.link ? `<span title="${h(d.url || "")}">${h(docHost(d))}</span>` : d.kind === "locator" || docIsNet(d) ? "" : `<span title="File">${h(fileSize(d.size))}</span>`,
     `<span title="Modified">${day(i.updated)}</span>`,
   ].filter(Boolean).join(`<span class="sep" aria-hidden="true">·</span>`);
 
@@ -35918,9 +35974,9 @@ function docRow(i) {
     <td class="acts"><details class="menu">
       <summary title="More" aria-label="More actions for ${h(i.name)}">⋯</summary>
       <div class="sheet">
-        ${d.url ? `<a href="${h(d.url)}" target="_blank" rel="noopener noreferrer"
+        ${d.url && !docIsNet(d) ? `<a href="${h(d.url)}" target="_blank" rel="noopener noreferrer"
           aria-label="${d.link ? "Open link" : "Open app"} (opens in a new tab)">${d.link ? "Open link" : "Open app"}</a>` : ""}
-        ${d.app && !d.size ? "" : `<button type="button" data-doc-download="${h(d.id)}">Download</button>`}
+        ${(d.app && !d.size) || d.kind === "locator" || docIsNet(d) ? "" : `<button type="button" data-doc-download="${h(d.id)}">Download</button>`}
         ${i.scope === "mine" ? `<button type="button" data-move-document="${h(d.id)}" data-move-title="${h(i.name)}"
           data-move-folder="${h(i.contentFolder || "")}">Move to folder…</button>` : ""}
         ${d.manages ? `<a class="danger" href="${open}?tab=settings">Delete…</a>` : ""}
@@ -35967,7 +36023,7 @@ async function showDocumentItem(id) {
   if (docOpen !== doc) return;
   $("docCrumb").innerHTML = contentCrumb(doc, doc.title);
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
-  $("docSub").textContent = [kind, doc.link ? docHost(doc) : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
+  $("docSub").textContent = [kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
     .filter(Boolean).join(" · ");
   // D-321: a picture is its own thumbnail, as Portal shows one; a file of another kind keeps its kind's tile. Read with the
   // session's credential through the preview queue, and only below a size a thumbnail is worth fetching whole.
@@ -35997,21 +36053,23 @@ async function showDocumentItem(id) {
     ${doc.kind === "webscene" ? `<a class="btn primary" id="docOpenScene" href="/studio/scene.html?id=${encodeURIComponent(doc.id)}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "slpk" ? `<a class="btn primary" id="docOpenScene"
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/SceneServer`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
+    ${doc.kind === "locator" ? `<button type="button" class="primary" id="lcItemTryGo">Try an address</button>` : ""}
+    ${doc.kind === "streamservice" ? `<a class="btn primary" id="docOpenStream" href="/studio/stream.html?id=${encodeURIComponent(doc.id)}">Open live feed</a>` : ""}
     ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
     ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : doc.app && !doc.size ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" ? "" : "primary"}" id="docDownload">Download</button>`}
-    ${doc.manages ? `<button type="button" id="docShareOpen">Share</button>` : ""}
+      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
+    ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
-    ${doc.manages && !doc.app && !doc.sceneSource ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
+    ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
     ${more ? `<details class="menu itemmore">
       <summary aria-label="More actions for this document" title="More actions">More <span aria-hidden="true">▾</span></summary>
       <div class="sheet">${more}</div>
@@ -36028,6 +36086,10 @@ async function showDocumentItem(id) {
   loadDocExtras(doc);
   drawDocForm(doc);   // ADR-287 §5.7: a form's state, its publishing and its answers
   if (!again) drawDocScene(doc);
+  // ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild — network-studio.js draws them.
+  if (typeof netItem === "function") netItem(doc, $("docNetwork"));
+  // ADR-326: a locator's source, its fields, its index and a try box — locator-studio.js draws them.
+  if (!again) globalThis.GraticulaLocatorStudio?.lcItem?.(doc, $("docLocator"));
   imcMount("doc");   // ADR-267: its metadata and comments
   // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
   if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
@@ -36185,10 +36247,10 @@ function drawDocSide() {
         h(bareId(doc.id).slice(16))}</code>
         <button type="button" class="tiny" data-copy="${h(bareId(doc.id))}" data-copied="The item ID is on the clipboard."
           aria-label="Copy the item ID">Copy</button></dd>
-      ${doc.url ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
+      ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
         h(doc.url)}</a></dd>` : ""}
-      ${doc.app ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
-      ${doc.app && !doc.size ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
+      ${doc.app || definitionDoc(doc) ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
+      ${(doc.app && !doc.size) || definitionDoc(doc) ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
       <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
       <dt>Sharing</dt><dd>${doc.manages
         ? `<button type="button" class="pillbtn" data-doc-share-pill title="Set who can open this document">${pill(doc.sharing)}</button>`
@@ -36199,6 +36261,10 @@ function drawDocSide() {
     </dl>
     ${doc.kind === "form" ? `<p class="hint">A form people fill in at its own address, online or offline. Its questions
       are kept as an XLSForm; publishing makes the layer its answers are stored in.</p>`
+    : docIsNet(doc) ? `<p class="hint">Routes, service areas and closest facilities over a line layer. ArcGIS clients that may
+      read this item solve on it at its service URL; share it to let others use it.</p>`
+    : doc.kind === "streamservice" ? `<p class="hint">A stream service: positions sent to it over HTTP are shown live on every
+      map that subscribes. Open live feed shows the address to send to and a sample request.</p>`
     : doc.app ? `<p class="hint">${doc.kind === "webscene"
       ? "A 3D scene: its layers, its ground and where the camera looks. Open it in Scene Viewer to look around or change it."
       : doc.kind === "dashboard"
@@ -36207,7 +36273,7 @@ function drawDocSide() {
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does
         not run ${h(doc.type || "the app")} itself.`}</p>` : ""}
-    ${doc.manages && !doc.app ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
+    ${doc.manages && !doc.app && !definitionDoc(doc) ? `<p class="hint" id="docReplaceSays">Replace file keeps this item — its address, sharing and groups —
       and changes only the file people download.</p>` : ""}`;
 }
 
@@ -36239,7 +36305,10 @@ function drawDocAbout(editing = false) {
     <p>${doc.snippet ? h(doc.snippet) : `<span class="hint">No summary yet. ${doc.link
       ? "A line on what this points to and who runs it" : doc.kind === "webscene" ? "A line on what this scene shows and who uses it"
       : doc.kind === "form" ? "A line on what this form asks and who fills it in"
+      : doc.kind === "locator" ? "A line on which addresses this finds and who uses it"
       : doc.app ? "A line on what this app shows and who uses it"
+      : docIsNet(doc) ? "A line on which streets this routes over and who uses it"
+      : doc.kind === "streamservice" ? "A line on what this stream carries and who sends it"
       : "A line on what the file is"} makes it easier to find.</span>`}</p>
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
@@ -36247,6 +36316,9 @@ function drawDocAbout(editing = false) {
       : `<p class="hint">No description yet.<span class="widewords"> ${doc.link ? "What it is, who runs it and what it is for."
         : doc.kind === "webscene" ? "What the scene is for, which layers it draws and where its data comes from."
         : doc.kind === "form" ? "What the form is for, who fills it in and where its answers go."
+        : doc.kind === "locator" ? "Which addresses it finds, where its layer comes from and how current it is."
+        : doc.kind === "streamservice" ? "What the stream carries, who sends it and how often."
+        : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
     ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
@@ -36262,9 +36334,9 @@ function drawDocSettings() {
     <p class="hint" id="docDeleteNote">${doc.deleteProtected
       ? "It is protected, so it cannot be deleted. Untick Protect from deletion first."
       : `Deleting it puts it in the recycle bin for ${num(recycleRetention)} days, where it can be restored; until then
-        nobody it was shared with can download it.`}</p>
+        nobody it was shared with can ${docWords(doc).verb} it.`}</p>
     <button type="button" class="danger" id="docDelete" aria-describedby="docDeleteNote"${doc.deleteProtected
-      ? " disabled" : ""}>Delete this document</button>` : "";
+      ? " disabled" : ""}>Delete this ${docWords(doc).thing}</button>` : "";
 }
 
 /** The tab strip, and which tab's panel shows. */
@@ -36472,7 +36544,7 @@ document.addEventListener("click", async event => {
     const doc = docOpen;
     // ADR-287 §5.11 (l): a form is shared through its own route, which opens a submit-only view of its layers.
     if (doc.kind === "form") { drawFormShare(doc); return; }
-    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>Who can download this document</legend>
+    $("docShareBody").innerHTML = `<fieldset class="offered"><legend>Who can ${docWords(doc).verb} this ${docWords(doc).thing}</legend>
       ${MAP_SCOPES.filter(([value]) => value !== "allorganizations" || allOrganizationsOffer(doc.sharing))
         .map(([value, label, said]) => {
           const off = value === "allorganizations" && allOrganizationsOffer(doc.sharing).state === "off";
@@ -36525,7 +36597,7 @@ document.addEventListener("click", async event => {
       await saveDocItem({ sharing });
       $("docShare").close();
       await showDocumentItem(docOpen.id);
-      $("docSays").textContent = sharing === "private" ? "Only you can download it now."
+      $("docSays").textContent = sharing === "private" ? `Only you can ${docWords(docOpen).verb} it now.`
         : `Shared: ${MAP_SCOPES.find(([v]) => v === sharing)?.[1] || sharing}.`;
       $("docShareOpen")?.focus();
     } catch (e) {
@@ -36553,8 +36625,10 @@ document.addEventListener("click", async event => {
     if (!await askServerConfirm({
       title: `Delete ${docOpen.title}?`,
       body: `It waits in the recycle bin for ${num(recycleRetention)} days, and until it is restored nobody it was shared `
-        + "with can download it.",
-      action: "Delete this document",
+        + `with can ${docWords(docOpen).verb} it.`
+        // ADR-322: the portal's routing service, when this is the one chosen — network-studio.js knows.
+        + (typeof netDeleteWarning === "function" ? netDeleteWarning(docOpen) : ""),
+      action: `Delete this ${docWords(docOpen).thing}`,
     })) return;
     try {
       const gone = docOpen.title;
@@ -40962,10 +41036,13 @@ document.addEventListener("submit", event => {
 
 /** Everything the search looks through, read once a visit to the page and kept while the reader types. */
 async function readSearchable() {
-  const [items, maps, groups] = await Promise.all([
+  const [items, maps, groups, documents] = await Promise.all([
     api("/content/items").catch(() => ({})),
     api("/content/webmaps").catch(() => ({})),
     api("/admin/groups").catch(() => ({})),
+    // Documents too — files, apps and the services kept as definitions (locators, streams, network services), which
+    // Content lists and search did not find (design review 2026-12-08).
+    api("/content/documents").catch(() => ({})),
   ]);
   const content = [
     ...(items.items || []).map(i => ({
@@ -40983,6 +41060,13 @@ async function readSearchable() {
       id: m.id, title: m.title || m.id, kind: "Web map", owner: m.owner || "", sharing: m.sharing,
       words: [m.snippet, m.description, ...(m.tags || [])].join(" "), href: `#/item/${m.id}`,
       thumb: m.thumbnail || null,
+    })),
+    ...(documents.documents || []).map(d => ({
+      id: d.id, title: d.title || d.fileName || d.id, kind: DOC_KINDS[d.kind] || itemTypeName(d.type || "Document"),
+      owner: d.owner || "", sharing: d.sharing,
+      // The file's name and the address are words too: a network service's file is named after its service name.
+      words: [d.snippet, d.description, d.fileName, d.url, d.type, ...(d.tags || [])].join(" "), href: `#/item/${d.id}`,
+      thumb: null,
     })),
   ];
   return { content, groups: groups.groups || [] };

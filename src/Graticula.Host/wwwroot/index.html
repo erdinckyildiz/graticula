@@ -1048,6 +1048,9 @@
 
       <p class="hint" id="geometryServiceSays" role="status" aria-live="polite"></p>
     </div>
+
+    <!-- ADR-322 §5.8: the network analysis service the portal names as route, serviceArea and closestFacility. -->
+    <div class="panel pad settingcard" id="netCard"></div>
   </section>
 
   <!-- System › Machines — ADR-012 phase 0 item 6: the site's machines, after ArcGIS Server Manager's Site › Machines. -->
@@ -2069,6 +2072,7 @@
     <p class="hint" id="docSays" role="status" aria-live="polite"></p>
     <!-- ADR-270 §5.4: a scene layer made here says what it was made from, and is made again from it. -->
     <div class="scenesource" id="docScene" hidden></div>
+    <div class="scenesource" id="docLocator" hidden></div>
     <input type="file" id="docReplaceFile" hidden>
     <input type="file" id="docThumbFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
     <div class="mapitem" id="docOverview">
@@ -2077,6 +2081,8 @@
         <!-- ADR-287 §5.7: a form's state and publishing, and the answers it has collected, drawn by drawDocForm. -->
         <div class="panel formpanel" id="docForm" hidden></div>
         <div class="panel formpanel" id="docFormResults" hidden></div>
+        <!-- ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild, drawn by netItem. -->
+        <div class="panel pad" id="docNetwork" hidden></div>
         <div class="panel" id="docAbout"></div>
         <!-- ADR-267: the item's metadata and the comments members leave on it, drawn by imcLoad. -->
         <div class="panel imcpanel" id="docImc" data-imc></div>
@@ -3995,8 +4001,13 @@
 <script src="contingent-studio.js" defer></script>
 <script src="form-designer.js" defer></script>
 <script src="backups-restore.js" defer></script>
+<script src="raster-save.js" defer></script>
 <script src="dashboard-core.js" defer></script>
 <script src="dashboard-studio.js" defer></script>
+<script src="network-studio.js" defer></script>
+<script src="locator-studio.js" defer></script>
+<script src="stream-core.js" defer></script>
+<script src="stream-studio.js" defer></script>
 </body>
 </html>
 

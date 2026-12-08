@@ -868,16 +868,26 @@ internal static partial class PortalEndpoints
             ? await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false)
             : FormCollection.Empty;
 
+        bool image = string.Equals(First(form, context, "outputType"), "imageService", StringComparison.OrdinalIgnoreCase);
+
         if (First(form, context, "outputType") is { Length: > 0 } output
-            && !output.Equals("featureService", StringComparison.OrdinalIgnoreCase))
+            && !output.Equals("featureService", StringComparison.OrdinalIgnoreCase) && !image)
         {
-            return PortalError(400, $"outputType '{output}' is not created here; a featureService is.");
+            return PortalError(400, $"outputType '{output}' is not created here; a featureService or, for GenerateRaster's "
+                + "output, an imageService is.");
         }
 
         (bool known, Guid? folder) = await PathFolderAsync(context, current.Principal.Id, cancellation).ConfigureAwait(false);
         if (!known)
         {
             return Unknown("Folder");
+        }
+
+        // ADR-325 §5.12: an image service is made from a file, so what is answered is the name promised to GenerateRaster.
+        if (image)
+        {
+            return await RasterAnalysisEndpoints.ReserveAsync(context, First(form, context, "createParameters"), current, folder, cancellation)
+                .ConfigureAwait(false);
         }
 
         JsonElement create;

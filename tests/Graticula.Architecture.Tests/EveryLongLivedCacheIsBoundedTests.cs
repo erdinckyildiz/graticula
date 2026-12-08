@@ -65,6 +65,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
     /// </remarks>
     private static readonly Dictionary<string, string> Bounds = new(StringComparer.Ordinal)
     {
+        ["NetworkGraphs._entries"] = "one per network service — a count of published services — forgotten when one is deleted (ADR-322 §5.2); each holds at most two graphs of at most 2,000,000 edges, the one serving and the one being built",
+        ["NaParameters._values"] = "one request: an NaParameters is read per solve and holds that request's query and form fields (ADR-322 §5.4)",
+        ["NaServerEndpoints._snaps"] = "one request: a Geometries is built per solve and holds the snapped position of each of that request's input locations (ADR-322 §5.4)",
         ["FormDefinition.names"] = "one check: a Checker is built per FormDefinition.Check, and holds the names of one form's questions (ADR-287)",
         ["FormDefinition.searches"] = "one check: a Checker is built per FormDefinition.Check, and holds the search() appearances of one form's rows (ADR-287 §5.23)",
         ["FormDefinition.translated"] = "one sheet: a Columns is built per sheet of one check, and holds that sheet's translated headers (ADR-287)",
@@ -111,6 +114,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["ConnectionBudget._waiting"] = "one counter per data source",
         ["FileSystemTileCache._index"] = "byte budget with least-recently-used eviction",
 
+        // ADR-326: one point-address index per locator item asked for on this node.
+        ["Locators._entries"] = "one per locator item a request has reached since the process started, so the catalogue bounds it; never evicted, and a deleted locator's stays until a restart (D-525)",
+
         // ADR-299: what ArcGIS Pro uploaded for a publish, and the finished publishing job it polls.
         ["PortalEndpoints.ProReferencePublish.ProUploads"] = "at most MostHeld (256), each dropped after an hour or when its job runs; a further upload is refused",
         ["PortalEndpoints.ProReferencePublish.ProJobs"] = "at most MostHeld (256), each dropped after an hour; the oldest goes first when full",
@@ -149,6 +155,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["PinnedServices._warmed"] = "one per pinned service, under Graticula:PinnedServiceLimit; an unpinned one is removed each round",
         ["PinnedServices._read"] = "one per layer of a pinned service; removed with its service each round",
         ["SiteAnnouncements._handlers"] = "fixed: one per kind of change a node announces, registered once at start (ADR-012)",
+        ["SiteAnnouncements._inline"] = "fixed: one per kind announced in arrival order, registered once at start — today only stream (ADR-324 §5.6)",
+        ["StreamHub._streams"] = "the stream services this process has had a subscriber for: added only after the stream is found readable, each holding its open sockets; a deleted stream's empty entry stays until restart (ADR-324 §5.5)",
+        ["StreamHub._rates"] = "the stream services this process has been POSTed to: one token bucket each, added only after the stream is found readable (ADR-324 §5.4)",
         ["ServiceThumbnails._held"] =
             "explicit capacity of 256 pictures with oldest-drawn eviction; an evicted "
             + "picture is read back from disk (D-58, ADR-071)",
@@ -200,6 +209,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["CatalogManifest._layers"] = "one apply: the catalogue's layers",
         ["CatalogManifest._services"] = "one apply: the catalogue's services",
         ["CatalogManifest._sources"] = "one apply: the manifest's data sources",
+        ["RasterOutputReservations._held"] = "ADR-325 §5.12: at most 20 unwritten promises a member, and every promise, written or not, swept an hour after it was made or written — so the GenerateRaster runs and createService calls of the last hour",
         ["FeatureServerQueryParameters.AcceptedWhenFalse"] = "fixed: three parameter names, built once",
         ["FeatureServerQueryParameters.AcceptedAtDefault"] = "fixed: the parameters accepted at their default, built once",
         ["GeometryServerEndpoints.Blocked"] = "fixed: the operations this surface refuses",

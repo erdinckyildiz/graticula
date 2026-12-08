@@ -378,6 +378,10 @@ internal static partial class PortalEndpoints
         if (current.Authorization.Allows(Privilege.ContentPublishFeatures))
         {
             held.Add("premium:user:spatialanalysis");
+
+            // ADR-325 §5.9 (INFERRED): GenerateRaster writes a hosted image service, by the same rule; ArcGIS's word for
+            // raster analysis, which a client may look for before it offers it.
+            held.Add("premium:publisher:rasteranalysis");
         }
 
         if (current.Authorization.Allows(Privilege.FeaturesEdit))
@@ -724,6 +728,10 @@ internal static partial class PortalEndpoints
             // The store unreachable: this server's own, as before the setting existed.
         }
 
+        // ADR-326 §5.7: the organisation's locators — Photon's and the point-address ones — in the order an administrator set.
+        List<Dictionary<string, object?>> geocoders =
+            await Geocoding.GeocodeServerEndpoints.PortalLocatorsAsync(context, current, Origin(context), cancellation).ConfigureAwait(false);
+
         // ADR-184: the basemap gallery, named where a portal client looks for it.
         BasemapGallery.Reading gallery = await GalleryAsync(context, cancellation).ConfigureAwait(false);
         object defaultBasemap = await DefaultBasemapAsync(context, current, cancellation).ConfigureAwait(false);
@@ -848,7 +856,8 @@ internal static partial class PortalEndpoints
             defaultVectorBasemap = defaultBasemap,
 
             // ADR-222: the analysis tools, at the address every client that runs analysis reads from here.
-            helperServices = HelperServices(context, current, elsewhere, geometryOffered),
+            helperServices = HelperServices(context, current, elsewhere, geometryOffered, geocoders,
+                await Network.NetworkServiceEndpoints.PortalEntriesAsync(context, current, Origin(context), cancellation).ConfigureAwait(false)),
         });
     }
 
@@ -861,7 +870,9 @@ internal static partial class PortalEndpoints
     /// ArcGIS API for Python's <c>get_geocoders</c> builds a <c>Geocoder</c> for each entry.
     /// </remarks>
     private static Dictionary<string, object> HelperServices(
-        HttpContext context, RequestPrincipal current, string? elsewhere, bool geometryOffered)
+        HttpContext context, RequestPrincipal current, string? elsewhere, bool geometryOffered,
+        List<Dictionary<string, object?>> geocoders,
+        IReadOnlyList<(string Key, object Entry)>? routing = null)
     {
         Dictionary<string, object> helpers = new(StringComparer.Ordinal);
 
@@ -876,6 +887,9 @@ internal static partial class PortalEndpoints
 
         helpers["analysis"] = new { url = $"{Origin(context)}{AnalysisEndpoints.ServicePath}" };
 
+        // ADR-325: the raster analysis service, where Map Viewer, Pro and the ArcGIS API for Python look for GenerateRaster.
+        helpers["rasterAnalytics"] = new { url = RasterAnalysisEndpoints.Url(Origin(context)) };
+
         // ADR-265: the print service, which Map Viewer, Experience Builder's Print widget, the Maps SDK and the ArcGIS API
         // for Python find here.
         helpers["printTask"] = new { url = PrintEndpoints.TaskUrl(Origin(context)) };
@@ -885,10 +899,17 @@ internal static partial class PortalEndpoints
         // name its sibling entries (`geometry`, `printTask`, `analysis`) suggest.
         helpers["packaging"] = new { url = OfflinePackagingEndpoints.Url(Origin(context)) };
 
-        if (Geocoding.GeocodeServerEndpoints.PortalLocator(
-                context.RequestServices.GetService<Geocoding.GeocoderSettings>(), current, Origin(context)) is { } locator)
+        // ADR-326 §5.7: Photon's entry (ADR-258 §5.8) and the point-address locators', appended in the order set.
+        if (geocoders.Count > 0)
         {
-            helpers["geocode"] = new object[] { locator };
+            helpers["geocode"] = geocoders.ToArray();
+        }
+
+        // ADR-322 §5.8: route, closestFacility and serviceArea, for the network service the organisation chose; added
+        // beside the others, never in place of one.
+        foreach ((string key, object entry) in routing ?? [])
+        {
+            helpers.TryAdd(key, entry);
         }
 
         return helpers;
@@ -2254,6 +2275,12 @@ internal static partial class PortalEndpoints
                 context, image, await CoverageExtentAsync(image, projector, cancellation).ConfigureAwait(false)));
         }
 
+        // ADR-325 §5.12: an image service the portal promised this caller for GenerateRaster.
+        if (await PromisedItemAsync(context, id, images, projector, cancellation).ConfigureAwait(false) is { } promised)
+        {
+            return Results.Ok(promised);
+        }
+
         // <b>The same answer whether it does not exist or is not visible.</b> A
         // caller who may not see an item must not be able to tell the two apart,
         // which is the rule every other surface here applies.
@@ -2938,6 +2965,12 @@ internal static partial class PortalEndpoints
                 : Documents.IsTilesArchive(document.Kind) ? new[] { "Hosted Service", "3D Tiles", "3DTiles Service", "IntegratedMesh" }
                 // ADR-280: a 3D object layer, the associated layer of its scene layer.
                 : Documents.IsMeshLayer(document.Kind) ? new[] { "Hosted Service", "Feature Service", "Data", "Service", "3DObject" }
+                // ADR-322: a network analysis service, with the type keywords Esri's item-type list gives one.
+                : Documents.IsNetworkService(document.Kind) ? [.. Documents.NetworkServiceKeywords]
+                // ADR-326: a point-address locator, the geocode service it serves.
+                : Documents.IsLocator(document.Kind) ? new[] { "Tool", "Service", "Geocoding Service", "Locator Service", "Hosted Service" }
+                // ADR-324: a stream service, with the type keywords Esri's item-type list gives one.
+                : Documents.IsStreamService(document.Kind) ? new[] { "Data", "Service", "Stream Service", "ArcGIS Server" }
                 : Documents.IsApp(document.Kind) ? [] : new[] { "Data", "Document" }),
             description = document.Description ?? document.Snippet,
             thumbnail = document.HasThumbnail ? $"thumbnail/{ThumbnailFile}" : null,
@@ -2948,7 +2981,12 @@ internal static partial class PortalEndpoints
             // ADR-269: a scene layer package is the scene service it serves, at its own address.
             url = Documents.IsScenePackage(document.Kind) ? SceneServerEndpoints.AddressOf(context.Request, document.Id)
                 : Documents.IsTilesArchive(document.Kind) ? SceneServerEndpoints.TilesetAddressOf(context.Request, document.Id)
-                : Documents.IsMeshLayer(document.Kind) ? AdminEndpoints.MeshAddressOf(context.Request, document.Id) : document.Url,
+                : Documents.IsMeshLayer(document.Kind) ? AdminEndpoints.MeshAddressOf(context.Request, document.Id)
+                // ADR-322: the NAServer, kept as its path.
+                : Documents.IsNetworkService(document.Kind) && document.Url is { } path ? Origin(context) + path
+                : Documents.IsLocator(document.Kind) ? Geocoding.GeocodeServerEndpoints.LocatorAddress(Origin(context), document.Id)
+                : Documents.IsStreamService(document.Kind) ? Graticula.Host.Streams.StreamServerEndpoints.AddressOf(context.Request, document.Id)
+                : document.Url,
             access = Access(document.Sharing),
             @protected = document.DeleteProtected,
             spatialReference = (string?)null,

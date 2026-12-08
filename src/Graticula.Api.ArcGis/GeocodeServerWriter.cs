@@ -62,6 +62,9 @@ public static class GeocodeServerWriter
         ("LongLabel", "esriFieldTypeString", "LongLabel"),
         ("ShortLabel", "esriFieldTypeString", "ShortLabel"),
         ("Addr_type", "esriFieldTypeString", "Addr_type"),
+        ("StAddr", "esriFieldTypeString", "StAddr"),
+        ("SubAddr", "esriFieldTypeString", "SubAddr"),
+        ("UnitName", "esriFieldTypeString", "UnitName"),
         ("Type", "esriFieldTypeString", "Type"),
         ("PlaceName", "esriFieldTypeString", "PlaceName"),
         ("AddNum", "esriFieldTypeString", "AddNum"),
@@ -102,15 +105,18 @@ public static class GeocodeServerWriter
     /// answers exactly that; what tells a client a locator takes batches is <c>locatorProperties.MaxBatchSize</c>, which
     /// the ArcGIS API for Python reads to split its input, and the portal's <c>helperServices.geocode[].batch</c>.
     /// </remarks>
+    /// <param name="description">The <c>serviceDescription</c>, or null for the Photon sentence (ADR-326 §5.2).</param>
+    /// <param name="copyright">The <c>copyrightText</c>; OpenStreetMap's attribution unless another is given.</param>
     public static Dictionary<string, object?> ServiceDocument(
-        double currentVersion, string engine, int maxBatchSize = 0, int suggestedBatchSize = 0)
+        double currentVersion, string engine, int maxBatchSize = 0, int suggestedBatchSize = 0,
+        string? description = null, string copyright = Attribution)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(engine);
 
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["currentVersion"] = currentVersion,
-            ["serviceDescription"] =
+            ["serviceDescription"] = description ??
                 $"Finds places by name and names places by position, answered by a {engine} geocoder over "
                 + "OpenStreetMap data that this server's operator runs. Places, streets and districts are found "
                 + "well; house numbers only where OpenStreetMap has them.",
@@ -133,7 +139,7 @@ public static class GeocodeServerWriter
             },
             ["capabilities"] = "Geocode,ReverseGeocode,Suggest",
             ["categories"] = CategoryTree(),
-            ["copyrightText"] = Attribution,
+            ["copyrightText"] = copyright,
         };
     }
 
@@ -175,17 +181,43 @@ public static class GeocodeServerWriter
         GeocodePlaceKind.PointOfInterest => "POI",
         GeocodePlaceKind.Street => "StreetName",
         GeocodePlaceKind.Postcode => "Postal",
+        GeocodePlaceKind.Subaddress => "Subaddress",
         _ => "Locality",
     };
 
-    /// <summary>The street and house number as one phrase, or whichever of the two there is.</summary>
-    private static string? StreetLine(GeocodePlace place) =>
-        (place.Street, place.HouseNumber) switch
+    /// <summary>The street and house number as one phrase, or whichever of the two there is — and the unit after them (ADR-326).</summary>
+    private static string? StreetLine(GeocodePlace place)
+    {
+        string? line = (place.Street, place.HouseNumber) switch
         {
+            ({ Length: > 0 } street, { Length: > 0 } number) when NumberFirst(street) => $"{number} {street}",
             ({ Length: > 0 } street, { Length: > 0 } number) => $"{street} {number}",
             ({ Length: > 0 } street, _) => street,
             _ => null,
         };
+
+        return line is not null && place.Unit is { Length: > 0 } unit ? $"{line} {unit}" : line;
+    }
+
+    /// <summary>
+    /// Whether a street's number is written before it — <i>10 Fifth Avenue</i>, not <i>Fifth Avenue 10</i>. INFERRED
+    /// (ADR-326 §5.9): an English street type as the last word says the address is written the English way; every
+    /// other street keeps the number after it, as Turkish, German and most of Europe write it.
+    /// </summary>
+    private static bool NumberFirst(string street)
+    {
+        int space = street.TrimEnd().LastIndexOf(' ');
+        string last = (space < 0 ? street : street[(space + 1)..]).TrimEnd('.').Trim().ToUpperInvariant();
+
+        return space > 0 && EnglishStreetTypes.Contains(last);
+    }
+
+    private static readonly HashSet<string> EnglishStreetTypes = new(StringComparer.Ordinal)
+    {
+        "STREET", "ST", "AVENUE", "AVE", "AV", "ROAD", "RD", "LANE", "LN", "DRIVE", "DR", "BOULEVARD", "BLVD", "WAY",
+        "COURT", "CT", "PLACE", "PL", "TERRACE", "CRESCENT", "CLOSE", "GROVE", "HIGHWAY", "HWY", "PARKWAY", "PKWY",
+        "SQUARE", "SQ",
+    };
 
     /// <summary>The place's labels: the long one, the one without the country, and the short one.</summary>
     /// <param name="place">The place.</param>
@@ -363,13 +395,17 @@ public static class GeocodeServerWriter
     /// <param name="extent">Its extent in the answer's reference.</param>
     /// <param name="distanceMeters">How far it is from the request's <c>location</c>, or null when none was sent.</param>
     /// <returns>The attributes, in <see cref="CandidateFields"/> order.</returns>
+    /// <param name="locName">What the candidate carries as <c>Loc_name</c> — the engine.</param>
+    /// <param name="status">The match status the engine decided (ADR-326 §5.5), or null to derive it from the score.</param>
     public static Dictionary<string, object?> Attributes(
         GeocodePlace place,
         double score,
         double x,
         double y,
         GeocodeBox extent,
-        double? distanceMeters)
+        double? distanceMeters,
+        string locName = "Photon",
+        string? status = null)
     {
         ArgumentNullException.ThrowIfNull(place);
 
@@ -377,13 +413,16 @@ public static class GeocodeServerWriter
 
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["Loc_name"] = "Photon",
-            ["Status"] = score >= 100 ? "M" : score > 0 ? "T" : "U",
+            ["Loc_name"] = locName,
+            ["Status"] = score <= 0 ? "U" : status ?? (score >= 100 ? "M" : "T"),
             ["Score"] = score,
             ["Match_addr"] = match,
             ["LongLabel"] = longLabel,
             ["ShortLabel"] = shortLabel,
             ["Addr_type"] = MatchType(place.Kind),
+            ["StAddr"] = StreetLine(place) ?? string.Empty,
+            ["SubAddr"] = place.Unit ?? string.Empty,
+            ["UnitName"] = place.Unit ?? string.Empty,
             ["Type"] = place.Category is { } category && category.IndexOf('=', StringComparison.Ordinal) is var at and > 0
                 ? category[(at + 1)..]
                 : string.Empty,
@@ -445,13 +484,21 @@ public static class GeocodeServerWriter
     /// <summary>The <c>address</c> object <c>reverseGeocode</c> answers with.</summary>
     /// <param name="place">The place found.</param>
     /// <returns>The address.</returns>
-    public static Dictionary<string, object?> ReverseAddress(GeocodePlace place)
+    /// <param name="locName">The engine, as <c>Loc_name</c>; null to leave it out, as ADR-258's answer did.</param>
+    public static Dictionary<string, object?> ReverseAddress(GeocodePlace place, string? locName = null)
     {
         ArgumentNullException.ThrowIfNull(place);
 
         (string longLabel, string match, string shortLabel) = Labels(place);
 
-        return new Dictionary<string, object?>(StringComparer.Ordinal)
+        Dictionary<string, object?> address = new(StringComparer.Ordinal);
+
+        if (locName is not null && locName != "Photon")
+        {
+            address["Loc_name"] = locName;
+        }
+
+        foreach ((string key, object? value) in new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["Match_addr"] = match,
             ["LongLabel"] = longLabel,
@@ -473,7 +520,17 @@ public static class GeocodeServerWriter
             ["Postal"] = place.Postcode ?? string.Empty,
             ["CntryName"] = place.Country ?? string.Empty,
             ["CountryCode"] = place.CountryCode ?? string.Empty,
-        };
+        })
+        {
+            address[key] = value;
+        }
+
+        if (place.Unit is { Length: > 0 } unit)
+        {
+            address["SubAddr"] = unit;
+        }
+
+        return address;
     }
 
     /// <summary>

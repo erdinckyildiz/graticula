@@ -30,6 +30,7 @@ internal static partial class AdminEndpoints
         app.MapPost("/content/documents", CreateDocumentAsync).DisableAntiforgery();
         MapScenes(app);
         MapMeshes(app);
+        MapLocators(app);
         app.MapGet("/content/documents/{id}", GetDocumentAsync);
         app.MapPut("/content/documents/{id}", UpdateDocumentAsync);
         app.MapDelete("/content/documents/{id}", DeleteDocumentAsync);
@@ -322,6 +323,30 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        // ADR-322: a network service's content is its definition, checked when it was published; a file put over it would
+        // change the item's kind with it, so it is not replaced.
+        if (Documents.IsNetworkService(before.Kind))
+        {
+            await Refuse(context, 409, $"'{before.Title}' is a network service: its definition is not a file to replace.").ConfigureAwait(false);
+            return;
+        }
+
+        // ADR-326, D-528: a locator's content is its definition, not a file; a file put in its place would make it another
+        // kind of item and leave every map that names its address with nothing.
+        if (Documents.IsLocator(before.Kind))
+        {
+            await Refuse(context, 400, $"'{before.Title}' is a locator, and a locator has no file to replace. To build it from other fields, make a new locator.").ConfigureAwait(false);
+            return;
+        }
+
+        // D-519: a stream service's content is its definition, checked when it is made; a file put over it would change the
+        // item's kind with it, so a stream's file is not replaced (ADR-324 §5.1).
+        if (Documents.IsStreamService(before.Kind))
+        {
+            await Refuse(context, 409, $"'{before.Title}' is a stream service: its definition is not a file to replace.").ConfigureAwait(false);
+            return;
+        }
+
         // ADR-274 condition 3: a scene layer package above the document limit replaces a file through the same streaming
         // path an upload takes — kept as a file under its hash, never held in memory — and the row then names it.
         if (await ReadDocumentUploadAsync(context, cancellation, mayBeLargePackage: true).ConfigureAwait(false) is not { } upload)
@@ -432,7 +457,7 @@ internal static partial class AdminEndpoints
 
         // ADR-203: into the recycle bin, its bytes with it, until it expires.
         (Guid? entry, string? refused) = await recycle.RecycleRowsAsync(
-            "item", Guid.Parse(id), Guid.Parse(id), "document", before.Title, before.Owner, current.Principal.Id, cancellation)
+            "item", Guid.Parse(id), Guid.Parse(id), Documents.RecycleKindOf(before.Kind), before.Title, before.Owner, current.Principal.Id, cancellation)
             .ConfigureAwait(false);
         bool gone = entry is not null;
 
@@ -651,6 +676,7 @@ internal static partial class AdminEndpoints
             kind = document.Kind.Name,
             type = document.Kind.ArcGisType,
             // ADR-264: an app's or a link's address, and whether its content is an app's JSON rather than a file.
+            // ADR-322: a network service's url is its NAServer's path, origin-relative; Studio reads it against its own.
             url = document.Url,
             app = Documents.IsApp(document.Kind),
             link = Documents.IsLink(document.Kind),

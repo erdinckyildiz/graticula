@@ -120,6 +120,63 @@ public static class Documents
     // own resources, served as a FeatureServer of multipatch features. Made by the server, never uploaded.
     private static readonly DocumentKind MeshLayer = new("meshlayer", "application/json", "Feature Service", ".json");
 
+    // ADR-322: a network analysis service — its content is its definition (name, line layer, field mapping), served as an
+    // NAServer. Made by the server, never uploaded. "Network Analysis Service" with the keywords Tool, Service, Network
+    // Analysis Service, ArcGIS Server is ArcGIS's item type for a routing service, from the public item-type list
+    // (https://developers.arcgis.com/rest/users-groups-and-items/items-and-item-types/, read 2026-12-08).
+    private static readonly DocumentKind NetworkService = new("networkservice", "application/json", "Network Analysis Service", ".json");
+
+    /// <summary>Whether a kind is a network analysis service (ADR-322).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a network analysis service.</returns>
+    public static bool IsNetworkService(DocumentKind kind) => kind == NetworkService;
+
+    /// <summary>The kind a network analysis service is kept as (ADR-322).</summary>
+    public static DocumentKind NetworkServiceKind => NetworkService;
+
+    /// <summary>
+    /// Whether a kind is a service whose content is its definition rather than a file — a locator, a stream service, a
+    /// network analysis service: shared, deleted and listed in the recycle bin as the service it is.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a definition.</returns>
+    public static bool IsDefinition(DocumentKind kind) => kind == Locator || kind == StreamService || kind == NetworkService;
+
+    /// <summary>
+    /// What the recycle bin records a document as: its ArcGIS type for a definition (the type a portal client is told
+    /// when it lists the bin), <c>document</c> for every other.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The recycle entry's kind.</returns>
+    public static string RecycleKindOf(DocumentKind kind) => IsDefinition(kind) ? kind.ArcGisType : "document";
+
+    /// <summary>The type keywords a network analysis service's item carries, as ArcGIS's item-type list gives them.</summary>
+    public static IReadOnlyList<string> NetworkServiceKeywords { get; } = ["Tool", "Service", "Network Analysis Service", "ArcGIS Server"];
+
+    // ADR-326: a point-address locator — a field map over a point layer, served as a GeocodeServer from an index this
+    // server builds. Its content is its definition; made by the server, never uploaded. "Geocoding Service" is ArcGIS's
+    // item type for a locator service.
+    private static readonly DocumentKind Locator = new("locator", "application/json", "Geocoding Service", ".json");
+
+    /// <summary>Whether a kind is a point-address locator (ADR-326).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a locator.</returns>
+    public static bool IsLocator(DocumentKind kind) => kind == Locator;
+
+    /// <summary>The kind a point-address locator is kept as (ADR-326).</summary>
+    public static DocumentKind LocatorKind => Locator;
+    // ADR-324: a stream service — its content is the stream's definition (fields, geometry, track), served as a
+    // StreamServer and fed over HTTP. Made by the server, never uploaded.
+    private static readonly DocumentKind StreamService = new("streamservice", "application/json", "Stream Service", ".json");
+
+    /// <summary>Whether a kind is a stream service (ADR-324).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>True for a stream service.</returns>
+    public static bool IsStreamService(DocumentKind kind) => kind == StreamService;
+
+    /// <summary>The kind a stream service is kept as (ADR-324).</summary>
+    public static DocumentKind StreamServiceKind => StreamService;
+
     /// <summary>Whether a kind is a 3D object layer (ADR-280).</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>True for a mesh layer.</returns>
@@ -219,7 +276,7 @@ public static class Documents
     /// <returns>The kind.</returns>
     public static DocumentKind? Named(string? name)
     {
-        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer))
+        foreach (DocumentKind kind in Accepted.Concat(Data).Concat(Exports).Concat(Apps).Append(MeshLayer).Append(Locator).Append(StreamService).Append(NetworkService))
         {
             if (string.Equals(kind.Name, name, StringComparison.Ordinal))
             {

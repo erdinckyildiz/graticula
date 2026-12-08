@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(148);
+    public static SchemaVersion ComponentSchemaVersion => new(149);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -176,6 +176,7 @@ public static class PlatformMigrations
         AHostedLayerKeepsItsContingentValuesV146,
         AMemberSignsInWithACertificateOrWindowsV147,
         TheStoreRemembersItsFailoversV148,
+        ANetworkServiceIsAnItemV149,
     ]);
 
     /// <summary>
@@ -577,6 +578,65 @@ public static class PlatformMigrations
             how text not null check (how in ('automatic', 'manual')),
             unreachable_ms integer
         )
+        """);
+
+    /// <summary>
+    /// A network analysis service is a document item, its name, line layer and field mapping beside it — ADR-322 §5.3.
+    /// </summary>
+    /// <remarks>
+    /// <b>149</b>, the slot this branch was given; renumbered at merge if another took it. <b>Expand</b>: a table nothing
+    /// older reads. <b>The item is a document</b> of the kind <c>networkservice</c> (D-511, closed 2026-12-08), so Content,
+    /// portal search, <c>content/items/{id}</c>, sharing and the recycle bin treat it as every other item; this table is
+    /// the index the NAServer finds it by name through, and holds the name unique. <b>The layer is referenced and
+    /// cascades</b>, so deleting the layer deletes its network service; the trigger then deletes the item the row belonged
+    /// to, which would otherwise be a document whose service is gone. Behind the tenant floor from its first day.
+    /// </remarks>
+    private static Migration ANetworkServiceIsAnItemV149 => Migration.Expand(
+        new SchemaVersion(149),
+        "A network analysis service is a document item over a line layer (ADR-322).",
+
+        """
+        create table if not exists network_service (
+            item_id    uuid        not null primary key references item (id) on delete cascade,
+            tenant_id  uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            name       text        not null,
+            layer_id   uuid        not null references layer (id) on delete cascade,
+            mapping    jsonb       not null,
+            created_at timestamptz not null default now(),
+            constraint network_service_name_shape check (name ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$')
+        )
+        """,
+
+        "create unique index if not exists network_service_name on network_service (tenant_id, lower(name))",
+
+        "create index if not exists network_service_layer on network_service (layer_id)",
+
+        """
+        create or replace function network_service_takes_its_item() returns trigger language plpgsql as $$
+        begin
+            -- Only when the layer went: a row deleted with its item (or set aside with it in the recycle bin) leaves the
+            -- item to whoever is deleting it.
+            if not exists (select 1 from layer where id = old.layer_id) then
+                delete from item where id = old.item_id;
+            end if;
+            return old;
+        end $$
+        """,
+
+        "drop trigger if exists network_service_takes_its_item on network_service",
+
+        "create trigger network_service_takes_its_item after delete on network_service for each row execute function network_service_takes_its_item()",
+
+        "alter table network_service enable row level security",
+
+        "alter table network_service force row level security",
+
+        "drop policy if exists tenant_floor on network_service",
+
+        """
+        create policy tenant_floor on network_service
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
         """);
 
     private static Migration AMobileWorkerIsAUserTypeV135 => Migration.Expand(

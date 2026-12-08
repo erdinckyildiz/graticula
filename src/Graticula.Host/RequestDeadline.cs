@@ -167,7 +167,8 @@ internal sealed class RequestDeadline : IDisposable
         {
             ArgumentNullException.ThrowIfNull(context);
 
-            if (_default <= TimeSpan.Zero)
+            // ADR-324 §5.5: a stream's WebSocket lasts as long as its subscriber wants it; a deadline would cut every one.
+            if (_default <= TimeSpan.Zero || context.WebSockets.IsWebSocketRequest)
             {
                 // Nought means no bound, which a deployment may choose and which this
                 // records by doing nothing rather than by a flag somewhere else.

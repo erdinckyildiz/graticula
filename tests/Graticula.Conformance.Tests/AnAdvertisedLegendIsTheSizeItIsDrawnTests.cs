@@ -91,9 +91,23 @@ public sealed class AnAdvertisedLegendIsTheSizeItIsDrawnTests : ArcGisClient
 
         List<string> wrong = [];
 
+        int measured = 0;
+
         foreach ((string name, int width, int height) in advertised)
         {
-            (int drawnWidth, int drawnHeight) = await LegendSizeAsync(name);
+            (int Width, int Height)? drawn = await LegendSizeAsync(name);
+
+            // <b>A layer another test deleted after the capabilities were read.</b> The suite
+            // runs in parallel against one server, and the form tests publish and remove their
+            // own layers; between the two requests such a layer is honestly not defined any
+            // more. Seen on CI 2026-12-08 with a `zz_form_*_submit` layer.
+            if (drawn is null)
+            {
+                continue;
+            }
+
+            measured++;
+            (int drawnWidth, int drawnHeight) = drawn.Value;
 
             if (drawnWidth != width || drawnHeight != height)
             {
@@ -101,6 +115,11 @@ public sealed class AnAdvertisedLegendIsTheSizeItIsDrawnTests : ArcGisClient
                     $"{name} advertises {width}x{height} and draws {drawnWidth}x{drawnHeight}");
             }
         }
+
+        Assert.True(
+            measured > 0,
+            "Every advertised layer had gone by the time its legend was asked for, so this test "
+            + "measured nothing.");
 
         Assert.True(
             wrong.Count == 0,
@@ -111,7 +130,8 @@ public sealed class AnAdvertisedLegendIsTheSizeItIsDrawnTests : ArcGisClient
     }
 
     /// <summary>The size of the PNG this layer's legend endpoint actually returns.</summary>
-    private async Task<(int Width, int Height)> LegendSizeAsync(string layer)
+    /// <returns>The size, or <c>null</c> when the server says the layer is no longer defined.</returns>
+    private async Task<(int Width, int Height)?> LegendSizeAsync(string layer)
     {
         string root = await RequireServerAsync();
 
@@ -124,6 +144,13 @@ public sealed class AnAdvertisedLegendIsTheSizeItIsDrawnTests : ArcGisClient
             $"GetLegendGraphic for `{layer}` answered {(int)response.StatusCode}");
 
         byte[] png = await response.Content.ReadAsByteArrayAsync();
+
+        // Only this one exception is forgiven: any other XML answer is still a failure below.
+        if (png.Length > 0 && png[0] == (byte)'<'
+            && System.Text.Encoding.UTF8.GetString(png).Contains("LayerNotDefined", StringComparison.Ordinal))
+        {
+            return null;
+        }
 
         // <b>The IHDR, read directly rather than through an image library.</b> A PNG's first
         // chunk is its header and its width and height are eight big-endian bytes at offset 16.
