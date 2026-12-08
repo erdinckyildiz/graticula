@@ -81,9 +81,16 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
         return (response.StatusCode, JsonDocument.Parse(body).RootElement.Clone());
     }
 
-    private static async Task<ClientWebSocket> SubscribeAsync(string root, string id, string token, string query = "")
+    private static async Task<ClientWebSocket> SubscribeAsync(string root, string id, string token, string query = "", bool http2 = false)
     {
         ClientWebSocket socket = new();
+        if (http2)
+        {
+            // RFC 8441: over HTTP/2 the handshake is an extended CONNECT, not a GET.
+            socket.Options.HttpVersion = HttpVersion.Version20;
+            socket.Options.HttpVersionPolicy = HttpVersionPolicy.RequestVersionExact;
+        }
+
         using HttpMessageInvoker invoker = new(new HttpClientHandler
         {
             ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
@@ -345,6 +352,33 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
             }
 
             await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token!, json: null);
+        }
+    }
+
+    /// <summary>
+    /// A browser on the server's own origin reuses the page's HTTP/2 connection for the socket, so the handshake is an
+    /// extended CONNECT. Studio's live-feed page was answered 405 until it was mapped (2026-12-08).
+    /// </summary>
+    [Fact]
+    public async Task A_subscriber_over_HTTP2_is_served_as_one_over_HTTP1()
+    {
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+        try
+        {
+            using ClientWebSocket socket = await SubscribeAsync(root, id, token, http2: true);
+            Assert.Equal(System.Net.WebSockets.WebSocketState.Open, socket.State);
+            Listener heard = new(socket);
+            await Task.Delay(300);
+            (HttpStatusCode status, JsonElement body) = await BroadcastAsync(root, token, id, """
+                { "geometry": { "x": 29.0, "y": 41.0 }, "attributes": { "track_id": "over-h2", "speed": 1 } }
+                """);
+            Assert.True(status == HttpStatusCode.OK, $"broadcast answered {(int)status}: {body}");
+            Assert.Equal("over-h2", (await heard.NextAsync(TimeSpan.FromSeconds(5)))?.GetProperty("attributes").GetProperty("track_id").GetString());
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
         }
     }
 

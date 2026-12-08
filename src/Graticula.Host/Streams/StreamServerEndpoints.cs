@@ -49,6 +49,10 @@ internal static partial class StreamServerEndpoints
 
     private static readonly string[] GetOrPost = ["GET", "POST"];
 
+    // A WebSocket over HTTP/2 opens with an extended CONNECT (RFC 8441) rather than a GET, and a browser on the same origin
+    // reuses the page's HTTP/2 connection for it: Studio's live-feed page was answered 405 until CONNECT was mapped.
+    private static readonly string[] GetOrConnect = ["GET", "CONNECT"];
+
     /// <summary>Maps the routes.</summary>
     /// <param name="app">The application.</param>
     public static void Map(WebApplication app)
@@ -66,7 +70,7 @@ internal static partial class StreamServerEndpoints
             "A stream is subscribed to over a WebSocket, at the address the service's streamUrls name, followed by "
             + "/subscribe."))
             .Governed(SharingGovernedExtensions.ByService);
-        app.MapGet(SocketRoot + "/subscribe", SubscribeAsync).Governed(SharingGovernedExtensions.ByService);
+        app.MapMethods(SocketRoot + "/subscribe", GetOrConnect, SubscribeAsync).Governed(SharingGovernedExtensions.ByService);
     }
 
     /// <summary>The address a stream answers at, on this request's host.</summary>
