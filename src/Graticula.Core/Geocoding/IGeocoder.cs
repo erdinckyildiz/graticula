@@ -94,6 +94,12 @@ public enum GeocodePlaceKind
 
     /// <summary>A postal code area.</summary>
     Postcode,
+
+    /// <summary>
+    /// A unit within an address with a house number — a flat, a suite — found as itself (ADR-326 §5.5): ArcGIS's
+    /// <c>Subaddress</c>.
+    /// </summary>
+    Subaddress,
 }
 
 /// <summary>One place an engine found.</summary>
@@ -144,6 +150,18 @@ public sealed record GeocodePlace(double Longitude, double Latitude, GeocodePlac
 
     /// <summary>The area it covers, when the engine gives one.</summary>
     public GeocodeBox? Extent { get; init; }
+
+    /// <summary>The unit within the address — a flat, a suite — when the engine knows it (ADR-326).</summary>
+    public string? Unit { get; init; }
+
+    /// <summary>
+    /// How well it answers the request, 0 to 100, when the engine scores its own answers — ADR-326 §5.2. Null for an
+    /// engine that only ranks (Photon), whose places are scored by the service (ADR-258 §5.4).
+    /// </summary>
+    public double? Score { get; init; }
+
+    /// <summary>ArcGIS's match status — <c>M</c> or <c>T</c> — when the engine decides it; null to derive it from the score.</summary>
+    public string? Status { get; init; }
 }
 
 /// <summary>The geocoding engine could not be asked, or did not answer usefully.</summary>
