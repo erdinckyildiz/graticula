@@ -36,6 +36,32 @@ internal sealed class RasterAnalysisRunner
     /// <summary>A block's side, and the file's tile's: one tile per block.</summary>
     public const int Block = 512;
 
+    /// <summary>The suffix of an output still being written (ADR-325 §5.7).</summary>
+    internal const string Writing = ".writing";
+
+    /// <summary>Removes outputs a stopped server left half-written, a day or more ago — no run takes that long.</summary>
+    internal static void SweepAbandoned(string directory)
+    {
+        foreach (string left in Directory.EnumerateFiles(directory, "*.tif" + Writing))
+        {
+            try
+            {
+                if (File.GetLastWriteTimeUtc(left) < DateTime.UtcNow.AddDays(-1))
+                {
+                    File.Delete(left);
+                }
+            }
+            catch (IOException)
+            {
+                // Another server's, still open: its own run removes it.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Not this server's to remove.
+            }
+        }
+    }
+
     private readonly IServiceProvider _services;
     private readonly IJobStore _jobs;
 
@@ -91,6 +117,11 @@ internal sealed class RasterAnalysisRunner
         string directory = CoverageAdminEndpoints.ToolOutputsDirectory(settings);
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, $"{Guid.NewGuid():N}.tif");
+
+        // ADR-325 §5.7: written under a name of its own and renamed when whole, so a server stopped mid-write leaves a
+        // file the next run can tell from a finished one; such a file a day old is no run's any more.
+        string writing = path + Writing;
+        SweepAbandoned(directory);
         bool handed = false;
 
         try
@@ -126,7 +157,7 @@ internal sealed class RasterAnalysisRunner
                 + $"{grid.Width.ToString(CultureInfo.InvariantCulture)} × {grid.Height.ToString(CultureInfo.InvariantCulture)} cells, "
                 + $"{bands!.Count.ToString(CultureInfo.InvariantCulture)} band{(bands.Count == 1 ? string.Empty : "s")}, {kind}.");
 
-            await using (FileStream file = new(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16))
+            await using (FileStream file = new(writing, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16))
             {
                 TiledGeoTiffWriter writer = new(
                     file, grid.Width, grid.Height, bands.Count, kind, Block, grid.Left, grid.Top, grid.PixelWidth, grid.PixelHeight,
@@ -165,6 +196,7 @@ internal sealed class RasterAnalysisRunner
 
             opened.Clear();
 
+            File.Move(writing, path);
             JsonObject? caller = plan["caller"] as JsonObject;
             handed = true;
             (PublishedCoverage? published, string? refusal) = await CoverageAdminEndpoints.PublishWrittenAsync(
@@ -231,6 +263,7 @@ internal sealed class RasterAnalysisRunner
                 // Stopped, cancelled or failed while writing: the half-written file goes, in no catalogue entry.
                 try
                 {
+                    File.Delete(writing);
                     File.Delete(path);
                 }
                 catch (IOException)
