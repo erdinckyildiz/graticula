@@ -171,6 +171,8 @@ see, which the Maps SDK treats the same way.
 
 ### 5.6 INFERRED — for the owner to confirm
 
+**Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the frame-free embed, the dashboard's own theme winning, the Arcade-expression placeholder and the requests left unanswered: *"Onaylıyorum"*. The items below stand as decided; the text that marks them `INFERRED` is kept as the record of how each was reached.
+
 - **(a)** Sub-path redirects (§5.1). Esri's REST reference says only that the redirect *"must match one of the URIs
   specified during app registration"* ([Authorize](https://developers.arcgis.com/rest/users-groups-and-items/authorize/)).
   That the match admits a path below a registered one is inferred from Esri's own install guide registering

@@ -142,6 +142,8 @@ the other map pages use.
 
 ## 7. Assumptions this decision rests on
 
+**Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the frame-free embed, the dashboard's own theme winning, the Arcade-expression placeholder and the requests left unanswered: *"Onaylıyorum"*. The items below stand as decided; the text that marks them `INFERRED` is kept as the record of how each was reached.
+
 | ID | Assumption | Status |
 |---|---|---|
 | — | `INFERRED`, listed for confirmation: (a) `/apps/dashboards/{id}` redirects to the page (§5.1); (b) embedded content of another site is a link, not a frame (§5.3); (c) a geometry filter uses the selection's extent (§5.5); (d) date periods are computed in the viewer's time zone (§5.5); (e) `refreshInterval` is read on a dataset (§5.9); (f) a phone stacks the desktop widgets and ignores a `mobileView` (§5.10); (g) the designer names itself as `authoringApp` (§5.12); (h) the shapes of `tableWidget`, `detailsWidget`, `richTextWidget` and `numberSelectorWidget` — not present in any observed item — are read as the format note §8 infers (D-500); ArcGIS Dashboards drew the inferred details and rich text and refused the table and the number selector (condition 2); (i) a formatting expression is `expression` beside `arcadeEnabled: true` (§5.6); (j) a value takes the colour of the highest `colorThresholds` entry it reaches; (k) a week begins on Sunday for `thisWeek`/`lastWeek`; (l) the dashboard's own theme wins over the viewer's Studio theme, as ArcGIS Dashboards draws an item in the theme it names, and an authored text colour below 3:1 on the surface falls back to the theme's ink (UX review R6, 2026-11-24) | `INFERRED` |
