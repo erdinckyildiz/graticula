@@ -1,0 +1,61 @@
+// New item › Locator (ADR-326 §5.7): which field a role is guessed to be from its name, Turkish and English; the rule a
+// mapping is refused by before it is sent, which is the server's own; and what the try box says once a search answers.
+// Run: node --test tests/studio-js
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+const L = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "locator-studio.js"));
+
+const text = name => ({ name, type: "esriFieldTypeString" });
+
+test("Turkish field names are guessed to their roles, the dotless and dotted i alike", () => {
+  const chosen = L.lcGuessRoles(["objectid", "KAPI_NO", "Sokak", "Mahalle", "İLÇE", "il", "posta_kodu", "bagimsiz"].map(text));
+  assert.deepEqual(chosen, {
+    houseNumber: "KAPI_NO", street: "Sokak", unit: "bagimsiz", neighborhood: "Mahalle", district: "İLÇE", city: "il", postal: "posta_kodu",
+  });
+});
+
+test("English field names are guessed to their roles", () => {
+  const chosen = L.lcGuessRoles(["AddNum", "StName", "Unit", "City", "ZIP", "FullAddress"].map(text));
+  assert.deepEqual(chosen, { houseNumber: "AddNum", street: "StName", unit: "Unit", city: "City", postal: "ZIP", fullAddress: "FullAddress" });
+});
+
+test("a field is given to one role at most, and an unknown name to none", () => {
+  assert.deepEqual(L.lcGuessRoles([text("address"), text("colour")]), { fullAddress: "address" });
+});
+
+test("only text and whole-number fields can fill a role", () => {
+  const usable = L.lcUsableFields([
+    { name: "a", type: "esriFieldTypeString" }, { name: "b", type: "esriFieldTypeInteger" }, { name: "c", type: "esriFieldTypeDouble" },
+    { name: "d", type: "esriFieldTypeDate" }, { name: "e", type: "esriFieldTypeOID" }, { name: "f", type: "esriFieldTypeSmallInteger" },
+  ]);
+  assert.deepEqual(usable.map(f => f.name), ["a", "b", "f"]);
+});
+
+test("a mapping needs a street and a number, or a full address, and a field once", () => {
+  assert.match(L.lcMappingProblem({ houseNumber: "no" }), /street/);
+  assert.match(L.lcMappingProblem({ street: "s" }), /house number/);
+  assert.equal(L.lcMappingProblem({ street: "s", houseNumber: "n" }), null);
+  assert.equal(L.lcMappingProblem({ fullAddress: "adres" }), null);
+  assert.match(L.lcMappingProblem({ street: "s", houseNumber: "s" }), /'s' is chosen for two roles/);
+});
+
+test("the hit list reads the candidates with their scores, and the status says how many and the best", () => {
+  const rows = L.lcHitRows({ candidates: [
+    { address: "Lale Sokak 12", score: 96.8421, attributes: { Addr_type: "PointAddress", Status: "M" } },
+    { address: "Lale Sokak", score: 60, attributes: { Addr_type: "StreetName", Status: "M" } },
+  ] });
+  assert.deepEqual(rows[0], { address: "Lale Sokak 12", score: 96.84, type: "PointAddress", status: "M" });
+  assert.equal(L.lcHitSentence(rows, "lale sk 12"), "2 candidates for “lale sk 12”; the best scores 96.84.");
+  assert.equal(L.lcHitSentence([], "qqq"), "Nothing was found for “qqq”.");
+  assert.match(L.lcHitSentence([{ score: 100, status: "T" }], "x"), /1 candidate .*tied with another/);
+});
+
+test("who a locator is shared with is said in Content's words", () => {
+  assert.equal(L.lcSharingLabel("public"), "Everyone (public)");
+  assert.equal(L.lcSharingLabel("private"), "Owner only");
+  assert.equal(L.lcSharingLabel(undefined), "Owner only");
+});

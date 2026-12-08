@@ -29312,6 +29312,11 @@ function drawItemKinds() {
         <span><b>Dashboard</b>
           <span>Indicators, charts, lists and a map that filter one another — an ArcGIS Dashboards item Studio draws and designs.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindLocator">
+        <span class="glyph">${icon("table")}</span>
+        <span><b>Locator</b>
+          <span>Find addresses in a point layer of your own — Turkish or English, misspelt or abbreviated — from maps, the Search widget and ArcGIS clients.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindForm">
         <span class="glyph">${icon("document")}</span>
         <span><b>Form (XLSForm)</b>
