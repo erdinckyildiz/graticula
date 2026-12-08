@@ -74,8 +74,13 @@ by a Valhalla the operator runs, through a port of ours; absent unless `Graticul
 ADR-322's three operations are answered through `IRouteEngine` (`Graticula.Core`, namespace `Graticula.Network`):
 route between ordered positions, isochrones around positions for breaks, and a cost matrix from sources to targets —
 each in our own types (positions in WGS 84, costs in minutes and metres, shapes as coordinate lists, maneuvers as our
-records). The resident solver of ADR-322 is one implementation; `ValhallaRouteEngine` (`Graticula.Host/Routing`) is the
-other. Every failure of the engine is `RouteEngineUnavailableException`, answered 503 with a sentence that never repeats
+records). ~~The resident solver of ADR-322 is one implementation; `ValhallaRouteEngine` (`Graticula.Host/Routing`) is the
+other.~~ **Amended 2026-12-08: `ValhallaRouteEngine` (`Graticula.Host/Routing`) is the only implementation.** ADR-322's
+resident solver answers its own NAServer directly, because its answers carry what the port deliberately does not —
+the located position on an edge, barriers' added costs — and wrapping it would have meant widening the port to the
+resident solver's shape or narrowing the resident answers to the port's. The two NAServers share the parameter reader
+(`NaParameters`), the refusals of ADR-322 §5.6, the reading of breaks and the answer shapes, not a solver interface
+(INFERRED d). Every failure of the engine is `RouteEngineUnavailableException`, answered 503 with a sentence that never repeats
 Valhalla's body; at most 2 MB of an answer is read; redirects are not followed.
 
 ### 5.2 Configuration
@@ -114,6 +119,11 @@ setting.
 - (a) `splitPolygonsAtBreaks=true` refused behind Valhalla.
 - (b) Valhalla over OSRM, for the isochrone.
 - (c) The default costing `auto`.
+- (d) The resident solver not behind `IRouteEngine` (§5.1, amended).
+- (e) A break Valhalla answers with no ring (too short to reach a road) is left out of `saPolygons` rather than drawn
+  as an empty polygon.
+- (f) The Valhalla service is chosen as the organisation's route service by the setting value `Utilities/Routing`,
+  offered in the same Studio card as the network services when configured and readable by the caller.
 
 ## 6. Consequences
 
@@ -130,8 +140,28 @@ Valhalla's, in its own process.
 ## Conditions
 
 1. **The adapter's mapping** is tested against a stub Valhalla answering hand-written JSON in the documented shape:
-   route, isochrone, matrix, an engine down (503), an answer over the bound.
+   route, isochrone, matrix, an engine down (503), an answer over the bound. **DISCHARGED 2026-12-08** —
+   `tests/Graticula.Host.Tests/ValhallaRouteEngineTests.cs`, 22 passing: polyline6 decoding, manoeuvre types, the
+   route asked and read back (exclusions, language, `shortest` for a distance impedance), isochrones in the breaks'
+   order in both metrics, the matrix with an unreached cell, Valhalla's no-path code as *no solution*, a 500 and a
+   refused connection as unavailable without Valhalla's body in the message, a 2 MB+ answer not read, and the settings'
+   refusals by key. The 503 itself was seen on the fixture pointed at a closed port: *"The routing engine did not
+   answer route within 10 s or could not be reached."*
 2. **Off unless configured**: no route, no directory entry, no portal entry without the key; a bad key refuses start.
+   **DISCHARGED 2026-12-08** — on the fixture without the key: the service and `Route/solve` 404, `Utilities` lists no
+   `Routing`, `helperServices.route` absent although the organisation's setting still named `Utilities/Routing`, and
+   the Studio list offers no Valhalla. A bad key: the settings' tests above, read at start as the geocoder's are.
 3. **Measured against a real Valhalla** over a city's OSM extract: a route, a 10-minute service area and a closest
-   facility through this server, with timings.
-4. **A real ArcGIS client** solves a route through it (the Maps SDK's `route.solve`).
+   facility through this server, with timings. **DISCHARGED 2026-12-08** — Valhalla 3.9.3
+   (`ghcr.io/valhalla/valhalla-scripted`, arm64) in container `g4-net-valhalla` on the VPS over Monaco's Geofabrik
+   extract, on a loopback port reached by an SSH tunnel, removed afterwards with its image and folder. Through this
+   server, ten runs each, the tunnel's round trips included: a route Palace–Casino 1.426 km, 2.99 min, median 74 ms with
+   Turkish instructions written by Valhalla; a 10-minute service area, median 76 ms; closest of 3 facilities for 5
+   incidents with routes, median 403 ms. A point barrier on the route lengthened it from 1.426 to 3.431 km; a stop in
+   Paris answered *No solution found*. Monaco is a city-state's extract, not a large city's: the timings say the
+   adapter adds little, not how Valhalla scales.
+4. **A real ArcGIS client** solves a route through it (the Maps SDK's `route.solve`). **DISCHARGED 2026-12-08** —
+   `tools/sdk-probe/network.html` with the organisation's setting on `Utilities/Routing`: the Maps SDK 4.30 took the
+   URLs from `helperServices` and solved the route (1.818 km, eight Turkish instructions), a service area and a closest
+   facility; `arcgis.network` did the same. The SDK first failed parsing directions without a summary `envelope`, and
+   the Python client's `[0.2, 0.4]` breaks were refused; both repaired before this was written.

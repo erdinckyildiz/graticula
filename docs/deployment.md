@@ -863,6 +863,33 @@ address's unmatched row, and only a Photon that answers none of the first ones f
 in `copyrightText` — *© OpenStreetMap contributors*, which OpenStreetMap's licence asks for wherever its data is shown.
 House numbers are only as complete as OpenStreetMap's; places, streets and districts are good.
 
+### Routing, if you want it
+
+**Two ways, and the first needs nothing beside the server** ([ADR-322](adr/ADR-322-a-network-analysis-service-over-a-line-layer.md)).
+A line layer of your streets — hosted or registered — is published as a network analysis service in **Studio › Content
+› New item › Network analysis service**, choosing the fields that hold each street's speed or travel time, its one-way
+code and its name. It answers at `/rest/services/Network/{name}/NAServer` with routes, service areas and the closest
+facility, solved in the server's memory; the network is rebuilt when the layer is edited through the server, and by
+*Rebuild* when its table was changed by something else (D-510). Up to 2,000,000 lines per network; 100,000 build in
+about a third of a second and take about 31 MB.
+
+**Or a [Valhalla](https://github.com/valhalla/valhalla) you run** ([ADR-323](adr/ADR-323-an-optional-valhalla-adapter-behind-naserver.md)),
+over an OpenStreetMap extract, which answers the same three operations at `Utilities/Routing/NAServer`. The container
+`ghcr.io/valhalla/valhalla-scripted` builds its tiles from an extract named by `tile_urls`; Monaco's took a few
+minutes on the showcase's arm64 VPS. Keep it on a private address; the server is its only client.
+
+| Setting | Default | |
+|---|---|---|
+| `Graticula__Routing__ValhallaUrl` | unset: no service | Valhalla's address, such as `http://127.0.0.1:8002/` |
+| `Graticula__Routing__Costing` | `auto` | `auto`, `truck`, `bicycle` or `pedestrian` |
+| `Graticula__Routing__TimeoutSeconds` | 10 | How long one request may wait for Valhalla |
+| `Graticula__Routing__Sharing` | `organization` | `public`, `allorganizations`, `organization` or `private` |
+
+A value the server cannot use stops it at startup with the key named; a Valhalla that is down or slow is answered
+503. Either kind of service becomes the portal's route, service-area and closest-facility utility — what ArcGIS
+clients read from `helperServices` — when an administrator chooses it in **System › Utility services › Routing
+service**.
+
 ## 6. Signing in with a certificate (PKI)
 
 **Optional, and off unless you turn it on** ([ADR-315](adr/ADR-315-a-member-signs-in-with-a-client-certificate.md)).
