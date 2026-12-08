@@ -561,6 +561,11 @@ public static class Program
         // and limited by, and the runner, one run at a time per server, each a process of its own.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IToolboxStore>(services =>
             new PostgresToolboxStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-322: network analysis services, and the graphs built from their layers, kept in memory.
+        builder.Services.AddSingleton<Graticula.Platform.Catalog.INetworkServiceStore>(services =>
+            new PostgresNetworkServiceStore(services.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<Graticula.Host.Network.NetworkGraphs>();
         builder.Services.AddSingleton(services => ToolSettings.From(services.GetRequiredService<IConfiguration>()));
         builder.Services.AddHostedService(services =>
             ActivatorUtilities.CreateInstance<ToolRunner>(
@@ -3500,6 +3505,10 @@ public static class Program
         AnalysisEndpoints.Map(app);
         ToolboxEndpoints.Map(app);
 
+        // ADR-322: network analysis services, published from a line layer and served as NAServers.
+        Graticula.Host.Network.NetworkServiceEndpoints.Map(app);
+        Graticula.Host.Network.NaServerEndpoints.Map(app);
+
         // ADR-265: the print service, where a portal's helperServices.printTask says it is.
         PrintEndpoints.Map(app);
 
@@ -3983,6 +3992,14 @@ public static class Program
                 .ConfigureAwait(false)
             : [];
 
+        // ADR-322: the Network folder, when this caller may read a network service in it.
+        if (folder is null && !blind
+            && !folders.Contains(Graticula.Host.Network.NaServerEndpoints.Folder, StringComparer.OrdinalIgnoreCase)
+            && (await Graticula.Host.Network.NetworkServiceEndpoints.VisibleAsync(context, current, cancellation).ConfigureAwait(false)).Count > 0)
+        {
+            folders = [.. folders, Graticula.Host.Network.NaServerEndpoints.Folder];
+        }
+
         // <b>System services are services.</b> Owner correction 2026-08-15: the
         // geometry service belongs in the directory beside the layers, governed
         // by the same sharing, or an administrator browsing the server cannot
@@ -4017,6 +4034,17 @@ public static class Program
         {
             systemServices.Add(("Utilities/PrintingTools", "GPServer"));
             systemServices.Add(("Utilities/OfflinePackaging", "GPServer"));
+        }
+
+        // <b>Network analysis services, ADR-322</b> — items in the platform store, listed in the Network folder to whoever
+        // may read each; not while blind, as nothing about them is remembered.
+        if (!blind && string.Equals(folder, Graticula.Host.Network.NaServerEndpoints.Folder, StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (Graticula.Platform.Catalog.NetworkService network in
+                await Graticula.Host.Network.NetworkServiceEndpoints.VisibleAsync(context, current, cancellation).ConfigureAwait(false))
+            {
+                systemServices.Add(($"{Graticula.Host.Network.NaServerEndpoints.Folder}/{network.Name}", "NAServer"));
+            }
         }
 
         // <b>Which services have tile services is `ServiceFaces.Tileable`, below</b> —

@@ -848,7 +848,8 @@ internal static partial class PortalEndpoints
             defaultVectorBasemap = defaultBasemap,
 
             // ADR-222: the analysis tools, at the address every client that runs analysis reads from here.
-            helperServices = HelperServices(context, current, elsewhere, geometryOffered),
+            helperServices = HelperServices(context, current, elsewhere, geometryOffered,
+                await Network.NetworkServiceEndpoints.PortalEntriesAsync(context, current, Origin(context), cancellation).ConfigureAwait(false)),
         });
     }
 
@@ -861,7 +862,8 @@ internal static partial class PortalEndpoints
     /// ArcGIS API for Python's <c>get_geocoders</c> builds a <c>Geocoder</c> for each entry.
     /// </remarks>
     private static Dictionary<string, object> HelperServices(
-        HttpContext context, RequestPrincipal current, string? elsewhere, bool geometryOffered)
+        HttpContext context, RequestPrincipal current, string? elsewhere, bool geometryOffered,
+        IReadOnlyList<(string Key, object Entry)>? routing = null)
     {
         Dictionary<string, object> helpers = new(StringComparer.Ordinal);
 
@@ -889,6 +891,13 @@ internal static partial class PortalEndpoints
                 context.RequestServices.GetService<Geocoding.GeocoderSettings>(), current, Origin(context)) is { } locator)
         {
             helpers["geocode"] = new object[] { locator };
+        }
+
+        // ADR-322 §5.8: route, closestFacility and serviceArea, for the network service the organisation chose; added
+        // beside the others, never in place of one.
+        foreach ((string key, object entry) in routing ?? [])
+        {
+            helpers.TryAdd(key, entry);
         }
 
         return helpers;
