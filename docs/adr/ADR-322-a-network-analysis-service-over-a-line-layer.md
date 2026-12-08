@@ -288,6 +288,8 @@ it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the oth
   server this means one routing service for every organisation; per-organisation routing, as the locators' order is,
   would be a change of storage, not of a list.
 
+**Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the routing choice kept as one setting for the whole server, the one-way codes and the 2M-edge ceiling among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
+
 ## Conditions
 
 1. **The graph.** Unit tests: shared endpoints and the snapping tolerance join and keep apart as specified; one-way

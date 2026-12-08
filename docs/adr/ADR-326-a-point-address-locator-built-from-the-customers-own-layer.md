@@ -283,6 +283,8 @@ ADR-258 §5.3's parameters, with these differences for a locator:
     street type (*10 Fifth Avenue*) — `GeocodeServerWriter.NumberFirst`, which Photon's answers now follow too.
 14. `matchOutOfRange` and `locationType` accepted with any value (§5.6).
 
+**Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named an English street's number written before it, which changes Photon's labels too among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
+
 ## Conditions
 
 1. **Measured.** The index is built from ~1 000 000 generated address points, and its build time, its memory (managed

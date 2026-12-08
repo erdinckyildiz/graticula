@@ -125,6 +125,8 @@ setting.
 - (f) The Valhalla service is chosen as the organisation's route service by the setting value `Utilities/Routing`,
   offered in the same Studio card as the network services when configured and readable by the caller.
 
+**Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named Valhalla over OSRM, chosen because it answers isochrones for service areas among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
+
 ## 6. Consequences
 
 **Positive.** OpenStreetMap routing over a country for an operator who runs Valhalla, behind the same surface clients

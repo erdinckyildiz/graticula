@@ -198,6 +198,8 @@ already computes them; a second implementation would answer a saved slope differ
     promised id then reads as its item. The promise is held in memory (INFERRED h): nothing is written to the database
     for a thing that may never exist.
 
+**Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the content:publishFeatures privilege, one run at a time on the server and at most two unfinished runs per member among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
+
 ## Conditions
 
 1. **The chain's values checked by hand.** Unit tests over a small known raster: slope, aspect, hillshade, remap over

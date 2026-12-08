@@ -261,6 +261,8 @@ what arrives after it connects); `maximumFeatureAge` purging of the latest-per-t
 8. ~~One message per feature on the wire (§5.5), until condition 3.~~ Confirmed by condition 3: the SDK draws it.
 9. A stream not shared with the caller closes with 4404 rather than Esri's 4403 (§5.5).
 
+**Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named who may post to a stream (whoever manages or edits the item, or holds features:edit, never anonymous) and its limits of 1 MiB, 1000 features and 50 posts a second among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
+
 ## 6. Consequences
 
 **Positive.** Map Viewer-class clients draw live data from Graticula with the layer type they already have; a feed is a
