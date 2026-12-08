@@ -323,6 +323,14 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        // ADR-326, D-528: a locator's content is its definition, not a file; a file put in its place would make it another
+        // kind of item and leave every map that names its address with nothing.
+        if (Documents.IsLocator(before.Kind))
+        {
+            await Refuse(context, 400, $"'{before.Title}' is a locator, and a locator has no file to replace. To build it from other fields, make a new locator.").ConfigureAwait(false);
+            return;
+        }
+
         // ADR-274 condition 3: a scene layer package above the document limit replaces a file through the same streaming
         // path an upload takes — kept as a file under its hash, never held in memory — and the row then names it.
         if (await ReadDocumentUploadAsync(context, cancellation, mayBeLargePackage: true).ConfigureAwait(false) is not { } upload)

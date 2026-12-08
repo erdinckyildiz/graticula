@@ -173,7 +173,7 @@ internal static partial class AdminEndpoints
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
         Document document = await documents.CreateAsync(
-            title, "A point-address locator built from a layer of this organisation's addresses.", current.Principal.Id,
+            title, "A point-address locator built from a layer of this organization's addresses.", current.Principal.Id,
             SharingScope.Private, SafeFileName(title) + ".json", Documents.LocatorKind, definition.ToJson(), cancellation).ConfigureAwait(false);
 
         // ADR-326 §5.7, INFERRED: a new locator joins the end of the portal's order; an administrator moves or removes it.

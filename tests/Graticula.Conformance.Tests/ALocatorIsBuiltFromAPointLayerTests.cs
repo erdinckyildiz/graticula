@@ -186,6 +186,21 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             Assert.DoesNotContain(anonymousSelf.GetProperty("helperServices").GetProperty("geocode").EnumerateArray(),
                 g => g.GetProperty("url").GetString()!.Contains(id, StringComparison.Ordinal));
 
+            // D-528: a file put in its place through the portal's update is refused, and it is still a locator.
+            using (MultipartFormDataContent upload = new())
+            {
+                upload.Add(new StringContent("json"), "f");
+                upload.Add(new ByteArrayContent("%PDF-1.4 %%EOF"u8.ToArray()), "file", "replacement.pdf");
+                using HttpRequestMessage update = new(HttpMethod.Post, $"{root}/sharing/rest/content/users/{user}/items/{id}/update") { Content = upload };
+                update.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage updated = await Http.SendAsync(update);
+                string said = await updated.Content.ReadAsStringAsync();
+                Assert.Contains("locator has no file to replace", said, StringComparison.Ordinal);
+            }
+
+            (_, JsonElement still) = await GetAsync($"{root}/sharing/rest/content/items/{id}?f=json", token);
+            Assert.Equal("Geocoding Service", still.GetProperty("type").GetString());
+
             // Shared with everyone, the anonymous caller is answered.
             (HttpStatusCode shared, JsonElement share) = await FormAsync($"{root}/sharing/rest/content/users/{user}/items/{id}/share", token, ("everyone", "true"), ("f", "json"));
             Assert.True(shared == HttpStatusCode.OK, $"share: {share}");

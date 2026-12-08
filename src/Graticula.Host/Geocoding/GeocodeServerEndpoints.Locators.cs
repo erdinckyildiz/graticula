@@ -105,7 +105,7 @@ internal static partial class GeocodeServerEndpoints
             index,
             document.Title,
             document.Title,
-            $"Finds addresses in '{document.Title}': {index.Index.Count} address points of this organisation's own layer, "
+            $"Finds addresses in '{document.Title}': {index.Index.Count} address points of this organization's own layer, "
             + "matched by a point-address locator this server builds (ADR-326). Turkish and English addresses, misspellings "
             + "and abbreviations are matched; house numbers are found where the layer has them, never interpolated.",
             string.Empty,
@@ -125,7 +125,7 @@ internal static partial class GeocodeServerEndpoints
     private readonly record struct NotServed(string Name, string? Harmless, string Why);
 
     private const string NoRanges = "this locator holds address points and no street ranges — interpolation was not chosen (ADR-326 §5.8)";
-    private const string OneCountry = "this locator's addresses are one organisation's own and carry no country to filter by";
+    private const string OneCountry = "this locator's addresses are one organization's own and carry no country to filter by";
     private const string OneLocation = "each address here has one point, so there is no street-side location to choose";
     private const string OneLabel = "this locator writes one label for each address";
     private const string NotBuilt = "this locator does not implement it";
