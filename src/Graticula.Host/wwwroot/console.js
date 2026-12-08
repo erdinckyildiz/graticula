@@ -10363,6 +10363,9 @@ function drawServiceHead(item) {
         : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}`;
   thumb.hidden = false;
 
+  // ADR-325 §5.10: which control of Save as new layer held focus, read before this card is rebuilt and its old panel goes.
+  const rsvFocused = document.activeElement?.closest?.("#rasterSaveHost") ? document.activeElement.id : null;
+
   box.innerHTML = `
     <div class="itemhead">
       <h4>Description</h4>
@@ -10384,7 +10387,7 @@ function drawServiceHead(item) {
     </div>${imagery && token && item.status !== "stopped" ? `<div id="rasterSaveHost"></div>` : ""}`;
 
   // ADR-325 §5.10: an image service's page offers its raster functions as a new layer (raster-save.js).
-  if (imagery && typeof rasterSaveDraw === "function") rasterSaveDraw($("rasterSaveHost"), item);
+  if (imagery && typeof rasterSaveDraw === "function") rasterSaveDraw($("rasterSaveHost"), item, rsvFocused);
 
   // <b>The subtitle is the line this panel used to carry.</b> Kind, how many layers and whose it is. Who
   // may read it is the Sharing pill's, once — it was here, in the pill and in the facts column, three

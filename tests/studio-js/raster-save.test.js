@@ -97,3 +97,58 @@ test("a finished job links its item, or My content when the item is not known", 
   assert.match(R.rsvStatusHtml({ text: "Saved as x.", ok: true, itemId: null }), /href="#\/content"/);
   assert.doesNotMatch(R.rsvStatusHtml({ text: "Not saved: no." }), /href/);
 });
+
+/** A stand-in for #rasterSaveHost: the status line and the button, as rsvPaint reads them. */
+function fakePanel(item) {
+  const says = { innerHTML: "", classes: new Set(), classList: { toggle(c, on) { if (on) says.classes.add(c); else says.classes.delete(c); } } };
+  const attrs = {};
+  const run = {
+    setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: k => { delete attrs[k]; }, getAttribute: k => attrs[k] ?? null,
+  };
+  return { dataset: { item }, says, run, querySelector: s => (s === "#rsvSays" ? says : s === "#rsvRun" ? run : null) };
+}
+
+test("a page redrawn while a job runs shows its end on the new panel, not the detached one", async () => {
+  const first = fakePanel("hosted/dem");
+  const second = fakePanel("hosted/dem");
+  let current = first;
+  const answers = [{ jobStatus: "esriJobExecuting" }, { jobStatus: "esriJobSucceeded" }, { value: { itemId: "abc" } }];
+  let polls = 0;
+  const state = await R.rsvFollow("hosted/dem", "j1", "dem_slope", {
+    api: async () => answers.shift(),
+    // The page rebuilds its head card after the first poll, as drawServiceHead does when the reader comes back.
+    wait: async () => { if (++polls === 2) current = second; },
+    panel: () => current,
+  });
+
+  assert.equal(state.done, true);
+  assert.equal(first.run.getAttribute("aria-disabled"), "true", "the old panel was left as it was when it went");
+  assert.match(second.says.innerHTML, /^Saved as dem_slope\. <a href="#\/item\/abc"/);
+  assert.equal(second.run.getAttribute("aria-disabled"), null);
+  assert.equal(R.rsvJobs.get("hosted/dem"), state);
+});
+
+test("a panel for another image service is never painted", () => {
+  const other = fakePanel("hosted/other");
+  assert.equal(R.rsvPaint(other, "hosted/dem", { done: false, text: "Running…" }), false);
+  assert.equal(other.says.innerHTML, "");
+});
+
+test("a failure is painted as one: its lead in bold and the error class", () => {
+  const panel = fakePanel("hosted/dem");
+  R.rsvPaint(panel, "hosted/dem", R.rsvJobSaid({ jobStatus: "esriJobFailed", messages: [{ description: "Out of quota." }] }));
+  assert.equal(panel.says.innerHTML, "<b>Not saved:</b> Out of quota.");
+  assert.ok(panel.says.classes.has("rsv-bad"));
+  R.rsvPaint(panel, "hosted/dem", { done: false, text: "Running…" });
+  assert.ok(!panel.says.classes.has("rsv-bad"));
+});
+
+test("the server's refusal of an expression is said in Studio's words and points at the field", () => {
+  const rest = "RasterCalculator's Expression uses 'foo', which is none of its InputNames (r). Name each input once.";
+  assert.equal(R.rsvRefusalText(rest), "The expression uses 'foo'. Use r, numbers, + - * / and parentheses.");
+  assert.equal(R.rsvFieldOf(rest, "RasterCalculator"), "Expression");
+  assert.equal(R.rsvFieldOf("Remap's `InputRanges` are a low and a high for each of its `OutputValues`.", "Remap"), "Ranges");
+  assert.equal(R.rsvFieldOf("An image service named 'x' already exists.", "Slope"), null);
+  assert.equal(R.rsvFailureSaid(Object.assign(new Error(rest), { status: 400 })),
+    "Not sent: The expression uses 'foo'. Use r, numbers, + - * / and parentheses.");
+});

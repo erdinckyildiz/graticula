@@ -128,7 +128,8 @@ function rsvRequest(fn, args, serviceUrl, name) {
   return { form: { rasterFunction: JSON.stringify(rasterFunction), outputName, f: "json" } };
 }
 
-/** What the status line says for a job document, and whether it is finished. */
+
+/** What the status line says for a job document, whether it is finished, and whether it is a failure. */
 function rsvJobSaid(job, name) {
   const status = job?.jobStatus || "";
   const last = (job?.messages || []).map(m => m.description).filter(Boolean).pop();
@@ -144,15 +145,35 @@ function rsvJobSaid(job, name) {
     case "esriJobCancelling":
       return { done: status === "esriJobCancelled", text: "Cancelled." };
     case "esriJobFailed":
-      return { done: true, text: `Not saved: ${last || "the server gave no reason."}` };
+      return { done: true, bad: true, text: `Not saved: ${last || "the server gave no reason."}` };
     default:
       return { done: false, text: "Sent…" };
   }
 }
 
+/**
+ * The server's refusal as Studio says it. The REST answer names the calculator's InputNames, which a REST client chose;
+ * here the one name is r, so the sentence says what to write instead.
+ */
+function rsvRefusalText(message) {
+  const unknown = /Expression uses '([^']*)', which is none of its InputNames/.exec(message || "");
+  return unknown ? `The expression uses '${unknown[1]}'. Use r, numbers, + - * / and parentheses.` : String(message || "");
+}
+
+/** The field a server refusal is about, when it names one this form has; else null. */
+function rsvFieldOf(message, fn) {
+  const m = String(message || "");
+  if (fn === "RasterCalculator" && /Expression|expression/.test(m)) return "Expression";
+  if (fn === "Remap" && /InputRanges|OutputValues|Remap/.test(m)) return "Ranges";
+  if (fn === "Hillshade") {
+    for (const id of ["Azimuth", "Altitude", "ZFactor"]) if (m.includes(id)) return id;
+  }
+  return null;
+}
+
 /** A refusal's sentence: the server's own, or one that says what to do when the server was not reached. */
 function rsvFailureSaid(error) {
-  return error && error.status ? `Not sent: ${error.message}` : "Could not reach the server. Try again.";
+  return error && error.status ? `Not sent: ${rsvRefusalText(error.message)}` : "Could not reach the server. Try again.";
 }
 
 const rsvService = "/rest/services/System/RasterAnalysisTools/GPServer/GenerateRaster";
@@ -182,40 +203,72 @@ function rsvFieldsHtml(fn, kept = {}) {
   }).join("");
 }
 
-/** The status line's content for a job's state. */
+/** The status line's content for a job's state: a failure's lead in bold, and a link when it saved. */
 function rsvStatusHtml(state) {
   if (!state) return "";
+  const lead = state.bad ? /^(Not saved:|Not sent:)\s*/.exec(state.text) : null;
+  const text = lead ? `<b>${h(lead[1])}</b> ${h(state.text.slice(lead[0].length))}` : h(state.text);
   const open = state.itemId
     ? ` <a href="#/item/${encodeURIComponent(state.itemId)}" id="rsvOpen">Open it</a>`
     : state.ok ? ` <a href="#/content" id="rsvOpen">Find it in My content</a>` : "";
-  return `${h(state.text)}${open}`;
+  return `${text}${open}`;
+}
+
+/**
+ * Paints a job's state onto the panel on the page now, if that panel is this image service's. The page redraws its
+ * head card with innerHTML, so the panel a job was started from may be gone; the one to paint is looked up each time.
+ * @param {{dataset?: {item?: string}, querySelector: Function}|null} panel the current #rasterSaveHost
+ * @param {string} name the image service the job was started from
+ * @param {object} state the job's state
+ */
+function rsvPaint(panel, name, state) {
+  if (!panel || panel.dataset?.item !== name) return false;
+  const says = panel.querySelector("#rsvSays");
+  if (says) {
+    const now = rsvStatusHtml(state);
+    if (says.innerHTML !== now) says.innerHTML = now;
+    says.classList?.toggle("rsv-bad", !!state?.bad);
+  }
+  const run = panel.querySelector("#rsvRun");
+  if (run) {
+    if (state && !state.done) run.setAttribute("aria-disabled", "true");
+    else run.removeAttribute("aria-disabled");
+  }
+  return true;
 }
 
 /** Marks the field a refusal is about, says why under it and moves focus there; clears every other mark. */
 function rsvMark(host, field, message) {
   for (const el of host.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
   for (const el of host.querySelectorAll(".rsv-error")) { el.hidden = true; el.textContent = ""; }
-  if (!field) return;
+  if (!field) return false;
   const control = host.querySelector(field === "name" ? "#rsvName" : `[data-rsv-arg="${field}"]`);
   const error = control && host.querySelector(`#${control.id}-error`);
-  if (!control || !error) return;
+  if (!control || !error) return false;
   control.setAttribute("aria-invalid", "true");
   error.textContent = message;
   error.hidden = false;
   control.focus();
+  return true;
 }
 
-/** The panel, drawn into the host the service page gives it. Called again whenever that page is redrawn. */
-function rasterSaveDraw(host, item) {
+/**
+ * The panel, drawn into the host the service page gives it. Called again whenever that page is redrawn.
+ * @param {HTMLElement} host the page's #rasterSaveHost
+ * @param {object} item the image service's item
+ * @param {string|null} focused the id of the control that held focus before the page rebuilt the host
+ */
+function rasterSaveDraw(host, item, focused = null) {
   if (!host || !item || typeof document === "undefined") return;
-  const focused = host.contains(document.activeElement) ? document.activeElement.id : null;
   const job = rsvJobs.get(item.name);
   const kept = rsvForms.get(item.name) || {};
   const fn = kept.fn || rsvFunctions[0].id;
   const base = String(item.name).split("/").pop();
+  const running = !!job && !job.done;
+  host.dataset.item = item.name;
 
   host.innerHTML = `
-    <details class="rsv" id="rsvPanel"${job || kept.open ? " open" : ""}>
+    <details class="rsv" id="rsvPanel"${running || kept.open ? " open" : ""}>
       <summary>Save as new layer</summary>
       <p class="hint">Runs a raster function over this image service on the server and saves the result as a new
         imagery layer in your content. If you leave this page, the layer appears in My content when it finishes.</p>
@@ -228,13 +281,15 @@ function rasterSaveDraw(host, item) {
         <input id="rsvName" value="${h(kept.name ?? `${base}_result`)}" maxlength="40" autocomplete="off"
           aria-describedby="rsvName-error">
         <p class="rsv-error" id="rsvName-error" hidden></p>
-        <p><button type="submit" class="btn" id="rsvRun"${job && !job.done ? ' aria-disabled="true"' : ""}>Run and save</button></p>
+        <p><button type="submit" class="btn primary" id="rsvRun">Run and save</button></p>
       </form>
-      <p class="hint" id="rsvSays" role="status" aria-live="polite">${rsvStatusHtml(job)}</p>
+      <p class="hint" id="rsvSays" role="status" aria-live="polite"></p>
     </details>`;
 
-  if (focused && document.getElementById(focused)) document.getElementById(focused).focus();
+  rsvPaint(host, item.name, job);
+  if (focused && host.querySelector(`#${CSS.escape(focused)}`)) host.querySelector(`#${CSS.escape(focused)}`).focus();
 
+  const pick = document.getElementById("rsvFunction");
   const remember = () => {
     const args = {};
     for (const el of host.querySelectorAll("[data-rsv-arg]")) args[el.dataset.rsvArg] = el.value;
@@ -244,7 +299,6 @@ function rasterSaveDraw(host, item) {
     return args;
   };
 
-  const pick = document.getElementById("rsvFunction");
   pick.addEventListener("change", () => {
     document.getElementById("rsvArgs").innerHTML = rsvFieldsHtml(pick.value);
     remember();
@@ -271,64 +325,77 @@ function rasterSaveDraw(host, item) {
     const built = rsvRequest(pick.value, args, serviceUrl, name);
     rsvMark(host, null);
     if (built.error) {
-      says.textContent = "";
-      rsvMark(host, built.field, built.error);
-      if (!built.field) says.textContent = built.error;
+      rsvJobs.delete(item.name);
+      rsvPaint(host, item.name, null);
+      if (!rsvMark(host, built.field, built.error)) rsvPaint(host, item.name, { done: true, bad: true, text: `Not sent: ${built.error}` });
       return;
     }
 
-    run.setAttribute("aria-disabled", "true");
-    says.textContent = "Sending…";
+    rsvPaint(host, item.name, { done: false, text: "Sending…" });
     try {
       const sent = await api(`${rsvService}/submitJob`, { method: "POST", body: new URLSearchParams(built.form) });
       if (sent?.error) throw Object.assign(new Error(sent.error.message), { status: sent.error.code || 400 });
-      rsvFollow(host, item, sent.jobId, name.replace(/ /g, "_"));
+      rsvFollow(item.name, sent.jobId, name.replace(/ /g, "_"));
     } catch (e) {
-      says.textContent = rsvFailureSaid(e);
-      run.removeAttribute("aria-disabled");
+      const field = e && e.status ? rsvFieldOf(e.message, pick.value) : null;
+      const said = rsvFailureSaid(e);
+      const state = { done: true, bad: true, text: said };
+      rsvJobs.set(item.name, state);
+      rsvPaint(host, item.name, state);
+      // A refusal about one of this form's fields is said under that field too, and focus goes there.
+      if (field) rsvMark(host, field, rsvRefusalText(e.message));
     }
   });
 }
 
-/** Asks for the job every two seconds until it finishes, keeping what it says on the page that started it. */
-async function rsvFollow(host, item, jobId, name) {
+/**
+ * Asks for the job every two seconds until it finishes. Its state lives in rsvJobs, not on the panel it was started
+ * from, and each poll paints whichever panel for the same image service the page shows now.
+ * @param {string} name the image service the job was started from
+ * @param {string} jobId the job
+ * @param {string} output the new layer's name, for the sentence that says it saved
+ * @param {{api?: Function, wait?: Function, panel?: Function}} deps what to ask with, how to wait and where the panel
+ *   is; the page's own by default, replaced in tests
+ */
+async function rsvFollow(name, jobId, output, deps = {}) {
+  const ask = deps.api || api;
+  const wait = deps.wait || (() => new Promise(r => setTimeout(r, 2000)));
+  const panel = deps.panel || (() => document.getElementById("rasterSaveHost"));
   const state = { jobId, done: false, text: "Sent…" };
-  rsvJobs.set(item.name, state);
+  rsvJobs.set(name, state);
+  rsvPaint(panel(), name, state);
   let failures = 0;
-  let shown = null;
 
   while (!state.done) {
-    await new Promise(r => setTimeout(r, 2000));
+    await wait();
     try {
-      const said = rsvJobSaid(await api(`${rsvService}/jobs/${encodeURIComponent(jobId)}?f=json`), name);
+      const said = rsvJobSaid(await ask(`${rsvService}/jobs/${encodeURIComponent(jobId)}?f=json`), output);
       failures = 0;
-      Object.assign(state, said);
+      Object.assign(state, { bad: false }, said);
       if (said.ok) {
-        const result = await api(`${rsvService}/jobs/${encodeURIComponent(jobId)}/results/outRaster?f=json`).catch(() => null);
+        const result = await Promise.resolve(ask(`${rsvService}/jobs/${encodeURIComponent(jobId)}/results/outRaster?f=json`))
+          .catch(() => null);
         state.itemId = result?.value?.itemId || null;
       }
     } catch {
       // A poll that fails says nothing about the job, which may still finish; three in a row and the page stops asking.
       if (++failures >= rsvPollTries) {
         Object.assign(state, {
-          done: true, text: "Lost contact with the job. It may still finish; look in My content in a few minutes.",
+          done: true, bad: false, text: "Lost contact with the job. It may still finish; look in My content in a few minutes.",
         });
       }
     }
 
     // Only the status line and the button change, and the line only when what it says changes, so a screen reader
     // does not hear the same sentence every two seconds and focus stays where the reader left it.
-    const says = host.isConnected ? host.querySelector("#rsvSays") : null;
-    const now = rsvStatusHtml(state);
-    if (says && now !== shown) {
-      says.innerHTML = now;
-      shown = now;
-    }
-    const run = host.isConnected ? host.querySelector("#rsvRun") : null;
-    if (run && state.done) run.removeAttribute("aria-disabled");
+    rsvPaint(panel(), name, state);
   }
+  return state;
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { rsvFunctions, rsvNameProblem, rsvRanges, rsvRequest, rsvJobSaid, rsvFailureSaid, rsvStatusHtml, rsvFieldsHtml };
+  module.exports = {
+    rsvFunctions, rsvNameProblem, rsvRanges, rsvRequest, rsvJobSaid, rsvFailureSaid, rsvStatusHtml, rsvFieldsHtml,
+    rsvRefusalText, rsvFieldOf, rsvPaint, rsvFollow, rsvJobs,
+  };
 }
