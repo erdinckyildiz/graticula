@@ -21,6 +21,9 @@ public sealed record NetworkManeuver(string Text, string Type, double LengthMete
 /// </remarks>
 public static class NetworkDirections
 {
+    /// <summary>A piece shorter than this, in metres, is not announced.</summary>
+    public const double NegligibleMeters = 0.01;
+
     /// <summary>Builds directions for a path.</summary>
     /// <param name="network">The network.</param>
     /// <param name="path">The path.</param>
@@ -44,6 +47,13 @@ public static class NetworkDirections
             double share = Math.Abs(piece.ToFraction - piece.FromFraction);
             double length = share * network.Length(piece.Edge);
             double minutes = double.IsNaN(network.Minutes(piece.Edge)) ? 0 : share * network.Minutes(piece.Edge);
+            // A stop on a junction snaps to one of its edges at an end, which leaves a piece of no length on a street the
+            // route never drives; announcing it would tell the driver to turn onto it. Found on the fixture, 2026-12-08.
+            if (length < NegligibleMeters && path.Pieces.Count > 1)
+            {
+                continue;
+            }
+
             List<(double Lon, double Lat)> shape = network.Shape(piece.Edge, piece.FromFraction, piece.ToFraction);
 
             if (runs.Count > 0 && string.Equals(runs[^1].Name, name, StringComparison.OrdinalIgnoreCase))

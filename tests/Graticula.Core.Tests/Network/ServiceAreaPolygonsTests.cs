@@ -103,6 +103,22 @@ public sealed class ServiceAreaPolygonsTests
         Assert.Equal("Atatürk Caddesi üzerinde doğu yönünde ilerleyin", turkish[1].Text);
     }
 
+    [Fact]
+    public void A_stop_on_a_junction_does_not_announce_the_street_it_snapped_to()
+    {
+        // The finish is the junction itself, snapped to the end of Gazi Sokak: the path ends with a piece of no length on
+        // a street the route never drives. Seen on the fixture as "Turn left on Column 2", 0.0000000008 km long.
+        RoadNetwork network = RoadNetwork.Build(
+            [Streets.Line(1, 0, 0, 500, 0, name: "Atatürk Caddesi"), Streets.Line(2, 500, 0, 500, 400, name: "Gazi Sokak")],
+            new NetworkBuildOptions(DefaultSpeedKmh: 30, TimeMapped: true));
+        NetworkPath path = new(0.8, [new PathPiece(0, 0.2, 1), new PathPiece(1, 0, 1e-15)]);
+
+        IReadOnlyList<NetworkManeuver> steps = NetworkDirections.Build(network, path, "Depot", "Corner", "en");
+
+        Assert.Equal(["esriDMTDepart", "esriDMTStraight", "esriDMTStop"], steps.Select(m => m.Type));
+        Assert.Equal(400, steps[1].LengthMeters, 0);
+    }
+
     [Theory]
     [InlineData(10, "esriDMTStraight")]
     [InlineData(30, "esriDMTBearRight")]
