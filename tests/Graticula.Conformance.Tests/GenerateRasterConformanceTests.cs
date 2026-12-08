@@ -328,6 +328,7 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
                 ["outputName"] = Json(new { serviceProperties = new { name = promised }, itemProperties = new { itemId } }),
             });
             Assert.EndsWith($"/rest/services/hosted/{promised}/ImageServer", kept.GetProperty("url").GetString(), StringComparison.Ordinal);
+            Assert.Equal(itemId, kept.GetProperty("itemId").GetString());
 
             (_, JsonElement written) = await SendAsync(http, token, HttpMethod.Get, $"{root}/sharing/rest/content/items/{itemId}?f=json");
             Assert.Equal("Image Service", written.GetProperty("type").GetString());

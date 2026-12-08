@@ -184,6 +184,9 @@ already computes them; a second implementation would answer a saved slope differ
        and the client then asks again.
     i. Naming `premium:publisher:rasteranalysis` in the caller's `privileges` beside `premium:user:spatialanalysis`
        for whoever may publish, because the Python API reads it before it offers the tools (§5.9).
+    j. `outRaster.itemId` is the promised item's id when `outputName` named one, and an update or delete of that id
+       reaches the image service's own item (§5.12): the Python API reads, updates and then deletes "its" item, which
+       on ArcGIS only makes sense if the promised item *is* the result. Not documented; inferred from the client's flow.
 12. **The portal's empty image service** *(added 2026-12-08, when the Python API was observed — §4)*. The portal's
     `content/users/{me}/createService` with `outputType=imageService` and `createParameters.name` promises that name
     to the caller: it answers in the shape a created service is answered (`itemId`, `serviceurl`, `type` *Image

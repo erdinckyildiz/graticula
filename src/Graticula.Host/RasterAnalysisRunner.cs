@@ -243,7 +243,9 @@ internal sealed class RasterAnalysisRunner
                     ["dataType"] = "GPString",
                     ["value"] = new JsonObject
                     {
-                        ["itemId"] = PortalEndpoints.CoverageItemId(published),
+                        // ADR-325 §5.12: the item the portal promised, when there was one, as ArcGIS answers it: the
+                        // placeholder a client made is the result, and a client told another id deletes its placeholder.
+                        ["itemId"] = plan["reservation"]?.GetValue<string>() ?? PortalEndpoints.CoverageItemId(published),
 
                         // A path, given its origin when it is read (AnalysisEndpoints.ResultAnswerAsync).
                         ["url"] = $"/rest/services/{published.QualifiedName}/ImageServer",

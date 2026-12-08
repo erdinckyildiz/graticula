@@ -76,6 +76,27 @@ internal static partial class PortalEndpoints
     }
 
     /// <summary>
+    /// The id a write reaches for a promise GenerateRaster has written — ADR-325 §5.12: the result is answered under the
+    /// promised id, as ArcGIS answers it, and an update or delete of that id is the image service's own item. Any other
+    /// id, or another caller, is returned as it came.
+    /// </summary>
+    private static async Task<string> PromisedAsWrittenAsync(HttpContext context, string id, CancellationToken cancellation)
+    {
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        if (current.Principal.IsAnonymous
+            || context.RequestServices.GetService<RasterOutputReservations>()?.Find(id, current.Principal.Id) is not { Made: { } made }
+            || made.Split('/', 2) is not [var folder, var name]
+            || await context.RequestServices.GetRequiredService<ICoverageCatalog>().FindAsync(folder, name, cancellation).ConfigureAwait(false)
+                is not { } image)
+        {
+            return id;
+        }
+
+        return CoverageItemId(image);
+    }
+
+    /// <summary>
     /// The item a promised id stands for, to the member it was promised to: the image service the run made once it has,
     /// under the promised id; until then an image service item with nothing in it yet. Null for any other id or caller.
     /// </summary>

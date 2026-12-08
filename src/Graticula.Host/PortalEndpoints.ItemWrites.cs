@@ -191,6 +191,8 @@ internal static partial class PortalEndpoints
             return promised;
         }
 
+        id = await PromisedAsWrittenAsync(context, id, cancellation).ConfigureAwait(false);
+
         if (await ActingForAsync(context, username, cancellation).ConfigureAwait(false) is not { Caller: var current })
         {
             return Unknown("User");
@@ -780,6 +782,8 @@ internal static partial class PortalEndpoints
         {
             return promised;
         }
+
+        id = await PromisedAsWrittenAsync(context, id, cancellation).ConfigureAwait(false);
 
         if (await ActingForAsync(context, username, cancellation).ConfigureAwait(false) is not { Caller: var current })
         {
