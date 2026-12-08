@@ -90,7 +90,18 @@ Argued in §5.
 | **Not found in a public page:** the JSON of one message a subscriber receives. The Maps SDK reference says a client-side layer is given *Esri Feature JSON* objects; the shape on the wire from a service is therefore taken from what `StreamLayer` draws when it is given one feature per text frame (condition 3) | — | INFERRED until condition 3 |
 | **Not found in a public page:** a REST operation that creates a stream service. GeoEvent Manager and Velocity each create theirs in their own application | searched 2026-12-08 | §5.2 |
 
-The relay's cost (condition 2) and the browser's count (condition 1) are recorded here when measured.
+**Measured and observed on 2026-12-08**, against this branch's fixture:
+
+| What | Result | How |
+|---|---|---|
+| The Maps SDK for JavaScript 4.34 `StreamLayer` draws what is POSTed | 12 tracks POSTed, **12 drawn** within about half a second; a second POST moved them; the same on a private stream with a registered token and on a public one anonymously | `tools/sdk-probe/stream.html` driven by `tools/sdk-probe/stream-drive.py`, headless Chrome |
+| …with the service applying its filters | `definitionExpression = "speed > 10"`: **6 of 12 drawn**; `geometryDefinition` 28.7,40.8 – 29.3,41.2: **2 of 12 drawn** (the two inside) | same |
+| What the SDK sends | `…/subscribe?outSR=4326[&token=…]`, then `{"filter":{"where":"speed > 10"}}`, or `{"filter":{"geometry":"{…}"}}` with **the envelope as a JSON string**, not an object — the server reads both | the server's own debug log of each socket's messages |
+| The wire (condition 3) | **One text frame per Esri feature JSON**, `{"geometry":{…,"spatialReference":…},"attributes":{…}}`, is what the SDK draws; §5.5 stands as written | the draws above |
+| The relay between two nodes (condition 2) | 40 observations POSTed alternately to two nodes, a subscriber on each: from the start of the POST, **same node median 5.4 ms, p95 20.8 ms; other node median 6.2 ms, p95 21.7 ms** — the relay adds about 1 ms at the median. The control: with the relay's handler taken out of `Program`, the other node's subscriber receives nothing and the test fails | `AStreamReachesSubscribersOnEveryNodeTests`, a `TwoNodeSite` on one machine |
+| The ArcGIS API for Python 2.4.3 (condition 7) | Signed in: `arcgis.realtime.StreamLayer(url, gis=…)` reads `properties` (geometry type, object id field, track field, fields, `ws`); `subscribe` receives **6 of 6** POSTed observations, and with `filter = {"where": "speed > 10"}` **3 of 6**. Anonymous, its constructor fails reading `streamUrls[0].token` — and fails **the same way against Esri's own public sample `LABus` stream**, whose document carries no `token` either, so it is the client's, not this server's. `subscribe` needs `autobahn` and `twisted` installed beside it | a script against the fixture and the same call against `geoeventsample1.esri.com/…/LABus/StreamServer` |
+| A public Esri stream service's document | `streamUrls` entries without `token` for a public service; `objectIdField` null; `capabilities` `"broadcast,subscribe"`; `currentVersion` 10.8 | `GET https://geoeventsample1.esri.com:6443/arcgis/rest/services/LABus/StreamServer?f=json`, read 2026-12-08 |
+| A browser on the server's own origin | Chrome opens the socket over the page's **HTTP/2** connection, an extended `CONNECT` (RFC 8441), which a GET-only route answered **405**; the route takes both since (a conformance test subscribes over HTTP/2) | Studio's live-feed page, headless Chrome |
 
 ## 5. Decision
 
@@ -140,8 +151,8 @@ body; a GET is answered with a sentence that says to POST). The body is JSON, as
 - GeoJSON — a `Feature` or a `FeatureCollection`, in WGS 84 as RFC 7946 says, projected to the service's reference.
 
 **Who may POST** (INFERRED, no public reference defines it): the item's owner or a caller who may manage it; or an
-**authenticated** caller who may read the item by its sharing **and** holds `features:edit` — the rule for editing a
-layer shared with you. A service account's API key ([ADR-200](ADR-200-service-accounts-sign-in-with-api-keys.md)) is
+**authenticated** caller who may edit it through a group it is shared with for updating, or who may read the item by
+its sharing **and** holds `features:edit` — the rule for editing a layer shared with you. A service account's API key ([ADR-200](ADR-200-service-accounts-sign-in-with-api-keys.md)) is
 the "app token" for a feed: give the account a role with `features:edit` and share the stream with a group it is in,
 or with the organisation. Anonymous callers never POST, even to a public stream.
 
@@ -160,8 +171,9 @@ nothing is sent. The answer to a good POST is `{"received":n}`.
 `GET /ws/services/hosted/{id}/StreamServer/subscribe` upgrades to a WebSocket (ASP.NET Core's, in this process). The
 caller's rights are the item's sharing — anonymous only when the stream is public — resolved from the `token` query
 parameter, the bearer header or the session cookie as for every face. Refusals are Esri's close codes after the
-upgrade: 4401 (no token, not public), 4403 (signed in, not shared with), 4404 (no such stream), 4400 (a bad parameter,
-named).
+upgrade: 4401 (no token, not public), 4404 (no such stream, **or one not shared with the caller** — 4403 is not sent,
+because it would tell a caller that a stream it may not see exists, which every other door of this server refuses to
+do), 4400 (a bad parameter, named). Over HTTP/2 the handshake is an extended `CONNECT` and is answered as the GET is.
 
 **One text frame per feature**, Esri feature JSON `{"geometry":…,"attributes":…}` in the subscriber's `outSR`
 (condition 3 confirms the shape against `StreamLayer`).
@@ -196,7 +208,9 @@ A stream may name **a hosted feature layer the stream's owner may edit**, holdin
 observation is written there on the ingest node — updated where a row has that track id, inserted otherwise — through
 the hosted layer's own edit path, so its webhooks, tiles and editor tracking behave as for any edit. The document then
 carries `keepLatestArchive`. A write that fails does not refuse the POST: the observation has already been pushed, and
-the failure is logged (INFERRED). *Studio can create the layer with the stream's fields.*
+the failure is logged (INFERRED). Studio offers it when the stream's fields were taken from a hosted layer: that layer
+keeps the latest observations. Two nodes inserting the first row of one new track at once can both insert it
+([D-515](../architecture-debt.md)).
 
 ### 5.8 Sharing
 
@@ -205,9 +219,11 @@ anonymous subscribers. POSTing follows §5.4. Deleting the item closes its subsc
 
 ### 5.9 Studio
 
-A small screen: make a stream (title, geometry type, fields from a template or a layer, the track field, optionally a
-latest-per-track layer); see its ingest URL and a sample `curl`; watch its live feed on a map drawn with the map library
-Studio already uses, fed by the same WebSocket an ArcGIS client uses.
+A small screen: make a stream (*New item › Stream service*: a title, fields from a template — vehicles or sensors,
+points — or from one of the caller's hosted layers, whose geometry type it takes; the track field; and, for a layer,
+whether it keeps each track's latest observation); see its ingest URL and a sample `curl`, which carries `$TOKEN` and
+never a token; watch its live feed on a map drawn with OpenLayers, which Studio already uses, fed by the same
+WebSocket an ArcGIS client uses (`/studio/stream.html?id=`). The item page opens it with *Open live feed*.
 
 ### 5.10 Not offered
 
@@ -223,7 +239,8 @@ what arrives after it connects); `maximumFeatureAge` purging of the latest-per-t
 5. `streamUrls.token` is the caller's own token (§5.3).
 6. A slow subscriber loses its oldest queued features; 1,000 queued; 30 seconds to a send (§5.5).
 7. A latest-per-track write failure does not refuse the POST (§5.7).
-8. One message per feature on the wire (§5.5), until condition 3.
+8. ~~One message per feature on the wire (§5.5), until condition 3.~~ Confirmed by condition 3: the SDK draws it.
+9. A stream not shared with the caller closes with 4404 rather than Esri's 4403 (§5.5).
 
 ## 6. Consequences
 
@@ -261,15 +278,31 @@ arrives next.
 1. **A real client draws it.** The Maps SDK for JavaScript's `StreamLayer`, in a headless browser against a fixture,
    receives features POSTed to the ingest door and draws and moves them — a screenshot and a counted number of features
    drawn — including with a `definitionExpression` or `geometryDefinition` the service applies.
+   **DISCHARGED 2026-12-08** — 12 of 12 drawn and moved; 6 of 12 with `definitionExpression`, 2 of 12 with
+   `geometryDefinition`, applied by the service (§4).
 2. **Across two nodes.** A POST to one node of a two-node site reaches a subscriber connected to the other; the latency
    the relay adds over a subscriber on the same node is measured and written in §4.
+   **DISCHARGED 2026-12-08** — about 1 ms at the median, measured on one machine; the control fails without the relay
+   (§4, `AStreamReachesSubscribersOnEveryNodeTests`).
 3. **The wire is what the SDK reads.** The message shape of §5.5 is confirmed by condition 1's run, and any difference
    from §5.5 is written there.
+   **DISCHARGED 2026-12-08** — one text frame per Esri feature JSON is what the SDK draws; the one difference found is
+   in what the SDK *sends*, an envelope filter as a JSON string, which the server reads (§4).
 4. **Tests.** Unit tests for the definition's validation, the where evaluator and the queue bound; conformance tests
    for the service document, ingest and a WebSocket subscription.
+   **DISCHARGED 2026-12-08** — `AStreamChecksWhatItIsSentTests`, `AStreamSubscriberSeesWhatItAskedForTests` and the
+   two-node test in `Graticula.Host.Tests`; `AStreamServiceIsFedAndSubscribedTests` in `Graticula.Conformance.Tests`
+   (the document, ingest refused whole and accepted as GeoJSON, `where`/envelope/filter messages, HTTP/2, the
+   latest per track, an anonymous POST refused); `tests/studio-js/stream-core.test.js`.
 5. **The latest per track.** An observation POSTed to a stream with a latest-per-track layer updates that track's one
    row there, or inserts it, tested against a fixture.
+   **DISCHARGED 2026-12-08** — `A_stream_keeps_each_tracks_latest_observation_in_a_hosted_layer`: two tracks, four
+   observations, one row each holding the last. The cross-node first insert is [D-515](../architecture-debt.md).
 6. **Studio.** The stream screen makes a stream, shows its ingest URL and a `curl`, and draws its live feed; reviewed
    by the ux-designer agent, phone and desktop.
+   *(Open: the screens are built and driven headless at 1366 and 390 pixels on 2026-12-08 — New item › Stream
+   service, `/studio/stream.html?id=`, and the item page's Open live feed — and the review is still to run.)*
 7. **ArcGIS API for Python.** `arcgis.realtime.StreamLayer` reads the service's properties from a fixture, or the
    reason it cannot is written here.
+   **DISCHARGED 2026-12-08** — properties, `subscribe` and its `where` filter work signed in; anonymously the client
+   fails before it asks anything, as it does against Esri's own public stream (§4).
