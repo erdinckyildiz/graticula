@@ -72,3 +72,15 @@ test("who a locator is shared with is said in Content's words", () => {
   assert.equal(L.lcSharingLabel("private"), "Owner only");
   assert.equal(L.lcSharingLabel(undefined), "Owner only");
 });
+
+test("Create says where the layer read is: still reading, failed with its cause, or none found", () => {
+  assert.equal(L.lcLayerSentence("reading"), "Still reading your layers…");
+  assert.equal(L.lcLayerSentence("failed", "403 Forbidden"), "Your layers could not be read: 403 Forbidden. Close this and try again.");
+  assert.match(L.lcLayerSentence("none"), /^None of your layers holds points/);
+  assert.equal(L.lcLayerSentence("ready"), null);
+});
+
+test("the layer listing's geometry type is enough to keep only point layers", () => {
+  const rows = [{ name: "a", geometryType: "esriGeometryPoint" }, { name: "b", geometryType: "esriGeometryPolygon" }, { name: "c", geometryType: null }];
+  assert.deepEqual(rows.filter(L.lcIsPointLayer).map(r => r.name), ["a"]);
+});

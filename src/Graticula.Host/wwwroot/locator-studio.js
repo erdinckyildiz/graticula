@@ -109,8 +109,16 @@
     return { public: "Everyone (public)", org: "Organization", shared: "Groups", private: "Owner only" }[sharing] || "Owner only";
   }
 
+  /** The sentence for a layer read that has not come to a choice, or null when it has. */
+  function lcLayerSentence(state, failure) {
+    if (state === "reading") return "Still reading your layers…";
+    if (state === "failed") return `Your layers could not be read: ${failure}. Close this and try again.`;
+    if (state === "none") return "None of your layers holds points. Publish a point layer of addresses first.";
+    return null;
+  }
+
   const api = {
-    lcSharingLabel, lcRoles, lcGuessRoles, lcUsableFields, lcIsPointLayer, lcMappingProblem, lcHitRows, lcHitSentence, lcFold, lcScore,
+    lcLayerSentence, lcSharingLabel, lcRoles, lcGuessRoles, lcUsableFields, lcIsPointLayer, lcMappingProblem, lcHitRows, lcHitSentence, lcFold, lcScore,
   };
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
   root.GraticulaLocatorStudio = api;
@@ -161,7 +169,9 @@
       .lc-hits li { padding: 6px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
       .lc-hits .lc-score { font-variant-numeric: tabular-nums; font-weight: 600; margin-right: 6px; }
       .lc-hits .lc-type, .lc-list .lc-type { color: var(--muted); font-size: var(--t-small); }
-      .lc-address code, .lc-facts code { overflow-wrap: anywhere; word-break: break-all; }
+      .lc-address code, .lc-facts code { overflow-wrap: anywhere; }
+      .lc-facts code.lc-url { display: block; margin-bottom: 4px; overflow-wrap: anywhere; word-break: normal; }
+      .lc-address code { word-break: break-all; }
       .lc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 12px; }
       .lc-facts dt { font-weight: 600; }
       .lc-facts dd { margin: 0; min-width: 0; }
@@ -219,11 +229,11 @@
         Turkish or English, misspelled or abbreviated, and scored out of 100. Maps, the Search widget and ArcGIS clients
         find it through this organization's portal.</p>
       <div class="stacked"><label for="lcLayer">Point layer</label>
-        <select id="lcLayer" aria-describedby="lcSays"><option value="">Reading layers…</option></select></div>
+        <select id="lcLayer" aria-describedby="lcSays"><option value="">Reading your layers…</option></select></div>
       <div id="lcRoles"></div>
       <div class="stacked"><label for="lcTitle">Title</label>
         <input type="text" id="lcTitle" maxlength="250" autocomplete="off"></div>
-      <p class="hint" id="lcSays" role="status" aria-live="polite"></p>
+      <p class="hint" id="lcSays" role="status" aria-live="polite">Reading your layers…</p>
       <h3 class="lc-head">Your locators</h3>
       <ul class="lc-list" id="lcList"><li><span>Reading…</span></li></ul>`;
     $("addItemFoot").innerHTML = `
@@ -252,50 +262,66 @@
     }
   }
 
-  function lcCreateEnabled(on) {
-    const button = $("lcCreate");
-    if (!button) return;
-    if (on) button.removeAttribute("aria-disabled"); else button.setAttribute("aria-disabled", "true");
+  /** Says a sentence in the form's status line; only a refusal is red, and a neutral sentence takes the red off. */
+  function lcSay(text, bad) {
+    const says = $("lcSays");
+    if (!says) return;
+    says.textContent = text;
+    says.classList.toggle("bad-inline", !!bad);
   }
+
+  /** What the layer read has come to: `reading`, `failed`, `none` or `ready` (design review 2026-12-08). */
+  let lcLayerState = "reading";
+  let lcLayerFailure = "";
+
+  /** Each layer's fields, read once when it is chosen. */
+  const lcFieldsRead = new Map();
 
   async function lcReadLayers() {
     const select = $("lcLayer");
-    const says = $("lcSays");
-    lcCreateEnabled(false);
+    lcLayerState = "reading";
+    lcLayerFailure = "";
+    lcSay("Reading your layers…");
     try {
+      // One read: the listing names each layer's geometry type, so no layer's own document is fetched to choose (ADR-326).
       const answer = await lcJson("/admin/layers");
-      const candidates = (answer.layers || answer || []).filter(l => l.arcGisServable && l.url && l.service);
-      // Only point layers can hold address points; each layer's own document says what it is.
-      const docs = await Promise.all(candidates.map(l => lcJson(`${l.url}?f=json`).catch(() => null)));
-      lcLayers = candidates.filter((l, i) => lcIsPointLayer(docs[i]));
+      lcLayers = (answer.layers || answer || []).filter(l => l.arcGisServable && l.url && l.service && lcIsPointLayer(l));
       if (!$("lcLayer")) return;
       if (!lcLayers.length) {
+        lcLayerState = "none";
         select.innerHTML = `<option value="">No point layers</option>`;
-        select.disabled = true;
-        says.textContent = "None of your layers holds points. Publish a point layer of addresses first.";
+        $("lcCreate")?.setAttribute("aria-disabled", "true");
+        lcSay(lcLayerSentence("none"));
         return;
       }
       select.innerHTML = `<option value="">Choose a point layer</option>` + lcLayers.map((l, i) =>
         `<option value="${i}">${lcEscape(l.title || l.name)} (${lcEscape(l.folder ? l.folder + "/" : "")}${lcEscape(l.service)})</option>`).join("");
-      says.textContent = `${lcLayers.length} point ${lcLayers.length === 1 ? "layer" : "layers"} to choose from.`;
-      lcCreateEnabled(true);
+      lcLayerState = "ready";
+      lcSay(`${lcLayers.length} point ${lcLayers.length === 1 ? "layer" : "layers"} to choose from.`);
     } catch (e) {
+      lcLayerState = "failed";
+      lcLayerFailure = e.message;
+      if (!$("lcLayer")) return;
       select.innerHTML = `<option value="">No layers</option>`;
-      says.textContent = `The layers could not be read: ${e.message}.`;
+      lcSay(lcLayerSentence("failed", e.message), true);
     }
   }
 
   async function lcChooseLayer() {
-    const says = $("lcSays");
     const roles = $("lcRoles");
     roles.innerHTML = "";
     lcLayerFields = [];
     const layer = lcLayers[Number($("lcLayer").value)];
-    if (!layer || $("lcLayer").value === "") { says.textContent = ""; return; }
-    says.textContent = "Reading the layer's fields…";
+    if (!layer || $("lcLayer").value === "") { lcSay(""); return; }
+    let fields = lcFieldsRead.get(layer.url);
+    if (!fields) lcSay("Reading the layer's fields…");
     try {
-      const doc = await lcJson(`${layer.url}?f=json`);
-      lcLayerFields = lcUsableFields(doc.fields);
+      if (!fields) {
+        fields = (await lcJson(`${layer.url}?f=json`)).fields || [];
+        lcFieldsRead.set(layer.url, fields);
+      }
+      if (lcLayers[Number($("lcLayer").value)] !== layer) return;
+      lcLayerFields = lcUsableFields(fields);
       const chosen = lcGuessRoles(lcLayerFields);
       const options = selected => `<option value="">Not in this layer</option>` + lcLayerFields.map(f =>
         `<option value="${lcEscape(f.name)}"${f.name === selected ? " selected" : ""}>${lcEscape(f.alias && f.alias !== f.name ? `${f.alias} (${f.name})` : f.name)}</option>`).join("");
@@ -304,9 +330,9 @@
           <select id="lcRole-${r.role}" data-role="${r.role}">${options(chosen[r.role])}</select>`).join("")}</div></fieldset>`;
       if (!$("lcTitle").value.trim()) $("lcTitle").value = `${layer.title || layer.name} addresses`;
       const guessed = Object.keys(chosen).length;
-      says.textContent = `${lcLayerFields.length} fields can be used; ${guessed} ${guessed === 1 ? "was" : "were"} matched to a role by name. Check them.`;
+      lcSay(`${lcLayerFields.length} fields can be used; ${guessed} ${guessed === 1 ? "was" : "were"} matched to a role by name. Check them.`);
     } catch (e) {
-      says.textContent = `The layer could not be read: ${e.message}.`;
+      lcSay(`The layer could not be read: ${e.message}.`, true);
     }
   }
 
@@ -320,21 +346,20 @@
 
   /** A refusal said beside the form's last line, and the reader sent to the control it is about. */
   function lcRefuse(text, control) {
-    const says = $("lcSays");
-    says.textContent = text;
-    says.classList.add("bad-inline");
+    lcSay(text, true);
     if (control) control.focus();
-    says.scrollIntoView({ block: "nearest" });
+    $("lcSays").scrollIntoView({ block: "nearest" });
   }
 
   async function lcCreate(button) {
     // Busy is aria-disabled, not disabled: a disabled button drops the focus to the page (design review 2026-12-08).
-    if (lcBusy || button.getAttribute("aria-disabled") === "true") {
-      if (!lcBusy && !lcLayers.length) lcRefuse("None of your layers holds points. Publish a point layer of addresses first.");
+    if (lcBusy) return;
+    // The layer read says where it is: still reading, failed with its cause, or found no point layer.
+    const waiting = lcLayerSentence(lcLayerState, lcLayerFailure);
+    if (waiting) {
+      if (lcLayerState === "reading") lcSay(waiting); else lcRefuse(waiting);
       return;
     }
-    const says = $("lcSays");
-    says.classList.remove("bad-inline");
     const layer = lcLayers[Number($("lcLayer").value)];
     if (!layer || $("lcLayer").value === "") { lcRefuse("Choose a point layer.", $("lcLayer")); return; }
     if (!lcLayerFields.length) { lcRefuse("Choose a point layer whose fields can be read.", $("lcLayer")); return; }
@@ -345,7 +370,7 @@
     if (!title) { lcRefuse("Give the locator a title.", $("lcTitle")); return; }
     lcBusy = true;
     button.setAttribute("aria-disabled", "true");
-    says.textContent = "Building the locator's index…";
+    lcSay("Building the locator's index…");
     try {
       const answer = await lcJson("/content/locators", {
         method: "POST", headers: lcHeaders(true),
@@ -395,7 +420,7 @@
     if (state.state === "building" || state.rebuilding) return "Building…";
     if (state.state === "failed") return `The last build failed: ${state.error || "the server did not say why"}.`;
     return `${Number(state.points).toLocaleString("en-US")} address points, ${Number(state.streets).toLocaleString("en-US")} streets; built ${lcWhen(state.builtAt)}${
-      state.buildMilliseconds ? ` in ${(state.buildMilliseconds / 1000).toFixed(1)} s` : ""}.`;
+      state.buildMilliseconds >= 100 ? ` in ${(state.buildMilliseconds / 1000).toFixed(1)} s` : " in under 0.1 s"}.`;
   }
 
   /** Fills a locator's item page section: what it is built from, its index, Rebuild, and a try box. */
@@ -420,7 +445,7 @@
     box.innerHTML = `
       <h3>Locator</h3>
       <dl class="lc-facts">
-        <dt>Service URL</dt><dd><code>${lcEscape(locator.url)}</code>
+        <dt>Service URL</dt><dd><code class="lc-url">${lcEscape(locator.url).replace(/\//g, "/<wbr>")}</code>
           <button type="button" class="tiny" data-copy="${lcEscape(locator.url)}" data-copied="The locator's URL is on the clipboard."
             aria-label="Copy the locator's URL">Copy</button></dd>
         <dt>Source layer</dt><dd><a href="#/service/${lcEscape(service)}">${lcEscape(service)}</a>, layer ${lcEscape(String(source.layer ?? ""))}</dd>
@@ -430,7 +455,7 @@
       ${locator.mayManage ? `<button type="button" id="lcRebuild" aria-describedby="lcItemSays">Rebuild</button>
         <span class="hint">Reads the layer again now. A hosted layer's locator is rebuilt on its own when the layer changes.</span>` : ""}
       <p class="hint" id="lcItemSays" role="status" aria-live="polite"></p>
-      <h3>Try it</h3>
+      <h3 id="lcItemTryHead" tabindex="-1">Try an address</h3>
       ${lcTryMarkup("lcItem")}`;
     box.dataset.lcUrl = locator.url;
     box.dataset.lcId = doc.id;
@@ -469,7 +494,7 @@
   });
 
   document.addEventListener("click", event => {
-    const t = event.target instanceof Element ? event.target.closest("#kindLocator, #lcBack, #lcCancel, #lcCreate, #lcToList, #lcDone, .lc-try, #lcRebuild, #lcItemLink, .lc-open") : null;
+    const t = event.target instanceof Element ? event.target.closest("#kindLocator, #lcBack, #lcCancel, #lcCreate, #lcToList, #lcDone, .lc-try, #lcRebuild, #lcItemTryGo, #lcItemLink, .lc-open") : null;
     if (!t) return;
     if (t.id === "kindLocator" || t.id === "lcToList") lcDraw();
     else if (t.id === "lcBack") {
@@ -478,6 +503,11 @@
     } else if (t.id === "lcCancel" || t.id === "lcDone") $("addItem").close();
     else if (t.id === "lcCreate") lcCreate(t);
     else if (t.id === "lcRebuild") lcRebuild(t);
+    else if (t.id === "lcItemTryGo") {
+      // The page's main task: the try box, in view, with the cursor in it.
+      const query = $("lcItemQuery");
+      if (query) { query.scrollIntoView({ block: "center" }); query.focus(); }
+    }
     else if (t.id === "lcItemLink" || t.classList.contains("lc-open")) $("addItem").close();
     else if (t.classList.contains("lc-try")) {
       const found = ($("lcList").lcLocators || []).find(l => l.id === t.dataset.lc);
