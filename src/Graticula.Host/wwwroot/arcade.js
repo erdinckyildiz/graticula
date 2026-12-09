@@ -835,6 +835,8 @@
     if (value instanceof ArcDateOnly) return "DateOnly";
     if (value instanceof ArcTime) return "Time";
     if (value instanceof ArcFunction) return "Function";
+    // A type an extension adds (arcade-featureset.js: FeatureSet, Portal) names itself.
+    if (value && typeof value === "object" && typeof value.arcadeType === "string") return value.arcadeType;
     return "Unrecognized Type";
   }
 
@@ -943,6 +945,9 @@
       this.functions = functions;
       this.zone = options.zone;
       this.refusedVariables = options.refusedVariables || {};
+      // Where an extension's functions find what the caller lends them (arcade-featureset.js: the FeatureSets a
+      // dashboard has fetched). The engine itself still makes no request (ADR-313).
+      this.featureSets = options.featureSets || null;
       this.globals = new Frame();
       this.frames = [this.globals];
       this.line = null;
@@ -1030,6 +1035,8 @@
       } else if (collection instanceof ArcDict || collection instanceof ArcFeature) {
         const pairs = collection instanceof ArcDict ? collection.items() : collection.attributes.items();
         items = node.of ? pairs.map(([k, v]) => new ArcDict([["key", k], ["value", v]])) : pairs.map(([k]) => k);
+      } else if (collection && typeof collection.arcadeItems === "function") {
+        items = collection.arcadeItems();
       } else if (collection === null) {
         items = [];
       } else {
@@ -2341,7 +2348,18 @@
 
   // ---------------------------------------------------------------------------------------------------- entry
 
-  const FUNCTIONS = functionTable();
+  let FUNCTIONS = functionTable();
+
+  /**
+   * Lets another file add functions and types (arcade-featureset.js, ADR-320 condition 4): `installer` receives the
+   * registry and the value helpers, registers what it builds, and the function table is built again. An added overload
+   * is tried before the built-in one of the same name only when its `accepts` test passes.
+   */
+  function extend(installer) {
+    installer({ builtin, arity, callFn, firstIs, ArcadeError, NotBuiltFunction, ArcDict, ArcFeature, ArcGeometry, ArcDate,
+      ArcDateOnly, ArcTime, ArcFunction, typeOf, toText, toNumber, toBool, equal, fromJson, toJson, NO_NETWORK });
+    FUNCTIONS = functionTable();
+  }
 
   const FORM_REFUSED_VARIABLES = {
     $layer: NO_NETWORK, $featureset: NO_NETWORK, $datastore: NO_NETWORK, $map: NO_NETWORK,
@@ -2359,7 +2377,7 @@
   function run(program, profile = {}, options = {}) {
     const tree = typeof program === "string" ? parse(program) : program;
     const zone = zoneOf(options.zone || "local", LOCAL);
-    const interpreter = new Interpreter(profile, FUNCTIONS, { zone, refusedVariables: options.refusedVariables || FORM_REFUSED_VARIABLES });
+    const interpreter = new Interpreter(profile, FUNCTIONS, { zone, refusedVariables: options.refusedVariables || FORM_REFUSED_VARIABLES, featureSets: options.featureSets || null });
     const value = interpreter.run(tree);
     return { value: value === undefined ? null : value, console: interpreter.console };
   }
@@ -2371,7 +2389,7 @@
   const api = {
     ArcadeError, NotBuiltFunction, ArcDict, ArcFeature, ArcGeometry, ArcDate, ArcDateOnly, ArcTime, ArcFunction,
     parse, compile, run, evaluate, coverage, status, DOCUMENTED, REFUSED,
-    toText, toNumber, toBool, toJson, fromJson, typeOf, equal, zoneOf, partsOf, fromParts, UTC, LOCAL,
+    toText, toNumber, toBool, toJson, fromJson, typeOf, equal, zoneOf, partsOf, fromParts, UTC, LOCAL, extend,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;

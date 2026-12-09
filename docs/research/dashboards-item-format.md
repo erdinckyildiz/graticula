@@ -221,4 +221,63 @@ showed what the app reads without a guard — the difference between a widget it
   `uniqueValueInfos`); without it the dashboard stops (*reading 'uniqueValueInfos'*).
 - A **details** widget with a feature dataset and a **rich text** widget with `text` are drawn as Studio infers them.
 - A **table** with `fieldInfos` answers *No data*, and a **number selector** with `selection.{type, min, max, step}`
-  is *Unsupported visualization*: their real shapes are still unknown (D-500).
+  is *Unsupported visualization*: their real shapes are still unknown (D-500). *(Known since 2026-12-09: §11.)*
+- *(2026-12-09)* An **indicator** whose statistic is named `value` and whose text is `{value}` drew its caption and
+  no value; one named `COUNT_OBJECTID` with `{calculated/value}` drew. A **gauge** with no `guides` drew no arc; with
+  the two guides below it drew. A **list** text `{OBJECTID}` drew empty rows; `{field/OBJECTID}` drew. A **pie**
+  whose renderer lists no values draws every slice grey.
+
+## 11. The current family at 4.33.0, observed (2026-12-09)
+
+One dashboard was authored with the Dashboards app on the test portal (Enterprise 2025.2; the item says `version`
+`4.33.0`), over a synthetic layer of this server, with every widget Studio's designer makes. Its JSON was read
+and is kept outside the repository; what follows is what it showed, in this project's words.
+
+- **Top level:** `version`, `authoringApp`, `authoringAppVersion` (`4.33.0+` a build hash), `maxPaginationRecords`
+  50000, `maxChartRecords` 10000, `timeZone: "system"`, `theme: {id, type: "defined"}`, `numberPrefixOverrides`,
+  `arcadeDataSourceItems`, `desktopView` and an empty `elementMappings`. The header's title was `{item/title}`.
+- **Sources:** a map layer is `layerDataSource` with the web map's `itemId` and the operational layer's id as a
+  string `layerId`; a layer picked through *browse all layers* is also `layerDataSource`, with the feature layer
+  item's `itemId` and a numeric `layerId`. No `itemDataSource` was written.
+- **Statistics** are named after the statistic and the field, upper case: `COUNT_OBJECTID`, `COUNT_KIND`, and
+  `COUNT_ROW__ID` over a data expression.
+- **Placeholders** carry their kind: `{field/site}` in a list, `{calculated/value}` in an indicator,
+  `{item/title}` in rich text and the header, and `{app/…}` for the page's locale and time zone.
+- **Indicator:** `defaultSettings` with the three sections' `textInfo.text`; formatting by Arcade is
+  `arcadeEnabled: true` beside `expression`, and the texts the script returns (`topText`, `middleText`,
+  `bottomText`, and `middleTextColor` and its siblings) replace the widget's own — a script returning only a colour
+  left the indicator blank. There is no colour-threshold setting for an indicator at 4.33, and `colorThresholds`
+  written on one was ignored.
+- **Gauge:** `chartConfig` with `subType: "statisticGauge"`, `startAngle: -210`, `endAngle: 30`, `innerRadius: 75`,
+  one axis whose `guides` are the arc's two bands, named `background` and `value`, and a `gaugeSeries` whose `x`
+  names the statistic; `colorThresholds: []`; minimum and maximum as static datasets. Thresholds written on a gauge
+  are drawn, by the lowest one the value reaches (D-535).
+- **Serial chart and pie:** the series' `x` is the group field and `y` the statistic; `actionMode:
+  "monoSelection"`; a pie's `uniqueValue` renderer lists each value found, and grey entries for null and blank.
+- **List:** `text` with `{field/…}`, `selectionMode: "single"`, `iconType`, `showFilter`.
+- **Table:** `dataSettings` — `{type: "features", valueFields}` or `{type: "groupByValues", fieldName,
+  labelOverrides}` — then `columnSettings`, one `{title, fieldName, textAlign, isBold, isItalic, isUnderlined}` per
+  column, `tableSettings` (layout, scale, striping, `selectionMode`, grid and header rules), `editingEnabled` and
+  `editColumnPlacement`. A grouped table's dataset asks `outFields: [field]` with `returnDistinctValues: true`.
+- **Details:** `showTitle`, `showContents`, `showMedia`, `showAttachments`; no template. The app titled the card
+  *layer: display-field value* and left the object id and global id out.
+- **Rich text:** `text`, HTML, with `{item/…}` placeholders.
+- **Category selector:** `category: {type: "groupByValues"}`, `selection: {type: "single", operator: "equal",
+  allowNone, noneLabelPlacement, defaultSelection: "first"}`, `displayType: "list"`, `maxSize`, and
+  `presentationMode: "dropdown"` — drawn as one line in the header with the list inside.
+- **Number selector:** `numericSelectorWidget`, not `numberSelectorWidget`: `selectionType` (`single`/`range`),
+  `operator`, `displayType` (`spinner`, `slider`, `combination`), `constraint: {type: "fixed", lowerLimit,
+  upperLimit}`, `firstDefault`, `secondDefault`, `increment`, `precision`, `allowNone`, `valueFormat`,
+  `presentationMode`, and `datasets: []`. Its filter target's `fieldMap` is `[{sourceName: "filterField",
+  targetName: <field>}]`. A range filtered `BETWEEN` its two values although its `operator` said `equal`, and the
+  app filtered with the defaults as soon as it opened.
+- **Map:** `itemId` of the web map, `mapTools`, the navigation and popup switches, `selectTool`.
+- **Data expressions:** `arcadeDataSourceItems: [{type: "arcadeItem", itemId (a GUID), name, script,
+  refreshInterval}]`; a dataset reads one through `dataSource: {type: "arcadeDataSource", itemId}`. A serial chart
+  over one used `categoryType: "features"` with the script's fields as `x` and `y`. ArcGIS ran `GroupBy` as one
+  statistics query to the layer (`groupByFieldsForStatistics`, `outStatistics`) rather than reading every feature.
+- **A geometry filter** (written into the item by hand, since the app offers one only between different layers)
+  made the app read the selected feature's geometry and send it to the target's query as itself: `geometry
+  {x, y}`, `geometryType: esriGeometryPoint`, `inSR: 4326`, `spatialRel: esriSpatialRelIntersects`.
+- The app asked this server for `f=pbf` on feature queries and for the layer's statistics with `f=json`; every
+  request was answered.

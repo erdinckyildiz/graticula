@@ -1,0 +1,81 @@
+{
+  "version": "4.33.0",
+  "authoringApp": "ArcGIS Dashboards",
+  "authoringAppVersion": "4.33.0",
+  "maxPaginationRecords": 50000,
+  "maxChartRecords": 10000,
+  "timeZone": "system",
+  "theme": { "id": "light", "type": "defined" },
+  "numberPrefixOverrides": [],
+  "arcadeDataSourceItems": [
+    { "type": "arcadeItem", "itemId": "a1b2c3d4-0000-4000-8000-00000000beef", "name": "By kind", "refreshInterval": 0,
+      "script": "var fs = FeatureSetByPortalItem(Portal('https://portal.example/portal'), '22222222222222222222222222222222', 0, ['kind', 'capacity'], false);\nreturn GroupBy(fs, ['kind'], { name: 'total', expression: 'capacity', statistic: 'SUM' });" }
+  ],
+  "desktopView": {
+    "type": "desktopView",
+    "settings": { "allowElementResizing": false, "allowElementExpansion": true, "allowReset": false },
+    "header": {
+      "type": "header", "title": "{item/title}", "size": "medium", "logoSize": "small", "menuContents": [],
+      "selectors": [
+        { "id": "s-kind", "type": "categorySelectorWidget", "name": "Kind",
+          "category": { "type": "groupByValues", "labelOverrides": [] },
+          "selection": { "type": "single", "operator": "equal", "allowNone": false, "noneLabelPlacement": "first", "defaultSelection": "first" },
+          "displayType": "list", "maxSize": "compact", "presentationMode": "dropdown",
+          "datasets": [{ "type": "serviceDataset", "name": "main", "dataSource": { "type": "layerDataSource", "itemId": "22222222222222222222222222222222", "layerId": 0 },
+            "groupByFields": ["kind"], "orderByFields": ["kind asc"], "outFields": ["kind"],
+            "statisticDefinitions": [{ "statisticType": "count", "onStatisticField": "kind", "outStatisticFieldName": "COUNT_KIND" }] }],
+          "events": [{ "type": "selectionChanged", "actions": [{ "type": "filter", "targets": [{ "id": "w-ind#main" }] }] }] },
+        { "id": "s-cap", "type": "numericSelectorWidget", "name": "Capacity",
+          "selectionType": "range", "operator": "equal", "displayType": "slider",
+          "constraint": { "type": "fixed", "lowerLimit": 0, "upperLimit": 200 },
+          "firstDefault": 10, "secondDefault": 90, "increment": 5, "precision": 0, "allowNone": true, "presentationMode": "panel",
+          "datasets": [],
+          "events": [{ "type": "selectionChanged", "actions": [{ "type": "filter", "targets": [{ "id": "w-list#main", "fieldMap": [{ "sourceName": "filterField", "targetName": "capacity" }] }] }] }] }
+      ]
+    },
+    "widgets": [
+      { "id": "w-ind", "type": "indicatorWidget", "name": "Sites", "valueType": "statistic", "valueField": "objectid",
+        "comparison": "none",
+        "defaultSettings": { "topSection": { "fontSize": 80, "textInfo": {} }, "middleSection": { "fontSize": 160, "textInfo": { "text": "{calculated/value}" } }, "bottomSection": { "fontSize": 80, "textInfo": { "text": "of {calculated/reference} sites" } } },
+        "datasets": [{ "type": "serviceDataset", "name": "main", "dataSource": { "type": "layerDataSource", "itemId": "33333333333333333333333333333333", "layerId": "sites-layer" },
+          "statisticDefinitions": [{ "statisticType": "count", "onStatisticField": "objectid", "outStatisticFieldName": "COUNT_OBJECTID" }] }] },
+      { "id": "w-gauge", "type": "gaugeWidget", "name": "Gauge", "colorThresholds": [],
+        "chartConfig": { "type": "chart", "subType": "statisticGauge", "startAngle": -210, "endAngle": 30, "innerRadius": 75,
+          "axes": [{ "type": "chartAxis", "guides": [
+            { "type": "gaugeGuide", "name": "background", "style": { "color": [210, 214, 220, 255] } },
+            { "type": "gaugeGuide", "name": "value", "style": { "color": [21, 101, 192, 255] } }] }],
+          "series": [{ "type": "gaugeSeries", "x": "COUNT_OBJECTID" }] },
+        "datasets": [
+          { "type": "staticDataset", "name": "min", "data": 0 },
+          { "type": "staticDataset", "name": "max", "data": 100 },
+          { "type": "serviceDataset", "name": "main", "dataSource": { "type": "layerDataSource", "itemId": "22222222222222222222222222222222", "layerId": 0 },
+            "statisticDefinitions": [{ "statisticType": "count", "onStatisticField": "objectid", "outStatisticFieldName": "COUNT_OBJECTID" }] }] },
+      { "id": "w-list", "type": "listWidget", "name": "Sites", "text": "<p>{field/site} — {field/kind}</p>", "selectionMode": "single",
+        "datasets": [{ "type": "serviceDataset", "name": "main", "dataSource": { "type": "layerDataSource", "itemId": "22222222222222222222222222222222", "layerId": 0 }, "orderByFields": ["site asc"] }] },
+      { "id": "w-tab", "type": "tableWidget", "name": "Rows",
+        "dataSettings": { "type": "features", "valueFields": ["site", "kind", "capacity"] },
+        "columnSettings": [{ "fieldName": "site", "title": "Site", "textAlign": "left" }, { "fieldName": "capacity", "title": "Capacity", "textAlign": "right" }],
+        "tableSettings": { "selectionMode": "single" }, "editingEnabled": false,
+        "datasets": [{ "type": "serviceDataset", "name": "main", "dataSource": { "type": "layerDataSource", "itemId": "22222222222222222222222222222222", "layerId": 0 } }] },
+      { "id": "w-grouped", "type": "tableWidget", "name": "Kinds",
+        "dataSettings": { "type": "groupByValues", "fieldName": "kind", "labelOverrides": [] },
+        "datasets": [{ "type": "serviceDataset", "name": "main", "dataSource": { "type": "layerDataSource", "itemId": "22222222222222222222222222222222", "layerId": 0 }, "outFields": ["kind"], "returnDistinctValues": true }] },
+      { "id": "w-details", "type": "detailsWidget", "name": "Details", "showTitle": true, "showContents": true, "showMedia": false, "showAttachments": false,
+        "datasets": [{ "type": "serviceDataset", "name": "main", "dataSource": { "type": "layerDataSource", "itemId": "22222222222222222222222222222222", "layerId": 0 } }] },
+      { "id": "w-rich", "type": "richTextWidget", "name": "Note", "text": "<p>Sites, <strong>counted</strong>, for {item/title}.</p>" },
+      { "id": "w-expr", "type": "serialChartWidget", "name": "By kind", "categoryType": "features",
+        "datasets": [{ "type": "serviceDataset", "name": "main", "dataSource": { "type": "arcadeDataSource", "itemId": "a1b2c3d4-0000-4000-8000-00000000beef" } }],
+        "series": [{ "type": "barSeries", "x": "kind", "y": "total" }] }
+    ],
+    "layout": { "type": "dockingLayout", "rootElement": { "type": "stackLayoutElement", "id": "root", "orientation": "col", "width": 1, "height": 1, "elements": [
+      { "type": "itemLayoutElement", "id": "w-ind", "width": 0.2, "height": 1 },
+      { "type": "itemLayoutElement", "id": "w-gauge", "width": 0.2, "height": 1 },
+      { "type": "itemLayoutElement", "id": "w-list", "width": 0.2, "height": 1 },
+      { "type": "itemLayoutElement", "id": "w-tab", "width": 0.1, "height": 1 },
+      { "type": "itemLayoutElement", "id": "w-grouped", "width": 0.1, "height": 1 },
+      { "type": "itemLayoutElement", "id": "w-details", "width": 0.1, "height": 1 },
+      { "type": "itemLayoutElement", "id": "w-rich", "width": 0.05, "height": 1 },
+      { "type": "itemLayoutElement", "id": "w-expr", "width": 0.05, "height": 1 }] } }
+  },
+  "elementMappings": {}
+}

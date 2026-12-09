@@ -31,6 +31,9 @@
     embeddedContentWidget: "Embedded content",
     categorySelectorWidget: "Category selector",
     numberSelectorWidget: "Number selector",
+    // The name the Dashboards app writes (observed 2026-12-09, version 4.33.0: ADR-320 condition 3). The other is the
+    // name this runtime inferred before an item with one had been seen (D-500), kept because Studio's designer wrote it.
+    numericSelectorWidget: "Number selector",
     dateSelectorWidget: "Date selector",
   };
 
@@ -40,7 +43,10 @@
     headerPanel: "Header",
   };
 
-  const SELECTORS = new Set(["categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
+  const SELECTORS = new Set(["categorySelectorWidget", "numberSelectorWidget", "numericSelectorWidget", "dateSelectorWidget"]);
+
+  /** Whether a type is a number selector, by either name (D-500). */
+  const isNumberSelector = type => type === "numberSelectorWidget" || type === "numericSelectorWidget";
 
   /** A widget type said in words: the drawn name, a known name, or the type itself. */
   function typeName(type) {
@@ -379,13 +385,49 @@
     params.resultRecordCount = String(limit);
     if (dataset.orderBy.length) params.orderByFields = dataset.orderBy.map(orderPart).join(",");
     if (dataset.distinct && !options.geometry) params.returnDistinctValues = "true";
-    if (options.envelope) {
-      params.geometry = JSON.stringify({ ...options.envelope, spatialReference: { wkid: 4326 } });
-      params.geometryType = "esriGeometryEnvelope";
-      params.inSR = "4326";
-      params.spatialRel = "esriSpatialRelIntersects";
-    }
+    Object.assign(params, spatialFilter(options.envelope, options.shape));
     return params;
+  }
+
+  /** The type name of an Esri JSON geometry, or null. */
+  function geometryTypeOf(g) {
+    if (!isObject(g)) return null;
+    if (Number.isFinite(g.x) && Number.isFinite(g.y)) return "esriGeometryPoint";
+    if (Array.isArray(g.points)) return "esriGeometryMultipoint";
+    if (Array.isArray(g.paths)) return "esriGeometryPolyline";
+    if (Array.isArray(g.rings)) return "esriGeometryPolygon";
+    if (["xmin", "ymin", "xmax", "ymax"].every(k => Number.isFinite(g[k]))) return "esriGeometryEnvelope";
+    return null;
+  }
+
+  /**
+   * The shape a geometry filter sends, from the selected features' WGS84 geometries (D-503). Observed (ADR-320, the
+   * Dashboards app at 4.33.0, one point selected in a list): the app sent that feature's own geometry — `geometry`
+   * `{x, y}`, `geometryType: esriGeometryPoint`, `inSR: 4326`, `spatialRel: esriSpatialRelIntersects`. One geometry is
+   * sent as itself and several points as one multipoint; several lines or polygons fall back to their extent, since a
+   * query takes one geometry and the page has no union (INFERRED: a selection of several was not observed).
+   */
+  function selectionShape(geometries) {
+    const shapes = list(geometries).filter(g => geometryTypeOf(g));
+    if (!shapes.length) return null;
+    const strip = g => { const { spatialReference, ...rest } = g; return rest; };
+    if (shapes.length === 1) return { geometry: strip(shapes[0]), geometryType: geometryTypeOf(shapes[0]) };
+    const types = new Set(shapes.map(geometryTypeOf));
+    if ([...types].every(t => t === "esriGeometryPoint" || t === "esriGeometryMultipoint")) {
+      return { geometry: { points: shapes.flatMap(g => (g.points ? g.points : [[g.x, g.y]])) }, geometryType: "esriGeometryMultipoint" };
+    }
+    return null;
+  }
+
+  /** The query parameters of a geometry filter: a shape when there is one, else an envelope, in WGS84. */
+  function spatialFilter(envelope, shape) {
+    if (shape && shape.geometry) {
+      return { geometry: JSON.stringify({ ...shape.geometry, spatialReference: { wkid: 4326 } }), geometryType: shape.geometryType, inSR: "4326", spatialRel: "esriSpatialRelIntersects" };
+    }
+    if (envelope) {
+      return { geometry: JSON.stringify({ ...envelope, spatialReference: { wkid: 4326 } }), geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects" };
+    }
+    return {};
   }
 
   /** Statistics computed in the page from features, for `clientSideStatistics` (§5.4). Answers rows like the server's. */
@@ -430,7 +472,7 @@
   function selectionField(widget) {
     const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
     const raw = widget.raw;
-    if (widget.type === "numberSelectorWidget" || widget.type === "dateSelectorWidget") return raw.field || "value";
+    if (isNumberSelector(widget.type) || widget.type === "dateSelectorWidget") return raw.field || "value";
     if (raw.category && typeof raw.category.fieldName === "string" && raw.category.fieldName) return raw.category.fieldName;
     if (main && main.groupBy.length) return main.groupBy[0];
     return null;
@@ -485,6 +527,7 @@
     const incoming = (options.wiring || wiring(model)).get(`${widgetId}#${datasetName}`) || [];
     const parts = [own, options.extraWhere || ""];
     const boxes = [];
+    const shapes = [];
     let waiting = null;
 
     for (const link of incoming) {
@@ -500,6 +543,7 @@
       }
       if (link.by === "geometry") {
         if (selection.extent) boxes.push(selection.extent);
+        shapes.push(selection.geometries ? selectionShape(selection.geometries) : null);
         continue;
       }
       const sameSource = dataset && sameSourceOf(source, dataset);
@@ -507,7 +551,9 @@
       if (predicate) parts.push(predicate);
     }
 
-    return { where: and(parts), envelope: boxes.length ? unionBoxes(boxes) : null, waiting };
+    // One geometry filter with a shape sends the shape; two filters, or one without, keep the extent (D-503).
+    const shape = shapes.length === 1 && shapes[0] ? shapes[0] : null;
+    return { where: and(parts), envelope: boxes.length ? unionBoxes(boxes) : null, shape, waiting };
   }
 
   /** Whether a source widget's main dataset reads the same layer as a target dataset. */
@@ -665,10 +711,13 @@
     const shown = value === null ? null : percent && max !== min ? (value - min) / (max - min) : value;
     const fraction = value === null || max === min ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
     const thresholds = list(band.colorThresholds).length ? band.colorThresholds : w.colorThresholds;
+    // The current family's axis keeps its two bands as guides named `value` and `background` (observed, 4.33.0).
+    const guides = cfg ? list((list(cfg.axes).find(isObject) || {}).guides).filter(isObject) : [];
+    const guideColour = name => { const g = guides.find(x => x.name === name); return g && isObject(g.style) ? colourOf(g.style.color) : null; };
     return {
       min, max, value, shown, fraction, percent,
-      colour: thresholdColour(percent ? shown : value, thresholds) || band.color || null,
-      track: background.color || null,
+      colour: thresholdColour(percent ? shown : value, thresholds) || band.color || guideColour("value") || null,
+      track: background.color || guideColour("background") || null,
       style: w.style === "meter" ? "meter" : "progress",
       // The classic axis measures from the top; the current family's chartConfig from three o'clock (-210…30 is the
       // same arc as -120…120), so its angles are turned a quarter to read the same way.
@@ -716,8 +765,70 @@
     return { numbers, formatted, top: section("topSection"), middle, bottom: section("bottomSection") };
   }
 
-  /** The columns a table shows: its `fieldInfos` (INFERRED, D-500), else the dataset's fields, else the answer's. */
+  /**
+   * A number selector's settings, whichever shape it is in. Observed (ADR-320 condition 3, `numericSelectorWidget`,
+   * 4.33.0): `selectionType` (`single` | `range`), `operator`, `displayType` (`spinner` | `slider` | `combination`),
+   * `constraint` `{type: "fixed", lowerLimit, upperLimit}` (or `statistic`, limits from a dataset, or none),
+   * `firstDefault`/`secondDefault`, `increment`, `precision`, `allowNone`. A range's filter is `BETWEEN` whatever its
+   * `operator` says: the app sent `capacity BETWEEN 0 AND 100` for a range saved with `operator: "equal"`. The inferred
+   * shape (`selection: {type, min, max, step, operator}`, D-500) is still read.
+   */
+  function numberSelectorSpec(raw) {
+    const w = isObject(raw) ? raw : {};
+    const sel = isObject(w.selection) ? w.selection : {};
+    const c = isObject(w.constraint) ? w.constraint : {};
+    const num = v => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+    const range = (w.selectionType || sel.type) === "range";
+    const fixed = c.type === "fixed";
+    return {
+      range,
+      operator: String(w.operator || sel.operator || "equal"),
+      display: w.displayType === "slider" || w.displayType === "combination" ? w.displayType : "spinner",
+      min: fixed ? num(c.lowerLimit) : num(sel.min),
+      max: fixed ? num(c.upperLimit) : num(sel.max),
+      step: num(w.increment) ?? num(sel.step) ?? 1,
+      precision: num(w.precision),
+      first: num(w.firstDefault),
+      second: num(w.secondDefault),
+      allowNone: w.allowNone !== false,
+      placeholder: typeof w.placeholderText === "string" ? w.placeholderText : "",
+    };
+  }
+
+  /**
+   * The selection a number selector's value or values make (ADR-320 §5.5): `{min, max}` with `""` for an open end. A
+   * single value takes its operator (`equal`, `greater`, `greater_or_equal`, `less`, `less_or_equal`; the strict ones
+   * are written as their inclusive bound, which is what `selectionPredicate` can say — INFERRED, D-500).
+   */
+  function numberSelection(spec, a, b = "") {
+    if (spec.range) return { min: a, max: b };
+    const op = spec.operator;
+    if (op === "greater_or_equal" || op === "greater") return { min: a, max: "" };
+    if (op === "less_or_equal" || op === "less") return { min: "", max: a };
+    return { min: a, max: a };
+  }
+
+  /** The selection a number selector starts with: its defaults, when it has them (observed: the app filters at once). */
+  function numberDefault(spec) {
+    if (spec.range) return spec.first !== null || spec.second !== null ? numberSelection(spec, spec.first ?? "", spec.second ?? "") : null;
+    return spec.first !== null ? numberSelection(spec, spec.first) : null;
+  }
+
+  /**
+   * The columns a table shows. Observed (ADR-320 condition 3, version 4.33.0): `columnSettings`, one `{fieldName, title,
+   * textAlign, …}` per column in order, beside `dataSettings` — `{type: "features", valueFields}` or `{type:
+   * "groupByValues", fieldName}`. Then the `fieldInfos` this runtime inferred before (D-500), which Studio's designer
+   * wrote; then the dataset's fields; then the answer's.
+   */
   function tableColumns(widget, answerFields = []) {
+    const settings = list(widget.raw.columnSettings).filter(c => isObject(c) && typeof c.fieldName === "string" && c.fieldName && c.visible !== false);
+    if (settings.length) return settings.map(c => ({ name: c.fieldName, label: typeof c.title === "string" && c.title ? c.title : c.fieldName, format: isObject(c.valueFormat) ? c.valueFormat : null, align: c.textAlign || null }));
+    const data = isObject(widget.raw.dataSettings) ? widget.raw.dataSettings : null;
+    if (data) {
+      const named = data.type === "groupByValues" ? [data.fieldName, ...list(data.valueFields)] : list(data.valueFields);
+      const names = named.filter(n => typeof n === "string" && n);
+      if (names.length) return [...new Set(names)].map(n => ({ name: n, label: (answerFields.find(f => f.name === n) || {}).alias || n, format: null }));
+    }
     const infos = list(widget.raw.fieldInfos).filter(i => isObject(i) && i.visible !== false && typeof i.fieldName === "string");
     if (infos.length) return infos.map(i => ({ name: i.fieldName, label: i.label || i.fieldName, format: isObject(i.format) ? i.format : null }));
     const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
@@ -922,6 +1033,30 @@
     return s && s.trim() ? s : null;
   }
 
+  /** The first line of an indicator's colour script that Studio's designer wrote, by which it knows the script is its own. */
+  const THRESHOLD_MARK = "// Graticula Studio: colour thresholds";
+
+  /**
+   * An indicator's colour thresholds as an Arcade *advanced formatting* script (D-501). ArcGIS Dashboards 4.33 offers no
+   * colour thresholds for an indicator, and ignored `colorThresholds` on one (measured 2026-12-09, ADR-320): conditional
+   * colour there is a script beside `arcadeEnabled: true`, and the texts it returns replace the widget's own, so the
+   * script returns them all. `stat` names the value in `$datapoint`; `texts` are the top and bottom lines, plain.
+   * Thresholds are `{threshold, color}`; the value takes the colour of the highest it reaches, as `thresholdColour` does.
+   */
+  function thresholdScript(stat, thresholds, texts = {}) {
+    const q = v => JSON.stringify(String(v ?? ""));
+    const rows = list(thresholds).filter(t => isObject(t) && Number.isFinite(Number(t.threshold)) && typeof t.color === "string" && t.color)
+      .sort((a, b) => Number(a.threshold) - Number(b.threshold));
+    return [THRESHOLD_MARK,
+      `var v = $datapoint[${q(stat)}];`,
+      "var c = null;",
+      ...rows.map(t => `if (v >= ${Number(t.threshold)}) { c = ${q(t.color)}; }`),
+      `return { topText: ${q(texts.top)}, middleText: IIf(IsEmpty(v), "", Text(v, "#,##0.##")), middleTextColor: c, bottomText: ${q(texts.bottom)} };`].join("\n");
+  }
+
+  /** Whether an expression is one `thresholdScript` wrote (and the designer may rewrite), or the author's own. */
+  const isThresholdScript = expression => typeof expression === "string" && expression.startsWith(THRESHOLD_MARK);
+
   // ------------------------------------------------------------------------------------------------ numbers
 
   const PREFIX_POWERS = { yotta: 24, zeta: 21, zetta: 21, exa: 18, peta: 15, tera: 12, giga: 9, mega: 6, kilo: 3, base: 0,
@@ -1070,14 +1205,35 @@
    * A template with `{name}` placeholders filled from `values` — escaped, then sanitised as a whole, so a value can
    * neither open a tag nor smuggle a script address into a link. `formatValue(name, value)` formats each one.
    */
-  function fillTemplate(template, values, formatValue = (name, value) => value) {
+  function fillTemplate(template, values, formatValue = (name, value) => value, context = {}) {
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o || {}, k);
     const filled = String(template ?? "").replace(/\{([^{}\s][^{}]*)\}/g, (whole, name) => {
-      const key = name.trim();
-      if (!Object.prototype.hasOwnProperty.call(values || {}, key)) return whole;
+      let key = name.trim();
+      // The current family names its placeholders by kind (observed, 4.33.0): `{field/site}` in a list, `{calculated/value}`
+      // in an indicator, `{expression/x}` from a formatting expression, `{item/title}` and `{app/locale}` from the item
+      // and the page. A plain `{site}` is the older spelling of the first two.
+      if (!has(values, key)) {
+        const m = /^(field|calculated)\/(.+)$/.exec(key);
+        if (m && has(values, m[2])) key = m[2];
+        else if (has(context, key)) return escapeHtml(context[key] ?? "");
+        else return whole;
+      }
       const v = formatValue(key, values[key]);
       return escapeHtml(v === null || v === undefined ? "" : v);
     });
     return sanitizeHtml(filled);
+  }
+
+  /** The `{item/…}` and `{app/…}` placeholders of an item, for `fillTemplate`'s context. */
+  function itemContext(item, locale, timeZone) {
+    const it = isObject(item) ? item : {};
+    const date = v => (Number.isFinite(Number(v)) && v ? new Date(Number(v)).toLocaleDateString(locale) : "");
+    return {
+      "item/title": it.title || "", "item/snippet": it.snippet || "", "item/description": stripTags(it.description || ""),
+      "item/owner": it.owner || "", "item/created": date(it.created), "item/modified": date(it.modified),
+      "item/numViews": it.numViews ?? "", "item/licenseInfo": stripTags(it.licenseInfo || ""),
+      "app/locale": locale || "", "app/timezone": timeZone || "",
+    };
   }
 
   // ------------------------------------------------------------------------------------------------ the designer's edits
@@ -1281,6 +1437,7 @@
     runFormatting, formattingScript,
     selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
+    isNumberSelector, numberSelectorSpec, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,

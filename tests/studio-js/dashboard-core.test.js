@@ -13,6 +13,8 @@ const fixture = name => JSON.parse(fs.readFileSync(path.join(__dirname, "fixture
 
 const current = () => D.read(fixture("dashboard-current.json"));
 const classic = () => D.read(fixture("dashboard-classic.json"));
+// The shapes the Dashboards app wrote at 4.33.0 (ADR-320 condition 3, observed 2026-12-09), written out here by hand.
+const observed = () => D.read(fixture("dashboard-433.json"));
 
 // ------------------------------------------------------------------------------------------------- reading
 
@@ -51,7 +53,7 @@ test("the layout is read in reading order: a column's children left to right, a 
 });
 
 test("every widget type the runtime draws is in a fixture, and anything else is named, not drawn", () => {
-  const types = new Set([...current().widgets.values(), ...classic().widgets.values()].map(w => w.type));
+  const types = new Set([...current().widgets.values(), ...classic().widgets.values(), ...observed().widgets.values()].map(w => w.type));
   for (const type of Object.keys(D.DRAWN)) assert.ok(types.has(type), `${type} is in a fixture`);
   const future = current().widgets.get("w-future");
   assert.equal(future.drawn, false);
@@ -209,6 +211,24 @@ test("a geometry filter collects the selection's extent rather than a where clau
   const c = D.datasetCondition(m, "b", "main", { a: { objectIds: [1, 2], extent: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } } });
   assert.equal(c.where, "1=1");
   assert.deepEqual(c.envelope, { xmin: 0, ymin: 0, xmax: 1, ymax: 1 });
+});
+
+test("a geometry filter sends the selected feature's own shape, as the app did; several points are one multipoint (D-503)", () => {
+  const m = D.read({ widgets: [
+    { id: "a", type: "listWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "x", layerId: 0 } }],
+      events: [{ type: "selectionChanged", actions: [{ type: "filter", targets: [{ targetId: "b#main", by: "geometry" }] }] }] },
+    { id: "b", type: "indicatorWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "y", layerId: 0 }, statisticDefinitions: [{ statisticType: "count", onStatisticField: "id", outStatisticFieldName: "COUNT_ID" }] }] }] });
+  const one = D.datasetCondition(m, "b", "main", { a: { objectIds: [3], extent: { xmin: 32.8, ymin: 39.8, xmax: 32.8, ymax: 39.8 }, geometries: [{ x: 32.8, y: 39.8, spatialReference: { wkid: 4326 } }] } });
+  assert.deepEqual(one.shape, { geometry: { x: 32.8, y: 39.8 }, geometryType: "esriGeometryPoint" });
+  assert.deepEqual(D.spatialFilter(one.envelope, one.shape), { geometry: '{"x":32.8,"y":39.8,"spatialReference":{"wkid":4326}}', geometryType: "esriGeometryPoint", inSR: "4326", spatialRel: "esriSpatialRelIntersects" });
+  assert.deepEqual(D.selectionShape([{ x: 1, y: 2 }, { x: 3, y: 4 }]), { geometry: { points: [[1, 2], [3, 4]] }, geometryType: "esriGeometryMultipoint" });
+  const ring = { rings: [[[0, 0], [1, 0], [1, 1], [0, 0]]] };
+  assert.equal(D.selectionShape([ring]).geometryType, "esriGeometryPolygon");
+  assert.equal(D.selectionShape([ring, { paths: [[[0, 0], [1, 1]]] }]), null, "several lines or polygons fall back to their extent");
+  const two = D.datasetCondition(m, "b", "main", { a: { objectIds: [1, 2], extent: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, geometries: [ring, ring] } });
+  assert.equal(two.shape, null);
+  assert.equal(D.spatialFilter(two.envelope, two.shape).geometryType, "esriGeometryEnvelope");
+  assert.deepEqual(D.spatialFilter(null, null), {});
 });
 
 test("a map layer target takes the filter on that layer", () => {
@@ -488,4 +508,77 @@ test("counts step by whole numbers", () => {
 test("a field every feature holds alone is not chosen to group by, however few features there are", () => {
   assert.equal(D.chooseGroupField([{ name: "name", distinct: 8, largest: 1 }, { name: "kind", distinct: 3, largest: 4 }]), "kind");
   assert.equal(D.chooseGroupField([{ name: "name", distinct: 8, largest: 1 }]), null);
+});
+
+// ------------------------------------------------------------------------------------------------- the 4.33.0 shapes
+
+test("the observed number selector is numericSelectorWidget: a header selector, read with its fixed limits and defaults", () => {
+  const m = observed();
+  assert.ok(m.header.selectors.includes("s-cap"));
+  const w = m.widgets.get("s-cap");
+  assert.equal(w.drawn, true);
+  assert.ok(D.isNumberSelector(w.type) && D.isNumberSelector("numberSelectorWidget"));
+  const spec = D.numberSelectorSpec(w.raw);
+  assert.deepEqual([spec.range, spec.display, spec.min, spec.max, spec.step, spec.first, spec.second], [true, "slider", 0, 200, 5, 10, 90]);
+  assert.deepEqual(D.numberDefault(spec), { min: 10, max: 90 }, "the app filters with the defaults at once");
+  assert.deepEqual(D.numberSelection(spec, 20, 40), { min: 20, max: 40 }, "a range is BETWEEN whatever its operator says");
+});
+
+test("a single-value number selector takes its operator, and the inferred shape is still read", () => {
+  const single = D.numberSelectorSpec({ selectionType: "single", operator: "greater_or_equal", constraint: { type: "none" }, firstDefault: 7 });
+  assert.deepEqual(D.numberDefault(single), { min: 7, max: "" });
+  assert.deepEqual(D.numberSelection({ ...single, operator: "less" }, 3), { min: "", max: 3 });
+  assert.deepEqual(D.numberSelection({ ...single, operator: "equal" }, 3), { min: 3, max: 3 });
+  const old = D.numberSelectorSpec({ selection: { type: "range", operator: "between", min: 0, max: 500, step: 10 } });
+  assert.deepEqual([old.range, old.min, old.max, old.step, old.display], [true, 0, 500, 10, "spinner"]);
+  assert.equal(D.numberDefault(old), null);
+});
+
+test("a table's columns come from columnSettings first, then dataSettings, for features and for grouped values", () => {
+  const m = observed();
+  assert.deepEqual(D.tableColumns(m.widgets.get("w-tab")).map(c => [c.name, c.label, c.align]), [["site", "Site", "left"], ["capacity", "Capacity", "right"]]);
+  const noSettings = D.read({ widgets: [{ id: "t", type: "tableWidget", dataSettings: { type: "features", valueFields: ["a", "b"] }, datasets: [] }] });
+  assert.deepEqual(D.tableColumns(noSettings.widgets.get("t"), [{ name: "a", alias: "Alpha" }]).map(c => c.label), ["Alpha", "b"]);
+  assert.deepEqual(D.tableColumns(m.widgets.get("w-grouped")).map(c => c.name), ["kind"]);
+});
+
+test("the gauge takes its colours from chartConfig's guides named value and background", () => {
+  const g = D.gaugeSpec(observed().widgets.get("w-gauge"), { min: 0, max: 100, main: 6 });
+  assert.equal(g.fraction, 0.06);
+  assert.ok(g.colour && g.track, "both guides are read");
+  assert.notEqual(g.colour, g.track);
+  assert.deepEqual([g.startAngle, g.endAngle], [-120, 120]);
+});
+
+test("placeholders by kind: {calculated/…} in an indicator, {field/…} in a list, {item/…} and {app/…} from the item", () => {
+  const ind = D.indicatorSpec(observed().widgets.get("w-ind"), { main: 6, reference: 24 }, D.prefixesOf(null), "en-US");
+  assert.equal(ind.middle.html, "6");
+  assert.equal(ind.bottom.html, "of 24 sites");
+  const list = observed().widgets.get("w-list");
+  assert.equal(D.fillTemplate(list.raw.text, { site: "Site 01", kind: "Park" }), "<p>Site 01 — Park</p>");
+  const ctx = D.itemContext({ title: "Sites <today>", created: Date.UTC(2026, 0, 2) }, "en-US", "UTC");
+  assert.equal(D.fillTemplate(observed().widgets.get("w-rich").raw.text, {}, undefined, ctx), "<p>Sites, <strong>counted</strong>, for Sites &lt;today&gt;.</p>");
+  assert.equal(D.fillTemplate("{app/locale} {item/unknown} {field/missing}", {}, undefined, ctx), "en-US {item/unknown} {field/missing}");
+  assert.equal(D.fillTemplate("{site}", { site: "x" }), "x", "the plain spelling is still read");
+});
+
+test("a dataset over a data expression is keyed by its arcadeItem, which the item lists with its script", () => {
+  const m = observed();
+  const id = "a1b2c3d4-0000-4000-8000-00000000beef";
+  assert.ok(m.arcadeItems.has(id));
+  assert.match(m.arcadeItems.get(id).script, /GroupBy/);
+  assert.equal(m.widgets.get("w-expr").drawn, true);
+});
+
+test("an indicator's colour thresholds become a formatting script ArcGIS draws, returning every line (D-501)", () => {
+  const A = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "arcade.js"));
+  const script = D.thresholdScript("COUNT_OBJECTID", [{ threshold: 20, color: "#1f5fa8" }, { threshold: 10, color: "#b8422e" }, { threshold: "x", color: "#000000" }], { top: "Sites", bottom: 'of "all"' });
+  assert.ok(D.isThresholdScript(script));
+  assert.equal(D.isThresholdScript("return {}"), false);
+  const run = v => D.runFormatting(A, script, { $datapoint: { COUNT_OBJECTID: v } });
+  assert.deepEqual(run(5), { topText: "Sites", middleText: "5", middleTextColor: null, bottomText: 'of "all"' });
+  assert.equal(run(15).middleTextColor, "#b8422e");
+  assert.equal(run(24).middleTextColor, "#1f5fa8", "the highest threshold reached wins, as thresholdColour does");
+  assert.equal(run(1234.5).middleText, "1,234.5");
+  assert.equal(D.thresholdColour(24, [{ threshold: 20, color: "#1f5fa8" }, { threshold: 10, color: "#b8422e" }]), "#1f5fa8");
 });
