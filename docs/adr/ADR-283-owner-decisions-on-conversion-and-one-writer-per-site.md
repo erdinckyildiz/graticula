@@ -159,6 +159,21 @@ The two questions, as the morning report put them. **(R)** marks the recommendat
      90 s and 2 GB.
    - **arm64: not measured.** The image's arm64 stage lays out the `linuxarm64` zip by the same script, and nothing runs
      it. Owed: one conversion of `corpus/wall.ifc` in the arm64 image (the VPS builds it), with the result written here.
+
+   **DISCHARGED 2026-12-09: measured on arm64, by the repository's script, with the CGAL kernels left out.** On the VPS
+   (aarch64), in a container of its own (`n1209-3d-ifc`, removed afterwards) from a plain `ubuntu:noble` with only
+   `curl`, `python3` and `libsqlite3-0` added: `sh tools/ifcconvert-fetch.sh arm64 /opt/ifc` checked the pinned zip and
+   laid out 39 files, 74 MB, none of them CGAL, GMP or MPFR. *IfcOpenShell IfcConvert 0.9.0post1+b5e509b.* Under
+   `ulimit -v 2097152` as `ModelConverters` runs it, our `corpus/wall.ifc` became 12 triangles, 4.00 x 3.00 x 0.20, one
+   node, the same as on Windows x64. Seven real IFC files from four BIM tools converted there too, each to the same
+   triangles and box as on x64 (ADR-282 condition 2's table): `construction.ifc` 63,624 triangles in 6.9 s at a peak of
+   81 MB, `architect.ifc` 423,466 in 20.8 s at 168 MB, `Schultz_Residence.ifc` 255,389 in 51.2 s at 308 MB, the FZK-Haus
+   21,668 in 7.4 s, and buildingSMART's three in 0.6-4.5 s. **amd64** is CI's: the conformance job's converter step
+   laid IfcConvert out by the same script and converted the wall on v1.0.534 (run 48122579750, 2026-12-08), and the
+   real-model step converted `construction.ifc` there in 2.2 s.
+   - **Found on the way: the binary needs glibc 2.38.** The same run in `debian:bookworm-slim` (glibc 2.36) stopped with
+     *version `GLIBC_2.38' not found (required by /opt/ifc/IfcConvert)*. The image and CI are Ubuntu noble (2.39), so
+     nothing that ships is affected; the script's header now says it, for whoever lays it out elsewhere.
 3. **A tinyusdz-built converter, measured: our own USDA and USDZ convert to glb.** The same parts as condition 2.
    Open: blocked on permission to build third-party source in this session (§4).
    **DISCHARGED 2026-11-20**: built the same night as this ADR by a later session (`tools/usd2glb/`, built against

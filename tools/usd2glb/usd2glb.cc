@@ -155,6 +155,61 @@ bool WriteGlb(const std::vector<Primitive> &prims, const std::string &path) {
   return static_cast<bool>(f);
 }
 
+// tinyusdz's error text with the place in tinyusdz's own source taken out of each line: it writes
+// "[error]<path>/crate-reader.cc[Crate]:ReadBootStrap():6236 Unsupported version", and the path is where tinyusdz was
+// built, which says nothing to the person who uploaded the file (measured 2026-12-09 on Apple's pancakes USDZ, whose
+// crate version tinyusdz does not read). The first two lines left, joined, are the reason, because tinyusdz says what
+// failed first and why second: "Failed to parse USDA: Failed to reconstruct Mesh Prim: Attribute `doubleSided` must be
+// `uniform` variability." (McUsd.usdz, a Mineways export). Empty when nothing is left.
+std::string Plain(const std::string &err) {
+  std::istringstream lines(err);
+  std::string line, said;
+  int kept = 0;
+  while (kept < 2 && std::getline(lines, line)) {
+    if (line.rfind("err_stack", 0) == 0) continue;
+    // Wherever a tag stands in the line: tinyusdz nests one error inside another.
+    for (const char *tag : {"[error]", "[warn]"}) {
+      size_t mark;
+      while ((mark = line.find(tag)) != std::string::npos) {
+        size_t call = line.find("():", mark);
+        size_t at = call == std::string::npos ? mark + std::strlen(tag) : call + 3;
+        while (call != std::string::npos && at < line.size() && line[at] >= '0' && line[at] <= '9') at++;
+        line.erase(mark, at - mark);
+      }
+    }
+    for (size_t twice; (twice = line.find("  ")) != std::string::npos;) line.erase(twice, 1);
+    size_t first = line.find_first_not_of(" \t\r");
+    size_t last = line.find_last_not_of(" \t\r");
+    if (first == std::string::npos) continue;
+    std::string part = line.substr(first, last - first + 1);
+    while (!part.empty() && (part.back() == ':' || part.back() == '.')) part.pop_back();
+    if (part.empty()) continue;
+    said += (kept++ ? ": " : "") + part;
+  }
+  return said;
+}
+
+// The version of a binary USD ("crate") file, or of the first file of a usdz, read from its header: "PXR-USDC" and
+// three version bytes. tinyusdz refuses a crate newer than 0.9.0 with a message that prints those bytes as characters,
+// so version 0.10.0 arrives as a NUL, a newline and a NUL (measured 2026-12-09 on Apple's pancakes USDZ, written by
+// their current tools as crate 0.10.0). False when the file is neither, or too short.
+bool CrateVersion(const std::string &path, int version[3]) {
+  std::ifstream f(path, std::ios::binary);
+  unsigned char head[30];
+  if (!f.read(reinterpret_cast<char *>(head), 30)) return false;
+  std::streamoff at = 0;
+  if (std::memcmp(head, "PK\x03\x04", 4) == 0) {
+    // A usdz is an uncompressed zip whose first file is the stage: its data follows the local header.
+    at = 30 + (head[26] | head[27] << 8) + (head[28] | head[29] << 8);
+  }
+  unsigned char crate[11];
+  f.clear();
+  f.seekg(at);
+  if (!f.read(reinterpret_cast<char *>(crate), 11) || std::memcmp(crate, "PXR-USDC", 8) != 0) return false;
+  for (int k = 0; k < 3; k++) version[k] = crate[8 + k];
+  return true;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -166,7 +221,16 @@ int main(int argc, char **argv) {
   std::string in = argv[1], warn, err;
   tinyusdz::Stage stage;
   if (!tinyusdz::LoadUSDFromFile(in, &stage, &warn, &err)) {
-    std::cerr << "The file is not a USD stage this converter reads: " << err << "\n";
+    int version[3];
+    if (CrateVersion(in, version) && (version[0] > 0 || version[1] > 9)) {
+      std::cerr << "The file is not a USD stage this converter reads: it is binary USD (crate) version " << version[0]
+                << "." << version[1] << "." << version[2]
+                << ", newer than the 0.9.0 this converter reads. Export it as text USD (usda) or as an older crate.\n";
+      return 1;
+    }
+    std::string why = Plain(err);
+    std::cerr << "The file is not a USD stage this converter reads: " << (why.empty() ? "tinyusdz gave no reason" : why)
+              << "\n";
     return 1;
   }
 
@@ -176,7 +240,7 @@ int main(int argc, char **argv) {
   env.scene_config.load_texture_assets = false;
   env.set_search_paths({tinyusdz::io::GetBaseDir(in)});
   if (!converter.ConvertToRenderScene(env, &scene)) {
-    std::cerr << "The stage's meshes could not be read: " << converter.GetError() << "\n";
+    std::cerr << "The stage's meshes could not be read: " << Plain(converter.GetError()) << "\n";
     return 1;
   }
 

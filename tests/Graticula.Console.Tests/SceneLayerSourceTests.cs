@@ -578,6 +578,118 @@ public sealed class SceneLayerSourceTests : ConsoleTest
             await AdminAsync(HttpMethod.Delete, $"/content/documents/{meshId}");
         }
     }
+
+    /// <summary>
+    /// ADR-282 condition 2's run with real models (2026-12-09): a model inside the 64 MB a model may be, but above
+    /// Kestrel's default request body of 30,000,000 bytes, is kept both ways it may come — inline as base64 assetData,
+    /// and as an upload item sent whole — where both were cut off with an unhandled exception, a dropped connection
+    /// instead of an answer. A 32 MB glb of our own: its base64 is 43 MB.
+    /// </summary>
+    [Fact]
+    public async Task A_model_above_the_default_request_body_is_kept_inline_and_as_an_upload_item()
+    {
+        (string token, _) = await SignInAsync();
+        (int status, string body) = await AdminAsync(HttpMethod.Post, "/content/meshes", """{"title":"zz_large_model"}""");
+        Assert.True(status == 201, body);
+        JsonElement made = JsonDocument.Parse(body).RootElement;
+        string meshId = made.GetProperty("id").GetString()!, sceneId = made.GetProperty("scene").GetProperty("id").GetString()!;
+        string root = $"/rest/services/meshes/{meshId}/FeatureServer";
+
+        async Task<(int Status, string Body)> SendAsync(string path, HttpContent content)
+        {
+            using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"{Root}{path}")) { Content = content };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage response = await Http.SendAsync(request);
+            return ((int)response.StatusCode, await response.Content.ReadAsStringAsync());
+        }
+
+        try
+        {
+            byte[] glb = LargeGlb(2_000_000);
+            Assert.True(glb.Length > 30_000_000, $"the model is {glb.Length:N0} bytes, not above Kestrel's default");
+            string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(glb));
+
+            using MultipartFormDataContent whole = new() { { new ByteArrayContent(glb), "file", "large.glb" } };
+            (status, body) = await SendAsync($"{root}/uploads/upload", whole);
+            Assert.True(status == 200, $"{status}: {body}");
+            string item = JsonDocument.Parse(body).RootElement.GetProperty("item").GetProperty("itemID").GetString()!;
+
+            (status, body) = await SendAsync($"{root}/0/uploadAssets", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["assets"] = JsonSerializer.Serialize(new[] { new { assetType = "3D_glb", assetUploadId = item } }), ["f"] = "json",
+            }));
+            JsonElement byItem = JsonDocument.Parse(body).RootElement.GetProperty("uploadResults")[0];
+            Assert.True(byItem.GetProperty("success").GetBoolean(), byItem.GetRawText());
+            Assert.Equal(hash, byItem.GetProperty("assetHash").GetString());
+
+            (status, body) = await SendAsync($"{root}/0/uploadAssets", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["assets"] = JsonSerializer.Serialize(new[] { new { assetType = "3D_glb", assetData = Convert.ToBase64String(glb) } }), ["f"] = "json",
+            }));
+            Assert.True(status == 200, $"{status}: {body[..Math.Min(body.Length, 300)]}");
+            JsonElement inline = JsonDocument.Parse(body).RootElement.GetProperty("uploadResults")[0];
+            Assert.True(inline.GetProperty("success").GetBoolean(), inline.GetRawText());
+            Assert.Equal(hash, inline.GetProperty("assetHash").GetString());
+        }
+        finally
+        {
+            await AdminAsync(HttpMethod.Delete, $"/content/documents/{sceneId}");
+            await AdminAsync(HttpMethod.Delete, $"/content/documents/{meshId}");
+        }
+    }
+
+    private static readonly int[] LargeRoot = [0];
+    private static readonly double[] LargeMin = [0, 0, 0];
+    private static readonly double[] LargeMax = [100, 10, 100];
+
+    /// <summary>A glb of <paramref name="vertices"/> points on a 100 m square, every three of them a triangle, indexed.</summary>
+    private static byte[] LargeGlb(int vertices)
+    {
+        vertices -= vertices % 3;
+        byte[] bin = new byte[(vertices * 12) + (vertices * 4)];
+        Random random = new(1209);
+        for (int i = 0; i < vertices; i++)
+        {
+            BitConverter.TryWriteBytes(bin.AsSpan(i * 12), (float)(random.NextDouble() * 100));
+            BitConverter.TryWriteBytes(bin.AsSpan((i * 12) + 4), (float)(random.NextDouble() * 10));
+            BitConverter.TryWriteBytes(bin.AsSpan((i * 12) + 8), (float)(random.NextDouble() * 100));
+            BitConverter.TryWriteBytes(bin.AsSpan((vertices * 12) + (i * 4)), (uint)i);
+        }
+
+        string json = JsonSerializer.Serialize(new
+        {
+            asset = new { version = "2.0" },
+            scene = 0,
+            scenes = new[] { new { nodes = LargeRoot } },
+            nodes = new[] { new { mesh = 0 } },
+            meshes = new[] { new { primitives = new[] { new { attributes = new { POSITION = 0 }, indices = 1 } } } },
+            accessors = new object[]
+            {
+                new { bufferView = 0, componentType = 5126, count = vertices, type = "VEC3", min = LargeMin, max = LargeMax },
+                new { bufferView = 1, componentType = 5125, count = vertices, type = "SCALAR" },
+            },
+            bufferViews = new[]
+            {
+                new { buffer = 0, byteOffset = 0, byteLength = vertices * 12 },
+                new { buffer = 0, byteOffset = vertices * 12, byteLength = vertices * 4 },
+            },
+            buffers = new[] { new { byteLength = bin.Length } },
+        });
+        byte[] jsonChunk = Encoding.UTF8.GetBytes(json.PadRight((json.Length + 3) / 4 * 4));
+        using MemoryStream glb = new();
+        using BinaryWriter writer = new(glb);
+        writer.Write(0x46546C67u);
+        writer.Write(2u);
+        writer.Write((uint)(12 + 8 + jsonChunk.Length + 8 + bin.Length));
+        writer.Write((uint)jsonChunk.Length);
+        writer.Write(0x4E4F534Au);
+        writer.Write(jsonChunk);
+        writer.Write((uint)bin.Length);
+        writer.Write(0x004E4942u);
+        writer.Write(bin);
+        return glb.ToArray();
+    }
+
     /// <summary>
     /// ADR-280 condition 5: a person places a model with the Maps SDK's Editor — its file chosen in the browser's dialog
     /// (here, the product's own tree from the gallery), a click where it stands, and Create — and the 3D object layer
