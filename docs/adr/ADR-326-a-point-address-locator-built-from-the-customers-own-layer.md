@@ -303,6 +303,11 @@ ADR-258 §5.3's parameters, with these differences for a locator:
    locator — in a headless browser, and the ArcGIS API for Python's `geocode`, `batch_geocode` and `reverse_geocode`,
    against a fixture locator; recorded in §4. *(Discharged 2026-12-08: §4, both clients, every call named here.)*
 5. **Studio.** The screen that makes and tries a locator passes the lead's ux-designer review.
+   **DISCHARGED 2026-12-08** — the first review rejected the screens (a locator had no item page, focus was lost
+   after a failed create, non-point layers were offered); the second confirmed the item page and the focus repairs and
+   rejected three smaller faults (a false "no point layers" while the list loaded, red that never came off, one request
+   per layer). Those were repaired — `/admin/layers` now names each layer's geometry type — and confirmed with the
+   reviewer's own scripts at 1366, 768, 390 and 320 pixels.
 
 ## 6. Consequences
 

@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>9ef6d4f4</code> · 2026-12-08 19:25</p>
+<p class="stamp">Şu commit’ten üretildi: <code>259173cd</code> · 2026-12-08 20:47</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">311</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">812/866</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">43 canlı · 11 kararıyla birlikte ertelendi</div></div>
+<div class="kpi good"><div class="kpi-v">814/866</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">41 canlı · 11 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">245 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">65</div><div class="kpi-l">açık borç</div><div class="kpi-n">361 ödendi · 23 tetiğini bekliyor · 1 kısmen</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">7776</div><div class="kpi-l">test</div><div class="kpi-n">815 kaynak dosya, 363,586 satır</div></div>
+<div class="kpi good"><div class="kpi-v">7776</div><div class="kpi-l">test</div><div class="kpi-n">815 kaynak dosya, 363,588 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">112 madde</span></div><p><b>43 ADR conditions</b> outstanding across 33 decisions — the largest commitment on this page.</p><p><b>65 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">110 madde</span></div><p><b>41 ADR conditions</b> outstanding across 31 decisions — the largest commitment on this page.</p><p><b>65 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -161,9 +161,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-317 · A backup is validated and restored</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-318 · A server that refuses to serve sta</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-319 · The platform store fails over to a</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-324 · A stream service is fed over HTTP </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-325 · A raster function chain is saved a</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-326 · A point-address locator built from</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>İnceleme kapıları (§66)</h2>
@@ -490,9 +488,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">321</td><td>Experience Builder Developer Edition signs in to this portal</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — every request below was made by Developer Edition 1.17 itself against a fixture…</td><td class="num">6/6</td></tr>
 <tr><td class="id">322</td><td>A network analysis service over a line layer, solved by our own code</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the graph, the solver and the wire shapes are ours and tested; the REST surface…</td><td class="num">7/7</td></tr>
 <tr><td class="id">323</td><td>An optional Valhalla adapter behind NAServer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW until condition 3 is measured — the choice of engine rests on its public API…</td><td class="num">4/4</td></tr>
-<tr><td class="id">324</td><td>A stream service is fed over HTTP and pushed over WebSockets</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the service document, the subscribe parameters, the filter messages and the…</td><td class="num">6/7</td></tr>
+<tr><td class="id">324</td><td>A stream service is fed over HTTP and pushed over WebSockets</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the service document, the subscribe parameters, the filter messages and the…</td><td class="num">7/7</td></tr>
 <tr><td class="id">325</td><td>A raster function chain is saved as a new image service</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the REST door is Esri&#x27;s documented GenerateRaster and the arithmetic is the…</td><td class="num">6/7</td></tr>
-<tr><td class="id">326</td><td>A point-address locator built from the customer&#x27;s own layer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the wire format is ADR-258&#x27;s, already read by the Maps SDK and the ArcGIS API…</td><td class="num">4/5</td></tr>
+<tr><td class="id">326</td><td>A point-address locator built from the customer&#x27;s own layer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the wire format is ADR-258&#x27;s, already read by the Maps SDK and the ArcGIS API…</td><td class="num">5/5</td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -756,20 +754,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
-<li><code>9ef6d4f4</code><time>2026-12-08</time><span>Definition documents are services in Studio: searched, shared, deleted and recycled as their own type; the routing card stays current (ADR-322, ADR-324, ADR-326)</span></li>
-<li><code>bc4b01a6</code><time>2026-12-08</time><span>Merge g4-merge (raster, locator, stream) into g4-net: the network service joins the definition documents</span></li>
-<li><code>0e103069</code><time>2026-12-08</time><span>Merge branch &#x27;g4-stream&#x27; into g4-merge</span></li>
-<li><code>36895575</code><time>2026-12-08</time><span>A deleted stream closes with Esri&#x27;s 1001 again; the page reads the root to tell it from a restart (ADR-324 §5.5)</span></li>
-<li><code>f4d9cdda</code><time>2026-12-08</time><span>The live feed&#x27;s track list holds still while it is read, and a deleted stream closes with 4410 (ADR-324 §5.5)</span></li>
-<li><code>d9e73fa5</code><time>2026-12-08</time><span>Merge branch &#x27;g4-geo&#x27; into g4-merge</span></li>
-<li><code>f63c1c9c</code><time>2026-12-08</time><span>Studio: New locator says where the layer read is, takes the red off neutral sentences, and the locator page&#x27;s main task is Try (design review, second look)</span></li>
-<li><code>ff5c0fb1</code><time>2026-12-08</time><span>The layer listing names each layer&#x27;s geometry type, so a caller choosing point layers reads one listing (ADR-326, design review)</span></li>
-<li><code>733c7fa8</code><time>2026-12-08</time><span>ADR-322: a network service is an item in Content; INFERRED (n) amended after the design review; D-511 repaid</span></li>
-<li><code>10c4f089</code><time>2026-12-08</time><span>Studio&#x27;s network screens after their design review: the item page, focus kept through Publish and Save, refusals in plain words (ADR-322)</span></li>
-<li><code>a96a0b6e</code><time>2026-12-08</time><span>A network service is a document item ArcGIS calls a Network Analysis Service: searched, listed, opened and shared like any other (ADR-322, D-511)</span></li>
-<li><code>7a495f4d</code><time>2026-12-08</time><span>Merge branch &#x27;g4-raster&#x27; into g4-merge</span></li>
-<li><code>046cb29e</code><time>2026-12-08</time><span>Save as new layer, the second look&#x27;s five minors: caret kept, a corrected refusal clears, each heard once (ADR-325 §5.10)</span></li>
-<li><code>ddf759b0</code><time>2026-12-08</time><span>A locator refuses a file put in its place, through the portal&#x27;s update and the document API (D-528 in part)</span></li>
+<li><code>259173cd</code><time>2026-12-08</time><span>v1.0.534: analysis services — routing over your own streets, stream services fed over HTTP, raster analysis written as a new image service, and a locator from your own addresses</span></li>
+<li><code>25c52e86</code><time>2026-12-08</time><span>v1.0.533: the README and the overview page say what v1.0.532 made true — Studio designs dashboards, and Experience Builder signs in here</span></li>
+<li><code>00a24ec7</code><time>2026-12-08</time><span>v1.0.532: apps — Studio runs and designs ArcGIS Dashboards items, Experience Builder Developer Edition signs in here, and a command with a bad setting exits again</span></li>
+<li><code>eb8eae90</code><time>2026-11-24</time><span>v1.0.531: the README says what v1.0.530 made true — certificate and Windows sign-in, restore from the console, and a standby</span></li>
+<li><code>2a48770b</code><time>2026-11-23</time><span>v1.0.530: enterprise operations — certificate and Windows sign-in, restore through the API, a standby the store fails over to, and a refusing server that stays up</span></li>
+<li><code>ae8e76c7</code><time>2026-11-23</time><span>v1.0.529: field work and editing — offline out of prototype, extractChanges, contingent values Field Maps narrows by, and Studio&#x27;s own forms and Arcade</span></li>
+<li><code>0bd8450a</code><time>2026-11-22</time><span>v1.0.528: what ArcGIS Enterprise 12.2 clients send — counts, versions, bins and appends answered or refused by name</span></li>
+<li><code>2ad90825</code><time>2026-11-21</time><span>v1.0.527: Pro opens a web scene authored in Studio as it was authored, and Studio&#x27;s scene viewer draws a layer stored in 4326 (ADR-270 c2, ADR-214 c2, ADR-073 amended)</span></li>
+<li><code>2708fbea</code><time>2026-11-20</time><span>v1.0.526: the night of 2026-11-20 — fourteen conditions and six debts closed, and what ArcGIS clients found on the way</span></li>
+<li><code>c4bc8b60</code><time>2026-11-18</time><span>The report PDF engine&#x27;s fonts stay out of /usr/share/fonts, which killed the server&#x27;s map drawing on arm64 (D-428, ADR-302)</span></li>
+<li><code>c466ebed</code><time>2026-11-17</time><span>A feature report can also be a PDF, laid out by OfficeIMO in a child process (ADR-302); Q-240 answered</span></li>
+<li><code>f51d428d</code><time>2026-11-17</time><span>Forms: feature reports, the question types real forms still needed, and scripts in a sandbox (ADR-301, ADR-287 sections 5.26-5.29)</span></li>
+<li><code>bd7a0958</code><time>2026-11-17</time><span>Forms: the Inbox, barcode, search() and pulldata(&quot;@layer&quot;), and annotate (ADR-300, ADR-287 sections 5.22-5.25)</span></li>
+<li><code>79d90218</code><time>2026-11-16</time><span>A view&#x27;s attachments answer only for the rows it shows, and only where it offers Query (ADR-113)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>
