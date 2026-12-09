@@ -25,6 +25,8 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
 {
     private static readonly string[] Fields = ["kapi", "sokak", "mahalle", "ilce", "il", "unit"];
 
+    private static readonly string[] Scopes = ["private", "group", "organization", "allorganizations", "public"];
+
     private static readonly (string No, string Street, string Nbhd, string District, string City, string? Unit, double X, double Y)[] Points =
     [
         ("12", "Lale Sokak", "Gülbahçe Mahallesi", "Çankaya", "Ankara", null, 32.8541, 39.9101),
@@ -224,6 +226,12 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             Assert.False(strangerFolder.TryGetProperty("services", out JsonElement strangerSees)
                 && strangerSees.EnumerateArray().Any(s => s.GetProperty("name").GetString() == $"locators/{id}"),
                 $"A private locator was listed to an anonymous caller: {strangerFolder}");
+            // D-529: to its owner, who its source layer is shared with, so Studio can say who the locator answers that the
+            // layer does not.
+            (_, JsonElement definition) = await GetAsync($"{root}/content/locators/{id}", token);
+            JsonElement sourceSharing = definition.GetProperty("sourceSharing");
+            Assert.Contains(sourceSharing.GetProperty("sharing").GetString(), Scopes);
+            Assert.Equal(JsonValueKind.Array, sourceSharing.GetProperty("groups").ValueKind);
             using (HttpRequestMessage page = new(HttpMethod.Get, $"{root}/rest/services/locators?f=html"))
             {
                 page.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

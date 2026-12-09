@@ -246,13 +246,24 @@ ADR-258 §5.3's parameters, with these differences for a locator:
   gives (`url`, the four extent fields, `name` the locator's title, `singleLineFieldName`, `suggest`, `placefinding`,
   `batch`). **The order is a server setting**, `GET`/`PUT /admin/settings/locators` — an ordered list of locator ids and
   `photon`. A locator joins the end of the list when it is made, and is listed only to a caller who may read it.
-  INFERRED (§5.9 (6)). Each entry carries `zoomScale` 2000, a street's scale (§5.9 (11)). **Studio has no screen for the
-  order yet** — it is set through the API ([D-529](../architecture-debt.md)).
+  INFERRED (§5.9 (6)). Each entry carries `zoomScale` 2000, a street's scale (§5.9 (11)). ~~**Studio has no screen for the
+  order yet** — it is set through the API ([D-529](../architecture-debt.md)).~~ **Since 2026-12-09, Studio's
+  Organization › Settings › Geocoding** (`locator-order.js`) lists the order with Move up, Move down, Remove and Add, and
+  Photon in it when the server has one; the setting is the organization's (TenantRouting's organisation list), so it is
+  there rather than in System › Utility services beside the server's geometry and routing services.
 - **Studio** (`locator-studio.js`, *New item › Locator*) makes one from a layer — pick the layer, map its fields to the
   roles (guessed from Turkish and English field names), name it — and tries it: a search box that shows the candidates
   with their scores and kinds. The organisation's locators are listed above, each with *Try*. A locator starts private;
-  **nothing warns when it is shared more widely than its layer**, which would let a reader find the addresses of a layer
-  they cannot open ([D-529](../architecture-debt.md)).
+  ~~**nothing warns when it is shared more widely than its layer**, which would let a reader find the addresses of a layer
+  they cannot open ([D-529](../architecture-debt.md)).~~ **Since 2026-12-09 its item page and its share dialog say so**:
+  `GET /content/locators/{id}` gives whoever manages the locator its layer's sharing (`sourceSharing`, the groups named
+  only to a reader who manages the layer too), and Studio names the readers who may use the locator and not open the
+  layer — anybody not signed in, the other organizations, the organization, or a group — for the sharing saved and for
+  the choice on screen in the dialog. **The server's answer is unchanged, and that is §3's decision, not an oversight:**
+  a locator answers from its own index whoever may read the locator, as a view answers from its layer, and the owner
+  confirmed this record as a whole on 2026-12-08. The night's brief asked that a locator never answer more than its
+  layer's readers if this were found; it was found, and it is the decision §3 already records, so the warning is what
+  was owed. Reversing it is the owner's to choose.
 
 ### 5.8 What is out, and v1-scope
 

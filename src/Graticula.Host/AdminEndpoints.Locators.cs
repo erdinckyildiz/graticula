@@ -71,7 +71,8 @@ internal static partial class AdminEndpoints
         return Results.Json(new { locators = found });
     }
 
-    private static object LocatorSummary(HttpContext context, Document document, LocatorDefinition? definition, LocatorIndexState state)
+    private static object LocatorSummary(
+        HttpContext context, Document document, LocatorDefinition? definition, LocatorIndexState state, object? sourceSharing = null)
     {
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
@@ -88,6 +89,8 @@ internal static partial class AdminEndpoints
             fields = definition?.Fields,
             index = state,
             modified = document.Modified,
+            // D-529: who the source layer is shared with, on GET /content/locators/{id} to whoever manages the locator.
+            sourceSharing,
         };
     }
 
@@ -214,13 +217,56 @@ internal static partial class AdminEndpoints
 
     /// <summary>A locator: its definition and its index's state on this node.</summary>
     private static async Task<IResult> GetLocatorAsync(
-        HttpContext context, string id, IDocumentStore documents, LocatorIndexes indexes, CancellationToken cancellation)
+        HttpContext context, string id, IDocumentStore documents, LocatorIndexes indexes, IGroupDirectory groups, CancellationToken cancellation)
     {
         (Document? document, LocatorDefinition? definition, IResult? refused) =
             await LocatorOfAsync(context, id, documents, cancellation).ConfigureAwait(false);
 
-        return refused ?? Results.Json(LocatorSummary(context, document!, definition, indexes.StateOf(document!.Id)));
+        if (refused is not null || document is null || definition is null)
+        {
+            return refused ?? Refuse(500, "The locator could not be read.");
+        }
+
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        // D-529: to whoever manages the locator, who its source layer is shared with, so Studio can say who the locator
+        // answers that the layer does not. ADR-326 §3: a locator answers from its own index, so a reader of the locator
+        // who cannot open the layer still finds its addresses one at a time — the owner's choice, said where it is made.
+        if (!LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization)
+            || await indexes.LayerAsync(definition!, cancellation).ConfigureAwait(false) is not { Layer: { } layer })
+        {
+            return Results.Json(LocatorSummary(context, document, definition, indexes.StateOf(document.Id)));
+        }
+
+        // The groups by name, as the share dialog names the locator's — only to a reader who may manage the layer too;
+        // to anyone else the layer's groups are counted, not named.
+        bool managesLayer = LayerAccess.MayManage(layer.Owner, current.Principal, current.Authorization);
+        List<string> names = [];
+
+        if (managesLayer && layer.SharedWith.Length > 0)
+        {
+            HashSet<Guid> wanted = [.. layer.SharedWith];
+            names = [.. (await groups.ListAsync(current.Principal.Id, all: true, cancellation).ConfigureAwait(false))
+                .Where(g => wanted.Contains(g.Id)).Select(g => g.Name)];
+        }
+
+        return Results.Json(LocatorSummary(context, document, definition, indexes.StateOf(document.Id), new
+        {
+            sharing = ScopeWord(layer.Sharing),
+            groups = names,
+            groupsUnnamed = managesLayer ? 0 : layer.SharedWith.Length,
+        }));
     }
+
+    /// <summary>A scope in the words a document's sharing is written in (Studio's <c>MAP_SCOPES</c>).</summary>
+    internal static string ScopeWord(SharingScope scope) => scope switch
+    {
+        SharingScope.Public => "public",
+        SharingScope.AllOrganizations => "allorganizations",
+        SharingScope.Organization => "organization",
+        SharingScope.Group => "group",
+        _ => "private",
+    };
 
     /// <summary>Rebuilds a locator's index now and waits for it — its owner's or an administrator's (ADR-326 §5.3).</summary>
     private static async Task<IResult> RebuildLocatorAsync(

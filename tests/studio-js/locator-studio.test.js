@@ -84,3 +84,40 @@ test("the layer listing's geometry type is enough to keep only point layers", ()
   const rows = [{ name: "a", geometryType: "esriGeometryPoint" }, { name: "b", geometryType: "esriGeometryPolygon" }, { name: "c", geometryType: null }];
   assert.deepEqual(rows.filter(L.lcIsPointLayer).map(r => r.name), ["a"]);
 });
+
+// D-529: who may use a locator and may not open its source layer, which its item page and its share dialog say.
+test("a locator shared no wider than its layer warns nobody", () => {
+  assert.deepEqual(L.lcBeyond({ sharing: "private", groups: [] }, { sharing: "public", groups: [] }), []);
+  assert.deepEqual(L.lcBeyond({ sharing: "organization", groups: [] }, { sharing: "organization", groups: [] }), []);
+  assert.deepEqual(L.lcBeyond({ sharing: "group", groups: ["survey"] }, { sharing: "group", groups: ["survey", "gis"] }), []);
+  // A group adds nobody to an organization's layer: its members read the layer already.
+  assert.deepEqual(L.lcBeyond({ sharing: "private", groups: ["survey"] }, { sharing: "organization", groups: [] }), []);
+  assert.equal(L.lcBeyondSentence([], "hosted/addresses"), "");
+});
+
+test("a public locator over an organization's layer reaches strangers and other organizations", () => {
+  const beyond = L.lcBeyond({ sharing: "public", groups: [] }, { sharing: "organization", groups: [] });
+  assert.deepEqual(beyond, ["anonymous", "otherorgs"]);
+  assert.equal(L.lcBeyondSentence(beyond, "hosted/addresses"),
+    "Shared more widely than its layer: anybody who is not signed in and members of the other organizations on this server "
+    + "can use this locator but cannot open hosted/addresses. The locator answers them from its own index, so they can find "
+    + "that layer's addresses one search at a time. Share the layer as widely, or share the locator less widely, if they should not.");
+});
+
+test("an organization's locator over a private layer reaches the organization; a group the layer lacks is named", () => {
+  assert.deepEqual(L.lcBeyond({ sharing: "organization", groups: [] }, { sharing: "private", groups: [] }), ["org"]);
+  assert.deepEqual(L.lcBeyond({ sharing: "group", groups: ["survey", "gis"] }, { sharing: "group", groups: ["gis"] }),
+    [{ group: "survey", sure: true }]);
+  assert.match(L.lcBeyondSentence([{ group: "survey", sure: true }], "hosted/a"), /^Shared more widely than its layer: members of the group “survey” can use/);
+});
+
+test("when the layer's groups are not named to the reader, a group is only possibly beyond it", () => {
+  const beyond = L.lcBeyond({ sharing: "group", groups: ["survey"] }, { sharing: "group", groups: [], groupsUnnamed: 1 });
+  assert.deepEqual(beyond, [{ group: "survey", sure: false }]);
+  assert.match(L.lcBeyondSentence(beyond, "hosted/a"), /^Shared more widely than its layer: members of the group “survey” may be able to use this locator/);
+});
+
+test("on a server of one organization, nobody is said to be in another", () => {
+  assert.deepEqual(L.lcBeyond({ sharing: "public", groups: [] }, { sharing: "organization", groups: [] }, false), ["anonymous"]);
+  assert.deepEqual(L.lcBeyond({ sharing: "allorganizations", groups: [] }, { sharing: "organization", groups: [] }, false), []);
+});

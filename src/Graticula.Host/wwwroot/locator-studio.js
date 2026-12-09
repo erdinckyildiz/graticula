@@ -117,7 +117,52 @@
     return null;
   }
 
+  /** How widely a scope reaches, for comparing a locator's with its layer's; a group scope adds only its groups. */
+  const lcRank = scope => ({ public: 3, allorganizations: 2, organization: 1, org: 1 }[scope] || 0);
+
+  /**
+   * Who may use the locator and may not open its source layer — D-529. `locator` and `layer` are `{ sharing, groups }`,
+   * sharing in the words of Studio's MAP_SCOPES and groups by name; `layer.groupsUnnamed` counts groups the reader is not
+   * told the names of. Answers the reader classes in order, widest first: `anonymous`, `otherorgs`, `org`, and
+   * `{ group, sure }` for a locator group the layer is not shared with (`sure` false when the layer has unnamed groups).
+   */
+  function lcBeyond(locator, layer, multiTenant = true) {
+    const mine = lcRank(locator.sharing);
+    const theirs = lcRank(layer.sharing);
+    const beyond = [];
+    if (mine >= 3 && theirs < 3) beyond.push("anonymous");
+    // Only where there are other organizations to reach (console.js `isMultiTenant`).
+    if (mine >= 2 && theirs < 2 && multiTenant) beyond.push("otherorgs");
+    if (mine >= 1 && theirs < 1) beyond.push("org");
+    // A group adds readers only where the scope does not already reach them: the organization's members read anything
+    // shared with the organization, whichever groups they are in.
+    if (mine < 1 && theirs < 1) {
+      const held = new Set(layer.groups || []);
+      const unnamed = Number(layer.groupsUnnamed || 0) > 0;
+      for (const group of locator.groups || []) {
+        if (!held.has(group)) beyond.push({ group, sure: !unnamed });
+      }
+    }
+    return beyond;
+  }
+
+  /** The warning for those readers, or "" when there are none. */
+  function lcBeyondSentence(beyond, layerName) {
+    if (!beyond.length) return "";
+    const words = { anonymous: "anybody who is not signed in", otherorgs: "members of the other organizations on this server",
+      org: "members of this organization" };
+    const groups = beyond.filter(b => typeof b === "object");
+    const named = beyond.filter(b => typeof b === "string").map(b => words[b]);
+    if (groups.length) named.push(`members of ${groups.length === 1 ? "the group" : "the groups"} ${groups.map(g => `“${g.group}”`).join(", ")}`);
+    const who = named.length > 1 ? `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}` : named[0];
+    const can = groups.length && groups.every(g => !g.sure) && named.length === 1 ? "may be able to" : "can";
+    return `Shared more widely than its layer: ${who} ${can} use this locator but cannot open ${layerName}. `
+      + "The locator answers them from its own index, so they can find that layer's addresses one search at a time. "
+      + "Share the layer as widely, or share the locator less widely, if they should not.";
+  }
+
   const api = {
+    lcBeyond, lcBeyondSentence, lcRank,
     lcLayerSentence, lcSharingLabel, lcRoles, lcGuessRoles, lcUsableFields, lcIsPointLayer, lcMappingProblem, lcHitRows, lcHitSentence, lcFold, lcScore,
   };
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
@@ -175,6 +220,8 @@
       .lc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 12px; }
       .lc-facts dt { font-weight: 600; }
       .lc-facts dd { margin: 0; min-width: 0; }
+      .lc-wider { display: block; margin: 4px 0 12px; overflow-wrap: anywhere; }
+      .lc-wider:empty { display: none; }
       button[aria-disabled="true"] { opacity: .6; cursor: progress; }
       @media (max-width: 480px) {
         .lc-roles { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -440,6 +487,9 @@
     }
     const source = locator.source || {};
     const service = `${source.folder ? source.folder + "/" : ""}${source.service || ""}`;
+    // D-529: who may use the locator and may not open its layer — said to whoever manages it, who chose its sharing.
+    lcSource = locator.sourceSharing ? { id: doc.id, layer: service, sharing: locator.sourceSharing } : null;
+    const wider = lcSource ? lcBeyondSentence(lcBeyond({ sharing: doc.sharing, groups: doc.groups || [] }, lcSource.sharing, lcMultiTenant()), service) : "";
     const roles = lcRoles.filter(r => locator.fields && locator.fields[r.role])
       .map(r => `${lcEscape(r.label)}: <code>${lcEscape(locator.fields[r.role])}</code>`).join("<br>");
     box.innerHTML = `
@@ -452,6 +502,7 @@
         <dt>Fields</dt><dd>${roles || "—"}</dd>
         <dt>Index</dt><dd id="lcItemIndex">${lcEscape(lcIndexLine(locator.index))}</dd>
       </dl>
+      ${wider ? `<p class="warn-inline lc-wider" id="lcItemWider" role="note">${lcEscape(wider)}</p>` : ""}
       ${locator.mayManage ? `<button type="button" id="lcRebuild" aria-describedby="lcItemSays">Rebuild</button>
         <span class="hint">Reads the layer again now. A hosted layer's locator is rebuilt on its own when the layer changes.</span>` : ""}
       <p class="hint" id="lcItemSays" role="status" aria-live="polite"></p>
@@ -478,7 +529,55 @@
     button.removeAttribute("aria-disabled");
   }
 
+  /** Whether the server holds several organizations, as console.js knows it; true when it cannot say. */
+  // eslint-disable-next-line no-undef
+  const lcMultiTenant = () => (typeof isMultiTenant === "function" ? !!isMultiTenant() : true);
+
+  /** The locator item page's source layer and its sharing, which the share dialog compares its choice with. */
+  let lcSource = null;
+
+  /** The document the share dialog is open for. */
+  let lcShareDoc = null;
+
+  /** The share dialog's choice, in the words lcBeyond reads. */
+  function lcShareChoice() {
+    return {
+      sharing: (document.querySelector('input[name="docShareScope"]:checked') || {}).value || "private",
+      // Until the dialog's group list has arrived, the groups it is saved with are the ones it has.
+      groups: document.querySelector("[data-doc-group]")
+        ? [...document.querySelectorAll("[data-doc-group]:checked")].map(b => b.dataset.docGroup)
+        : (lcShareDoc && lcShareDoc.groups) || [],
+    };
+  }
+
+  function lcShareSay() {
+    const warn = $("lcShareWarn");
+    if (!warn || !lcSource) return;
+    const sentence = lcBeyondSentence(lcBeyond(lcShareChoice(), lcSource.sharing, lcMultiTenant()), lcSource.layer);
+    // Said again only when it changed, since the region is read out.
+    if (warn.textContent !== sentence) warn.textContent = sentence;
+  }
+
+  /**
+   * Called by console.js once the share dialog is open for a locator: a line, in a region with aria-live that is in the
+   * dialog before it speaks, saying who the choice on screen would let use the locator without opening its layer.
+   */
+  function lcShareWarning(doc) {
+    const body = $("docShareBody");
+    if (!body || !doc || doc.kind !== "locator" || !lcSource || lcSource.id !== doc.id || $("lcShareWarn")) return;
+    lcShareDoc = doc;
+    const warn = document.createElement("p");
+    warn.id = "lcShareWarn";
+    warn.className = "warn-inline lc-wider";
+    warn.setAttribute("aria-live", "polite");
+    body.insertBefore(warn, $("docShareSays"));
+    // The dialog's groups arrive later; a change to any choice says the line again.
+    if (!body.dataset.lcListens) { body.dataset.lcListens = "1"; body.addEventListener("change", lcShareSay); }
+    setTimeout(lcShareSay, 150);
+  }
+
   root.GraticulaLocatorStudio.lcItem = lcItem;
+  root.GraticulaLocatorStudio.lcShareWarning = lcShareWarning;
 
   document.addEventListener("change", event => {
     if (event.target instanceof Element && event.target.id === "lcLayer") lcChooseLayer();

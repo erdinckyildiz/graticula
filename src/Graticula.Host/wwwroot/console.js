@@ -3586,7 +3586,8 @@ const SUBPAGES = {
   // Organization's screens. It draws them in two levels rather than one column — `ORG_SETTINGS`.
   // Utility services left on 2026-10-26 (ADR-221 §5.3): its one setting, the geometry service clients use, is the
   // server's, and it is System's Utility services page now.
-  members: [["members", "Members"], ["general", "General"], ["orgsettings", "Map"], ["roles", "Member roles"],
+  // Geocoding (D-529): the organization's locator order, after Map as Portal's Utility services follow its Map settings.
+  members: [["members", "Members"], ["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["roles", "Member roles"],
     ["signin", "Security"], ["collaborations", "Collaborations"], ["apps", "Apps"], ["webhooks", "Webhooks"]],
 };
 
@@ -3598,7 +3599,7 @@ const SUBPAGES = {
  * Organization › Settings › General has them, and the one page here every member reads.
  */
 // Webhooks last (ADR-266 condition 2), as Portal for ArcGIS lists them after its other settings.
-const ORG_SETTINGS = [["general", "General"], ["orgsettings", "Map"], ["roles", "Member roles"], ["signin", "Security"],
+const ORG_SETTINGS = [["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["roles", "Member roles"], ["signin", "Security"],
   ["collaborations", "Collaborations"], ["webhooks", "Webhooks"]];
 
 /**
@@ -3694,6 +3695,8 @@ const SCREEN_SURFACE = {
   members: "studio",
   general: "studio",
   orgsettings: "studio",
+  // D-529: the organization's locator order (locator-order.js).
+  orggeocoding: "studio",
   collaborations: "studio",
   webhooks: "studio",
   search: "studio",
@@ -4539,6 +4542,7 @@ function openScreen(surface, screen, folder) {
   if (screen === "organizations") section("organizations", loadTenants, "tnRows");
   if (screen === "general") { section("organization", loadOrganizationProfile); loadOrgComments(); }
   if (screen === "orgsettings") section("settings", loadOrgSettings);
+  if (screen === "orggeocoding" && typeof loLoad === "function") section("geocoding", loLoad);
   if (screen === "utilities") {
     section("utility services", loadSystemServices, "sysRows");
     section("settings", loadGeometryService);
@@ -36577,6 +36581,8 @@ document.addEventListener("click", async event => {
     }).catch(e => { $("docShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
     $("docShare").showModal();
     $("docShareTitle").focus();
+    // D-529: a locator says who the choice would let use it without opening its layer (locator-studio.js).
+    if (doc.kind === "locator") globalThis.GraticulaLocatorStudio?.lcShareWarning?.(doc);
     return;
   }
 
