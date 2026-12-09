@@ -380,13 +380,17 @@ public sealed class PostgresJobStore : IJobStore
         CancellationToken cancellationToken,
         string? worker = null)
     {
-        if (status is not (JobStatus.Done or JobStatus.Failed))
+        // <b>Cancelled, for an analysis or a tool run — D-531.</b> Their cancel is a mark the run reads, so the run itself
+        // (or the cancel route, for one still queued) finishes the job as Cancelled; the SQL below lets that status land
+        // only on those two kinds. It was refused here for every kind, so cancelling a running analysis threw from its
+        // runner's catch — out of the background service — and stopped the host (measured 2026-12-09, GenerateRaster).
+        if (status is not (JobStatus.Done or JobStatus.Failed or JobStatus.Cancelled))
         {
             throw new ArgumentException(
-                $"'{status}' is not an ending. A job finishes as Done or Failed; Queued and Running "
-                + "are where it was, and Cancelled is reached only by cancelling a tile seed, a tile "
-                + "export or a feature export, through ITileSeedStore.CancelAsync, ITileExportStore.CancelAsync "
-                + "or IFeatureExportStore.CancelAsync.",
+                $"'{status}' is not an ending. A job finishes as Done, Failed or — an analysis or a tool run — "
+                + "Cancelled; Queued and Running are where it was, and a tile seed, a tile export or a feature "
+                + "export is cancelled through ITileSeedStore.CancelAsync, ITileExportStore.CancelAsync or "
+                + "IFeatureExportStore.CancelAsync.",
                 nameof(status));
         }
 
@@ -415,6 +419,7 @@ public sealed class PostgresJobStore : IJobStore
                    lease_until = null
              where id = @id and status in ('queued', 'running')
                and (@worker is null or claimed_by = @worker)
+               and (@status <> 'cancelled' or kind in ('analysis.run', 'tool.run'))
             """;
 
         await using NpgsqlCommand command = _dataSource.CreateCommand(Sql);

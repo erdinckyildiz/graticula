@@ -326,7 +326,8 @@ public interface IJobStore
     /// <summary>Marks a job finished, one way or the other.</summary>
     /// <param name="id">Which job.</param>
     /// <param name="status">
-    /// <see cref="JobStatus.Done"/> or <see cref="JobStatus.Failed"/>. Anything else is refused.
+    /// <see cref="JobStatus.Done"/> or <see cref="JobStatus.Failed"/>, or <see cref="JobStatus.Cancelled"/> for an
+    /// analysis or a tool run (D-531), which lands on no other kind. Anything else is refused.
     /// </param>
     /// <param name="detail">What came of it, as JSON, or null to leave what is there.</param>
     /// <param name="failure">Why it stopped, when it failed.</param>
