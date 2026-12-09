@@ -288,8 +288,8 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
         void U32(long v) { for (int i = 0; i < 4; i++) tiff.Add((byte)(v >> (8 * i))); }
         void Entry(int tag, int type, long count, long value) { U16(tag); U16(type); U32(count); U32(value); }
 
-        byte[] model = Encoding.ASCII.GetBytes("Graticula Test Camera ");
-        byte[] when = Encoding.ASCII.GetBytes("2026:12:10 03:00:00 ");
+        byte[] model = Encoding.ASCII.GetBytes("Graticula Test Camera\0");
+        byte[] when = Encoding.ASCII.GetBytes("2026:12:10 03:00:00\0");
         // Offsets from the TIFF header: IFD0 at 8 (4 entries), then Exif IFD (1 entry), GPS IFD (4 entries), then data.
         const int Ifd0 = 8, Ifd0Size = 2 + (4 * 12) + 4;
         const int ExifIfd = Ifd0 + Ifd0Size, ExifSize = 2 + 12 + 4;
@@ -323,7 +323,7 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
             U32(d);
         }
 
-        byte[] app1 = [.. "Exif  "u8.ToArray(), .. tiff];
+        byte[] app1 = [.. "Exif\0\0"u8.ToArray(), .. tiff];
         int length = app1.Length + 2;
         return [0xFF, 0xD8, 0xFF, 0xE1, (byte)(length >> 8), (byte)length, .. app1,
             0xFF, 0xDB, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xD9];
