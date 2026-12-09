@@ -716,7 +716,12 @@ internal static partial class ArcGisAdminEndpoints
     /// <summary>The capability string ArcGIS writes: Query, and what the owner offers.</summary>
     private static string Capabilities(ServiceStewardship? stewardship)
     {
-        IReadOnlyList<string> offered = stewardship?.EditingOffered ?? stewardship?.Ceiling ?? AdminEndpoints.OwnerOperations;
+        // Unchosen is off for Extract alone (owner decision 2026-09-30, ADR-106 §5.5), as the layer catalog serves it. This
+        // said Extract for a service whose owner had chosen nothing, and a script that read it and sent it back to
+        // updateDefinition — the ArcGIS API for Python's way to add ChangeTracking (ADR-311 §5.2), and Studio's switch
+        // (D-470) — turned Export data on by the round trip.
+        IReadOnlyList<string> offered = stewardship?.EditingOffered
+            ?? [.. (stewardship?.Ceiling ?? AdminEndpoints.OwnerOperations).Where(op => op != "Extract")];
         List<string> all = ["Query", .. offered.Where(op => op != "Query")];
         if (offered.Any(op => op is "Create" or "Update" or "Delete"))
         {

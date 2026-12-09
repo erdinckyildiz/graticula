@@ -65,10 +65,10 @@ public sealed class WebMapFormTests : ConsoleTest
         await Browser.EvaluateAsync<bool>(
             "(() => { const s = document.querySelector('[data-wmf-mode=visibilityExpression]'); s.value = 'expression';"
             + " s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
-        await Browser.EvaluateAsync<bool>(Type("textarea[data-wmf-expr=visibilityExpression]", "Area($feature) > 1"));
+        await Browser.EvaluateAsync<bool>(Type("textarea[data-wmf-expr=visibilityExpression]", "AreaGeodetic($feature) > 1"));
         await ClickAsync("[data-wmf-act=test][data-wmf-prop=visibilityExpression]");
         await WaitForAsync(
-            "document.querySelector('.wmf-expr:has(textarea[data-wmf-expr=visibilityExpression]) .wmf-answer').textContent.includes('Area is not built')",
+            "document.querySelector('.wmf-expr:has(textarea[data-wmf-expr=visibilityExpression]) .wmf-answer').textContent.includes('AreaGeodetic is not built')",
             "An expression calling a function Studio does not have did not say which.");
         await Browser.EvaluateAsync<bool>(Type("textarea[data-wmf-expr=visibilityExpression]", "$feature.reading > 0"));
 
@@ -173,7 +173,8 @@ public sealed class WebMapFormTests : ConsoleTest
         await WaitForAsync("document.getElementById('edit-reading-says').textContent === 'Reading is required.'"
             + " && document.activeElement === document.getElementById('wmf-n-reading')", "An empty required field was not refused on itself.");
         Assert.Empty(await WritesAsync());
-        Assert.Equal("edit-reading-desc edit-reading-says", await Browser.EvaluateAsync<string>("document.getElementById('wmf-n-reading').getAttribute('aria-describedby')"));
+        // The expression's message joins them (UX review 2026-12-10, M5): what failed describes the control too.
+        Assert.StartsWith("edit-reading-desc edit-reading-says", await Browser.EvaluateAsync<string>("document.getElementById('wmf-n-reading').getAttribute('aria-describedby')"));
 
         // The error goes as soon as the field holds a value, not at the next save (UX review, finding 5).
         await Browser.EvaluateAsync<bool>(Type("#wmf-n-reading", "3"));

@@ -597,7 +597,7 @@
     get size() { return this.map.size; }
   }
 
-  /** A geometry as ArcGIS JSON. Studio's engine reads its kind and properties; it builds no operation on it (D-476). */
+  /** A geometry as ArcGIS JSON: its kind and properties, and the planar operations of the geometry section (D-476). */
   class ArcGeometry {
     constructor(json) {
       this.json = json || {};
@@ -944,6 +944,8 @@
       this.profile = new Map(Object.entries(profile || {}).map(([k, v]) => [k.toLowerCase(), v]));
       this.functions = functions;
       this.zone = options.zone;
+      // D-479: the execution locale — the language day and month names are written and read in. INFERRED: the reader's browser language, as the time zone is the browser's.
+      this.locale = options.locale || "en-US";
       this.refusedVariables = options.refusedVariables || {};
       // Where an extension's functions find what the caller lends them (arcade-featureset.js: the FeatureSets a
       // dashboard has fetched). The engine itself still makes no request (ADR-313).
@@ -965,7 +967,9 @@
         if (e instanceof ArcadeError) {
           if (e.line === null && this.line !== null) {
             const Kind = e.constructor;
-            throw new Kind(e.arcadeMessage, this.line);
+            const again = new Kind(e.arcadeMessage, this.line);
+            if (e.failedLayer) again.failedLayer = e.failedLayer;
+            throw again;
           }
           throw e;
         }
@@ -1376,11 +1380,11 @@
   });
   builtin("Number", (_, args) => {
     arity("Number", args, 1, 2);
-    if (args.length === 2 && args[1] !== null && args[1] !== "") {
-      throw new NotBuiltFunction("The Arcade function Number is not built in Studio's form engine for a text pattern; "
-        + "Number(value) is.");
-    }
     const value = args[0];
+    // D-479: a text read by a pattern. INFERRED: a value that is not text is converted as it would be without one.
+    if (args.length === 2 && args[1] !== null && args[1] !== "" && typeof value === "string") {
+      return numberByPattern(value, toText(args[1]));
+    }
     if (value instanceof ArcDate) return value.ms;
     if (value instanceof ArcDateOnly) return value.epochUtc;
     if (value instanceof ArcTime) return value.ms;
@@ -1484,7 +1488,7 @@
       arity("Concatenate", args, 1, 3);
       const separator = args.length > 1 ? toText(args[1]) : "";
       const pattern = args.length > 2 ? args[2] : null;
-      return args[0].map(v => (pattern !== null && pattern !== "" ? formatText(v, pattern) : toText(v))).join(separator);
+      return args[0].map(v => (pattern !== null && pattern !== "" ? formatText(v, pattern, _.locale) : toText(v))).join(separator);
     }
     // INFERRED (ADR-235 §5.8): a first argument that is not an array joins every argument with no separator.
     return args.map(toText).join("");
@@ -1568,7 +1572,7 @@
     if (!/^[0-9a-f]{32}$/.test(hex)) return "";
     return guidText(hex, toText(args[1]));
   });
-  builtin("Text", (_, args) => { arity("Text", args, 1, 2); return formatText(args[0], args.length > 1 ? args[1] : null); });
+  builtin("Text", (_, args) => { arity("Text", args, 1, 2); return formatText(args[0], args.length > 1 ? args[1] : null, _.locale); });
   builtin("ToCharCode", (_, args) => {
     arity("ToCharCode", args, 1, 2);
     const text = toText(args[0]);
@@ -1984,6 +1988,8 @@
   });
 
   builtin("DateOnly", (interpreter, args) => {
+    // D-479: a format left empty reads the text as one argument does (ISO).
+    if (args.length === 2 && (args[1] === null || args[1] === "")) args = args.slice(0, 1);
     const zone = interpreter.zone;
     if (!args.length) { const p = partsOf(new ArcDate(Date.now(), zone)); return new ArcDateOnly(p.year, p.month + 1, p.day); }
     const first = args[0];
@@ -2001,7 +2007,11 @@
       if (first === null) return null;
       throw new ArcadeError(`DateOnly takes a number, text or a date; a ${typeOf(first)} was given.`);
     }
-    if (args.length === 2) throw new NotBuiltFunction("The Arcade function DateOnly is not built in Studio's form engine for a text pattern.");
+    if (args.length === 2) {
+      // D-479: a text read by a format.
+      if (first === null) return null;
+      return dateOnlyByFormat(toText(first), toText(args[1]), interpreter.locale);
+    }
     arity("DateOnly", args, 3);
     const [year, month, day] = args.map(a => Math.trunc(toNumber(a)));
     const d = new Date(Date.UTC(2000, 0, 1));
@@ -2013,6 +2023,8 @@
 
   const CLOCK = /^\s*(\d{1,2})(?::(\d{2}))?(?::(\d{2})(?:\.(\d{1,3}))?)?\s*([AaPp][Mm])?\s*$/;
   builtin("Time", (interpreter, args) => {
+    // D-479: a format left empty reads the text as one argument does.
+    if (args.length === 2 && typeof args[0] === "string" && (args[1] === null || args[1] === "")) args = args.slice(0, 1);
     if (!args.length) {
       const p = partsOf(new ArcDate(Date.now(), interpreter.zone));
       return new ArcTime(((p.hour * 60 + p.minute) * 60 + p.second) * 1000 + p.millisecond);
@@ -2040,7 +2052,10 @@
       if (first === null) return null;
       throw new ArcadeError(`Time takes a number, text or a date; a ${typeOf(first)} was given.`);
     }
-    if (args.length === 2 && typeof first === "string") throw new NotBuiltFunction("The Arcade function Time is not built in Studio's form engine for a text pattern.");
+    // D-479: a text read by a format.
+    if (args.length === 2 && typeof first === "string") {
+      return timeByFormat(first, toText(args[1]));
+    }
     arity("Time", args, 2, 4);
     const [hour, minute, second = 0, ms = 0] = args.map(a => Math.trunc(toNumber(a)));
     if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59 && ms >= 0 && ms <= 999)) return null;
@@ -2131,10 +2146,10 @@
   // INFERRED (ADR-235 §5.8): a pattern without grouping keeps only as many integer digits as it has placeholders, and a
   // half is rounded away from zero. Dates: the tokens the Text page lists; anything else is written as it is.
 
-  function formatText(value, pattern) {
+  function formatText(value, pattern, locale = "en-US") {
     if (pattern === null || pattern === undefined || pattern === "") return toText(value);
     const p = toText(pattern);
-    if (value instanceof ArcDate || value instanceof ArcDateOnly || value instanceof ArcTime) return formatDate(value, p);
+    if (value instanceof ArcDate || value instanceof ArcDateOnly || value instanceof ArcTime) return formatDate(value, p, locale);
     if (isNumber(value)) return formatNumber(value, p);
     return toText(value);
   }
@@ -2176,11 +2191,8 @@
   }
 
   const DATE_TOKENS = /\[[^\]]*\]|dddd|ddd|DDDD|DDD|DD|D|d|MMMM|MMM|MM|M|YYYY|YY|Y|hh|h|HH|H|mm|m|ss|s|SSS|A|a|ZZZZZ|ZZZZ|ZZZ|ZZ|Z/g;
-  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-    "November", "December"];
-
-  function formatDate(value, pattern) {
+  function formatDate(value, pattern, locale = "en-US") {
+    const names = namesOf(locale);
     let p;
     let zone = null;
     if (value instanceof ArcDate) { p = partsOf(value); zone = value.zone; }
@@ -2201,12 +2213,12 @@
         case "DD": return pad(p.day);
         case "DDD": case "DDDD": return String(yearDay);
         case "d": return String(p.weekday + 1); // 1–7, Sunday first, as the page lists it
-        case "ddd": return DAYS[p.weekday].slice(0, 3);
-        case "dddd": return DAYS[p.weekday];
+        case "ddd": return names.daysShort[p.weekday];
+        case "dddd": return names.days[p.weekday];
         case "M": return String(p.month + 1);
         case "MM": return pad(p.month + 1);
-        case "MMM": return MONTHS[p.month].slice(0, 3);
-        case "MMMM": return MONTHS[p.month];
+        case "MMM": return names.monthsShort[p.month];
+        case "MMMM": return names.months[p.month];
         case "Y": case "YYYY": return String(p.year);
         case "YY": return pad(p.year % 100);
         case "h": return String(hour12);
@@ -2234,6 +2246,495 @@
       }
     });
   }
+
+  // ---------------------------------------------------------------------------------------------------- patterns and locale
+  //
+  // D-479. Number(text, pattern), DateOnly(text, format) and Time(text, format) read text by a pattern, and Text(date,
+  // format) writes day and month names in the execution locale. Written from the function reference
+  // (developers.arcgis.com/arcade/function-reference/math_functions/#number, date_functions/#dateonly,
+  // date_functions/#time, text_functions/#text), read 2026-12-10, against the examples those pages print; grapy's
+  // `_patterns.py` (ADR-235 §5.3) is the same reading in Python.
+  //
+  // Number's pattern is the Text pattern read backwards: 0 a required digit, # an optional one, ',' a group separator,
+  // '.' the decimal point, '%' dividing by 100, ';' a negative pattern after the positive one, anything else literal
+  // text that must be there. The text has at least as many integer digits as the pattern's 0s, and between the 0 count
+  // and the 0-and-# count of fraction digits (Number('10.4', '00.00##') is NaN); group separators may stand anywhere in
+  // the integer digits.
+  //
+  // INFERRED, where the pages leave a choice (ADR-313 §7, listed there):
+  // (a) names follow the execution locale — the reader's browser language. Text(date, format) writes
+  //     day and month names from Intl in it; ddd and MMM are Intl's short names, which for English are the three
+  //     letters the page shows and for other languages are that language's own abbreviations (Turkish "Eyl", "Per").
+  // (b) DateOnly(text, format) reads names in the execution locale and in English, without regard to case.
+  // (c) Number(text, pattern) reads ',' as the group separator and '.' as the decimal point in every locale, although
+  //     the page's first example speaks of "a grouping separator appropriate for the local in which the expression is
+  //     executed": Studio never reads a separator from the browser's locale (ADR-313 §7 (o), the owner's one rule on
+  //     every screen), and a form's expression must answer the same for every reader of one record.
+  // (d) A is written and read as AM and PM in every locale, as the page lists it.
+  // (e) From grapy (ADR-235 §5.8): a single positive pattern also reads a leading minus sign; YY is 2000–2068 for 00–68
+  //     and 1969–1999 for 69–99; in a Time format M and MM read minutes, as the page's Time("12 05 04", "HH MM ss") does.
+
+  /** The execution locale: a tag Intl knows, or en-US. A browser page's own language when none is given. */
+  function localeOf(asked) {
+    let tag = asked;
+    if (!tag && typeof document !== "undefined" && typeof navigator !== "undefined") tag = navigator.language;
+    try {
+      return Intl.DateTimeFormat.supportedLocalesOf([tag || "en-US"])[0] || "en-US";
+    } catch {
+      return "en-US";
+    }
+  }
+
+  const localeNames = new Map();
+
+  /** A locale's day names (Sunday first) and month names, long and short, from Intl. */
+  function namesOf(locale) {
+    let found = localeNames.get(locale);
+    if (found) return found;
+    const make = options => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+    const long = make({ weekday: "long" });
+    const short = make({ weekday: "short" });
+    const month = make({ month: "long" });
+    const monthShort = make({ month: "short" });
+    // 1 January 2023 was a Sunday.
+    const days = [0, 1, 2, 3, 4, 5, 6].map(d => long.format(Date.UTC(2023, 0, 1 + d)));
+    const daysShort = [0, 1, 2, 3, 4, 5, 6].map(d => short.format(Date.UTC(2023, 0, 1 + d)));
+    const months = [...Array(12).keys()].map(m => month.format(Date.UTC(2023, m, 1)));
+    const monthsShort = [...Array(12).keys()].map(m => monthShort.format(Date.UTC(2023, m, 1)));
+    found = { days, daysShort, months, monthsShort };
+    localeNames.set(locale, found);
+    return found;
+  }
+
+  const escapeRegex = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  /** Number(text, pattern): the number, or NaN when the text does not follow the pattern. */
+  function numberByPattern(text, pattern) {
+    const sections = pattern.split(";");
+    for (let index = 0; index < Math.min(sections.length, 2); index++) {
+      const value = oneNumber(text, sections[index]);
+      if (value !== null) return index === 1 ? -value : value;
+    }
+    const trimmed = text.trim();
+    if (sections.length === 1 && trimmed.startsWith("-")) {
+      const value = oneNumber(trimmed.slice(1), sections[0]);
+      if (value !== null) return -value;
+    }
+    return NaN;
+  }
+
+  function oneNumber(text, pattern) {
+    const places = [...pattern].map((c, i) => ("0#,.".includes(c) ? i : -1)).filter(i => i >= 0);
+    if (!places.length) return null;
+    const first = places[0];
+    const last = places[places.length - 1];
+    const prefix = pattern.slice(0, first);
+    const core = pattern.slice(first, last + 1);
+    const suffix = pattern.slice(last + 1);
+    const dot = core.indexOf(".");
+    const integer = dot < 0 ? core : core.slice(0, dot);
+    const fraction = dot < 0 ? "" : core.slice(dot + 1);
+    const leastInteger = (integer.match(/0/g) || []).length;
+    const leastFraction = (fraction.match(/0/g) || []).length;
+    const mostFraction = (fraction.match(/[0#]/g) || []).length;
+    let expression = `^${escapeRegex(prefix)}([0-9,]*)`;
+    if (dot >= 0) {
+      expression += `(?:\\.([0-9]{${leastFraction},${mostFraction}}))${leastFraction === 0 ? "?" : ""}`;
+    }
+    expression += `${escapeRegex(suffix)}$`;
+    const found = new RegExp(expression).exec(text.trim());
+    if (!found) return null;
+    const digits = found[1].replace(/,/g, "");
+    const fractionDigits = found[2] || "";
+    if (digits.length < leastInteger || (!digits && !fractionDigits)) return null;
+    // Through decimal text, so '99.99%' is 0.9999 and not 0.9998999999999999.
+    const percent = (prefix + suffix).includes("%");
+    return Number(`${digits || "0"}.${fractionDigits || "0"}${percent ? "e-2" : ""}`);
+  }
+
+  /** A two-digit year's century (INFERRED e). */
+  function fullYear(text) {
+    const value = Number(text);
+    return text.length <= 2 ? value + (value <= 68 ? 2000 : 1900) : value;
+  }
+
+  const DATE_FORMAT_TOKENS = /\[[^\]]*\]|dddd|ddd|DDD|DD|D|d|MMMM|MMM|MM|M|YYYY|YY|Y/g;
+  const TIME_FORMAT_TOKENS = /\[[^\]]*\]|hh|h|HH|H|mm|m|MM|M|ss|s|SSS|A|a/g;
+  const NAME = "(\\p{L}[\\p{L}\\p{M}.]*)";
+  const PIECES = {
+    D: "(\\d{1,2})", DD: "(\\d{2})", DDD: "(\\d{1,3})", d: "([1-7])", ddd: NAME, dddd: NAME, M: "(\\d{1,2})",
+    MM: "(\\d{2})", MMM: NAME, MMMM: NAME, YYYY: "(\\d{4})", YY: "(\\d{2})", Y: "(\\d{1,4})", h: "(\\d{1,2})",
+    hh: "(\\d{2})", H: "(\\d{1,2})", HH: "(\\d{2})", m: "(\\d{1,2})", mm: "(\\d{2})", s: "(\\d{1,2})", ss: "(\\d{2})",
+    SSS: "(\\d{3})", A: "([AaPp][Mm])", a: "([AaPp][Mm])",
+  };
+
+  /** A format as a regular expression and the tokens its groups hold; a space in the format reads any run of space. */
+  function formatRegex(format, tokens) {
+    const groups = [];
+    let out = "^";
+    let at = 0;
+    const literal = text => escapeRegex(text).replace(/ +/g, "\\s+");
+    for (const match of format.matchAll(tokens)) {
+      out += literal(format.slice(at, match.index));
+      const token = match[0];
+      if (token.startsWith("[")) out += literal(token.slice(1, -1));
+      else { out += PIECES[token]; groups.push(token); }
+      at = match.index + token.length;
+    }
+    out += `${literal(format.slice(at))}$`;
+    return { regex: new RegExp(out, "u"), groups };
+  }
+
+  /** Where a name stands in a list, without regard to case, in the locale's lowering and plainly; -1 when absent. */
+  function nameIndex(name, list, locale) {
+    const plain = s => s.toLocaleLowerCase(locale).replace(/\.$/, "");
+    const wanted = plain(name);
+    return list.findIndex(entry => plain(entry) === wanted);
+  }
+
+  const ENGLISH = "en-US";
+
+  /** A month or a day name in the locale, then in English (INFERRED b); its index, or -1. */
+  function nameIn(name, pick, locale) {
+    const local = nameIndex(name, pick(namesOf(locale)), locale);
+    return local >= 0 ? local : nameIndex(name, pick(namesOf(ENGLISH)), ENGLISH);
+  }
+
+  /** DateOnly(text, format): the day, or null when the text does not follow the format or names no real day. */
+  function dateOnlyByFormat(text, format, locale = "en-US") {
+    const { regex, groups } = formatRegex(format, DATE_FORMAT_TOKENS);
+    const found = regex.exec(text.trim());
+    if (!found) return null;
+    let year = null;
+    let month = null;
+    let day = null;
+    let yearDay = null;
+    for (let i = 0; i < groups.length; i++) {
+      const token = groups[i];
+      const value = found[i + 1];
+      if (token === "D" || token === "DD") day = Number(value);
+      else if (token === "DDD") yearDay = Number(value);
+      else if (token === "M" || token === "MM") month = Number(value);
+      else if (token === "MMM" || token === "MMMM") {
+        const at = nameIn(value, n => (token === "MMM" ? n.monthsShort : n.months), locale);
+        if (at < 0) return null;
+        month = at + 1;
+      } else if (token === "Y" || token === "YY" || token === "YYYY") year = fullYear(value);
+      else if (token === "ddd" || token === "dddd") {
+        if (nameIn(value, n => (token === "ddd" ? n.daysShort : n.days), locale) < 0) return null;
+      }
+    }
+    if (year === null) return null;
+    if (yearDay !== null && month === null) {
+      const d = new Date(Date.UTC(2000, 0, 1));
+      d.setUTCFullYear(year, 0, yearDay);
+      if (d.getUTCFullYear() !== year || yearDay < 1) return null;
+      return new ArcDateOnly(year, d.getUTCMonth() + 1, d.getUTCDate());
+    }
+    const m = month ?? 1;
+    const dd = day ?? 1;
+    const d = new Date(Date.UTC(2000, 0, 1));
+    d.setUTCFullYear(year, m - 1, dd);
+    if (d.getUTCFullYear() !== year || d.getUTCMonth() !== m - 1 || d.getUTCDate() !== dd) return null;
+    return new ArcDateOnly(year, m, dd);
+  }
+
+  /** Time(text, format): the time, or null when the text does not follow the format or names no real time. */
+  function timeByFormat(text, format) {
+    const { regex, groups } = formatRegex(format, TIME_FORMAT_TOKENS);
+    const found = regex.exec(text.trim());
+    if (!found) return null;
+    let hour = 0;
+    let minute = 0;
+    let second = 0;
+    let ms = 0;
+    let half = null;
+    for (let i = 0; i < groups.length; i++) {
+      const token = groups[i];
+      const value = found[i + 1];
+      if (/^[hH]{1,2}$/.test(token)) hour = Number(value);
+      else if (/^(m|mm|M|MM)$/.test(token)) minute = Number(value);
+      else if (token === "s" || token === "ss") second = Number(value);
+      else if (token === "SSS") ms = Number(value);
+      else half = value.toUpperCase();
+    }
+    if (half !== null) {
+      if (hour < 1 || hour > 12) return null;
+      hour = (hour % 12) + (half === "PM" ? 12 : 0);
+    }
+    if (hour > 23 || minute > 59 || second > 59) return null;
+    return new ArcTime(((hour * 60 + minute) * 60 + second) * 1000 + ms);
+  }
+
+
+  // ---------------------------------------------------------------------------------------------------- geometry
+  //
+  // D-476: the geometry operations a form uses most — Area, Length, Distance, Intersects, Contains, Within, Disjoint and
+  // Buffer — over ArcGIS JSON, in the page, with no library and no network. Written from the function reference
+  // (developers.arcgis.com/arcade/function-reference/geometry_functions/, read 2026-12-10), which calls Area, Length,
+  // Distance and Buffer "planar … using Cartesian mathematics" and names AreaGeodetic, LengthGeodetic, DistanceGeodetic
+  // and BufferGeodetic for the curved earth.
+  //
+  // INFERRED, where the page leaves a choice (ADR-313 §7 (q)):
+  // (a) Measured in the geometry's own spatial reference. Studio's map viewer reads features in Web Mercator (3857), so
+  //     a form's $feature is measured there, as Map Viewer measures in the map's spatial reference; Web Mercator
+  //     stretches lengths by 1/cos(latitude), so at 40° an area reads about 1.7 times its ground area — the caveat
+  //     ArcGIS's own planar answers carry, and the reason the Geodetic functions exist (they are not built here).
+  // (b) Without a unit the answer is in the spatial reference's unit (metres for every projected one this reads, degrees
+  //     for a geographic one). A unit is converted from metres; asked of a geographic geometry it is refused, because a
+  //     planar degree has no length in metres.
+  // (c) Units are the names the page lists; a numeric unit code is refused by name.
+  // (d) A missing geometry answers null for a measurement and false for a relation.
+  // (e) Buffer is built for a point: a circle of 64 sides, its ring clockwise as ArcGIS writes outer rings. A buffer of
+  //     a line or a polygon needs a polygon union, which is not written here, and is refused by name.
+  // (f) Contains and Within use ArcGIS's rule that a geometry on the boundary only is not contained; segments are
+  //     tested at their ends and middles, which is exact for straight-sided shapes that do not touch twice.
+
+  const LINEAR_UNITS = {
+    meters: 1, kilometers: 1000, centimeters: 0.01, decimeters: 0.1, millimeters: 0.001, inches: 0.0254, feet: 0.3048,
+    yards: 0.9144, miles: 1609.344, "nautical-miles": 1852, "us-feet": 1200 / 3937, "us-miles": 1609.3472186944373,
+  };
+  const AREAL_UNITS = {
+    "square-meters": 1, "square-kilometers": 1e6, "square-centimeters": 1e-4, "square-decimeters": 0.01,
+    "square-millimeters": 1e-6, "square-inches": 0.0254 ** 2, "square-feet": 0.3048 ** 2, "square-yards": 0.9144 ** 2,
+    "square-miles": 1609.344 ** 2, "square-us-feet": (1200 / 3937) ** 2, "square-us-miles": 1609.3472186944373 ** 2,
+    acres: 4046.8564224, hectares: 10000,
+  };
+  const GEOGRAPHIC_WKIDS = new Set([4326, 4269, 4267, 4258, 4283, 4612, 4617, 4618, 4674, 4258, 4230, 4231, 4171]);
+
+  /** The geometry a value holds: a Geometry, a Feature's geometry, an array of points as a multipoint; null for none. */
+  function geometryOf(value, fn) {
+    if (value === null || value === undefined) return null;
+    if (value instanceof ArcGeometry) return value;
+    if (value instanceof ArcFeature) return value.geometry || null;
+    if (value instanceof ArcDict) return new ArcGeometry(toJson(value));
+    if (Array.isArray(value)) {
+      const points = value.map(p => (p instanceof ArcGeometry ? [p.json.x, p.json.y] : Array.isArray(p) ? p : null)).filter(Boolean);
+      return new ArcGeometry({ points });
+    }
+    throw new ArcadeError(`${fn} takes a geometry or a feature; a ${typeOf(value)} was given.`);
+  }
+
+  const isGeographic = g => {
+    const sr = (g && g.json && g.json.spatialReference) || {};
+    return GEOGRAPHIC_WKIDS.has(sr.latestWkid) || GEOGRAPHIC_WKIDS.has(sr.wkid) || /^\s*GEOGCS/i.test(sr.wkt || "");
+  };
+
+  /** The factor from the spatial reference's unit to `unit` (b, c); 1 without a unit. */
+  function unitFactor(g, unit, areal, fn) {
+    if (unit === null || unit === undefined || unit === "") return 1;
+    if (typeof unit === "number") throw new ArcadeError(`${fn}: a numeric unit code is not read here; give the unit's name, such as '${areal ? "square-meters" : "meters"}'.`);
+    const table = areal ? AREAL_UNITS : LINEAR_UNITS;
+    const factor = table[toText(unit).toLowerCase()];
+    if (!factor) throw new ArcadeError(`${fn}: '${toText(unit)}' is not a unit; ${Object.keys(table).join(", ")} are.`);
+    if (isGeographic(g)) {
+      throw new ArcadeError(`${fn} is planar, and this geometry is in a geographic spatial reference, whose degrees have no `
+        + `length in ${toText(unit)}. ${fn}Geodetic is the curved-earth measure, and it is not built in Studio's form engine.`);
+    }
+    return 1 / factor;
+  }
+
+  /** Every part of a geometry, as plain arrays: its vertices, its segments, its rings (polygons only). */
+  function partsOfGeometry(g) {
+    const j = g.json;
+    if (j.xmin !== undefined && j.xmax !== undefined) {
+      const ring = [[j.xmin, j.ymin], [j.xmin, j.ymax], [j.xmax, j.ymax], [j.xmax, j.ymin], [j.xmin, j.ymin]];
+      return { kind: "polygon", rings: [ring], paths: [ring], points: ring.slice(0, 4) };
+    }
+    if (Array.isArray(j.rings)) {
+      const rings = j.rings.filter(r => Array.isArray(r) && r.length > 1).map(r => {
+        const first = r[0];
+        const last = r[r.length - 1];
+        return first[0] === last[0] && first[1] === last[1] ? r : [...r, first];
+      });
+      return { kind: "polygon", rings, paths: rings, points: rings.flatMap(r => r.slice(0, -1)) };
+    }
+    if (Array.isArray(j.paths)) return { kind: "polyline", rings: [], paths: j.paths, points: j.paths.flat() };
+    if (Array.isArray(j.points)) return { kind: "point", rings: [], paths: [], points: j.points };
+    if (typeof j.x === "number" && typeof j.y === "number") return { kind: "point", rings: [], paths: [], points: [[j.x, j.y]] };
+    return { kind: "empty", rings: [], paths: [], points: [] };
+  }
+
+  function* segmentsOf(parts) {
+    for (const path of parts.paths) for (let i = 1; i < path.length; i++) yield [path[i - 1], path[i]];
+  }
+
+  /** A ring's signed area, positive clockwise, as ArcGIS writes an outer ring. */
+  function ringArea(ring) {
+    let sum = 0;
+    for (let i = 1; i < ring.length; i++) sum += (ring[i - 1][0] * ring[i][1]) - (ring[i][0] * ring[i - 1][1]);
+    return -sum / 2;
+  }
+
+  const EPSILON = 1e-9;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const scale = (a, b) => EPSILON * Math.max(1, Math.abs(a[0]), Math.abs(a[1]), Math.abs(b[0]), Math.abs(b[1]));
+
+  function onSegment(p, a, b) {
+    if (Math.abs(cross(a, b, p)) > scale(a, b) * Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]))) return false;
+    return p[0] >= Math.min(a[0], b[0]) - EPSILON && p[0] <= Math.max(a[0], b[0]) + EPSILON
+      && p[1] >= Math.min(a[1], b[1]) - EPSILON && p[1] <= Math.max(a[1], b[1]) + EPSILON;
+  }
+
+  function segmentsMeet(a, b, c, d) {
+    const d1 = cross(c, d, a);
+    const d2 = cross(c, d, b);
+    const d3 = cross(a, b, c);
+    const d4 = cross(a, b, d);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+    return onSegment(a, c, d) || onSegment(b, c, d) || onSegment(c, a, b) || onSegment(d, a, b);
+  }
+
+  /** Whether two segments cross at a point inside both — a proper crossing, not a touch. */
+  function segmentsCross(a, b, c, d) {
+    const d1 = cross(c, d, a);
+    const d2 = cross(c, d, b);
+    const d3 = cross(a, b, c);
+    const d4 = cross(a, b, d);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+
+  /** 1 inside a polygon's rings (even-odd, so holes are holes), 0 on a boundary, -1 outside. */
+  function pointInPolygon(p, rings) {
+    let inside = false;
+    for (const ring of rings) {
+      for (let i = 1; i < ring.length; i++) {
+        const a = ring[i - 1];
+        const b = ring[i];
+        if (onSegment(p, a, b)) return 0;
+        if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+      }
+    }
+    return inside ? 1 : -1;
+  }
+
+  function onAnySegment(p, parts) {
+    for (const [a, b] of segmentsOf(parts)) if (onSegment(p, a, b)) return true;
+    return false;
+  }
+
+  const samePoint = (p, q) => Math.abs(p[0] - q[0]) <= EPSILON && Math.abs(p[1] - q[1]) <= EPSILON;
+
+  /** Whether a point touches a geometry: inside or on a polygon, on a line, equal to a point. */
+  function pointTouches(p, parts) {
+    if (parts.kind === "polygon") return pointInPolygon(p, parts.rings) >= 0;
+    if (parts.kind === "polyline") return onAnySegment(p, parts);
+    return parts.points.some(q => samePoint(p, q));
+  }
+
+  function intersects(a, b) {
+    for (const [p, q] of segmentsOf(a)) for (const [r, s] of segmentsOf(b)) if (segmentsMeet(p, q, r, s)) return true;
+    return a.points.some(p => pointTouches(p, b)) || b.points.some(p => pointTouches(p, a));
+  }
+
+  /** The test points of an inner geometry: its vertices and the middle of each of its segments. */
+  function probes(parts) {
+    const out = parts.points.slice();
+    for (const [p, q] of segmentsOf(parts)) out.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
+    return out;
+  }
+
+  function contains(outer, inner) {
+    if (inner.kind === "empty" || outer.kind === "empty") return false;
+    if (outer.kind === "point") return inner.kind === "point" && inner.points.every(p => outer.points.some(q => samePoint(p, q)));
+    if (outer.kind === "polyline") {
+      if (inner.kind === "polygon") return false;
+      return probes(inner).every(p => onAnySegment(p, outer));
+    }
+    for (const [p, q] of segmentsOf(inner)) for (const [r, s] of segmentsOf(outer)) if (segmentsCross(p, q, r, s)) return false;
+    const where = probes(inner).map(p => pointInPolygon(p, outer.rings));
+    // (f): every probe inside or on the boundary, and at least one inside.
+    return where.every(w => w >= 0) && where.some(w => w === 1);
+  }
+
+  function pointSegmentDistance(p, a, b) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length = dx * dx + dy * dy;
+    const t = length ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length)) : 0;
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  }
+
+  function distance(a, b) {
+    if (intersects(a, b)) return 0;
+    let best = Infinity;
+    const segA = [...segmentsOf(a)];
+    const segB = [...segmentsOf(b)];
+    for (const p of a.points) {
+      for (const q of b.points) best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1]));
+      for (const [r, s] of segB) best = Math.min(best, pointSegmentDistance(p, r, s));
+    }
+    for (const p of b.points) for (const [r, s] of segA) best = Math.min(best, pointSegmentDistance(p, r, s));
+    return best;
+  }
+
+  /** The two geometries a relation takes; null when either is missing (d). */
+  function pairOf(args, fn) {
+    arity(fn, args, 2);
+    const a = geometryOf(args[0], fn);
+    const b = geometryOf(args[1], fn);
+    return a && b ? [partsOfGeometry(a), partsOfGeometry(b)] : null;
+  }
+
+  builtin("Area", (_, args) => {
+    arity("Area", args, 1, 2);
+    const g = geometryOf(args[0], "Area");
+    if (!g) return null;
+    const parts = partsOfGeometry(g);
+    const factor = unitFactor(g, args[1], true, "Area");
+    if (parts.kind !== "polygon") return 0;
+    return Math.abs(parts.rings.reduce((sum, ring) => sum + ringArea(ring), 0)) * factor;
+  });
+
+  builtin("Length", (_, args) => {
+    arity("Length", args, 1, 2);
+    const g = geometryOf(args[0], "Length");
+    if (!g) return null;
+    const factor = unitFactor(g, args[1], false, "Length");
+    let total = 0;
+    for (const [p, q] of segmentsOf(partsOfGeometry(g))) total += Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return total * factor;
+  });
+
+  builtin("Distance", (_, args) => {
+    arity("Distance", args, 2, 3);
+    const a = geometryOf(args[0], "Distance");
+    const b = geometryOf(args[1], "Distance");
+    if (!a || !b) return null;
+    return distance(partsOfGeometry(a), partsOfGeometry(b)) * unitFactor(a, args[2], false, "Distance");
+  });
+
+  builtin("Intersects", (_, args) => { const pair = pairOf(args, "Intersects"); return pair ? intersects(...pair) : false; });
+  builtin("Disjoint", (_, args) => { const pair = pairOf(args, "Disjoint"); return pair ? !intersects(...pair) : false; });
+  builtin("Contains", (_, args) => { const pair = pairOf(args, "Contains"); return pair ? contains(pair[0], pair[1]) : false; });
+  builtin("Within", (_, args) => { const pair = pairOf(args, "Within"); return pair ? contains(pair[1], pair[0]) : false; });
+
+  builtin("Buffer", (_, args) => {
+    arity("Buffer", args, 2, 3);
+    const g = geometryOf(args[0], "Buffer");
+    if (!g) return null;
+    const parts = partsOfGeometry(g);
+    if (parts.kind !== "point" || parts.points.length !== 1) {
+      throw new NotBuiltFunction("The Arcade function Buffer is not built in Studio's form engine for a line, a polygon or "
+        + "several points: it needs a polygon union, which is not written here (D-476); Field Maps runs it.");
+    }
+    const radius = toNumber(args[1]) / unitFactor(g, args[2], false, "Buffer");
+    const spatialReference = g.json.spatialReference;
+    if (!(radius > 0)) return new ArcGeometry({ rings: [], ...(spatialReference ? { spatialReference } : {}) });
+    const [cx, cy] = parts.points[0];
+    const ring = [];
+    for (let i = 0; i <= 64; i++) {
+      const angle = (-2 * Math.PI * (i % 64)) / 64; // clockwise
+      ring.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
+    }
+    return new ArcGeometry({ rings: [ring], ...(spatialReference ? { spatialReference } : {}) });
+  });
+
+  /** The geometry relations, for arcade-featureset.js's FeatureSet overloads (Intersects(features, geometry) …). */
+  const GEOMETRY_RELATIONS = {
+    intersects: (a, b) => { const x = geometryOf(a, "Intersects"); const y = geometryOf(b, "Intersects"); return !!(x && y) && intersects(partsOfGeometry(x), partsOfGeometry(y)); },
+    contains: (a, b) => { const x = geometryOf(a, "Contains"); const y = geometryOf(b, "Contains"); return !!(x && y) && contains(partsOfGeometry(x), partsOfGeometry(y)); },
+  };
 
   // ---------------------------------------------------------------------------------------------------- the catalogue
   //
@@ -2357,7 +2858,8 @@
    */
   function extend(installer) {
     installer({ builtin, arity, callFn, firstIs, ArcadeError, NotBuiltFunction, ArcDict, ArcFeature, ArcGeometry, ArcDate,
-      ArcDateOnly, ArcTime, ArcFunction, typeOf, toText, toNumber, toBool, equal, fromJson, toJson, NO_NETWORK });
+      ArcDateOnly, ArcTime, ArcFunction, typeOf, toText, toNumber, toBool, equal, fromJson, toJson, NO_NETWORK,
+      GEOMETRY_RELATIONS });
     FUNCTIONS = functionTable();
   }
 
@@ -2372,12 +2874,13 @@
 
   /**
    * Runs a program (or source text) with a profile, and answers { value, console }. `options.zone` is the execution
-   * time zone: "local" (the default), "UTC", an offset or an IANA name.
+   * time zone: "local" (the default), "UTC", an offset or an IANA name. `options.locale` is the execution locale, a BCP 47
+   * tag such as "tr-TR": the browser's language in a page, "en-US" elsewhere (D-479).
    */
   function run(program, profile = {}, options = {}) {
     const tree = typeof program === "string" ? parse(program) : program;
     const zone = zoneOf(options.zone || "local", LOCAL);
-    const interpreter = new Interpreter(profile, FUNCTIONS, { zone, refusedVariables: options.refusedVariables || FORM_REFUSED_VARIABLES, featureSets: options.featureSets || null });
+    const interpreter = new Interpreter(profile, FUNCTIONS, { zone, refusedVariables: options.refusedVariables || FORM_REFUSED_VARIABLES, featureSets: options.featureSets || null, locale: localeOf(options.locale) });
     const value = interpreter.run(tree);
     return { value: value === undefined ? null : value, console: interpreter.console };
   }

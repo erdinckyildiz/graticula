@@ -7492,8 +7492,12 @@ document.addEventListener("click", async event => {
       const scope = document.querySelector('input[name="mapShareScope"]:checked')?.value;
       const ticked = new Set([...document.querySelectorAll("[data-map-group]:checked")].map(b => b.dataset.mapGroup));
       $("mapShareGroups").hidden = scope !== "group";
-      $("mapShareSave").disabled = scope === mapOpen.sharing
-        && ticked.size === had.size && [...ticked].every(g => had.has(g));
+      // Groups with none ticked shares with nobody: Save waits for a group (UX review 2026-12-10, S3).
+      const noGroup = scope === "group" && ticked.size === 0;
+      $("mapShareSave").disabled = noGroup || (scope === mapOpen.sharing
+        && ticked.size === had.size && [...ticked].every(g => had.has(g)));
+      const mapSays = $("mapShareSays");
+      if (mapSays) mapSays.textContent = noGroup ? "Tick at least one group to share with." : "";
       drawMapLayerReach(scope);
     };
     drawMapLayerReach(mapOpen.sharing);
@@ -7505,7 +7509,7 @@ document.addEventListener("click", async event => {
       $("mapShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
         ? mine.map(g => `<label class="check"><input type="checkbox" data-map-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
             <span><b>${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
-        : `<p class="hint">You own or manage no group. A group is made on the Groups page.</p>`}`;
+        : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
       for (const box of document.querySelectorAll("[data-map-group]")) box.onchange = changed;
     }).catch(e => { $("mapShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
     $("mapShare").showModal();
@@ -11386,6 +11390,8 @@ async function fillLayerStewardship() {
       if (button) {
         button.hidden = false;
         button.textContent = answer.enabled ? "Turn off" : "Turn on";
+        // Its own name, so it is not heard as a second "Turn off" beside change tracking's (UX review 2026-12-10, C2).
+        button.setAttribute("aria-label", `${answer.enabled ? "Turn off" : "Turn on"} keep history for ${name}`);
         button.classList.toggle("danger", !!answer.enabled);
         button.dataset.on = answer.enabled ? "1" : "0";
       }
@@ -11429,6 +11435,9 @@ async function fillLayerStewardship() {
       state.textContent = `Could not be read: ${e.message || e}`;
     }
   }
+
+  // D-470: a layer's history turned off stops change tracking being offered; the switch above says so when read again.
+  if (typeof window.ctkRefresh === "function") window.ctkRefresh();
 }
 
 /**
@@ -11565,6 +11574,7 @@ async function drawFeatureFacts(name, folder) {
         + "Field Maps. Export data decides whether people other than you may take the layer away as a file here; "
         + "you and administrators always may."
       : "Only the item's owner or an administrator changes this."}</p>
+    ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
       serviceTables.length && serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group"))
@@ -11608,7 +11618,20 @@ async function drawFeatureFacts(name, folder) {
     }
   });
 
+  // D-470: the change tracking switch, drawn by change-tracking-studio.js into the box the markup left for it.
+  if ($("ctkBox") && typeof window.ctkDraw === "function") window.ctkDraw($("ctkBox"), { name, folder });
+
   fillLayerStewardship();
+}
+
+/**
+ * Whether Settings › Feature layer offers the change tracking switch (D-470): to a manager, on a hosted service that is
+ * not a view, where ADR-311 §5.1 lets it be on. Elsewhere the switch could only be refused, so it is not drawn.
+ */
+function ctkOffered(st) {
+  const entries = serviceDataEntries();
+  return !!st?.manages && !serviceItem?.isView && entries.length > 0
+    && entries.every(one => layerNamed(one.name || "").hosted);
 }
 
 function drawServiceSettings(name, folder) {
@@ -27923,7 +27946,7 @@ function openDomainsDialog(id) {
     dialog.id = "domainsDialog";
     dialog.setAttribute("aria-labelledby", "domainsTitle");
     dialog.innerHTML = `
-      <header class="dialoghead"><span></span>
+      <header class="dialoghead" role="none"><span></span>
         <button type="button" class="tiny ghost" id="domainsDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
       <div class="dialogbody" id="domainsDialogBody"></div>`;
     document.body.append(dialog);
@@ -29363,7 +29386,7 @@ function drawItemKinds() {
       <button type="button" class="newtile" id="kindNetwork">
         <span class="glyph">${icon("analysis")}</span>
         <span><b>Network analysis service</b>
-          <span>Routes, service areas and the closest facility over the streets of a line layer (network-studio.js).</span></span>
+          <span>Routes, service areas and the closest facility over the streets of a line layer.</span></span>
       </button>
       <button type="button" class="newtile" id="kindFeatureLayer">
         <span class="glyph">${icon("featurelayer")}</span>
@@ -35092,15 +35115,14 @@ async function drawSigninProviders() {
     ? `your ${directories.map(h).join(" or ")} name and password — jane or jane@contoso.com — or an account on this server`
     : "an account on this server";
 
-  // Keyboard order follows the page (design review 2026-09-24, m7): the name box's autofocus would put a keyboard
-  // past the provider, so when there is one and nothing has been typed, focus starts on it.
-  const typing = document.activeElement === $("u") && $("u").value;
+  // Focus is not moved to the provider (UX review 2026-12-10, W1, INFERRED in ADR-316): the form's Sign in is the
+  // page's one primary action, and focusing a secondary link drew it as the page's main choice. It stays first in the
+  // keyboard order, before the name box. Design review 2026-09-24 (m7) had moved focus to it.
   box.innerHTML = providers.map(p =>
     `<a class="provider" href="${h(p.start)}?return=${back}">Sign in with ${h(p.name)}</a>`).join("")
     + (providers.length ? `<p class="hint">Or with ${whose}:</p>`
       : directories.length ? `<p class="hint">Sign in with ${whose}.</p>` : "");
 
-  if (providers.length && !typing) box.querySelector("a")?.focus();
 }
 
 /** Offers the providers on the New member form, when there are any. */
@@ -36577,7 +36599,10 @@ document.addEventListener("click", async event => {
       const scope = document.querySelector('input[name="docShareScope"]:checked')?.value;
       const ticked = new Set([...document.querySelectorAll("[data-doc-group]:checked")].map(b => b.dataset.docGroup));
       $("docShareGroups").hidden = scope !== "group";
-      $("docShareSave").disabled = scope === doc.sharing && ticked.size === had.size && [...ticked].every(g => had.has(g));
+      // Groups with none ticked shares with nobody: Save waits for a group (UX review 2026-12-10, S3).
+      const noGroup = scope === "group" && ticked.size === 0;
+      $("docShareSave").disabled = noGroup || (scope === doc.sharing && ticked.size === had.size && [...ticked].every(g => had.has(g)));
+      $("docShareSays").textContent = noGroup ? "Tick at least one group to share with." : "";
     };
     for (const radio of document.querySelectorAll('input[name="docShareScope"]')) radio.onchange = changed;
     api("/admin/groups").then(listed => {
@@ -36585,7 +36610,7 @@ document.addEventListener("click", async event => {
       $("docShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
         ? mine.map(g => `<label class="check"><input type="checkbox" data-doc-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
             <span><b>${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
-        : `<p class="hint">You own or manage no group. A group is made on the Groups page.</p>`}`;
+        : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
       for (const box of document.querySelectorAll("[data-doc-group]")) box.onchange = changed;
     }).catch(e => { $("docShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
     $("docShare").showModal();
@@ -37829,7 +37854,7 @@ function drawFormShare(doc) {
     $("formShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
       ? mine.map(g => `<label class="check"><input type="checkbox" data-form-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
           <span>${h(g.title || g.name)}</span></label>`).join("")
-      : `<p class="hint">You own or manage no group. A group is made on the Groups page.</p>`}`;
+      : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
     for (const box of document.querySelectorAll("[data-form-group]")) box.onchange = changed;
   }).catch(e => { $("formShareGroups").innerHTML = `<legend>Groups</legend><p class="bad-inline">${h(e.message || e)}</p>`; });
   $("docShare").showModal();

@@ -872,7 +872,7 @@
           <span class="said" id="tableStatus" role="status" aria-live="polite"></span>
           <span class="fill"></span>
           <button type="button" class="tiny" id="tableEdit" aria-pressed="false" hidden>Edit in table</button>
-          <button type="button" class="tiny primary" id="tableSave" hidden disabled>Save changes</button>
+          <button type="button" class="tiny primary" id="tableSave" aria-describedby="tableStatus" hidden disabled>Save changes</button>
           <button type="button" class="tiny" id="tableDiscard" hidden disabled>Discard</button>
           <button type="button" class="tiny" id="tablePrev" aria-label="Previous page">&lsaquo;</button>
           <button type="button" class="tiny" id="tableNext" aria-label="Next page">&rsaquo;</button>
@@ -965,10 +965,14 @@
 <!-- ADR-313: Studio's Arcade and a layer's form; webmap-form.js after webmap.js, whose helpers it reads. -->
 <script src="arcade.js" defer></script>
 <script src="number-text.js" defer></script>
+<script src="arcade-featureset.js" defer></script>
 <script src="form-info.js" defer></script>
 <script src="webmap.js" defer></script>
 <script src="contingent.js" defer></script>
 <script src="contingent-editor.js" defer></script>
+<script src="form-multichoice.js" defer></script>
 <script src="webmap-form.js" defer></script>
+<script src="webmap-form-featuresets.js" defer></script>
+<script src="webmap-table-form.js" defer></script>
 </body>
 </html>

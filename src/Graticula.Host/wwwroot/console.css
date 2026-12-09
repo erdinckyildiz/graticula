@@ -8235,3 +8235,31 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #rsvName[readonly] { background: var(--surface-2); }
 /* New item › Stream service (stream-studio.js, ADR-324): a checkbox beside its sentence. */
 #addItemBody label.check { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+
+/* Settings › Feature layer › Change tracking (D-470, change-tracking-studio.js): the layer blocks' row, label column and
+   phone stretch, so the switch reads like Keep history beneath it. */
+.ctkbox .setting { display: grid; grid-template-columns: 180px auto auto; justify-content: start; align-items: center;
+  gap: 8px; margin: 8px 0 0; max-width: none; }
+.ctkbox .setting .q { width: auto; text-align: left; }
+.ctkbox .setting .val { font-family: inherit; }
+#ctkHead { margin-top: 32px; }
+.ctkbox .hint { max-width: 70ch; }
+.ctkbox #ctkWhat { margin-top: 8px; }
+.ctkbox #ctkSays:empty { display: none; }
+.ctkbox { margin-bottom: var(--gap-4); }
+@media (max-width: 640px) {
+  .ctkbox .setting { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+}
+
+/* D-532: an item's Share dialog had no width, so it shrank to its longest line and wrapped the sharing warning into a
+   tall column on a desktop (design review 2026-12-09). The width every other single-purpose dialog has; the map's
+   copy of the same dialog with it. */
+#docShare, #mapShare { width: min(560px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 0; }
+
+/* UX review 2026-12-10, W3: a provider's button is the size and shape of the form's Sign in at each width, so the two
+   read as a pair rather than a link above a button. */
+html:root #signin #signinProviders a.provider { display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-height: 46px; padding-block: 0; font-size: 15px; }
+@media (max-width: 720px) {
+  html:root #signin #signinProviders a.provider { min-height: 50px; border-radius: 8px; font-size: 16px; }
+}

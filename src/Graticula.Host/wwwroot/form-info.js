@@ -24,6 +24,9 @@
   const Arcade = typeof module === "object" && module.exports ? require("./arcade.js") : root.GraticulaArcade;
   // The one number rule (number-text.js): required in Node, its globals in the browser, where it loads first.
   const NT = typeof module === "object" && module.exports ? require("./number-text.js") : root;
+  // D-476: a form's FeatureSets ($layer, $map, FeatureSetByName …), where the page has loaded them.
+  // Read when a form is evaluated, not when this file loads: the page may load arcade-featureset.js after it.
+  const fsLibrary = () => (typeof module === "object" && module.exports ? require("./arcade-featureset.js") : root.GraticulaArcadeFeatureSets);
 
   const SYSTEM_TRUE = "expr/system/true";
   const SYSTEM_FALSE = "expr/system/false";
@@ -298,8 +301,12 @@
    * - `zone` — the execution time zone ("local" by default); `layer` — the layer's description, for Schema and Domain;
    * - `previousVisible` — the `visible` map of the last evaluation, so a field that was shown and is now hidden can be
    *   cleared. Without it nothing is cleared: a field hidden when the form opens keeps its value.
+   * - `featureSets` — D-476: `request => {fields, features, geometryType, truncated} | {error} | null`, the layers the
+   *   caller has fetched for `$layer`, `$map` and the feature's relationships. An expression that reads one not fetched
+   *   yet is left pending — as if absent, with no error — and its request is in `needed`; the caller fetches it and
+   *   evaluates again. Without it those expressions fail by name, as before.
    *
-   * Answers { values, elements, byField, visible, cleared, calculated, errors }.
+   * Answers { values, elements, byField, visible, cleared, calculated, errors, needed }.
    */
   function evaluate(form, context) {
     const compiled = form && form.byName ? form : compile(form);
@@ -314,6 +321,10 @@
     const previous = context.previousVisible || null;
     const cleared = [];
     const calculated = [];
+    const source = typeof context.featureSets === "function" ? context.featureSets : null;
+    const FS = source ? fsLibrary() : null;
+    const lent = FS && FS.formProfile ? FS.formProfile(source, Arcade.zoneOf(zone)) : {};
+    const needed = new Map();
 
     const featureOf = attributes => {
       const dict = new Arcade.ArcDict();
@@ -327,23 +338,29 @@
     let elements = [];
     let errors = [];
     for (let pass = 0; pass < MAX_PASSES; pass++) {
-      const profile = { $feature: featureOf(values), $originalFeature: original, $editContext: editContext };
+      const profile = { ...lent, $feature: featureOf(values), $originalFeature: original, $editContext: editContext };
 
       const run = name => {
         const found = compiled.byName.get(name);
         if (!found) return { error: `The form has no expression named '${name}'.` };
         if (found.error) return { error: found.error };
         try {
-          return { value: Arcade.run(found.program, profile, { zone }).value };
+          return { value: Arcade.run(found.program, profile, { zone, featureSets: source }).value };
         } catch (error) {
-          return { error: error.message || String(error) };
+          if (error && error.name === "FeatureSetNeeded" && error.request) {
+            needed.set(FS.formRequestKey(error.request), error.request);
+            return { pending: true, request: error.request };
+          }
+          // A layer an expression reads that did not load names itself, so the card can say which (D-476 review, M5).
+          return { error: error.message || String(error), failedLayer: error.failedLayer || null };
         }
       };
       const condition = (element, property, fallback, state) => {
         const name = element[property];
         if (typeof name !== "string") return fallback;
         const answer = run(name);
-        if (answer.error) { state.errors[property] = answer.error; return fallback; }
+        if (answer.pending) return fallback;
+        if (answer.error) { state.errors[property] = answer.error; if (answer.failedLayer) state.failedLayer = answer.failedLayer; return fallback; }
         if (typeof answer.value !== "boolean") {
           state.errors[property] = `The expression answered ${Arcade.typeOf(answer.value)}, not a Boolean.`;
           return fallback;
@@ -377,8 +394,12 @@
             state.required = field.nullable === false || visibleRequired;
             if (typeof element.valueExpression === "string" && !state.editable && fieldEditable) {
               const answer = run(element.valueExpression);
-              if (answer.error) {
+              if (answer.pending) {
+                state.pending = true;
+                state.waitingFor = answer.request || null;
+              } else if (answer.error) {
                 state.errors.valueExpression = answer.error;
+                if (answer.failedLayer) state.failedLayer = answer.failedLayer;
               } else {
                 const read = fromArcade(answer.value, field);
                 if (read.problem) {
@@ -398,7 +419,7 @@
           state.text = substitute(String(element.text || ""), name => {
             if (compiled.byName.has(name)) {
               const answer = run(name);
-              return answer.error ? "" : Arcade.toText(answer.value);
+              return answer.error || answer.pending ? "" : Arcade.toText(answer.value);
             }
             const field = fieldByName.get(name.toLowerCase());
             if (!field) return `{${name}}`;
@@ -437,7 +458,7 @@
         visible.set(state.field.name, state.visible);
       }
     }
-    return { values, elements, byField, visible, cleared, calculated, errors };
+    return { values, elements, byField, visible, cleared, calculated, errors, needed: [...needed.values()] };
   }
 
   /**

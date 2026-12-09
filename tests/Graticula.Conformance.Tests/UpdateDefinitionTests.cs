@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -312,6 +313,74 @@ public sealed class UpdateDefinitionTests : ArcGisClient
             JsonElement untracked = await GetJsonAsync(feature);
             Assert.True(Absent(untracked, "editFieldsInfo"), "Tracking was not turned off.");
             Assert.True(Absent(untracked, "ownershipBasedAccessControlForFeatures"), "The own-features rule was not turned off.");
+        }
+        finally
+        {
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token, json: null);
+        }
+    }
+
+    /// <summary>
+    /// D-470: Studio's change tracking switch, like the ArcGIS API for Python, reads the administration document's
+    /// capabilities and sends them back with <c>ChangeTracking</c> added or taken out. The document said <c>Extract</c> for
+    /// a service whose owner had chosen nothing, so that round trip turned Export data on (ADR-106 §5.5).
+    /// </summary>
+    [Fact]
+    public async Task Capabilities_read_back_and_sent_with_change_tracking_switch_it_and_offer_nothing_else()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        string name = "zz_ctk_" + Guid.NewGuid().ToString("N")[..8];
+
+        (HttpStatusCode defined, string design) = await RequestAsync(
+            HttpMethod.Post, $"{root}/admin/hosted/define", token,
+            JsonSerializer.Serialize(new
+            {
+                name,
+                geometryType = "Point",
+                fields = new[] { new { name = "label", type = "text", nullable = true } },
+                sharing = "private",
+            }));
+
+        Assert.True(defined == HttpStatusCode.Created, $"Defining a layer answered {(int)defined}: {design}");
+
+        string feature = JsonDocument.Parse(design).RootElement.GetProperty("services").GetProperty("feature").GetString()!;
+        string[] parts = feature.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string admin = $"/rest/admin/services/{parts[2]}/{parts[3]}/FeatureServer";
+        string service = $"/rest/services/{parts[2]}/{parts[3]}/FeatureServer";
+        string stewardship = $"/admin/services/{Uri.EscapeDataString(parts[3])}/stewardship?folder={Uri.EscapeDataString(parts[2])}";
+
+        try
+        {
+            string said = (await GetJsonAsync(admin)).GetProperty("capabilities").GetString()!;
+            Assert.DoesNotContain("Extract", said, StringComparison.Ordinal);
+            Assert.DoesNotContain("ChangeTracking", said, StringComparison.Ordinal);
+
+            (HttpStatusCode on, string onBody) = await PostAsync($"{admin}/updateDefinition", new()
+            {
+                ["updateDefinition"] = JsonSerializer.Serialize(new { capabilities = said + ",ChangeTracking" }),
+                ["f"] = "json",
+            });
+
+            Assert.True(on == HttpStatusCode.OK, onBody);
+            Assert.Equal(said + ",ChangeTracking", (await GetJsonAsync(admin)).GetProperty("capabilities").GetString());
+            Assert.Contains("ChangeTracking", (await GetJsonAsync(service)).GetProperty("capabilities").GetString()!, StringComparison.Ordinal);
+
+            (int read, string kept) = await AdminAsync(HttpMethod.Get, stewardship);
+            Assert.True(read == 200, $"Reading the stewardship answered {read}: {kept}");
+            JsonElement offered = JsonDocument.Parse(kept).RootElement.GetProperty("editingOffered");
+            Assert.True(offered.ValueKind != JsonValueKind.Array
+                || !offered.EnumerateArray().Any(op => op.GetString() == "Extract"), $"Export data was turned on: {kept}");
+
+            (HttpStatusCode off, string offBody) = await PostAsync($"{admin}/updateDefinition", new()
+            {
+                ["updateDefinition"] = JsonSerializer.Serialize(new { capabilities = said }),
+                ["f"] = "json",
+            });
+
+            Assert.True(off == HttpStatusCode.OK, offBody);
+            Assert.Equal(said, (await GetJsonAsync(admin)).GetProperty("capabilities").GetString());
+            Assert.DoesNotContain("ChangeTracking", (await GetJsonAsync(service)).GetProperty("capabilities").GetString()!, StringComparison.Ordinal);
         }
         finally
         {

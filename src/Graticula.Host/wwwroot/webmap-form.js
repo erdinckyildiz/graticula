@@ -1033,6 +1033,11 @@ function wmfControlMarkup(element, field, value, input, describedBy = `edit-${fi
       <label class="check wmf-switch"><input type="checkbox" role="switch" id="wmf-s-${name}" data-wmf-proxy="${name}" data-on="${wmEscape(on)}" data-off="${wmEscape(off)}"${String(value) === on ? " checked" : ""}
         aria-describedby="${described}"> ${wmEscape((coded.find(c => String(c.code) === on) || {}).name || on)}</label>`;
   }
+  // A multiple-choice input is a group of checkboxes (form-multichoice.js, D-477); one it cannot draw stays a text box.
+  if (type === "multiple-choice" && typeof wmmcMarkup === "function") {
+    const drawn = wmmcMarkup(element, field, value, input, described, id);
+    if (drawn) return drawn;
+  }
   if (type === "combo-box" && coded.length) {
     const noValue = field.nullable !== false && input.showNoValueOption !== false;
     return `<select id="${wmEscape(id)}" data-field="${name}" aria-describedby="${described}">
@@ -1134,6 +1139,8 @@ function wmfReadValues(form, held) {
     const field = (wmfEditing.info.fields || []).find(f => f.name === control.dataset.field);
     if (!field) continue;
     const was = before[field.name] === undefined ? null : before[field.name];
+    // A calculated value still waiting for its layer is shown empty; until it arrives it is what the feature held.
+    if (control.dataset.wmfKept !== undefined) { values[field.name] = was; continue; }
     const read = wmReadControl(control, field, was);
     values[field.name] = read.problem ? null : read.same ? was : read.value;
   }
@@ -1147,11 +1154,82 @@ function wmfWriteValue(form, field, value) {
   if (field.type === "esriFieldTypeDate") control.value = wmLocalInput(value);
   else control.value = value === null || value === undefined ? "" : String(value);
   for (const proxy of form.querySelectorAll(`[data-wmf-proxy="${CSS.escape(field.name)}"]`)) {
-    if (proxy.type === "radio") proxy.checked = proxy.value === control.value;
+    if ((proxy.dataset.wmmc !== undefined || proxy.dataset.wmmcAll) && typeof wmmcShow === "function") wmmcShow(proxy, control, form);
+    else if (proxy.type === "radio") proxy.checked = proxy.value === control.value;
     else if (proxy.type === "checkbox") proxy.checked = control.value === proxy.dataset.on;
     else if (proxy.dataset.wmfNumber) proxy.value = control.value;
     else if (proxy.type === "date") proxy.value = control.value.slice(0, 10);
   }
+}
+
+/** The visible fields whose calculated value still waits for a layer. */
+function wmfWaitingFields(result) {
+  return result.elements.filter(s => s.type === "field" && s.field && s.pending && s.visible);
+}
+
+/**
+ * A calculated value waiting for the layer its expression reads (UX review 2026-12-10, M4): the field is busy, its box
+ * empty with "Calculating…" in it, and its tag says which layer it waits for. When it arrives, or the layer fails, the
+ * box shows the new value or the one the feature held.
+ */
+function wmfShowWaiting(form, node, state, control) {
+  const tag = node.querySelector(".wmf-calc");
+  const shown = form.querySelector(`[data-wmf-proxy="${CSS.escape(state.field.name)}"][data-wmf-number]`)
+    || (control && (control.tagName === "TEXTAREA" || (control.tagName === "INPUT" && control.type !== "hidden")) ? control : null);
+  if (state.pending) {
+    const title = typeof wmfsTitle === "function" ? wmfsTitle(state.waitingFor, wmIdentified.get(form.dataset.editing)) : "a layer";
+    node.setAttribute("aria-busy", "true");
+    tag.hidden = false;
+    tag.textContent = ` calculated, waiting for ${title}`;
+    if (shown && shown.dataset.wmfKept === undefined) {
+      shown.dataset.wmfKept = shown.value;
+      shown.dataset.wmfHint = shown.placeholder || "";
+      shown.value = "";
+      shown.placeholder = "Calculating…";
+    }
+    return;
+  }
+  node.removeAttribute("aria-busy");
+  tag.textContent = " calculated";
+  if (shown && shown.dataset.wmfKept !== undefined) {
+    if (!state.calculated) shown.value = shown.dataset.wmfKept;
+    shown.placeholder = shown.dataset.wmfHint || "";
+    delete shown.dataset.wmfKept;
+    delete shown.dataset.wmfHint;
+  }
+}
+
+/** Save is unavailable while a calculated value waits, and the card says why (M4). */
+function wmfMarkWaiting(form, held, result) {
+  const waiting = wmfWaitingFields(result);
+  const submit = form.querySelector("button[type=submit]");
+  const said = form.querySelector("#editSays");
+  if (!submit || !said) return;
+  if (waiting.length) {
+    const titles = [...new Set(waiting.map(s => typeof wmfsTitle === "function" ? wmfsTitle(s.waitingFor, held) : "a layer"))];
+    submit.setAttribute("aria-disabled", "true");
+    submit.setAttribute("aria-describedby", "editSays");
+    said.textContent = `Save waits for ${waiting.length === 1 ? "a calculated value" : `${waiting.length} calculated values`} from ${
+      titles.map(t => `'${t}'`).join(" and ")}.`;
+    said.dataset.wmfWaiting = "1";
+  } else if (said.dataset.wmfWaiting) {
+    submit.removeAttribute("aria-disabled");
+    submit.removeAttribute("aria-describedby");
+    said.textContent = "";
+    delete said.dataset.wmfWaiting;
+  }
+}
+
+/** After the layers arrived and the form was evaluated again: one line for what was updated and what did not load. */
+function wmfSayArrived(form, result, waited) {
+  const live = form.querySelector("#wmfLive");
+  if (!live) return;
+  const updated = waited.filter(name => result.calculated.includes(name)).length;
+  const failed = [...new Set(result.elements.filter(s => s.visible && s.failedLayer).map(s => s.failedLayer))];
+  const parts = [];
+  if (updated) parts.push(`${updated} calculated ${updated === 1 ? "value" : "values"} updated.`);
+  if (failed.length) parts.push(`Not calculated: ${failed.map(t => `the layer '${t}'`).join(" and ")} did not load. The saved ${failed.length === 1 ? "value is" : "values are"} kept.`);
+  if (parts.length) live.textContent = parts.join(" ");
 }
 
 /** Evaluates the form against what the controls hold, and shows the answer: no redraw, so focus stays. */
@@ -1160,9 +1238,19 @@ function wmfApplyResult(form, held, announce) {
   const previous = wmfEditing.result ? wmfEditing.result.visible : null;
   const result = WMF_F.evaluate(wmfEditing.compiled, { fields: wmfEditing.info.fields || [], values,
     original: held.isNew ? null : held.feature.attributes || {}, editType: held.isNew ? "INSERT" : "UPDATE",
-    geometry: held.isNew ? held.geometry : held.feature.geometry || null, layer: wmfEditing.info, previousVisible: previous });
+    geometry: held.isNew ? held.geometry : held.feature.geometry || null, layer: wmfEditing.info, previousVisible: previous,
+    featureSets: typeof wmfsSource === "function" ? wmfsSource(held) : null });
   const { appeared, went } = wmfShowResult(form, result, { preview: false });
   wmfEditing.result = result;
+  wmfMarkWaiting(form, held, result);
+  // D-476: an expression read a layer not fetched yet — fetch it, then evaluate again while the same form is open.
+  if (result.needed && result.needed.length && typeof wmfsFetch === "function") {
+    const key = wmfEditing.key;
+    const waited = result.elements.filter(s => s.type === "field" && s.field && s.pending).map(s => s.field.name);
+    wmfsFetch(result.needed, held).then(arrived => {
+      if (arrived && form.isConnected && wmfEditing.key === key) wmfSayArrived(form, wmfApplyResult(form, held, true), waited);
+    });
+  }
   if (announce && (appeared || went)) {
     const parts = [];
     if (appeared) parts.push(`${appeared} ${appeared === 1 ? "question appeared" : "questions appeared"}`);
@@ -1212,11 +1300,35 @@ function wmfShowResult(form, result, { preview = false } = {}) {
     node.querySelector(".wmf-req").hidden = !state.required;
     node.querySelector(".wmf-ro").hidden = state.editable || !!state.calculated;
     node.querySelector(".wmf-calc").hidden = !state.calculated;
+    // A calculated text is one line that cannot be dragged taller (UX review 2026-12-10, M12).
+    if (control && control.tagName === "TEXTAREA") {
+      control.rows = state.calculated ? 1 : 3;
+      control.classList.toggle("wmf-fixed", !!state.calculated);
+    }
+    if (!preview) wmfShowWaiting(form, node, state, control);
+    const says = node.querySelector(".wmf-exprsays");
     const errors = Object.entries(state.errors);
-    node.querySelector(".wmf-exprsays").textContent = errors.length
-      ? `This field's ${errors.map(([p]) => p.replace("Expression", "")).join(" and ")} expression failed, so it is ignored: ${errors.map(([, m]) => m).join(" ")}`
-      : "";
+    // The reader is not shown a line number: it is the form author's, and the designer says it (M5).
+    const seen = message => String(message).replace(/ \(line \d+\)$/, "");
+    if (state.failedLayer && !preview) {
+      if (says.dataset.wmfFailed !== state.failedLayer) {
+        says.innerHTML = `${wmEscape(`Not calculated: the layer '${state.failedLayer}' did not load. The saved value is kept.`)}
+          <button type="button" class="tiny" data-wmf-retry>Retry</button>`;
+        says.dataset.wmfFailed = state.failedLayer;
+      }
+    } else {
+      delete says.dataset.wmfFailed;
+      says.textContent = errors.length
+        ? `This field's ${errors.map(([p]) => p.replace("Expression", "")).join(" and ")} expression failed, so it is ignored: ${errors.map(([, m]) => seen(m)).join(" ")}`
+        : "";
+    }
+    // What failed is part of what the control is described by.
+    for (const t of targets) {
+      const ids = (t.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      if (!ids.includes(says.id)) t.setAttribute("aria-describedby", [...ids, says.id].join(" "));
+    }
   }
+  if (typeof wmmcFollow === "function") wmmcFollow(form);
   const note = form.querySelector(".wmf-reqnote");
   if (note) note.hidden = !result.elements.some(s => s.type === "field" && s.required && s.visible);
   if (preview) {
@@ -1247,12 +1359,14 @@ function wmfOpenEdit(key) {
   wmfEditing.result = null;
   const values = { ...(held.feature.attributes || {}) };
   const opened = WMF_F.evaluate(wmfEditing.compiled, { fields: info.fields || [], values, original: held.isNew ? null : values,
-    editType: held.isNew ? "INSERT" : "UPDATE", layer: info });
+    editType: held.isNew ? "INSERT" : "UPDATE", layer: info,
+    // D-476: the layers its expressions read, lent by webmap-form-featuresets.js.
+    featureSets: typeof wmfsSource === "function" ? wmfsSource(held) : null });
   card.innerHTML = `<div class="top"><b>${held.isNew ? "New feature" : `Edit ${wmEscape(wmFeatureName(held))}`} <span class="lkind">${
       wmEscape(held.layer.title)}</span></b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>
     <form class="editform wmf-form" data-editing="${wmEscape(key)}" data-wmf="1" novalidate>
-      ${formInfo.title ? `<h3 class="wmf-title">${wmEscape(formInfo.title)}</h3>` : ""}
+      ${formInfo.title ? `<h3 class="wmf-title" tabindex="-1">${wmEscape(formInfo.title)}</h3>` : ""}
       ${formInfo.description ? `<p class="hint">${wmEscape(formInfo.description)}</p>` : ""}
       ${held.isNew ? `<p class="hint">${wmEscape(wmShapeSaid(held.geometry))}</p>` : ""}
       <p class="hint wmf-reqnote" hidden>* required</p>
@@ -1271,7 +1385,8 @@ function wmfOpenEdit(key) {
   wmfApplyResult(form, held, false);
   const first = [...form.querySelectorAll("input:not([type=hidden]), select, textarea")]
     .find(c => !c.disabled && !c.readOnly && !c.closest("[hidden]") && c.getClientRects().length);
-  (first || form.querySelector("button[type=submit]"))?.focus();
+  // Nothing to type: the form's title, so Enter does not save a form the reader has not read (M13).
+  (first || form.querySelector(".wmf-title") || form.querySelector("button[type=submit]"))?.focus();
   // ADR-312: the contingent-values warning is said in a form's card as in the plain one (contingent-editor.js).
   if (typeof cveCheckForm === "function") cveCheckForm(form);
   return true;
@@ -1287,7 +1402,8 @@ function wmfOnCardInput(event) {
   if (target.dataset.wmfProxy) {
     const control = form.querySelector(`[data-field="${CSS.escape(target.dataset.wmfProxy)}"]`);
     if (control) {
-      if (target.type === "radio") control.value = target.value;
+      if ((target.dataset.wmmc !== undefined || target.dataset.wmmcAll) && typeof wmmcRead === "function") wmmcRead(form, target, control);
+      else if (target.type === "radio") control.value = target.value;
       else if (target.type === "checkbox") control.value = target.checked ? target.dataset.on : target.dataset.off;
       else if (target.dataset.wmfNumber) wmfReadNumber(form, target, control, event.type === "change");
       else if (target.type === "date") {
@@ -1365,6 +1481,12 @@ function wmfOnSubmit(event) {
   const held = wmIdentified.get(form.dataset.editing);
   if (!held) return;
   const result = wmfApplyResult(form, held, false);
+  if (wmfWaitingFields(result).length) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    form.querySelector("#editSays")?.focus();
+    return;
+  }
   const missing = WMF_F.missing(result);
   for (const node of form.querySelectorAll(".editfield .fieldsays:not(.wmf-exprsays)")) { node.textContent = ""; delete node.dataset.wmfRequired; }
   for (const control of form.querySelectorAll('[aria-invalid="true"]')) control.removeAttribute("aria-invalid");
