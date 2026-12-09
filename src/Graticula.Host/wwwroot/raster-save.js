@@ -137,13 +137,16 @@ function rsvJobSaid(job, name) {
     case "esriJobSubmitted":
     case "esriJobWaiting":
       return { done: false, text: "Waiting for its turn: one raster job runs at a time on this server." };
-    case "esriJobExecuting":
-      // The stage is announced; the step within it is shown beside the line, not in the live region (M4).
-      return { done: false, text: "Running…", detail: last || "" };
+    case "esriJobExecuting": {
+      // The stage is announced; the step within it is shown beside the line, not in the live region (M4). The percent
+      // is the documented step progressor's, when the server counts one (design review 2026-12-09, R1).
+      const percent = job?.progress?.type === "step" && Number.isFinite(Number(job.progress.percent)) ? Number(job.progress.percent) : null;
+      return { done: false, text: "Running…", detail: last || "", percent };
+    }
     case "esriJobSucceeded":
       return { done: true, ok: true, text: name ? `Saved as ${name}.` : "Saved as a new layer." };
     case "esriJobCancelling":
-      return { done: false, cancelling: true, text: "Cancelling: it stops at the next block it writes." };
+      return { done: false, cancelling: true, text: "Cancelling… The server stops at its next checkpoint, usually within a few seconds." };
     case "esriJobCancelled":
       return { done: true, text: "Cancelled. Nothing was saved." };
     case "esriJobFailed":
@@ -159,18 +162,42 @@ function rsvJobSaid(job, name) {
  */
 function rsvRefusalText(message) {
   const unknown = /Expression uses '([^']*)', which is none of its InputNames/.exec(message || "");
-  return unknown ? `The expression uses '${unknown[1]}'. Use r, numbers, + - * / and parentheses.` : String(message || "");
+  if (unknown) return `The expression uses '${unknown[1]}'. Use r, numbers, + - * / and parentheses.`;
+  const taken = /named '([^']*)' already exists/.exec(message || "");
+  return taken ? `A layer named ${taken[1]} already exists. Choose another name.` : String(message || "");
 }
 
 /** The field a server refusal is about, when it names one this form has; else null. */
 function rsvFieldOf(message, fn) {
   const m = String(message || "");
+  if (/already exists|output ?name|outputName/i.test(m)) return "name";
   if (fn === "RasterCalculator" && /Expression|expression/.test(m)) return "Expression";
   if (fn === "Remap" && /InputRanges|OutputValues|Remap/.test(m)) return "Ranges";
   if (fn === "Hillshade") {
     for (const id of ["Azimuth", "Altitude", "ZFactor"]) if (m.includes(id)) return id;
   }
   return null;
+}
+
+/** The name after one that is now taken: dem_slope gives dem_slope_2, and dem_slope_2 gives dem_slope_3 (R5). */
+function rsvNextName(name) {
+  const m = /^(.*)_(\d+)$/.exec(String(name || ""));
+  return m ? `${m[1]}_${Number(m[2]) + 1}` : `${name}_2`;
+}
+
+/** Elapsed seconds as m:ss, or h:mm:ss past an hour. */
+function rsvClock(seconds) {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  const two = n => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+}
+
+/** The meter's text beside the bar: "25%, 0:14", or the time alone while no percent is known. */
+function rsvMeterText(state, now = Date.now()) {
+  if (!state || state.done || !state.jobId) return "";
+  const time = rsvClock((now - (state.since || now)) / 1000);
+  const said = state.percent != null ? `${Math.round(state.percent)}%, ${time}` : time;
+  return state.percent == null && state.detail ? `${said} · ${state.detail}` : said;
 }
 
 /** A refusal's sentence: the server's own, or one that says what to do when the server was not reached. */
@@ -211,7 +238,7 @@ function rsvStatusHtml(state) {
   const lead = state.bad ? /^(Not saved:|Not sent:)\s*/.exec(state.text) : null;
   const text = lead ? `<b>${h(lead[1])}</b> ${h(state.text.slice(lead[0].length))}` : h(state.text);
   const open = state.itemId
-    ? ` <a href="#/item/${encodeURIComponent(state.itemId)}" id="rsvOpen">Open it</a>`
+    ? ` <a href="#/item/${encodeURIComponent(state.itemId)}" id="rsvOpen">Open ${h(state.output || "it")}</a>`
     : state.ok ? ` <a href="#/content" id="rsvOpen">Find it in My content</a>` : "";
   return `${text}${open}`;
 }
@@ -225,8 +252,22 @@ function rsvStatusHtml(state) {
  */
 function rsvPaint(panel, name, state) {
   if (!panel || panel.dataset?.item !== name) return false;
+  const unfinished = !!(state && !state.done);
+  const running = unfinished && !!state.jobId;
+  // R1: the bar and "25%, 0:14" sit outside the live region; the bar is named by the status line.
+  const meter = panel.querySelector("#rsvMeter");
+  if (meter) meter.hidden = !running;
+  const bar = panel.querySelector("#rsvBar");
+  if (bar) {
+    if (running && state.percent != null) { bar.max = 100; bar.value = state.percent; }
+    else bar.removeAttribute?.("value");
+  }
   const progress = panel.querySelector("#rsvProgress");
-  if (progress) progress.textContent = state && !state.done ? state.detail || "" : "";
+  if (progress) progress.textContent = rsvMeterText(state);
+  panel.querySelector("#rsvPanel")?.setAttribute?.("aria-busy", unfinished ? "true" : "false");
+  // R9: the name the running job writes is not edited under it.
+  const field = panel.querySelector("#rsvName");
+  if (field) field.readOnly = running;
   const says = panel.querySelector("#rsvSays");
   if (says) {
     const now = rsvStatusHtml(state);
@@ -244,8 +285,12 @@ function rsvPaint(panel, name, state) {
     const shown = !!(state && !state.done && state.jobId);
     if (!shown && !cancel.hidden && typeof document !== "undefined" && document.activeElement === cancel) run?.focus?.();
     cancel.hidden = !shown;
-    if (shown && (state.cancelling || state.asking)) cancel.setAttribute("aria-disabled", "true");
+    const pending = shown && !!(state.cancelling || state.asking);
+    if (pending) cancel.setAttribute("aria-disabled", "true");
     else cancel.removeAttribute("aria-disabled");
+    // R6: the button says what it is doing while the cancel is pending.
+    const label = pending ? "Cancelling…" : "Cancel run";
+    if (cancel.textContent !== label) cancel.textContent = label;
   }
   return true;
 }
@@ -279,6 +324,35 @@ function rsvReads(sent, name) {
   });
 }
 
+/**
+ * The form a job was sent with, read back from its inputs (R2): the function and its arguments as this form holds them,
+ * or null when the job ran a function the form does not offer.
+ * @param {string|undefined} sentFunction the job's rasterFunction input
+ * @param {string|undefined} sentArguments the job's functionArguments input, when a REST client sent one
+ */
+function rsvFormOf(sentFunction, sentArguments) {
+  let fn = null;
+  let a = {};
+  try {
+    const parsed = JSON.parse(sentFunction);
+    if (parsed && typeof parsed === "object") { fn = parsed.rasterFunction; a = parsed.rasterFunctionArguments || {}; }
+    else fn = String(parsed);
+  } catch { fn = sentFunction ? String(sentFunction) : null; }
+  if (!a || !Object.keys(a).length) { try { a = JSON.parse(sentArguments) || {}; } catch { a = {}; } }
+  const spec = rsvFunctions.find(f => f.id === fn);
+  if (!spec) return null;
+  const args = {};
+  if (fn === "Hillshade") for (const f of spec.fields) { if (a[f.id] != null) args[f.id] = String(a[f.id]); }
+  if (fn === "Remap" && Array.isArray(a.InputRanges) && Array.isArray(a.OutputValues)) {
+    args.Ranges = a.OutputValues.map((v, i) => `${a.InputRanges[2 * i]} ${a.InputRanges[2 * i + 1]} ${v}`).join("\n");
+  }
+  if (fn === "RasterCalculator" && a.Expression != null) args.Expression = String(a.Expression);
+  return { fn, args };
+}
+
+/** A function's short name for a sentence: its label without the bracket. */
+const rsvShort = fn => (rsvFunctions.find(f => f.id === fn)?.label || fn || "raster").replace(/\s*\(.*\)$/, "");
+
 /** The image services whose page has already asked the server for a run started before the page was loaded. */
 const rsvLooked = new Set();
 
@@ -295,16 +369,30 @@ async function rsvResume(name, deps = {}) {
   const ask = deps.api || api;
   const follow = deps.follow || rsvFollow;
   try {
-    for (const id of rsvUnfinished(await ask("/admin/jobs?running=true&mine=true"))) {
+    const listed = await ask("/admin/jobs?running=true&mine=true");
+    // When each started, so the elapsed time after a reload is the job's, not the page's.
+    const started = new Map((listed?.jobs || []).map(j => [`j${String(j.id).replace(/-/g, "")}`, Date.parse(j.started || j.created || "")]));
+    for (const id of rsvUnfinished(listed)) {
       // Studio sends the input inside rasterFunction; a REST client may send it in functionArguments, which a job not
       // given one refuses — so each is asked on its own and a refusal is only "not this one".
       const input = async param => (await Promise.resolve(ask(`${rsvService}/jobs/${id}/inputs/${param}?f=json`)).catch(() => null))?.value;
-      if (!rsvReads(await input("rasterFunction"), name) && !rsvReads(await input("functionArguments"), name)) continue;
+      const sentFunction = await input("rasterFunction");
+      const sentArguments = await input("functionArguments");
+      if (!rsvReads(sentFunction, name) && !rsvReads(sentArguments, name)) continue;
       if (rsvJobs.has(name)) return null;
       const out = await Promise.resolve(ask(`${rsvService}/jobs/${id}/inputs/outputName?f=json`)).catch(() => null);
       let output = null;
       try { output = JSON.parse(out?.value)?.serviceProperties?.name || null; } catch { /* a name sent as plain text */ }
-      follow(name, id, output || (typeof out?.value === "string" ? out.value : ""), { ...deps, text: "Found the run you started before this page loaded…" });
+      output = output || (typeof out?.value === "string" ? out.value : "");
+      // R2: the form shows what the job was sent with, and the line says which run it found.
+      const form = rsvFormOf(sentFunction, sentArguments);
+      if (form) rsvForms.set(name, { open: true, fn: form.fn, args: form.args, name: output });
+      const since = started.get(id);
+      follow(name, id, output, {
+        ...deps,
+        since: Number.isFinite(since) ? since : undefined,
+        text: `Found your ${rsvShort(form?.fn)} run${output ? `, writing ${output}` : ""}. It is still running.`,
+      });
       return id;
     }
   } catch {
@@ -389,14 +477,26 @@ function rasterSaveDraw(host, item, focused = null) {
           <button type="button" class="btn" id="rsvCancel" hidden>Cancel run</button></p>
       </form>
       <p class="hint" id="rsvSays" role="status" aria-live="polite"></p>
-      <p class="hint" id="rsvProgress"></p>
+      <div class="rsv-meter" id="rsvMeter" hidden>
+        <progress id="rsvBar" max="100" aria-labelledby="rsvSays"></progress>
+        <span class="hint" id="rsvProgress"></span>
+      </div>
     </details>`;
 
   rsvPaint(host, item.name, job);
-  if (!job) {
+  if (!job && !rsvLooked.has(item.name)) {
+    // R8: until the server has said whether a run is going, Run waits and the panel says why.
+    rsvPaint(host, item.name, { done: false, checking: true, text: "Checking for a run you already started…" });
     rsvResume(item.name).then(found => {
-      const panel = document.getElementById("rsvPanel");
-      if (found && panel && document.getElementById("rasterSaveHost")?.dataset.item === item.name) panel.open = true;
+      const now = document.getElementById("rasterSaveHost");
+      if (!now || now.dataset.item !== item.name) return;
+      if (found) {
+        // Drawn again with the job's own form; the control that had focus keeps it.
+        const active = document.activeElement?.closest?.("#rasterSaveHost") ? document.activeElement.id : null;
+        rasterSaveDraw(now, item, active);
+      } else if (!rsvJobs.has(item.name)) {
+        rsvPaint(now, item.name, null);
+      }
     });
   }
   const back = caret.id ? host.querySelector(`#${CSS.escape(caret.id)}`) : null;
@@ -443,7 +543,9 @@ function rasterSaveDraw(host, item, focused = null) {
     // aria-disabled rather than disabled while it runs: a disabled button drops the focus it holds to the page.
     const run = document.getElementById("rsvRun");
     if (run.getAttribute("aria-disabled") === "true") {
-      says.textContent = "It is still running; this line says when it has finished.";
+      says.textContent = rsvJobs.has(item.name)
+        ? "It is still running; this line says when it has finished."
+        : "Checking for a run you already started…";
       return;
     }
 
@@ -467,7 +569,8 @@ function rasterSaveDraw(host, item, focused = null) {
     } catch (e) {
       const field = e && e.status ? rsvFieldOf(e.message, pick.value) : null;
       // A refusal about a field is said under the field; the status line only points there, so it is heard once (M3).
-      const label = field ? (rsvFunctions.find(f => f.id === pick.value)?.fields.find(x => x.id === field)?.label || field) : null;
+      const label = field === "name" ? "New layer name"
+        : field ? (rsvFunctions.find(f => f.id === pick.value)?.fields.find(x => x.id === field)?.label || field) : null;
       const said = field ? `Not sent: see ${label}.` : rsvFailureSaid(e);
       const state = { done: true, bad: true, text: said };
       rsvJobs.set(item.name, state);
@@ -491,7 +594,8 @@ async function rsvFollow(name, jobId, output, deps = {}) {
   const ask = deps.api || api;
   const wait = deps.wait || (() => new Promise(r => setTimeout(r, 2000)));
   const panel = deps.panel || (() => document.getElementById("rasterSaveHost"));
-  const state = { jobId, done: false, text: deps.text || "Sent…" };
+  // `keep`: a found run's sentence stays while it runs, rather than turning into "Running…" at the first poll (R2).
+  const state = { jobId, output, since: deps.since || Date.now(), done: false, text: deps.text || "Sent…", keep: !!deps.text };
   rsvJobs.set(name, state);
   rsvPaint(panel(), name, state);
   let failures = 0;
@@ -501,6 +605,7 @@ async function rsvFollow(name, jobId, output, deps = {}) {
     try {
       const said = rsvJobSaid(await ask(`${rsvService}/jobs/${encodeURIComponent(jobId)}?f=json`), output);
       failures = 0;
+      if (state.keep && !said.done && !said.cancelling) said.text = state.text;
       Object.assign(state, { bad: false }, said);
       if (said.ok) {
         const result = await Promise.resolve(ask(`${rsvService}/jobs/${encodeURIComponent(jobId)}/results/outRaster?f=json`))
@@ -519,13 +624,31 @@ async function rsvFollow(name, jobId, output, deps = {}) {
     // Only the status line and the button change, and the line only when what it says changes, so a screen reader
     // does not hear the same sentence every two seconds and focus stays where the reader left it.
     rsvPaint(panel(), name, state);
+    if (state.ok) rsvSaved(panel(), name, output);
   }
   return state;
+}
+
+/**
+ * R5: after a save the link to the new layer takes the focus (when the reader was in the panel or nowhere), and the name
+ * field offers a free name, so a second run is not refused for the first one's.
+ */
+function rsvSaved(panel, name, output) {
+  const kept = rsvForms.get(name) || {};
+  const next = rsvNextName(output || kept.name || "result");
+  rsvForms.set(name, { ...kept, name: next });
+  if (!panel || panel.dataset?.item !== name) return;
+  const field = panel.querySelector("#rsvName");
+  if (field) field.value = next;
+  const open = panel.querySelector("#rsvOpen");
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  if (open && (!active || active === document.body || panel.contains?.(active))) open.focus?.();
 }
 
 if (typeof module !== "undefined") {
   module.exports = {
     rsvFunctions, rsvNameProblem, rsvRanges, rsvRequest, rsvJobSaid, rsvFailureSaid, rsvStatusHtml, rsvFieldsHtml,
-    rsvRefusalText, rsvFieldOf, rsvPaint, rsvFollow, rsvJobs, rsvUnfinished, rsvReads, rsvResume, rsvCancel, rsvLooked, rsvService,
+    rsvRefusalText, rsvFieldOf, rsvPaint, rsvFollow, rsvJobs, rsvUnfinished, rsvReads, rsvResume, rsvCancel, rsvLooked, rsvService, rsvFormOf, rsvShort, rsvNextName, rsvClock,
+    rsvMeterText, rsvForms, rsvSaved,
   };
 }

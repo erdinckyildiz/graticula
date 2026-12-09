@@ -8226,5 +8226,12 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #rasterSaveHost [aria-invalid="true"] { border-color: var(--alert); }
 #rsvSays.rsv-bad { color: var(--alert); }
 #rasterSaveHost .rsv-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+#rsvSays a { text-decoration: underline; text-underline-offset: 2px; }
+#rasterSaveHost .rsv-meter { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: .25rem 0 0; }
+#rasterSaveHost .rsv-meter[hidden] { display: none; }
+#rasterSaveHost .rsv-meter progress { flex: 1 1 12rem; max-width: 28rem; height: .75rem; }
+#rasterSaveHost .rsv-meter .hint { margin: 0; font-variant-numeric: tabular-nums; }
+#rsvCancel[aria-disabled="true"] { opacity: .6; cursor: progress; }
+#rsvName[readonly] { background: var(--surface-2); }
 /* New item › Stream service (stream-studio.js, ADR-324): a checkbox beside its sentence. */
 #addItemBody label.check { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }

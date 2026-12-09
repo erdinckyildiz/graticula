@@ -484,6 +484,30 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
 
             Assert.True(state == "esriJobExecuting", $"The job did not run long enough to be cancelled while running: {state}.");
 
+            // The documented step progressor, with the percent the runner writes block by block (design review 2026-12-09).
+            int percent = -1;
+
+            for (int i = 0; i < 60 && percent <= 0; i++)
+            {
+                (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}?f=json");
+
+                if (read.GetProperty("jobStatus").GetString() != "esriJobExecuting")
+                {
+                    break;
+                }
+
+                if (read.TryGetProperty("progress", out JsonElement progress) && progress.GetProperty("type").GetString() == "step")
+                {
+                    percent = progress.GetProperty("percent").GetInt32();
+                }
+                else
+                {
+                    await Task.Delay(50);
+                }
+            }
+
+            Assert.True(percent is > 0 and <= 100, $"A running GenerateRaster job did not report a step progressor: {percent}.");
+
             // What Studio reads after a reload to find the run again (D-524): the caller's own unfinished jobs, this one
             // among them as an analysis.run whose subject is the task, and the input it was sent, by the job's inputs/{param}.
             (int listedStatus, JsonElement listed) = await SendAsync(http, token, HttpMethod.Get, $"{root}/admin/jobs?running=true&mine=true");
