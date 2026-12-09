@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -477,6 +478,52 @@ public sealed class AStreamServiceIsFedAndSubscribedTests : ArcGisClient
             Assert.Equal("track_id", service.GetProperty("timeInfo").GetProperty("trackIdField").GetString());
             JsonElement item = await GetJsonAsync($"/sharing/rest/content/items/{id}?f=json");
             Assert.Equal("Stream Service", item.GetProperty("type").GetString());
+        }
+        finally
+        {
+            await DeleteAsync(root, token, user, id);
+        }
+    }
+
+    [Fact]
+    public async Task The_services_directory_lists_a_stream_to_whoever_may_read_it()
+    {
+        // D-516: a stream is a document, and the hosted folder listed only the catalogue's services. It is listed now as
+        // ArcGIS's directory names a service in a folder — {name: "hosted/<id>", type: "StreamServer"} — by its item's own
+        // sharing: to its owner while private, to the anonymous caller once shared with everyone.
+        await RequireServerAsync();
+        (string root, string token, string id, string user) = await MakeStreamAsync(Http);
+
+        try
+        {
+            static bool Lists(JsonElement listing, string id) => listing.TryGetProperty("services", out JsonElement services)
+                && services.EnumerateArray().Any(s => s.GetProperty("name").GetString() == $"hosted/{id}"
+                    && s.GetProperty("type").GetString() == "StreamServer");
+
+            Assert.True(Lists(await GetJsonAsync("/rest/services/hosted"), id), "The owner's hosted folder does not list the stream.");
+
+            (_, string stranger) = await AnonymousAsync("/rest/services/hosted");
+            Assert.False(Lists(JsonDocument.Parse(stranger).RootElement, id), "A private stream was listed to an anonymous caller.");
+
+            using (HttpRequestMessage page = new(HttpMethod.Get, $"{root}/rest/services/hosted?f=html"))
+            {
+                page.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage html = await Http.SendAsync(page);
+                Assert.Contains($"/rest/services/hosted/{id}/StreamServer", await html.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            }
+
+            using (HttpRequestMessage share = new(HttpMethod.Post, $"{root}/sharing/rest/content/users/{user}/items/{id}/share")
+            {
+                Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("everyone", "true"), new KeyValuePair<string, string>("f", "json")]),
+            })
+            {
+                share.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage shared = await Http.SendAsync(share);
+                Assert.True(shared.IsSuccessStatusCode, $"sharing the stream answered {(int)shared.StatusCode}");
+            }
+
+            (_, stranger) = await AnonymousAsync("/rest/services/hosted");
+            Assert.True(Lists(JsonDocument.Parse(stranger).RootElement, id), "A stream shared with everyone is not listed to an anonymous caller.");
         }
         finally
         {

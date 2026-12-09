@@ -212,11 +212,32 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             (_, JsonElement still) = await GetAsync($"{root}/sharing/rest/content/items/{id}?f=json", token);
             Assert.Equal("Geocoding Service", still.GetProperty("type").GetString());
 
+            // D-529: the services directory lists it in the locators folder, and names that folder at its root, to whoever
+            // may read it — its owner now, and the anonymous caller only once it is shared with everyone (below).
+            (_, JsonElement rootListing) = await GetAsync($"{root}/rest/services?f=json", token);
+            Assert.Contains(rootListing.GetProperty("folders").EnumerateArray(), f => f.GetString() == "locators");
+            (HttpStatusCode folderStatus, JsonElement folderListing) = await GetAsync($"{root}/rest/services/locators?f=json", token);
+            Assert.True(folderStatus == HttpStatusCode.OK, $"/rest/services/locators answered {(int)folderStatus}: {folderListing}");
+            Assert.Contains(folderListing.GetProperty("services").EnumerateArray(),
+                s => s.GetProperty("name").GetString() == $"locators/{id}" && s.GetProperty("type").GetString() == "GeocodeServer");
+            (_, JsonElement strangerFolder) = await GetAsync($"{root}/rest/services/locators?f=json", null);
+            Assert.False(strangerFolder.TryGetProperty("services", out JsonElement strangerSees)
+                && strangerSees.EnumerateArray().Any(s => s.GetProperty("name").GetString() == $"locators/{id}"),
+                $"A private locator was listed to an anonymous caller: {strangerFolder}");
+            using (HttpRequestMessage page = new(HttpMethod.Get, $"{root}/rest/services/locators?f=html"))
+            {
+                page.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage html = await Http.SendAsync(page);
+                Assert.Contains($"/rest/services/locators/{id}/GeocodeServer", await html.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            }
+
             // Shared with everyone, the anonymous caller is answered.
             (HttpStatusCode shared, JsonElement share) = await FormAsync($"{root}/sharing/rest/content/users/{user}/items/{id}/share", token, ("everyone", "true"), ("f", "json"));
             Assert.True(shared == HttpStatusCode.OK, $"share: {share}");
             (HttpStatusCode open, JsonElement opened) = await GetAsync($"{url}/findAddressCandidates?SingleLine=Lale+Sokak+14&f=json", null);
             Assert.True(open == HttpStatusCode.OK && opened.GetProperty("candidates").GetArrayLength() > 0, $"Shared, anonymous: {opened}");
+            (_, JsonElement openFolder) = await GetAsync($"{root}/rest/services/locators?f=json", null);
+            Assert.Contains(openFolder.GetProperty("services").EnumerateArray(), s => s.GetProperty("name").GetString() == $"locators/{id}");
         }
         finally
         {
