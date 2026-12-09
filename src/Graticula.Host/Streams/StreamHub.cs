@@ -154,12 +154,39 @@ internal sealed partial class StreamHub : BackgroundService
     /// <summary>A new object id, unique on this node and, by starting from the clock, across a site's nodes in practice.</summary>
     public long NextObjectId() => Interlocked.Increment(ref _objectIds);
 
-    /// <summary>Whether a stream's ingest may take another POST now, per ADR-324 §5.4: 50 a second, a burst of 100.</summary>
+    /// <summary>
+    /// Whether a stream's ingest may take another POST now, per ADR-324 §5.4: 50 a second, a burst of 100, for the site.
+    /// </summary>
+    /// <remarks>
+    /// <b>Site-wide by telling the others (D-517).</b> Each node keeps its own bucket; a POST it admits is announced as
+    /// <see cref="SiteAnnouncements.StreamAdmitted"/>, and every other node takes a token from its bucket for that stream
+    /// (<see cref="Charge"/>). So every bucket counts the POSTs the whole site admitted, without a store read on the
+    /// request's path. What can still pass the figure is what two nodes admit inside the relay's latency (about a
+    /// millisecond, ADR-324 §4), and everything while a node does not hear the site — then its bucket is its own, as before.
+    /// </remarks>
     /// <param name="streamId">The stream.</param>
     /// <param name="retryAfter">When to try again, when not.</param>
     /// <returns>True when it may.</returns>
-    public bool Admit(string streamId, out TimeSpan retryAfter) =>
-        _rates.GetOrAdd(streamId, _ => new RateBucket(50, 100)).TryTake(DateTimeOffset.UtcNow, out retryAfter);
+    public bool Admit(string streamId, out TimeSpan retryAfter)
+    {
+        if (!_rates.GetOrAdd(streamId, _ => new RateBucket(50, 100)).TryTake(DateTimeOffset.UtcNow, out retryAfter))
+        {
+            return false;
+        }
+
+        Site?.Announce(SiteAnnouncements.StreamAdmitted, streamId);
+        return true;
+    }
+
+    /// <summary>Another node admitted a POST to a stream: this node's bucket for it pays the token too (D-517).</summary>
+    /// <param name="streamId">The stream's id, as the announcement carries it.</param>
+    public void Charge(string streamId)
+    {
+        if (streamId.Length is > 0 and <= 64)
+        {
+            _rates.GetOrAdd(streamId, _ => new RateBucket(50, 100)).Charge(DateTimeOffset.UtcNow);
+        }
+    }
 
     /// <summary>
     /// Sends observations accepted on this node to this node's subscribers and announces them to the site's others.
@@ -477,6 +504,24 @@ internal sealed partial class StreamHub : BackgroundService
 
                 retryAfter = TimeSpan.FromSeconds((1 - _tokens) / rate);
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Takes a token another node has already spent, refused or not: the bucket may go below zero, down to minus its
+        /// burst, so what the site admitted is paid back before this node admits again (D-517).
+        /// </summary>
+        public void Charge(DateTimeOffset now)
+        {
+            lock (_gate)
+            {
+                if (_at != DateTimeOffset.MinValue)
+                {
+                    _tokens = Math.Min(_burst, _tokens + ((now - _at).TotalSeconds * rate));
+                }
+
+                _at = now;
+                _tokens = Math.Max(-_burst, _tokens - 1);
             }
         }
     }

@@ -163,8 +163,18 @@ track id present. One bad feature refuses the request with a 400 listing each ba
 nothing is sent. The answer to a good POST is `{"received":n}`.
 
 **Limits**: a body of at most 1 MiB; at most 1,000 features per POST; each feature at most 7,000 bytes as sent
-(so one fits in one `NOTIFY`, §5.6); at most 50 POSTs per second per stream per node, a burst of 100, beyond which a
-429 says when to retry (INFERRED figures, constants rather than settings until somebody needs another number).
+(so one fits in one `NOTIFY`, §5.6); at most 50 POSTs per second per stream ~~per node~~ **for the site**, a burst of
+100, beyond which a 429 says when to retry (INFERRED figures, constants rather than settings until somebody needs
+another number).
+
+**Site-wide since 2026-12-10 (D-517).** Each node still keeps a token bucket per stream, and a POST it admits is
+announced on the site's channel as `stream-admitted`; every other node takes a token from its own bucket for that
+stream, letting it go below zero (down to minus the burst) so what the site admitted is paid back before it admits
+again. No store read sits on the request's path — the announcement is sent without waiting — and no table was added.
+What can still pass the figure is what two nodes admit within the relay's latency (about a millisecond, §4), and
+everything a node admits while it does not hear the site, when its bucket is its own again. Tested by
+`AStreamsIngestLimitHoldsForTheSiteTests`: 240 POSTs, 16 at a time to each of two nodes, admitted 126 in 0.72 s (the
+figure is 136); without the announcement's handler all 240 were admitted in 0.89 s.
 
 ### 5.5 The fan-out
 
@@ -302,8 +312,9 @@ middleware assumed short requests, so a future middleware must remember `/ws/ser
 
 **State.** In the catalogue: one document per stream (its definition as the document's content), and the
 latest-per-track rows in a hosted layer the customer chose. At runtime, node-local and never shared: each node's
-subscribers, their queues and their filters, and each stream's ingest rate bucket — so the rate limit is per node, and
-a site of two nodes admits twice the rate. Nothing is replayed after a restart; a subscriber reconnects and sees what
+subscribers, their queues and their filters, and each stream's ingest rate bucket — ~~so the rate limit is per node,
+and a site of two nodes admits twice the rate~~ each bucket also paying for the POSTs the other nodes admit (§5.4), so
+the limit is the site's while the nodes hear each other. Nothing is replayed after a restart; a subscriber reconnects and sees what
 arrives next. Each node keeps the batches it announced in the last minute, for a node whose listener reconnects (§5.6).
 
 **Ports created.** None; nothing adopted. ASP.NET Core's WebSockets are the framework's.

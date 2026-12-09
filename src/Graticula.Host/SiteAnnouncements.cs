@@ -86,6 +86,12 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// </summary>
     public const string StreamReplayed = "stream-replayed";
 
+    /// <summary>
+    /// A POST to a stream was admitted by a node's rate limit: the detail is the stream's id, and every other node takes
+    /// a token from its own bucket for it, so the limit holds for the site (D-517).
+    /// </summary>
+    public const string StreamAdmitted = "stream-admitted";
+
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Retry = TimeSpan.FromSeconds(5);
 

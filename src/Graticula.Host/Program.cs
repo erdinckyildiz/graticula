@@ -1230,6 +1230,9 @@ public static class Program
             site.On(SiteAnnouncements.StreamReplay, streams.ReplayAskedAsync);
             site.OnInline(SiteAnnouncements.StreamReplayed, streams.HeardReplay);
 
+            // D-517: a POST another node admitted takes a token here too, so the ingest limit is the site's.
+            site.OnInline(SiteAnnouncements.StreamAdmitted, streams.Charge);
+
             // ADR-317: another node's restore closes this one's gate until the store it reaches holds no restore marker.
             BackupOperations restores = app.Services.GetRequiredService<BackupOperations>();
             NpgsqlDataSource datastorePool = app.Services.GetRequiredKeyedService<NpgsqlDataSource>(DatastorePool);

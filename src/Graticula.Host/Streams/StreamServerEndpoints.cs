@@ -329,7 +329,7 @@ internal static partial class StreamServerEndpoints
         if (!hub.Admit(document!.Id, out TimeSpan wait))
         {
             context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-            return Error(429, $"This stream takes at most 50 POSTs a second on this node, a burst of 100; try again in "
+            return Error(429, $"This stream takes at most 50 POSTs a second, a burst of 100; try again in "
                 + $"{Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))} s.");
         }
 
