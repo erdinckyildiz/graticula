@@ -168,11 +168,11 @@
     const where = D.and(layer.definitionExpression, condition.where);
     if (entry.kind === "stat" && !ds.clientSide) {
       const params = D.statisticQuery(ds, where);
-      envelopeInto(params, condition.envelope);
+      Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
       const body = await api(`${layer.url}/query`, params);
       return { rows: (body.features || []).map(f => f.attributes || {}), layer };
     }
-    const params = D.featureQuery(ds, where, { geometry: !!options.geometry, envelope: condition.envelope, ceiling: state.model.maxPaginationRecords });
+    const params = D.featureQuery(ds, where, { geometry: !!options.geometry, envelope: condition.envelope, shape: condition.shape, ceiling: state.model.maxPaginationRecords });
     if (entry.kind === "stat") params.outFields = "*";
     const body = await api(`${layer.url}/query`, params);
     const features = body.features || [];
@@ -254,14 +254,6 @@
     }
     if (ds.maxFeatures) rows = rows.slice(0, ds.maxFeatures);
     return { features: rows.map(r => ({ attributes: r })), rows, layer, idField: info.objectIdField };
-  }
-
-  function envelopeInto(params, envelope) {
-    if (!envelope) return;
-    params.geometry = JSON.stringify({ ...envelope, spatialReference: { wkid: 4326 } });
-    params.geometryType = "esriGeometryEnvelope";
-    params.inSR = "4326";
-    params.spatialRel = "esriSpatialRelIntersects";
   }
 
   /** The first statistic of an answer: the dataset's first out-statistic field of its first row. */
@@ -1064,7 +1056,7 @@
   async function pickFeatures(widget, result, indexes) {
     const ids = indexes.map(i => valueOf(result.rows[i], result.idField)).filter(v => v !== null && v !== undefined);
     const geometries = indexes.map(i => (result.features[i] || {}).geometry).filter(Boolean);
-    await select(widget.id, ids.length ? { objectIds: ids, idField: result.idField, extent: extentOf(geometries) } : null, geometries);
+    await select(widget.id, ids.length ? { objectIds: ids, idField: result.idField, extent: extentOf(geometries), geometries } : null, geometries);
   }
 
   const selectedIds = widget => new Set(((state.selections[widget.id] || {}).objectIds || []).map(String));

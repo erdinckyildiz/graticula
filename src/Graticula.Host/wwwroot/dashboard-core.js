@@ -385,13 +385,49 @@
     params.resultRecordCount = String(limit);
     if (dataset.orderBy.length) params.orderByFields = dataset.orderBy.map(orderPart).join(",");
     if (dataset.distinct && !options.geometry) params.returnDistinctValues = "true";
-    if (options.envelope) {
-      params.geometry = JSON.stringify({ ...options.envelope, spatialReference: { wkid: 4326 } });
-      params.geometryType = "esriGeometryEnvelope";
-      params.inSR = "4326";
-      params.spatialRel = "esriSpatialRelIntersects";
-    }
+    Object.assign(params, spatialFilter(options.envelope, options.shape));
     return params;
+  }
+
+  /** The type name of an Esri JSON geometry, or null. */
+  function geometryTypeOf(g) {
+    if (!isObject(g)) return null;
+    if (Number.isFinite(g.x) && Number.isFinite(g.y)) return "esriGeometryPoint";
+    if (Array.isArray(g.points)) return "esriGeometryMultipoint";
+    if (Array.isArray(g.paths)) return "esriGeometryPolyline";
+    if (Array.isArray(g.rings)) return "esriGeometryPolygon";
+    if (["xmin", "ymin", "xmax", "ymax"].every(k => Number.isFinite(g[k]))) return "esriGeometryEnvelope";
+    return null;
+  }
+
+  /**
+   * The shape a geometry filter sends, from the selected features' WGS84 geometries (D-503). Observed (ADR-320, the
+   * Dashboards app at 4.33.0, one point selected in a list): the app sent that feature's own geometry — `geometry`
+   * `{x, y}`, `geometryType: esriGeometryPoint`, `inSR: 4326`, `spatialRel: esriSpatialRelIntersects`. One geometry is
+   * sent as itself and several points as one multipoint; several lines or polygons fall back to their extent, since a
+   * query takes one geometry and the page has no union (INFERRED: a selection of several was not observed).
+   */
+  function selectionShape(geometries) {
+    const shapes = list(geometries).filter(g => geometryTypeOf(g));
+    if (!shapes.length) return null;
+    const strip = g => { const { spatialReference, ...rest } = g; return rest; };
+    if (shapes.length === 1) return { geometry: strip(shapes[0]), geometryType: geometryTypeOf(shapes[0]) };
+    const types = new Set(shapes.map(geometryTypeOf));
+    if ([...types].every(t => t === "esriGeometryPoint" || t === "esriGeometryMultipoint")) {
+      return { geometry: { points: shapes.flatMap(g => (g.points ? g.points : [[g.x, g.y]])) }, geometryType: "esriGeometryMultipoint" };
+    }
+    return null;
+  }
+
+  /** The query parameters of a geometry filter: a shape when there is one, else an envelope, in WGS84. */
+  function spatialFilter(envelope, shape) {
+    if (shape && shape.geometry) {
+      return { geometry: JSON.stringify({ ...shape.geometry, spatialReference: { wkid: 4326 } }), geometryType: shape.geometryType, inSR: "4326", spatialRel: "esriSpatialRelIntersects" };
+    }
+    if (envelope) {
+      return { geometry: JSON.stringify({ ...envelope, spatialReference: { wkid: 4326 } }), geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects" };
+    }
+    return {};
   }
 
   /** Statistics computed in the page from features, for `clientSideStatistics` (§5.4). Answers rows like the server's. */
@@ -491,6 +527,7 @@
     const incoming = (options.wiring || wiring(model)).get(`${widgetId}#${datasetName}`) || [];
     const parts = [own, options.extraWhere || ""];
     const boxes = [];
+    const shapes = [];
     let waiting = null;
 
     for (const link of incoming) {
@@ -506,6 +543,7 @@
       }
       if (link.by === "geometry") {
         if (selection.extent) boxes.push(selection.extent);
+        shapes.push(selection.geometries ? selectionShape(selection.geometries) : null);
         continue;
       }
       const sameSource = dataset && sameSourceOf(source, dataset);
@@ -513,7 +551,9 @@
       if (predicate) parts.push(predicate);
     }
 
-    return { where: and(parts), envelope: boxes.length ? unionBoxes(boxes) : null, waiting };
+    // One geometry filter with a shape sends the shape; two filters, or one without, keep the extent (D-503).
+    const shape = shapes.length === 1 && shapes[0] ? shapes[0] : null;
+    return { where: and(parts), envelope: boxes.length ? unionBoxes(boxes) : null, shape, waiting };
   }
 
   /** Whether a source widget's main dataset reads the same layer as a target dataset. */
@@ -993,6 +1033,30 @@
     return s && s.trim() ? s : null;
   }
 
+  /** The first line of an indicator's colour script that Studio's designer wrote, by which it knows the script is its own. */
+  const THRESHOLD_MARK = "// Graticula Studio: colour thresholds";
+
+  /**
+   * An indicator's colour thresholds as an Arcade *advanced formatting* script (D-501). ArcGIS Dashboards 4.33 offers no
+   * colour thresholds for an indicator, and ignored `colorThresholds` on one (measured 2026-12-09, ADR-320): conditional
+   * colour there is a script beside `arcadeEnabled: true`, and the texts it returns replace the widget's own, so the
+   * script returns them all. `stat` names the value in `$datapoint`; `texts` are the top and bottom lines, plain.
+   * Thresholds are `{threshold, color}`; the value takes the colour of the highest it reaches, as `thresholdColour` does.
+   */
+  function thresholdScript(stat, thresholds, texts = {}) {
+    const q = v => JSON.stringify(String(v ?? ""));
+    const rows = list(thresholds).filter(t => isObject(t) && Number.isFinite(Number(t.threshold)) && typeof t.color === "string" && t.color)
+      .sort((a, b) => Number(a.threshold) - Number(b.threshold));
+    return [THRESHOLD_MARK,
+      `var v = $datapoint[${q(stat)}];`,
+      "var c = null;",
+      ...rows.map(t => `if (v >= ${Number(t.threshold)}) { c = ${q(t.color)}; }`),
+      `return { topText: ${q(texts.top)}, middleText: IIf(IsEmpty(v), "", Text(v, "#,##0.##")), middleTextColor: c, bottomText: ${q(texts.bottom)} };`].join("\n");
+  }
+
+  /** Whether an expression is one `thresholdScript` wrote (and the designer may rewrite), or the author's own. */
+  const isThresholdScript = expression => typeof expression === "string" && expression.startsWith(THRESHOLD_MARK);
+
   // ------------------------------------------------------------------------------------------------ numbers
 
   const PREFIX_POWERS = { yotta: 24, zeta: 21, zetta: 21, exa: 18, peta: 15, tera: 12, giga: 9, mega: 6, kilo: 3, base: 0,
@@ -1373,7 +1437,7 @@
     runFormatting, formattingScript,
     selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
-    isNumberSelector, numberSelectorSpec, numberSelection, numberDefault, itemContext,
+    isNumberSelector, numberSelectorSpec, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,

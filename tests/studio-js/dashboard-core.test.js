@@ -213,6 +213,24 @@ test("a geometry filter collects the selection's extent rather than a where clau
   assert.deepEqual(c.envelope, { xmin: 0, ymin: 0, xmax: 1, ymax: 1 });
 });
 
+test("a geometry filter sends the selected feature's own shape, as the app did; several points are one multipoint (D-503)", () => {
+  const m = D.read({ widgets: [
+    { id: "a", type: "listWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "x", layerId: 0 } }],
+      events: [{ type: "selectionChanged", actions: [{ type: "filter", targets: [{ targetId: "b#main", by: "geometry" }] }] }] },
+    { id: "b", type: "indicatorWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "y", layerId: 0 }, statisticDefinitions: [{ statisticType: "count", onStatisticField: "id", outStatisticFieldName: "COUNT_ID" }] }] }] });
+  const one = D.datasetCondition(m, "b", "main", { a: { objectIds: [3], extent: { xmin: 32.8, ymin: 39.8, xmax: 32.8, ymax: 39.8 }, geometries: [{ x: 32.8, y: 39.8, spatialReference: { wkid: 4326 } }] } });
+  assert.deepEqual(one.shape, { geometry: { x: 32.8, y: 39.8 }, geometryType: "esriGeometryPoint" });
+  assert.deepEqual(D.spatialFilter(one.envelope, one.shape), { geometry: '{"x":32.8,"y":39.8,"spatialReference":{"wkid":4326}}', geometryType: "esriGeometryPoint", inSR: "4326", spatialRel: "esriSpatialRelIntersects" });
+  assert.deepEqual(D.selectionShape([{ x: 1, y: 2 }, { x: 3, y: 4 }]), { geometry: { points: [[1, 2], [3, 4]] }, geometryType: "esriGeometryMultipoint" });
+  const ring = { rings: [[[0, 0], [1, 0], [1, 1], [0, 0]]] };
+  assert.equal(D.selectionShape([ring]).geometryType, "esriGeometryPolygon");
+  assert.equal(D.selectionShape([ring, { paths: [[[0, 0], [1, 1]]] }]), null, "several lines or polygons fall back to their extent");
+  const two = D.datasetCondition(m, "b", "main", { a: { objectIds: [1, 2], extent: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }, geometries: [ring, ring] } });
+  assert.equal(two.shape, null);
+  assert.equal(D.spatialFilter(two.envelope, two.shape).geometryType, "esriGeometryEnvelope");
+  assert.deepEqual(D.spatialFilter(null, null), {});
+});
+
 test("a map layer target takes the filter on that layer", () => {
   assert.deepEqual(D.mapLayerConditions(current(), "w-map", { "sel-kind": { values: ["bench"] } }), { "insp-layer": "kind = 'bench'" });
 });
@@ -550,4 +568,17 @@ test("a dataset over a data expression is keyed by its arcadeItem, which the ite
   assert.ok(m.arcadeItems.has(id));
   assert.match(m.arcadeItems.get(id).script, /GroupBy/);
   assert.equal(m.widgets.get("w-expr").drawn, true);
+});
+
+test("an indicator's colour thresholds become a formatting script ArcGIS draws, returning every line (D-501)", () => {
+  const A = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "arcade.js"));
+  const script = D.thresholdScript("COUNT_OBJECTID", [{ threshold: 20, color: "#1f5fa8" }, { threshold: 10, color: "#b8422e" }, { threshold: "x", color: "#000000" }], { top: "Sites", bottom: 'of "all"' });
+  assert.ok(D.isThresholdScript(script));
+  assert.equal(D.isThresholdScript("return {}"), false);
+  const run = v => D.runFormatting(A, script, { $datapoint: { COUNT_OBJECTID: v } });
+  assert.deepEqual(run(5), { topText: "Sites", middleText: "5", middleTextColor: null, bottomText: 'of "all"' });
+  assert.equal(run(15).middleTextColor, "#b8422e");
+  assert.equal(run(24).middleTextColor, "#1f5fa8", "the highest threshold reached wins, as thresholdColour does");
+  assert.equal(run(1234.5).middleText, "1,234.5");
+  assert.equal(D.thresholdColour(24, [{ threshold: 20, color: "#1f5fa8" }, { threshold: 10, color: "#b8422e" }]), "#1f5fa8");
 });
