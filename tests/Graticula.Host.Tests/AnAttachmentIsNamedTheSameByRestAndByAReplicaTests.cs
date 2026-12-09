@@ -22,6 +22,11 @@ namespace Graticula.Host.Tests;
 [Collection("one sync node")]
 public sealed class AnAttachmentIsNamedTheSameByRestAndByAReplicaTests(OneStartedNode started)
 {
+    private static bool BothSeen(IReadOnlyList<OfflineLayerChanges> layers) =>
+        layers.Count == 1
+        && layers[0].AttachmentInserts.Any(a => a.Name == "two.png")
+        && layers[0].AttachmentUpdates.Concat(layers[0].AttachmentInserts).Any(a => a.Name == "one-again.png");
+
     private static string Braced(Guid id) => "{" + id.ToString("D").ToUpperInvariant() + "}";
 
     [Fact]
@@ -62,7 +67,9 @@ public sealed class AnAttachmentIsNamedTheSameByRestAndByAReplicaTests(OneStarte
             IReadOnlyList<OfflineLayerChanges> layers = [];
             string file1 = string.Empty;
 
-            for (int attempt = 0; layers.Count == 0 && attempt < 30; attempt++)
+            // The same holds for part of them: a writer that began between the two edits closes the window after the first,
+            // and the replacement comes in the next sync (seen 2026-12-10 on night-1210 under a full suite). Both are waited for.
+            for (int attempt = 0; !BothSeen(layers) && attempt < 30; attempt++)
             {
                 if (attempt > 0)
                 {
