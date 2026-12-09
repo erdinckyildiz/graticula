@@ -586,8 +586,22 @@ public sealed class AFormIsPublishedAndFilledInTests : ArcGisClient
             Assert.Equal(floors, counted[rooms].GetProperty("follows").GetInt32());
 
             // The export itself: the file holds the heavy building, its floor and its room, and nothing of the other.
-            (HttpStatusCode started, string startBody) = await RequestAsync(HttpMethod.Post,
-                $"{root}/admin/services/{formId}/data-exports?folder=hosted", token!, ask);
+            // One export at a time per caller, and FeatureExportConformanceTests holds one open on purpose as the same
+            // administrator, in parallel: a 409 exportInProgress is waited out, for at most a minute (seen 2026-12-10 on CI).
+            (HttpStatusCode started, string startBody) = (default, string.Empty);
+
+            for (int wait = 0; wait < 60; wait++)
+            {
+                (started, startBody) = await RequestAsync(HttpMethod.Post,
+                    $"{root}/admin/services/{formId}/data-exports?folder=hosted", token!, ask);
+
+                if (started != HttpStatusCode.Conflict || !startBody.Contains("exportInProgress", StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                await Task.Delay(1000);
+            }
             Assert.True(started == HttpStatusCode.Accepted, $"Starting the export answered {(int)started}: {startBody}");
             string watch = JsonDocument.Parse(startBody).RootElement.GetProperty("watch").GetString()!;
             JsonElement done = default;
