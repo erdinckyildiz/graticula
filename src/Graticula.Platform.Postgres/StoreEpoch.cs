@@ -22,8 +22,13 @@ namespace Graticula.Platform.Postgres;
 /// </para>
 /// <para>
 /// <b>Remembered across a restart</b> in the file <see cref="Load"/> names, under the node's state path, so a node that
-/// restarts while the old primary is back and unfenced still refuses it. A node that has never seen the newer timeline
-/// is D-496.
+/// restarts while the old primary is back and unfenced still refuses it.
+/// </para>
+/// <para>
+/// <b>And kept for the site</b> in the file <see cref="LoadShared"/> names, under the site's shared server directories
+/// (ADR-012 phase 1), where a node that has never run — or whose state path was wiped — reads the newest timeline any node
+/// of the site has seen, without the store (D-496). Every node writes it when it raises, merged with what is there, so
+/// two nodes writing at once leave the higher of the two.
 /// </para>
 /// </remarks>
 public static class StoreEpoch
@@ -37,6 +42,7 @@ public static class StoreEpoch
     private static readonly ConcurrentDictionary<string, DateTimeOffset> Suspects = new(StringComparer.OrdinalIgnoreCase);
     private static Dictionary<long, int> _newest = [];
     private static string? _file;
+    private static string? _shared;
 
     /// <summary>Said when a connection is refused, so the host can log it; null in a process that does not listen.</summary>
     public static Action<string>? Refused { get; set; }
@@ -53,23 +59,63 @@ public static class StoreEpoch
         lock (Gate)
         {
             _file = path;
+            Merge(Read(path));
+        }
+    }
 
-            try
+    /// <summary>
+    /// Reads the site's remembered timelines from <paramref name="path"/>, in the shared server directories, and writes
+    /// there too from now on (D-496). Call after <see cref="Load"/>; either may be the only one.
+    /// </summary>
+    /// <param name="path">The file, under the site's shared server directories.</param>
+    public static void LoadShared(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        lock (Gate)
+        {
+            _shared = path;
+            Dictionary<long, int> before = new(_newest);
+            Merge(Read(path));
+
+            // What this node knew and the site's file did not — a node that ran before the directories were shared —
+            // goes there now, so the next new node reads it.
+            if (before.Count > 0)
             {
-                if (File.Exists(path)
-                    && JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(path)) is { } read)
+                Write(path);
+            }
+        }
+    }
+
+    private static Dictionary<long, int> Read(string path)
+    {
+        Dictionary<long, int> read = [];
+
+        try
+        {
+            if (File.Exists(path)
+                && JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(path)) is { } stored)
+            {
+                foreach ((string system, int timeline) in stored)
                 {
-                    foreach ((string system, int timeline) in read)
-                    {
-                        long id = long.Parse(system, CultureInfo.InvariantCulture);
-                        _newest[id] = Math.Max(_newest.GetValueOrDefault(id), timeline);
-                    }
+                    read[long.Parse(system, CultureInfo.InvariantCulture)] = timeline;
                 }
             }
-            catch (Exception e) when (e is IOException or JsonException or FormatException or UnauthorizedAccessException)
-            {
-                // An unreadable file remembers nothing, which is D-496's case and no worse.
-            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or FormatException or OverflowException
+                                      or UnauthorizedAccessException)
+        {
+            // An unreadable file remembers nothing, which is D-496's case and no worse.
+        }
+
+        return read;
+    }
+
+    private static void Merge(Dictionary<long, int> read)
+    {
+        foreach ((long system, int timeline) in read)
+        {
+            _newest[system] = Math.Max(_newest.GetValueOrDefault(system), timeline);
         }
     }
 
@@ -201,11 +247,25 @@ public static class StoreEpoch
 
     private static void Save()
     {
-        if (_file is null)
+        // Another node may have raised the site's further since this one read it: what is there is merged, never lowered.
+        if (_shared is not null)
         {
-            return;
+            Merge(Read(_shared));
         }
 
+        if (_file is not null)
+        {
+            Write(_file);
+        }
+
+        if (_shared is not null)
+        {
+            Write(_shared);
+        }
+    }
+
+    private static void Write(string file)
+    {
         try
         {
             Dictionary<string, int> written = [];
@@ -214,10 +274,21 @@ public static class StoreEpoch
                 written[system.ToString(CultureInfo.InvariantCulture)] = timeline;
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_file))!);
-            string temporary = _file + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(written));
-            File.Move(temporary, _file, overwrite: true);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+
+            // A name of this process's own: on the shared directories another node may be writing beside it.
+            string temporary = string.Create(
+                CultureInfo.InvariantCulture, $"{file}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp");
+            try
+            {
+                File.WriteAllText(temporary, JsonSerializer.Serialize(written));
+                File.Move(temporary, file, overwrite: true);
+            }
+            finally
+            {
+                // Gone after a move; left behind by a failed one, which on the shared directories nobody else would clear.
+                File.Delete(temporary);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

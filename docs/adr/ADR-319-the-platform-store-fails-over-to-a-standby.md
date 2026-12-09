@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
-| **Confidence** | `MEDIUM` for the mechanism, which uses PostgreSQL's own replication, promotion and timelines and is tested against real processes (condition 1–4) · `LOW` for the compose half, which has not been run (condition 7) |
+| **Confidence** | `MEDIUM` for the mechanism, which uses PostgreSQL's own replication, promotion and timelines and is tested against real processes (condition 1–4) · `MEDIUM` for the compose half, run on Docker on 2026-12-10 after one repair (condition 7); `LOW` until then |
 | **Decided** | 2026-11-23, by owner decision. Asked whether the store's availability should be a standby promoted by hand (the recommendation) or automatically, the owner answered *"Otomatik devralma da"* — automatic failover too, as ArcGIS Data Store's primary/standby pair does. Everything below that public documentation or an earlier ADR does not settle is marked **INFERRED** and listed in §5.12. |
 | **Supersedes** | — |
 | **Superseded by** | — |
@@ -167,6 +167,26 @@ host (§4). The newest timeline is kept per system identifier in memory and in `
 state path, so a restarted node remembers it. A cluster with a new system identifier (rebuilt from nothing) starts
 its own count. *INFERRED (§5.12 item 4).*
 
+**Amended 2026-12-10 — the sessions that are not a pool's, and a node that never ran.**
+
+- *The listeners* ([D-495](../architecture-debt.md), repaid). The two `LISTEN`ing sessions (`SiteAnnouncements`,
+  `PostgresGrantsListener`) were `new NpgsqlConnection(…)` with `Target Session Attributes=read-write` and no check, so
+  one that reconnected between an old primary's return and its fence could attach to it. They now open through
+  `StoreHosts.OpenSessionAsync` — the same multi-host source and physical check as the pools, so a refused host is
+  passed over for the next at once — and re-check their session with `StoreHosts.StillCurrentAsync` at least once a
+  heartbeat (30 s), quiet or not, so a session that outlived its primary (this node voted it down, or saw a newer
+  timeline) is dropped and reopened on the right host. A restore's database-level writes (`Backups`) check their
+  connection the same way before writing, and fail rather than pass on, since a person retries a restore. One host:
+  unchanged. *INFERRED (§5.12 item 12): the 30-second re-check, the listeners' existing heartbeat.*
+- *A node with no remembered timeline* ([D-496](../architecture-debt.md), repaid). The row's own remedy: where the site
+  has shared server directories (`Graticula:ServerDirectories`, ADR-012 phase 1) every node also keeps the newest
+  timelines in `store-epoch.json` there, read at start beside its own and written, merged with what is there, whenever
+  it raises one. So a node that has never run, or whose state path was wiped, starts knowing what any node of the site
+  has seen, without asking the store — and its first round of probes (§5.6) fences a returned old primary even when
+  the new one is unreachable and nothing else is running. `A_node_that_never_ran_reads_the_sites_timeline_and_never_writes_to_a_returned_old_primary`.
+  A site without shared directories — a single node, which has its state path — is as before. *INFERRED (§5.12 item
+  13): the file's place and name, and merging by the higher value.*
+
 ### 5.4 Who decides to promote: the standby and every node, unanimously
 
 Each node runs `StoreFailover` when the store names more than one host. Every second it probes each host on a
@@ -223,7 +243,7 @@ things keep it from being written:
 2. **Fenced within a second** by any node's `StoreFailover` that sees two read-write hosts of one system: the one on
    the lower timeline gets `ALTER SYSTEM SET default_transaction_read_only = on` and a configuration reload, through
    the maintenance role. Npgsql's `ReadWrite` then never selects it (§4), whatever a node remembers — including a node
-   that remembers nothing (D-496 is the case where no running node is there to fence it).
+   that remembers nothing (D-496 was the case where no running node is there to fence it; since 2026-12-10 a node that never ran reads the site's timeline from the shared server directories, §5.3).
 
 The fence stays until the host is rejoined (§5.8). Promotion clears it on the host promoted
 (`ALTER SYSTEM RESET default_transaction_read_only`), so a host fenced once can be promoted later.
@@ -269,7 +289,12 @@ replication and `wal_log_hints` on the primary, and points the server at both ho
 host that finds its peer a primary on a newer timeline than its own, it rewinds itself (§5.8) and starts as the
 standby. **An override file, not a profile**: a profile can only add a service, and the primary's own settings and
 entrypoint change too. The baseline `compose.yaml` is not touched, so `graticula → PostgreSQL` is exactly what it
-was. *(INFERRED, §5.12 item 6; not run, condition 7.)*
+was. *(INFERRED, §5.12 item 6; run on Docker 2026-12-10, condition 7.)* The settings both datastores need are written
+into the volume's `postgresql.conf` as well as given on the command line, because `pg_rewind` reads `wal_log_hints`
+from `pg_control`, which records whatever server last ran on the files — including the single-user crash recovery
+`pg_rewind` runs itself on a primary that was killed, which reads `postgresql.conf` and no command line. A rewind that
+fails stops the container with a sentence saying to remove its volume and start it again, which clones the peer (§5.8's
+fallback); it does not reclone by itself, since that discards the volume. *(INFERRED, §5.12 item 14.)*
 
 ### 5.10 What the console and the Admin API say
 
@@ -305,6 +330,11 @@ standby is configured and links deployment.md §1.6.
 10. Nodes ask each other over HTTP, authenticated by a keyed hash of the site key (§5.4).
 11. System › Database calls a standby **Lagging** beyond **60 s or 64 MB** behind, and says how much would be lost; no
     source names a threshold (§5.10, added after the design review of 2026-11-23).
+12. A listening session re-checks its host at least once every **30 s**, its existing heartbeat (§5.3 amendment, D-495).
+13. The site's timeline is kept in **`store-epoch.json` at the root of the shared server directories**, merged by the
+    higher value per system (§5.3 amendment, D-496).
+14. The compose wrapper **does not reclone by itself** when `pg_rewind` fails: it stops with a sentence saying how,
+    because recloning discards the volume (§5.9, condition 7).
 
 ## Conditions
 
@@ -367,6 +397,38 @@ standby is configured and links deployment.md §1.6.
    `manual`. *(Added the same day, when the first form of §5.7 failed it.)*
 7. **The compose override runs**: `docker compose -f compose.yaml -f compose.standby.yaml up` on a clean machine, the
    primary container killed, the server writing to the standby, the old container restarted and found a standby.
+   **DISCHARGED 2026-12-10** — on Docker 29.10.1 and Compose v5.8.1 inside a Docker-in-Docker container on the
+   showcase's arm64 VPS (its own daemon and volume; nothing of the VPS's own Docker touched), with the repository's
+   `compose.yaml`, `compose.standby.yaml` and `deploy/standby/`, and the published 1.0.536 images. Times UTC:
+   - `docker compose -f compose.yaml -f compose.standby.yaml up -d` on clean volumes at 17:51:54; the standby cloned
+     the primary (*empty volume; cloning the primary at datastore*) and was streaming at 17:52:07; `docker compose run
+     --rm server migrate --apply` (with both files) exited 0 at 17:52:15 and the server was healthy at 17:52:36.
+     `/admin/site/store`: `datastore` primary, `datastore-standby` standby *streaming*, lag 0. Five writes (groups,
+     `POST /admin/groups`) arrived on both.
+   - `docker kill graticula-datastore-1` at 17:52:42. The server promoted the standby at 17:52:45.19 (`lastFailover`:
+     *automatic*, timeline 2, decided by the node) and **the first write was accepted about 11 s after the kill**
+     (thirteenth attempt, one every half-second); ten more all landed on `datastore-standby`.
+   - `docker start graticula-datastore-1` at 17:52:57. Its wrapper said *datastore-standby is the primary on timeline 2
+     and this volume is on 1; rewinding to follow it*; it was in recovery and *streaming* at 17:53:03, restart count 0.
+     Five more writes landed on both, the ten written while it was down were on it too, and `/admin/site/store` named it
+     *standby*, lag 0. **Then the same the other way round**: `docker kill graticula-datastore-standby-1` at 17:53:32,
+     `datastore` promoted on timeline 3, a write accepted about 12 s after; the killed container started at 17:53:47
+     rewound and was streaming at 17:53:53.
+   - With the pair failed over, `docker restart` of the Docker-in-Docker container (a daemon restart) brought all three
+     back in their roles — the old primary still the standby, streaming — and the server healthy 35 s after the command
+     (1.0.535, the same evening).
+   **What was wrong, and repaired the same day.** The first run (1.0.535, 17:30) promoted and wrote as above, but the
+   old container never came back: `pg_rewind: error: target server needs to use either data checksums or "wal_log_hints
+   = on"`, then a restart, the same error, for ever. The wrapper gave `wal_log_hints=on` on the command line only; the
+   killed primary was not shut down cleanly, so `pg_rewind` first ran its crash recovery in single-user mode, which reads
+   `postgresql.conf`, and that run wrote `wal_log_hints = off` into `pg_control`. `20-replication.sh` and
+   `datastore-ha.sh` now write the settings into `postgresql.conf` (§5.9). That volume could not be saved by the repair
+   — the failed loop's recoveries had recycled the WAL the rewind needed — which is the case the wrapper's new failure
+   sentence covers: remove the volume, start it, it clones. The clean run above is with the repaired scripts.
+   **Two more found by the run**: a checkout made by Git for Windows has CRLF scripts by default, and bash in the
+   datastore image stops on `set -euo pipefail\r` (measured), so `.gitattributes` now keeps `*.sh` LF everywhere; and the
+   console reported the rejoined standby on **timeline 1** while it streamed timeline 2, because a standby's timeline was
+   read from its last checkpoint — it is now the timeline its receiver receives, and condition 1's test asserts 2.
 
 ## 6. Consequences
 
