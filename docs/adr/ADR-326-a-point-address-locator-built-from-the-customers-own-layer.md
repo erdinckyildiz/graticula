@@ -152,8 +152,17 @@ in-memory index of the layer's points that this server builds, keeps and rebuild
   count, rather than half-indexed.
 - **Keyed by a stamp**: the layer's `DataChangedAt`/`SchemaChangedAt` (migration 127 records them for every write path
   of a hosted layer) and the definition's own modification time. A request finding the stamp changed starts a rebuild.
-  **A registered layer has no stamp** (§3), so its index is rebuilt when older than
-  `Graticula:Locators:RegisteredMaxAgeMinutes` (default 60), and on request.
+  ~~**A registered layer has no stamp** (§3), so its index is rebuilt when older than
+  `Graticula:Locators:RegisteredMaxAgeMinutes` (default 60), and on request.~~ **Amended 2026-12-10 (D-526 repaid):** a
+  registered layer's stamp is its table's own version — `RegisteredTableVersion`, the table's cache validator, which on
+  PostGIS is one catalogue read of PostgreSQL's write counters for the table, its file node and the statistics reset
+  times, with no scan and nothing written to the customer's database (D-266). It is read on each request and before each
+  build, and a moved version starts a rebuild behind the index that answers. It is late by up to ten seconds, the time
+  a writing backend may take to send its counts. Where a source has no version — a view, a partitioned table, a standby,
+  a provider other than PostGIS — the age limit `Graticula:Locators:RegisteredMaxAgeMinutes` (default 60) still
+  decides, and `POST /content/locators/{id}/rebuild` works for all. Tested by `ARegisteredTableEditedOutsideIsNoticedTests`: an address inserted
+  into a registered table by SQL is found within seconds with the age limit at an hour; without the version it is not
+  found in thirty.
 - **Rebuilt behind the old one**: while a rebuild runs, the previous index answers; one rebuild at a time per locator per
   node. The first build after a start has nothing to serve meanwhile and the request waits for it.
 - **Per node, not shared** (§3); no eviction yet ([D-525](../architecture-debt.md)).
@@ -338,7 +347,8 @@ type-ahead and batch, without a second process and air-gapped. Photon stays as i
 
 **Negative.**
 - Memory per locator per node, and a rebuild after every start (§3, D-525).
-- A registered layer's locator is up to an hour behind (§3, D-526).
+- ~~A registered layer's locator is up to an hour behind (§3, D-526).~~ A registered PostGIS table's locator is up to
+  about ten seconds behind (§5.3, D-526 repaid 2026-12-10); a registered layer with no table version, up to an hour.
 - Our score, not Esri's (§3).
 - Pro's use of it — its Geocode Table and its default locator — is not driven here (nobody drives Pro's desktop UI in this
   work); owed.

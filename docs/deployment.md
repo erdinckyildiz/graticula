@@ -915,7 +915,7 @@ Its index is built in memory on each node the first time it is asked, and again 
 | Setting | Default | |
 |---|---|---|
 | `Graticula__Locators__MaximumPoints` | 2000000 | The most points one locator is built from; a larger layer is refused with its count |
-| `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it; `POST /content/locators/<id>/rebuild` rebuilds at once |
+| `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it, for a source that has no table version to check (a view, a partitioned table, a provider other than PostGIS); a registered PostGIS table is rebuilt within about ten seconds of an edit made anywhere (D-526). `POST /content/locators/<id>/rebuild` rebuilds at once |
 | `Graticula__Locators__MaxBatchSize` | 1000 | The most addresses one `geocodeAddresses` request geocodes |
 
 ## 6. Signing in with a certificate (PKI)

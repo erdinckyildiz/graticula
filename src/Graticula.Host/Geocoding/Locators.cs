@@ -172,7 +172,9 @@ internal sealed record LocatorIndexState(
 /// <remarks>
 /// <para>
 /// <b>Keyed by a stamp</b>: a hosted layer's recorded change times (migration 127) and the definition's own time. A
-/// registered layer's table is written where this server cannot see, so its index is rebuilt by age instead.
+/// registered layer's table is written where this server cannot see, so its index is rebuilt when the table's own
+/// version moves — <see cref="RegisteredTableVersion"/>, PostgreSQL's write counters for the table, read on each request
+/// (D-526, repaid 2026-12-10) — and by age only where the source has no version to give.
 /// </para>
 /// <para>
 /// <b>Rebuilt behind the old one.</b> While a rebuild runs, the index it replaces answers; only a locator with no index
@@ -187,6 +189,8 @@ internal sealed partial class LocatorIndexes(
         public IndexGeocoder? Index { get; set; }
 
         public string? Stamp { get; set; }
+
+        public string? TableVersion { get; set; }
 
         public DateTimeOffset BuiltAt { get; set; }
 
@@ -229,10 +233,12 @@ internal sealed partial class LocatorIndexes(
         Entry entry = _entries.GetOrAdd(document.Id, _ => new Entry());
         Task<(IndexGeocoder? Index, int Status, string? Why)> building;
 
+        // D-526: a registered table's own version, where its source can say; null for a hosted layer or one that cannot.
+        string? version = await RegisteredTableVersion.OfAsync(contexts, layer, cancellation).ConfigureAwait(false);
+
         lock (entry.Gate)
         {
-            bool stale = entry.Index is null || entry.Stamp != stamp
-                || (!layer.Definition.IsHosted && time.GetUtcNow() - entry.BuiltAt > settings.RegisteredMaxAge);
+            bool stale = entry.Index is null || entry.Stamp != stamp || (!layer.Definition.IsHosted && RegisteredStale(entry, version));
 
             if (!force && !stale)
             {
@@ -250,6 +256,15 @@ internal sealed partial class LocatorIndexes(
 
         return await building.WaitAsync(cancellation).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Whether a registered layer's index is behind its table: its version moved, where the source has one (D-526);
+    /// otherwise it is older than <see cref="LocatorSettings.RegisteredMaxAge"/>.
+    /// </summary>
+    private bool RegisteredStale(Entry entry, string? version) =>
+        version is not null
+            ? !string.Equals(version, entry.TableVersion, StringComparison.Ordinal)
+            : time.GetUtcNow() - entry.BuiltAt > settings.RegisteredMaxAge;
 
     /// <summary>What a locator's index is doing on this node.</summary>
     /// <param name="id">The locator's id.</param>
@@ -309,6 +324,10 @@ internal sealed partial class LocatorIndexes(
 
         try
         {
+            // D-526: the table's version before its rows, so an edit during the read leaves this build behind it.
+            string? version = (await LayerAsync(definition, CancellationToken.None).ConfigureAwait(false)).Layer is { } layer
+                ? await RegisteredTableVersion.OfAsync(contexts, layer, CancellationToken.None).ConfigureAwait(false)
+                : null;
             (AddressIndex? index, int status, string? why) = await ReadAsync(definition, CancellationToken.None).ConfigureAwait(false);
             watch.Stop();
 
@@ -324,6 +343,7 @@ internal sealed partial class LocatorIndexes(
 
                 entry.Index = new IndexGeocoder(index);
                 entry.Stamp = stamp;
+                entry.TableVersion = version;
                 entry.BuiltAt = time.GetUtcNow();
                 entry.BuildMilliseconds = watch.ElapsedMilliseconds;
                 entry.Error = null;
