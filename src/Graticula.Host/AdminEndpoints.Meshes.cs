@@ -218,8 +218,31 @@ internal static partial class AdminEndpoints
     private static IResult MeshError(int code, string message) =>
         Results.Json(new { error = new { code, message, details = Array.Empty<string>() } }, statusCode: code);
 
+    /// <summary>
+    /// Lets a request that carries a model be as large as a model may be (the document limit, or that limit as base64 for
+    /// an inline <c>assetData</c>), rather than Kestrel's default 30,000,000 bytes. Measured 2026-12-09 with real models:
+    /// a 32 MB USDZ sent inline, or a 30 MB file sent whole as an upload item, was cut off by Kestrel with an unhandled
+    /// exception — a dropped connection, not an answer — although each was inside the 64 MB limit this layer states.
+    /// </summary>
+    internal static long MeshBodyLimit(long modelBytes, bool base64) => (base64 ? (modelBytes + 2) / 3 * 4 : modelBytes) + (1 << 20);
+
+    private static void MeshAllowBody(HttpContext context, long bytes)
+    {
+        if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } body)
+        {
+            body.MaxRequestBodySize = bytes;
+        }
+    }
+
+    /// <summary>A request body above what it may carry: Kestrel's own refusal, or the form reader's.</summary>
+    private static bool MeshTooLarge(Exception e) =>
+        e is System.IO.InvalidDataException or BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge };
+
+    private static IResult MeshTooLargeError(HttpContext context) =>
+        MeshError(413, $"The request is larger than a model may be here ({MaximumDocumentBytes(context) / (1 << 20)} MB).");
+
     /// <summary>A parameter from the query string or the form, as ArcGIS clients send either.</summary>
-    private static async Task<Dictionary<string, string>> MeshParamsAsync(HttpContext context)
+    private static async Task<Dictionary<string, string>> MeshParamsAsync(HttpContext context, long valueLimit = 0)
     {
         Dictionary<string, string> found = new(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in context.Request.Query)
@@ -229,7 +252,13 @@ internal static partial class AdminEndpoints
 
         if (HttpMethods.IsPost(context.Request.Method) && context.Request.HasFormContentType)
         {
-            IFormCollection form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+            IFormCollection form = valueLimit > 0
+                ? await context.Request.ReadFormAsync(
+                    new Microsoft.AspNetCore.Http.Features.FormOptions
+                    {
+                        ValueLengthLimit = (int)Math.Min(valueLimit, int.MaxValue), MultipartBodyLengthLimit = valueLimit,
+                    }, context.RequestAborted).ConfigureAwait(false)
+                : await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             foreach (var (key, value) in form)
             {
                 found[key] = value.ToString();
@@ -517,7 +546,19 @@ internal static partial class AdminEndpoints
             return Results.Empty;
         }
 
-        Dictionary<string, string> p = await MeshParamsAsync(context).ConfigureAwait(false);
+        // An asset may come inline as base64: the body may be as large as a model of the document limit, so encoded.
+        long inline = MeshBodyLimit(MaximumDocumentBytes(context), base64: true);
+        MeshAllowBody(context, inline);
+        Dictionary<string, string> p;
+        try
+        {
+            p = await MeshParamsAsync(context, inline).ConfigureAwait(false);
+        }
+        catch (Exception e) when (MeshTooLarge(e))
+        {
+            return MeshTooLargeError(context);
+        }
+
         JsonArray? assets;
         try
         {
@@ -546,7 +587,11 @@ internal static partial class AdminEndpoints
             if (data is null || (!glbAsset && !converter.Formats.Contains(type ?? string.Empty, StringComparer.OrdinalIgnoreCase)))
             {
                 string offered = string.Join(", ", converter.Formats.Prepend("3D_glb"));
-                results.Add(new { success = false, error = new { code = 400, description = $"{type ?? "This asset"} is not taken here, as base64 assetData; these are: {offered}." } });
+                // Two refusals that were one sentence: an upload item of a format not offered was told it should have
+                // come as base64 (measured 2026-12-09 with a real .usd file sent as the Editor sends one).
+                results.Add(new { success = false, error = new { code = 400, description = data is null
+                    ? "This asset carries no base64 assetData and names no upload item this layer holds."
+                    : $"{type ?? "This asset"} is not taken here; these are: {offered}." } });
                 continue;
             }
 
@@ -816,7 +861,25 @@ internal static partial class AdminEndpoints
             return Results.Empty;
         }
 
-        if (!context.Request.HasFormContentType || (await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false)).Files is not { Count: > 0 } wholeFiles)
+        if (!context.Request.HasFormContentType)
+        {
+            return MeshError(400, "Send the file as multipart form data, in a field named file.");
+        }
+
+        long whole = MeshBodyLimit(MaximumDocumentBytes(context), base64: false);
+        MeshAllowBody(context, whole);
+        IFormFileCollection wholeFiles;
+        try
+        {
+            wholeFiles = (await context.Request.ReadFormAsync(
+                new Microsoft.AspNetCore.Http.Features.FormOptions { MultipartBodyLengthLimit = whole }, cancellation).ConfigureAwait(false)).Files;
+        }
+        catch (Exception e) when (MeshTooLarge(e))
+        {
+            return MeshTooLargeError(context);
+        }
+
+        if (wholeFiles.Count == 0)
         {
             return MeshError(400, "Send the file as multipart form data, in a field named file.");
         }
@@ -848,7 +911,20 @@ internal static partial class AdminEndpoints
             return MeshError(400, "No such upload, or the part was not sent as multipart form data.");
         }
 
-        IFormCollection form = await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false);
+        // A part is never larger than the whole may be.
+        long partLimit = MeshBodyLimit(MaximumDocumentBytes(context), base64: false);
+        MeshAllowBody(context, partLimit);
+        IFormCollection form;
+        try
+        {
+            form = await context.Request.ReadFormAsync(
+                new Microsoft.AspNetCore.Http.Features.FormOptions { MultipartBodyLengthLimit = partLimit }, cancellation).ConfigureAwait(false);
+        }
+        catch (Exception e) when (MeshTooLarge(e))
+        {
+            return MeshTooLargeError(context);
+        }
+
         if (!int.TryParse(form["partId"].ToString() is { Length: > 0 } given ? given : form["partNum"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int part)
             || part < 0 || part > 10_000 || form.Files.Count == 0)
         {
