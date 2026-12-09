@@ -218,6 +218,23 @@ them to its own subscribers. Batches are cut to fit the 8,000-byte payload; the 
 always possible. The handler runs in the order notifications arrive, so one track's observations stay in order on a
 node. No new connection, no new process, no broker. The latency it adds is measured (condition 2).
 
+**A node whose listener came back asks for what it missed** (amended 2026-12-10, D-518). PostgreSQL keeps no
+notification for a session that is not connected, so each node keeps the batches it announced for **60 seconds, at most
+512 of them** (INFERRED figures; a batch is at most 7,400 bytes, so at most about 3.7 MiB). When `SiteAnnouncements`
+connects again after losing its session it calls back with the last moment the lost session was known to hear — its
+last notification or answered heartbeat — and, when the node has a stream subscriber, the node announces
+`stream-replay` with its name and that moment less **2 seconds for the clocks** (INFERRED). Every other node announces
+again, as `stream-replayed` addressed to the asking node, each batch it still keeps from then on; every other node
+ignores it, and a node of an older version ignores both kinds. The asking node delivers a replayed observation only if
+it has not delivered that object id already and has not delivered a newer observation of the same track — it remembers
+the last 4,096 observations it delivered — so a subscriber sees none twice and no track step back. Batches are now cut
+200 bytes short of the stream detail's limit to leave room for the asking node's name. **What stays lost:** what was
+announced more than 60 seconds (or 512 batches) before the session came back, which a store outage longer than that
+costs; and an answer sent while the answering node's own listener is down. Tested by
+`AStreamIsReplayedToANodeWhoseListenerCameBackTests` (node B's site sessions ended with `pg_terminate_backend`, three
+observations POSTed to A meanwhile, all three reach B's subscriber in order when B listens again, the one it had before
+not repeated; without the callback none arrives).
+
 ### 5.7 The latest observation per track, optional
 
 A stream may name **a hosted feature layer the stream's owner may edit**, holding the track id field. Each accepted
@@ -267,6 +284,10 @@ what arrives after it connects); `maximumFeatureAge` purging of the latest-per-t
 8. ~~One message per feature on the wire (§5.5), until condition 3.~~ Confirmed by condition 3: the SDK draws it.
 9. A stream not shared with the caller closes with 4404 rather than Esri's 4403 (§5.5).
 
+10. *(Added 2026-12-10, D-518 — after the confirmation below, so not covered by it and open for confirmation.)* The
+    replay's figures: batches kept 60 seconds, at most 512; 2 seconds of clock skew; 4,096 delivered observations
+    remembered against repeats (§5.6).
+
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named who may post to a stream (whoever manages or edits the item, or holds features:edit, never anonymous) and its limits of 1 MiB, 1000 features and 50 posts a second among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
 ## 6. Consequences
@@ -274,15 +295,16 @@ what arrives after it connects); `maximumFeatureAge` purging of the latest-per-t
 **Positive.** Map Viewer-class clients draw live data from Graticula with the layer type they already have; a feed is a
 `curl` away; one more process, broker or port is not needed; several nodes behave as one.
 
-**Negative.** Every node parses every observation of every stream; a notification lost while a node's listener
-reconnects is an observation that node's subscribers never see; the WebSocket path is long-lived code in a server whose
+**Negative.** Every node parses every observation of every stream; ~~a notification lost while a node's listener
+reconnects is an observation that node's subscribers never see~~ a notification lost while a node's listener reconnects
+is sent again if the session is back within the replay window (§5.6, 60 seconds), and lost beyond it; the WebSocket path is long-lived code in a server whose
 middleware assumed short requests, so a future middleware must remember `/ws/services`.
 
 **State.** In the catalogue: one document per stream (its definition as the document's content), and the
 latest-per-track rows in a hosted layer the customer chose. At runtime, node-local and never shared: each node's
 subscribers, their queues and their filters, and each stream's ingest rate bucket — so the rate limit is per node, and
 a site of two nodes admits twice the rate. Nothing is replayed after a restart; a subscriber reconnects and sees what
-arrives next.
+arrives next. Each node keeps the batches it announced in the last minute, for a node whose listener reconnects (§5.6).
 
 **Ports created.** None; nothing adopted. ASP.NET Core's WebSockets are the framework's.
 

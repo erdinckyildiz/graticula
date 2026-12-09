@@ -85,8 +85,32 @@ internal sealed partial class StreamHub : BackgroundService
         new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, RateBucket> _rates = new(StringComparer.Ordinal);
-    private readonly Channel<string> _relayed = Channel.CreateBounded<string>(
+    private readonly Channel<(string Detail, bool Replayed)> _relayed = Channel.CreateBounded<(string Detail, bool Replayed)>(
         new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+
+    /// <summary>How long this node keeps what it announced, to send again to a node whose ear was lost (D-518, INFERRED).</summary>
+    public static readonly TimeSpan ReplayWindow = TimeSpan.FromSeconds(60);
+
+    /// <summary>The most announced batches kept for a replay, each at most 7,400 bytes (D-518, INFERRED).</summary>
+    public const int ReplayBatches = 512;
+
+    /// <summary>How many observations delivered here are remembered, so a replay does not send one twice (D-518).</summary>
+    public const int DeliveredMemory = 4096;
+
+    /// <summary>
+    /// How far back of the asking node's last-heard moment a replay reaches, for the two nodes' clocks (D-518, INFERRED).
+    /// </summary>
+    public static readonly TimeSpan ReplaySkew = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// The room a batch leaves in its announcement's detail for the asking node's name when it is sent again (D-518).
+    /// </summary>
+    public const int ReplayHeadroom = 200;
+
+    private readonly Queue<(DateTimeOffset At, string Detail)> _sent = new();
+    private readonly Queue<(string Stream, long ObjectId, string? Track)> _delivered = new();
+    private long _replayedFeatures;
+    private long _replayRequests;
 
     private readonly IProjector _projector;
     private readonly ILogger<StreamHub> _log;
@@ -157,7 +181,93 @@ internal sealed partial class StreamHub : BackgroundService
 
         foreach (string batch in Batches(streamId, features.Select(f => StreamObservations.ToEsriJson(f, definition.Wkid))))
         {
+            Remember(batch);
             await site.AnnounceAsync(SiteAnnouncements.Stream, batch, SiteAnnouncements.MaximumStreamDetailBytes).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>How many observations this node received again after its ear was lost and found (D-518).</summary>
+    public long ReplayedFeatures => Interlocked.Read(ref _replayedFeatures);
+
+    /// <summary>How many times this node asked the others to send again what it may have missed (D-518).</summary>
+    public long ReplayRequests => Interlocked.Read(ref _replayRequests);
+
+    /// <summary>Keeps an announced batch for <see cref="ReplayWindow"/>, at most <see cref="ReplayBatches"/> of them.</summary>
+    private void Remember(string batch)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        lock (_sent)
+        {
+            _sent.Enqueue((now, batch));
+            while (_sent.Count > ReplayBatches || (_sent.Count > 0 && now - _sent.Peek().At > ReplayWindow))
+            {
+                _sent.Dequeue();
+            }
+        }
+    }
+
+    /// <summary>
+    /// This node's ear came back after it was lost (D-518): asks the site's other nodes to send again what they announced
+    /// since <paramref name="lastHeard"/>, less <see cref="ReplaySkew"/>. Nothing is asked when nobody here subscribes.
+    /// </summary>
+    /// <param name="lastHeard">The last moment the lost session was known to hear.</param>
+    public void AskReplay(DateTimeOffset lastHeard)
+    {
+        if (Site is not { } site || _streams.Values.All(held => held.IsEmpty))
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _replayRequests);
+        long since = (lastHeard - ReplaySkew).ToUnixTimeMilliseconds();
+        site.Announce(SiteAnnouncements.StreamReplay,
+            site.Node + "|" + since.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Another node asked for what was announced since a moment (D-518): each batch this node announced since then, still
+    /// kept, is sent again addressed to it.
+    /// </summary>
+    /// <param name="detail">The asking node's name, a bar, Unix milliseconds.</param>
+    /// <returns>When the batches are sent.</returns>
+    public async Task ReplayAskedAsync(string detail)
+    {
+        int bar = detail.LastIndexOf('|');
+        if (Site is not { } site || bar <= 0
+            || !long.TryParse(detail.AsSpan(bar + 1), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long sinceMs))
+        {
+            return;
+        }
+
+        string asking = detail[..bar];
+        DateTimeOffset since = DateTimeOffset.FromUnixTimeMilliseconds(sinceMs);
+        List<string> again;
+        lock (_sent)
+        {
+            again = [.. _sent.Where(s => s.At >= since).Select(s => s.Detail)];
+        }
+
+        foreach (string batch in again)
+        {
+            await site.AnnounceAsync(SiteAnnouncements.StreamReplayed, asking + "|" + batch, SiteAnnouncements.MaximumStreamDetailBytes)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>A batch sent again (D-518): taken when it is addressed to this node, queued as a relayed one marked replayed.</summary>
+    /// <param name="detail">The asking node's name, a bar, a stream detail.</param>
+    public void HeardReplay(string detail)
+    {
+        if (Site is not { } site || !detail.StartsWith(site.Node + "|", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string batch = detail[(site.Node.Length + 1)..];
+        int bar = batch.IndexOf('|', StringComparison.Ordinal);
+        if (bar > 0 && Subscribers(batch[..bar]) > 0)
+        {
+            _relayed.Writer.TryWrite((batch, true));
         }
     }
 
@@ -170,13 +280,15 @@ internal sealed partial class StreamHub : BackgroundService
     /// <returns>The details to announce.</returns>
     internal static IEnumerable<string> Batches(string streamId, IEnumerable<byte[]> features)
     {
+        // D-518: a batch may be sent again with the asking node's name before it, so it leaves room for one.
+        const int Limit = SiteAnnouncements.MaximumStreamDetailBytes - ReplayHeadroom;
         int overhead = Encoding.UTF8.GetByteCount(streamId) + 3; // the bar and the two brackets
         List<byte[]> batch = [];
         int size = overhead;
         foreach (byte[] feature in features)
         {
             int adding = feature.Length + (batch.Count > 0 ? 1 : 0);
-            if (batch.Count > 0 && size + adding > SiteAnnouncements.MaximumStreamDetailBytes)
+            if (batch.Count > 0 && size + adding > Limit)
             {
                 yield return streamId + "|" + StreamObservations.ArrayOf(batch);
                 batch = [];
@@ -203,7 +315,7 @@ internal sealed partial class StreamHub : BackgroundService
         // Nobody here is subscribed to it: nothing to parse.
         if (bar > 0 && Subscribers(detail[..bar]) > 0)
         {
-            _relayed.Writer.TryWrite(detail);
+            _relayed.Writer.TryWrite((detail, false));
         }
     }
 
@@ -212,11 +324,11 @@ internal sealed partial class StreamHub : BackgroundService
     {
         try
         {
-            await foreach (string detail in _relayed.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+            await foreach ((string detail, bool replayed) in _relayed.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
             {
                 try
                 {
-                    await DeliverRelayedAsync(detail, stoppingToken).ConfigureAwait(false);
+                    await DeliverRelayedAsync(detail, replayed, stoppingToken).ConfigureAwait(false);
                 }
 #pragma warning disable CA1031
                 catch (Exception failure) when (failure is not OperationCanceledException)
@@ -232,7 +344,7 @@ internal sealed partial class StreamHub : BackgroundService
         }
     }
 
-    private async Task DeliverRelayedAsync(string detail, CancellationToken cancellation)
+    private async Task DeliverRelayedAsync(string detail, bool replayed, CancellationToken cancellation)
     {
         int bar = detail.IndexOf('|', StringComparison.Ordinal);
         string streamId = detail[..bar];
@@ -246,13 +358,46 @@ internal sealed partial class StreamHub : BackgroundService
         List<StreamFeature> features = [];
         foreach (JsonElement item in batch.RootElement.EnumerateArray())
         {
-            if (StreamObservations.FromEsriJson(item, definition) is { } feature)
+            if (StreamObservations.FromEsriJson(item, definition) is { } feature
+                && (!replayed || !AlreadyOvertaken(streamId, feature, definition)))
             {
                 features.Add(feature);
             }
         }
 
+        if (replayed)
+        {
+            Interlocked.Add(ref _replayedFeatures, features.Count);
+        }
+
         await DeliverAsync(streamId, features, cancellation).ConfigureAwait(false);
+    }
+
+    private static string? TrackOf(StreamFeature feature, StreamDefinition? definition) =>
+        definition?.Field(definition.TrackIdField)?.Name is { } field && feature.Attributes.TryGetValue(field, out object? value) && value is not null
+            ? Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)
+            : null;
+
+    /// <summary>
+    /// Whether a feature sent again was delivered here already, or its track has a newer observation delivered here — in
+    /// either case its subscribers are not sent it (D-518).
+    /// </summary>
+    private bool AlreadyOvertaken(string streamId, StreamFeature feature, StreamDefinition definition)
+    {
+        string? track = TrackOf(feature, definition);
+        lock (_delivered)
+        {
+            foreach ((string stream, long objectId, string? seenTrack) in _delivered)
+            {
+                if (string.Equals(stream, streamId, StringComparison.Ordinal)
+                    && (objectId == feature.ObjectId || (track is not null && objectId > feature.ObjectId && string.Equals(seenTrack, track, StringComparison.Ordinal))))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Queues observations for each of this node's subscribers to a stream that its filter passes.</summary>
@@ -265,6 +410,20 @@ internal sealed partial class StreamHub : BackgroundService
         if (features.Count == 0 || !_streams.TryGetValue(streamId, out var held) || held.IsEmpty)
         {
             return;
+        }
+
+        // D-518: what reached this node's subscribers, so a replay sends none of it again nor an older one of its track.
+        StreamDefinition? known = held.Values.FirstOrDefault();
+        lock (_delivered)
+        {
+            foreach (StreamFeature feature in features)
+            {
+                _delivered.Enqueue((streamId, feature.ObjectId, TrackOf(feature, known)));
+                if (_delivered.Count > DeliveredMemory)
+                {
+                    _delivered.Dequeue();
+                }
+            }
         }
 
         foreach (IGrouping<int, KeyValuePair<StreamSubscriber, StreamDefinition>> group in held.GroupBy(h => h.Key.OutWkid))

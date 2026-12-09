@@ -74,6 +74,18 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// </summary>
     public const int MaximumStreamDetailBytes = 7600;
 
+    /// <summary>
+    /// A node whose ear came back asks the others for the stream observations they sent while it was away: the detail is
+    /// the asking node's name, a bar, and the Unix milliseconds from which it asks (D-518).
+    /// </summary>
+    public const string StreamReplay = "stream-replay";
+
+    /// <summary>
+    /// One batch sent again for a node that asked: the detail is the asking node's name, a bar, and a <see cref="Stream"/>
+    /// detail. Every other node ignores it (D-518).
+    /// </summary>
+    public const string StreamReplayed = "stream-replayed";
+
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Retry = TimeSpan.FromSeconds(5);
 
@@ -85,6 +97,7 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     private readonly ConcurrentDictionary<string, Action<string>> _inline = new(StringComparer.Ordinal);
     private string? _schema;
     private long _heard;
+    private long _aliveTicks;
 
     /// <summary>Creates the announcer and its ear.</summary>
     /// <param name="store">The platform store's pool, which sends.</param>
@@ -114,6 +127,18 @@ internal sealed partial class SiteAnnouncements : BackgroundService
 
     /// <summary>How many announcements from other nodes this node has acted on — for the Site screen and the tests.</summary>
     public long Heard => Interlocked.Read(ref _heard);
+
+    /// <summary>This node's name, as every payload carries it.</summary>
+    public string Node => _node;
+
+    /// <summary>
+    /// Called when the ear is connected again after it was lost, with the last moment it was known to hear — the last
+    /// notification or heartbeat answered on the lost session. What other nodes sent after that may not have been heard
+    /// (D-518). Never called for the first connection. Must return at once.
+    /// </summary>
+    public Action<DateTimeOffset>? Reconnected { get; set; }
+
+    private void MarkAlive() => Interlocked.Exchange(ref _aliveTicks, DateTimeOffset.UtcNow.UtcTicks);
 
     /// <summary>What to do when another node announces a kind of change.</summary>
     /// <param name="kind">One of this type's constants.</param>
@@ -217,14 +242,35 @@ internal sealed partial class SiteAnnouncements : BackgroundService
                 _schema = (string)(await where.ExecuteScalarAsync(cancellation).ConfigureAwait(false))!;
             }
 
-            connection.Notification += (_, announced) => Dispatch(announced.Payload);
+            connection.Notification += (_, announced) =>
+            {
+                MarkAlive();
+                Dispatch(announced.Payload);
+            };
 
             await using (NpgsqlCommand listen = new($"listen {Channel}", connection))
             {
                 await listen.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
             }
 
+            long before = Interlocked.Read(ref _aliveTicks);
+            MarkAlive();
             Listening = true;
+
+            // D-518: the ear was lost and is back; whatever was sent between the last moment it heard and now was not.
+            if (before != 0 && Reconnected is { } reconnected)
+            {
+                try
+                {
+                    reconnected(new DateTimeOffset(before, TimeSpan.Zero));
+                }
+#pragma warning disable CA1031
+                catch (Exception failure)
+#pragma warning restore CA1031
+                {
+                    NotActedOn(_log, StreamReplay, failure.Message);
+                }
+            }
 
             if (reported)
             {
@@ -238,6 +284,7 @@ internal sealed partial class SiteAnnouncements : BackgroundService
                 {
                     await using NpgsqlCommand alive = new("select 1", connection);
                     await alive.ExecuteScalarAsync(cancellation).ConfigureAwait(false);
+                    MarkAlive();
                 }
             }
         }
