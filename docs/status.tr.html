@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>259173cd</code> · 2026-12-08 20:47</p>
+<p class="stamp">Şu commit’ten üretildi: <code>55723aa0</code> · 2026-12-09 11:44</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">311</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">814/866</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">41 canlı · 11 kararıyla birlikte ertelendi</div></div>
+<div class="kpi good"><div class="kpi-v">817/866</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">38 canlı · 11 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">245 yanıtlandı</div></div>
-<div class="kpi warn"><div class="kpi-v">65</div><div class="kpi-l">açık borç</div><div class="kpi-n">361 ödendi · 23 tetiğini bekliyor · 1 kısmen</div></div>
+<div class="kpi warn"><div class="kpi-v">63</div><div class="kpi-l">açık borç</div><div class="kpi-n">367 ödendi · 23 tetiğini bekliyor · 1 kısmen</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">7776</div><div class="kpi-l">test</div><div class="kpi-n">815 kaynak dosya, 363,588 satır</div></div>
+<div class="kpi good"><div class="kpi-v">7792</div><div class="kpi-l">test</div><div class="kpi-n">816 kaynak dosya, 364,033 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">110 madde</span></div><p><b>41 ADR conditions</b> outstanding across 31 decisions — the largest commitment on this page.</p><p><b>65 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">105 madde</span></div><p><b>38 ADR conditions</b> outstanding across 30 decisions — the largest commitment on this page.</p><p><b>63 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -134,9 +134,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-320 · Graticula runs ArcGIS Dashboards i</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
-<div class="bar"><div class="bar-l">ADR-283 · The owner&#x27;s two answers: IFC and U</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
-<div class="bar"><div class="bar-l">ADR-301 · A feature report is a Word templat</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-316 · A member signs in with Windows (IW</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -153,8 +151,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-251 · grapy holds topographic production</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-259 · The Map Viewer takes ArcGIS Map Vi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-278 · A 3D Tiles archive is served from </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-282 · 3D models are converted to glb by </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-283 · The owner&#x27;s two answers: IFC and U</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-287 · A form is an XLSForm, filled in Gr</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-301 · A feature report is a Word templat</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-302 · A feature report is also a PDF, la</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-311 · Extract Changes on hosted layers t</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-315 · A member signs in with a client ce</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -459,8 +458,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">279</td><td>The scene viewer takes Scene Viewer&#x27;s and Studio&#x27;s map&#x27;s shape</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">1/1</td></tr>
 <tr><td class="id">280</td><td>A 3D object feature layer holds meshes, and the scene edits them</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW</td><td class="num">5/5</td></tr>
 <tr><td class="id">281</td><td>The owner&#x27;s four answers on what 3D left partly built</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">5/5</td></tr>
-<tr><td class="id">282</td><td>3D models are converted to glb by Assimp, in a process of its own</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/4</td></tr>
-<tr><td class="id">283</td><td>The owner&#x27;s two answers: IFC and USD are converted, and a 3D object layer has one writer per site</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
+<tr><td class="id">282</td><td>3D models are converted to glb by Assimp, in a process of its own</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
+<tr><td class="id">283</td><td>The owner&#x27;s two answers: IFC and USD are converted, and a 3D object layer has one writer per site</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/4</td></tr>
 <tr><td class="id">284</td><td>Contributor and Mobile Worker, as ArcGIS has them: one ceiling, two names</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">1/1</td></tr>
 <tr><td class="id">285</td><td>Graticula does not provide ArcGIS Pro licences</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">286</td><td>ArcGIS Field Maps tasks are turned on from a map&#x27;s Settings in Studio</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
@@ -470,7 +469,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">290</td><td>A hosted layer&#x27;s attachments keep the GlobalID a device gave them, and their changes are recorded by the database</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the mechanism is tested against PostgreSQL (§4), and Field Maps 26.2.2 was seen…</td><td class="num">6/6</td></tr>
 <tr><td class="id">299</td><td>ArcGIS Pro publishes a map image layer by reference to a registered database</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
 <tr><td class="id">300</td><td>A form&#x27;s Inbox is a view, and each reader sees their own rows of it</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-11-16 (§9); ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM — the shape is the owner&#x27;s (Q-232 (a), 2026-11-09) and the mechanism is one this…</td><td class="num">4/4</td></tr>
-<tr><td class="id">301</td><td>A feature report is a Word template filled per record, by the server&#x27;s own engine</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the syntax is Survey123&#x27;s public documentation and every part of it built is…</td><td class="num">3/5</td></tr>
+<tr><td class="id">301</td><td>A feature report is a Word template filled per record, by the server&#x27;s own engine</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the syntax is Survey123&#x27;s public documentation and every part of it built is…</td><td class="num">4/5</td></tr>
 <tr><td class="id">302</td><td>A feature report is also a PDF, laid out by OfficeIMO in a child process</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — thirteen public Survey123 templates, filled and laid out on Windows and on the…</td><td class="num">2/3</td></tr>
 <tr><td class="id">304</td><td>grapy&#x27;s tool outputs carry z and m as ArcGIS Pro&#x27;s do</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">309</td><td>The 12.2 query gaps are closed where the public reference says how, and refused by name where it does not</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
@@ -481,7 +480,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">314</td><td>Contingent values are served as protobuf in the encoding an ArcGIS server was observed to write, and their JSON takes the shape it was observed to have</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — every key and field number below was read off answers ArcGIS Online wrote for…</td><td class="num">3/3</td></tr>
 <tr><td class="id">315</td><td>A member signs in with a client certificate (PKI)</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the mechanism is measured end to end against real server processes with…</td><td class="num">4/5</td></tr>
 <tr><td class="id">316</td><td>A member signs in with Windows (IWA)</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — Kerberos through .NET&#x27;s Negotiate handler is the platform&#x27;s, and the account…</td><td class="num">3/5</td></tr>
-<tr><td class="id">317</td><td>A backup is validated and restored through the admin API</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">5/6</td></tr>
+<tr><td class="id">317</td><td>A backup is validated and restored through the admin API</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-09 (§11); ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM</td><td class="num">5/6</td></tr>
 <tr><td class="id">318</td><td>A server that refuses to serve stays up and says why</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">3/4</td></tr>
 <tr><td class="id">319</td><td>The platform store fails over to a standby, and the nodes are its witnesses</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM for the mechanism, which uses PostgreSQL&#x27;s own replication, promotion and…</td><td class="num">6/7</td></tr>
 <tr><td class="id">320</td><td>Graticula runs ArcGIS Dashboards items: Studio&#x27;s own runtime and designer, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the format was read from 21 real items of two families and the runtime is tested…</td><td class="num">3/6</td></tr>
@@ -573,23 +572,21 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-504</td><td>Three requests Experience Builder Developer Edition makes are answered 404.</td><td class="muted-t">A widget or flow of the Developer Edition (or another Esri web app) is seen to fail on one of them; or a public…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-509</td><td>What the first design review of the dashboard screens left.</td><td class="muted-t">The second design review, or a user who meets one</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-510</td><td>A network does not notice a registered table edited outside this server.</td><td class="muted-t">The first report of a stale route on a registered layer, or a change detector for registered tables built for any other…</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-512</td><td>Behind Valhalla, a closest facility draws each chosen route with a request of its own.</td><td class="muted-t">A closest facility behind Valhalla that times out or that somebody reports as slow, or a Valhalla release whose matrix…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-515</td><td>Two nodes can each insert the first row of one new track in a stream&#x27;s latest-per-track layer.</td><td class="muted-t">A latest-per-track layer seen with two rows for one track, or a site whose feeders are balanced across nodes</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-516</td><td>A stream service is not listed in the services directory.</td><td class="muted-t">A client or a user who looks for a stream in the directory, or the directory learning to list documents for scene…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-517</td><td>A stream&#x27;s ingest rate limit is per node.</td><td class="muted-t">A feed that must be held to one site-wide rate, or a deployment with more than two nodes behind one address</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-518</td><td>An observation relayed while a node&#x27;s listener is reconnecting is lost to that node&#x27;s subscribers.</td><td class="muted-t">A feed whose consumers need every observation, not the latest, or listener reconnects seen often in a site&#x27;s log</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-520</td><td>GenerateRaster refuses a mosaic as an input.</td><td class="muted-t">The first member who runs a function over a mosaic and is refused</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-521</td><td>Every input of a GenerateRaster run is in one spatial reference, sampled nearest-neighbour onto the first&#x27;s grid.</td><td class="muted-t">A run refused for its SRID, or a calculation whose nearest-neighbour sampling of a coarser input shows as blocks</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-522</td><td>An image service whose no-data value is NaN cannot answer its own service document.</td><td class="muted-t">The first upload of a NaN-nodata GeoTIFF, which is what GDAL writes by default for many float products</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-523</td><td>The ArcGIS API for Python&#x27;s generateraster runs, and then fails on its own unauthenticated request.</td><td class="muted-t">Observing the same API against an ArcGIS Enterprise to learn what makes its update carry a token (the session&#x27;s…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-524</td><td>GenerateRaster shares one queue with the Spatial Analysis Service, one run at a time per server.</td><td class="muted-t">A spatial analysis job measurably delayed by a raster run, or a deployment that wants raster analysis on its own server</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-525</td><td>A locator&#x27;s index lives in each node&#x27;s memory, is built again after every restart and is never evicted.</td><td class="muted-t">A deployment whose locators together pass a gigabyte, or a complaint about the first search after a restart</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-526</td><td>A locator over a registered layer can be an hour behind its table.</td><td class="muted-t">An address added to a registered layer that a user expected to find at once</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-527</td><td>A layer that has only a full-address field costs nine times the memory and has a slow tail.</td><td class="muted-t">A customer whose address layer has one text field, or a measured query past a second</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-528</td><td>A locator&#x27;s definition cannot be changed after it is made.</td><td class="muted-t">A customer who renames a field in their address layer</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-529</td><td>Two parts of ADR-326&#x27;s Studio half are not built: the portal&#x27;s locator order has no screen, and nothing warns when a locator is shared more widely than its layer.</td><td class="muted-t">An administrator who wants Photon after their own locator, or a locator found shared wider than its layer</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-530</td><td>A scene layer package&#x27;s SceneServer is not listed in the services directory.</td><td class="muted-t">A client or a user who browses the directory for a scene service, or the next change to DirectoryDocuments</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-532</td><td>Studio&#x27;s dialogs have no header and footer landmarks, and the item Share dialog is narrower than what it says.</td><td class="muted-t">The next dialog redesign, or a reader who reports either</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-546</td><td>A 3D Tiles archive whose tiles hold glTF 1.0 is kept, served and added to a scene, and draws nothing, and nothing says so.</td><td class="muted-t">The first archive a person uploads whose content is glTF 1.0, or an owner decision on ADR-278 condition 1</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
-<p class="sub">361 ödendi — hepsi neye mal olduğuyla birlikte defterde duruyor, çünkü ödenmiş borç kanıttır ve bu sayfa yalnızca iştir</p>
+<p class="sub">367 ödendi — hepsi neye mal olduğuyla birlikte defterde duruyor, çünkü ödenmiş borç kanıttır ve bu sayfa yalnızca iştir</p>
 </section>
 <section><h2>Varsayımlar</h2>
 <p class="sub">Birinin çürütülmesi, üzerine kurulu her ADR’nin yeniden gözden geçirilmesini tetikler. Doğrulanmamış çoğunluk projenin dürüst hâli, bir ihmal değil.</p>
@@ -691,11 +688,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">2866</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:41.8%"></div></div><div class="bar-n">1199</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:36.1%"></div></div><div class="bar-n">1036</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:22.9%"></div></div><div class="bar-n">656</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:21.3%"></div></div><div class="bar-n">610</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">2876</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:41.7%"></div></div><div class="bar-n">1199</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:36.1%"></div></div><div class="bar-n">1039</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:22.9%"></div></div><div class="bar-n">658</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:21.2%"></div></div><div class="bar-n">611</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:16.7%"></div></div><div class="bar-n">479</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:8.5%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.6%"></div></div><div class="bar-n">131</div></div>
@@ -754,20 +751,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
-<li><code>259173cd</code><time>2026-12-08</time><span>v1.0.534: analysis services — routing over your own streets, stream services fed over HTTP, raster analysis written as a new image service, and a locator from your own addresses</span></li>
-<li><code>25c52e86</code><time>2026-12-08</time><span>v1.0.533: the README and the overview page say what v1.0.532 made true — Studio designs dashboards, and Experience Builder signs in here</span></li>
-<li><code>00a24ec7</code><time>2026-12-08</time><span>v1.0.532: apps — Studio runs and designs ArcGIS Dashboards items, Experience Builder Developer Edition signs in here, and a command with a bad setting exits again</span></li>
-<li><code>eb8eae90</code><time>2026-11-24</time><span>v1.0.531: the README says what v1.0.530 made true — certificate and Windows sign-in, restore from the console, and a standby</span></li>
-<li><code>2a48770b</code><time>2026-11-23</time><span>v1.0.530: enterprise operations — certificate and Windows sign-in, restore through the API, a standby the store fails over to, and a refusing server that stays up</span></li>
-<li><code>ae8e76c7</code><time>2026-11-23</time><span>v1.0.529: field work and editing — offline out of prototype, extractChanges, contingent values Field Maps narrows by, and Studio&#x27;s own forms and Arcade</span></li>
-<li><code>0bd8450a</code><time>2026-11-22</time><span>v1.0.528: what ArcGIS Enterprise 12.2 clients send — counts, versions, bins and appends answered or refused by name</span></li>
-<li><code>2ad90825</code><time>2026-11-21</time><span>v1.0.527: Pro opens a web scene authored in Studio as it was authored, and Studio&#x27;s scene viewer draws a layer stored in 4326 (ADR-270 c2, ADR-214 c2, ADR-073 amended)</span></li>
-<li><code>2708fbea</code><time>2026-11-20</time><span>v1.0.526: the night of 2026-11-20 — fourteen conditions and six debts closed, and what ArcGIS clients found on the way</span></li>
-<li><code>c4bc8b60</code><time>2026-11-18</time><span>The report PDF engine&#x27;s fonts stay out of /usr/share/fonts, which killed the server&#x27;s map drawing on arm64 (D-428, ADR-302)</span></li>
-<li><code>c466ebed</code><time>2026-11-17</time><span>A feature report can also be a PDF, laid out by OfficeIMO in a child process (ADR-302); Q-240 answered</span></li>
-<li><code>f51d428d</code><time>2026-11-17</time><span>Forms: feature reports, the question types real forms still needed, and scripts in a sandbox (ADR-301, ADR-287 sections 5.26-5.29)</span></li>
-<li><code>bd7a0958</code><time>2026-11-17</time><span>Forms: the Inbox, barcode, search() and pulldata(&quot;@layer&quot;), and annotate (ADR-300, ADR-287 sections 5.22-5.25)</span></li>
-<li><code>79d90218</code><time>2026-11-16</time><span>A view&#x27;s attachments answer only for the rows it shows, and only where it offers Query (ADR-113)</span></li>
+<li><code>55723aa0</code><time>2026-12-09</time><span>Merge branch &#x27;n1209-3d&#x27; into night-1209</span></li>
+<li><code>c326e713</code><time>2026-12-09</time><span>Merge branch &#x27;n1209-forms&#x27; into night-1209</span></li>
+<li><code>0f702164</code><time>2026-12-09</time><span>Merge branch &#x27;n1209-debts&#x27; into night-1209</span></li>
+<li><code>1a0a4bd6</code><time>2026-12-09</time><span>Geocoding and the locator pages answer their design review: notices, Used by, field errors (D-529, D-532 opened)</span></li>
+<li><code>ac52f6a7</code><time>2026-12-09</time><span>Save as new layer shows its progress and finds a reloaded run with its form (design review of D-524)</span></li>
+<li><code>b990d5dd</code><time>2026-12-09</time><span>ADR-282 condition 2 discharged: nineteen real files on Windows and on the arm64 image, and through the server</span></li>
+<li><code>f333f656</code><time>2026-12-09</time><span>usd2glb reads a binary USD&#x27;s metersPerUnit when GCC builds it, and real-models measures the converter&#x27;s own peak</span></li>
+<li><code>a4a5e4c8</code><time>2026-12-09</time><span>A USD refusal names what is not read, and a newer crate names its version (ADR-282 condition 2)</span></li>
+<li><code>32351b82</code><time>2026-12-09</time><span>ADR-278 condition 1 partly discharged: Lyon&#x27;s published photomesh is served from a .3tz and drawn once its tiles are 3D Tiles 1.1; D-546</span></li>
+<li><code>9bf918df</code><time>2026-12-09</time><span>ADR-283 condition 2 discharged: IfcConvert laid out by the repository&#x27;s script converts our wall and seven real IFC files on arm64, without CGAL</span></li>
+<li><code>7de4a228</code><time>2026-12-09</time><span>Behind Valhalla, a closest facility draws its routes with one matrix per facility kept (D-512 repaid)</span></li>
+<li><code>8fe0d0cd</code><time>2026-12-09</time><span>A model up to the 64 MB a 3D object layer states is kept inline and as an upload item, and a larger one is answered 413 (ADR-282 condition 2)</span></li>
+<li><code>3b7dc024</code><time>2026-12-09</time><span>tools/real-models.py measures nineteen real models: three FBX tools, four BIM tools, USD in all three forms, with peak memory and nodes (ADR-282 condition 2)</span></li>
+<li><code>64dbc96d</code><time>2026-12-09</time><span>Save as new layer cancels a running raster job and finds it again after a reload (D-524 narrowed)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>
