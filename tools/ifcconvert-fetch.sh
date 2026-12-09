@@ -10,7 +10,9 @@
 #   - the other writers (OBJ, COLLADA, SVG, TTL, IGES, STEP), the document serialisers, and the Open CASCADE
 #     libraries that need OpenGL, none of which a conversion to glb loads.
 # The 147 MB release becomes 74 MB, measured to convert our own wall (ADR-283 §4) with nothing missing. IfcConvert uses
-# its Open CASCADE kernel by default. Needs curl and python3; the libraries need libsqlite3-0 on the machine.
+# its Open CASCADE kernel by default. Needs curl and python3; the libraries need libsqlite3-0 on the machine, and
+# glibc 2.38 or later: on Debian bookworm (2.36) the arm64 IfcConvert stops with "version `GLIBC_2.38' not found",
+# and on Ubuntu noble (2.39, what the image and CI run) it converts (measured 2026-12-09, ADR-283 condition 2).
 #
 # One script for the image (deploy/server.Dockerfile), CI and the dev image, so the version and hashes are in one place.
 set -eu
