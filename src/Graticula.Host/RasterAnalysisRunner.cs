@@ -128,7 +128,18 @@ internal sealed class RasterAnalysisRunner
         {
             foreach (PublishedCoverage input in inputs)
             {
-                opened.Add(await readers.OpenAsync(input.Path, cancellation).ConfigureAwait(false));
+                // D-520: a mosaic is read as its service draws it with no mosaicRule and no time — the composite of its
+                // images in their own order, ZOrder first (ADR-230 condition 5) — through the same reader its exports use.
+                (ICoverageReaderFactory drawn, string? refused) = await ImageServerEndpoints.MosaicReadersAsync(
+                    new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = _services },
+                    _ => null, input, readers, input.Info.Extent, cancellation).ConfigureAwait(false);
+
+                if (refused is not null)
+                {
+                    throw new InvalidOperationException(refused);
+                }
+
+                opened.Add(await drawn.OpenAsync(input.Path, cancellation).ConfigureAwait(false));
             }
 
             if (!chain!.TryFit([.. opened.Select(r => r.Info.Bands)], out IReadOnlyList<BandInfo>? bands, out why))
