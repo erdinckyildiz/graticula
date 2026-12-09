@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-10 (§11); `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `HIGH` |
 | **Decided** | 2026-11-23, by owner decision — *"Reddederken ayakta kal"* (stay up while refusing), the fourth answer of band 2 group 2's question dialog, on [D-391](../architecture-debt.md)'s three options. The details below §5.1 are the dr agent's and are marked `INFERRED` where nothing settles them. |
 | **Supersedes** | [ADR-016](ADR-016-packaging-deployment-upgrade.md) §4b's *"refuses to run"* — the refusal stands; the exit does not. `compose.yaml`'s `restart: on-failure:5` |
@@ -195,3 +195,26 @@ None recorded.
 4. **In a container**, with `compose.yaml`: a restart of the Docker daemon (or the host) brings the server back, and a
    server started against an un-migrated store stays `Up (unhealthy)` with a restart count of 0, then turns healthy
    after `docker compose run --rm server migrate --apply`. Needs Docker, which this machine does not have.
+   **DISCHARGED 2026-12-10** — on Docker 29.10.1 with Compose v5.8.1, inside a Docker-in-Docker container
+   (`docker:dind`, privileged, its own volume) on the showcase's arm64 VPS, so that restarting that container *is*
+   restarting a Docker daemon and the VPS's own daemon was not touched. The repository's `compose.yaml` and the
+   published `ghcr.io/erdinckyildiz/graticula:1.0.536` and `graticula-datastore:1.0.536`, the README's steps as a
+   stranger takes them: `keygen` into `.env`, then `docker compose up -d` **before** the migration.
+   - *Against an un-migrated store:* 60 s after `up -d`, `graticula-server-1 Up About a minute (unhealthy)`, restart count
+     0; `/healthz/ready` answered 503 `{"status":"refusing","state":"store-not-initialised",…}` and `/healthz/live`,
+     `/rest/info/healthcheck` and `/rest/services` 503 too (a clean volume has no schema at all, so the state is
+     `store-not-initialised`; `store-not-migrated`, one schema behind, is condition 1's second test). `docker compose run
+     --rm server migrate --apply` at 17:46:54 exited 0 at 17:47:02 (*Applied 142 migration(s). Now at schema 149*), and
+     the same container was `healthy` at 17:47:28, restart count 0, `StartedAt` unchanged, its log saying *The refusal
+     (store-not-initialised) has cleared: this server starts serving without a restart*. The same was seen the same
+     evening on 1.0.535 (refused at 17:23:56, migrated 17:25:04–14, healthy 17:25:32).
+   - *A daemon restart:* `docker restart n1210-ha-dind` with the server serving — back `running/healthy`, restart count
+     0, **35 s** after the command each of two times (the daemon itself answering after 19–20 s of that); on 1.0.535
+     earlier, 33 s. With the server **refusing** (a clean store, not migrated), the daemon restart brought it back `Up
+     (unhealthy)` with restart count 0, still answering `store-not-initialised`, and it stayed that way — no loop, which
+     is the whole of D-391's worry about `unless-stopped`. The datastore came back with it each time.
+   - *And with the standby override* (ADR-319 condition 7) a daemon restart brought back all three containers in their
+     roles after a failover — the old primary as the standby, streaming — and the server healthy 35 s after the
+     command.
+   **Nothing in the repository's files was wrong for this condition.** The scripts the run used are kept outside the
+   repository; the commands are the ones above.
