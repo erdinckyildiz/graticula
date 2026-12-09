@@ -2723,6 +2723,72 @@ internal static class HostedDataEndpoints
         return result;
     }
 
+    /// <summary>
+    /// A service-level append into several hosted layers, in one transaction — D-464. What <see cref="WriteUpdateAsync"/>
+    /// does for one layer, for each, except that the rows of all of them commit together or not at all; a refusal names
+    /// the layer that failed and says that no layer was written.
+    /// </summary>
+    internal static async Task<IReadOnlyList<AppendResult>?> WriteUpdatesAsync(
+        HttpContext context,
+        IReadOnlyList<(PublishedLayer Layer, IReadOnlyDictionary<string, string>? Mappings, IReadOnlyCollection<string>? Only)> targets,
+        ImportedDataset dataset,
+        PostGisImporter importer,
+        ServiceContexts contexts,
+        ITileCache tiles,
+        IAdminCatalog catalog,
+        IAuditLog audit,
+        ThumbnailWarmer warmer,
+        Upsert? upsert,
+        CancellationToken cancellation)
+    {
+        IReadOnlyList<AppendResult> results;
+
+        string Failed(Exception e) =>
+            e.Data[PostGisImporter.FailedLayerKey] is int at && at >= 0 && at < targets.Count
+                ? $"'{targets[at].Layer.Definition.Name}'" : "a layer";
+
+        try
+        {
+            results = await importer.AppendAllAsync(
+                [.. targets.Select(t => new PostGisImporter.AppendTarget(t.Layer.Definition.SchemaName, t.Layer.Definition.TableName, t.Mappings, t.Only))],
+                dataset, upsert, cancellation).ConfigureAwait(false);
+        }
+        catch (AppendRefusedException refused)
+        {
+            await Fail(context, 400, $"{Failed(refused)}: {refused.Message} No layer was written: the layers of one append commit together.")
+                .ConfigureAwait(false);
+            return null;
+        }
+        catch (Npgsql.PostgresException blocked) when (blocked.SqlState == "55P03")
+        {
+            await Fail(context, 409,
+                $"{Failed(blocked)} is being read right now, so it could not be added to — abandoned rather than made to wait, "
+                + "and no layer was written. Try again.").ConfigureAwait(false);
+            return null;
+        }
+        catch (Npgsql.PostgresException wrong) when (wrong.SqlState is not null
+            && (wrong.SqlState.StartsWith("22", StringComparison.Ordinal) || wrong.SqlState.StartsWith("23", StringComparison.Ordinal)))
+        {
+            await Fail(context, 400,
+                $"A value in the file does not fit {Failed(wrong)}, so no layer was written and each is as it was: {wrong.MessageText}")
+                .ConfigureAwait(false);
+            return null;
+        }
+
+        for (int i = 0; i < targets.Count; i++)
+        {
+            PublishedLayer found = targets[i].Layer;
+            await AfterSchemaChangeAsync(found, contexts, tiles, catalog, cancellation, data: true, schema: false, webhooks: context.RequestServices.GetService<WebhookRaiser>()).ConfigureAwait(false);
+            warmer.Redraw(found.Id);
+            await RecordAsync(
+                context, audit, "layer.append", found.Definition.Name,
+                new { rows = results[i].Rows, updated = results[i].Updated, matchOn = upsert?.MatchOn, ignored = results[i].Ignored, transaction = "service" }, cancellation)
+                .ConfigureAwait(false);
+        }
+
+        return results;
+    }
+
     private static Task AppendAsync(
         HttpContext context, string layer, PostgresLayerCatalog layers, PostGisImporter importer, ServiceContexts contexts,
         ITileCache tiles, IAdminCatalog catalog, IAuditLog audit, IJobStore jobs, JobSignal signal, GeodatabaseReader reader,

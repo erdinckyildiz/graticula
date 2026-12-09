@@ -797,6 +797,92 @@ public sealed partial class PostGisImporter
 
         await ExecuteAsync(connection, transaction, LockTimeout, cancellationToken).ConfigureAwait(false);
 
+        AppendResult result = await AppendWithinAsync(
+            connection, transaction, tableName, dataset, replace, mappings, only, upsert, cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        // The extent a service publishes comes from the statistics; they are stale the moment the rows changed.
+        await ExecuteAsync(connection, null, $"analyze {Qualified(tableName)}", cancellationToken).ConfigureAwait(false);
+
+        return result;
+    }
+
+    /// <summary>One layer of a service-level append (D-464): its hosted table, its field mappings and its fields.</summary>
+    /// <param name="SchemaName">The table's schema, which must be the hosted one.</param>
+    /// <param name="TableName">The table.</param>
+    /// <param name="Mappings">ArcGIS <c>fieldMappings</c> for this layer, or null.</param>
+    /// <param name="Only">ArcGIS <c>appendFields</c> for this layer, or null.</param>
+    public sealed record AppendTarget(
+        string SchemaName, string TableName, IReadOnlyDictionary<string, string>? Mappings = null, IReadOnlyCollection<string>? Only = null);
+
+    /// <summary>The key a failed layer's position is put under in an exception's <see cref="Exception.Data"/> (D-464).</summary>
+    public const string FailedLayerKey = "graticula.append.layer";
+
+    /// <summary>
+    /// Appends one dataset into several hosted tables in <b>one transaction</b> — D-464: ArcGIS's service-level
+    /// <c>append</c>, which wrote each layer in its own. Every table is in the hosted schema of the one datastore, so one
+    /// connection holds them all; a layer that fails rolls back the layers before it, and the exception carries the
+    /// failed layer's position in <see cref="Exception.Data"/> under <see cref="FailedLayerKey"/>.
+    /// </summary>
+    /// <param name="targets">The tables, in the order they are written.</param>
+    /// <param name="dataset">What was read from the file.</param>
+    /// <param name="upsert">As <see cref="AppendAsync"/>'s, for every layer, or null.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Each table's result, in the targets' order.</returns>
+    public async Task<IReadOnlyList<AppendResult>> AppendAllAsync(
+        IReadOnlyList<AppendTarget> targets, ImportedDataset dataset, Upsert? upsert, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(dataset);
+
+        foreach (AppendTarget target in targets)
+        {
+            RefuseOutsideHosted(target.SchemaName, target.TableName, "append to");
+        }
+
+        await using NpgsqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await ExecuteAsync(connection, transaction, LockTimeout, cancellationToken).ConfigureAwait(false);
+
+        List<AppendResult> results = [];
+
+        for (int i = 0; i < targets.Count; i++)
+        {
+            try
+            {
+                results.Add(await AppendWithinAsync(
+                    connection, transaction, targets[i].TableName, dataset, replace: false, targets[i].Mappings, targets[i].Only, upsert,
+                    cancellationToken).ConfigureAwait(false));
+            }
+            catch (Exception e) when (e is AppendRefusedException or PostgresException)
+            {
+                // The transaction is disposed unfinished, which rolls back every layer written before this one.
+                e.Data[FailedLayerKey] = i;
+                throw;
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (AppendTarget target in targets)
+        {
+            await ExecuteAsync(connection, null, $"analyze {Qualified(target.TableName)}", cancellationToken).ConfigureAwait(false);
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// The whole of one table's append inside a transaction its caller opened and commits — the layer's geometry and
+    /// columns read, the file staged, the rows inserted or upserted — and the staging table dropped again, so a second
+    /// table can be appended in the same transaction (D-464).
+    /// </summary>
+    private async Task<AppendResult> AppendWithinAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string tableName, ImportedDataset dataset, bool replace,
+        IReadOnlyDictionary<string, string>? mappings, IReadOnlyCollection<string>? only, Upsert? upsert,
+        CancellationToken cancellationToken)
+    {
         // The layer's geometry column as PostGIS records it: its type, its reference and how many ordinates.
         string targetType;
         int targetSrid;
@@ -980,10 +1066,8 @@ public sealed partial class PostGisImporter
                 select.ToString(), cancellationToken).ConfigureAwait(false);
         }
 
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-
-        // The extent a service publishes comes from the statistics; they are stale the moment the rows changed.
-        await ExecuteAsync(connection, null, $"analyze {Qualified(tableName)}", cancellationToken).ConfigureAwait(false);
+        // Dropped now rather than at commit, so the next table of a service-level append stages under the same name.
+        await ExecuteAsync(connection, transaction, "drop table graticula_append", cancellationToken).ConfigureAwait(false);
 
         return new AppendResult(
             rows,

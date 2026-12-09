@@ -159,6 +159,42 @@ public sealed class PostGisAppendTests : PostgresFixture
     }
 
     [Fact]
+    public async Task Appending_into_several_tables_commits_all_of_them_or_none()
+    {
+        // D-464: a service-level append into hosted layers is one transaction. The second table's floors column is an
+        // integer and the file says "many", so the second fails — and the first, written before it, goes with it.
+        (PostGisImporter importer, ImportResult first, string firstTable) = await MakeAsync();
+        (_, ImportResult second, string secondTable) = await MakeAsync();
+
+        try
+        {
+            PostGisImporter.AppendTarget[] both =
+            [
+                new(first.SchemaName, first.TableName, Only: ["name"]),
+                new(second.SchemaName, second.TableName),
+            ];
+
+            PostgresException refused = await Assert.ThrowsAsync<PostgresException>(() =>
+                importer.AppendAllAsync(both, Parse(NotANumber), upsert: null, CancellationToken.None));
+            Assert.StartsWith("22", refused.SqlState, StringComparison.Ordinal);
+            Assert.Equal(1, refused.Data[PostGisImporter.FailedLayerKey]);
+            Assert.Equal(2L, await ScalarAsync<long>($"select count(*) from {firstTable}"));
+            Assert.Equal(2L, await ScalarAsync<long>($"select count(*) from {secondTable}"));
+
+            // A file both fit is written into both, each staged under the same name in turn.
+            System.Collections.Generic.IReadOnlyList<AppendResult> written = await importer.AppendAllAsync(both, Parse(OneMore), upsert: null, CancellationToken.None);
+            Assert.Equal([1, 1], [written[0].Rows, written[1].Rows]);
+            Assert.Equal(3L, await ScalarAsync<long>($"select count(*) from {firstTable}"));
+            Assert.Equal(3L, await ScalarAsync<long>($"select count(*) from {secondTable}"));
+        }
+        finally
+        {
+            await importer.DropAsync(first.SchemaName, first.TableName, CancellationToken.None);
+            await importer.DropAsync(second.SchemaName, second.TableName, CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task A_file_in_another_reference_is_transformed_into_the_layers()
     {
         PostGisImporter importer = new(DataSource);

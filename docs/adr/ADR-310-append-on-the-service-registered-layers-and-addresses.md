@@ -77,7 +77,8 @@ four doors get it with no further code.
   the service's edit ceiling is refused. A nightly reload of a million rows into a registered table does not fit this and
   would be done in the database.
 - **A service append across layers is not atomic** ([D-464](../architecture-debt.md)). A client that expects one transaction
-  is wrong about this server.
+  is wrong about this server. *(Amended 2026-12-10: it is, when every layer named is hosted — §5.1. A service with a
+  registered layer among those named is still written layer by layer.)*
 - **Unmatched rows are dropped**, where a user might expect them kept without a location. A layer with null geometries is a
   worse layer to draw, and a count that silently excluded rows is worse than one that says which.
 - **Addresses leave the server.** To the Photon the operator named, as ADR-258 §5.1 says and nowhere else; an operator who does
@@ -109,6 +110,15 @@ service of one layer is that layer; two or more layers need `layerMappings` (§5
 door — `content:publishFeatures` and ownership for a hosted layer, `features:edit` for a registered one — **before the first
 write**, so a refused layer refuses the request with nothing written. The file (`appendUploadId` or `appendItemId`,
 `appendUploadFormat`) is read once and written into each layer by the code the layer-level append uses.
+
+*(Amended 2026-12-10, [D-464](../architecture-debt.md) repaid where the store allows it.)* **When every layer named is
+hosted, the layers are written in one transaction**: they are tables of the one datastore's `hosted` schema, so
+`PostGisImporter.AppendAllAsync` opens one connection, appends each table as the layer-level append does (its staging table
+dropped after each, so the next stages under the same name), and commits once; a layer that fails rolls back the ones before
+it, and the refusal names that layer and says no layer was written. When a registered layer is among those named, each layer
+is written in its own transaction as before: a registered layer is written through its own source's writer, which is not the
+datastore's connection, and one transaction across two databases is not attempted. `rollbackOnFailure` is not read: the
+reference documents it for the upsert edits only, and the hosted case now behaves as `true` would.
 
 The answer is the 12.2 job's: `recordCount` (the sum), `layers` (`id`, `layerName`, `recordCount`, `attachmentCount` 0),
 `operationName` `append`, `lastUpdatedTime`, `layerName` (the last layer's), `submissionTime`, `status` `Completed`. **It is
@@ -243,7 +253,8 @@ address does not report the rows it dropped ([D-466](../architecture-debt.md)); 
 
 - The real ArcGIS API for Python is run against the service-level `append`, `appendSourceInfo` or a JSON Lines upload and
   expects another answer, status or line shape.
-- A client or the owner wants a service append to be one transaction ([D-464](../architecture-debt.md)).
+- A client or the owner wants a service append to be one transaction ([D-464](../architecture-debt.md)). *(Met 2026-12-10 for
+  hosted layers, §5.1's amendment; what is left is a service with a registered layer.)*
 - A registered layer is appended to with more rows than its ceiling, or asked to upsert ([D-465](../architecture-debt.md)).
 - A client creates a replica with relationships, sends `GetServiceDatastoreInfo`, or reads an organisation announcement: items 4,
   5 and 6 are then built.
