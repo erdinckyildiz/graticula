@@ -8248,3 +8248,8 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 @media (max-width: 640px) {
   .ctkbox .setting { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
 }
+
+/* D-532: an item's Share dialog had no width, so it shrank to its longest line and wrapped the sharing warning into a
+   tall column on a desktop (design review 2026-12-09). The width every other single-purpose dialog has; the map's
+   copy of the same dialog with it. */
+#docShare, #mapShare { width: min(560px, calc(100vw - 32px)); }

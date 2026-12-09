@@ -27940,7 +27940,7 @@ function openDomainsDialog(id) {
     dialog.id = "domainsDialog";
     dialog.setAttribute("aria-labelledby", "domainsTitle");
     dialog.innerHTML = `
-      <header class="dialoghead"><span></span>
+      <header class="dialoghead" role="none"><span></span>
         <button type="button" class="tiny ghost" id="domainsDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
       <div class="dialogbody" id="domainsDialogBody"></div>`;
     document.body.append(dialog);
