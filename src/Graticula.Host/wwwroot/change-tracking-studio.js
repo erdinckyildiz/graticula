@@ -36,29 +36,25 @@
     return { on, offered, stalled: on && !offered };
   }
 
-  /** What the page says the state is. */
-  function ctkStateWords(state) {
-    if (!state.on) return "Off";
-    if (state.stalled) return "On, but not offered: a layer below no longer keeps its history";
-    return "On — every layer keeps its history and extractChanges is offered";
-  }
+  /**
+   * What the page says the state is: a word, so the button beside it does not move when it changes (UX review
+   * 2026-12-10, C1). A layer that stopped keeping its history is said on its own line (ctkStalledWords).
+   */
+  const ctkStateWords = state => (state.on ? "On" : "Off");
 
-  /** What the button says. */
+  /** The line under the state when tracking is on but a layer below keeps no history; "" otherwise. */
+  const ctkStalledWords = state => (state.stalled
+    ? "Apps cannot download changes yet: a layer below no longer keeps its edit history. Turn Keep history on for it."
+    : "");
+
+  /** What the button shows; its name for a screen reader says what it turns (C2). */
   const ctkButtonWords = state => (state.on ? "Turn off" : "Turn on");
+  const ctkButtonName = state => (state.on ? "Turn off change tracking" : "Turn on change tracking");
 
   /** What is said after a change was made. */
-  function ctkDoneSentence(state) {
-    if (!state.on) {
-      return "Change tracking is off. extractChanges is no longer offered; each layer's history is kept.";
-    }
-    if (state.stalled) {
-      return "Change tracking is on, but a layer no longer keeps its history, so extractChanges is not offered. "
-        + "Turn Keep history on for that layer.";
-    }
-    return "Change tracking is on. Every layer keeps its history, and extractChanges is offered.";
-  }
+  const ctkDoneSentence = state => (state.on ? "Change tracking is on." : "Change tracking is off.");
 
-  const pure = { ctkCapabilities, ctkNames, ctkState, ctkStateWords, ctkButtonWords, ctkDoneSentence };
+  const pure = { ctkCapabilities, ctkNames, ctkState, ctkStateWords, ctkStalledWords, ctkButtonWords, ctkButtonName, ctkDoneSentence };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
   root.GraticulaChangeTracking = pure;
 
@@ -99,9 +95,12 @@
       if (ctkService !== s || !$("ctkState")) return null;
       const state = ctkState(admin, service);
       stateBox.textContent = ctkStateWords(state);
+      const stalled = $("ctkStalled");
+      if (stalled) { stalled.textContent = ctkStalledWords(state); stalled.hidden = !state.stalled; }
       if (button) {
         button.hidden = false;
         button.textContent = ctkButtonWords(state);
+        button.setAttribute("aria-label", ctkButtonName(state));
         button.dataset.on = state.on ? "1" : "0";
         button.dataset.capabilities = admin?.capabilities || "";
       }
@@ -118,10 +117,11 @@
       <h4 id="ctkHead">Change tracking</h4>
       <div class="setting"><span class="q">Status:</span>
         <span class="val" id="ctkState">reading…</span>
-        <button type="button" class="tiny" id="ctkToggle" aria-describedby="ctkHead ctkWhat" hidden>Turn on</button></div>
-      <p class="hint" id="ctkWhat">Turning it on keeps every layer's history and offers <b>extractChanges</b>, which ArcGIS
-        clients and integrations use to download only what changed since they last asked; webhooks then say where to
-        get the changes. Turning it off stops offering extractChanges and keeps the history.</p>
+        <button type="button" class="tiny" id="ctkToggle" aria-describedby="ctkState" hidden>Turn on</button></div>
+      <p class="hint bad-inline" id="ctkStalled" hidden></p>
+      <p class="hint" id="ctkWhat">When on, apps that sync this layer (ArcGIS Pro, Field Maps, integrations) download only
+        what changed since they last checked, not the whole layer (extractChanges). Every layer keeps its edit history
+        while this is on. Turning it off stops that; history already kept stays.</p>
       <p class="hint" id="ctkSays" role="status" aria-live="polite"></p>`;
   }
 
@@ -159,7 +159,7 @@
       // Turning it on starts each layer's history, which Keep history below shows: read again, not left saying Off.
       if (typeof root.fillLayerStewardship === "function") root.fillLayerStewardship();
       const state = await ctkRead();
-      if (state) ctkSay(ctkDoneSentence(state));
+      if (state) ctkSay([ctkDoneSentence(state), ctkStalledWords(state)].filter(Boolean).join(" "));
     } catch (e) {
       if (ctkService === s) ctkSay(`Not changed: ${e.message || e}`, true);
     } finally {

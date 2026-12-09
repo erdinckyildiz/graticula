@@ -33,22 +33,25 @@ test("the state is the owner's switch from the admin document and the offer from
 
   const on = C.ctkState({ capabilities: "Query,ChangeTracking" }, { capabilities: "Query,ChangeTracking" });
   assert.deepEqual(on, { on: true, offered: true, stalled: false });
-  assert.match(C.ctkStateWords(on), /extractChanges is offered/);
+  assert.equal(C.ctkStateWords(on), "On");
+  assert.equal(C.ctkButtonName(on), "Turn off change tracking");
+  assert.equal(C.ctkButtonName(off), "Turn on change tracking");
+  assert.equal(C.ctkStalledWords(on), "");
   assert.equal(C.ctkButtonWords(on), "Turn off");
 });
 
 test("on but not offered, because a layer stopped keeping its history, is said, with what to do", () => {
   const stalled = C.ctkState({ capabilities: "Query,ChangeTracking" }, { capabilities: "Query" });
   assert.equal(stalled.stalled, true);
-  assert.match(C.ctkStateWords(stalled), /no longer keeps its history/);
-  assert.match(C.ctkDoneSentence(stalled), /Turn Keep history on/);
+  assert.equal(C.ctkStateWords(stalled), "On", "a word, so the button does not move");
+  assert.match(C.ctkStalledWords(stalled), /Turn Keep history on/);
   // The button still turns it off: the switch is on.
   assert.equal(C.ctkButtonWords(stalled), "Turn off");
 });
 
 test("what is said after a change names what changed, and that turning off keeps the history", () => {
-  assert.match(C.ctkDoneSentence({ on: false, offered: false, stalled: false }), /history is kept/);
-  assert.match(C.ctkDoneSentence({ on: true, offered: true, stalled: false }), /extractChanges is offered/);
+  assert.equal(C.ctkDoneSentence({ on: false, offered: false, stalled: false }), "Change tracking is off.");
+  assert.equal(C.ctkDoneSentence({ on: true, offered: true, stalled: false }), "Change tracking is on.");
 });
 
 test("a document that is missing or has no capabilities reads as off, not as an error", () => {

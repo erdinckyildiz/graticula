@@ -127,6 +127,16 @@ delegation to a database.
 `generateToken` unchanged (§5.6); the session after the ticket rather than per-request Negotiate (§2); the button's
 name being the provider's, which the operator calls *Windows* (§5.3).
 
+5.10 **`INFERRED`, for confirmation — the provider button's weight on every sign-in page** (UX review of 2026-12-10,
+item W1; the lead's choice). Studio drew *Sign in with Windows* as a secondary button but moved focus to it, and the
+OAuth page drew it as the filled primary in its own teal. Both now keep Studio's existing rule that the password
+form's *Sign in* is the page's one primary action (`console.css`, the `#signinProviders a.provider` rule): the provider
+is an outlined secondary button above the form, focus is no longer moved to it, and it is the size and shape of
+*Sign in* at each width. The OAuth page has a ruled "or" between them, the password button reads *Sign in* rather
+than *Sign in with password*, and the field label is *User name* as Studio's is. It takes Studio's tokens: one accent
+colour, and Studio's dark-mode rule — light unless the reader chose dark in Studio, which the scriptless page cannot
+read, so it no longer turns dark with the operating system. `<code>` is kept for a real redirect address only.
+
 ## 6. Consequences
 
 **Positive.** A domain's people open Studio and are signed in by Windows, as in ArcGIS Enterprise.

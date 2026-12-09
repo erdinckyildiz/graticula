@@ -29,5 +29,6 @@ test("every dialog head and foot in Studio's markup gives up the landmark role",
 
 test("an item's Share dialog has a width rather than shrinking to its longest line", () => {
   const css = fs.readFileSync(path.join(W, "console.css"), "utf8");
-  assert.match(css, /#docShare, #mapShare \{ width: min\(560px, calc\(100vw - 32px\)\); \}/);
+  // One gutter in both rules, and no padding, so the footer runs to the dialog's edges (UX review 2026-12-10, S1, S2).
+  assert.match(css, /#docShare, #mapShare \{ width: min\(560px, calc\(100vw - 32px\)\); max-width: calc\(100vw - 32px\); padding: 0; \}/);
 });
