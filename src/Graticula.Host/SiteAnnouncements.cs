@@ -176,16 +176,37 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// <returns>When it was sent, or failed and was logged.</returns>
     public Task AnnounceAsync(string kind, string detail, int maximumDetail) => SendAsync(kind, detail, maximumDetail);
 
-    private async Task SendAsync(string kind, string detail, int maximumDetail = 1000)
+    /// <summary>
+    /// Says two things in one statement — one round trip and one connection — as <see cref="AnnounceAsync(string, string, int)"/>
+    /// says one; the second only when <paramref name="alsoKind"/> is given (D-517: a stream's batch and its admission).
+    /// </summary>
+    /// <param name="kind">The first kind.</param>
+    /// <param name="detail">Its detail.</param>
+    /// <param name="maximumDetail">The longest first detail sent, in UTF-8 bytes.</param>
+    /// <param name="alsoKind">The second kind, or null for none.</param>
+    /// <param name="alsoDetail">Its detail, at most 1,000 bytes.</param>
+    /// <returns>When both were sent, or failed and were logged.</returns>
+    public Task AnnounceAsync(string kind, string detail, int maximumDetail, string? alsoKind, string alsoDetail) =>
+        SendAsync(kind, detail, maximumDetail, alsoKind, alsoDetail);
+
+    private async Task SendAsync(string kind, string detail, int maximumDetail = 1000, string? alsoKind = null, string alsoDetail = "")
     {
         try
         {
-            await using NpgsqlCommand command = _store.CreateCommand(
-                "select pg_notify(@channel, current_schema() || '|' || @node || '|' || @kind || '|' || @detail)");
+            const string One = "pg_notify(@channel, current_schema() || '|' || @node || '|' || @kind || '|' || @detail)";
+            await using NpgsqlCommand command = _store.CreateCommand(alsoKind is null
+                ? "select " + One
+                : "select " + One + ", pg_notify(@channel, current_schema() || '|' || @node || '|' || @kind2 || '|' || @detail2)");
             command.Parameters.AddWithValue("channel", Channel);
             command.Parameters.AddWithValue("node", _node);
             command.Parameters.AddWithValue("kind", kind);
             command.Parameters.AddWithValue("detail", System.Text.Encoding.UTF8.GetByteCount(detail) > maximumDetail ? "" : detail);
+            if (alsoKind is not null)
+            {
+                command.Parameters.AddWithValue("kind2", alsoKind);
+                command.Parameters.AddWithValue("detail2", System.Text.Encoding.UTF8.GetByteCount(alsoDetail) > 1000 ? "" : alsoDetail);
+            }
+
             await command.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
 #pragma warning disable CA1031

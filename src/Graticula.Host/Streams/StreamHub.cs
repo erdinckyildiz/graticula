@@ -159,8 +159,9 @@ internal sealed partial class StreamHub : BackgroundService
     /// </summary>
     /// <remarks>
     /// <b>Site-wide by telling the others (D-517).</b> Each node keeps its own bucket; a POST it admits is announced as
-    /// <see cref="SiteAnnouncements.StreamAdmitted"/>, and every other node takes a token from its bucket for that stream
-    /// (<see cref="Charge"/>). So every bucket counts the POSTs the whole site admitted, without a store read on the
+    /// <see cref="SiteAnnouncements.StreamAdmitted"/> — in the same statement as its first batch (<see cref="PublishAsync"/>),
+    /// or alone by <see cref="Admitted"/> when it is refused after the door — and every other node takes a token from its
+    /// bucket for that stream (<see cref="Charge"/>). So every bucket counts the POSTs the whole site admitted, without a store read on the
     /// request's path. What can still pass the figure is what two nodes admit inside the relay's latency (about a
     /// millisecond, ADR-324 §4), and everything while a node does not hear the site — then its bucket is its own, as before.
     /// </remarks>
@@ -169,14 +170,15 @@ internal sealed partial class StreamHub : BackgroundService
     /// <returns>True when it may.</returns>
     public bool Admit(string streamId, out TimeSpan retryAfter)
     {
-        if (!_rates.GetOrAdd(streamId, _ => new RateBucket(50, 100)).TryTake(DateTimeOffset.UtcNow, out retryAfter))
-        {
-            return false;
-        }
-
-        Site?.Announce(SiteAnnouncements.StreamAdmitted, streamId);
-        return true;
+        return _rates.GetOrAdd(streamId, _ => new RateBucket(50, 100)).TryTake(DateTimeOffset.UtcNow, out retryAfter);
     }
+
+    /// <summary>
+    /// Tells the site's other nodes this node admitted a POST that published nothing — one refused after the door — so
+    /// their buckets pay for it as for one that did (D-517).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    public void Admitted(string streamId) => Site?.Announce(SiteAnnouncements.StreamAdmitted, streamId);
 
     /// <summary>Another node admitted a POST to a stream: this node's bucket for it pays the token too (D-517).</summary>
     /// <param name="streamId">The stream's id, as the announcement carries it.</param>
@@ -195,9 +197,14 @@ internal sealed partial class StreamHub : BackgroundService
     /// <param name="definition">Its definition.</param>
     /// <param name="features">The observations, numbered, in the stream's reference.</param>
     /// <param name="cancellation">Cancellation.</param>
+    /// <param name="admitted">
+    /// True when the POST was admitted by this node's rate limit and the others are to pay its token: said in the first
+    /// batch's statement, so it costs no round trip of its own (D-517).
+    /// </param>
     /// <returns>When this node's subscribers have them queued and the announcements are sent.</returns>
     public async Task PublishAsync(
-        string streamId, StreamDefinition definition, IReadOnlyList<StreamFeature> features, CancellationToken cancellation)
+        string streamId, StreamDefinition definition, IReadOnlyList<StreamFeature> features, CancellationToken cancellation,
+        bool admitted = false)
     {
         await DeliverAsync(streamId, features, cancellation).ConfigureAwait(false);
 
@@ -209,7 +216,14 @@ internal sealed partial class StreamHub : BackgroundService
         foreach (string batch in Batches(streamId, features.Select(f => StreamObservations.ToEsriJson(f, definition.Wkid))))
         {
             Remember(batch);
-            await site.AnnounceAsync(SiteAnnouncements.Stream, batch, SiteAnnouncements.MaximumStreamDetailBytes).ConfigureAwait(false);
+            await site.AnnounceAsync(SiteAnnouncements.Stream, batch, SiteAnnouncements.MaximumStreamDetailBytes,
+                admitted ? SiteAnnouncements.StreamAdmitted : null, streamId).ConfigureAwait(false);
+            admitted = false;
+        }
+
+        if (admitted)
+        {
+            await site.AnnounceAsync(SiteAnnouncements.StreamAdmitted, streamId, 1000).ConfigureAwait(false);
         }
     }
 

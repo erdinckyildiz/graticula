@@ -18,7 +18,7 @@ namespace Graticula.Host.Tests;
 /// <remarks>
 /// <b>The control is the same test with <c>site.OnInline(SiteAnnouncements.StreamAdmitted, …)</c> taken out of
 /// Program</b>: each node admits its own burst, and all 240 POSTs were admitted in 0.89 s against a figure of 155 (run by
-/// hand, 2026-12-10). With it, 126 of 240 in 0.72 s.
+/// hand, 2026-12-10, sixteen at a time). With it, eight at a time, 112 of 240 in 0.28 s.
 /// </remarks>
 [Trait("Needs", "TwoNodes")]
 public sealed class AStreamsIngestLimitHoldsForTheSiteTests(ITestOutputHelper output) : IAsyncLifetime
@@ -56,14 +56,14 @@ public sealed class AStreamsIngestLimitHoldsForTheSiteTests(ITestOutputHelper ou
         string stream = JsonDocument.Parse(body).RootElement.GetProperty("id").GetString()!;
         string broadcast = $"/rest/services/hosted/{stream}/StreamServer/broadcast";
 
-        // 120 POSTs to each node, sixteen at a time on each: far past one burst, and the site's whole run is short.
+        // 120 POSTs to each node, eight at a time on each (more met `53300` on the shared PostgreSQL): far past one burst, and the site's whole run is short.
         const int PerNode = 120;
         int admitted = 0, refused = 0;
         Stopwatch clock = Stopwatch.StartNew();
 
         async Task SendAllAsync(TwoNodeSite.Node node, string key)
         {
-            using SemaphoreSlim parallel = new(16);
+            using SemaphoreSlim parallel = new(8);
             List<Task> posts = [];
             for (int i = 0; i < PerNode; i++)
             {

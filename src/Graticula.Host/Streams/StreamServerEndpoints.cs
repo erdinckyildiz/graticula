@@ -333,62 +333,75 @@ internal static partial class StreamServerEndpoints
                 + $"{Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))} s.");
         }
 
-        if (context.Request.ContentLength is > StreamObservations.MaximumBodyBytes)
-        {
-            return Error(413, $"A POST to a stream is at most {StreamObservations.MaximumBodyBytes} bytes.");
-        }
-
-        byte[]? body = await BodyAsync(context, cancellation).ConfigureAwait(false);
-        if (body is null)
-        {
-            return Error(413, $"A POST to a stream is at most {StreamObservations.MaximumBodyBytes} bytes.");
-        }
-
-        JsonDocument parsed;
+        // D-517: the site's other nodes pay this POST's token — told with its first batch, or alone if it goes no further.
+        bool told = false;
         try
         {
-            parsed = JsonDocument.Parse(body);
-        }
-        catch (JsonException bad)
-        {
-            return Error(400, "The body is not JSON: " + bad.Message);
-        }
-
-        List<StreamFeature> accepted;
-        using (parsed)
-        {
-            IReadOnlyList<string> errors = StreamObservations.Read(parsed.RootElement, definition!, out IReadOnlyList<StreamIncoming> incoming);
-            if (errors.Count > 0)
+            if (context.Request.ContentLength is > StreamObservations.MaximumBodyBytes)
             {
-                return Error(400, $"{errors.Count} of the observations cannot be accepted, so none was sent.", errors.Take(50));
+                return Error(413, $"A POST to a stream is at most {StreamObservations.MaximumBodyBytes} bytes.");
             }
 
-            accepted = await NumberAsync(hub, projector, definition!, incoming, cancellation).ConfigureAwait(false);
-        }
-
-        List<string> tooLarge = [];
-        for (int i = 0; i < accepted.Count; i++)
-        {
-            if (StreamObservations.ToEsriJson(accepted[i], definition!.Wkid).Length > StreamObservations.MaximumFeatureBytes)
+            byte[]? body = await BodyAsync(context, cancellation).ConfigureAwait(false);
+            if (body is null)
             {
-                tooLarge.Add($"Feature {i}: larger than {StreamObservations.MaximumFeatureBytes} bytes as sent; simplify its geometry.");
+                return Error(413, $"A POST to a stream is at most {StreamObservations.MaximumBodyBytes} bytes.");
+            }
+
+            JsonDocument parsed;
+            try
+            {
+                parsed = JsonDocument.Parse(body);
+            }
+            catch (JsonException bad)
+            {
+                return Error(400, "The body is not JSON: " + bad.Message);
+            }
+
+            List<StreamFeature> accepted;
+            using (parsed)
+            {
+                IReadOnlyList<string> errors = StreamObservations.Read(parsed.RootElement, definition!, out IReadOnlyList<StreamIncoming> incoming);
+                if (errors.Count > 0)
+                {
+                    return Error(400, $"{errors.Count} of the observations cannot be accepted, so none was sent.", errors.Take(50));
+                }
+
+                accepted = await NumberAsync(hub, projector, definition!, incoming, cancellation).ConfigureAwait(false);
+            }
+
+            List<string> tooLarge = [];
+            for (int i = 0; i < accepted.Count; i++)
+            {
+                if (StreamObservations.ToEsriJson(accepted[i], definition!.Wkid).Length > StreamObservations.MaximumFeatureBytes)
+                {
+                    tooLarge.Add($"Feature {i}: larger than {StreamObservations.MaximumFeatureBytes} bytes as sent; simplify its geometry.");
+                }
+            }
+
+            if (tooLarge.Count > 0)
+            {
+                return Error(400, $"{tooLarge.Count} of the observations cannot be accepted, so none was sent.", tooLarge.Take(50));
+            }
+
+            told = true;
+            await hub.PublishAsync(document!.Id, definition!, accepted, cancellation, admitted: true).ConfigureAwait(false);
+
+            if (definition!.Latest is not null)
+            {
+                await context.RequestServices.GetRequiredService<StreamLatestWriter>()
+                    .WriteAsync(context, document, definition, accepted, cancellation).ConfigureAwait(false);
+            }
+
+            return Results.Json(new { received = accepted.Count });
+        }
+        finally
+        {
+            if (!told)
+            {
+                hub.Admitted(document!.Id);
             }
         }
-
-        if (tooLarge.Count > 0)
-        {
-            return Error(400, $"{tooLarge.Count} of the observations cannot be accepted, so none was sent.", tooLarge.Take(50));
-        }
-
-        await hub.PublishAsync(document!.Id, definition!, accepted, cancellation).ConfigureAwait(false);
-
-        if (definition!.Latest is not null)
-        {
-            await context.RequestServices.GetRequiredService<StreamLatestWriter>()
-                .WriteAsync(context, document, definition, accepted, cancellation).ConfigureAwait(false);
-        }
-
-        return Results.Json(new { received = accepted.Count });
     }
 
     /// <summary>The body, read up to the limit; null when it is longer. A form's <c>features</c> field is the body too.</summary>

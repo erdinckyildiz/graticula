@@ -170,11 +170,14 @@ another number).
 **Site-wide since 2026-12-10 (D-517).** Each node still keeps a token bucket per stream, and a POST it admits is
 announced on the site's channel as `stream-admitted`; every other node takes a token from its own bucket for that
 stream, letting it go below zero (down to minus the burst) so what the site admitted is paid back before it admits
-again. No store read sits on the request's path — the announcement is sent without waiting — and no table was added.
+again. No store read sits on the request's path and no table was added: the announcement is said in the same
+statement as the POST's first batch (two `pg_notify` calls, one round trip, one connection), and alone only for a POST
+refused after the door. A first version sent it on its own, unawaited, and doubled the connections a burst of POSTs
+held — the two-node test then met `53300` on the shared PostgreSQL.
 What can still pass the figure is what two nodes admit within the relay's latency (about a millisecond, §4), and
 everything a node admits while it does not hear the site, when its bucket is its own again. Tested by
-`AStreamsIngestLimitHoldsForTheSiteTests`: 240 POSTs, 16 at a time to each of two nodes, admitted 126 in 0.72 s (the
-figure is 136); without the announcement's handler all 240 were admitted in 0.89 s.
+`AStreamsIngestLimitHoldsForTheSiteTests`: 240 POSTs, 8 at a time to each of two nodes, admitted 112 and 111 in 0.28 s
+(the figure is 114); without the announcement's handler, 16 at a time, all 240 were admitted in 0.89 s.
 
 ### 5.5 The fan-out
 
