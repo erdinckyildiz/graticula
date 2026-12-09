@@ -1400,24 +1400,47 @@ internal static partial class OfflineReplicaEndpoints
     internal static async Task<DateTimeOffset> ClosedGenerationAsync(
         LayerConnections connections, IEnumerable<PublishedLayer> layers, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        DateTimeOffset closed = now;
+        // D-471: the generation is compared with history stamps the database's clock made, so it is taken from that clock —
+        // the earliest of the databases' clocks where the layers are in more than one. The application's `now` is kept only
+        // where no database said (an engine that does not, or one that could not be reached).
+        DateTimeOffset? databases = null;
+        List<DateTimeOffset> oldestWrites = [];
 
         foreach (PublishedLayer layer in layers.DistinctBy(l => l.ConnectionString))
         {
             DateTimeOffset? oldest;
+            IFeatureHistory history;
 
             try
             {
-                oldest = await connections.HistoryFor(layer).OldestOpenWriteAsync(cancellationToken).ConfigureAwait(false);
+                history = connections.HistoryFor(layer);
+                oldest = await history.OldestOpenWriteAsync(cancellationToken).ConfigureAwait(false);
+
+                if (await history.DatabaseNowAsync(cancellationToken).ConfigureAwait(false) is { } clock
+                    && (databases is null || clock < databases))
+                {
+                    databases = clock;
+                }
             }
             catch (Exception failure) when (failure is not OperationCanceledException)
             {
                 oldest = null;
             }
 
-            if (oldest is { } began && began <= closed)
+            if (oldest is { } seen)
             {
-                closed = began.AddMilliseconds(-1);
+                oldestWrites.Add(seen);
+            }
+        }
+
+        DateTimeOffset closed = databases ?? now;
+
+        foreach (DateTimeOffset oldest in oldestWrites)
+        {
+
+            if (oldest <= closed)
+            {
+                closed = oldest.AddMilliseconds(-1);
             }
         }
 

@@ -273,7 +273,7 @@ replica job is (ADR-288 §5.5): a status URL is answered by the node that ran it
 
 | ID | Assumption | Status |
 |---|---|---|
-| — | The application's clock and the database's agree to the millisecond, so a generation taken on one compares with a history stamp taken on the other. ADR-288's generations assume the same. | Unmeasured |
+| — | ~~The application's clock and the database's agree to the millisecond, so a generation taken on one compares with a history stamp taken on the other. ADR-288's generations assume the same.~~ **No longer assumed, 2026-12-10 ([D-471](../architecture-debt.md) repaid):** a generation (`extractChanges`' now, a service document's `serverGen`, a replica's) and a webhook window's two ends are taken from the layer's database's clock (`IFeatureHistory.DatabaseNowAsync`, PostgreSQL's `clock_timestamp()`), the clock its history stamps; the application's clock is kept only where the engine does not say or cannot be reached. `AGenerationIsTakenOnTheDatabasesClockTests` skews the application's clock an hour each way. | Retired |
 
 ## 8. Dependencies
 

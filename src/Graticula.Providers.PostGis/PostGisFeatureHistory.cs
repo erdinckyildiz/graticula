@@ -157,6 +157,23 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
             : null;
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// <b><c>clock_timestamp()</c>, not <c>now()</c></b>: <c>now()</c> is the start of this statement's own transaction, and
+    /// the moment wanted is the one at which it is asked. A history row is stamped with its writing transaction's
+    /// <c>now()</c>, which is this clock's reading when that transaction began (D-471).
+    /// </remarks>
+    public async Task<DateTimeOffset?> DatabaseNowAsync(CancellationToken cancellationToken)
+    {
+        await using NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using NpgsqlCommand command = new("select clock_timestamp()", connection);
+        object? now = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+
+        return now is DateTime at ? new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc))
+            : now is DateTimeOffset offset ? offset
+            : null;
+    }
+
     /// <summary>Whether this layer keeps its history: the table exists and the trigger is on it.</summary>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>Whether history is on.</returns>

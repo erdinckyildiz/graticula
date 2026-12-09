@@ -532,7 +532,28 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         IFeatureWriter writer = EngineWriterFor(layer, fields, tracking, subtypes);
 
         // ADR-266: every face's edit, whatever its engine, tells the service's webhooks once it has committed.
-        return Edited is { } edited ? new EditTellingWriter(writer, layer, edited) : writer;
+        return Edited is { } edited ? new EditTellingWriter(writer, layer, edited, DatabaseNowAsync) : writer;
+    }
+
+    /// <summary>
+    /// The layer's database's clock, now, or this server's when the engine does not say or cannot be reached — D-471: a
+    /// moment compared with the layer's history stamps is taken from the clock that made them.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The moment.</returns>
+    public async Task<DateTimeOffset> DatabaseNowAsync(PublishedLayer layer, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+
+        try
+        {
+            return await HistoryFor(layer).DatabaseNowAsync(cancellationToken).ConfigureAwait(false) ?? DateTimeOffset.UtcNow;
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            return DateTimeOffset.UtcNow;
+        }
     }
 
     private IFeatureWriter EngineWriterFor(
@@ -750,8 +771,11 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(edits);
 
-        // ADR-311 §5.11: before the transaction begins, for the webhooks' changesUrl.
-        DateTimeOffset began = DateTimeOffset.UtcNow;
+        // ADR-311 §5.11: before the transaction begins, for the webhooks' changesUrl — on the database's clock where a layer
+        // tracks its changes (D-471), the clock its history stamps.
+        DateTimeOffset began = edits.Count > 0 && WebhookRaiser.TracksChanges(edits[0].Layer)
+            ? await DatabaseNowAsync(edits[0].Layer, cancellation).ConfigureAwait(false)
+            : DateTimeOffset.UtcNow;
 
         if (!OneTransactionHolds(edits))
         {
@@ -1345,13 +1369,17 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
 
 /// <summary>A layer's writer that tells the webhooks what each batch kept, after it was kept — ADR-266.</summary>
 internal sealed class EditTellingWriter(
-    IFeatureWriter inner, PublishedLayer layer, Func<PublishedLayer, EditOutcome, DateTimeOffset, CancellationToken, Task> edited) : IFeatureWriter
+    IFeatureWriter inner, PublishedLayer layer, Func<PublishedLayer, EditOutcome, DateTimeOffset, CancellationToken, Task> edited,
+    Func<PublishedLayer, CancellationToken, Task<DateTimeOffset>>? clock = null) : IFeatureWriter
 {
     /// <inheritdoc/>
     public async Task<EditOutcome> ApplyAsync(EditBatch batch, CancellationToken cancellationToken)
     {
-        // ADR-311 §5.11: before the inner writer's transaction begins.
-        DateTimeOffset began = DateTimeOffset.UtcNow;
+        // ADR-311 §5.11: before the inner writer's transaction begins — on the database's clock where the layer tracks its
+        // changes, the one its history stamps the edit with (D-471).
+        DateTimeOffset began = clock is not null && WebhookRaiser.TracksChanges(layer)
+            ? await clock(layer, cancellationToken).ConfigureAwait(false)
+            : DateTimeOffset.UtcNow;
         EditOutcome outcome = await inner.ApplyAsync(batch, cancellationToken).ConfigureAwait(false);
         await edited(layer, outcome, began, cancellationToken).ConfigureAwait(false);
         return outcome;
