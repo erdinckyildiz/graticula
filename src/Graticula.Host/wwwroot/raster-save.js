@@ -142,9 +142,10 @@ function rsvJobSaid(job, name) {
       return { done: false, text: "Running…", detail: last || "" };
     case "esriJobSucceeded":
       return { done: true, ok: true, text: name ? `Saved as ${name}.` : "Saved as a new layer." };
-    case "esriJobCancelled":
     case "esriJobCancelling":
-      return { done: status === "esriJobCancelled", text: "Cancelled." };
+      return { done: false, cancelling: true, text: "Cancelling: it stops at the next block it writes." };
+    case "esriJobCancelled":
+      return { done: true, text: "Cancelled. Nothing was saved." };
     case "esriJobFailed":
       return { done: true, bad: true, text: `Not saved: ${last || "the server gave no reason."}` };
     default:
@@ -237,7 +238,105 @@ function rsvPaint(panel, name, state) {
     if (state && !state.done) run.setAttribute("aria-disabled", "true");
     else run.removeAttribute("aria-disabled");
   }
+  // D-524: Cancel is there while a job the server knows is unfinished; busy (aria-disabled) once it has been asked.
+  const cancel = panel.querySelector("#rsvCancel");
+  if (cancel) {
+    const shown = !!(state && !state.done && state.jobId);
+    if (!shown && !cancel.hidden && typeof document !== "undefined" && document.activeElement === cancel) run?.focus?.();
+    cancel.hidden = !shown;
+    if (shown && (state.cancelling || state.asking)) cancel.setAttribute("aria-disabled", "true");
+    else cancel.removeAttribute("aria-disabled");
+  }
   return true;
+}
+
+/**
+ * The GenerateRaster job ids among /admin/jobs' answer that may still be running, newest first (the list's order).
+ * @param {{jobs?: Array<{id: string, kind: string, subject?: string, status: string}>}} listed
+ */
+function rsvUnfinished(listed) {
+  return (listed?.jobs || [])
+    .filter(j => j.kind === "analysis.run" && j.subject === "GenerateRaster" && (j.status === "queued" || j.status === "running"))
+    .map(j => `j${String(j.id).replace(/-/g, "")}`);
+}
+
+/** Whether a job's sent rasterFunction (its text) reads the image service with this qualified name. */
+function rsvReads(sent, name) {
+  let parsed;
+  try { parsed = JSON.parse(sent); } catch { return false; }
+  const wanted = `/rest/services/${name}/ImageServer`.toLowerCase();
+  const found = [];
+  (function walk(node) {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === "object") {
+      for (const [k, v] of Object.entries(node)) (k === "url" && typeof v === "string" ? found.push(v) : walk(v));
+    }
+  })(parsed);
+  return found.some(u => {
+    let p;
+    try { p = new URL(u, "https://x.invalid").pathname; } catch { return false; }
+    return p.replace(/\/+$/, "").toLowerCase() === wanted;
+  });
+}
+
+/** The image services whose page has already asked the server for a run started before the page was loaded. */
+const rsvLooked = new Set();
+
+/**
+ * D-524: after a full reload the page has no job in memory, so it asks the server for the caller's unfinished
+ * GenerateRaster jobs (its own, even for an administrator) and follows the newest one that reads this image service. Asked once per image service per page.
+ * @param {string} name the image service
+ * @param {{api?: Function, follow?: Function}} deps replaced in tests
+ * @returns {Promise<string|null>} the job followed, if any
+ */
+async function rsvResume(name, deps = {}) {
+  if (rsvJobs.has(name) || rsvLooked.has(name)) return null;
+  rsvLooked.add(name);
+  const ask = deps.api || api;
+  const follow = deps.follow || rsvFollow;
+  try {
+    for (const id of rsvUnfinished(await ask("/admin/jobs?running=true&mine=true"))) {
+      // Studio sends the input inside rasterFunction; a REST client may send it in functionArguments, which a job not
+      // given one refuses — so each is asked on its own and a refusal is only "not this one".
+      const input = async param => (await Promise.resolve(ask(`${rsvService}/jobs/${id}/inputs/${param}?f=json`)).catch(() => null))?.value;
+      if (!rsvReads(await input("rasterFunction"), name) && !rsvReads(await input("functionArguments"), name)) continue;
+      if (rsvJobs.has(name)) return null;
+      const out = await Promise.resolve(ask(`${rsvService}/jobs/${id}/inputs/outputName?f=json`)).catch(() => null);
+      let output = null;
+      try { output = JSON.parse(out?.value)?.serviceProperties?.name || null; } catch { /* a name sent as plain text */ }
+      follow(name, id, output || (typeof out?.value === "string" ? out.value : ""), { ...deps, text: "Found the run you started before this page loaded…" });
+      return id;
+    }
+  } catch {
+    // Nothing found is the same as nothing running: the form is offered, and My content still shows what finishes.
+  }
+  return null;
+}
+
+/**
+ * Asks the server to cancel the job this panel follows (ArcGIS's documented jobs/{id}/cancel). The run stops at its
+ * next block; the poll says when it has.
+ */
+async function rsvCancel(name, deps = {}) {
+  const ask = deps.api || api;
+  const panel = deps.panel || (() => document.getElementById("rasterSaveHost"));
+  const state = rsvJobs.get(name);
+  if (!state || state.done || !state.jobId || state.cancelling || state.asking) return state || null;
+  state.asking = true;
+  rsvPaint(panel(), name, state);
+  try {
+    const answer = await ask(`${rsvService}/jobs/${encodeURIComponent(state.jobId)}/cancel`, {
+      method: "POST", body: new URLSearchParams({ f: "json" }),
+    });
+    if (answer?.error) throw Object.assign(new Error(answer.error.message), { status: answer.error.code || 400 });
+    if (!state.done) Object.assign(state, rsvJobSaid(answer));
+  } catch (e) {
+    if (!state.done) state.text = e && e.status ? `Not cancelled: ${e.message}` : "Could not reach the server to cancel. Try again.";
+  } finally {
+    state.asking = false;
+  }
+  rsvPaint(panel(), name, state);
+  return state;
 }
 
 /** Marks the field a refusal is about, says why under it and moves focus there; clears every other mark. */
@@ -286,13 +385,20 @@ function rasterSaveDraw(host, item, focused = null) {
         <input id="rsvName" value="${h(kept.name ?? `${base}_result`)}" maxlength="40" autocomplete="off"
           aria-describedby="rsvName-error">
         <p class="rsv-error" id="rsvName-error" hidden></p>
-        <p><button type="submit" class="btn primary" id="rsvRun">Run and save</button></p>
+        <p class="rsv-actions"><button type="submit" class="btn primary" id="rsvRun">Run and save</button>
+          <button type="button" class="btn" id="rsvCancel" hidden>Cancel run</button></p>
       </form>
       <p class="hint" id="rsvSays" role="status" aria-live="polite"></p>
       <p class="hint" id="rsvProgress"></p>
     </details>`;
 
   rsvPaint(host, item.name, job);
+  if (!job) {
+    rsvResume(item.name).then(found => {
+      const panel = document.getElementById("rsvPanel");
+      if (found && panel && document.getElementById("rasterSaveHost")?.dataset.item === item.name) panel.open = true;
+    });
+  }
   const back = caret.id ? host.querySelector(`#${CSS.escape(caret.id)}`) : null;
   if (back) {
     back.focus();
@@ -326,6 +432,10 @@ function rasterSaveDraw(host, item, focused = null) {
     remember();
   });
   document.getElementById("rsvPanel").addEventListener("toggle", remember);
+  document.getElementById("rsvCancel").addEventListener("click", () => {
+    if (document.getElementById("rsvCancel").getAttribute("aria-disabled") === "true") return;
+    rsvCancel(item.name);
+  });
 
   document.getElementById("rsvForm").addEventListener("submit", async event => {
     event.preventDefault();
@@ -374,14 +484,14 @@ function rasterSaveDraw(host, item, focused = null) {
  * @param {string} name the image service the job was started from
  * @param {string} jobId the job
  * @param {string} output the new layer's name, for the sentence that says it saved
- * @param {{api?: Function, wait?: Function, panel?: Function}} deps what to ask with, how to wait and where the panel
- *   is; the page's own by default, replaced in tests
+ * @param {{api?: Function, wait?: Function, panel?: Function, text?: string}} deps what to ask with, how to wait and where
+ *   the panel is (the page's own by default, replaced in tests), and the first sentence when it is not "Sent…"
  */
 async function rsvFollow(name, jobId, output, deps = {}) {
   const ask = deps.api || api;
   const wait = deps.wait || (() => new Promise(r => setTimeout(r, 2000)));
   const panel = deps.panel || (() => document.getElementById("rasterSaveHost"));
-  const state = { jobId, done: false, text: "Sent…" };
+  const state = { jobId, done: false, text: deps.text || "Sent…" };
   rsvJobs.set(name, state);
   rsvPaint(panel(), name, state);
   let failures = 0;
@@ -416,6 +526,6 @@ async function rsvFollow(name, jobId, output, deps = {}) {
 if (typeof module !== "undefined") {
   module.exports = {
     rsvFunctions, rsvNameProblem, rsvRanges, rsvRequest, rsvJobSaid, rsvFailureSaid, rsvStatusHtml, rsvFieldsHtml,
-    rsvRefusalText, rsvFieldOf, rsvPaint, rsvFollow, rsvJobs,
+    rsvRefusalText, rsvFieldOf, rsvPaint, rsvFollow, rsvJobs, rsvUnfinished, rsvReads, rsvResume, rsvCancel, rsvLooked, rsvService,
   };
 }

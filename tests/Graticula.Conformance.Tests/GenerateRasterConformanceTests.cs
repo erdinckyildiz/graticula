@@ -484,6 +484,16 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
 
             Assert.True(state == "esriJobExecuting", $"The job did not run long enough to be cancelled while running: {state}.");
 
+            // What Studio reads after a reload to find the run again (D-524): the caller's own unfinished jobs, this one
+            // among them as an analysis.run whose subject is the task, and the input it was sent, by the job's inputs/{param}.
+            (int listedStatus, JsonElement listed) = await SendAsync(http, token, HttpMethod.Get, $"{root}/admin/jobs?running=true&mine=true");
+            Assert.True(listedStatus == 200, listed.ToString());
+            Assert.Contains(listed.GetProperty("jobs").EnumerateArray(), j =>
+                "j" + j.GetProperty("id").GetString()!.Replace("-", "", StringComparison.Ordinal) == job
+                && j.GetProperty("kind").GetString() == "analysis.run" && j.GetProperty("subject").GetString() == "GenerateRaster");
+            (_, JsonElement sentArguments) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}/inputs/functionArguments?f=json");
+            Assert.Contains($"/rest/services/hosted/{dem}/ImageServer", sentArguments.GetProperty("value").GetString()!, StringComparison.Ordinal);
+
             // Another member's job is no job to cancel: an anonymous caller is refused.
             (int stranger, _) = await SendAsync(http, null, HttpMethod.Post, $"{root}{Service}/GenerateRaster/jobs/{job}/cancel", new Dictionary<string, string> { ["f"] = "json" });
             Assert.True(stranger >= 400, $"An anonymous cancel answered {stranger}.");
