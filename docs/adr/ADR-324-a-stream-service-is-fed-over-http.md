@@ -323,6 +323,13 @@ arrives next.
    by the ux-designer agent, phone and desktop.
    *(Open: the screens are built and driven headless at 1366 and 390 pixels on 2026-12-08 — New item › Stream
    service, `/studio/stream.html?id=`, and the item page's Open live feed — and the review is still to run.)*
+   **DISCHARGED 2026-12-08** — three ux-designer rounds at 1366, 768, 390 and 320 pixels. The first rejected the
+   screens (a private stream opened with only the cookie never connected, the item page offered Replace file, the map
+   was below the fold on a phone); the second confirmed ten of eleven repairs and rejected the track list under a
+   40-track load (focus lost, a tab trap, rows moving under the pointer). The third round's items were confirmed with
+   the reviewer's own scripts against the repaired build: the list is one tab stop, focus held through 25 samples, a
+   row stayed put under the pointer, and close codes follow Esri's table, the page reading the REST root to tell a
+   deleted stream from a restart.
 7. **ArcGIS API for Python.** `arcgis.realtime.StreamLayer` reads the service's properties from a fixture, or the
    reason it cannot is written here.
    **DISCHARGED 2026-12-08** — properties, `subscribe` and its `where` filter work signed in; anonymously the client

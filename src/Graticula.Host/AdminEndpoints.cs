@@ -1037,7 +1037,7 @@ internal static partial class AdminEndpoints
     /// <remarks>
     /// <b>Their own, or everybody's for an administrator</b> — the same two axes every other listing
     /// here uses. `?running=true` narrows to what is queued or running, which is the question a screen
-    /// asks when it is deciding whether to keep polling.
+    /// asks when it is deciding whether to keep polling, and `?mine=true` narrows an administrator's to their own.
     /// </remarks>
     private static async Task ListJobsAsync(
         HttpContext context, IJobStore jobs, CancellationToken cancellation)
@@ -1051,7 +1051,9 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        bool all = current.Authorization.Allows(Privilege.AdminManageAllContent);
+        // `?mine=true` narrows an administrator's listing to their own jobs: the question Studio asks when it looks for a
+        // run of the reader's own to follow again after a reload (D-524), which another member's run must not answer.
+        bool all = current.Authorization.Allows(Privilege.AdminManageAllContent) && context.Request.Query["mine"] != "true";
         bool running = context.Request.Query["running"] == "true";
 
         IReadOnlyList<JobRecord> found = await jobs

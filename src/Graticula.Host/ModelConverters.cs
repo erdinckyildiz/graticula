@@ -161,9 +161,11 @@ internal sealed class ModelConverters : IModelConverter
     internal static string Reason(string output)
     {
         string[] lines = [.. (output ?? string.Empty).Split('\n').Select(l => l.Trim())];
-        return lines.FirstOrDefault(l => l.StartsWith("The ", StringComparison.Ordinal))
+        // Without its closing full stop: the refusal that quotes it adds its own (measured 2026-12-09, when usd2glb's
+        // sentence about a newer crate ended "an older crate.." in the server's answer).
+        return (lines.FirstOrDefault(l => l.StartsWith("The ", StringComparison.Ordinal))
             ?? lines.LastOrDefault(l => l.StartsWith("ERROR", StringComparison.Ordinal) || l.StartsWith("[error]", StringComparison.Ordinal))
-            ?? "the converter could not read it";
+            ?? "the converter could not read it").TrimEnd('.');
     }
 
     private static string Write(byte[] content, string scratch, string extension)

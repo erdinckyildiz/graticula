@@ -1000,6 +1000,22 @@
   </section>
 
   <!--
+    Organization › Settings › Geocoding — D-529, ADR-326 §5.7: the organization's locator order, which the portal names
+    to ArcGIS clients as its geocode utility services. The order is the organization's own setting (`/admin/settings/
+    locators` is on TenantRouting's organisation list), so it is here rather than in System › Utility services, where the
+    server's geometry and routing services are. locator-order.js draws the card.
+  -->
+  <section class="view" id="view-orggeocoding">
+    <div class="pagehead">
+      <div>
+        <h1>Geocoding</h1>
+        <p>The locators this organization's maps and ArcGIS clients search addresses with, in the order they are offered.</p>
+      </div>
+    </div>
+    <div class="panel pad settingcard" id="loCard"><p class="hint">Reading the locators&hellip;</p></div>
+  </section>
+
+  <!--
     System › Utility services — ADR-221 §5.3. Studio's Organization › Settings › Utility services until 2026-10-26, which
     held only the geometry service clients are pointed at; that is the server's (ADR-204 §5d), so it came here with the
     server's own services in `Utilities` — their Start, Stop and sharing were on Server's services list, drawn for some
@@ -4006,6 +4022,7 @@
 <script src="dashboard-studio.js" defer></script>
 <script src="network-studio.js" defer></script>
 <script src="locator-studio.js" defer></script>
+<script src="locator-order.js" defer></script>
 <script src="stream-core.js" defer></script>
 <script src="stream-studio.js" defer></script>
 </body>

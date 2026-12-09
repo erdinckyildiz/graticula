@@ -84,3 +84,86 @@ test("the layer listing's geometry type is enough to keep only point layers", ()
   const rows = [{ name: "a", geometryType: "esriGeometryPoint" }, { name: "b", geometryType: "esriGeometryPolygon" }, { name: "c", geometryType: null }];
   assert.deepEqual(rows.filter(L.lcIsPointLayer).map(r => r.name), ["a"]);
 });
+
+// D-529: who may use a locator and may not open its source layer, which its item page and its share dialog say.
+test("a locator shared no wider than its layer warns nobody", () => {
+  assert.deepEqual(L.lcBeyond({ sharing: "private", groups: [] }, { sharing: "public", groups: [] }), []);
+  assert.deepEqual(L.lcBeyond({ sharing: "organization", groups: [] }, { sharing: "organization", groups: [] }), []);
+  assert.deepEqual(L.lcBeyond({ sharing: "group", groups: ["survey"] }, { sharing: "group", groups: ["survey", "gis"] }), []);
+  // A group adds nobody to an organization's layer: its members read the layer already.
+  assert.deepEqual(L.lcBeyond({ sharing: "private", groups: ["survey"] }, { sharing: "organization", groups: [] }), []);
+  assert.equal(L.lcBeyondSentence([], "hosted/addresses"), "");
+});
+
+test("a public locator over an organization's layer reaches strangers and other organizations", () => {
+  const beyond = L.lcBeyond({ sharing: "public", groups: [] }, { sharing: "organization", groups: [] });
+  assert.deepEqual(beyond, ["anonymous", "otherorgs"]);
+  // L2: the public case leads with who, and the layer's real sharing level is in the parenthesis.
+  assert.deepEqual(L.lcBeyondNotice(beyond, "hosted/addresses", { sharing: "organization", mayManage: true }), {
+    lead: "Anyone on the internet can get the addresses in hosted/addresses from this locator.",
+    body: "They can't open hosted/addresses (Organization), but they can search this locator and get each address and its location back.",
+  });
+  assert.equal(L.lcBeyondSentence(beyond, "hosted/addresses", { sharing: "organization" }),
+    "Anyone on the internet can get the addresses in hosted/addresses from this locator. They can't open hosted/addresses "
+    + "(Organization), but they can search this locator and get each address and its location back.");
+});
+
+test("an organization's locator over a private layer reaches the organization; a group the layer lacks is named", () => {
+  assert.deepEqual(L.lcBeyond({ sharing: "organization", groups: [] }, { sharing: "private", groups: [] }), ["org"]);
+  assert.deepEqual(L.lcBeyond({ sharing: "group", groups: ["survey", "gis"] }, { sharing: "group", groups: ["gis"] }),
+    [{ group: "survey", sure: true }]);
+  assert.deepEqual(L.lcBeyondNotice(["org"], "hosted/a", { sharing: "private", mayManage: true }), {
+    lead: "This locator shows the addresses in a layer only you can open.",
+    body: "Members of this organization can't open hosted/a (Owner only), but they can search this locator and get each address and its location back.",
+  });
+  assert.equal(L.lcBeyondNotice(["org"], "hosted/a", { sharing: "private", mayManage: false }).lead,
+    "This locator shows the addresses in a layer only its owner can open.");
+  assert.match(L.lcBeyondSentence([{ group: "survey", sure: true }], "hosted/a", { sharing: "group" }),
+    /^This locator shows the addresses in a layer fewer people can open\. Members of the group “survey” can't open hosted\/a \(Groups\), but they can search/);
+});
+
+test("when the layer's groups are not named to the reader, a group is only possibly beyond it", () => {
+  const beyond = L.lcBeyond({ sharing: "group", groups: ["survey"] }, { sharing: "group", groups: [], groupsUnnamed: 1 });
+  assert.deepEqual(beyond, [{ group: "survey", sure: false }]);
+  assert.match(L.lcBeyondSentence(beyond, "hosted/a", { sharing: "group" }), /but they may be able to search this locator/);
+});
+
+test("on a server of one organization, nobody is said to be in another", () => {
+  assert.deepEqual(L.lcBeyond({ sharing: "public", groups: [] }, { sharing: "organization", groups: [] }, false), ["anonymous"]);
+  assert.deepEqual(L.lcBeyond({ sharing: "allorganizations", groups: [] }, { sharing: "organization", groups: [] }, false), []);
+});
+
+// D-528: Edit fields opens the New locator form on the layer the locator is built from.
+test("the layer a locator is built from is found in the layer list by folder, service and index", () => {
+  const layers = [
+    { folder: "hosted", service: "parcels", layerIndex: 0 },
+    { folder: "hosted", service: "addresses", layerIndex: 1 },
+    { folder: null, service: "addresses", layerIndex: 1 },
+  ];
+  assert.equal(L.lcLayerIndexOf(layers, { folder: "hosted", service: "addresses", layer: 1 }), 1);
+  assert.equal(L.lcLayerIndexOf(layers, { folder: null, service: "addresses", layer: 1 }), 2);
+  assert.equal(L.lcLayerIndexOf(layers, { folder: "hosted", service: "addresses", layer: 0 }), -1);
+  assert.equal(L.lcLayerIndexOf(layers, null), -1);
+});
+
+// The design review of 2026-12-09 (L3, L6).
+test("L3: making the addresses public is asked with how many there are", () => {
+  assert.equal(L.lcPublicQuestion("Ankara adresleri", "hosted/zz_adresler", 1234),
+    "Anyone on the internet will be able to search Ankara adresleri and get the 1,234 addresses in hosted/zz_adresler back, "
+    + "with their locations, though they cannot open the layer itself.");
+  assert.match(L.lcPublicQuestion("X", "hosted/a", null), /and get every address in hosted\/a back/);
+});
+
+test("L6: Edit fields tells a change of layer, mapping or title from none", () => {
+  const start = { layer: "1", fields: { street: "sokak", houseNumber: "kapi" }, title: "A" };
+  assert.equal(L.lcChanged(start, { layer: "1", fields: { street: "sokak", houseNumber: "kapi" }, title: "A" }), false);
+  assert.equal(L.lcChanged(start, { layer: "1", fields: { street: "cadde", houseNumber: "kapi" }, title: "A" }), true);
+  assert.equal(L.lcChanged(null, start), false, "not yet read: nothing to lose");
+});
+
+test("L6: each role's hint is an example value, not a field name", () => {
+  const hints = Object.fromEntries(L.lcRoles.map(r => [r.role, r.hint]));
+  assert.equal(hints.neighborhood, "Kavaklıdere Mah.");
+  assert.equal(hints.district, "Çankaya");
+  assert.equal(hints.city, "Ankara");
+});

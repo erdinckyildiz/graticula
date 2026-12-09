@@ -118,6 +118,16 @@
    */
   async function layerFor(source) {
     if (!source) throw new Error("This dataset names no data source.");
+    // The Dashboards app writes `layerDataSource` for both a web map's layer (`itemId` the map's, `layerId` the operational
+    // layer's id, a string) and a layer chosen with *Browse all layers* (`itemId` the feature layer item's, `layerId` its
+    // number) — observed 2026-12-09, version 4.33.0 (ADR-320 condition 3). Which one it is, the item's type says.
+    if (source.type === "layerDataSource" && source.itemId && !source.ownerId) {
+      const item = await itemOf(source.itemId);
+      if (item && item.type !== "Web Map" && item.url) {
+        const url = layerUrl(item.url, source.layerId);
+        return { url, info: await layerInfoOf(url), definitionExpression: "", refreshInterval: 0, title: item.title || "" };
+      }
+    }
     if (source.type === "layerDataSource") {
       const mapId = source.itemId || (state.model.widgets.get(source.ownerId) || { raw: {} }).raw.itemId;
       if (!mapId) throw new Error("This widget reads a map layer, but no map names it.");
@@ -151,18 +161,18 @@
   async function answer(widget, entry, options = {}) {
     const ds = entry.dataset;
     if (entry.kind === "static") return { rows: [{ value: Number(ds.data) }], static: true };
-    if (entry.kind === "arcade") throw Object.assign(new Error("arcade"), { arcade: true });
+    if (entry.kind === "arcade") return answerArcade(widget, entry);
     const layer = await layerFor(ds.source);
     const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring });
     if (condition.waiting) return { waiting: condition.waiting, layer };
     const where = D.and(layer.definitionExpression, condition.where);
     if (entry.kind === "stat" && !ds.clientSide) {
       const params = D.statisticQuery(ds, where);
-      envelopeInto(params, condition.envelope);
+      Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
       const body = await api(`${layer.url}/query`, params);
       return { rows: (body.features || []).map(f => f.attributes || {}), layer };
     }
-    const params = D.featureQuery(ds, where, { geometry: !!options.geometry, envelope: condition.envelope, ceiling: state.model.maxPaginationRecords });
+    const params = D.featureQuery(ds, where, { geometry: !!options.geometry, envelope: condition.envelope, shape: condition.shape, ceiling: state.model.maxPaginationRecords });
     if (entry.kind === "stat") params.outFields = "*";
     const body = await api(`${layer.url}/query`, params);
     const features = body.features || [];
@@ -170,12 +180,80 @@
     return { features, rows: features.map(f => f.attributes || {}), layer, idField: body.objectIdFieldName || (layer.info && layer.info.objectIdField) || "OBJECTID" };
   }
 
-  function envelopeInto(params, envelope) {
-    if (!envelope) return;
-    params.geometry = JSON.stringify({ ...envelope, spatialReference: { wkid: 4326 } });
-    params.geometryType = "esriGeometryEnvelope";
-    params.inSR = "4326";
-    params.spatialRel = "esriSpatialRelIntersects";
+  // --------------------------------------------------------------------------------------------- data expressions
+
+  const FS = window.GraticulaArcadeFeatureSets || null;
+  const expressionRuns = new Map(); // arcade item id -> { at, promise }
+
+  /**
+   * A layer a data expression reads with FeatureSetByPortalItem (ADR-320 condition 4): found by its item id on this
+   * portal — whatever portal the script names, since a dashboard brought here has its ids pointed here (INFERRED) — and
+   * read through the layer's own query with the viewer's own token, page by page, at most FS.RECORD_CAP records.
+   */
+  async function fetchFeatureSet(request) {
+    const item = await itemOf(request.itemId);
+    if (!item || !item.url) throw new Error(`The data expression reads the item ${request.itemId}, which has no layer here.`);
+    const url = layerUrl(item.url, request.layerId);
+    const info = await layerInfoOf(url);
+    const features = [];
+    let truncated = false;
+    const outFields = request.fields.includes("*") ? "*" : [...new Set([...request.fields, info.objectIdField].filter(Boolean))].join(",");
+    for (let offset = 0; offset < FS.RECORD_CAP;) {
+      const page = await api(`${url}/query`, { f: "json", where: "1=1", outFields, returnGeometry: request.geometry ? "true" : "false",
+        outSR: "4326", resultOffset: String(offset), resultRecordCount: String(Math.min(2000, FS.RECORD_CAP - offset)),
+        orderByFields: info.objectIdField || "" });
+      const got = page.features || [];
+      features.push(...got);
+      offset += got.length;
+      if (!page.exceededTransferLimit || !got.length) break;
+      if (offset >= FS.RECORD_CAP) truncated = true;
+    }
+    return { fields: info.fields || [], features, geometryType: info.geometryType || null, truncated };
+  }
+
+  /** A data expression's FeatureSet, run once for every widget that reads it within ten seconds. */
+  function expressionRows(itemId) {
+    const held = expressionRuns.get(itemId);
+    if (held && Date.now() - held.at < 10000) return held.promise;
+    const entry = state.model.arcadeItems.get(itemId);
+    if (!entry || typeof entry.script !== "string") return Promise.reject(new Error("Its data expression is not in this dashboard."));
+    const promise = FS.runDataExpression(Arcade, entry.script, fetchFeatureSet);
+    expressionRuns.set(itemId, { at: Date.now(), promise });
+    promise.catch(() => expressionRuns.delete(itemId));
+    return promise;
+  }
+
+  /**
+   * A widget's dataset over a data expression: the expression's rows, then the dataset's own filter and every selection
+   * aimed at it as SQL on those rows, its statistics computed here, its order and its count — what a layer's query
+   * would have answered, so the widget draws as it does over a layer.
+   */
+  async function answerArcade(widget, entry) {
+    const ds = entry.dataset;
+    let got;
+    try {
+      got = await expressionRows(ds.source.itemId);
+    } catch (e) {
+      throw new Error(`Its data expression could not run: ${e.message || e}`);
+    }
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring });
+    if (condition.waiting) return { waiting: condition.waiting };
+    const info = { fields: got.fields, objectIdField: (got.fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "ROW__ID" };
+    const layer = { url: null, info, definitionExpression: "", refreshInterval: 0, title: "" };
+    const get = row => name => { const k = Object.keys(row).find(x => x.toLowerCase() === String(name).toLowerCase()); return k === undefined ? null : row[k]; };
+    let rows = got.rows.filter(r => FS.sqlTest(condition.where, get(r)));
+    const held = state.drawn.get(widget.id);
+    if (held) held.truncated = got.truncated;
+    if (ds.statistics.length) return { rows: D.clientStatistics(rows, ds), layer };
+    if (ds.orderBy.length) {
+      const keys = ds.orderBy.map(o => { const [name, way] = String(o).trim().split(/\s+/); return { name, desc: /^desc$/i.test(way || "") }; });
+      rows = rows.map((r, i) => ({ r, i })).sort((a, b) => {
+        for (const k of keys) { const x = get(a.r)(k.name), y = get(b.r)(k.name); const c = x === y ? 0 : x === null ? -1 : y === null ? 1 : x < y ? -1 : 1; if (c) return k.desc ? -c : c; }
+        return a.i - b.i;
+      }).map(x => x.r);
+    }
+    if (ds.maxFeatures) rows = rows.slice(0, ds.maxFeatures);
+    return { features: rows.map(r => ({ attributes: r })), rows, layer, idField: info.objectIdField };
   }
 
   /** The first statistic of an answer: the dataset's first out-statistic field of its first row. */
@@ -191,6 +269,9 @@
   // --------------------------------------------------------------------------------------------- values as text
 
   const LOCALE = navigator.language || undefined;
+
+  /** The `{item/…}` and `{app/…}` placeholders of this dashboard's item (observed in 4.33.0 headers and rich text). */
+  const itemContext = () => D.itemContext(state.item, LOCALE, (state.raw && state.raw.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   /** A field's value as the reader reads it: dates as dates, numbers grouped, coded values by their names. */
   function displayValue(info, name, value, format = null) {
@@ -339,7 +420,8 @@
     // as ArcGIS Dashboards draws an item in the theme the item names whatever the viewer's portal theme is. Authored text
     // colours are still guarded against the surface (`readable`).
     if (m.theme) document.documentElement.dataset.theme = m.theme;
-    const title = (m.header && m.header.title ? m.header.title : state.item.title || "Dashboard").replace(/\{item\/title\}/g, state.item.title || "");
+    const context = itemContext();
+    const title = (m.header && m.header.title ? m.header.title : state.item.title || "Dashboard").replace(/\{((?:item|app)\/[A-Za-z]+)\}/g, (all, k) => (k in context ? String(context[k]) : all));
     $("dbTitle").textContent = D.stripTags(title) || state.item.title || "Dashboard";
     document.title = `${$("dbTitle").textContent} · Graticula`;
     const sub = m.header && m.header.subtitle ? D.stripTags(m.header.subtitle) : "";
@@ -377,7 +459,7 @@
     }
 
     $("dbRefresh").hidden = !m.widgets.size;
-    $("dbClear").hidden = !Object.keys(state.selections).length;
+    updateClear();
 
     const all = [...m.widgets.values()];
     // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
@@ -395,7 +477,7 @@
     const parts = [];
     if (failed) parts.push(`${failed} widget${failed === 1 ? "" : "s"} could not read ${failed === 1 ? "its" : "their"} data`);
     if (shown) parts.push(`${shown} ${shown === 1 ? "is a kind" : "are kinds"} Graticula cannot show yet`);
-    if (arcade) parts.push(`${arcade} ${arcade === 1 ? "reads" : "read"} an Arcade data expression Graticula cannot run yet`);
+    if (arcade) parts.push(`${arcade} ${arcade === 1 ? "reads" : "read"} an Arcade data expression this page could not load its runner for`);
     return parts.length ? `Dashboard loaded; ${parts.join("; ")}.` : "Dashboard loaded.";
   }
 
@@ -425,7 +507,7 @@
 
   const PHONE_HEIGHT = { mapWidget: 340, serialChartWidget: 280, pieChartWidget: 300, listWidget: 300, tableWidget: 300,
     indicatorWidget: 150, gaugeWidget: 200, detailsWidget: 180, richTextWidget: 140, embeddedContentWidget: 200,
-    legendWidget: 160, categorySelectorWidget: 0, numberSelectorWidget: 0, dateSelectorWidget: 0 };
+    legendWidget: 160, categorySelectorWidget: 0, numberSelectorWidget: 0, numericSelectorWidget: 0, dateSelectorWidget: 0 };
 
   function cell(content, share, node) {
     const c = document.createElement("div");
@@ -496,6 +578,30 @@
     return f;
   }
 
+  /**
+   * One rule for a frame too small to draw in, whatever the widget (UX review, 2026-12-09): below 80 × 48 px its body
+   * is hidden — no clipped fragment, no scroller left to tab into — and one line names it. The Dashboards app's default
+   * docking can leave a widget a sliver; enlarging the window or the element draws it again.
+   */
+  const TOO_SMALL = { width: 80, height: 48 };
+  const tooSmall = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const f = entry.target;
+      const r = f.getBoundingClientRect();
+      const small = r.width < TOO_SMALL.width || r.height < TOO_SMALL.height;
+      if (small === f.classList.contains("dbTooSmall")) continue;
+      f.classList.toggle("dbTooSmall", small);
+      let note = f.querySelector(":scope > .dbTooSmallNote");
+      if (small && !note) {
+        note = document.createElement("p");
+        note.className = "dbTooSmallNote";
+        note.textContent = `${f.getAttribute("aria-label") || "Widget"} — Too small to draw`;
+        note.title = note.textContent;
+        f.appendChild(note);
+      }
+    }
+  });
+
   /** A widget's frame: caption, body, description — the body is filled by drawWidget. */
   function frameFor(widget, inHeader = false) {
     const f = document.createElement("section");
@@ -513,6 +619,7 @@
       ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
     state.drawn.set(widget.id, { widget, frame: f, body });
+    if (!inHeader) tooSmall.observe(f);
     if (state.designing) {
       f.tabIndex = -1;
       f.addEventListener("click", e => {
@@ -553,7 +660,9 @@
     const note = held && held.frame.querySelector(".dbFilterNote");
     if (!note) return;
     const filters = widget.selector ? [] : filtersOn(widget);
-    note.textContent = filters.length ? `Filtered by ${filters.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "";
+    const within = filters.filter(f => f.by === "geometry").map(f => `Within ${f.text} (selected in ${f.source})`);
+    const by = filters.filter(f => f.by !== "geometry");
+    note.textContent = [by.length ? `Filtered by ${by.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "", ...within].filter(Boolean).join(" · ");
     note.hidden = !filters.length;
   }
 
@@ -572,15 +681,23 @@
       return finish("placeholder");
     }
     const plan = D.plan(widget);
-    if (plan.some(p => p.kind === "arcade")) {
-      fill(body, `<p class="dbPlaceholder">This widget’s data comes from an Arcade data expression, which Graticula cannot run yet.</p>`);
+    if (plan.some(p => p.kind === "arcade") && !FS) {
+      fill(body, `<p class="dbPlaceholder">This widget’s data comes from an Arcade data expression, and the script that runs one did not load. Reload the page.</p>`);
       return finish("arcade");
     }
+    held.gen = (held.gen || 0) + 1;
     try {
       const draw = DRAW[widget.type];
+      held.truncated = false;
       await draw(widget, body, plan);
+      // A data expression read from a capped layer says so where its numbers are (ADR-320 condition 4).
+      // In the frame, under the body, so that a chart drawing itself again at its size does not wipe it (UX review,
+      // 2026-12-09: the notice had never been seen).
+      frame.querySelector(":scope > .dbNote")?.remove();
+      if (held.truncated) frame.querySelector(".dbBody").insertAdjacentHTML("afterend", `<p class="dbNote">Computed from the first ${FS.RECORD_CAP.toLocaleString(LOCALE)} records of its layer; the layer has more.</p>`);
       return finish(true);
     } catch (e) {
+      if (e && e.superseded) return true;
       // A selector keeps its name, so that "you do not have access" says to what (UX review R11).
       const label = widget.selector ? (D.stripTags(widget.caption) || widget.name || D.typeName(widget.type)) : "";
       const denied = e && (e.status === 401 || e.status === 403 || e.status === 498 || e.status === 499 || /does not exist or is inaccessible/i.test(e.message || ""));
@@ -615,13 +732,13 @@
    * A source's selection changed (ADR-320 §5.5): kept, its filter targets redrawn, and its zoom, pan and flash actions
    * done on their maps. `geometries` are the selected features' shapes in WGS84, for the map actions.
    */
-  async function select(sourceId, selection, geometries = []) {
+  async function select(sourceId, selection, geometries = [], options = {}) {
     const source = state.model.widgets.get(sourceId);
     if (!source) return;
     const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
       || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
     if (empty) delete state.selections[sourceId]; else state.selections[sourceId] = selection;
-    $("dbClear").hidden = !Object.keys(state.selections).length;
+    updateClear();
     const count = await redrawTargets(sourceId);
     // A chart, a list or a table shows what is selected in it, so it is drawn again too; a selector's own control
     // already shows it.
@@ -634,7 +751,11 @@
       }
     }
     const name = D.stripTags(source.caption) || source.name || D.typeName(source.type);
-    if (count) say(empty ? `${name}: selection cleared; ${count} widget${count === 1 ? "" : "s"} updated.` : `${name}: ${count} widget${count === 1 ? "" : "s"} filtered.`);
+    if (options.quiet) return count;
+    const what = selection && selection.label ? `${selection.label} selected; ` : "";
+    if (count) say(empty ? `${name}: selection cleared; ${count} widget${count === 1 ? "" : "s"} updated.` : `${name}: ${what}${count} widget${count === 1 ? "" : "s"} filtered.`);
+    updateClear();
+    return count;
   }
 
   /** Whether a widget is the source of any action — only then are its items selectable. */
@@ -663,7 +784,12 @@
   /** Each plan entry answered, by dataset name. */
   async function answers(widget, plan, options) {
     const out = {};
+    const held = state.drawn.get(widget.id);
+    const gen = held ? held.gen : undefined;
     await Promise.all(plan.map(async entry => { out[entry.dataset.name] = { entry, result: await answer(widget, entry, options) }; }));
+    // A later draw of the same widget began while this one waited — a selector's default, applied as the page loads,
+    // redraws its targets while their first, unfiltered draw is still out: the older answer is dropped, not drawn.
+    if (held && held.gen !== gen) throw Object.assign(new Error("superseded"), { superseded: true });
     return out;
   }
 
@@ -720,8 +846,12 @@
     if (script) {
       try {
         const out = D.runFormatting(Arcade, script, { $datapoint: { ...rows.main, value: values.main }, $reference: { ...rows.reference, value: values.reference ?? null } }) || {};
-        if (out.textColor) colour = out.textColor;
+        if (out.textColor) { colour = out.textColor; spec.top.colour = spec.top.colour || out.textColor; spec.bottom.colour = spec.bottom.colour || out.textColor; }
         if (out.backgroundColor) background = out.backgroundColor;
+        // The template the app writes names a colour per line (observed, 4.33.0): `middleTextColor` and its siblings.
+        if (out.middleTextColor) colour = out.middleTextColor;
+        if (out.topTextColor) spec.top.colour = out.topTextColor;
+        if (out.bottomTextColor) spec.bottom.colour = out.bottomTextColor;
         for (const [k, section] of [["topText", spec.top], ["middleText", spec.middle], ["bottomText", spec.bottom]]) {
           if (out[k] !== undefined && out[k] !== null) section.html = h(String(out[k]));
         }
@@ -804,6 +934,7 @@
 
   /** Watches a chart's box and redraws it at its own size. */
   function sized(body, draw) {
+    // A box too small to draw in is the frame's too-small rule's to name (tooSmall, above).
     const run = () => { const r = body.getBoundingClientRect(); if (r.width > 20 && r.height > 20) draw(r.width, r.height); };
     run();
     if (body._dbObserver) body._dbObserver.disconnect();
@@ -954,7 +1085,12 @@
   async function pickFeatures(widget, result, indexes) {
     const ids = indexes.map(i => valueOf(result.rows[i], result.idField)).filter(v => v !== null && v !== undefined);
     const geometries = indexes.map(i => (result.features[i] || {}).geometry).filter(Boolean);
-    await select(widget.id, ids.length ? { objectIds: ids, idField: result.idField, extent: extentOf(geometries) } : null, geometries);
+    // One feature is named by its display field, else its first non-id field, for the captions and the status.
+    const info = result.layer && result.layer.info;
+    const row = indexes.length === 1 ? result.rows[indexes[0]] : null;
+    const key = row && ((info && info.displayField && info.displayField in row) ? info.displayField : Object.keys(row).find(k => k !== result.idField));
+    const label = row && key ? String(displayValue(info, key, row[key]) ?? "") : "";
+    await select(widget.id, ids.length ? { objectIds: ids, idField: result.idField, extent: extentOf(geometries), geometries, label } : null, geometries);
   }
 
   const selectedIds = widget => new Set(((state.selections[widget.id] || {}).objectIds || []).map(String));
@@ -989,7 +1125,7 @@
           if (out.backgroundColor) style += `background:${safeColour(out.backgroundColor)};`;
         } catch { /* a failing expression leaves the row as its template draws it */ }
       }
-      const html = D.fillTemplate(template, values);
+      const html = D.fillTemplate(template, values, undefined, itemContext());
       const id = String(valueOf(row, result.idField));
       return pickable
         ? `<li class="row" role="option" tabindex="${i === stop ? 0 : -1}" data-i="${i}" data-key="row-${h(id)}" aria-selected="${chosen.has(id)}"${style ? ` style="${style}"` : ""}>${html}</li>`
@@ -1030,7 +1166,8 @@
     const numeric = name => { const f = fieldOf(info, name); return f ? /Integer|Double|Single|OID/.test(f.type) : typeof valueOf(result.rows[0], name) === "number"; };
     const head = columns.map((c, ci) => {
       const now = sort && sort.name === c.name ? (sort.desc ? "descending" : "ascending") : "none";
-      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}</button></th>`;
+      const arrow = now === "ascending" ? "▲" : now === "descending" ? "▼" : "";
+      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}${arrow ? `<span class="dbSortArrow" aria-hidden="true">${arrow}</span>` : ""}</button></th>`;
     }).join("");
     const first = order.find(i => chosen.has(String(valueOf(result.rows[i], result.idField))));
     const stopAt = first === undefined ? order[0] : first;
@@ -1077,12 +1214,17 @@
     const values = {};
     for (const k of Object.keys(row)) values[k] = displayValue(info, k, row[k]);
     const content = typeof widget.raw.text === "string" && widget.raw.text.trim()
-      ? `<div class="dbRich">${D.fillTemplate(widget.raw.text, values)}</div>`
-      : `<dl>${Object.keys(row).filter(k => k !== result.idField).map(k => {
+      ? `<div class="dbRich">${D.fillTemplate(widget.raw.text, values, undefined, itemContext())}</div>`
+      : `<dl>${Object.keys(row).filter(k => k !== result.idField && !((fieldOf(info, k) || {}).type === "esriFieldTypeGlobalID")).map(k => {
         const f = fieldOf(info, k);
         return `<dt>${h((f && f.alias) || k)}</dt><dd>${h(values[k])}</dd>`;
       }).join("")}</dl>`;
-    fill(body, `<div class="dbDetails">${content}
+    // The current family's details widget has no template: the app titled it "layer: display field value" and left the
+    // object id and global id out (observed, 4.33.0, ADR-320 condition 3).
+    const display = info && info.displayField && row[info.displayField] !== undefined ? values[info.displayField] : null;
+    const title = widget.raw.showTitle === true && !(typeof widget.raw.text === "string" && widget.raw.text.trim())
+      ? `<p class="dbDetailsTitle">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
+    fill(body, `<div class="dbDetails">${title}${content}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
         <span>${at + 1} of ${result.rows.length}</span>
         <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
@@ -1112,7 +1254,7 @@
   DRAW.richTextWidget = async (widget, body, plan) => {
     const values = await firstRowValues(widget, plan);
     const text = typeof widget.raw.text === "string" ? widget.raw.text : "";
-    fill(body, text.trim() ? `<div class="dbRich">${D.fillTemplate(text, values)}</div>` : stateLine("This rich text is empty."));
+    fill(body, text.trim() ? `<div class="dbRich">${D.fillTemplate(text, values, undefined, itemContext())}</div>` : stateLine("This rich text is empty."));
   };
 
   DRAW.embeddedContentWidget = async (widget, body, plan) => {
@@ -1163,7 +1305,9 @@
     state.drawn.get(widget.id).labels = Object.fromEntries(options.map(o => [valueKey(o.value), o.label]));
     const allowNone = !(raw.selection && raw.selection.allowNone === false);
     const multiple = widget.multiple;
-    const display = raw.displayType || raw.preferredDisplayType || "dropdown";
+    // `presentationMode: "dropdown"` (observed, 4.33.0, a header selector with `displayType: "list"`) is drawn closed,
+    // as the app draws it: one line in the header, the list inside.
+    const display = raw.presentationMode === "dropdown" ? "dropdown" : raw.displayType || raw.preferredDisplayType || "dropdown";
 
     // The single selector's default, applied once (format note §8, `defaultSelection: "first"`).
     const held = state.drawn.get(widget.id);
@@ -1171,6 +1315,8 @@
       held.defaulted = true;
       const f = fieldOf(info, fieldName);
       state.selections[widget.id] = { values: [options[0].value], fieldType: f ? f.type : undefined, field: fieldName };
+      (state.defaults = state.defaults || {})[widget.id] = JSON.parse(JSON.stringify(state.selections[widget.id]));
+      updateClear();
       chosen.add(valueKey(options[0].value));
       queueMicrotask(() => redrawTargets(widget.id));
     }
@@ -1222,32 +1368,89 @@
     };
   };
 
-  /** The field type a number or date selector's targets read, for its literals. */
+  /**
+   * A number selector (ADR-320 §5.5), in the observed `numericSelectorWidget` shape or the inferred one (D-500): one
+   * value or a range, as number boxes (`spinner`), a slider, or both (`combination`), within its limits. Its defaults
+   * are applied once when it is first drawn, as the app does (it filtered `capacity BETWEEN 0 AND 100` on opening).
+   */
   DRAW.numberSelectorWidget = async (widget, body) => {
-    const raw = widget.raw;
-    const sel = raw.selection || {};
+    const spec = D.numberSelectorSpec(widget.raw);
     const label = D.stripTags(widget.caption) || widget.name || "Number";
     const id = `dbnum-${widget.id}`;
+    const held = state.drawn.get(widget.id);
+    if (!held.defaulted && !state.selections[widget.id]) {
+      held.defaulted = true;
+      const first = D.numberDefault(spec);
+      if (first) { state.selections[widget.id] = { ...first, fieldType: "esriFieldTypeDouble" }; queueMicrotask(() => redrawTargets(widget.id)); }
+    }
     const now = state.selections[widget.id] || {};
-    const range = sel.type !== "single";
-    const step = Number(sel.step) > 0 ? Number(sel.step) : "any";
-    const attrs = `${Number.isFinite(Number(sel.min)) ? ` min="${Number(sel.min)}"` : ""}${Number.isFinite(Number(sel.max)) ? ` max="${Number(sel.max)}"` : ""} step="${step}"`;
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="pair">
-      ${range
-        ? `<label for="${h(id)}-min" class="vh">${h(label)}, from</label><input type="number" id="${h(id)}-min" placeholder="From"${attrs} value="${h(now.min ?? "")}">
-           <span aria-hidden="true">–</span>
-           <label for="${h(id)}-max" class="vh">${h(label)}, to</label><input type="number" id="${h(id)}-max" placeholder="To"${attrs} value="${h(now.max ?? "")}">`
-        : `<label for="${h(id)}-v" class="vh">${h(label)}</label><input type="number" id="${h(id)}-v"${attrs} value="${h(now.min ?? now.max ?? "")}">`}
-      </div></fieldset></div>`);
-    body.onchange = () => {
-      const read = x => { const el = $(x); return el && el.value !== "" && Number.isFinite(Number(el.value)) ? Number(el.value) : ""; };
-      if (range) { select(widget.id, { min: read(`${id}-min`), max: read(`${id}-max`), fieldType: "esriFieldTypeDouble" }); return; }
-      const v = read(`${id}-v`);
-      const op = sel.operator || "equal";
-      const selection = op === "greater_or_equal" || op === "greater" ? { min: v, max: "" } : op === "less_or_equal" || op === "less" ? { min: "", max: v } : { min: v, max: v };
-      select(widget.id, { ...selection, fieldType: "esriFieldTypeDouble" });
+    if (held.defaulted && state.selections[widget.id] && !(state.defaults || {})[widget.id] && D.numberDefault(spec)) {
+      (state.defaults = state.defaults || {})[widget.id] = JSON.parse(JSON.stringify(state.selections[widget.id]));
+      updateClear();
+    }
+    const step = spec.step > 0 ? spec.step : "any";
+    const bounded = spec.min !== null && spec.max !== null;
+    const attrs = `${spec.min !== null ? ` min="${spec.min}"` : ""}${spec.max !== null ? ` max="${spec.max}"` : ""} step="${step}"`;
+    const boxes = spec.display !== "slider" || !bounded;
+    const slider = spec.display !== "spinner" && bounded;
+    const said = (suffix, v) => `${suffix === "min" ? "from " : suffix === "max" ? "to " : ""}${v}`;
+    const input = (suffix, text, value, kind) => {
+      const v = value ?? (kind === "r" ? (suffix === "max" ? spec.max : spec.min) : "");
+      return `<label for="${h(id)}-${suffix}${kind}" class="vh">${h(label)}${text}</label><input type="${kind === "r" ? "range" : "number"}" id="${h(id)}-${suffix}${kind}" data-part="${suffix}"${kind === "n" && spec.placeholder ? ` placeholder="${h(spec.placeholder)}"` : ""}${kind === "r" ? ` aria-valuetext="${h(said(suffix, v))}"` : ""}${attrs} value="${h(v)}">`;
+    };
+    const parts = spec.range ? [["min", ", from", now.min], ["max", ", to", now.max]] : [["v", "", now.min !== "" && now.min !== undefined ? now.min : now.max]];
+    const row = kind => parts.map(([suffix, text, value]) => input(suffix, text, value, kind)).join(spec.range ? `<span aria-hidden="true">–</span>` : "");
+    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>
+      ${boxes ? `<div class="pair">${row("n")}</div>` : ""}${slider ? `<div class="pair dbSlider">${row("r")}</div>` : ""}
+      ${slider && !boxes ? `<p class="dbHint" id="${h(id)}-said">${h(spec.range ? `${now.min ?? spec.min} – ${now.max ?? spec.max}` : String(now.min ?? spec.min))}</p>` : ""}
+      </fieldset></div>`);
+    body.oninput = e => {
+      if (e.target.type === "range") e.target.setAttribute("aria-valuetext", said(e.target.dataset.part, e.target.value));
+    };
+    body.onchange = e => {
+      const part = e.target.dataset && e.target.dataset.part;
+      if (!part) return;
+      const read = suffix => { const el = body.querySelector(`input[data-part="${suffix}"]`); return el && el.value !== "" && Number.isFinite(Number(el.value)) ? Number(el.value) : ""; };
+      let value = e.target.value !== "" && Number.isFinite(Number(e.target.value)) ? Number(e.target.value) : "";
+      // A committed end is held inside the range and the other end (UX review, 2026-12-09: 500 in a 0–200 box stayed
+      // 500), and written back to its box and its slider alike.
+      const other = part === "min" ? read("max") : part === "max" ? read("min") : "";
+      value = D.clampEnd(value, part, spec, other);
+      for (const el of body.querySelectorAll(`[data-part="${part}"]`)) {
+        el.value = value === "" ? "" : value;
+        if (el.type === "range") el.setAttribute("aria-valuetext", said(part, el.value));
+      }
+      const selection = spec.range ? D.numberSelection(spec, read("min"), read("max")) : D.numberSelection(spec, read("v"));
+      const text = spec.range ? `${selection.min} – ${selection.max}` : String(selection.min !== "" ? selection.min : selection.max);
+      const readout = $(`${id}-said`);
+      if (readout) readout.textContent = text;
+      // One sentence once the targets have drawn, half a second after the last change, saying what it did.
+      clearTimeout(held.sayTimer);
+      const done = select(widget.id, { ...selection, fieldType: "esriFieldTypeDouble" }, [], { quiet: true });
+      held.sayTimer = setTimeout(async () => { await done; say(`${label} ${text}. ${targetSummary(widget.id)}`.trim()); }, 500);
     };
   };
+  DRAW.numericSelectorWidget = DRAW.numberSelectorWidget;
+
+  /** What a source's filter targets show now, in a few words: "Table (1): 1 row; Indicator (1): 6". */
+  function targetSummary(sourceId) {
+    const source = state.model.widgets.get(sourceId);
+    const parts = [];
+    for (const e of (source && source.events) || []) for (const a of e.actions) {
+      if (a.type !== "filter") continue;
+      for (const t of a.targets) {
+        const held = state.drawn.get(t.widgetId);
+        if (!held || held.widget.type === "mapWidget") continue;
+        const name = D.stripTags(held.widget.caption) || held.widget.name || D.typeName(held.widget.type);
+        const count = held.body.querySelector(".dbCount");
+        const middle = held.body.querySelector(".dbIndicator .middle");
+        const state_ = held.body.querySelector(".dbState");
+        const what = count ? count.textContent : middle ? middle.textContent.trim() : state_ ? state_.textContent.trim() : "";
+        if (what && !parts.some(p => p.startsWith(`${name}:`))) parts.push(`${name}: ${what}`);
+      }
+    }
+    return parts.length ? `${parts.join("; ")}.` : "";
+  }
 
   DRAW.dateSelectorWidget = async (widget, body) => {
     const raw = widget.raw;
@@ -1332,6 +1535,10 @@
       const target = body.querySelector(".dbMap");
       const base = new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) });
       const map = new ol.Map({ target, layers: [base], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
+      // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
+      for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
+        for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
+      }
       const layers = new Map();
       const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
       const ops = operationalLayers(webmap).filter(l => l.url && l.visibility !== false);
@@ -1504,16 +1711,34 @@
     say(`Refreshed${failed ? `; ${failed} widget${failed === 1 ? "" : "s"} could not read their data` : ""}.`, failed > 0);
   });
 
+  /**
+   * Whether anything is selected beyond the selectors' own defaults. Clear selections keeps its place in the header
+   * either way (visibility, not display), so the header does not shift when it comes and goes (UX review, 2026-12-09).
+   */
+  function updateClear() {
+    const button = $("dbClear");
+    if (!button) return;
+    button.hidden = false;
+    const defaults = state.defaults || {};
+    const extra = Object.keys(state.selections).some(id => JSON.stringify(state.selections[id]) !== JSON.stringify(defaults[id]))
+      || Object.keys(defaults).some(id => !state.selections[id]);
+    button.style.visibility = extra ? "" : "hidden";
+    button.setAttribute("aria-hidden", extra ? "false" : "true");
+    button.tabIndex = extra ? 0 : -1;
+  }
+
   $("dbClear").addEventListener("click", async () => {
-    const sources = Object.keys(state.selections);
-    state.selections = {};
-    $("dbClear").hidden = true;
+    const sources = new Set([...Object.keys(state.selections), ...Object.keys(state.defaults || {})]);
+    const defaults = state.defaults || {};
+    // Back to where the dashboard opened: the selectors' defaults are chosen again, everything else cleared.
+    state.selections = Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]));
+    updateClear();
     for (const id of sources) {
       const held = state.drawn.get(id);
-      if (held) drawWidget(held.widget);
+      if (held) await drawWidget(held.widget);
       await redrawTargets(id);
     }
-    say("Every selection was cleared.");
+    say(Object.keys(defaults).length ? "Selections reset to their defaults." : "Every selection was cleared.");
     $("dbRefresh").focus();
   });
 

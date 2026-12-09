@@ -1707,9 +1707,19 @@ internal static partial class AnalysisEndpoints
 
         answer["messages"] = said;
 
+        // The documented `progress` (10.8.1+, https://developers.arcgis.com/rest/services-reference/enterprise/gp-job/): a
+        // `default` progressor while nothing is counted, and a `step` one with its `percent` once the runner reports one —
+        // GenerateRaster does, block by block, and it was on the job row (/admin/jobs) but not here.
         if (run.Job.Status == JobStatus.Running)
         {
-            answer["progress"] = new JsonObject { ["type"] = "default", ["message"] = "Executing..." };
+            answer["progress"] = run.Job.Progress is > 0 and <= 100
+                ? new JsonObject
+                {
+                    ["type"] = "step",
+                    ["message"] = $"{run.Job.Progress.ToString(System.Globalization.CultureInfo.InvariantCulture)}% done",
+                    ["percent"] = run.Job.Progress,
+                }
+                : new JsonObject { ["type"] = "default", ["message"] = "Executing..." };
         }
 
         await WriteAsync(context, answer).ConfigureAwait(false);

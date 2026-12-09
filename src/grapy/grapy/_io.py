@@ -127,7 +127,8 @@ def raster_from_raw(header_path: str, target: str) -> None:
     if header.get("srid"):
         profile["crs"] = f"EPSG:{header['srid']}"
     if nodata is not None:
-        profile["nodata"] = nodata
+        # D-522: the server writes a NaN or infinite no-data as a string ("NaN"), since JSON has no such number.
+        profile["nodata"] = float(nodata) if isinstance(nodata, str) else nodata
     with rasterio.open(target, "w", **profile) as out:
         out.write(array.astype(kind), 1)
 

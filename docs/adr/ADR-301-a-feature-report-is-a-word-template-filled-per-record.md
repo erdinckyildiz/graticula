@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
-| **Confidence** | `MEDIUM` — the syntax is Survey123's public documentation and every part of it built is tested on documents written in the tests; thirteen public templates written by Survey123 users and by Esri were filled on a fixture and opened in Microsoft Word (§5.12), none in LibreOffice; every choice the public pages do not settle is this session's (§5.9–§5.12, [Q-237](../open-questions.md)) |
+| **Confidence** | `MEDIUM` — the syntax is Survey123's public documentation and every part of it built is tested on documents written in the tests; thirteen public templates written by Survey123 users and by Esri were filled on a fixture and opened in Microsoft Word (§5.12) and, on 2026-12-09, in LibreOffice (condition 1); every choice the public pages do not settle is this session's (§5.9–§5.12, [Q-237](../open-questions.md)) |
 | **Decided** | 2026-11-17, overnight, on the owner's instruction *"gece, gerçek formlarla ve henüz olmayan her şeyi tamamla. yavaştan survey123'yi de bitirelim"* — finish what is not built yet, and finish Survey123. [ADR-287](ADR-287-a-form-is-an-xlsform-filled-online-or-off.md) §5.9 (h), confirmed by the owner 2026-11-09, left the feature report to *"a later ADR"*; this is it. Nothing here was put to the owner: every choice the public pages leave open is **INFERRED** in §5.9 and listed as [Q-237](../open-questions.md). |
 | **Supersedes** | — |
 | **Superseded by** | §5.7 and §5.9 (p) by [ADR-302](ADR-302-a-feature-report-is-also-a-pdf-laid-out-by-officeimo.md), 2026-11-17 evening: a report is also a PDF |
@@ -307,6 +307,20 @@ the requests a report makes, not a port to a library.
    merged `.docx` in `D:\temp\report-templates\2026-11-17\out` is enough to see a repair or a refusal), on a machine
    where it may be installed — the showcase's VPS has Docker, and an image with LibreOffice there would do it without
    installing anything on this one.
+   **DISCHARGED 2026-12-09 — LibreOffice opened every filled document** (branch n1209-forms). A throwaway container
+   on the VPS (`debian:bookworm-slim` with `libreoffice-writer-nogui` and `python3-uno`, LibreOffice 7.4.7.2, removed
+   afterwards; nothing installed on this machine) loaded each document through UNO, hidden, read-only, with
+   `RepairPackage` false and an interaction handler that would record any request: **all 50 documents** made from the
+   thirteen filled templates on 2026-11-17 — the thirteen merged and the thirty-seven single ones out of the separate
+   zips — **loaded with no request**, none left a `${` in its text, and each was exported to PDF (0.2–3.8 s each; the
+   82-page, 168-picture inspection the longest). Page counts agree with Word's PDFs of the same documents for eleven of
+   the thirteen merged; the two that do not (`5d56ccaa…` 9 against 12, `9c7598e4…` 27 against 23) are layout under
+   substituted fonts — the container had DejaVu and Liberation only — not a refusal. **The control:** two documents
+   broken on purpose from one of the filled ones — the zip cut to two-thirds, and an unclosed `w:t` in `document.xml` —
+   were both **refused** by the same harness, so a document LibreOffice would want to repair does not pass as opened.
+   The templates' sources and licences (three Apache-2.0 from Esri, one "use only" by its town, twelve with none stated)
+   are in `SOURCES.md` beside them, outside the repository; none is committed. The three refused at upload stay refused
+   with their reasons (§5.12).
 2. **The owner confirms the INFERRED list** of §5.9, (a) to (q), through [Q-237](../open-questions.md). **DISCHARGED 2026-11-17:** every point confirmed, (p) as Word only and (ac) the other way (§5.14).
 3. **PDF is decided** (Q-237): a converter adopted behind a port with its ADR, a Tier 1 layout, or Word only, written down. **DISCHARGED 2026-11-17:** Word only, by owner decision (§5.14) — and decided again the same evening the other way: a converter behind a port, with its ADR, [ADR-302](ADR-302-a-feature-report-is-also-a-pdf-laid-out-by-officeimo.md).
 4. **Maps are drawn** for `${location | map}` and `$shape` on ADR-265's renderer, or the refusal stays and is recorded as

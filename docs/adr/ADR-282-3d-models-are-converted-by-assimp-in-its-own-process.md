@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-09; `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2026-11-07. **That a converter is built is the owner's decision** ([ADR-281](ADR-281-owner-decisions-on-what-3d-left-partly-built.md) §5.1, *glb + converter*). The library and how it is run are this ADR's. |
 | **Supersedes** | — |
@@ -166,6 +166,102 @@ ADR-254 (no GPL linked), ADR-280, ADR-281 §5.1, build-vs-adopt Tier 2.
    - **Owed**: CI's new step *real 3D models through the converters* runs the same script on the image's tools (amd64)
      on the next push. The FBX rows accept either answer there, converted or refused with a reason, and print which;
      its output is to be written here, and then this condition is discharged.
+
+   **DISCHARGED 2026-12-09: the owed run is read and written here, and the table is three files a format and more,
+   converted or refused with a reason that names what is not read, through the server itself.**
+   - **The image's tools, amd64.** CI's step ran on every push since; read in the `conformance (suites)` job of run
+     48122579750 (v1.0.534, 259173cd, 2026-12-08), with Ubuntu noble's packaged `assimp-utils` (the image's package),
+     IfcConvert 0.9.0post1 laid out by `tools/ifcconvert-fetch.sh` and `usd2glb` from the pinned tinyusdz: all five rows
+     `ok`. **The image's Assimp converts both FBX files**: `maxPbrMaterial_metalRough.fbx` 12 triangles, 17.82 x 16.79 x
+     21.96; `spider.fbx` (binary) 1,368 triangles, 150.59 x 79.74 x 193.38 m, so §5.5's unit scale is applied by the
+     packaged 5.3.1 as the source read said. `construction.ifc` 63,624 triangles in 2.2 s; `CarbonFrameBike.usdz`
+     135,648 triangles; `McUsd.usdz` refused with its reason.
+   - **Nineteen real files and three more, measured 2026-12-09** by `tools/real-models.py` (now nineteen rows at pinned commits, with each
+     conversion's peak memory and its glb's nodes; under `ulimit -v 2097152` on Linux as `ModelConverters` runs it).
+     On Windows x64: IfcConvert's `win64` build, `usd2glb` built here from the pinned tinyusdz, and Assimp 6.0.6's
+     library behind a stand-in, which is **not** the image's Assimp. Kept outside the repository, one folder per source
+     with its URL and licence (`D:\temp\n1209-3d-files`).
+
+     | file | made by | result | in → glb | time, peak | nodes, triangles | box (m) |
+     |---|---|---|---|---|---|---|
+     | `maxPbrMaterial_metalRough.fbx` | 3ds Max 2021 (ASCII) | converted | 20 KB → 3 KB | 90 ms, 15 MB | 4, 12 | 17.8 x 16.8 x 22.0 |
+     | `spider.fbx` | Blender 2.76 (binary) | converted | 123 KB → 65 KB | 80 ms, 16 MB | 22, 1,368 | 150.6 x 79.7 x 193.4 |
+     | `huesitos.fbx` | Blender 2.79 (binary, skinned) | converted | 112 KB → 48 KB | 111 ms, 15 MB | 16, 120 | 5.36 x 5.44 x 3.22 |
+     | `animation_with_skeleton.fbx` | Blender 2.90.1 (binary) | converted | 195 KB → 206 KB | 86 ms, 17 MB | 21, 2,112 | 71.2 x 1.83 x 1.83 |
+     | `cubes_with_names.fbx` | Maya, FBX SDK 2018.1.1 (ASCII) | converted | 88 KB → 34 KB | 152 ms, 16 MB | 5, 420 | 0.21 x 0.21 x 0.33 |
+     | `transparentTest.fbx` | Maya, FBX SDK 2017.1 (binary) | **refused**: *ERROR: FBX-Tokenize (offset 0x23) block offset is out of range* | 390 KB | 102 ms, 14 MB | | |
+     | `HHS Office/construction.ifc` | Revit Architecture 2010 (IFC2x3) | converted | 3.9 MB → 3.1 MB | 8.1 s, 67 MB | 339, 63,624 | 65.9 x 11.1 x 53.9 |
+     | `HHS Office/architect.ifc` | Revit Architecture 2010 (IFC2x3) | converted | 13.1 MB → 6.6 MB | 21.9 s, 158 MB | 2,527, 423,466 | 66.9 x 10.7 x 55.6 |
+     | `Schultz_Residence.ifc` | Revit 2014, exporter 3.2 (IFC2x3) | converted | 22.5 MB → 12.8 MB | 59.3 s, 300 MB | 847, 255,389 | 60.3 x 14.2 x 18.5 |
+     | `AC20-FZK-Haus.ifc` | ArchiCAD 20 (IFC4) | converted | 2.5 MB → 1.2 MB | 7.7 s, 62 MB | 83, 21,668 | 18.0 x 7.3 x 16.0 |
+     | `Building-Architecture.ifc` (buildingSMART) | SketchUp 2026, IFC Manager 5.6 (IFC4) | converted | 142 KB → 108 KB | 0.5 s, 33 MB | 12, 1,127 | 38.5 x 7.0 x 24.3 |
+     | `Infra-Bridge.ifc` (buildingSMART) | SketchUp 2026, IFC Manager 5.6 (IFC4) | converted | 1.7 MB → 1.2 MB | 4.6 s, 70 MB | 48, 13,240 | 45.4 x 11.3 x 57.8 |
+     | `Infra-Road.ifc` (buildingSMART) | SketchUp 2026, IFC Manager 5.6 (IFC4X3_ADD2) | converted | 264 KB → 281 KB | 1.3 s, 35 MB | 65, 2,580 | 72.2 x 0.59 x 48.4 |
+     | `CarbonFrameBike.usdz` | AR Quick Look production model | converted | 27.5 MB → 3.9 MB | 2.0 s, 86 MB | 1, 135,648 | 1.93 x 1.22 x 0.61 |
+     | `McUsd.usdz` | Mineways | **refused**: *Failed to parse USDA: Failed to reconstruct Mesh Prim: Parsing attribute `doubleSided` failed. Error: Attribute `doubleSided` must be `uniform` variability* | 4.7 MB | 13 ms, 6 MB | | |
+     | `UsdCookie.usdz` | a scan (usd-wg) | converted | 66.0 MB → 4.5 MB | 0.7 s, 131 MB | 1, 237,906 | 0.73 x 0.77 x 0.24 |
+     | `SoC-ElephantWithMonochord.usdc` | A.MUSE (binary USD) | converted | 851 KB → 59 KB | 62 ms, 22 MB | 1, 2,762 | 0.0010 x 0.0012 x 0.0007 |
+     | `StandardShaderBall/…/triangulated.usda` | usd-wg (text USD) | converted | 4.9 MB → 0.8 MB | 0.3 s, 32 MB | 1, 46,704 | 0.089 x 0.078 x 0.089 |
+     | `Vehicles/…/formulaGeo.usda` | USD Mini Car Kit (text USD) | converted | 37 KB → 6 KB | 14 ms, 6 MB | 1, 268 | 6.15 x 3.62 x 12.66 |
+     | three Apple Quick Look USDZ (measured, named in no script: Apple's site terms give no licence to redistribute) | Apple's tools | two converted (`toy_biplane_realistic` 26,496 triangles, `robot` 42,212); `pancakes_photogrammetry` **refused**: *it is binary USD (crate) version 0.10.0, newer than the 0.9.0 this converter reads* | 11-32 MB | ≤ 95 ms, ≤ 21 MB | | |
+
+     Licences: Assimp's test models BSD-3-Clause; opensourceBIM CC BY-ND 4.0; buildingSMART's samples CC BY 4.0; the
+     FZK-Haus in IfcOpenShell's repository (LGPL-3.0, the model's own terms KIT's); usd-wg assets per asset (CC BY-SA
+     4.0, CC BY-NC-SA 4.0, CC BY 4.0, CC0, and the repository's Apache-2.0 for the cookie).
+   - **Checked against OpenUSD.** Every converted USD file's meshes were compared one by one with OpenUSD 0.26.11
+     (`usd-core`), each mesh's points through its world transform in metres: the same box within 1 mm for all of them
+     (two of the robot's feet are mirror twins matched by count). The elephant's millimetres and the car's 12.7 m are what
+     the stages say. One difference: the shader ball's mesh sits under an `over`, which OpenUSD does not compose into a
+     drawn prim on its own and tinyusdz converts; it is kept as converted.
+   - **Through the server.** The same files, and `UtahTeapot.usd`, uploaded to a 3D object layer on the local fixture
+     by `uploadAssets` (`D:\temp\n1209-3d-tools\server_probe.py`), as upload items the way the Editor sends them and three
+     of them inline: every converted file above was kept, and every refusal came back as the uploader's reason.
+     `Schultz_Residence.ifc` took 52.6 s, inside the 90 s limit; `UsdCookie.usdz` (66.0 MB) was kept.
+   - **What this run fixed.**
+     - *A model between 22 and 64 MB was cut off.* Inline base64 above Kestrel's default request body (30,000,000
+       bytes), or a file above it sent whole as an upload item, ended in an unhandled exception and a dropped
+       connection, although the layer says a model may be 64 MB. `uploadAssets`, `uploads/upload` and `uploadPart` now
+       allow the document limit (as base64 for `uploadAssets`) and answer 413 above it.
+       `SceneLayerSourceTests.A_model_above_the_default_request_body_is_kept_inline_and_as_an_upload_item` (a 32 MB glb
+       both ways) passes on the fixture.
+     - *A newer binary USD was refused with garbage.* tinyusdz prints a crate's version bytes as characters, so crate
+       0.10.0 (what Apple's current tools write) arrived as "Unsupported version", a NUL and a cut-off line; `usd2glb`
+       now reads the version from the file's header and says it. Its other refusals lose tinyusdz's source paths and
+       keep the reason's second line, which is where tinyusdz says what is not read (`McUsd`'s `doubleSided`). CI's
+       converter step refuses a crate 0.10.0 header and checks the sentence.
+     - *A reason quoted twice ended in two full stops* (`ModelConverters.Reason`; `AModelConverterSaysWhyTests`).
+     - *A format that is not offered was told to come as base64*, though it came as an upload item: the two refusals
+       are now separate. `.usd` is not offered, as ArcGIS Pro's list of 3D object formats names `.usdc` and `.usdz`
+       and not `.usd` ([Pro 3.6](https://pro.arcgis.com/en/pro-app/3.6/help/data/3d-objects/what-is-a-3d-object-feature-class-.htm));
+       a `.usd` file is renamed to what it holds.
+     - *The image's `usd2glb` read a binary USD's `metersPerUnit` as zero.* On the arm64 image the elephant converted
+       to 0.097 x 0.124 x 0.072 m, a hundred times what Windows and OpenUSD read; a debug build said the stage's
+       `metersPerUnit` was authored and read as 0, so taken as 1, while the text USD files read 0.01 and 0.0254.
+       tinyusdz v0.9.1 reads a crate's double through a `uint64_t` pointer into a zero-initialised `double`
+       (`StreamReader::read_double`), which strict aliasing lets GCC's `-O2` answer with the zero; `-fsigned-char` made
+       no difference, clang's Windows build read it right. `tools/usd2glb/CMakeLists.txt` now builds with
+       `-fno-strict-aliasing`, rather than tinyusdz being patched: the same arm64 build then reads the elephant at
+       0.000972 x 0.001236 x 0.000721 m. Every GCC build of `usd2glb` had this, CI's amd64 one and the image's
+       included; the elephant row is what found it.
+     - *The script's peak memory on Linux was the script's own.* A process forked from Python keeps the peak of the
+       address space it was forked from, so after the 66 MB cookie every converter read 162 MB. A small Python now
+       forks the converter and reports its account; the arm64 peaks below are the converters' own.
+   - **The image's own converters on arm64**, 2026-12-09: `ghcr.io/erdinckyildiz/graticula:1.0.534` on the arm64 VPS
+     (`assimp-utils` 5.3.1+ds-2build1, the image's IfcConvert), in a container with no network, with `usd2glb` rebuilt
+     from this branch with `-fno-strict-aliasing` (`D:\temp\n1209-3d-files\results-image-arm64.txt`). **All nineteen
+     rows as expected**, and the same nodes, triangles and boxes as the table above for every converted file:
+
+     | file | time, peak (arm64) |
+     |---|---|
+     | the five FBX that convert | 43-117 ms, 9-11 MB |
+     | `transparentTest.fbx` | **refused** by Assimp 5.3.1 as by 6.0.6: *FBX-Tokenize (offset 0x23) block offset is out of range*; 62 ms, 8 MB |
+     | `construction.ifc` / `architect.ifc` | 8.1 s, 80 MB / 22.4 s, 168 MB |
+     | `Schultz_Residence.ifc` | 53.1 s, 307 MB |
+     | `AC20-FZK-Haus.ifc` | 8.9 s, 83 MB |
+     | buildingSMART's three | 0.8-5.3 s, 50-97 MB |
+     | `CarbonFrameBike.usdz` / `UsdCookie.usdz` | 1.7 s, 91 MB / 0.7 s, 145 MB |
+     | `McUsd.usdz` | **refused** with the `doubleSided` reason; 57 ms, 9 MB |
+     | the elephant, the shader ball, the car | 184 ms, 22 MB / 0.6 s, 35 MB / 57 ms, 8 MB |
 3. **The image and the licence register** carry `assimp-utils`. *(Discharged 2026-11-07: `deploy/server.Dockerfile`,
    the CI job with a server, and [DEPENDENCY-LICENSES.md](../../DEPENDENCY-LICENSES.md) §Assimp.)*
 4. **Behind the mesh layer's `uploadAssets`** (ADR-280), a non-glb asset type is converted there. *(Discharged

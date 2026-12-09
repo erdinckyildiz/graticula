@@ -4042,6 +4042,22 @@ public static class Program
             folders = [.. folders, Graticula.Host.Network.NaServerEndpoints.Folder];
         }
 
+        // D-516 and D-529: stream services and locators are documents, listed in the folders their addresses are under —
+        // `hosted` and `locators` — to whoever may read each, as the Network folder above is. Read only where one is listed.
+        IReadOnlyList<Graticula.Platform.Catalog.Document> serviceDocuments = !blind
+            && (folder is null
+                || string.Equals(folder, DirectoryDocuments.StreamFolder, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(folder, DirectoryDocuments.LocatorFolder, StringComparison.OrdinalIgnoreCase))
+            ? await DirectoryDocuments.ListAsync(context, cancellation).ConfigureAwait(false)
+            : [];
+
+        if (folder is null
+            && !folders.Contains(DirectoryDocuments.LocatorFolder, StringComparer.OrdinalIgnoreCase)
+            && DirectoryDocuments.Locators(serviceDocuments, current) > 0)
+        {
+            folders = [.. folders, DirectoryDocuments.LocatorFolder];
+        }
+
         // <b>System services are services.</b> Owner correction 2026-08-15: the
         // geometry service belongs in the directory beside the layers, governed
         // by the same sharing, or an administrator browsing the server cannot
@@ -4095,6 +4111,9 @@ public static class Program
                 systemServices.Add(($"{Graticula.Host.Network.NaServerEndpoints.Folder}/{network.Name}", "NAServer"));
             }
         }
+
+        // D-516 and D-529: the stream services in hosted and the locators in locators, each by its item's sharing.
+        systemServices.AddRange(DirectoryDocuments.Entries(serviceDocuments, folder, current));
 
         // <b>Which services have tile services is `ServiceFaces.Tileable`, below</b> —
         // hosted, registered PostGIS and DuckDB-read layers since ADR-095 (Q-67 said
@@ -4219,6 +4238,20 @@ public static class Program
                         context.RequestServices.GetService<Graticula.Host.Routing.RoutingSettings>(), Graticula.Host.Routing.RoutingSettings.Folder, current))
                 {
                     more[Graticula.Host.Routing.RoutingSettings.Folder] = more.GetValueOrDefault(Graticula.Host.Routing.RoutingSettings.Folder) + 1;
+                }
+
+                // D-516 and D-529: the stream services the hosted folder lists, and the locators folder's own.
+                int streams = DirectoryDocuments.Streams(serviceDocuments, current);
+                int locators = DirectoryDocuments.Locators(serviceDocuments, current);
+
+                if (streams > 0)
+                {
+                    more[DirectoryDocuments.StreamFolder] = more.GetValueOrDefault(DirectoryDocuments.StreamFolder) + streams;
+                }
+
+                if (locators > 0)
+                {
+                    more[DirectoryDocuments.LocatorFolder] = locators;
                 }
 
                 counts = more;

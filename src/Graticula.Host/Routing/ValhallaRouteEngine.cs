@@ -169,7 +169,7 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
     /// <inheritdoc/>
     public async Task<EngineCost[,]> MatrixAsync(
         IReadOnlyList<RoutePosition> sources, IReadOnlyList<RoutePosition> targets, RouteMetric metric,
-        IReadOnlyList<RoutePosition> avoid, CancellationToken cancellationToken)
+        IReadOnlyList<RoutePosition> avoid, CancellationToken cancellationToken, bool shapes = false)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(targets);
@@ -188,6 +188,14 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
         request["sources"] = Locations(sources, null);
         request["targets"] = Locations(targets, null);
 
+        // D-512: the matrix reference documents `shape_format` ("the optional format for the path shape of each
+        // connection"); measured on 3.9.3, each cell's `shape` is the same polyline6 as `/route`'s leg for that pair
+        // (15 of 15). A release without it answers no `shape`, and the caller draws those pairs one by one.
+        if (shapes)
+        {
+            request["shape_format"] = "polyline6";
+        }
+
         if (await AskAsync("sources_to_targets", request, cancellationToken).ConfigureAwait(false) is not { } answer)
         {
             return costs;
@@ -204,7 +212,10 @@ internal sealed class ValhallaRouteEngine : IRouteEngine, IDisposable
             if (s >= 0 && s < sources.Count && t >= 0 && t < targets.Count
                 && cell["distance"] is JsonValue && cell["time"] is JsonValue)
             {
-                costs[s, t] = new EngineCost(Number(cell["distance"]) * 1000, Number(cell["time"]) / 60);
+                costs[s, t] = new EngineCost(
+                    Number(cell["distance"]) * 1000,
+                    Number(cell["time"]) / 60,
+                    shapes && cell["shape"] is JsonValue drawn && drawn.GetValue<string>() is { Length: > 0 } line ? DecodePolyline6(line) : null);
             }
         }
 

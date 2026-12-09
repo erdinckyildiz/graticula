@@ -414,7 +414,11 @@ internal sealed partial class ToolRunner : BackgroundService
             ["cellWidth"] = (info.Extent.MaxX - info.Extent.MinX) / info.Width,
             ["cellHeight"] = (info.Extent.MaxY - info.Extent.MinY) / info.Height,
             ["srid"] = info.Srid,
-            ["nodata"] = band.NoData,
+            // D-522: a NaN no-data as the string "NaN", which grapy's reader turns back into a float — a bare NaN is not
+            // JSON, and JsonObject refuses to write one, so the run failed before the tool began.
+            ["nodata"] = band.NoData is { } nd && !double.IsFinite(nd)
+                ? JsonValue.Create(nd.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                : JsonValue.Create(band.NoData),
             ["kind"] = band.Kind.ToString(),
             ["bands"] = info.Bands.Count,
         }.ToJsonString(), cancellation).ConfigureAwait(false);

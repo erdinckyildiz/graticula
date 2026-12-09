@@ -125,7 +125,11 @@ in-memory index of the layer's points that this server builds, keeps and rebuild
 - **Made** by `POST /content/locators` (`title`, `folder`, `service`, `layer`, `fields`), by a member with the
   content-create privilege who may read the source layer; private to its maker. **Read** by `GET
   /content/locators/{id}` (the definition and the index's state); **rebuilt** by `POST /content/locators/{id}/rebuild`
-  (its owner or an administrator); deleted, shared and moved as any document is.
+  (its owner or an administrator); deleted, shared and moved as any document is. **Changed** since 2026-12-09 by
+  `POST /content/locators/{id}` with the same body as making one — its layer, its fields, its title — by its owner or an
+  administrator, accepted by the same rule, keeping its id, URL, sharing and place in the order, and rebuilding its
+  index at once ([D-528](../architecture-debt.md), repaid); Studio's item page has *Edit fields*, which opens the New
+  locator form filled in.
 
 ### 5.2 The service
 
@@ -246,13 +250,24 @@ ADR-258 §5.3's parameters, with these differences for a locator:
   gives (`url`, the four extent fields, `name` the locator's title, `singleLineFieldName`, `suggest`, `placefinding`,
   `batch`). **The order is a server setting**, `GET`/`PUT /admin/settings/locators` — an ordered list of locator ids and
   `photon`. A locator joins the end of the list when it is made, and is listed only to a caller who may read it.
-  INFERRED (§5.9 (6)). Each entry carries `zoomScale` 2000, a street's scale (§5.9 (11)). **Studio has no screen for the
-  order yet** — it is set through the API ([D-529](../architecture-debt.md)).
+  INFERRED (§5.9 (6)). Each entry carries `zoomScale` 2000, a street's scale (§5.9 (11)). ~~**Studio has no screen for the
+  order yet** — it is set through the API ([D-529](../architecture-debt.md)).~~ **Since 2026-12-09, Studio's
+  Organization › Settings › Geocoding** (`locator-order.js`) lists the order with Move up, Move down, Remove and Add, and
+  Photon in it when the server has one; the setting is the organization's (TenantRouting's organisation list), so it is
+  there rather than in System › Utility services beside the server's geometry and routing services.
 - **Studio** (`locator-studio.js`, *New item › Locator*) makes one from a layer — pick the layer, map its fields to the
   roles (guessed from Turkish and English field names), name it — and tries it: a search box that shows the candidates
   with their scores and kinds. The organisation's locators are listed above, each with *Try*. A locator starts private;
-  **nothing warns when it is shared more widely than its layer**, which would let a reader find the addresses of a layer
-  they cannot open ([D-529](../architecture-debt.md)).
+  ~~**nothing warns when it is shared more widely than its layer**, which would let a reader find the addresses of a layer
+  they cannot open ([D-529](../architecture-debt.md)).~~ **Since 2026-12-09 its item page and its share dialog say so**:
+  `GET /content/locators/{id}` gives whoever manages the locator its layer's sharing (`sourceSharing`, the groups named
+  only to a reader who manages the layer too), and Studio names the readers who may use the locator and not open the
+  layer — anybody not signed in, the other organizations, the organization, or a group — for the sharing saved and for
+  the choice on screen in the dialog. **The server's answer is unchanged, and that is §3's decision, not an oversight:**
+  a locator answers from its own index whoever may read the locator, as a view answers from its layer, and the owner
+  confirmed this record as a whole on 2026-12-08. The night's brief asked that a locator never answer more than its
+  layer's readers if this were found; it was found, and it is the decision §3 already records, so the warning is what
+  was owed. Reversing it is the owner's to choose.
 
 ### 5.8 What is out, and v1-scope
 
@@ -285,6 +300,13 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named an English street's number written before it, which changes Photon's labels too among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
+**Confirmed by the owner 2026-12-09** (*"Hepsi yazıldığı gibi"*), the night's further INFERRED choices, made while
+repaying D-528 and D-529: the portal's locator order is a screen under Organization › Settings › Geocoding; a locator
+shared more widely than its layer keeps answering from its own index (§3), and Studio warns on the locator's page, in
+its Share dialog and on the layer's own page instead of the server refusing; the warning names the layer's groups only
+to someone who manages the layer, and says *other organizations* only on a multi-tenant server; making such a locator
+public asks first.
+
 ## Conditions
 
 1. **Measured.** The index is built from ~1 000 000 generated address points, and its build time, its memory (managed
@@ -303,6 +325,11 @@ ADR-258 §5.3's parameters, with these differences for a locator:
    locator — in a headless browser, and the ArcGIS API for Python's `geocode`, `batch_geocode` and `reverse_geocode`,
    against a fixture locator; recorded in §4. *(Discharged 2026-12-08: §4, both clients, every call named here.)*
 5. **Studio.** The screen that makes and tries a locator passes the lead's ux-designer review.
+   **DISCHARGED 2026-12-08** — the first review rejected the screens (a locator had no item page, focus was lost
+   after a failed create, non-point layers were offered); the second confirmed the item page and the focus repairs and
+   rejected three smaller faults (a false "no point layers" while the list loaded, red that never came off, one request
+   per layer). Those were repaired — `/admin/layers` now names each layer's geometry type — and confirmed with the
+   reviewer's own scripts at 1366, 768, 390 and 320 pixels.
 
 ## 6. Consequences
 

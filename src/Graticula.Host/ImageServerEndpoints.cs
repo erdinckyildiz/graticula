@@ -407,7 +407,11 @@ internal static partial class ImageServerEndpoints
             // <b>Absent rather than zero when the file declares none.</b> Zero is a
             // legitimate measurement, so reporting it as the no-data value would tell a
             // client to discard real pixels.
-            noDataValue = info.Bands[0].NoData,
+            // D-522: and absent when the file declares NaN (GDAL's default for float products). JSON has no NaN, so writing
+            // it answered the whole document 500; a float's NaN is no value whether declared or not, which is how every
+            // reader here and GDAL treat it, so saying nothing loses nothing. INFERRED: what ArcGIS writes for it is not
+            // in its public documentation.
+            noDataValue = JsonNumber(info.Bands[0].NoData),
 
             // ADR-182: the reference it describes itself in, which a request without one is read in (SurfaceFrameAsync).
             spatialReference = new { wkid = statedSrid, latestWkid = statedSrid },
@@ -2712,6 +2716,12 @@ internal static partial class ImageServerEndpoints
         PublishedCoverage coverage, ICoverageReaderFactory readers, CancellationToken cancellation) =>
         [.. (await MeasureAsync(coverage, readers, cancellation).ConfigureAwait(false))
             .Select(b => (b.Minimum, b.Maximum, b.Mean, b.StandardDeviation))];
+
+    /// <summary>
+    /// A value JSON can carry: null for NaN and the infinities, which <c>System.Text.Json</c> refuses to write and which a
+    /// band's declared no-data can be (D-522).
+    /// </summary>
+    internal static double? JsonNumber(double? value) => value is { } v && double.IsFinite(v) ? v : null;
 
     /// <summary>What a band's values look like, sampled.</summary>
     private readonly record struct BandStatistics(

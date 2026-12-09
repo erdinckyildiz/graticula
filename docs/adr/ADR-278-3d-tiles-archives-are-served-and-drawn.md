@@ -95,6 +95,38 @@ ADR-269, ADR-272 §5.5, ADR-273, ADR-274.
    Melbourne's mesh to a `.3tz` here would measure our own conversion, not an archive a photogrammetry tool wrote, which
    is what this condition asks. **For the owner**: an archive from a customer or a vendor trial that may be used for a
    test, or a decision that a converted open mesh is enough.)*
+   **PARTLY DISCHARGED 2026-12-09: a city's photogrammetry is served from a `.3tz` and drawn, after its tiles were
+   upgraded by an open tool; no archive written as `.3tz` by a photogrammetry tool has been found, and the city's own
+   tiles are not drawn as published.**
+   - **The source.** The Métropole de Lyon publishes its 2023 photomesh (aerial imagery of 27 July to 18 August 2023,
+     5.5 cm pixels, the whole metropolis) as 3D Tiles under the Licence Ouverte 2.0, which allows reuse with attribution:
+     [data.gouv.fr dataset 6752312729bbdda4ba8f637f](https://www.data.gouv.fr/datasets/6752312729bbdda4ba8f637f),
+     tileset `https://data.grandlyon.com/files/grandlyon/2023/mesh/tileset.json`. Searched besides, and not usable: the
+     format's own pages and Cesium's samples (no city archive), Melbourne (OBJ and SLPK, not 3D Tiles), Ordnance
+     Survey's sample (evaluation licence). The 2026-11-20 search above did not reach Lyon.
+   - **The archive.** The whole tileset is 46,864 nodes (12,052 b3dm to depth 8, then 34,812 external tilesets). The
+     part over Place Bellecour (4.8290-4.8330 E, 45.7570-45.7595 N) was kept as published — every tileset JSON on the
+     way down with only the children whose region meets that box, every tile they name, unmodified, at the same paths
+     (`D:\temp\n1209-3d-tools\tiles_subset.py`) — and packaged by CesiumGS's `3d-tiles-tools` 0.5.4 (Apache-2.0)
+     `convert`, which writes the 3TZ index: **560,944,386 bytes, 916 nodes, 906 b3dm and 11 tileset JSONs.** Kept
+     outside the repository (`D:\temp\n1209-3d-files\lyon`).
+   - **Served.** Uploaded to the local fixture, it was kept as a file above the document limit (ADR-274), listed as
+     `3DTiles Service`, found by the portal's `bbox` search around Lyon (condition 4), and `3DTilesServer/` served its
+     tileset, its external tilesets and its tiles, 200 each.
+   - **Not drawn as published.** In Studio's scene viewer on SDK 5.2 (headless Chrome, SwiftShader) it loaded as
+     `integrated-mesh-3dtiles` and its view settled, but nothing was drawn and no error was raised; the SDK asked for two
+     b3dm and stopped. Lyon's b3dm hold **glTF 1.0** (`KHR_binary_glTF`, `CESIUM_RTC`) with an empty feature table, the
+     older form condition 2's box was not. Upgrading only the glTF to 2.0 inside the b3dm (`3d-tiles-tools upgrade
+     --targetVersion 1.0`) drew nothing either. Nothing tells the person who added it ([D-546](../architecture-debt.md)).
+   - **Drawn as 3D Tiles 1.1.** `3d-tiles-tools upgrade --targetVersion 1.1` (each b3dm to a glb, glTF 2.0, the RTC
+     centre made a node translation), packaged the same way: 571,352,881 bytes, the same 916 nodes as 906 glb. Drawn:
+     Place Bellecour, its façades and the Saône bank, textured, seen from 60° (screenshot outside the repository); to
+     settle at that view the SDK asked for 25 entries (6 tileset JSONs, 19 glb, 33.4 MB).
+   - **Still open, for the owner:** whether an archive packaged here from a city's published tileset, drawn after an
+     open tool's upgrade, is what this condition asks — or an archive a photogrammetry tool itself wrote as `.3tz`
+     is still owed (ArcGIS Pro's *Package 3D Tiles* writes one to the 3TZ specification,
+     [Pro 3.4](https://pro.arcgis.com/ar/pro-app/3.4/tool-reference/data-management/package-3d-tiles.htm); which other
+     tools do was not checked).
 2. **3D Tiles 1.0 content** (b3dm): measured whether the SDK draws it, and the answer said where a 1.0 archive is
    added. *(Discharged 2026-11-07: an archive of the same box as b3dm in a 1.0 tileset was kept, served and loaded, and
    SDK 4.34 created no layer view for it. 1.0 content is not drawn, and adding one now says so. Drawing it is a

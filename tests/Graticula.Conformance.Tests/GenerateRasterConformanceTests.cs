@@ -346,5 +346,229 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// A float GeoTIFF large enough that a chain over it runs for seconds: <paramref name="side"/> × <paramref name="side"/>
+    /// cells of a plane, in DEFLATE strips of 64 rows, so the upload is small.
+    /// </summary>
+    private static byte[] LargePlane(int side)
+    {
+        const int RowsPerStrip = 64;
+        int strips = (side + RowsPerStrip - 1) / RowsPerStrip;
+        List<byte[]> packed = [];
+
+        for (int strip = 0; strip < strips; strip++)
+        {
+            int rows = Math.Min(RowsPerStrip, side - (strip * RowsPerStrip));
+            float[] values = new float[rows * side];
+
+            for (int i = 0; i < values.Length; i++)
+            {
+                values[i] = 100 + (10 * (i % side));
+            }
+
+            byte[] raw = new byte[values.Length * 4];
+            Buffer.BlockCopy(values, 0, raw, 0, raw.Length);
+            using MemoryStream squeezed = new();
+
+            using (System.IO.Compression.ZLibStream zlib = new(squeezed, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+            {
+                zlib.Write(raw);
+            }
+
+            packed.Add(squeezed.ToArray());
+        }
+
+        using MemoryStream file = new();
+        using BinaryWriter w = new(file);
+        w.Write("II"u8.ToArray());
+        w.Write((ushort)42);
+        w.Write(0);
+
+        List<int> offsets = [];
+
+        foreach (byte[] strip in packed)
+        {
+            offsets.Add((int)file.Position);
+            w.Write(strip);
+        }
+
+        int offsetsAt = (int)file.Position;
+        foreach (int o in offsets) w.Write(o);
+        int countsAt = (int)file.Position;
+        foreach (byte[] strip in packed) w.Write(strip.Length);
+        int scaleAt = (int)file.Position;
+        foreach (double d in new[] { Cell, Cell, 0.0 }) w.Write(d);
+        int tieAt = (int)file.Position;
+        foreach (double d in new[] { 0.0, 0.0, 0.0, Left, Top, 0.0 }) w.Write(d);
+        int geoAt = (int)file.Position;
+        foreach (ushort k in new ushort[] { 1, 1, 0, 3, 1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, 3857 }) w.Write(k);
+        int ifdAt = (int)file.Position;
+
+        (ushort Tag, ushort Type, int Count, int Value)[] tags =
+        [
+            (256, 4, 1, side), (257, 4, 1, side), (258, 3, 1, 32), (259, 3, 1, 8), (262, 3, 1, 1), (273, 4, strips, offsetsAt),
+            (277, 3, 1, 1), (278, 4, 1, RowsPerStrip), (279, 4, strips, countsAt), (284, 3, 1, 1), (339, 3, 1, 3),
+            (33550, 12, 3, scaleAt), (33922, 12, 6, tieAt), (34735, 3, 16, geoAt),
+        ];
+
+        w.Write((ushort)tags.Length);
+        foreach ((ushort tag, ushort type, int count, int value) in tags)
+        {
+            w.Write(tag);
+            w.Write(type);
+            w.Write(count);
+
+            if (type == 3 && count == 1)
+            {
+                w.Write((ushort)value);
+                w.Write((ushort)0);
+            }
+            else
+            {
+                w.Write(value);
+            }
+        }
+
+        w.Write(0);
+        file.Position = 4;
+        w.Write(ifdAt);
+        return file.ToArray();
+    }
+
+    [Fact]
+    public async Task A_running_job_is_cancelled_between_blocks_and_leaves_no_image_service()
+    {
+        // D-524: ArcGIS's documented cancel — "jobs/<jobId>/cancel" (https://developers.arcgis.com/rest/services-reference/
+        // enterprise/gp-job/, Cancel job) — on a GenerateRaster run that is writing: the runner stops at the next block,
+        // the job answers esriJobCancelled, the half-written file goes, and the name it would have taken is free again.
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        using HttpClient http = Unverified();
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string dem = $"zz_big_{stamp}";
+        string output = $"zz_cut_{stamp}";
+        List<string> made = [dem, output];
+
+        using (MultipartFormDataContent form = new())
+        {
+            form.Add(new ByteArrayContent(LargePlane(6144)), "file", "large.tif");
+            form.Add(new StringContent(dem), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, $"{root}/admin/coverages/upload") { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage uploaded = await http.SendAsync(upload);
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        }
+
+        try
+        {
+            Dictionary<string, string> submit = new()
+            {
+                ["rasterFunction"] = "Slope",
+                ["functionArguments"] = Json(new { Raster = new { url = $"{root}/rest/services/hosted/{dem}/ImageServer" } }),
+                ["outputName"] = Json(new { serviceProperties = new { name = output } }),
+                ["f"] = "json",
+            };
+            (int status, JsonElement submitted) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/submitJob", submit);
+            Assert.True(status == 200, submitted.ToString());
+            string job = submitted.GetProperty("jobId").GetString()!;
+
+            // Asked once it is running, so the stop is the runner's between blocks rather than the queue's.
+            string state = "";
+
+            for (int i = 0; i < 240 && state is not ("esriJobExecuting" or "esriJobSucceeded" or "esriJobFailed"); i++)
+            {
+                await Task.Delay(100);
+                (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}?f=json");
+                state = read.GetProperty("jobStatus").GetString()!;
+            }
+
+            Assert.True(state == "esriJobExecuting", $"The job did not run long enough to be cancelled while running: {state}.");
+
+            // What Studio reads after a reload to find the run again (D-524): the caller's own unfinished jobs, this one
+            // among them as an analysis.run whose subject is the task, and the input it was sent, by the job's inputs/{param}.
+            (int listedStatus, JsonElement listed) = await SendAsync(http, token, HttpMethod.Get, $"{root}/admin/jobs?running=true&mine=true");
+            Assert.True(listedStatus == 200, listed.ToString());
+            Assert.Contains(listed.GetProperty("jobs").EnumerateArray(), j =>
+                "j" + j.GetProperty("id").GetString()!.Replace("-", "", StringComparison.Ordinal) == job
+                && j.GetProperty("kind").GetString() == "analysis.run" && j.GetProperty("subject").GetString() == "GenerateRaster");
+            (_, JsonElement sentArguments) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}/inputs/functionArguments?f=json");
+            Assert.Contains($"/rest/services/hosted/{dem}/ImageServer", sentArguments.GetProperty("value").GetString()!, StringComparison.Ordinal);
+
+            // Another member's job is no job to cancel: an anonymous caller is refused.
+            (int stranger, _) = await SendAsync(http, null, HttpMethod.Post, $"{root}{Service}/GenerateRaster/jobs/{job}/cancel", new Dictionary<string, string> { ["f"] = "json" });
+            Assert.True(stranger >= 400, $"An anonymous cancel answered {stranger}.");
+
+            // The documented step progressor, with the percent the runner writes block by block (design review 2026-12-09).
+            // The cancel is sent the moment a percent is seen: a fast runner finishes this raster in a few blocks.
+            int percent = -1;
+
+            for (int i = 0; i < 60 && percent <= 0; i++)
+            {
+                (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}?f=json");
+
+                if (read.GetProperty("jobStatus").GetString() != "esriJobExecuting")
+                {
+                    break;
+                }
+
+                if (read.TryGetProperty("progress", out JsonElement progress) && progress.GetProperty("type").GetString() == "step")
+                {
+                    percent = progress.GetProperty("percent").GetInt32();
+                }
+                else
+                {
+                    await Task.Delay(50);
+                }
+            }
+
+            Assert.True(percent is > 0 and <= 100, $"A running GenerateRaster job did not report a step progressor: {percent}.");
+
+            (int cancelled, JsonElement cancelling) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/jobs/{job}/cancel",
+                new Dictionary<string, string> { ["f"] = "json" });
+            Assert.True(cancelled == 200, cancelling.ToString());
+            Assert.Equal("esriJobCancelling", cancelling.GetProperty("jobStatus").GetString());
+
+            for (int i = 0; i < 120 && state != "esriJobCancelled"; i++)
+            {
+                await Task.Delay(250);
+                (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}?f=json");
+                state = read.GetProperty("jobStatus").GetString()!;
+                Assert.NotEqual("esriJobSucceeded", state);
+            }
+
+            Assert.Equal("esriJobCancelled", state);
+
+            // ArcGIS's REST answers a missing service as an error body, which this server sends with 200 to the f=json caller.
+            (int gone, JsonElement left) = await SendAsync(http, token, HttpMethod.Get, $"{root}/rest/services/hosted/{output}/ImageServer?f=json");
+            Assert.True(gone >= 400 || left.TryGetProperty("error", out _), $"A cancelled run left an image service: {gone} {left}.");
+
+            // The name is free: a run asking for it is not refused as existing (it is cancelled again before it ends).
+            (int again, JsonElement againBody) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/submitJob", submit);
+            Assert.True(again == 200, $"The name was not freed: {againBody}");
+            string second = againBody.GetProperty("jobId").GetString()!;
+            await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/jobs/{second}/cancel", new Dictionary<string, string> { ["f"] = "json" });
+
+            for (int i = 0; i < 120; i++)
+            {
+                await Task.Delay(250);
+                (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{second}?f=json");
+
+                if (read.GetProperty("jobStatus").GetString() is "esriJobCancelled" or "esriJobSucceeded" or "esriJobFailed")
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            foreach (string name in made)
+            {
+                using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
+                remove.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage _ = await http.SendAsync(remove);
+            }
+        }
+    }
+
     private static string Json(object value) => JsonSerializer.Serialize(value);
 }

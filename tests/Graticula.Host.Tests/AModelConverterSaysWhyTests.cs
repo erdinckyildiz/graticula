@@ -28,6 +28,16 @@ public sealed class AModelConverterSaysWhyTests
         Assert.Equal("ERROR: block offset is out of range",
             ModelConverters.Reason("Launching asset import ...\nInfo,  T0: Load model.fbx\nERROR: FBX: something\nERROR: block offset is out of range\n"));
 
+    /// <summary>
+    /// usd2glb's sentence for a USDZ whose stage is binary USD newer than tinyusdz reads (Apple's Quick Look gallery
+    /// writes crate 0.10.0; measured 2026-12-09): the refusal quoting it ends with one full stop, not two.
+    /// </summary>
+    [Fact]
+    public void A_reason_is_quoted_without_its_own_full_stop() =>
+        Assert.Equal(
+            "The file is not a USD stage this converter reads: it is binary USD (crate) version 0.10.0, newer than the 0.9.0 this converter reads. Export it as text USD (usda) or as an older crate",
+            ModelConverters.Reason("The file is not a USD stage this converter reads: it is binary USD (crate) version 0.10.0, newer than the 0.9.0 this converter reads. Export it as text USD (usda) or as an older crate.\n"));
+
     [Fact]
     public void Silence_is_said_as_such() =>
         Assert.Equal("the converter could not read it", ModelConverters.Reason("\n\n"));

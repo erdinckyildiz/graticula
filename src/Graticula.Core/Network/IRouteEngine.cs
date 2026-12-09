@@ -43,7 +43,8 @@ public sealed record EngineIsochrone(double Break, IReadOnlyList<IReadOnlyList<R
 /// <summary>A source-to-target cost; both NaN when the target cannot be reached.</summary>
 /// <param name="Meters">The distance.</param>
 /// <param name="Minutes">The time.</param>
-public readonly record struct EngineCost(double Meters, double Minutes)
+/// <param name="Shape">The path's shape, when the matrix was asked for shapes and the engine drew one; else null.</param>
+public readonly record struct EngineCost(double Meters, double Minutes, IReadOnlyList<RoutePosition>? Shape = null)
 {
     /// <summary>Whether the target was reached.</summary>
     public bool Reached => !double.IsNaN(Meters) && !double.IsNaN(Minutes);
@@ -85,10 +86,14 @@ public interface IRouteEngine
     /// <param name="metric">What to minimise.</param>
     /// <param name="avoid">Positions travel may not pass.</param>
     /// <param name="cancellationToken">Cancellation.</param>
+    /// <param name="shapes">
+    /// True to ask for each path's shape too (D-512); an engine that cannot draw them leaves <see cref="EngineCost.Shape"/>
+    /// null, and the caller draws those with <see cref="RouteAsync"/>.
+    /// </param>
     /// <returns>The matrix.</returns>
     Task<EngineCost[,]> MatrixAsync(
         IReadOnlyList<RoutePosition> sources, IReadOnlyList<RoutePosition> targets, RouteMetric metric,
-        IReadOnlyList<RoutePosition> avoid, CancellationToken cancellationToken);
+        IReadOnlyList<RoutePosition> avoid, CancellationToken cancellationToken, bool shapes = false);
 }
 
 /// <summary>The engine could not be asked or did not answer; its message never repeats the engine's body.</summary>

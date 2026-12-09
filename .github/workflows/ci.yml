@@ -709,11 +709,17 @@ jobs:
           IfcConvert --version 2>&1 | head -1
           usd2glb tests/Graticula.Console.Tests/corpus/box.usda "$RUNNER_TEMP/box.glb" && test -s "$RUNNER_TEMP/box.glb"
           IfcConvert -y -q tests/Graticula.Console.Tests/corpus/wall.ifc "$RUNNER_TEMP/wall.glb" && test -s "$RUNNER_TEMP/wall.glb"
+          # A binary USD newer than tinyusdz reads (crate 0.10.0, as Apple's current tools write) is refused with its
+          # version named, not with tinyusdz's garbled bytes (ADR-282 condition 2's run of 2026-12-09).
+          { printf 'PXR-USDC\000\012\000'; head -c 64 /dev/zero; } > "$RUNNER_TEMP/newer.usdc"
+          if usd2glb "$RUNNER_TEMP/newer.usdc" "$RUNNER_TEMP/newer.glb" 2> "$RUNNER_TEMP/newer.err"; then echo "a crate 0.10.0 was converted" >&2; exit 1; fi
+          grep -F "binary USD (crate) version 0.10.0" "$RUNNER_TEMP/newer.err"
 
       # ADR-282 condition 2: real models from real tools, converted by the same three converters, each converted or
-      # refused with its reason: a 3ds Max and a Blender FBX, a Revit IFC and two USDZ files from the USD Working Group.
-      # Fetched at pinned commits and checked by SHA-256, never committed (they are other people's, under the licences
-      # tools/real-models.py names). Measured on Windows on 2026-11-20; this is the same on the image's own tools.
+      # refused with its reason: six FBX from 3ds Max, Blender and Maya, seven IFC from Revit, ArchiCAD and SketchUp, and
+      # six USD files (zipped, text and binary) from the USD Working Group. Fetched at pinned commits and checked by
+      # SHA-256, never committed (they are other people's, under the licences tools/real-models.py names). Measured on
+      # Windows on 2026-11-20 and 2026-12-09, and on the arm64 image's own tools on 2026-12-09.
       - name: real 3D models through the converters
         run: python tools/real-models.py
 

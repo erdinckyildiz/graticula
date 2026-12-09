@@ -335,7 +335,7 @@ internal static partial class AdminEndpoints
         // kind of item and leave every map that names its address with nothing.
         if (Documents.IsLocator(before.Kind))
         {
-            await Refuse(context, 400, $"'{before.Title}' is a locator, and a locator has no file to replace. To build it from other fields, make a new locator.").ConfigureAwait(false);
+            await Refuse(context, 400, $"'{before.Title}' is a locator, and a locator has no file to replace. Its layer and fields are changed with Edit fields on its item page (POST /content/locators/{before.Id}).").ConfigureAwait(false);
             return;
         }
 
