@@ -10330,7 +10330,9 @@ function itemTypeName(kind) {
     // ADR-322: a network analysis service is a document item, its ArcGIS type said in Studio's sentence case.
     "Network Analysis Service": "Network analysis service",
     // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
-    "Stream Service": "Stream service", "Geocoding Service": "Locator" })[kind] || kind || "Feature layer";
+    "Stream Service": "Stream service", "Geocoding Service": "Locator",
+    // ADR-269, ADR-278: a scene layer package and a 3D Tiles archive, by their item pages' names (UX review 2026-12-10).
+    "Scene Service": "Scene layer", "3DTiles Service": "3D tiles layer" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -29316,10 +29318,11 @@ function drawItemKinds() {
       <button type="button" id="fromDevice" autofocus>${icon("device")} Your device</button>
       <span class="val">A zipped shapefile, a zipped File Geodatabase, a GeoPackage, KML or KMZ, a GeoJSON
         FeatureCollection, a CSV or Excel table with coordinates, or a GeoTIFF — or all the tiles of one image. A PDF,
-        a Word or PowerPoint file or a picture is kept as a document.</span>
+        a Word or PowerPoint file, a picture, or a scene layer package (.slpk) or 3D Tiles archive (.3tz) is kept as
+        a document.</span>
       <p class="bad-inline" id="dropSays" role="alert" hidden></p>
       <input type="file" id="deviceFile" hidden multiple
-             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
+             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.slpk,.3tz,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
     </div>
 
     <p class="orbar"><span>or start from a type</span></p>
@@ -29333,7 +29336,7 @@ function drawItemKinds() {
       <button type="button" class="newtile" id="kindDocument">
         <span class="glyph">${icon("document")}</span>
         <span><b>Document</b>
-          <span>Keep a PDF, an Office file, a CSV or a picture as an item people find in Content and download.</span></span>
+          <span>Keep a PDF, an Office file, a CSV or a picture as an item people find in Content and download — or a 3D scene file.</span></span>
       </button>
       <button type="button" class="newtile" id="kindDashboard">
         <span class="glyph">${icon("analysis")}</span>
@@ -29448,7 +29451,9 @@ function takeFile(files) {
 
   // ADR-188: a PDF, an Office document or a picture is a document, not data for a layer. A CSV or Excel table stays
   // the layer's, because that is what it was before documents existed; Document's own picker takes those too.
-  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp)$/i.test(others[0].name || "")) {
+  // ADR-269, ADR-278: a scene layer package or a 3D Tiles archive is a document too — it went to the layer import, which
+  // refused it as a shapefile with a folder in it (UX review 2026-12-10).
+  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp|slpk|3tz)$/i.test(others[0].name || "")) {
     handedFile = others[0];
     handedImages = null;
     itemStep = "document";
@@ -30884,6 +30889,8 @@ async function createDesigned(event) {
     // field, a type it does not know.
     const box = $("newResult");
     box.style.display = "";
+    // Announced, not only drawn (UX review 2026-12-10): the refusal is the answer to the button just pressed.
+    box.setAttribute("role", "alert");
     box.innerHTML = `<h3>Refused</h3>${h(e.message || String(e))}`;
   }
 }
@@ -30892,6 +30899,14 @@ async function createImported(event) {
   event.preventDefault();
   const file = $("iFile").files[0];
   if (!file) return;
+  // A scene layer package or a 3D Tiles archive is kept as a document, not read as a layer (UX review 2026-12-10).
+  if (/\.(slpk|3tz)$/i.test(file.name || "")) {
+    handedFile = file;
+    handedImages = null;
+    itemStep = "document";
+    drawAddItem();
+    return;
+  }
 
   const body = new FormData();
   body.append("name", $("iName").value.trim());
@@ -30934,6 +30949,8 @@ async function createImported(event) {
   } catch (e) {
     const box = $("newResult");
     box.style.display = "";
+    // Announced, not only drawn (UX review 2026-12-10): the refusal is the answer to the button just pressed.
+    box.setAttribute("role", "alert");
     box.innerHTML = `<h3>Refused</h3>${h(e.message || String(e))}`;
   }
 }
@@ -36067,7 +36084,7 @@ async function showDocumentItem(id) {
     ${doc.kind === "webscene" ? `<a class="btn primary" id="docOpenScene" href="/studio/scene.html?id=${encodeURIComponent(doc.id)}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "slpk" ? `<a class="btn primary" id="docOpenScene"
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/SceneServer`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
-    ${doc.kind === "3tz" ? `<a class="btn primary" id="docOpenScene"
+    ${doc.kind === "3tz" ? `<a class="btn${doc.contentWarning ? "" : " primary"}" id="docOpenScene"${doc.contentWarning ? ` aria-describedby="docTilesWarning"` : ""}
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/3DTilesServer/tileset.json`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "locator" ? `<button type="button" class="primary" id="lcItemTryGo">Try an address</button>` : ""}
     ${doc.kind === "streamservice" ? `<a class="btn primary" id="docOpenStream" href="/studio/stream.html?id=${encodeURIComponent(doc.id)}">Open live feed</a>` : ""}
@@ -36101,6 +36118,8 @@ async function showDocumentItem(id) {
   drawDocTabs();
   loadDocExtras(doc);
   drawDocForm(doc);   // ADR-287 §5.7: a form's state, its publishing and its answers
+  // D-546: a 3D Tiles archive whose tiles are glTF 1.0 says so under the page head, with the fix (tiles-studio.js).
+  globalThis.GraticulaTilesStudio?.tzNotice?.(doc, $("docTzNotice"));
   if (!again) drawDocScene(doc);
   // ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild — network-studio.js draws them.
   if (typeof netItem === "function") netItem(doc, $("docNetwork"));
@@ -36112,9 +36131,13 @@ async function showDocumentItem(id) {
   // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
   if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
   if (docSayNext) {
-    $("docSays").textContent = docSayNext;
+    // The focus moves first and the line follows it, so a screen reader reads the title and then the news rather than
+    // cutting one off with the other (UX review 2026-12-10).
+    const said = docSayNext;
     docSayNext = "";
+    $("docSays").textContent = "";
     $("docTitle").focus();
+    setTimeout(() => { $("docSays").textContent = said; }, 150);
   }
 }
 
@@ -36173,11 +36196,7 @@ async function drawDocScene(doc) {
   box.innerHTML = "";
   // D-546: a 3D Tiles archive whose tiles hold glTF 1.0 is kept and served, and a scene draws nothing of it; the server's
   // reading of its tiles is said here to everyone who can open it, with the open tool that upgrades them.
-  if (doc.kind === "3tz" && doc.contentWarning) {
-    box.innerHTML = `<h3>Tiles</h3><p class="warn-inline" id="docTilesWarning">${h(doc.contentWarning)}</p>`;
-    box.hidden = false;
-    return;
-  }
+  // That is said under the page head now, by tiles-studio.js (UX review 2026-12-10).
   if (doc.kind !== "slpk" || !doc.manages) return;
   const source = await api(`/content/scenes/${encodeURIComponent(doc.id)}/source`).catch(() => null);
   if (docOpen !== doc || !source) return;
@@ -36274,6 +36293,7 @@ function drawDocSide() {
           aria-label="Copy the item ID">Copy</button></dd>
       ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
         h(doc.url)}</a></dd>` : ""}
+      ${doc.url ? "" : globalThis.GraticulaTilesStudio?.tzUrlRow?.(doc) || ""}
       ${doc.app || definitionDoc(doc) ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
       ${(doc.app && !doc.size) || definitionDoc(doc) ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
       <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
@@ -36346,7 +36366,7 @@ function drawDocAbout(editing = false) {
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
-    ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
+    ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title and details</button>` : ""}
     <p class="hint" id="docAboutSays" role="status" aria-live="polite"></p>`;
 }
 
@@ -36720,8 +36740,11 @@ document.addEventListener("change", async event => {
     form.append("file", file);
     await sendDocument("PUT", `/content/documents/${encodeURIComponent(docOpen.id)}/data`, form, $("docReplaceBar"));
     await showDocumentItem(docOpen.id);
-    $("docSays").textContent = `Replaced with ${file.name} (${fileSize(file.size)}). Its address and sharing are as they were.${
-      docOpen?.contentWarning ? ` ${docOpen.contentWarning}` : ""}`;
+    const replaced = `Replaced with ${file.name} (${fileSize(file.size)}). Its address and sharing are as they were.${
+      docOpen?.kind === "3tz" && docOpen?.contentWarning ? " It will not draw in a scene yet; see the notice below." : ""}`;
+    $("docSays").textContent = "";
+    $("docReplace")?.focus();
+    setTimeout(() => { $("docSays").textContent = replaced; }, 150);
   } catch (e) {
     says.textContent = `Not replaced: ${lowerFirst(e.message || String(e))}`;
   } finally {
@@ -36827,7 +36850,8 @@ document.addEventListener("click", async event => {
     handedFile = null;
     // Said on the page it lands on, in its live line, once the page is drawn; focus goes to its title.
     docSayNext = `${made.title || file.name} is uploaded. It is ${made.sharing === "private" ? "yours alone until you share it"
-      : `shared: ${MAP_SCOPES.find(([v]) => v === made.sharing)?.[1] || made.sharing}`}.${made.contentWarning ? ` ${made.contentWarning}` : ""}`;
+      : `shared: ${MAP_SCOPES.find(([v]) => v === made.sharing)?.[1] || made.sharing}`}.${made.contentWarning
+      ? " It will not draw in a scene yet; see the notice below." : ""}`;
     navigateTo(`#/item/${encodeURIComponent(made.id)}`);
   } catch (e) {
     dialog.removeEventListener("close", stop);

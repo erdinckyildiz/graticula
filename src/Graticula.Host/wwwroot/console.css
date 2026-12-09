@@ -8235,3 +8235,18 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #rsvName[readonly] { background: var(--surface-2); }
 /* New item › Stream service (stream-studio.js, ADR-324): a checkbox beside its sentence. */
 #addItemBody label.check { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+
+/* D-546: a 3D Tiles archive whose tiles will not draw — the notice under its item page's head (tiles-studio.js). */
+#docTzNotice .tz-notice { align-items: flex-start; margin: var(--gap-3) 0 var(--gap-4); }
+#docTzNotice .tz-notice > .ico { margin-top: 2px; }
+.tz-body { flex: 1 1 16rem; min-width: 0; }
+.tz-body > p { margin: 0; }
+.tz-steps { margin: var(--gap-2) 0 0; padding-left: 1.4em; }
+.tz-steps li { margin: 0 0 var(--gap-2); }
+.tz-steps code { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; margin-right: var(--gap-2); }
+.tz-steps .tiny { vertical-align: middle; }
+.tz-acts { margin-top: var(--gap-2) !important; }
+/* The item page's edit link reads as the hosted page's does (UX review 2026-12-10). */
+button.tiny.ghost#docEditOpen { color: var(--link); text-decoration: underline; text-underline-offset: 2px; padding-inline: 0; justify-content: flex-start; }
+button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thickness: 2px; }
+@media (max-width: 600px) { .tz-steps .tiny { min-height: 44px; } }

@@ -24,7 +24,10 @@ const scState = { id: scQuery.get("id"), scene: null, view: null, user: null, ma
 function scSay(text, bad = false) {
   const status = sc$("status");
   status.textContent = text;
-  status.style.color = bad ? "var(--alert)" : "";
+  // A third state, "warn": a layer that is there and will not draw is a risk, not a fault (UX review 2026-12-10).
+  status.style.color = bad === "warn" ? "var(--warn)" : bad ? "var(--alert)" : "";
+  // On a phone the status shares the title's line; a warning takes a line of its own there, so it is read whole.
+  status.classList.toggle("warn", bad === "warn");
 }
 
 function scEscape(value) {
@@ -275,15 +278,18 @@ function scDrawLayers() {
     const group = layer.type === "group";
     const mine = !group && selected && selected.id === layer.id;
     const children = group ? layer.layers.toArray().slice().reverse() : [];
+    // D-546: a hosted 3D tiles layer whose tiles are glTF 1.0 says so on its row (scene-tiles.js).
+    const silent = !group && layer.loadStatus !== "failed" && layer.__contentWarning ? sctzRowNote(k) : null;
     return `
     <li class="${layer.visible ? "" : "off"}${mine ? " sel" : ""}${group ? " group" : ""}" data-layer="${k}">
       <div class="lhead">
         <input type="checkbox" data-act="visible" aria-label="Show ${title}" ${layer.visible ? "checked" : ""}>
         ${group ? `<span class="lname gname"><span class="ltitle">${title}</span><span class="lkind">Group · ${children.length} ${children.length === 1 ? "layer" : "layers"}</span></span>`
-          : `<button type="button" class="lname" data-act="select" aria-pressed="${mine ? "true" : "false"}" aria-controls="side">
+          : `<button type="button" class="lname" data-act="select" aria-pressed="${mine ? "true" : "false"}" aria-controls="side"${
+            silent ? ` aria-describedby="${silent.described}"` : ""}>
           <span class="ltitle">${title}</span><span class="lkind">${scEscape(scKind(layer))}${
             layer.loadStatus === "failed" ? ` · <span class="lnote">could not be read</span>`
-            : layer.__contentWarning ? ` · <span class="lnote" title="${scEscape(layer.__contentWarning)}">glTF 1.0, not drawn</span>` : ""}</span></button>`}
+            : silent ? silent.note : ""}</span></button>${silent ? silent.hidden : ""}`}
         <button type="button" class="lmore" data-act="menu" aria-expanded="${scState.menu === layer.id}" aria-controls="menu-${k}"
           aria-label="Actions for ${title}">&hellip;</button>
       </div>
@@ -420,7 +426,8 @@ function scLayerDetail(layer) {
   // Title, opacity and Zoom to first; where it comes from folded; Remove last and apart (design review).
   const source = `<details class="lsource"><summary>Source</summary><p>${scEscape(scKind(layer))}${
     layer.url ? `<code>${scEscape(layer.url)}</code>` : ""}</p></details>`;
-  let html = `<div class="ldetail" data-detail="${id}"><div class="lsec" data-section="props">`;
+  // D-546: the item page's notice, above the title, for a layer that will not draw (scene-tiles.js).
+  let html = `<div class="ldetail" data-detail="${id}"><div class="lsec" data-section="props">${sctzNoticeHtml(layer)}`;
   if (!edit) return html + `<div class="row"><button type="button" class="tiny" data-act="zoom">Zoom to</button></div>${source}</div></div>`;
 
   html += `<label class="field" for="ttl-${id}">Title in this scene</label>
@@ -1224,10 +1231,11 @@ async function scAddUrl(url, title, itemId, kind) {
     scDrawMode();
     said.textContent = `${layer.title || "The layer"} was added.`;
     if (layer.__contentWarning) {
-      // Said where the person is, and kept on the layer's row: the scene shows nothing for it and the SDK raises nothing.
-      said.className = "said bad";
-      said.textContent = `${layer.title || "The layer"} was added, and will not be drawn. ${layer.__contentWarning}`;
-      scSay(said.textContent, true);
+      // Said where the person is, in one clause, and kept on the layer's row and in its Properties, where the fix is:
+      // the scene shows nothing for it and the SDK raises nothing (UX review 2026-12-10).
+      said.className = "said warn";
+      said.textContent = sctzStatus(layer.title);
+      scSay(said.textContent, "warn");
     } else {
       scSaySummary();
       // One sentence, as the map says it (confirming review): what was added, then how many and whether saved.
@@ -2830,7 +2838,7 @@ async function scStart() {
     const silent = scLeaves().find(l => l.__contentWarning);
     if (!silent) return;
     scDrawLayers();
-    scSay(`${silent.title || "A 3D tiles layer"} is not drawn. ${silent.__contentWarning}`, true);
+    scSay(sctzStatus(silent.title || "A 3D tiles layer", true), "warn");
   });
   scState.scene.watch("basemap", () => scDrawBasemaps());
 

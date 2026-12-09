@@ -66,6 +66,39 @@ public sealed class ATilesArchiveOfGltfOneSaysSoTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// A deleted archive waits in the recycle bin as what it is: its ArcGIS type, not "document", so Studio and a portal
+    /// client name it a 3D tiles layer there (UX review 2026-12-10).
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_archive_is_named_by_its_type_in_the_recycle_bin()
+    {
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+        Assert.False(token is null, "No administrator credential.");
+
+        (HttpStatusCode made, string body) = await UploadAsync(root, token!, Archive(gltfOne: false), "zz-binned.3tz");
+        Assert.True(made == HttpStatusCode.Created, $"Uploading the archive answered {(int)made}: {body}");
+        string id = JsonDocument.Parse(body).RootElement.GetProperty("id").GetString()!;
+        (HttpStatusCode deleted, string said) = await RequestAsync(HttpMethod.Delete, $"{root}/content/documents/{id}", token!, json: null);
+        Assert.True(deleted == HttpStatusCode.OK, $"Deleting answered {(int)deleted}: {said}");
+
+        (_, string bin) = await RequestAsync(HttpMethod.Get, $"{root}/admin/recycle-bin", token!, json: null);
+        JsonElement? entry = null;
+
+        foreach (JsonElement e in JsonDocument.Parse(bin).RootElement.GetProperty("entries").EnumerateArray())
+        {
+            if (e.GetProperty("item").GetString() == id)
+            {
+                entry = e.Clone();
+            }
+        }
+
+        Assert.True(entry is not null, bin);
+        Assert.Equal("3DTiles Service", entry!.Value.GetProperty("kind").GetString());
+        await RequestAsync(HttpMethod.Delete, $"{root}/admin/recycle-bin/{entry.Value.GetProperty("id").GetString()}", token!, json: null);
+    }
+
     private async Task<(HttpStatusCode, string)> UploadAsync(string root, string token, byte[] archive, string name)
     {
         using MultipartFormDataContent form = new();
