@@ -967,7 +967,9 @@
         if (e instanceof ArcadeError) {
           if (e.line === null && this.line !== null) {
             const Kind = e.constructor;
-            throw new Kind(e.arcadeMessage, this.line);
+            const again = new Kind(e.arcadeMessage, this.line);
+            if (e.failedLayer) again.failedLayer = e.failedLayer;
+            throw again;
           }
           throw e;
         }

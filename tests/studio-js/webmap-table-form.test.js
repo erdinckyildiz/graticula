@@ -42,6 +42,21 @@ test("a calculated field, and one the form makes read-only for this row, are out
   const other = T.tfLocked(T.tfEvaluate(form, fields, { objectid: 2, reading: 3 }, null, info));
   assert.ok(!other.has("note"), "editable for another row");
   assert.ok(other.has("doubled"));
+  assert.equal(other.get("doubled").reason, "calculated");
+  assert.equal(locked.get("note").reason, "read-only");
+  assert.equal(T.tfLockWords(locked.get("doubled")), "Calculated by this layer's form.");
+  assert.equal(T.tfColumnTag([locked, other], "doubled"), "calculated", "calculated in every row");
+  assert.equal(T.tfColumnTag([locked, other], "note"), "", "read-only in one row only");
+});
+
+test("a multiple-choice question is answered in the card, not typed into a cell (UX review M1)", () => {
+  const choice = FI.compile({ formElements: [{ type: "field", fieldName: "label", label: "What it needs", requiredExpression: "yes",
+    inputType: { type: "multiple-choice", choices: [{ label: "Paint", value: "paint" }], maximumChoices: 1 } }],
+    expressionInfos: [{ name: "yes", expression: "true" }] });
+  const lock = T.tfLocked(T.tfEvaluate(choice, fields, { objectid: 1, label: "paint" }, null, info)).get("label");
+  assert.equal(lock.reason, "card");
+  assert.equal(T.tfLockWords(lock), "Answer What it needs in the feature card. Required.");
+  assert.equal(T.tfColumnTag([new Map([["label", lock]])], "label"), "in the card");
 });
 
 test("a changed row: what the form calculates goes with it, and a visible required field left empty refuses it", () => {
@@ -52,8 +67,8 @@ test("a changed row: what the form calculates goes with it, and a visible requir
 
   const refused = T.tfCheck(form, fields, before, { reading: 9 }, info);
   assert.deepEqual(refused.empty, ["label"]);
-  assert.equal(T.tfRequiredSentence(new Map(fields.map(f => [f.name, f])), refused.empty, "feature 1"),
-    "Label is required by this layer's form (feature 1).");
+  assert.equal(T.tfRequiredSentence(["Label"], "feature 1"), "Enter Label for feature 1 to save.");
+  assert.equal(T.tfRequiredSentence(["Label", "Reading", "Note"], "Station 1"), "Enter Label, Reading and Note for Station 1 to save.");
 
   const typed = T.tfCheck(form, fields, before, { reading: 9, label: "high" }, info);
   assert.deepEqual(typed.empty, []);

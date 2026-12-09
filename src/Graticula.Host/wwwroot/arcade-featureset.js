@@ -514,7 +514,11 @@
         if (this.loaded) return this.loaded;
         const got = this.source ? this.source(this.request) : null;
         if (!got) throw new FeatureSetNeeded(this.request);
-        if (got.error) throw new ArcadeError(`The layer this expression reads could not be read: ${got.error}`);
+        if (got.error) {
+          const failed = new ArcadeError(`The layer this expression reads could not be read: ${got.error}`);
+          failed.failedLayer = got.title || this.request.title || this.request.name || "this layer";
+          throw failed;
+        }
         const wanted = this.request.fields && !this.request.fields.includes("*")
           ? got.fields.filter(f => this.request.fields.some(n => n.toLowerCase() === f.name.toLowerCase()) || f.type === "esriFieldTypeOID")
           : got.fields;

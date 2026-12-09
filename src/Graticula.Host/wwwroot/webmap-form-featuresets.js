@@ -101,6 +101,20 @@ async function wmfsRead(request, held) {
   return { error: `a request of kind '${request.kind}' is not read here.` };
 }
 
+/** The title the reader knows a request's layer by: the map's layer, this layer, or the relationship's name. */
+function wmfsTitle(request, held) {
+  if (!request) return "a layer";
+  if (request.kind === "layer") return (held && held.layer && held.layer.title) || "this layer";
+  if (request.kind === "map") return (wmfsMapLayer(request) || {}).title || request.title || String(request.id ?? "a layer");
+  if (request.kind === "related") return request.name || "the related records";
+  return "a layer";
+}
+
+/** Forgets the reads that failed, so the next evaluation asks for them again (the card's Retry). */
+function wmfsForgetFailed() {
+  for (const [key, answer] of [...wmfsKept]) if (answer && answer.error) wmfsKept.delete(key);
+}
+
 /** Fetches what the form named and has not been fetched for this feature. Resolves true when something new arrived. */
 async function wmfsFetch(needed, held) {
   if (wmfsHeld !== held) return false;
@@ -113,7 +127,26 @@ async function wmfsFetch(needed, held) {
     } catch (e) {
       answer = { error: e.message || String(e) };
     }
+    if (answer && answer.error) answer.title = wmfsTitle(request, held);
     if (wmfsHeld === held) wmfsKept.set(wmfsKey(request), answer);
   }));
   return wmfsHeld === held;
 }
+
+// Retry, beside a value a layer that did not load kept from being calculated (UX review 2026-12-10, M5): the failed reads
+// are forgotten and the form is evaluated again, which asks for them again.
+document.addEventListener("click", event => {
+  const button = event.target instanceof Element ? event.target.closest("[data-wmf-retry]") : null;
+  const form = button && button.closest("form.wmf-form");
+  if (!form || typeof wmfApplyResult !== "function") return;
+  const held = wmIdentified.get(form.dataset.editing);
+  if (!held || wmfEditing.key !== form.dataset.editing) return;
+  wmfsForgetFailed();
+  // The button goes while the layer is read again; focus moves to the field it was for, not to the page.
+  const node = button.closest(".editfield");
+  const box = node && node.querySelector("input:not([type=hidden]), textarea, select");
+  (box || form.querySelector(".wmf-title") || form.querySelector("#editSays"))?.focus();
+  const live = form.querySelector("#wmfLive");
+  if (live) live.textContent = "Reading the layer again…";
+  wmfApplyResult(form, held, true);
+});

@@ -26,14 +26,37 @@
       editType: "UPDATE", layer: info || {}, geometry });
   }
 
-  /** The fields a row's form keeps out of the table's controls: read-only for that row, or calculated. */
+  /**
+   * The fields a row's form keeps out of the table's controls, each with why: `calculated`, `read-only` for that row, or
+   * `card` — a multiple-choice question, answered in the feature card's checkboxes, since a cell would take any text
+   * and save a value the choices and their limits refuse (UX review 2026-12-10, M1). Each says its label and whether it
+   * is required.
+   */
   function tfLocked(result) {
-    const locked = new Set();
+    const locked = new Map();
     for (const state of result.elements) {
       if (state.type !== "field" || !state.field) continue;
-      if (!state.editable || state.calculated) locked.add(state.field.name);
+      const input = (state.element && state.element.inputType) || {};
+      const reason = state.calculated ? "calculated" : !state.editable ? "read-only" : input.type === "multiple-choice" ? "card" : null;
+      if (reason) locked.set(state.field.name, { reason, label: (state.element && state.element.label) || state.field.alias || state.field.name, required: !!state.required });
     }
     return locked;
+  }
+
+  /** What a locked cell says to a screen reader and in its tooltip. */
+  function tfLockWords(lock) {
+    const said = lock.reason === "card" ? `Answer ${lock.label} in the feature card.`
+      : lock.reason === "calculated" ? "Calculated by this layer's form." : "Read-only in this layer's form.";
+    return lock.required ? `${said} Required.` : said;
+  }
+
+  /** The header tag of a column the form locks in every row for one reason, or "". */
+  function tfColumnTag(locks, name) {
+    if (!locks.length) return "";
+    const reasons = new Set(locks.map(row => (row && row.get(name) ? row.get(name).reason : null)));
+    if (reasons.size !== 1 || reasons.has(null)) return "";
+    const [reason] = reasons;
+    return reason === "card" ? "in the card" : reason;
   }
 
   /**
@@ -53,13 +76,13 @@
     return { empty, calculated, result };
   }
 
-  /** The sentence a refused row gets, in the card's words. */
-  function tfRequiredSentence(fieldsByName, empty, rowName) {
-    const names = empty.map(n => (fieldsByName.get(n) || {}).alias || n);
-    return `${names.join(", ")} ${names.length === 1 ? "is" : "are"} required by this layer's form${rowName ? ` (${rowName})` : ""}.`;
+  /** The sentence a refused row gets, by the form's labels: "Enter Reading for Station 1 to save." (M6). */
+  function tfRequiredSentence(labels, rowName) {
+    const list = labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}` : labels[0] || "";
+    return `Enter ${list} for ${rowName || "this row"} to save.`;
   }
 
-  const pure = { tfEvaluate, tfLocked, tfCheck, tfRequiredSentence };
+  const pure = { tfEvaluate, tfLocked, tfLockWords, tfColumnTag, tfCheck, tfRequiredSentence };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
   root.GraticulaTableForm = pure;
 
@@ -81,7 +104,7 @@
       try {
         return tfLocked(tfEvaluate(compiled, info.fields || [], feature.attributes || {}, feature.attributes || {}, info, feature.geometry || null));
       } catch {
-        return new Set();
+        return new Map();
       }
     });
   };
@@ -97,10 +120,11 @@
     for (const change of changes) {
       const feature = rows[change.index];
       if (!feature || change.problems.length) continue;
-      const { empty, calculated } = tfCheck(compiled, info.fields || [], feature.attributes || {}, change.changed, info, feature.geometry || null);
+      const { empty, calculated, result } = tfCheck(compiled, info.fields || [], feature.attributes || {}, change.changed, info, feature.geometry || null);
       Object.assign(change.changed, calculated);
       if (empty.length) {
-        change.formProblem = tfRequiredSentence(byName, empty, named ? named(feature) : "");
+        const labels = empty.map(n => ((result.byField.get(n) || {}).element || {}).label || (byName.get(n) || {}).alias || n);
+        change.formProblem = tfRequiredSentence(labels, named ? named(feature) : "");
         change.problems.push(change.formProblem);
         const controls = [...document.querySelectorAll(`#tableGrid [data-cell="${change.index}"]`)];
         const control = controls.find(c => empty.includes(c.dataset.field)) || controls[0] || null;

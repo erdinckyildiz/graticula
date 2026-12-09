@@ -31,6 +31,19 @@ test("a stored value splits into chosen values and kept ones, and joins back in 
   assert.equal(M.mcJoin({ ...input, choiceDelimiter: "|" }, ["grease-needed", "paint-needed"]), "paint-needed|grease-needed");
 });
 
+test("the rule is worded as it is enforced, and Select all is offered only when every choice may be chosen (UX review M2, M3)", () => {
+  const bounded = { ...input, minimumChoices: 1, maximumChoices: 2 };
+  assert.equal(M.mcRule(bounded, { ...field, nullable: false }), "Choose 1 or 2.");
+  assert.equal(M.mcRule(bounded, field), "Optional. If you answer, choose 1 or 2.");
+  assert.equal(M.mcRule({ ...input, minimumChoices: 1, maximumChoices: 3 }, { ...field, nullable: false }), "Choose 1 to 3.");
+  assert.equal(M.mcRule({ ...input, maximumChoices: 2 }, field), "Choose up to 2.");
+  assert.equal(M.mcRule({ ...input, minimumChoices: 2, maximumChoices: 2 }, { ...field, nullable: false }), "Choose 2.");
+  assert.equal(M.mcRule(input, field), "");
+  assert.equal(M.mcOffersAll({ ...input, includeSelectAllChoices: true }, field), true);
+  assert.equal(M.mcOffersAll({ ...input, includeSelectAllChoices: true, maximumChoices: 2 }, field), false, "three choices, two allowed");
+  assert.equal(M.mcOffersAll(input, field), false, "not asked for");
+});
+
 test("the fewest and most choices, with the specification's defaults", () => {
   assert.deepEqual(M.mcBounds(input, field), { least: 0, most: null });
   assert.deepEqual(M.mcBounds(input, { ...field, nullable: false }), { least: 1, most: null });

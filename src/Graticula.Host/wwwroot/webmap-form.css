@@ -130,3 +130,19 @@
 /* D-478: a table cell the layer's form calculates or keeps read-only, in edit mode — its value, not a control, set apart
    from the editable cells beside it (webmap-table-form.js). */
 #tableGrid td.wmtf-locked { color: var(--muted); background: var(--surface); padding: 2px 8px; }
+
+/* UX review 2026-12-10 of D-476/477/478. A multiple-choice question: rows of at least 24 px (target size), "Select all"
+   set apart above the choices, the rule under the question at its edge, and a count the input refuses marked on the
+   group as well as said. */
+#identify .wmf-form .wmmc label.check { min-height: 24px; }
+#identify .wmf-form .wmmc .wmmc-all { border-bottom: 1px solid var(--rule); padding-bottom: 4px; margin-bottom: 4px; }
+#identify .wmf-form .wmmc-rule { margin: 0 0 4px; }
+#identify .wmf-form .wmmc.wmmc-bad { outline: 2px solid var(--alert); outline-offset: 3px; border-radius: 4px; }
+#identify .wmf-form .wmmc input[aria-invalid="true"] { accent-color: var(--alert); }
+/* A calculated text is one line that does not resize; a value waiting for its layer says so in its tag. */
+#identify .wmf-form textarea.wmf-fixed { resize: none; min-height: 0; }
+#identify .wmf-form [aria-busy="true"] .wmf-calc { font-style: italic; }
+#identify .wmf-form .wmf-exprsays .tiny { margin-left: 4px; }
+/* A column the form sets in every row carries its tag in the header (M7). */
+#tableGrid th .wmtf-tag { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--muted);
+  border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }

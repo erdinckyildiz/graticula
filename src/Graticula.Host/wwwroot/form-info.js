@@ -349,9 +349,10 @@
         } catch (error) {
           if (error && error.name === "FeatureSetNeeded" && error.request) {
             needed.set(FS.formRequestKey(error.request), error.request);
-            return { pending: true };
+            return { pending: true, request: error.request };
           }
-          return { error: error.message || String(error) };
+          // A layer an expression reads that did not load names itself, so the card can say which (D-476 review, M5).
+          return { error: error.message || String(error), failedLayer: error.failedLayer || null };
         }
       };
       const condition = (element, property, fallback, state) => {
@@ -359,7 +360,7 @@
         if (typeof name !== "string") return fallback;
         const answer = run(name);
         if (answer.pending) return fallback;
-        if (answer.error) { state.errors[property] = answer.error; return fallback; }
+        if (answer.error) { state.errors[property] = answer.error; if (answer.failedLayer) state.failedLayer = answer.failedLayer; return fallback; }
         if (typeof answer.value !== "boolean") {
           state.errors[property] = `The expression answered ${Arcade.typeOf(answer.value)}, not a Boolean.`;
           return fallback;
@@ -395,8 +396,10 @@
               const answer = run(element.valueExpression);
               if (answer.pending) {
                 state.pending = true;
+                state.waitingFor = answer.request || null;
               } else if (answer.error) {
                 state.errors.valueExpression = answer.error;
+                if (answer.failedLayer) state.failedLayer = answer.failedLayer;
               } else {
                 const read = fromArcade(answer.value, field);
                 if (read.problem) {
