@@ -33,6 +33,8 @@ namespace Graticula.Conformance.Tests;
 [Collection("catalogue walk")]
 public sealed class ARegisteredTableEditedOutsideIsNoticedTests : ArcGisClient
 {
+    private const double Lon0 = 32.85, Lat0 = 39.92, Step = 0.001;
+
     private static string? Connection => ARegisteredLayerLeavesNothingBehindTests.Connection;
 
     private static async Task<string> AdministratorAsync(string root)
@@ -170,6 +172,78 @@ public sealed class ARegisteredTableEditedOutsideIsNoticedTests : ArcGisClient
             {
                 string user = Environment.GetEnvironmentVariable(UserVariable) ?? "root";
                 await RequestAsync(HttpMethod.Post, $"{root}/sharing/rest/content/users/{user}/items/{locator}/delete?f=json", token, null);
+            }
+
+            await CleanUpAsync(root, token, database, source);
+        }
+    }
+
+    /// <summary>D-510: a street inserted into a registered table by SQL is taken by the next routes within seconds.</summary>
+    [Fact]
+    public async Task A_network_over_a_registered_table_takes_a_street_inserted_by_SQL()
+    {
+        string root = await RequireServerAsync();
+        string token = await AdministratorAsync(root);
+        string database = $"zz_regnet_{Guid.NewGuid():N}"[..20];
+        string name = database.Replace("zz_regnet_", "zzrn", StringComparison.Ordinal);
+        string? source = null;
+        bool published = false;
+
+        string Line(int id, double x1, double y1, double x2, double y2) => FormattableString.Invariant(
+            $"insert into public.streets values ({id}, 'SRID=4326;LINESTRING({x1} {y1}, {x2} {y2})', 30)");
+
+        // Round the block: up, across, down. The straight way along the bottom is not there yet.
+        await ARegisteredLayerLeavesNothingBehindTests.CreateDatabaseAsync(database, withPostgis: true,
+            "create table public.streets (id integer primary key, shape geometry(LineString, 4326), kmh double precision)",
+            Line(1, Lon0, Lat0, Lon0, Lat0 + Step),
+            Line(2, Lon0, Lat0 + Step, Lon0 + Step, Lat0 + Step),
+            Line(3, Lon0 + Step, Lat0 + Step, Lon0 + Step, Lat0));
+
+        try
+        {
+            (source, string layer) = await PublishAsync(root, token, database, "streets", "LineString");
+
+            (HttpStatusCode made, string answer) = await RequestAsync(HttpMethod.Post, $"{root}/content/network-services", token,
+                JsonSerializer.Serialize(new { name, layer = root + layer, mapping = new { speedField = "kmh" } }));
+            Assert.True(made == HttpStatusCode.Created, $"Publishing the network answered {(int)made}: {answer}");
+            published = true;
+
+            string solve = $"{root}/rest/services/Network/{name}/NAServer/Route/solve?f=json&outSR=4326&stops="
+                + Uri.EscapeDataString(JsonSerializer.Serialize(new
+                {
+                    features = new object[]
+                    {
+                        new { geometry = new { x = Lon0, y = Lat0, spatialReference = new { wkid = 4326 } }, attributes = new { Name = "West" } },
+                        new { geometry = new { x = Lon0 + Step, y = Lat0, spatialReference = new { wkid = 4326 } }, attributes = new { Name = "East" } },
+                    },
+                }));
+
+            async Task<double> MetresAsync() =>
+                (await GetAsync(solve, token)).GetProperty("routes").GetProperty("features")[0]
+                    .GetProperty("attributes").GetProperty("Total_Kilometers").GetDouble() * 1000;
+
+            double round = await MetresAsync();
+            Assert.True(round > 250, $"Round the block is about 307 m; the route was {round:F0} m.");
+
+            // Another program adds the straight street along the bottom.
+            await ExecuteAsync(database, Line(4, Lon0, Lat0, Lon0 + Step, Lat0));
+
+            double now = round;
+            System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+            while (now > 100 && clock.Elapsed < TimeSpan.FromSeconds(30))
+            {
+                // The graph that answered before answers while the new one builds (ADR-322 §5.2).
+                await Task.Delay(500);
+                now = await MetresAsync();
+            }
+
+            Assert.True(now < 100, $"A street inserted by SQL was not taken in {clock.Elapsed.TotalSeconds:F0} s: the route is still {now:F0} m (D-510).");
+        }
+        finally
+        {
+            if (published)
+            {
+                await RequestAsync(HttpMethod.Delete, $"{root}/content/network-services/{name}", token, null);
             }
 
             await CleanUpAsync(root, token, database, source);
