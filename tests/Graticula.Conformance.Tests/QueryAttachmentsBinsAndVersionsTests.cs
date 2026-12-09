@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Xunit;
@@ -158,7 +159,8 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
 
             // What it does not do is refused with a reason, never ignored.
             foreach (string refused in (string[])[
-                "orderByFields=size DESC",
+                "orderByFields=nosuchfield",
+                "orderByFields=" + Uri.EscapeDataString("size SIDEWAYS"),
                 "attachmentsWhere=1%3D1",
                 "size=abc",
                 "size=100,10",
@@ -194,19 +196,152 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
             Assert.True(advanced.GetProperty("supportsQueryAttachmentsCountOnly").GetBoolean());
             Assert.True(advanced.GetProperty("supportsQueryAttachmentsWithReturnUrl").GetBoolean());
 
-            // Ordering is refused, so it is not advertised.
-            Assert.False(advanced.GetProperty("supportsQueryAttachmentOrderByFields").GetBoolean());
+            // D-462: ordering and EXIF are read, so both are advertised.
+            Assert.True(advanced.GetProperty("supportsQueryAttachmentOrderByFields").GetBoolean());
 
             Dictionary<string, bool> properties = layer.GetProperty("attachmentProperties").EnumerateArray()
                 .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("isEnabled").GetBoolean());
             Assert.True(properties["keywords"]);
             Assert.True(properties["size"]);
-            Assert.False(properties["exifInfo"], "no EXIF is read, so it must not say it is");
+            Assert.True(properties["exifInfo"], "EXIF is read when returnMetadata is asked, so it says so");
         }
         finally
         {
             await DropAsync(root, token, parts);
         }
+    }
+
+    [Fact]
+    public async Task Query_attachments_orders_by_the_fields_asked_and_reads_a_jpegs_exif_when_metadata_is_asked()
+    {
+        // D-462: orderByFields (12.0) and returnMetadata, from the queryAttachments reference
+        // (https://developers.arcgis.com/rest/services-reference/enterprise/query-attachments-feature-service-layer/).
+        (string root, string token, string feature, string[] parts, long first, long second) = await AttachedLayerAsync("zz_qa_order_");
+
+        try
+        {
+            using HttpClient http = Client();
+            await AttachJpegAsync(http, root, token, $"{feature}/{second}/addAttachment", "field-photo.jpg");
+            string ids = $"objectIds={first},{second}";
+
+            static string[] Names(JsonElement body) =>
+            [
+                .. body.GetProperty("attachmentGroups").EnumerateArray()
+                    .SelectMany(g => g.GetProperty("attachmentInfos").EnumerateArray())
+                    .Select(i => i.GetProperty("name").GetString()!),
+            ];
+
+            // Largest first, across the features; then by name, ascending when unsaid.
+            (HttpStatusCode status, JsonElement bySize) = await AskAsync(root, token,
+                $"{feature}/queryAttachments?{ids}&orderByFields={Uri.EscapeDataString("DATA_SIZE DESC")}&f=json");
+            Assert.True(status == HttpStatusCode.OK, $"orderByFields answered {(int)status}: {bySize}");
+            // Within each feature's group the attachments are in the order asked, and the groups follow the order of their
+            // first attachment in it (INFERRED, D-462): the largest attachment, 200 bytes, is feature two's.
+            long[][] sizes = [.. bySize.GetProperty("attachmentGroups").EnumerateArray()
+                .Select(g => g.GetProperty("attachmentInfos").EnumerateArray().Select(i => i.GetProperty("size").GetInt64()).ToArray())];
+            Assert.All(sizes, group => Assert.Equal(group.OrderByDescending(x => x), group));
+            Assert.Equal(4, sizes.Sum(g => g.Length));
+            Assert.Equal(second, bySize.GetProperty("attachmentGroups")[0].GetProperty("parentObjectId").GetInt64());
+
+            (_, JsonElement byName) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&orderByFields=name&f=json");
+            Assert.Equal(["field-photo.jpg", "photo-two.png", "photo-one.png", "sketch.png"], Names(byName));
+
+            // A page is cut from the order asked.
+            (_, JsonElement page) = await AskAsync(root, token,
+                $"{feature}/queryAttachments?{ids}&orderByFields={Uri.EscapeDataString("name DESC")}&resultRecordCount=1&f=json");
+            Assert.Equal(["sketch.png"], Names(page));
+
+            // EXIF: null unless asked; asked, the JPEG's groups and tags, and still null for a PNG.
+            static JsonElement Info(JsonElement body, string name) => body.GetProperty("attachmentGroups").EnumerateArray()
+                .SelectMany(g => g.GetProperty("attachmentInfos").EnumerateArray()).Single(i => i.GetProperty("name").GetString() == name);
+
+            (_, JsonElement plain) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&f=json");
+            Assert.Equal(JsonValueKind.Null, Info(plain, "field-photo.jpg").GetProperty("exifInfo").ValueKind);
+
+            (_, JsonElement asked) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&returnMetadata=true&f=json");
+            Assert.Equal(JsonValueKind.Null, Info(asked, "photo-one.png").GetProperty("exifInfo").ValueKind);
+            JsonElement exif = Info(asked, "field-photo.jpg").GetProperty("exifInfo");
+            Dictionary<string, JsonElement> tags = exif.EnumerateArray()
+                .SelectMany(g => g.GetProperty("tags").EnumerateArray())
+                .ToDictionary(t => t.GetProperty("name").GetString()!, t => t.GetProperty("value"));
+            Assert.Equal("Graticula Test Camera", tags["Model"].GetString());
+            Assert.Equal(6, tags["Orientation"].GetInt32());
+            Assert.Equal("2026:12:10 03:00:00", tags["DateTimeOriginal"].GetString());
+            Assert.Equal(41.00833333, tags["GPSLatitude"].GetDouble(), 6);
+            Assert.Equal(-29.5, tags["GPSLongitude"].GetDouble(), 6);
+            Assert.Contains(exif.EnumerateArray(), g => g.GetProperty("name").GetString() == "GPS");
+        }
+        finally
+        {
+            await DropAsync(root, token, parts);
+        }
+    }
+
+    /// <summary>
+    /// A JPEG the test writes: SOI, an APP1 Exif segment (little-endian TIFF; IFD0 with Model and Orientation and pointers to
+    /// the Exif and GPS IFDs; DateTimeOriginal; 41° 0' 30" N, 29° 30' W), and EOI — the layouts of ITU-T T.81 and Exif 2.32.
+    /// </summary>
+    internal static byte[] JpegWithExif()
+    {
+        List<byte> tiff = [];
+        void U16(int v) { tiff.Add((byte)v); tiff.Add((byte)(v >> 8)); }
+        void U32(long v) { for (int i = 0; i < 4; i++) tiff.Add((byte)(v >> (8 * i))); }
+        void Entry(int tag, int type, long count, long value) { U16(tag); U16(type); U32(count); U32(value); }
+
+        byte[] model = Encoding.ASCII.GetBytes("Graticula Test Camera ");
+        byte[] when = Encoding.ASCII.GetBytes("2026:12:10 03:00:00 ");
+        // Offsets from the TIFF header: IFD0 at 8 (4 entries), then Exif IFD (1 entry), GPS IFD (4 entries), then data.
+        const int Ifd0 = 8, Ifd0Size = 2 + (4 * 12) + 4;
+        const int ExifIfd = Ifd0 + Ifd0Size, ExifSize = 2 + 12 + 4;
+        const int GpsIfd = ExifIfd + ExifSize, GpsSize = 2 + (4 * 12) + 4;
+        int data = GpsIfd + GpsSize;
+        int modelAt = data, whenAt = modelAt + model.Length, latAt = whenAt + when.Length, lonAt = latAt + 24;
+
+        tiff.AddRange("II"u8.ToArray());
+        U16(42);
+        U32(Ifd0);
+        U16(4);
+        Entry(0x0110, 2, model.Length, modelAt);
+        Entry(0x0112, 3, 1, 6);
+        Entry(0x8769, 4, 1, ExifIfd);
+        Entry(0x8825, 4, 1, GpsIfd);
+        U32(0);
+        U16(1);
+        Entry(0x9003, 2, when.Length, whenAt);
+        U32(0);
+        U16(4);
+        Entry(0x0001, 2, 2, 'N');
+        Entry(0x0002, 5, 3, latAt);
+        Entry(0x0003, 2, 2, 'W');
+        Entry(0x0004, 5, 3, lonAt);
+        U32(0);
+        tiff.AddRange(model);
+        tiff.AddRange(when);
+        foreach ((long n, long d) in new[] { (41L, 1L), (0L, 1L), (30L, 1L), (29L, 1L), (30L, 1L), (0L, 1L) })
+        {
+            U32(n);
+            U32(d);
+        }
+
+        byte[] app1 = [.. "Exif  "u8.ToArray(), .. tiff];
+        int length = app1.Length + 2;
+        return [0xFF, 0xD8, 0xFF, 0xE1, (byte)(length >> 8), (byte)length, .. app1,
+            0xFF, 0xDB, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xD9];
+    }
+
+    private static async Task AttachJpegAsync(HttpClient http, string root, string token, string path, string name)
+    {
+        using MultipartFormDataContent form = new();
+        ByteArrayContent file = new(JpegWithExif());
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        form.Add(file, "attachment", name);
+        form.Add(new StringContent("json"), "f");
+
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"{root}{path}")) { Content = form };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await http.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"{path} answered {(int)response.StatusCode}: {body}");
     }
 
     // ---------- gdbVersion, outDistance ----------
