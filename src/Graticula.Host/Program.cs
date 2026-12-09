@@ -1371,6 +1371,8 @@ public static class Program
             // ADR-266: an edit that kept something tells the service's webhooks.
             WebhookRaiser webhooks = app.Services.GetRequiredService<WebhookRaiser>();
             app.Services.GetRequiredService<LayerConnections>().Edited = webhooks.RaiseAsync;
+            // D-471: a webhook's changesUrl window ends on the database's clock, as it begins.
+            webhooks.DatabaseClock = app.Services.GetRequiredService<LayerConnections>().DatabaseNowAsync;
 
             // ADR-207: where the attachments registered layers keep in the datastore are.
             app.Services.GetRequiredService<LayerConnections>().DatastoreConnection = DatastoreConnection(settings.PlatformStore);

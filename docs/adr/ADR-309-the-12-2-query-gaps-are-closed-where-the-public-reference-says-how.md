@@ -96,6 +96,19 @@ with 400**. The layer document gains `attachmentProperties` and `supportsQueryAt
 `supportsQueryAttachmentsWithReturnUrl` (true) and `supportsQueryAttachmentOrderByFields` (false) in
 `advancedQueryCapabilities`, only where attachments are kept. `supportsAttachmentsResizing` is not said: nothing is resized.
 
+*(Amended 2026-12-10, D-462: **`orderByFields` and EXIF are read.** `orderByFields` takes the attachment fields by either
+spelling (`id`/`ATTACHMENTID`, `name`/`ATT_NAME`, `contentType`/`CONTENT_TYPE`, `size`/`DATA_SIZE`, `keywords`/`KEYWORDS`),
+each with `ASC` or `DESC`, `ASC` when unsaid, as the
+[queryAttachments reference](https://developers.arcgis.com/rest/services-reference/enterprise/query-attachments-feature-service-layer/)
+writes it; a page is cut from that order, ties broken by feature and attachment id; the groups follow the order of their first
+attachment in it (`INFERRED`: the reference orders attachments and says nothing of groups). `returnMetadata=true` reads each
+JPEG attachment of the page's first 128 KB through the port `IExifReader` and answers `exifInfo` as the Maps SDK's `ExifInfo`
+shape, `[{name, tags: [{name, description, value}]}]`; the group names (`Exif IFD0`, `Exif SubIFD`, `GPS`) and a GPS
+coordinate as signed decimal degrees are `INFERRED`, Esri's own answer was not observed. Image metadata is Tier 2
+(build-vs-adopt §4) and no library that reads it is a dependency, so the implementation behind the port is the server's own
+reader of the Exif 2.32 layout for the listed tags only (`JpegExifReader`). `supportsQueryAttachmentOrderByFields` and
+`attachmentProperties`' `exifInfo` are now true. The per-feature `attachments` list still answers `exifInfo` null.)*
+
 **2. `gdbVersion`** other than empty, `sde.DEFAULT` or `DEFAULT` (any case) is **refused with 400** by the layer query,
 `queryTopFeatures`, the attachment/forms faces that share the query parser, `queryRelatedRecords`, and every edit operation
 (`applyEdits`, `addFeatures`, `updateFeatures`, `deleteFeatures`; with *Nothing was applied* in the sentence). The comment is
@@ -168,7 +181,9 @@ Conditions, each to be marked `**DISCHARGED 2026-…**` in its own text when met
 3. **`queryBins` asked of a layer on a non-PostGIS source by a client that matters** (D-461).
 4. **Dashboards, the Maps SDK or the ArcGIS API for Python is pointed at `queryBins` and reads a bin differently from §5 I-7 to
    I-10.** The pairings are the INFERRED ones; a measured difference against Esri's own answer replaces the inference.
-5. **`orderByFields` or EXIF on `queryAttachments` is asked for** (D-462).
+5. **`orderByFields` or EXIF on `queryAttachments` is asked for** (D-462). **DISCHARGED 2026-12-10**: both are read (§5.1's
+   amendment), with `QueryAttachmentsBinsAndVersionsTests` ordering a layer's attachments and reading the EXIF of a JPEG the
+   test writes, and `JpegExifReaderTests` (Host).
 
 ## 10. Dissent
 

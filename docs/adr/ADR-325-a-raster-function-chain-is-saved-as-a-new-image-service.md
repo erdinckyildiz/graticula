@@ -129,7 +129,7 @@ already computes them; a second implementation would answer a saved slope differ
      `processorType` are accepted and do nothing, since they change how fast, not what (INFERRED).
    - `outputRasterProperties` — refused by name when it is not empty: the server keeps no key properties on an image.
    - A request input is one of this server's image services the caller may read: `{"url": ".../ImageServer"}`, the
-     bare URL, or `{"itemId": …}`. A mosaic of several images is refused for now (D-520).
+     bare URL, or `{"itemId": …}`. ~~A mosaic of several images is refused for now (D-520).~~ *(Amended 2026-12-10, D-520 repaid: a mosaic is read as its service draws it with no `mosaicRule` and no `time` — its own order, ZOrder first — through the reader its exports use; the cell limit applies to the mosaic's grid. GenerateRaster takes no rule of its own for an input (INFERRED).)*
 3. **The functions.** Everything `RasterFunction.cs` computes — **Slope** (degrees, percent), **Aspect**,
    **Hillshade**, **Remap**, **Clip**, **Mask**, **Arithmetic**, **BandArithmetic**, **NDVI**, **ExtractBand**,
    **Statistics** — read by `RasterFunction.TryParseRule`, and **RasterCalculator** (map algebra over one or more

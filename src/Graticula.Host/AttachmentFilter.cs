@@ -73,9 +73,13 @@ internal sealed class AttachmentFilter
     /// <returns>Whether it does.</returns>
     public bool Matches(AttachmentInfo attachment) => _root.Test(attachment);
 
+    /// <summary>The attachment property a field name names, by any of its spellings, or null (D-462: <c>orderByFields</c> too).</summary>
+    internal static string? PropertyOf(string field) => Fields.TryGetValue(field, out string? property) ? property : null;
+
     // ---------- evaluation ----------
 
-    private static object? ValueOf(AttachmentInfo a, string property) => property switch
+    /// <summary>An attachment's value of one property: a number for <c>id</c> and <c>size</c>, text otherwise.</summary>
+    internal static object? ValueOf(AttachmentInfo a, string property) => property switch
     {
         "id" => (double)a.Id,
         "name" => a.Name,

@@ -94,7 +94,9 @@ internal static partial class AdminEndpoints
             return;
         }
 
-        await Results.Json(Describe(current, document)).ExecuteAsync(context).ConfigureAwait(false);
+        // D-546: a 3D Tiles archive whose tiles hold glTF 1.0 says so on its item page.
+        string? warning = await TilesContent.WarningForAsync(context.RequestServices, document, cancellation).ConfigureAwait(false);
+        await Results.Json(Describe(current, document, warning)).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     /// <summary>The file itself, if this caller may read it — always as a download.</summary>
@@ -307,8 +309,10 @@ internal static partial class AdminEndpoints
             Detail(new { title = made.Title, file = made.FileName, kind = made.Kind.Name, bytes = made.Size, sharing = PostgresSharing(made.Sharing) }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
+        // D-546: the upload's answer says when a 3D Tiles archive's tiles are glTF 1.0, which the scene will not draw.
+        string? warning = await TilesContent.WarningForAsync(context.RequestServices, made, cancellation).ConfigureAwait(false);
         context.Response.Headers.Location = $"/content/documents/{made.Id}";
-        await Results.Json(Describe(current, made), statusCode: StatusCodes.Status201Created).ExecuteAsync(context).ConfigureAwait(false);
+        await Results.Json(Describe(current, made, warning), statusCode: StatusCodes.Status201Created).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     /// <summary>Replaces a document's file, keeping its id, its description and its sharing.</summary>
@@ -374,7 +378,8 @@ internal static partial class AdminEndpoints
             Detail(new { file = after.FileName, fileBefore = before.FileName, kind = after.Kind.Name, bytes = after.Size }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
-        await Results.Json(Describe(current, after)).ExecuteAsync(context).ConfigureAwait(false);
+        string? warning = await TilesContent.WarningForAsync(context.RequestServices, after, cancellation).ConfigureAwait(false);
+        await Results.Json(Describe(current, after, warning)).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     /// <summary>What a document's update carries: its title, snippet and scope.</summary>
@@ -661,7 +666,13 @@ internal static partial class AdminEndpoints
         $"No document '{id}' that you can open. It may have been deleted, or it is not shared with you.";
 
     /// <summary>A document's description, as every answer here carries it.</summary>
-    private static object Describe(RequestPrincipal current, Document document)
+    /// <param name="current">The caller.</param>
+    /// <param name="document">The document.</param>
+    /// <param name="contentWarning">
+    /// What the server found in the content that the person should know before using it — D-546: a 3D Tiles archive
+    /// whose tiles hold glTF 1.0 — or null. Read only on the answers about one document, never in the list.
+    /// </param>
+    private static object Describe(RequestPrincipal current, Document document, string? contentWarning = null)
     {
         bool manages = LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization);
 
@@ -692,6 +703,7 @@ internal static partial class AdminEndpoints
             data = $"/content/documents/{document.Id}/data",
             thumbnail = document.HasThumbnail ? $"/content/documents/{document.Id}/thumbnail" : null,
             groups = manages ? document.SharedWithNames ?? [] : null,
+            contentWarning,
         };
     }
 

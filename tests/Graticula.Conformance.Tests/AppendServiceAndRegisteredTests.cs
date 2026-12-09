@@ -199,6 +199,62 @@ public sealed class AppendServiceAndRegisteredTests : ArcGisClient
     }
 
     [Fact]
+    public async Task A_service_level_append_into_hosted_layers_commits_all_of_them_or_none()
+    {
+        // D-464: the layers of a hosted service are tables of one datastore, written in one transaction. The second
+        // layer's column is an integer and the file's value is text, so the second fails — and the first, written before
+        // it, is rolled back with it.
+        string root = await RequireServerAsync();
+        string token = await TokenAsync(root) ?? throw new InvalidOperationException("No token: this test signs in.");
+        string service = $"zz_svctx_{Guid.NewGuid():N}"[..20];
+
+        await DefineAsync(token, root, service + "_a", service);
+        string design = JsonSerializer.Serialize(new
+        {
+            name = service + "_b",
+            geometryType = "Point",
+            fields = new[] { new { name = "num", type = "Integer" } },
+            sharing = "private",
+            serviceName = service,
+        });
+        (HttpStatusCode defined, string definedBody) = await SendAsync(
+            token, HttpMethod.Post, $"{root}/admin/hosted/define", new StringContent(design, Encoding.UTF8, "application/json"));
+        Assert.True(defined is HttpStatusCode.Created or HttpStatusCode.OK, $"Defining the integer layer answered {(int)defined}: {definedBody}");
+
+        string address = $"{root}/rest/services/hosted/{service}/FeatureServer";
+
+        try
+        {
+            string id = await UploadAsync(address, token, Points("one", "two"), "words.geojson");
+            (HttpStatusCode refused, string body) = await PostFormAsync(token, $"{address}/append", new()
+            {
+                ["layers"] = "[0,1]",
+                ["layerMappings"] = "[{\"id\":0},{\"id\":1,\"fieldMappings\":[{\"name\":\"num\",\"source\":\"name\"}]}]",
+                ["appendUploadId"] = id, ["appendUploadFormat"] = "geojson", ["f"] = "json",
+            });
+
+            Assert.True(refused == HttpStatusCode.BadRequest, $"A value that does not fit the second layer answered {(int)refused}: {body}");
+            Assert.Contains("no layer was written", body, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(0, await CountAsync(token, address, 0));
+            Assert.Equal(0, await CountAsync(token, address, 1));
+
+            // The same file into the first layer alone is written: what failed was the second layer, not the file.
+            string again = await UploadAsync(address, token, Points("one", "two"), "words.geojson");
+            (HttpStatusCode ok, string okBody) = await PostFormAsync(token, $"{address}/append", new()
+            {
+                ["layers"] = "[0]", ["layerMappings"] = "[{\"id\":0}]",
+                ["appendUploadId"] = again, ["appendUploadFormat"] = "geojson", ["f"] = "json",
+            });
+            Assert.True(ok == HttpStatusCode.OK, $"The first layer alone answered {(int)ok}: {okBody}");
+            Assert.Equal(2, await CountAsync(token, address, 0));
+        }
+        finally
+        {
+            await DropServiceAsync(token, root, service);
+        }
+    }
+
+    [Fact]
     public async Task A_JSON_Lines_file_is_appended_to_a_hosted_layer_and_a_bad_line_is_named()
     {
         string root = await RequireServerAsync();

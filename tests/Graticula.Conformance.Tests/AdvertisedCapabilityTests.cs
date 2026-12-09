@@ -83,7 +83,8 @@ public sealed class AdvertisedCapabilityTests : ArcGisClient
         ["supportsQueryAttachmentsWithReturnUrl"] =
             "a parameter of `queryAttachments`, not of `query`; AttachmentsAreQueriedAndReplacedTests asks for returnUrl",
         ["supportsQueryAttachmentOrderByFields"] =
-            "false: queryAttachments refuses orderByFields, which QueryAttachmentsBinsAndVersionsTests asserts",
+            "a parameter of `queryAttachments`, not of `query` (D-462); QueryAttachmentsBinsAndVersionsTests orders a layer's "
+            + "attachments by it on a layer it makes and attaches to",
         ["supportsTopFeaturesQuery"] =
             "it names an operation of its own, `queryTopFeatures`, not a parameter of `query`; "
             + "QueryTopFeaturesTests drives it against the same layer",

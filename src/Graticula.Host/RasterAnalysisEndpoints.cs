@@ -282,11 +282,6 @@ internal static class RasterAnalysisEndpoints
                 return (null, $"There is no image service '{said}' here that you may read.");
             }
 
-            if (found.Images is { Count: > 1 })
-            {
-                return (null, $"'{said}' is a mosaic of {found.Images.Count} images; GenerateRaster takes a single image for now (D-520).");
-            }
-
             if ((long)found.Info.Width * found.Info.Height > CellLimit)
             {
                 return (null, $"'{said}' has {(long)found.Info.Width * found.Info.Height:N0} cells; GenerateRaster reads images of at most {CellLimit:N0}.");
