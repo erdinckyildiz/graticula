@@ -606,7 +606,7 @@ test("the core a form uses is built", () => {
 test("an unknown name and a value that is no function", () => {
   fails("Foo(1)", /'Foo' is not a function/);
   fails("var f = 1; f(2)", /is a Number, not a function/);
-  fails("Number('1,365', ',###')", /Number is not built in Studio's form engine for a text pattern/);
+  equal("Number('1,365', ',###')", 1365); // a text pattern has been read since D-479
 });
 
 test("the interpreter has no door to JavaScript: no eval, no Function, no network", () => {

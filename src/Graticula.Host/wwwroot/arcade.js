@@ -944,6 +944,8 @@
       this.profile = new Map(Object.entries(profile || {}).map(([k, v]) => [k.toLowerCase(), v]));
       this.functions = functions;
       this.zone = options.zone;
+      // D-479: the execution locale — the language day and month names are written and read in. INFERRED: the reader's browser language, as the time zone is the browser's.
+      this.locale = options.locale || "en-US";
       this.refusedVariables = options.refusedVariables || {};
       // Where an extension's functions find what the caller lends them (arcade-featureset.js: the FeatureSets a
       // dashboard has fetched). The engine itself still makes no request (ADR-313).
@@ -1376,11 +1378,11 @@
   });
   builtin("Number", (_, args) => {
     arity("Number", args, 1, 2);
-    if (args.length === 2 && args[1] !== null && args[1] !== "") {
-      throw new NotBuiltFunction("The Arcade function Number is not built in Studio's form engine for a text pattern; "
-        + "Number(value) is.");
-    }
     const value = args[0];
+    // D-479: a text read by a pattern. INFERRED: a value that is not text is converted as it would be without one.
+    if (args.length === 2 && args[1] !== null && args[1] !== "" && typeof value === "string") {
+      return numberByPattern(value, toText(args[1]));
+    }
     if (value instanceof ArcDate) return value.ms;
     if (value instanceof ArcDateOnly) return value.epochUtc;
     if (value instanceof ArcTime) return value.ms;
@@ -1484,7 +1486,7 @@
       arity("Concatenate", args, 1, 3);
       const separator = args.length > 1 ? toText(args[1]) : "";
       const pattern = args.length > 2 ? args[2] : null;
-      return args[0].map(v => (pattern !== null && pattern !== "" ? formatText(v, pattern) : toText(v))).join(separator);
+      return args[0].map(v => (pattern !== null && pattern !== "" ? formatText(v, pattern, _.locale) : toText(v))).join(separator);
     }
     // INFERRED (ADR-235 §5.8): a first argument that is not an array joins every argument with no separator.
     return args.map(toText).join("");
@@ -1568,7 +1570,7 @@
     if (!/^[0-9a-f]{32}$/.test(hex)) return "";
     return guidText(hex, toText(args[1]));
   });
-  builtin("Text", (_, args) => { arity("Text", args, 1, 2); return formatText(args[0], args.length > 1 ? args[1] : null); });
+  builtin("Text", (_, args) => { arity("Text", args, 1, 2); return formatText(args[0], args.length > 1 ? args[1] : null, _.locale); });
   builtin("ToCharCode", (_, args) => {
     arity("ToCharCode", args, 1, 2);
     const text = toText(args[0]);
@@ -1984,6 +1986,8 @@
   });
 
   builtin("DateOnly", (interpreter, args) => {
+    // D-479: a format left empty reads the text as one argument does (ISO).
+    if (args.length === 2 && (args[1] === null || args[1] === "")) args = args.slice(0, 1);
     const zone = interpreter.zone;
     if (!args.length) { const p = partsOf(new ArcDate(Date.now(), zone)); return new ArcDateOnly(p.year, p.month + 1, p.day); }
     const first = args[0];
@@ -2001,7 +2005,11 @@
       if (first === null) return null;
       throw new ArcadeError(`DateOnly takes a number, text or a date; a ${typeOf(first)} was given.`);
     }
-    if (args.length === 2) throw new NotBuiltFunction("The Arcade function DateOnly is not built in Studio's form engine for a text pattern.");
+    if (args.length === 2) {
+      // D-479: a text read by a format.
+      if (first === null) return null;
+      return dateOnlyByFormat(toText(first), toText(args[1]), interpreter.locale);
+    }
     arity("DateOnly", args, 3);
     const [year, month, day] = args.map(a => Math.trunc(toNumber(a)));
     const d = new Date(Date.UTC(2000, 0, 1));
@@ -2013,6 +2021,8 @@
 
   const CLOCK = /^\s*(\d{1,2})(?::(\d{2}))?(?::(\d{2})(?:\.(\d{1,3}))?)?\s*([AaPp][Mm])?\s*$/;
   builtin("Time", (interpreter, args) => {
+    // D-479: a format left empty reads the text as one argument does.
+    if (args.length === 2 && typeof args[0] === "string" && (args[1] === null || args[1] === "")) args = args.slice(0, 1);
     if (!args.length) {
       const p = partsOf(new ArcDate(Date.now(), interpreter.zone));
       return new ArcTime(((p.hour * 60 + p.minute) * 60 + p.second) * 1000 + p.millisecond);
@@ -2040,7 +2050,10 @@
       if (first === null) return null;
       throw new ArcadeError(`Time takes a number, text or a date; a ${typeOf(first)} was given.`);
     }
-    if (args.length === 2 && typeof first === "string") throw new NotBuiltFunction("The Arcade function Time is not built in Studio's form engine for a text pattern.");
+    // D-479: a text read by a format.
+    if (args.length === 2 && typeof first === "string") {
+      return timeByFormat(first, toText(args[1]));
+    }
     arity("Time", args, 2, 4);
     const [hour, minute, second = 0, ms = 0] = args.map(a => Math.trunc(toNumber(a)));
     if (!(hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59 && ms >= 0 && ms <= 999)) return null;
@@ -2131,10 +2144,10 @@
   // INFERRED (ADR-235 §5.8): a pattern without grouping keeps only as many integer digits as it has placeholders, and a
   // half is rounded away from zero. Dates: the tokens the Text page lists; anything else is written as it is.
 
-  function formatText(value, pattern) {
+  function formatText(value, pattern, locale = "en-US") {
     if (pattern === null || pattern === undefined || pattern === "") return toText(value);
     const p = toText(pattern);
-    if (value instanceof ArcDate || value instanceof ArcDateOnly || value instanceof ArcTime) return formatDate(value, p);
+    if (value instanceof ArcDate || value instanceof ArcDateOnly || value instanceof ArcTime) return formatDate(value, p, locale);
     if (isNumber(value)) return formatNumber(value, p);
     return toText(value);
   }
@@ -2176,11 +2189,8 @@
   }
 
   const DATE_TOKENS = /\[[^\]]*\]|dddd|ddd|DDDD|DDD|DD|D|d|MMMM|MMM|MM|M|YYYY|YY|Y|hh|h|HH|H|mm|m|ss|s|SSS|A|a|ZZZZZ|ZZZZ|ZZZ|ZZ|Z/g;
-  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-    "November", "December"];
-
-  function formatDate(value, pattern) {
+  function formatDate(value, pattern, locale = "en-US") {
+    const names = namesOf(locale);
     let p;
     let zone = null;
     if (value instanceof ArcDate) { p = partsOf(value); zone = value.zone; }
@@ -2201,12 +2211,12 @@
         case "DD": return pad(p.day);
         case "DDD": case "DDDD": return String(yearDay);
         case "d": return String(p.weekday + 1); // 1–7, Sunday first, as the page lists it
-        case "ddd": return DAYS[p.weekday].slice(0, 3);
-        case "dddd": return DAYS[p.weekday];
+        case "ddd": return names.daysShort[p.weekday];
+        case "dddd": return names.days[p.weekday];
         case "M": return String(p.month + 1);
         case "MM": return pad(p.month + 1);
-        case "MMM": return MONTHS[p.month].slice(0, 3);
-        case "MMMM": return MONTHS[p.month];
+        case "MMM": return names.monthsShort[p.month];
+        case "MMMM": return names.months[p.month];
         case "Y": case "YYYY": return String(p.year);
         case "YY": return pad(p.year % 100);
         case "h": return String(hour12);
@@ -2234,6 +2244,226 @@
       }
     });
   }
+
+  // ---------------------------------------------------------------------------------------------------- patterns and locale
+  //
+  // D-479. Number(text, pattern), DateOnly(text, format) and Time(text, format) read text by a pattern, and Text(date,
+  // format) writes day and month names in the execution locale. Written from the function reference
+  // (developers.arcgis.com/arcade/function-reference/math_functions/#number, date_functions/#dateonly,
+  // date_functions/#time, text_functions/#text), read 2026-12-10, against the examples those pages print; grapy's
+  // `_patterns.py` (ADR-235 §5.3) is the same reading in Python.
+  //
+  // Number's pattern is the Text pattern read backwards: 0 a required digit, # an optional one, ',' a group separator,
+  // '.' the decimal point, '%' dividing by 100, ';' a negative pattern after the positive one, anything else literal
+  // text that must be there. The text has at least as many integer digits as the pattern's 0s, and between the 0 count
+  // and the 0-and-# count of fraction digits (Number('10.4', '00.00##') is NaN); group separators may stand anywhere in
+  // the integer digits.
+  //
+  // INFERRED, where the pages leave a choice (ADR-313 §7, listed there):
+  // (a) names follow the execution locale — the reader's browser language. Text(date, format) writes
+  //     day and month names from Intl in it; ddd and MMM are Intl's short names, which for English are the three
+  //     letters the page shows and for other languages are that language's own abbreviations (Turkish "Eyl", "Per").
+  // (b) DateOnly(text, format) reads names in the execution locale and in English, without regard to case.
+  // (c) Number(text, pattern) reads ',' as the group separator and '.' as the decimal point in every locale, although
+  //     the page's first example speaks of "a grouping separator appropriate for the local in which the expression is
+  //     executed": Studio never reads a separator from the browser's locale (ADR-313 §7 (o), the owner's one rule on
+  //     every screen), and a form's expression must answer the same for every reader of one record.
+  // (d) A is written and read as AM and PM in every locale, as the page lists it.
+  // (e) From grapy (ADR-235 §5.8): a single positive pattern also reads a leading minus sign; YY is 2000–2068 for 00–68
+  //     and 1969–1999 for 69–99; in a Time format M and MM read minutes, as the page's Time("12 05 04", "HH MM ss") does.
+
+  /** The execution locale: a tag Intl knows, or en-US. A browser page's own language when none is given. */
+  function localeOf(asked) {
+    let tag = asked;
+    if (!tag && typeof document !== "undefined" && typeof navigator !== "undefined") tag = navigator.language;
+    try {
+      return Intl.DateTimeFormat.supportedLocalesOf([tag || "en-US"])[0] || "en-US";
+    } catch {
+      return "en-US";
+    }
+  }
+
+  const localeNames = new Map();
+
+  /** A locale's day names (Sunday first) and month names, long and short, from Intl. */
+  function namesOf(locale) {
+    let found = localeNames.get(locale);
+    if (found) return found;
+    const make = options => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+    const long = make({ weekday: "long" });
+    const short = make({ weekday: "short" });
+    const month = make({ month: "long" });
+    const monthShort = make({ month: "short" });
+    // 1 January 2023 was a Sunday.
+    const days = [0, 1, 2, 3, 4, 5, 6].map(d => long.format(Date.UTC(2023, 0, 1 + d)));
+    const daysShort = [0, 1, 2, 3, 4, 5, 6].map(d => short.format(Date.UTC(2023, 0, 1 + d)));
+    const months = [...Array(12).keys()].map(m => month.format(Date.UTC(2023, m, 1)));
+    const monthsShort = [...Array(12).keys()].map(m => monthShort.format(Date.UTC(2023, m, 1)));
+    found = { days, daysShort, months, monthsShort };
+    localeNames.set(locale, found);
+    return found;
+  }
+
+  const escapeRegex = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  /** Number(text, pattern): the number, or NaN when the text does not follow the pattern. */
+  function numberByPattern(text, pattern) {
+    const sections = pattern.split(";");
+    for (let index = 0; index < Math.min(sections.length, 2); index++) {
+      const value = oneNumber(text, sections[index]);
+      if (value !== null) return index === 1 ? -value : value;
+    }
+    const trimmed = text.trim();
+    if (sections.length === 1 && trimmed.startsWith("-")) {
+      const value = oneNumber(trimmed.slice(1), sections[0]);
+      if (value !== null) return -value;
+    }
+    return NaN;
+  }
+
+  function oneNumber(text, pattern) {
+    const places = [...pattern].map((c, i) => ("0#,.".includes(c) ? i : -1)).filter(i => i >= 0);
+    if (!places.length) return null;
+    const first = places[0];
+    const last = places[places.length - 1];
+    const prefix = pattern.slice(0, first);
+    const core = pattern.slice(first, last + 1);
+    const suffix = pattern.slice(last + 1);
+    const dot = core.indexOf(".");
+    const integer = dot < 0 ? core : core.slice(0, dot);
+    const fraction = dot < 0 ? "" : core.slice(dot + 1);
+    const leastInteger = (integer.match(/0/g) || []).length;
+    const leastFraction = (fraction.match(/0/g) || []).length;
+    const mostFraction = (fraction.match(/[0#]/g) || []).length;
+    let expression = `^${escapeRegex(prefix)}([0-9,]*)`;
+    if (dot >= 0) {
+      expression += `(?:\\.([0-9]{${leastFraction},${mostFraction}}))${leastFraction === 0 ? "?" : ""}`;
+    }
+    expression += `${escapeRegex(suffix)}$`;
+    const found = new RegExp(expression).exec(text.trim());
+    if (!found) return null;
+    const digits = found[1].replace(/,/g, "");
+    const fractionDigits = found[2] || "";
+    if (digits.length < leastInteger || (!digits && !fractionDigits)) return null;
+    // Through decimal text, so '99.99%' is 0.9999 and not 0.9998999999999999.
+    const percent = (prefix + suffix).includes("%");
+    return Number(`${digits || "0"}.${fractionDigits || "0"}${percent ? "e-2" : ""}`);
+  }
+
+  /** A two-digit year's century (INFERRED e). */
+  function fullYear(text) {
+    const value = Number(text);
+    return text.length <= 2 ? value + (value <= 68 ? 2000 : 1900) : value;
+  }
+
+  const DATE_FORMAT_TOKENS = /\[[^\]]*\]|dddd|ddd|DDD|DD|D|d|MMMM|MMM|MM|M|YYYY|YY|Y/g;
+  const TIME_FORMAT_TOKENS = /\[[^\]]*\]|hh|h|HH|H|mm|m|MM|M|ss|s|SSS|A|a/g;
+  const NAME = "(\\p{L}[\\p{L}\\p{M}.]*)";
+  const PIECES = {
+    D: "(\\d{1,2})", DD: "(\\d{2})", DDD: "(\\d{1,3})", d: "([1-7])", ddd: NAME, dddd: NAME, M: "(\\d{1,2})",
+    MM: "(\\d{2})", MMM: NAME, MMMM: NAME, YYYY: "(\\d{4})", YY: "(\\d{2})", Y: "(\\d{1,4})", h: "(\\d{1,2})",
+    hh: "(\\d{2})", H: "(\\d{1,2})", HH: "(\\d{2})", m: "(\\d{1,2})", mm: "(\\d{2})", s: "(\\d{1,2})", ss: "(\\d{2})",
+    SSS: "(\\d{3})", A: "([AaPp][Mm])", a: "([AaPp][Mm])",
+  };
+
+  /** A format as a regular expression and the tokens its groups hold; a space in the format reads any run of space. */
+  function formatRegex(format, tokens) {
+    const groups = [];
+    let out = "^";
+    let at = 0;
+    const literal = text => escapeRegex(text).replace(/ +/g, "\\s+");
+    for (const match of format.matchAll(tokens)) {
+      out += literal(format.slice(at, match.index));
+      const token = match[0];
+      if (token.startsWith("[")) out += literal(token.slice(1, -1));
+      else { out += PIECES[token]; groups.push(token); }
+      at = match.index + token.length;
+    }
+    out += `${literal(format.slice(at))}$`;
+    return { regex: new RegExp(out, "u"), groups };
+  }
+
+  /** Where a name stands in a list, without regard to case, in the locale's lowering and plainly; -1 when absent. */
+  function nameIndex(name, list, locale) {
+    const plain = s => s.toLocaleLowerCase(locale).replace(/\.$/, "");
+    const wanted = plain(name);
+    return list.findIndex(entry => plain(entry) === wanted);
+  }
+
+  const ENGLISH = "en-US";
+
+  /** A month or a day name in the locale, then in English (INFERRED b); its index, or -1. */
+  function nameIn(name, pick, locale) {
+    const local = nameIndex(name, pick(namesOf(locale)), locale);
+    return local >= 0 ? local : nameIndex(name, pick(namesOf(ENGLISH)), ENGLISH);
+  }
+
+  /** DateOnly(text, format): the day, or null when the text does not follow the format or names no real day. */
+  function dateOnlyByFormat(text, format, locale = "en-US") {
+    const { regex, groups } = formatRegex(format, DATE_FORMAT_TOKENS);
+    const found = regex.exec(text.trim());
+    if (!found) return null;
+    let year = null;
+    let month = null;
+    let day = null;
+    let yearDay = null;
+    for (let i = 0; i < groups.length; i++) {
+      const token = groups[i];
+      const value = found[i + 1];
+      if (token === "D" || token === "DD") day = Number(value);
+      else if (token === "DDD") yearDay = Number(value);
+      else if (token === "M" || token === "MM") month = Number(value);
+      else if (token === "MMM" || token === "MMMM") {
+        const at = nameIn(value, n => (token === "MMM" ? n.monthsShort : n.months), locale);
+        if (at < 0) return null;
+        month = at + 1;
+      } else if (token === "Y" || token === "YY" || token === "YYYY") year = fullYear(value);
+      else if (token === "ddd" || token === "dddd") {
+        if (nameIn(value, n => (token === "ddd" ? n.daysShort : n.days), locale) < 0) return null;
+      }
+    }
+    if (year === null) return null;
+    if (yearDay !== null && month === null) {
+      const d = new Date(Date.UTC(2000, 0, 1));
+      d.setUTCFullYear(year, 0, yearDay);
+      if (d.getUTCFullYear() !== year || yearDay < 1) return null;
+      return new ArcDateOnly(year, d.getUTCMonth() + 1, d.getUTCDate());
+    }
+    const m = month ?? 1;
+    const dd = day ?? 1;
+    const d = new Date(Date.UTC(2000, 0, 1));
+    d.setUTCFullYear(year, m - 1, dd);
+    if (d.getUTCFullYear() !== year || d.getUTCMonth() !== m - 1 || d.getUTCDate() !== dd) return null;
+    return new ArcDateOnly(year, m, dd);
+  }
+
+  /** Time(text, format): the time, or null when the text does not follow the format or names no real time. */
+  function timeByFormat(text, format) {
+    const { regex, groups } = formatRegex(format, TIME_FORMAT_TOKENS);
+    const found = regex.exec(text.trim());
+    if (!found) return null;
+    let hour = 0;
+    let minute = 0;
+    let second = 0;
+    let ms = 0;
+    let half = null;
+    for (let i = 0; i < groups.length; i++) {
+      const token = groups[i];
+      const value = found[i + 1];
+      if (/^[hH]{1,2}$/.test(token)) hour = Number(value);
+      else if (/^(m|mm|M|MM)$/.test(token)) minute = Number(value);
+      else if (token === "s" || token === "ss") second = Number(value);
+      else if (token === "SSS") ms = Number(value);
+      else half = value.toUpperCase();
+    }
+    if (half !== null) {
+      if (hour < 1 || hour > 12) return null;
+      hour = (hour % 12) + (half === "PM" ? 12 : 0);
+    }
+    if (hour > 23 || minute > 59 || second > 59) return null;
+    return new ArcTime(((hour * 60 + minute) * 60 + second) * 1000 + ms);
+  }
+
 
   // ---------------------------------------------------------------------------------------------------- the catalogue
   //
@@ -2372,12 +2602,13 @@
 
   /**
    * Runs a program (or source text) with a profile, and answers { value, console }. `options.zone` is the execution
-   * time zone: "local" (the default), "UTC", an offset or an IANA name.
+   * time zone: "local" (the default), "UTC", an offset or an IANA name. `options.locale` is the execution locale, a BCP 47
+   * tag such as "tr-TR": the browser's language in a page, "en-US" elsewhere (D-479).
    */
   function run(program, profile = {}, options = {}) {
     const tree = typeof program === "string" ? parse(program) : program;
     const zone = zoneOf(options.zone || "local", LOCAL);
-    const interpreter = new Interpreter(profile, FUNCTIONS, { zone, refusedVariables: options.refusedVariables || FORM_REFUSED_VARIABLES, featureSets: options.featureSets || null });
+    const interpreter = new Interpreter(profile, FUNCTIONS, { zone, refusedVariables: options.refusedVariables || FORM_REFUSED_VARIABLES, featureSets: options.featureSets || null, locale: localeOf(options.locale) });
     const value = interpreter.run(tree);
     return { value: value === undefined ? null : value, console: interpreter.console };
   }
