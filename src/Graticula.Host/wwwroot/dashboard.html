@@ -173,7 +173,7 @@
   .dbBody { flex: 1 1 auto; min-height: 0; position: relative; overflow: auto; }
   .dbState { margin: auto; padding: 12px; text-align: center; color: var(--muted); font-size: 13px; max-width: 32em; }
   .dbState.bad { color: var(--alert); }
-  .dbNote { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+  .dbNote { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); flex: none; }
   .dbPlaceholder { margin: auto; padding: 14px; border: 1px dashed var(--rule-strong); border-radius: var(--round); text-align: center;
                    color: var(--muted); font-size: 13px; }
   .dbPlaceholder b { color: var(--ink); }
@@ -211,7 +211,8 @@
   .dbTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .dbTable th, .dbTable td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
   .dbTable th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; }
-  .dbTable th button { border: 0; background: none; padding: 0; min-height: 0; font-weight: 600; }
+  .dbTable th button { border: 0; background: none; padding: 0 2px; min-height: 24px; font-weight: 600; }
+  .dbTable th .dbSortArrow { margin-left: 4px; font-size: 10px; }
   .dbTable td.num, .dbTable th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .dbTable tr.on td { background: var(--accent-soft); }
   .dbTable button.pickrow { border: 0; background: none; padding: 0; min-height: 28px; text-align: left; color: var(--accent-ink);
@@ -222,7 +223,16 @@
   .dbDetails dt { color: var(--muted); }
   .dbDetails dd { margin: 0; overflow-wrap: anywhere; }
   .dbDetails .dbDetailsTitle { margin: 0 0 6px; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
-  .dbPager { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 6px; font-size: 12px; }
+  .dbPager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 6px; font-size: 12px; }
+  .dbPager span { white-space: nowrap; }
+  /* A narrow details card stacks each label over its value (UX review, 2026-12-09). */
+  .dbDetails { container-type: inline-size; }
+  @container (max-width: 240px) { .dbDetails dl { grid-template-columns: 1fr; } .dbDetails dd { margin-bottom: 4px; } }
+  /* One rule for a frame too small to draw in, whatever the widget: its body hidden, one line naming it. */
+  .dbWidget.dbTooSmall { overflow: hidden; padding: 2px 4px; }
+  .dbWidget.dbTooSmall > :not(.dbTooSmallNote) { display: none !important; }
+  .dbTooSmallNote { display: none; margin: 0; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dbWidget.dbTooSmall > .dbTooSmallNote { display: block; }
 
   .dbRich { font-size: 14px; overflow-wrap: anywhere; }
   .dbRich img { max-width: 100%; }
@@ -283,6 +293,10 @@
   #dbDesign button.danger:hover { background: var(--alert-soft); color: var(--alert); border-color: var(--alert); }
   .ddPhoneOnly { display: none; }
   #dbDesignSays.bad { color: var(--alert); }
+  #dbDesign .ddErr { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: var(--alert); }
+  #dbDesign .ddWarn { flex-basis: 100%; }
+  #dbDesign [aria-invalid="true"] { border-color: var(--alert); }
+  #dbDesign input.ddEmptyBand { opacity: .4; }
 
   /* A phone: the widgets stack in the layout's reading order, each as tall as its kind needs (ADR-320 §5.10). */
   @media (max-width: 760px) {

@@ -868,7 +868,8 @@
         if (!text) continue;
         seen.add(link.sourceId);
         const source = model.widgets.get(link.sourceId);
-        out.push({ sourceId: link.sourceId, source: source ? (stripTags(source.caption) || source.name || typeName(source.type)) : link.sourceId, text });
+        // `by` says how: a geometry filter reads as "within" the selection rather than "filtered by" it (UX review, 2026-12-09).
+        out.push({ sourceId: link.sourceId, source: source ? (stripTags(source.caption) || source.name || typeName(source.type)) : link.sourceId, text, by: link.by || "whereClause" });
       }
     }
     return out;
@@ -882,7 +883,11 @@
       const names = selection.values.map(v => (labels && labels[v === null ? "\u0000null" : String(v)]) || (v === null ? "Null" : String(v)));
       return selectionSummary(names, Infinity).replace(/ of Infinity$/, " values");
     }
-    if (selection.objectIds) return selection.objectIds.length ? (selection.objectIds.length === 1 ? "1 feature" : `${selection.objectIds.length} features`) : "";
+    if (selection.objectIds) {
+      // One feature is named by its label when the source gave one (its display field, or its first column).
+      if (selection.objectIds.length === 1 && typeof selection.label === "string" && selection.label) return selection.label;
+      return selection.objectIds.length ? (selection.objectIds.length === 1 ? "1 feature" : `${selection.objectIds.length} features`) : "";
+    }
     const has = v => v !== null && v !== undefined && v !== "";
     if (has(selection.min) && has(selection.max)) return `${format(selection.min, "min")} – ${format(selection.max, "max")}`;
     if (has(selection.min)) return `from ${format(selection.min, "min")}`;
@@ -1052,6 +1057,69 @@
       "var c = null;",
       ...rows.map(t => `if (v >= ${Number(t.threshold)}) { c = ${q(t.color)}; }`),
       `return { topText: ${q(texts.top)}, middleText: IIf(IsEmpty(v), "", Text(v, "#,##0.##")), middleTextColor: c, bottomText: ${q(texts.bottom)} };`].join("\n");
+  }
+
+  /**
+   * The designer's colour-band rows checked: `rows` are `{text, bad}` — the box's text and whether the browser could not
+   * read it as a number (`validity.badInput`) — and `colours` their colours. Answers per row `{value, error, warning}`:
+   * a row must be a number and above the row before it that has one; a colour under 3:1 against the card in either
+   * theme is a warning with its ratio, not an error. `cards` are the light and dark card colours.
+   */
+  function checkBands(rows, colours, cards = { light: "#ffffff", dark: "#0f1828" }, format = v => String(v)) {
+    let previous = null;
+    return rows.map((r, i) => {
+      const out = { value: null, error: "", warning: "" };
+      const text = String((r && r.text) ?? "").trim();
+      if (r && r.bad) { out.error = "Enter a number."; return out; }
+      if (text === "") return out;
+      const n = Number(text);
+      if (!Number.isFinite(n)) { out.error = "Enter a number."; return out; }
+      if (previous !== null && n <= previous) out.error = `Must be above ${format(previous)}, the row before.`;
+      else previous = n;
+      out.value = n;
+      const c = colours[i];
+      const ratios = [["light", contrast(c, cards.light)], ["dark", contrast(c, cards.dark)]].filter(([, x]) => x !== null && x < 3);
+      if (ratios.length) out.warning = `Hard to see: ${ratios.map(([t, x]) => `${x.toFixed(1)}:1 on the ${t} card`).join(", ")}; 3:1 or more reads well.`;
+      return out;
+    });
+  }
+
+  /**
+   * A number selector's settings checked as the designer edits them (UX review, 2026-12-09). Each of `min`, `max`,
+   * `step`, `first`, `second` is `{text, bad}`; answers `{min, max, step, first, second}` error sentences, "" when fine.
+   */
+  function checkNumberSelector(f, format = v => String(v)) {
+    const read = r => {
+      if (!r) return { n: null, error: "" };
+      if (r.bad) return { n: null, error: "Enter a number." };
+      const t = String(r.text ?? "").trim();
+      if (t === "") return { n: null, error: "" };
+      return Number.isFinite(Number(t)) ? { n: Number(t), error: "" } : { n: null, error: "Enter a number." };
+    };
+    const [min, max, step, first, second] = ["min", "max", "step", "first", "second"].map(k => read(f[k]));
+    if (!max.error && min.n !== null && max.n !== null && max.n <= min.n) max.error = `Must be above the lowest, ${format(min.n)}.`;
+    if (!step.error && step.n !== null && step.n <= 0) step.error = "Must be above 0.";
+    const inside = (v, label) => {
+      if (v.error || v.n === null) return;
+      if (min.n !== null && v.n < min.n) v.error = `Must be at least the lowest, ${format(min.n)}${label}.`;
+      else if (max.n !== null && v.n > max.n) v.error = `Must be at most the highest, ${format(max.n)}${label}.`;
+    };
+    inside(first, "");
+    inside(second, "");
+    if (!second.error && second.n !== null && first.n !== null && second.n < first.n) second.error = `Must not be below where it starts from, ${format(first.n)}.`;
+    return { min: min.error, max: max.error, step: step.error, first: first.error, second: second.error };
+  }
+
+  /** A number typed into one end of a range, held inside the range and the other end (UX review, 2026-12-09). */
+  function clampEnd(value, part, spec, other) {
+    if (value === "" || value === null || !Number.isFinite(Number(value))) return value;
+    let v = Number(value);
+    const has = x => x !== "" && x !== null && x !== undefined && Number.isFinite(Number(x));
+    const lo = part === "max" && has(other) ? Number(other) : spec.min;
+    const hi = part === "min" && has(other) ? Number(other) : spec.max;
+    if (lo !== null && lo !== undefined && v < lo) v = lo;
+    if (hi !== null && hi !== undefined && v > hi) v = hi;
+    return v;
   }
 
   /** Whether an expression is one `thresholdScript` wrote (and the designer may rewrite), or the author's own. */
@@ -1437,7 +1505,7 @@
     runFormatting, formattingScript,
     selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
-    isNumberSelector, numberSelectorSpec, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
+    isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
