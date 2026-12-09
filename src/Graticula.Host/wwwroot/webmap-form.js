@@ -1033,6 +1033,11 @@ function wmfControlMarkup(element, field, value, input, describedBy = `edit-${fi
       <label class="check wmf-switch"><input type="checkbox" role="switch" id="wmf-s-${name}" data-wmf-proxy="${name}" data-on="${wmEscape(on)}" data-off="${wmEscape(off)}"${String(value) === on ? " checked" : ""}
         aria-describedby="${described}"> ${wmEscape((coded.find(c => String(c.code) === on) || {}).name || on)}</label>`;
   }
+  // A multiple-choice input is a group of checkboxes (form-multichoice.js, D-477); one it cannot draw stays a text box.
+  if (type === "multiple-choice" && typeof wmmcMarkup === "function") {
+    const drawn = wmmcMarkup(element, field, value, input, described, id);
+    if (drawn) return drawn;
+  }
   if (type === "combo-box" && coded.length) {
     const noValue = field.nullable !== false && input.showNoValueOption !== false;
     return `<select id="${wmEscape(id)}" data-field="${name}" aria-describedby="${described}">
@@ -1147,7 +1152,8 @@ function wmfWriteValue(form, field, value) {
   if (field.type === "esriFieldTypeDate") control.value = wmLocalInput(value);
   else control.value = value === null || value === undefined ? "" : String(value);
   for (const proxy of form.querySelectorAll(`[data-wmf-proxy="${CSS.escape(field.name)}"]`)) {
-    if (proxy.type === "radio") proxy.checked = proxy.value === control.value;
+    if ((proxy.dataset.wmmc !== undefined || proxy.dataset.wmmcAll) && typeof wmmcShow === "function") wmmcShow(proxy, control, form);
+    else if (proxy.type === "radio") proxy.checked = proxy.value === control.value;
     else if (proxy.type === "checkbox") proxy.checked = control.value === proxy.dataset.on;
     else if (proxy.dataset.wmfNumber) proxy.value = control.value;
     else if (proxy.type === "date") proxy.value = control.value.slice(0, 10);
@@ -1297,7 +1303,8 @@ function wmfOnCardInput(event) {
   if (target.dataset.wmfProxy) {
     const control = form.querySelector(`[data-field="${CSS.escape(target.dataset.wmfProxy)}"]`);
     if (control) {
-      if (target.type === "radio") control.value = target.value;
+      if ((target.dataset.wmmc !== undefined || target.dataset.wmmcAll) && typeof wmmcRead === "function") wmmcRead(form, target, control);
+      else if (target.type === "radio") control.value = target.value;
       else if (target.type === "checkbox") control.value = target.checked ? target.dataset.on : target.dataset.off;
       else if (target.dataset.wmfNumber) wmfReadNumber(form, target, control, event.type === "change");
       else if (target.type === "date") {
