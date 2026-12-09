@@ -199,3 +199,11 @@ None recorded.
    findings repaired, as ADR-315 condition 5 records, and no button appears on any sign-in page while the server is
    not set up for Windows. **The button itself was not seen**: the fixture has no IWA, and the reviewer simulated only
    the provider screen's set-up state, not a sign-in page with the button on it.
+   *2026-12-10 (branch n1210-studio): the button has now been put in front of a reviewer, and not yet reviewed.* A
+   fixture started with `Graticula__Iwa__Enabled=true` and an `iwa` provider (`Windows`, accounts made on first
+   sign-in as viewers) shows **Sign in with Windows** on `/studio/`'s and `/server/`'s sign-in page and on the OAuth
+   page (`/sharing/rest/oauth2/authorize?client_id=arcgisprodesktop&response_type=code&expiration=-1&redirect_uri=urn:ietf:wg:oauth:2.0:oob`),
+   and the provider in Studio › Organization › Settings › Security › Sign-in (`/studio/signin`); screenshots at 1366,
+   390 and 320 px were handed to the design review. Seen in passing, for that review: the Studio page draws the button
+   as a secondary, outlined button above the password form, the OAuth page as a filled primary one in its own colour.
+   The condition stays partly discharged until the review's findings are repaired.
