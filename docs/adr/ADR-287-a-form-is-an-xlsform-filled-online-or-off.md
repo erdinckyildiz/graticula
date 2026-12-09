@@ -1747,8 +1747,15 @@ per device, and finds a conflict from the record's own last-edited time, not fro
    held ten rows, ten distinct records, each with one attachment of exactly the size the device made, each
    `created_user` the member — so after the restart the session cookie was traded for a token as §5.5 says. Two
    limits: the photos were made in the page and handed to the file input, so the camera picker was not exercised; and
-   a member who left *Keep me signed in* clear waits for sign-in after a restart, by design. **The iPhone half is
-   open**, and the client's note stays.
+   a member who left *Keep me signed in* clear waits for sign-in after a restart, by design. **Measured again
+   2026-12-09, closing the first limit:** Chrome 157 on the same image, the fixture over plain HTTP on `localhost`
+   through `adb reverse` (a secure context, so the service worker registers without the self-signed certificate).
+   Ten records filled 10:28–10:31 in flight mode with the tunnel removed, **each photo taken with the device's camera
+   app** through the file input's `capture` picker (71–75 KB, about 11 s a record); Outbox 10, the layer empty.
+   Chrome force-stopped, the device rebooted twice (one boot killed part-way, one cold boot), and at 10:33 flight
+   mode was still on and the page, opened offline from the service worker, still read Outbox 10. The signal restored
+   at 10:34:27: Outbox 0 by 10:34:38, and the layer held ten rows, each with exactly one `image/jpeg` attachment
+   (71,887–75,850 bytes), uploaded 10:34:33–10:34:35. **The iPhone half is open**, and the client's note stays.
 3. **The first version's list is written down** in this ADR before the client is built: question types, functions
    and appearances, each one either supported or refused. That list is what the evaluator is tested against and what
    condition 5 refuses by. **DISCHARGED 2026-11-08:** §5.10. What is on it was confirmed through
