@@ -225,8 +225,14 @@ observation is written there on the ingest node — updated where a row has that
 the hosted layer's own edit path, so its webhooks, tiles and editor tracking behave as for any edit. The document then
 carries `keepLatestArchive`. A write that fails does not refuse the POST: the observation has already been pushed, and
 the failure is logged (INFERRED). Studio offers it when the stream's fields were taken from a hosted layer: that layer
-keeps the latest observations. Two nodes inserting the first row of one new track at once can both insert it
-([D-515](../architecture-debt.md)).
+keeps the latest observations. ~~Two nodes inserting the first row of one new track at once can both insert it
+([D-515](../architecture-debt.md)).~~ **Amended 2026-12-10 (D-515 repaid):** the lookup and the write run under a
+transaction-scoped advisory lock in the platform store, keyed by the store's schema and the stream
+(`pg_advisory_xact_lock(hashtext(current_schema()), hashtext('stream-latest:' || id))`), beside the per-node semaphore,
+so one stream's latest rows are written by one node of the site at a time. The customer's layer gets no unique
+constraint and the store no migration; the price is one pooled store connection for the length of a write. Tested by
+`AStreamKeepsOneLatestRowPerTrackOnEveryNodeTests` (30 new tracks, each POSTed twice to each of two nodes at once: one
+row each; without the lock 28 of 30 had two).
 
 ### 5.8 Sharing
 
@@ -318,7 +324,8 @@ arrives next.
 5. **The latest per track.** An observation POSTed to a stream with a latest-per-track layer updates that track's one
    row there, or inserts it, tested against a fixture.
    **DISCHARGED 2026-12-08** — `A_stream_keeps_each_tracks_latest_observation_in_a_hosted_layer`: two tracks, four
-   observations, one row each holding the last. The cross-node first insert is [D-515](../architecture-debt.md).
+   observations, one row each holding the last. The cross-node first insert was [D-515](../architecture-debt.md), repaid 2026-12-10
+   (§5.7).
 6. **Studio.** The stream screen makes a stream, shows its ingest URL and a `curl`, and draws its live feed; reviewed
    by the ux-designer agent, phone and desktop.
    *(Open: the screens are built and driven headless at 1366 and 390 pixels on 2026-12-08 — New item › Stream
