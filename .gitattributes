@@ -1,0 +1,9 @@
+# Shell scripts keep LF in every checkout, Windows included.
+#
+# Found 2026-12-10 running compose.standby.yaml (ADR-319 condition 7): Git for Windows checks text out with CRLF by
+# default (core.autocrlf=true), and compose mounts deploy/standby/*.sh into the datastore containers as they are on
+# disk. bash then reads `set -euo pipefail\r` and stops with "set: pipefail: invalid option name" -- measured with the
+# datastore image -- so a Windows user with Docker Desktop got two datastore containers that never started. The images'
+# own scripts are copied by `docker build` from the same checkout and would break the same way. Every .sh in the index
+# is already LF, so this changes no file in the repository; it changes what a Windows checkout writes to disk.
+*.sh text eol=lf

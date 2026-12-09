@@ -11,6 +11,7 @@ using Graticula.Platform.Postgres;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Graticula.Host.Streams;
 
@@ -28,8 +29,12 @@ namespace Graticula.Host.Streams;
 /// subscribers. It is logged.
 /// </para>
 /// <para>
-/// <b>One writer per stream at a time on a node</b>, so two POSTs for one track cannot both find no row and both insert.
-/// Across nodes the same race exists and is the debt D-515.
+/// <b>One writer per stream at a time on a site</b>, so two POSTs for one track cannot both find no row and both insert:
+/// a semaphore per stream on this node, and under it a transaction-scoped advisory lock in the platform store every node
+/// shares, keyed by the store's schema and the stream, held from the lookup to the write's end (D-515, repaid
+/// 2026-12-10). The layer is the customer's table and gets no unique constraint; the store's lock costs one pooled
+/// connection for the length of a write and no migration. A store that cannot be reached fails the write as it would
+/// have failed reading the stream, and it is logged.
 /// </para>
 /// </remarks>
 internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log)
@@ -104,8 +109,15 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
 
         SemaphoreSlim gate = _locks.GetOrAdd(stream.Id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellation).ConfigureAwait(false);
+        IAsyncDisposable? siteLock = null;
         try
         {
+            // D-515: the site's lock on this stream, released when the transaction ends with the connection's return.
+            if (context.RequestServices.GetService<NpgsqlDataSource>() is { } store)
+            {
+                siteLock = await LockAsync(store, stream.Id, cancellation).ConfigureAwait(false);
+            }
+
             PublishedLayer? layer = await LayerAsync(context, latest, cancellation).ConfigureAwait(false);
             if (layer is null || !layer.Definition.HasIntegerIdentity)
             {
@@ -168,7 +180,57 @@ internal sealed partial class StreamLatestWriter(ILogger<StreamLatestWriter> log
         }
         finally
         {
+            if (siteLock is not null)
+            {
+                await siteLock.DisposeAsync().ConfigureAwait(false);
+            }
+
             gate.Release();
+        }
+    }
+
+    /// <summary>The advisory lock a site's nodes take before writing a stream's latest rows (D-515).</summary>
+    internal const string LockSql = "select pg_advisory_xact_lock(hashtext(current_schema()), hashtext(@key))";
+
+    /// <summary>
+    /// Takes the site-wide lock for a stream's latest-per-track writes: a transaction on a store connection holding
+    /// <c>pg_advisory_xact_lock</c>. Disposing what is returned rolls the transaction back, which releases the lock, and
+    /// returns the connection to its pool.
+    /// </summary>
+    /// <param name="store">The platform store's pool.</param>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <returns>What holds the lock.</returns>
+    internal static async Task<IAsyncDisposable> LockAsync(NpgsqlDataSource store, string streamId, CancellationToken cancellation)
+    {
+        NpgsqlConnection connection = await store.OpenConnectionAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellation).ConfigureAwait(false);
+            await using NpgsqlCommand take = new(LockSql, connection, transaction);
+            take.Parameters.AddWithValue("key", "stream-latest:" + streamId);
+            await take.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
+            return new Held(connection, transaction);
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private sealed class Held(NpgsqlConnection connection, NpgsqlTransaction transaction) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await transaction.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                await connection.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 

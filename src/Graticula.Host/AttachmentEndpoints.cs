@@ -169,8 +169,8 @@ internal static class AttachmentEndpoints
     /// (the reference's name for the attachments filter), <c>size</c> as <c>min,max</c>, <c>resultOffset</c> and
     /// <c>resultRecordCount</c> are read since 2026-11-21 (ADR-309 §1), and the last two page over attachments, or over features
     /// when only counts are asked. <c>returnCountOnly</c> was ignored before that and the answer was a list, which is the
-    /// silent degradation ADR-008 §2 forbids. <c>attachmentsWhere</c> (not a REST name) and <c>orderByFields</c> are refused rather
-    /// than ignored: each shapes the answer, and a caller who sent one and got another would be answered a different question.
+    /// silent degradation ADR-008 §2 forbids. <c>attachmentsWhere</c> (not a REST name) is refused rather than ignored.
+    /// <c>orderByFields</c> and <c>returnMetadata</c> (EXIF, as <c>exifInfo</c>) are read since 2026-12-10 (D-462).
     /// </para>
     /// <para>
     /// <b>The same reads the per-feature listing makes</b>, one per feature, so the two cannot
@@ -213,15 +213,17 @@ internal static class AttachmentEndpoints
             return;
         }
 
-        // Sorting the attachments is a 12.0 parameter this server does not implement, and it is refused rather than
-        // ignored: a caller who sent it and got another order was answered a different question.
-        if (Value("orderByFields").Trim().Length > 0)
+        // D-462: `orderByFields` (12.0), "one or more field names found in the attachmentInfos object", each followed by
+        // ASC or DESC, ASC when unsaid (the queryAttachments reference). A field it does not name is refused by name.
+        if (!TryOrder(Value("orderByFields"), out List<(string Property, bool Descending)> order, out string? orderError))
         {
-            await Refuse(context, 400,
-                "'orderByFields' is not supported by queryAttachments here, and it is refused rather than ignored, "
-                + "because it orders the answer. Attachments come back by feature, then by attachment id.").ConfigureAwait(false);
+            await Refuse(context, 400, orderError!).ConfigureAwait(false);
             return;
         }
+
+        // D-462: `returnMetadata=true` answers each JPEG attachment's EXIF in `exifInfo`; otherwise it is null, as the
+        // reference says.
+        bool metadata = string.Equals(Value("returnMetadata").Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
         AttachmentFilter? attachmentFilter = null;
 
@@ -406,6 +408,22 @@ internal static class AttachmentEndpoints
             }
         }
 
+        // D-462: ordered by the fields asked, then as before — by feature and attachment id — so a page is cut from one
+        // order every time. The groups follow the order of their first attachment in it (INFERRED: the reference orders
+        // attachments and says nothing of the groups they are answered in).
+        if (order.Count > 0)
+        {
+            IOrderedEnumerable<(long Parent, AttachmentInfo Attachment)> sorted = kept.OrderBy(_ => 0);
+            foreach ((string property, bool descending) in order)
+            {
+                sorted = descending
+                    ? sorted.ThenByDescending(k => AttachmentFilter.ValueOf(k.Attachment, property), AttachmentValues.Instance)
+                    : sorted.ThenBy(k => AttachmentFilter.ValueOf(k.Attachment, property), AttachmentValues.Instance);
+            }
+
+            kept = [.. sorted.ThenBy(k => k.Parent).ThenBy(k => k.Attachment.Id)];
+        }
+
         if (countOnly)
         {
             // Only a feature with an attachment is listed, as the reference says; a page counts features, because
@@ -422,7 +440,12 @@ internal static class AttachmentEndpoints
         }
         else
         {
-            foreach (IGrouping<long, (long Parent, AttachmentInfo Attachment)> parent in kept.Skip(offset).Take(pageSize).GroupBy(k => k.Parent))
+            List<(long Parent, AttachmentInfo Attachment)> page = [.. kept.Skip(offset).Take(pageSize)];
+            Dictionary<int, IReadOnlyList<Graticula.Features.ExifGroup>?> exif = metadata
+                ? await ExifOfAsync(context, store, page, cancellation).ConfigureAwait(false)
+                : [];
+
+            foreach (IGrouping<long, (long Parent, AttachmentInfo Attachment)> parent in page.GroupBy(k => k.Parent))
             {
                 long id = parent.Key;
 
@@ -438,7 +461,9 @@ internal static class AttachmentEndpoints
                         contentType = a.ContentType,
                         size = a.Size,
                         keywords = a.Keywords,
-                        exifInfo = (object?)null,
+                        exifInfo = exif.TryGetValue(a.Id, out IReadOnlyList<Graticula.Features.ExifGroup>? groupsOfTags) && groupsOfTags is not null
+                            ? groupsOfTags.Select(g => new { name = g.Name, tags = g.Tags.Select(t => new { name = t.Name, description = t.Description, value = t.Value }) })
+                            : null,
                         url = urls ? $"{layerUrl}/{id}/attachments/{a.Id}" : null,
                     }).ToArray(),
                 });
@@ -446,6 +471,82 @@ internal static class AttachmentEndpoints
         }
 
         await Results.Json(new { attachmentGroups = groups }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads <c>orderByFields</c> — <c>field [ASC|DESC], …</c> over the attachment properties (D-462) — or explains why not.
+    /// </summary>
+    internal static bool TryOrder(string text, out List<(string Property, bool Descending)> order, out string? error)
+    {
+        order = [];
+        error = null;
+
+        foreach (string part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string[] words = part.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            bool descending = words.Length == 2 && string.Equals(words[1], "DESC", StringComparison.OrdinalIgnoreCase);
+
+            if (words.Length > 2
+                || (words.Length == 2 && !descending && !string.Equals(words[1], "ASC", StringComparison.OrdinalIgnoreCase))
+                || AttachmentFilter.PropertyOf(words[0]) is not { } property)
+            {
+                error = $"'{part}' in 'orderByFields' is not a field of an attachment followed by ASC or DESC. The fields are "
+                    + "id, name, contentType, size and keywords (or ATTACHMENTID, ATT_NAME, CONTENT_TYPE, DATA_SIZE and KEYWORDS).";
+                return false;
+            }
+
+            order.Add((property, descending));
+        }
+
+        return true;
+    }
+
+    /// <summary>Orders attachment values: numbers as numbers, text ordinally ignoring case, a missing value first.</summary>
+    private sealed class AttachmentValues : IComparer<object?>
+    {
+        public static readonly AttachmentValues Instance = new();
+
+        public int Compare(object? x, object? y) => (x, y) switch
+        {
+            (null, null) => 0,
+            (null, _) => -1,
+            (_, null) => 1,
+            (double a, double b) => a.CompareTo(b),
+            _ => StringComparer.OrdinalIgnoreCase.Compare(Convert.ToString(x, CultureInfo.InvariantCulture), Convert.ToString(y, CultureInfo.InvariantCulture)),
+        };
+    }
+
+    /// <summary>
+    /// The EXIF of a page's JPEG attachments, by attachment id (D-462): each opened, its first bytes read — at most the
+    /// reader's <see cref="Graticula.Features.IExifReader.HeadBytes"/> — and closed. Only the page's, so a request opens at
+    /// most a page of attachments; a picture that is not a JPEG, or one with no EXIF, answers null.
+    /// </summary>
+    private static async Task<Dictionary<int, IReadOnlyList<Graticula.Features.ExifGroup>?>> ExifOfAsync(
+        HttpContext context, IAttachmentStore store, List<(long Parent, AttachmentInfo Attachment)> page, CancellationToken cancellation)
+    {
+        Graticula.Features.IExifReader reader = context.RequestServices.GetService(typeof(Graticula.Features.IExifReader)) as Graticula.Features.IExifReader
+            ?? JpegExifReader.Instance;
+        Dictionary<int, IReadOnlyList<Graticula.Features.ExifGroup>?> found = [];
+
+        foreach ((_, AttachmentInfo a) in page)
+        {
+            if (!a.ContentType.StartsWith("image/jpeg", StringComparison.OrdinalIgnoreCase) || found.ContainsKey(a.Id))
+            {
+                continue;
+            }
+
+            await using OpenAttachment? open = await store.OpenAsync(a.Id, cancellation).ConfigureAwait(false);
+            if (open is null)
+            {
+                continue;
+            }
+
+            byte[] head = new byte[(int)Math.Min(reader.HeadBytes, Math.Max(0, a.Size))];
+            int read = await open.Content.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellation).ConfigureAwait(false);
+            found[a.Id] = reader.Read(head.AsSpan(0, read));
+        }
+
+        return found;
     }
 
     /// <summary>Reads a non-negative integer paging parameter, empty meaning its default.</summary>

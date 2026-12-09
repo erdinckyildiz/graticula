@@ -111,13 +111,14 @@ internal sealed record LocatorDefinition(string? Folder, string Service, int Lay
 /// <param name="MaximumPoints">The most points one locator indexes; a layer with more is refused.</param>
 /// <param name="RegisteredMaxAge">How old a registered layer's index may be before a request rebuilds it.</param>
 /// <param name="MaxBatchSize">The most records one <c>geocodeAddresses</c> request geocodes.</param>
-internal sealed record LocatorSettings(int MaximumPoints, TimeSpan RegisteredMaxAge, int MaxBatchSize)
+/// <param name="Idle">How long an index nobody has asked is kept on a node before it is let go (D-525).</param>
+internal sealed record LocatorSettings(int MaximumPoints, TimeSpan RegisteredMaxAge, int MaxBatchSize, TimeSpan Idle = default)
 {
     /// <summary>The configuration section.</summary>
     public const string Section = "Graticula:Locators";
 
     /// <summary>The defaults.</summary>
-    public static LocatorSettings Default { get; } = new(2_000_000, TimeSpan.FromMinutes(60), 1000);
+    public static LocatorSettings Default { get; } = new(2_000_000, TimeSpan.FromMinutes(60), 1000, TimeSpan.FromHours(24));
 
     /// <summary>The batch size a client is advised to send.</summary>
     public int SuggestedBatchSize => Math.Min(MaxBatchSize, 150);
@@ -148,7 +149,8 @@ internal sealed record LocatorSettings(int MaximumPoints, TimeSpan RegisteredMax
         return new LocatorSettings(
             Whole("MaximumPoints", Default.MaximumPoints, 1, 20_000_000),
             TimeSpan.FromMinutes(Whole("RegisteredMaxAgeMinutes", (int)Default.RegisteredMaxAge.TotalMinutes, 1, 7 * 24 * 60)),
-            Whole("MaxBatchSize", Default.MaxBatchSize, 1, 10_000));
+            Whole("MaxBatchSize", Default.MaxBatchSize, 1, 10_000),
+            TimeSpan.FromMinutes(Whole("IdleMinutes", (int)Default.Idle.TotalMinutes, 1, 30 * 24 * 60)));
     }
 }
 
@@ -172,7 +174,9 @@ internal sealed record LocatorIndexState(
 /// <remarks>
 /// <para>
 /// <b>Keyed by a stamp</b>: a hosted layer's recorded change times (migration 127) and the definition's own time. A
-/// registered layer's table is written where this server cannot see, so its index is rebuilt by age instead.
+/// registered layer's table is written where this server cannot see, so its index is rebuilt when the table's own
+/// version moves — <see cref="RegisteredTableVersion"/>, PostgreSQL's write counters for the table, read on each request
+/// (D-526, repaid 2026-12-10) — and by age only where the source has no version to give.
 /// </para>
 /// <para>
 /// <b>Rebuilt behind the old one.</b> While a rebuild runs, the index it replaces answers; only a locator with no index
@@ -188,6 +192,8 @@ internal sealed partial class LocatorIndexes(
 
         public string? Stamp { get; set; }
 
+        public string? TableVersion { get; set; }
+
         public DateTimeOffset BuiltAt { get; set; }
 
         public long BuildMilliseconds { get; set; }
@@ -197,9 +203,15 @@ internal sealed partial class LocatorIndexes(
         public Task<(IndexGeocoder? Index, int Status, string? Why)>? Building { get; set; }
 
         public object Gate { get; } = new();
+
+        public DateTimeOffset LastAsked { get; set; }
     }
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private long _sweptTicks;
+
+    /// <summary>How often, at most, a request looks for idle indexes to let go (D-525).</summary>
+    internal static readonly TimeSpan SweepEvery = TimeSpan.FromMinutes(1);
 
     /// <summary>The settings.</summary>
     public LocatorSettings Settings => settings;
@@ -226,13 +238,15 @@ internal sealed partial class LocatorIndexes(
         }
 
         string stamp = StampOf(layer, document);
-        Entry entry = _entries.GetOrAdd(document.Id, _ => new Entry());
+        Entry entry = Track(document.Id);
         Task<(IndexGeocoder? Index, int Status, string? Why)> building;
+
+        // D-526: a registered table's own version, where its source can say; null for a hosted layer or one that cannot.
+        string? version = await RegisteredTableVersion.OfAsync(contexts, layer, cancellation).ConfigureAwait(false);
 
         lock (entry.Gate)
         {
-            bool stale = entry.Index is null || entry.Stamp != stamp
-                || (!layer.Definition.IsHosted && time.GetUtcNow() - entry.BuiltAt > settings.RegisteredMaxAge);
+            bool stale = entry.Index is null || entry.Stamp != stamp || (!layer.Definition.IsHosted && RegisteredStale(entry, version));
 
             if (!force && !stale)
             {
@@ -250,6 +264,15 @@ internal sealed partial class LocatorIndexes(
 
         return await building.WaitAsync(cancellation).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Whether a registered layer's index is behind its table: its version moved, where the source has one (D-526);
+    /// otherwise it is older than <see cref="LocatorSettings.RegisteredMaxAge"/>.
+    /// </summary>
+    private bool RegisteredStale(Entry entry, string? version) =>
+        version is not null
+            ? !string.Equals(version, entry.TableVersion, StringComparison.Ordinal)
+            : time.GetUtcNow() - entry.BuiltAt > settings.RegisteredMaxAge;
 
     /// <summary>What a locator's index is doing on this node.</summary>
     /// <param name="id">The locator's id.</param>
@@ -270,6 +293,51 @@ internal sealed partial class LocatorIndexes(
                 index is null ? null : entry.BuiltAt, entry.BuildMilliseconds, entry.Error, index is not null && entry.Building is not null);
         }
     }
+
+    /// <summary>
+    /// The entry a request for a locator uses, marked as asked now; and, at most once a <see cref="SweepEvery"/>, every
+    /// other index nobody has asked for <see cref="LocatorSettings.Idle"/> is let go (D-525). A deleted locator's index
+    /// goes the same way, since nothing asks for it again. One being built is kept until its build ends.
+    /// </summary>
+    /// <param name="id">The locator's id.</param>
+    /// <returns>Its entry.</returns>
+    private Entry Track(string id)
+    {
+        DateTimeOffset now = time.GetUtcNow();
+        Entry entry = _entries.GetOrAdd(id, _ => new Entry());
+        lock (entry.Gate)
+        {
+            entry.LastAsked = now;
+        }
+
+        long last = Interlocked.Read(ref _sweptTicks);
+        TimeSpan idle = settings.Idle > TimeSpan.Zero ? settings.Idle : LocatorSettings.Default.Idle;
+        if (now.UtcTicks - last >= SweepEvery.Ticks && Interlocked.CompareExchange(ref _sweptTicks, now.UtcTicks, last) == last)
+        {
+            foreach ((string other, Entry held) in _entries)
+            {
+                bool gone;
+                lock (held.Gate)
+                {
+                    gone = held.Building is null && now - held.LastAsked > idle;
+                }
+
+                if (gone && _entries.TryRemove(new KeyValuePair<string, Entry>(other, held)))
+                {
+                    Evicted(logger, other, idle.TotalMinutes);
+                }
+            }
+        }
+
+        return entry;
+    }
+
+    /// <summary>How many locators have an index entry on this node — for the tests.</summary>
+    internal int Held => _entries.Count;
+
+    /// <summary>Marks a locator asked, as a request does before it reads the index (and sweeps as it does).</summary>
+    /// <param name="id">The locator's id.</param>
+    internal void Asked(string id) => Track(id);
 
     /// <summary>Forgets a locator's index — when its item is gone.</summary>
     /// <param name="id">The locator's id.</param>
@@ -309,6 +377,10 @@ internal sealed partial class LocatorIndexes(
 
         try
         {
+            // D-526: the table's version before its rows, so an edit during the read leaves this build behind it.
+            string? version = (await LayerAsync(definition, CancellationToken.None).ConfigureAwait(false)).Layer is { } layer
+                ? await RegisteredTableVersion.OfAsync(contexts, layer, CancellationToken.None).ConfigureAwait(false)
+                : null;
             (AddressIndex? index, int status, string? why) = await ReadAsync(definition, CancellationToken.None).ConfigureAwait(false);
             watch.Stop();
 
@@ -324,6 +396,7 @@ internal sealed partial class LocatorIndexes(
 
                 entry.Index = new IndexGeocoder(index);
                 entry.Stamp = stamp;
+                entry.TableVersion = version;
                 entry.BuiltAt = time.GetUtcNow();
                 entry.BuildMilliseconds = watch.ElapsedMilliseconds;
                 entry.Error = null;
@@ -434,6 +507,10 @@ internal sealed partial class LocatorIndexes(
     [LoggerMessage(EventId = 2590, Level = LogLevel.Information,
         Message = "Locator {Id}: index of {Points} points built in {Milliseconds} ms. ADR-326.")]
     private static partial void Built(ILogger logger, string id, int points, long milliseconds);
+
+    [LoggerMessage(EventId = 2592, Level = LogLevel.Information,
+        Message = "Locator {Id}: its index was let go, nobody having asked for it in {Minutes} minutes; the next request builds it again. D-525.")]
+    private static partial void Evicted(ILogger logger, string id, double minutes);
 
     [LoggerMessage(EventId = 2591, Level = LogLevel.Warning,
         Message = "Locator {Id}: the index could not be built: {Reason} ADR-326.")]

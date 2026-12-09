@@ -571,4 +571,64 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
     }
 
     private static string Json(object value) => JsonSerializer.Serialize(value);
+    /// <summary>
+    /// D-520: a mosaic is an input, read as its service draws it with no rule. Two images side by side, of 100 and 200,
+    /// make one grid; doubled, each half keeps its own value and the result covers both.
+    /// </summary>
+    [Fact]
+    public async Task A_mosaic_is_read_as_its_service_draws_it()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        using HttpClient http = Unverified();
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string mosaic = $"zz_mos_{stamp}", doubled = $"zz_mos2_{stamp}";
+        List<string> made = [mosaic];
+
+        using (MultipartFormDataContent form = new())
+        {
+            form.Add(new ByteArrayContent(MosaicCatalogConformanceTests.Constant(100)), "file", "west.tif");
+            form.Add(new ByteArrayContent(MosaicCatalogConformanceTests.Constant(200, 30.08)), "file", "east.tif");
+            form.Add(new StringContent(mosaic), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, $"{root}/admin/coverages/upload") { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage uploaded = await http.SendAsync(upload);
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        }
+
+        try
+        {
+            made.Add(doubled);
+            JsonElement result = await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Json(new
+                {
+                    rasterFunction = "RasterCalculator",
+                    rasterFunctionArguments = new
+                    {
+                        InputNames = Names,
+                        Expression = "dem * 2",
+                        Rasters = new object[] { new { url = $"{root}/rest/services/hosted/{mosaic}/ImageServer" } },
+                    },
+                }),
+                ["outputName"] = Json(new { serviceProperties = new { name = doubled } }),
+            });
+            string url = result.GetProperty("url").GetString()!;
+
+            (_, JsonElement described) = await SendAsync(http, token, HttpMethod.Get, $"{url}?f=json");
+            Assert.Equal(16, (int)Math.Round(described.GetProperty("extent").GetProperty("xmax").GetDouble() * 100)
+                - (int)Math.Round(described.GetProperty("extent").GetProperty("xmin").GetDouble() * 100));
+            Assert.Equal("200", await IdentifyAsync(http, token, url, "30.025,40.975"));
+            Assert.Equal("400", await IdentifyAsync(http, token, url, "30.125,40.975"));
+        }
+        finally
+        {
+            foreach (string name in made)
+            {
+                using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
+                remove.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage _ = await http.SendAsync(remove);
+            }
+        }
+    }
 }

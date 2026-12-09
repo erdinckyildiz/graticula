@@ -380,7 +380,24 @@ internal static partial class ArcGisAppendEndpoints
 
         List<Written> done = [];
 
-        foreach (Target target in targets)
+        // D-464: hosted layers are tables of the one datastore, so they are written in one transaction — all of them or
+        // none. A service with a registered layer among them is written layer by layer, each in its own, as before: a
+        // registered layer is written through its own source's writer, which is not this connection.
+        bool together = targets.All(t => !t.Registered);
+
+        if (together)
+        {
+            if (await HostedDataEndpoints.WriteUpdatesAsync(
+                    context, [.. targets.Select(t => (t.Layer, t.Mappings, t.Only))], loaded.Dataset, importer, contexts, tiles,
+                    catalog, audit, warmer, upsert, cancellation).ConfigureAwait(false) is not { } all)
+            {
+                return;
+            }
+
+            done.AddRange(targets.Select((t, i) => new Written(t.Layer, all[i].Rows + all[i].Updated)));
+        }
+
+        foreach (Target target in together ? Enumerable.Empty<Target>() : targets)
         {
             if (await WriteAsync(
                     context, target, loaded.Dataset, replace: false, upsert, importer, contexts, connections, tiles, catalog, audit,

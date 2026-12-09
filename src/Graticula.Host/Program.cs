@@ -224,6 +224,14 @@ public static class Program
             if (StoreHosts.IsMultiHost(settings.PlatformStore))
             {
                 StoreEpoch.Load(Path.Combine(settings.StatePath, "store-epoch.json"));
+
+                // D-496: and the site's, in the shared server directories, so a node that has never run starts knowing
+                // the newest timeline any node of the site has seen -- without asking the store, which may be the old
+                // primary come back.
+                if (settings.ServerDirectories is { } shared)
+                {
+                    StoreEpoch.LoadShared(Path.Combine(shared, "store-epoch.json"));
+                }
             }
 
             // ADR-258: a GeocodeServer over a Photon the operator runs, only when one is configured.
@@ -1225,6 +1233,14 @@ public static class Program
             streams.Site = site;
             site.OnInline(SiteAnnouncements.Stream, streams.Heard);
 
+            // D-518: a node whose ear was lost asks the others to send again what they announced meanwhile.
+            site.Reconnected = streams.AskReplay;
+            site.On(SiteAnnouncements.StreamReplay, streams.ReplayAskedAsync);
+            site.OnInline(SiteAnnouncements.StreamReplayed, streams.HeardReplay);
+
+            // D-517: a POST another node admitted takes a token here too, so the ingest limit is the site's.
+            site.OnInline(SiteAnnouncements.StreamAdmitted, streams.Charge);
+
             // ADR-317: another node's restore closes this one's gate until the store it reaches holds no restore marker.
             BackupOperations restores = app.Services.GetRequiredService<BackupOperations>();
             NpgsqlDataSource datastorePool = app.Services.GetRequiredKeyedService<NpgsqlDataSource>(DatastorePool);
@@ -1355,6 +1371,8 @@ public static class Program
             // ADR-266: an edit that kept something tells the service's webhooks.
             WebhookRaiser webhooks = app.Services.GetRequiredService<WebhookRaiser>();
             app.Services.GetRequiredService<LayerConnections>().Edited = webhooks.RaiseAsync;
+            // D-471: a webhook's changesUrl window ends on the database's clock, as it begins.
+            webhooks.DatabaseClock = app.Services.GetRequiredService<LayerConnections>().DatabaseNowAsync;
 
             // ADR-207: where the attachments registered layers keep in the datastore are.
             app.Services.GetRequiredService<LayerConnections>().DatastoreConnection = DatastoreConnection(settings.PlatformStore);

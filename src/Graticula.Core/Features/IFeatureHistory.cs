@@ -40,6 +40,19 @@ public interface IFeatureHistory
     /// </remarks>
     Task<DateTimeOffset?> OldestOpenWriteAsync(CancellationToken cancellationToken) => Task.FromResult<DateTimeOffset?>(null);
 
+    /// <summary>
+    /// This layer's database's own clock, now — D-471 — or null when the engine does not say.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The database's time, or null.</returns>
+    /// <remarks>
+    /// A history row is stamped by the database's clock; a generation compared with it is taken from the same clock, so
+    /// the two agree whatever the application server's clock says. <b>Null by default</b>, and the caller then keeps the
+    /// application's time: only PostgreSQL keeps replicas and change tracking (D-420), and every other engine's history is
+    /// read through its own faces.
+    /// </remarks>
+    Task<DateTimeOffset?> DatabaseNowAsync(CancellationToken cancellationToken) => Task.FromResult<DateTimeOffset?>(null);
+
     /// <summary>Turns history on: makes the table and the trigger, and records every feature as it is now.</summary>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>How many features the history begins with.</returns>

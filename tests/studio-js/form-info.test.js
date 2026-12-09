@@ -218,7 +218,7 @@ test("a failing expression is treated as absent, and its error is reported again
     expressionInfos: [
       { name: "broken", expression: "$feature.height >" },
       { name: "notBool", expression: "1" },
-      { name: "geometry", expression: "Area($feature) > 3" },
+      { name: "geometry", expression: "AreaGeodetic($feature) > 3" },
       { name: "no", expression: "false" },
       { name: "missingField", expression: "$feature.nope" },
     ],
@@ -230,7 +230,7 @@ test("a failing expression is treated as absent, and its error is reported again
   assert.equal(height.editable, true, "an editable expression refusing a function: editable");
   assert.match(height.errors.visibilityExpression, /expected|found/);
   assert.match(height.errors.requiredExpression, /answered Number, not a Boolean/);
-  assert.match(height.errors.editableExpression, /The Arcade function Area is not built in Studio's form engine/);
+  assert.match(height.errors.editableExpression, /The Arcade function AreaGeodetic is not built in Studio's form engine/);
   assert.equal(result.values.label, "typed", "a calculated value that fails keeps what was there");
   assert.match(result.byField.get("label").errors.valueExpression, /no field 'nope'/);
   assert.match(result.byField.get("needs_trimming").errors.visibilityExpression, /no expression named 'nowhere'/);

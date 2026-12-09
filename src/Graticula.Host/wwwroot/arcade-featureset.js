@@ -16,6 +16,10 @@
   from 1, in the order of its group values; groups are ordered by their values, ascending, before any OrderBy; the
   standard deviation and variance are the sample ones; Filter's SQL is the subset `sqlTest` reads.
 
+  Since 2026-12-10 (D-476) also a form's: `$map` and `$layer`, FeatureSetByName, FeatureSetById and
+  FeatureSetByRelationshipName, read the same way — the editing card lends the layers of its web map — and the
+  FeatureSet overloads of Intersects, Contains and Within over arcade.js's planar relations.
+
   One global, GraticulaArcadeFeatureSets, because Studio's classic scripts share one namespace.
 */
 (function (root) {
@@ -483,6 +487,122 @@
         return statistic(kind, fs.features.map(f => sqlValue(sqlTree(expr), sqlGet(f), vars)));
       }, firstFS);
     }
+
+    // ---- a form's FeatureSets: $layer, $map, FeatureSetByName, FeatureSetById, FeatureSetByRelationshipName (D-476)
+    //
+    // The form calculation and constraint profiles give `$layer` (the layer being edited), `$map` (its web map's layers)
+    // and the feature's relationships (developers.arcgis.com/arcade/profiles/form-calculation). As for dashboards, no
+    // request is made here: each is a FeatureSet whose features are read the first time an expression looks at them,
+    // from the caller's `featureSets`; when the caller has not fetched it yet, `FeatureSetNeeded` says which, the caller
+    // fetches it (the editing card, webmap-form-featuresets.js) and evaluates the form again.
+
+    /** `$map`: the web map's layers, which FeatureSetByName and FeatureSetById read from. */
+    class ArcFeatureSetCollection {
+      get arcadeType() { return "FeatureSetCollection"; }
+    }
+
+    /** A FeatureSet read when first looked at: from `source(request)`, or `FeatureSetNeeded` until it has been fetched. */
+    class ArcLazyFeatureSet extends ArcFeatureSet {
+      constructor(request, source, zone) {
+        super([], [], null, false);
+        this.request = request;
+        this.source = source;
+        this.zone = zone;
+        this.loaded = null;
+      }
+      load() {
+        if (this.loaded) return this.loaded;
+        const got = this.source ? this.source(this.request) : null;
+        if (!got) throw new FeatureSetNeeded(this.request);
+        if (got.error) {
+          const failed = new ArcadeError(`The layer this expression reads could not be read: ${got.error}`);
+          failed.failedLayer = got.title || this.request.title || this.request.name || "this layer";
+          throw failed;
+        }
+        const wanted = this.request.fields && !this.request.fields.includes("*")
+          ? got.fields.filter(f => this.request.fields.some(n => n.toLowerCase() === f.name.toLowerCase()) || f.type === "esriFieldTypeOID")
+          : got.fields;
+        this.loaded = { fields: wanted, features: got.features.map(j => featureOf(this.request.geometry === false ? { attributes: j.attributes } : j, wanted, this.zone)),
+          geometryType: got.geometryType || null, truncated: !!got.truncated };
+        return this.loaded;
+      }
+      get fields() { return this.load().fields; }
+      set fields(_) { /* read from the source */ }
+      get features() { return this.load().features; }
+      set features(_) { /* read from the source */ }
+      get geometryType() { return this.load().geometryType; }
+      set geometryType(_) { /* read from the source */ }
+      get truncated() { return this.load().truncated; }
+      set truncated(_) { /* read from the source */ }
+    }
+
+    const fieldList = given => (Array.isArray(given) ? given.map(toText) : ["*"]);
+    const needsSource = (interpreter, fn) => {
+      if (!interpreter.featureSets) throw new NotBuiltFunction(`The Arcade function ${fn} is not built in Studio's form engine here: ${NO_NETWORK}.`, interpreter.line);
+      return interpreter.featureSets;
+    };
+
+    builtin("FeatureSetByName", (interpreter, args) => {
+      arity("FeatureSetByName", args, 2, 4);
+      const source = needsSource(interpreter, "FeatureSetByName");
+      return new ArcLazyFeatureSet({ kind: "map", title: toText(args[1]), fields: fieldList(args[2]), geometry: args.length > 3 ? args[3] === true : true },
+        source, interpreter.zone);
+    }, args => args[0] instanceof ArcFeatureSetCollection);
+
+    builtin("FeatureSetById", (interpreter, args) => {
+      arity("FeatureSetById", args, 2, 4);
+      const source = needsSource(interpreter, "FeatureSetById");
+      return new ArcLazyFeatureSet({ kind: "map", id: toText(args[1]), fields: fieldList(args[2]), geometry: args.length > 3 ? args[3] === true : true },
+        source, interpreter.zone);
+    }, args => args[0] instanceof ArcFeatureSetCollection);
+
+    builtin("FeatureSetByRelationshipName", (interpreter, args) => {
+      arity("FeatureSetByRelationshipName", args, 2, 4);
+      const source = needsSource(interpreter, "FeatureSetByRelationshipName");
+      const feature = args[0];
+      const oidField = feature.schema && feature.schema.objectIdField;
+      const objectId = oidField ? feature.attributes.get(oidField) : null;
+      const fields = fieldList(args[2]);
+      // A feature not saved yet has no related records (INFERRED): an empty FeatureSet rather than a request.
+      if (objectId === null || objectId === undefined) return new ArcFeatureSet([], [], null, false);
+      return new ArcLazyFeatureSet({ kind: "related", name: toText(args[1]), objectId: toNumber(objectId), fields, geometry: args.length > 3 ? args[3] === true : true },
+        source, interpreter.zone);
+    }, args => args[0] instanceof ArcFeature);
+
+    // ---- a FeatureSet against a geometry: the features that meet it (FeatureSet functions Intersects, Contains, Within)
+
+    const { GEOMETRY_RELATIONS } = A;
+    if (GEOMETRY_RELATIONS) {
+      const narrowed = (fs, keep) => new ArcFeatureSet(fs.fields, fs.features.filter(keep), fs.geometryType, fs.truncated);
+      // Intersects(features, geometry), and the order Field Maps' own example writes, Intersects($feature, features).
+      builtin("Intersects", (_, args) => {
+        arity("Intersects", args, 2);
+        const [fs, g] = isFS(args[0]) ? [args[0], args[1]] : [args[1], args[0]];
+        return narrowed(fs, f => GEOMETRY_RELATIONS.intersects(f, g));
+      }, args => isFS(args[0]) || isFS(args[1]));
+      // Contains(containerGeometry, insideFeatures): the features inside the geometry.
+      builtin("Contains", (_, args) => { arity("Contains", args, 2); return narrowed(args[1], f => GEOMETRY_RELATIONS.contains(args[0], f)); },
+        args => isFS(args[1]) && !isFS(args[0]));
+      // Within(innerGeometry, outerFeatures): the features that hold the geometry.
+      builtin("Within", (_, args) => { arity("Within", args, 2); return narrowed(args[1], f => GEOMETRY_RELATIONS.contains(f, args[0])); },
+        args => isFS(args[1]) && !isFS(args[0]));
+    }
+
+    /** One key a form's request is fetched and kept under: the same layer and fields are fetched once. */
+    function formRequestKey(r) {
+      return JSON.stringify([r.kind, r.title ?? null, r.id ?? null, r.name ?? null, r.objectId ?? null,
+        [...(r.fields || ["*"])].map(f => String(f).toLowerCase()).sort(), r.geometry !== false]);
+    }
+
+    /** The form profiles' `$map` and `$layer` for a caller that lends FeatureSets (form-info.js). */
+    function formProfile(source, zone) {
+      return { $map: new ArcFeatureSetCollection(), $layer: new ArcLazyFeatureSet({ kind: "layer", fields: ["*"], geometry: true }, source, zone) };
+    }
+
+    A.ArcFeatureSetCollection = ArcFeatureSetCollection;
+    api.formProfile = formProfile;
+    api.formRequestKey = formRequestKey;
+    api.ArcFeatureSetCollection = ArcFeatureSetCollection;
 
     A.ArcFeatureSet = ArcFeatureSet;
     A.ArcPortal = ArcPortal;

@@ -152,11 +152,25 @@ in-memory index of the layer's points that this server builds, keeps and rebuild
   count, rather than half-indexed.
 - **Keyed by a stamp**: the layer's `DataChangedAt`/`SchemaChangedAt` (migration 127 records them for every write path
   of a hosted layer) and the definition's own modification time. A request finding the stamp changed starts a rebuild.
-  **A registered layer has no stamp** (§3), so its index is rebuilt when older than
-  `Graticula:Locators:RegisteredMaxAgeMinutes` (default 60), and on request.
+  ~~**A registered layer has no stamp** (§3), so its index is rebuilt when older than
+  `Graticula:Locators:RegisteredMaxAgeMinutes` (default 60), and on request.~~ **Amended 2026-12-10 (D-526 repaid):** a
+  registered layer's stamp is its table's own version — `RegisteredTableVersion`, the table's cache validator, which on
+  PostGIS is one catalogue read of PostgreSQL's write counters for the table, its file node and the statistics reset
+  times, with no scan and nothing written to the customer's database (D-266). It is read on each request and before each
+  build, and a moved version starts a rebuild behind the index that answers. It is late by up to ten seconds, the time
+  a writing backend may take to send its counts. Where a source has no version — a view, a partitioned table, a standby,
+  a provider other than PostGIS — the age limit `Graticula:Locators:RegisteredMaxAgeMinutes` (default 60) still
+  decides, and `POST /content/locators/{id}/rebuild` works for all. Tested by `ARegisteredTableEditedOutsideIsNoticedTests`: an address inserted
+  into a registered table by SQL is found within seconds with the age limit at an hour; without the version it is not
+  found in thirty.
 - **Rebuilt behind the old one**: while a rebuild runs, the previous index answers; one rebuild at a time per locator per
   node. The first build after a start has nothing to serve meanwhile and the request waits for it.
-- **Per node, not shared** (§3); no eviction yet ([D-525](../architecture-debt.md)).
+- **Per node, not shared** (§3); ~~no eviction yet ([D-525](../architecture-debt.md))~~. **Amended 2026-12-10
+  (D-525):** an index nobody has asked for in `Graticula:Locators:IdleMinutes` (default 1,440, a day; INFERRED) is let
+  go by the next request for any locator, which looks at most once a minute; one being built is kept until its build
+  ends. A deleted locator is never asked for again, so its index goes the same way. The next request builds it again,
+  as after a restart: **measured on the fixture, 100,000 registered points built in 1.26–1.66 s** (four builds, the
+  server's own log; about 63 bytes a point, so about 6 MiB). Tested by `ALocatorIndexNobodyAsksForIsLetGoTests`.
 
 ### 5.4 Normalisation, Turkish and English
 
@@ -297,6 +311,8 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 13. The label's order: the number after the street (*Lale Sokak 12*), except when the street's last word is an English
     street type (*10 Fifth Avenue*) — `GeocodeServerWriter.NumberFirst`, which Photon's answers now follow too.
 14. `matchOutOfRange` and `locationType` accepted with any value (§5.6).
+15. *(Added 2026-12-10, D-525 — after the confirmation below, so not covered by it and open for confirmation.)* An idle
+    index is let go after a day (`Graticula:Locators:IdleMinutes`, 1,440), looked for at most once a minute (§5.3).
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named an English street's number written before it, which changes Photon's labels too among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
@@ -306,6 +322,8 @@ shared more widely than its layer keeps answering from its own index (§3), and 
 its Share dialog and on the layer's own page instead of the server refusing; the warning names the layer's groups only
 to someone who manages the layer, and says *other organizations* only on a multi-tenant server; making such a locator
 public asks first.
+
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.9 item 15 — an idle index let go after a day. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
 
 ## Conditions
 
@@ -337,8 +355,9 @@ public asks first.
 type-ahead and batch, without a second process and air-gapped. Photon stays as it was.
 
 **Negative.**
-- Memory per locator per node, and a rebuild after every start (§3, D-525).
-- A registered layer's locator is up to an hour behind (§3, D-526).
+- Memory per locator per node, and a rebuild after every start and after a day unasked (§3, §5.3, D-525).
+- ~~A registered layer's locator is up to an hour behind (§3, D-526).~~ A registered PostGIS table's locator is up to
+  about ten seconds behind (§5.3, D-526 repaid 2026-12-10); a registered layer with no table version, up to an hour.
 - Our score, not Esri's (§3).
 - Pro's use of it — its Geocode Table and its default locator — is not driven here (nobody drives Pro's desktop UI in this
   work); owed.

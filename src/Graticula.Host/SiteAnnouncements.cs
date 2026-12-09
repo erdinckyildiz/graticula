@@ -74,6 +74,24 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// </summary>
     public const int MaximumStreamDetailBytes = 7600;
 
+    /// <summary>
+    /// A node whose ear came back asks the others for the stream observations they sent while it was away: the detail is
+    /// the asking node's name, a bar, and the Unix milliseconds from which it asks (D-518).
+    /// </summary>
+    public const string StreamReplay = "stream-replay";
+
+    /// <summary>
+    /// One batch sent again for a node that asked: the detail is the asking node's name, a bar, and a <see cref="Stream"/>
+    /// detail. Every other node ignores it (D-518).
+    /// </summary>
+    public const string StreamReplayed = "stream-replayed";
+
+    /// <summary>
+    /// A POST to a stream was admitted by a node's rate limit: the detail is the stream's id, and every other node takes
+    /// a token from its own bucket for it, so the limit holds for the site (D-517).
+    /// </summary>
+    public const string StreamAdmitted = "stream-admitted";
+
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Retry = TimeSpan.FromSeconds(5);
 
@@ -85,6 +103,7 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     private readonly ConcurrentDictionary<string, Action<string>> _inline = new(StringComparer.Ordinal);
     private string? _schema;
     private long _heard;
+    private long _aliveTicks;
 
     /// <summary>Creates the announcer and its ear.</summary>
     /// <param name="store">The platform store's pool, which sends.</param>
@@ -114,6 +133,18 @@ internal sealed partial class SiteAnnouncements : BackgroundService
 
     /// <summary>How many announcements from other nodes this node has acted on — for the Site screen and the tests.</summary>
     public long Heard => Interlocked.Read(ref _heard);
+
+    /// <summary>This node's name, as every payload carries it.</summary>
+    public string Node => _node;
+
+    /// <summary>
+    /// Called when the ear is connected again after it was lost, with the last moment it was known to hear — the last
+    /// notification or heartbeat answered on the lost session. What other nodes sent after that may not have been heard
+    /// (D-518). Never called for the first connection. Must return at once.
+    /// </summary>
+    public Action<DateTimeOffset>? Reconnected { get; set; }
+
+    private void MarkAlive() => Interlocked.Exchange(ref _aliveTicks, DateTimeOffset.UtcNow.UtcTicks);
 
     /// <summary>What to do when another node announces a kind of change.</summary>
     /// <param name="kind">One of this type's constants.</param>
@@ -145,16 +176,37 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// <returns>When it was sent, or failed and was logged.</returns>
     public Task AnnounceAsync(string kind, string detail, int maximumDetail) => SendAsync(kind, detail, maximumDetail);
 
-    private async Task SendAsync(string kind, string detail, int maximumDetail = 1000)
+    /// <summary>
+    /// Says two things in one statement — one round trip and one connection — as <see cref="AnnounceAsync(string, string, int)"/>
+    /// says one; the second only when <paramref name="alsoKind"/> is given (D-517: a stream's batch and its admission).
+    /// </summary>
+    /// <param name="kind">The first kind.</param>
+    /// <param name="detail">Its detail.</param>
+    /// <param name="maximumDetail">The longest first detail sent, in UTF-8 bytes.</param>
+    /// <param name="alsoKind">The second kind, or null for none.</param>
+    /// <param name="alsoDetail">Its detail, at most 1,000 bytes.</param>
+    /// <returns>When both were sent, or failed and were logged.</returns>
+    public Task AnnounceAsync(string kind, string detail, int maximumDetail, string? alsoKind, string alsoDetail) =>
+        SendAsync(kind, detail, maximumDetail, alsoKind, alsoDetail);
+
+    private async Task SendAsync(string kind, string detail, int maximumDetail = 1000, string? alsoKind = null, string alsoDetail = "")
     {
         try
         {
-            await using NpgsqlCommand command = _store.CreateCommand(
-                "select pg_notify(@channel, current_schema() || '|' || @node || '|' || @kind || '|' || @detail)");
+            const string One = "pg_notify(@channel, current_schema() || '|' || @node || '|' || @kind || '|' || @detail)";
+            await using NpgsqlCommand command = _store.CreateCommand(alsoKind is null
+                ? "select " + One
+                : "select " + One + ", pg_notify(@channel, current_schema() || '|' || @node || '|' || @kind2 || '|' || @detail2)");
             command.Parameters.AddWithValue("channel", Channel);
             command.Parameters.AddWithValue("node", _node);
             command.Parameters.AddWithValue("kind", kind);
             command.Parameters.AddWithValue("detail", System.Text.Encoding.UTF8.GetByteCount(detail) > maximumDetail ? "" : detail);
+            if (alsoKind is not null)
+            {
+                command.Parameters.AddWithValue("kind2", alsoKind);
+                command.Parameters.AddWithValue("detail2", System.Text.Encoding.UTF8.GetByteCount(alsoDetail) > 1000 ? "" : alsoDetail);
+            }
+
             await command.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
 #pragma warning disable CA1031
@@ -209,22 +261,44 @@ internal sealed partial class SiteAnnouncements : BackgroundService
 
         async Task ListenAsync(CancellationToken cancellation)
         {
-            await using NpgsqlConnection connection = new(_listenConnection);
-            await connection.OpenAsync(cancellation).ConfigureAwait(false);
+            // ADR-319 §5.3 on this session too, not only on the pools' (D-495): a returned old primary is passed over.
+            await using NpgsqlConnection connection = await Graticula.Platform.Postgres.StoreHosts
+                .OpenSessionAsync(_listenConnection, cancellation).ConfigureAwait(false);
 
             await using (NpgsqlCommand where = new("select current_schema()", connection))
             {
                 _schema = (string)(await where.ExecuteScalarAsync(cancellation).ConfigureAwait(false))!;
             }
 
-            connection.Notification += (_, announced) => Dispatch(announced.Payload);
+            connection.Notification += (_, announced) =>
+            {
+                MarkAlive();
+                Dispatch(announced.Payload);
+            };
 
             await using (NpgsqlCommand listen = new($"listen {Channel}", connection))
             {
                 await listen.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
             }
 
+            long before = Interlocked.Read(ref _aliveTicks);
+            MarkAlive();
             Listening = true;
+
+            // D-518: the ear was lost and is back; whatever was sent between the last moment it heard and now was not.
+            if (before != 0 && Reconnected is { } reconnected)
+            {
+                try
+                {
+                    reconnected(new DateTimeOffset(before, TimeSpan.Zero));
+                }
+#pragma warning disable CA1031
+                catch (Exception failure)
+#pragma warning restore CA1031
+                {
+                    NotActedOn(_log, StreamReplay, failure.Message);
+                }
+            }
 
             if (reported)
             {
@@ -232,12 +306,26 @@ internal sealed partial class SiteAnnouncements : BackgroundService
                 reported = false;
             }
 
+            DateTimeOffset checkedAt = DateTimeOffset.UtcNow;
+
             while (!cancellation.IsCancellationRequested)
             {
-                if (!await connection.WaitAsync(Heartbeat, cancellation).ConfigureAwait(false))
+                bool heard = await connection.WaitAsync(Heartbeat, cancellation).ConfigureAwait(false);
+
+                // Re-checked against the epoch at least once a heartbeat, quiet or not (D-495): a session that outlived
+                // its primary hears nothing, and the check's throw sends the retry to the host the pools now use.
+                if (!heard || DateTimeOffset.UtcNow - checkedAt >= Heartbeat)
                 {
-                    await using NpgsqlCommand alive = new("select 1", connection);
-                    await alive.ExecuteScalarAsync(cancellation).ConfigureAwait(false);
+                    await Graticula.Platform.Postgres.StoreHosts.StillCurrentAsync(connection, _listenConnection).ConfigureAwait(false);
+
+                    if (!heard)
+                    {
+                        await using NpgsqlCommand alive = new("select 1", connection);
+                        await alive.ExecuteScalarAsync(cancellation).ConfigureAwait(false);
+                    }
+
+                    MarkAlive();
+                    checkedAt = DateTimeOffset.UtcNow;
                 }
             }
         }

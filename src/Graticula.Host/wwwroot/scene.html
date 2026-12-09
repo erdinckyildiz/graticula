@@ -94,6 +94,16 @@
   .hint { color: var(--muted); font-size: 12.5px; margin: 6px 0 10px; }
   .said { font-size: 12.5px; color: var(--muted); min-height: 1.2em; margin: 6px 0; }
   .said.bad { color: var(--alert); }
+  /* D-546: a layer that will not draw, in the warning colour; its notice in Properties as the item page's (scene-tiles.js). */
+  .said.warn { color: var(--warn); }
+  .sctz-notice { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 8px 10px; font-size: 12.5px;
+                 border: 1px solid var(--warn-line); border-radius: var(--round); background: var(--warn-soft); color: var(--ink); }
+  .sctz-notice .ico { width: 16px; height: 16px; flex: none; color: var(--warn); margin-top: 1px; }
+  .sctz-notice p { margin: 0; }
+  @media (max-width: 760px) {
+    #maphead:has(#status.warn) { flex-wrap: wrap; }
+    #maphead #status.warn { order: 9; flex: 1 0 100%; white-space: normal; overflow: visible; text-align: left; }
+  }
   button, select, input, textarea { font: inherit; font-size: 13px; }
   button { padding: 4px 10px; cursor: pointer; border: 1px solid var(--rule); border-radius: 3px;
            background: var(--surface); color: var(--ink); }
@@ -636,6 +646,7 @@
   </div>
 </div>
 <script src="analysis.js"></script>
+<script src="scene-tiles.js"></script>
 <script src="scene.js"></script>
 </body>
 </html>

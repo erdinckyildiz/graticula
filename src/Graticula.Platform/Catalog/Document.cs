@@ -143,12 +143,13 @@ public static class Documents
     public static bool IsDefinition(DocumentKind kind) => kind == Locator || kind == StreamService || kind == NetworkService;
 
     /// <summary>
-    /// What the recycle bin records a document as: its ArcGIS type for a definition (the type a portal client is told
-    /// when it lists the bin), <c>document</c> for every other.
+    /// What the recycle bin records a document as: its ArcGIS type for a definition or a hosted 3D layer — a scene layer
+    /// package, a 3D Tiles archive — (the type a portal client is told when it lists the bin, and Studio names it by),
+    /// <c>document</c> for every other.
     /// </summary>
     /// <param name="kind">The kind.</param>
     /// <returns>The recycle entry's kind.</returns>
-    public static string RecycleKindOf(DocumentKind kind) => IsDefinition(kind) ? kind.ArcGisType : "document";
+    public static string RecycleKindOf(DocumentKind kind) => IsDefinition(kind) || IsThreeDPackage(kind) ? kind.ArcGisType : "document";
 
     /// <summary>The type keywords a network analysis service's item carries, as ArcGIS's item-type list gives them.</summary>
     public static IReadOnlyList<string> NetworkServiceKeywords { get; } = ["Tool", "Service", "Network Analysis Service", "ArcGIS Server"];

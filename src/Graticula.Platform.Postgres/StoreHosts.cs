@@ -3,6 +3,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Npgsql;
 
 namespace Graticula.Platform.Postgres;
@@ -114,6 +116,52 @@ public static class StoreHosts
         RecheckQuickly(builder, connectionString);
         return builder.ConnectionString;
     }
+
+    /// <summary>
+    /// Opens a session that is not a pool's — a <c>LISTEN</c>ing one — with ADR-319 §5.3's check that a pool's physical
+    /// connections get: never a primary on a timeline below the newest this node has seen, and never a host this node
+    /// has voted down (D-495). One host: <c>new NpgsqlConnection(…)</c> opened, exactly as before.
+    /// </summary>
+    /// <remarks>
+    /// <b>Through a multi-host source rather than a check after the open</b>, so a refused host is passed over for the
+    /// next one at once — as every pool does — instead of the session failing and its retry being sent to the same
+    /// returned old primary until somebody fences it. The source is <see cref="Build"/>'s, built once per string.
+    /// </remarks>
+    /// <param name="connectionString">The string, as <see cref="ForConnection"/> gives it.</param>
+    /// <param name="cancellation">The caller's.</param>
+    /// <returns>The open connection; the caller disposes it.</returns>
+    public static async Task<NpgsqlConnection> OpenSessionAsync(string connectionString, CancellationToken cancellation)
+    {
+        if (IsMultiHost(connectionString))
+        {
+            return await Build(new NpgsqlDataSourceBuilder(connectionString)).OpenConnectionAsync(cancellation).ConfigureAwait(false);
+        }
+
+        NpgsqlConnection connection = new(connectionString);
+
+        try
+        {
+            await connection.OpenAsync(cancellation).ConfigureAwait(false);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Whether a long-lived session opened by <see cref="OpenSessionAsync"/> is still on a host this node may use: ADR-319
+    /// §5.3's check again, for a session that was opened on the right primary and outlived it — the node has since seen
+    /// a newer timeline, or voted the host down. Throws <see cref="StoreEpoch.StalePrimaryException"/> when it is not,
+    /// which a listener's retry turns into a new session on the right host (D-495). One host: nothing to check.
+    /// </summary>
+    /// <param name="connection">The session.</param>
+    /// <param name="connectionString">The string it was opened with.</param>
+    /// <returns>When checked.</returns>
+    public static Task StillCurrentAsync(NpgsqlConnection connection, string connectionString) =>
+        IsMultiHost(connectionString) ? StoreEpoch.CheckAsync(connection) : Task.CompletedTask;
 
     /// <summary>
     /// libpq's form of the hosts, for <c>pg_dump</c> and <c>pg_restore</c>: <c>PGHOST</c> and <c>PGPORT</c> as lists, and

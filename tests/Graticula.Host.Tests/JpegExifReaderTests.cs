@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Graticula.Features;
+using Xunit;
+
+namespace Graticula.Host.Tests;
+
+/// <summary>
+/// D-462: the minimal EXIF reader behind <see cref="IExifReader"/> reads the documented tags of a JPEG's APP1 Exif
+/// segment, and nothing it cannot bound: a picture with no EXIF, a truncated segment and a file that is not a JPEG answer
+/// null rather than throwing. The JPEG is written here, by the layouts of ITU-T T.81 and Exif 2.32.
+/// </summary>
+public sealed class JpegExifReaderTests
+{
+    [Fact]
+    public void A_jpegs_exif_is_read_into_its_groups()
+    {
+        IReadOnlyList<ExifGroup>? groups = JpegExifReader.Instance.Read(JpegWithExif());
+
+        Assert.NotNull(groups);
+        Assert.Equal(["Exif IFD0", "Exif SubIFD", "GPS"], groups!.Select(g => g.Name));
+        Dictionary<string, ExifTag> tags = groups.SelectMany(g => g.Tags).ToDictionary(t => t.Name);
+        Assert.Equal("Graticula Test Camera", tags["Model"].Value);
+        Assert.Equal(6L, tags["Orientation"].Value);
+        Assert.Equal("2026:12:10 03:00:00", tags["DateTimeOriginal"].Value);
+        Assert.Equal(41.00833333, (double)tags["GPSLatitude"].Value, 6);
+        Assert.Equal(-29.5, (double)tags["GPSLongitude"].Value, 6);
+        Assert.Equal("N", tags["GPSLatitudeRef"].Value);
+    }
+
+    [Fact]
+    public void What_cannot_be_read_whole_answers_nothing()
+    {
+        byte[] jpeg = JpegWithExif();
+        Assert.Null(JpegExifReader.Instance.Read(jpeg.AsSpan(0, 40)));
+        Assert.Null(JpegExifReader.Instance.Read([0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xD9]));
+        Assert.Null(JpegExifReader.Instance.Read([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]));
+        Assert.Null(JpegExifReader.Instance.Read([]));
+    }
+
+    internal static byte[] JpegWithExif()
+    {
+        List<byte> tiff = [];
+        void U16(int v) { tiff.Add((byte)v); tiff.Add((byte)(v >> 8)); }
+        void U32(long v) { for (int i = 0; i < 4; i++) tiff.Add((byte)(v >> (8 * i))); }
+        void Entry(int tag, int type, long count, long value) { U16(tag); U16(type); U32(count); U32(value); }
+
+        byte[] model = Encoding.ASCII.GetBytes("Graticula Test Camera\0");
+        byte[] when = Encoding.ASCII.GetBytes("2026:12:10 03:00:00\0");
+        // Offsets from the TIFF header: IFD0 at 8 (4 entries), then Exif IFD (1 entry), GPS IFD (4 entries), then data.
+        const int Ifd0 = 8, Ifd0Size = 2 + (4 * 12) + 4;
+        const int ExifIfd = Ifd0 + Ifd0Size, ExifSize = 2 + 12 + 4;
+        const int GpsIfd = ExifIfd + ExifSize, GpsSize = 2 + (4 * 12) + 4;
+        int data = GpsIfd + GpsSize;
+        int modelAt = data, whenAt = modelAt + model.Length, latAt = whenAt + when.Length, lonAt = latAt + 24;
+
+        tiff.AddRange("II"u8.ToArray());
+        U16(42);
+        U32(Ifd0);
+        U16(4);
+        Entry(0x0110, 2, model.Length, modelAt);
+        Entry(0x0112, 3, 1, 6);
+        Entry(0x8769, 4, 1, ExifIfd);
+        Entry(0x8825, 4, 1, GpsIfd);
+        U32(0);
+        U16(1);
+        Entry(0x9003, 2, when.Length, whenAt);
+        U32(0);
+        U16(4);
+        Entry(0x0001, 2, 2, 'N');
+        Entry(0x0002, 5, 3, latAt);
+        Entry(0x0003, 2, 2, 'W');
+        Entry(0x0004, 5, 3, lonAt);
+        U32(0);
+        tiff.AddRange(model);
+        tiff.AddRange(when);
+        foreach ((long n, long d) in new[] { (41L, 1L), (0L, 1L), (30L, 1L), (29L, 1L), (30L, 1L), (0L, 1L) })
+        {
+            U32(n);
+            U32(d);
+        }
+
+        byte[] app1 = [.. "Exif\0\0"u8.ToArray(), .. tiff];
+        int length = app1.Length + 2;
+        return [0xFF, 0xD8, 0xFF, 0xE1, (byte)(length >> 8), (byte)length, .. app1,
+            0xFF, 0xDB, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xD9];
+    }
+}

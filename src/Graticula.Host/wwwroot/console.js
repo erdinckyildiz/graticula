@@ -7492,8 +7492,12 @@ document.addEventListener("click", async event => {
       const scope = document.querySelector('input[name="mapShareScope"]:checked')?.value;
       const ticked = new Set([...document.querySelectorAll("[data-map-group]:checked")].map(b => b.dataset.mapGroup));
       $("mapShareGroups").hidden = scope !== "group";
-      $("mapShareSave").disabled = scope === mapOpen.sharing
-        && ticked.size === had.size && [...ticked].every(g => had.has(g));
+      // Groups with none ticked shares with nobody: Save waits for a group (UX review 2026-12-10, S3).
+      const noGroup = scope === "group" && ticked.size === 0;
+      $("mapShareSave").disabled = noGroup || (scope === mapOpen.sharing
+        && ticked.size === had.size && [...ticked].every(g => had.has(g)));
+      const mapSays = $("mapShareSays");
+      if (mapSays) mapSays.textContent = noGroup ? "Tick at least one group to share with." : "";
       drawMapLayerReach(scope);
     };
     drawMapLayerReach(mapOpen.sharing);
@@ -7505,7 +7509,7 @@ document.addEventListener("click", async event => {
       $("mapShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
         ? mine.map(g => `<label class="check"><input type="checkbox" data-map-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
             <span><b>${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
-        : `<p class="hint">You own or manage no group. A group is made on the Groups page.</p>`}`;
+        : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
       for (const box of document.querySelectorAll("[data-map-group]")) box.onchange = changed;
     }).catch(e => { $("mapShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
     $("mapShare").showModal();
@@ -10330,7 +10334,9 @@ function itemTypeName(kind) {
     // ADR-322: a network analysis service is a document item, its ArcGIS type said in Studio's sentence case.
     "Network Analysis Service": "Network analysis service",
     // A document's ArcGIS type, said in Studio's sentence case (UX review 2026-12-08).
-    "Stream Service": "Stream service", "Geocoding Service": "Locator" })[kind] || kind || "Feature layer";
+    "Stream Service": "Stream service", "Geocoding Service": "Locator",
+    // ADR-269, ADR-278: a scene layer package and a 3D Tiles archive, by their item pages' names (UX review 2026-12-10).
+    "Scene Service": "Scene layer", "3DTiles Service": "3D tiles layer" })[kind] || kind || "Feature layer";
 }
 
 /** The item the service page is showing, as `/content/items` described it. */
@@ -11386,6 +11392,8 @@ async function fillLayerStewardship() {
       if (button) {
         button.hidden = false;
         button.textContent = answer.enabled ? "Turn off" : "Turn on";
+        // Its own name, so it is not heard as a second "Turn off" beside change tracking's (UX review 2026-12-10, C2).
+        button.setAttribute("aria-label", `${answer.enabled ? "Turn off" : "Turn on"} keep history for ${name}`);
         button.classList.toggle("danger", !!answer.enabled);
         button.dataset.on = answer.enabled ? "1" : "0";
       }
@@ -11429,6 +11437,9 @@ async function fillLayerStewardship() {
       state.textContent = `Could not be read: ${e.message || e}`;
     }
   }
+
+  // D-470: a layer's history turned off stops change tracking being offered; the switch above says so when read again.
+  if (typeof window.ctkRefresh === "function") window.ctkRefresh();
 }
 
 /**
@@ -11565,6 +11576,7 @@ async function drawFeatureFacts(name, folder) {
         + "Field Maps. Export data decides whether people other than you may take the layer away as a file here; "
         + "you and administrators always may."
       : "Only the item's owner or an administrator changes this."}</p>
+    ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
       serviceTables.length && serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group"))
@@ -11608,7 +11620,20 @@ async function drawFeatureFacts(name, folder) {
     }
   });
 
+  // D-470: the change tracking switch, drawn by change-tracking-studio.js into the box the markup left for it.
+  if ($("ctkBox") && typeof window.ctkDraw === "function") window.ctkDraw($("ctkBox"), { name, folder });
+
   fillLayerStewardship();
+}
+
+/**
+ * Whether Settings › Feature layer offers the change tracking switch (D-470): to a manager, on a hosted service that is
+ * not a view, where ADR-311 §5.1 lets it be on. Elsewhere the switch could only be refused, so it is not drawn.
+ */
+function ctkOffered(st) {
+  const entries = serviceDataEntries();
+  return !!st?.manages && !serviceItem?.isView && entries.length > 0
+    && entries.every(one => layerNamed(one.name || "").hosted);
 }
 
 function drawServiceSettings(name, folder) {
@@ -27923,7 +27948,7 @@ function openDomainsDialog(id) {
     dialog.id = "domainsDialog";
     dialog.setAttribute("aria-labelledby", "domainsTitle");
     dialog.innerHTML = `
-      <header class="dialoghead"><span></span>
+      <header class="dialoghead" role="none"><span></span>
         <button type="button" class="tiny ghost" id="domainsDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
       <div class="dialogbody" id="domainsDialogBody"></div>`;
     document.body.append(dialog);
@@ -29316,10 +29341,11 @@ function drawItemKinds() {
       <button type="button" id="fromDevice" autofocus>${icon("device")} Your device</button>
       <span class="val">A zipped shapefile, a zipped File Geodatabase, a GeoPackage, KML or KMZ, a GeoJSON
         FeatureCollection, a CSV or Excel table with coordinates, or a GeoTIFF — or all the tiles of one image. A PDF,
-        a Word or PowerPoint file or a picture is kept as a document.</span>
+        a Word or PowerPoint file, a picture, or a scene layer package (.slpk) or 3D Tiles archive (.3tz) is kept as
+        a document.</span>
       <p class="bad-inline" id="dropSays" role="alert" hidden></p>
       <input type="file" id="deviceFile" hidden multiple
-             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
+             accept=".zip,.json,.geojson,.csv,.txt,.xlsx,.gpkg,.kml,.kmz,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.slpk,.3tz,.tif,.tiff,.jp2,.j2k,.nc,.nc4,.h5,.hdf5,.he5,.hdf,.img,.asc,application/zip,application/geo+json,text/csv,image/tiff">
     </div>
 
     <p class="orbar"><span>or start from a type</span></p>
@@ -29333,7 +29359,7 @@ function drawItemKinds() {
       <button type="button" class="newtile" id="kindDocument">
         <span class="glyph">${icon("document")}</span>
         <span><b>Document</b>
-          <span>Keep a PDF, an Office file, a CSV or a picture as an item people find in Content and download.</span></span>
+          <span>Keep a PDF, an Office file, a CSV or a picture as an item people find in Content and download — or a 3D scene file.</span></span>
       </button>
       <button type="button" class="newtile" id="kindDashboard">
         <span class="glyph">${icon("analysis")}</span>
@@ -29363,7 +29389,7 @@ function drawItemKinds() {
       <button type="button" class="newtile" id="kindNetwork">
         <span class="glyph">${icon("analysis")}</span>
         <span><b>Network analysis service</b>
-          <span>Routes, service areas and the closest facility over the streets of a line layer (network-studio.js).</span></span>
+          <span>Routes, service areas and the closest facility over the streets of a line layer.</span></span>
       </button>
       <button type="button" class="newtile" id="kindFeatureLayer">
         <span class="glyph">${icon("featurelayer")}</span>
@@ -29448,7 +29474,9 @@ function takeFile(files) {
 
   // ADR-188: a PDF, an Office document or a picture is a document, not data for a layer. A CSV or Excel table stays
   // the layer's, because that is what it was before documents existed; Document's own picker takes those too.
-  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp)$/i.test(others[0].name || "")) {
+  // ADR-269, ADR-278: a scene layer package or a 3D Tiles archive is a document too — it went to the layer import, which
+  // refused it as a shapefile with a folder in it (UX review 2026-12-10).
+  if (others.length === 1 && /\.(pdf|docx|pptx|png|jpe?g|gif|webp|slpk|3tz)$/i.test(others[0].name || "")) {
     handedFile = others[0];
     handedImages = null;
     itemStep = "document";
@@ -30884,6 +30912,8 @@ async function createDesigned(event) {
     // field, a type it does not know.
     const box = $("newResult");
     box.style.display = "";
+    // Announced, not only drawn (UX review 2026-12-10): the refusal is the answer to the button just pressed.
+    box.setAttribute("role", "alert");
     box.innerHTML = `<h3>Refused</h3>${h(e.message || String(e))}`;
   }
 }
@@ -30892,6 +30922,14 @@ async function createImported(event) {
   event.preventDefault();
   const file = $("iFile").files[0];
   if (!file) return;
+  // A scene layer package or a 3D Tiles archive is kept as a document, not read as a layer (UX review 2026-12-10).
+  if (/\.(slpk|3tz)$/i.test(file.name || "")) {
+    handedFile = file;
+    handedImages = null;
+    itemStep = "document";
+    drawAddItem();
+    return;
+  }
 
   const body = new FormData();
   body.append("name", $("iName").value.trim());
@@ -30934,6 +30972,8 @@ async function createImported(event) {
   } catch (e) {
     const box = $("newResult");
     box.style.display = "";
+    // Announced, not only drawn (UX review 2026-12-10): the refusal is the answer to the button just pressed.
+    box.setAttribute("role", "alert");
     box.innerHTML = `<h3>Refused</h3>${h(e.message || String(e))}`;
   }
 }
@@ -35092,15 +35132,14 @@ async function drawSigninProviders() {
     ? `your ${directories.map(h).join(" or ")} name and password — jane or jane@contoso.com — or an account on this server`
     : "an account on this server";
 
-  // Keyboard order follows the page (design review 2026-09-24, m7): the name box's autofocus would put a keyboard
-  // past the provider, so when there is one and nothing has been typed, focus starts on it.
-  const typing = document.activeElement === $("u") && $("u").value;
+  // Focus is not moved to the provider (UX review 2026-12-10, W1, INFERRED in ADR-316): the form's Sign in is the
+  // page's one primary action, and focusing a secondary link drew it as the page's main choice. It stays first in the
+  // keyboard order, before the name box. Design review 2026-09-24 (m7) had moved focus to it.
   box.innerHTML = providers.map(p =>
     `<a class="provider" href="${h(p.start)}?return=${back}">Sign in with ${h(p.name)}</a>`).join("")
     + (providers.length ? `<p class="hint">Or with ${whose}:</p>`
       : directories.length ? `<p class="hint">Sign in with ${whose}.</p>` : "");
 
-  if (providers.length && !typing) box.querySelector("a")?.focus();
 }
 
 /** Offers the providers on the New member form, when there are any. */
@@ -35878,7 +35917,10 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   // ADR-326: a locator built from a point layer is kept as an item and opens its page, with its source and a try box.
   "Geocoding Service",
   // ADR-324: a stream service is a document whose content is its definition; its page opens the live feed.
-  "Stream Service"]);
+  "Stream Service",
+  // ADR-278, D-546: a 3D Tiles archive opened from Content said "Studio has no page for yet"; it has the document's page,
+  // which opens it in the scene viewer and says when its tiles are glTF 1.0.
+  "3DTiles Service"]);
 
 /** The document whose item page is open, as the server last described it. */
 let docOpen = null;
@@ -35902,7 +35944,7 @@ const DOC_KINDS = {
   // ADR-264's review: a registered service is named as Studio names a layer, with where it is said beside it.
   featureservicelink: "Feature layer (by URL)", mapservicelink: "Map image layer (by URL)",
   vectortileservicelink: "Vector tile layer (by URL)", imageservicelink: "Imagery layer (by URL)", documentlink: "Document link",
-  webscene: "Web scene", slpk: "Scene layer", locator: "Locator",
+  webscene: "Web scene", slpk: "Scene layer", "3tz": "3D tiles layer", locator: "Locator",
   streamservice: "Stream service",
   networkservice: "Network analysis service",
 };
@@ -36064,6 +36106,8 @@ async function showDocumentItem(id) {
     ${doc.kind === "webscene" ? `<a class="btn primary" id="docOpenScene" href="/studio/scene.html?id=${encodeURIComponent(doc.id)}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "slpk" ? `<a class="btn primary" id="docOpenScene"
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/SceneServer`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
+    ${doc.kind === "3tz" ? `<a class="btn${doc.contentWarning ? "" : " primary"}" id="docOpenScene"${doc.contentWarning ? ` aria-describedby="docTilesWarning"` : ""}
+      href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/3DTilesServer/tileset.json`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "locator" ? `<button type="button" class="primary" id="lcItemTryGo">Try an address</button>` : ""}
     ${doc.kind === "streamservice" ? `<a class="btn primary" id="docOpenStream" href="/studio/stream.html?id=${encodeURIComponent(doc.id)}">Open live feed</a>` : ""}
     ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
@@ -36071,13 +36115,13 @@ async function showDocumentItem(id) {
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
     ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
@@ -36096,6 +36140,8 @@ async function showDocumentItem(id) {
   drawDocTabs();
   loadDocExtras(doc);
   drawDocForm(doc);   // ADR-287 §5.7: a form's state, its publishing and its answers
+  // D-546: a 3D Tiles archive whose tiles are glTF 1.0 says so under the page head, with the fix (tiles-studio.js).
+  globalThis.GraticulaTilesStudio?.tzNotice?.(doc, $("docTzNotice"));
   if (!again) drawDocScene(doc);
   // ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild — network-studio.js draws them.
   if (typeof netItem === "function") netItem(doc, $("docNetwork"));
@@ -36107,9 +36153,13 @@ async function showDocumentItem(id) {
   // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
   if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
   if (docSayNext) {
-    $("docSays").textContent = docSayNext;
+    // The focus moves first and the line follows it, so a screen reader reads the title and then the news rather than
+    // cutting one off with the other (UX review 2026-12-10).
+    const said = docSayNext;
     docSayNext = "";
+    $("docSays").textContent = "";
     $("docTitle").focus();
+    setTimeout(() => { $("docSays").textContent = said; }, 150);
   }
 }
 
@@ -36166,6 +36216,9 @@ async function drawDocScene(doc) {
   const box = $("docScene");
   box.hidden = true;
   box.innerHTML = "";
+  // D-546: a 3D Tiles archive whose tiles hold glTF 1.0 is kept and served, and a scene draws nothing of it; the server's
+  // reading of its tiles is said here to everyone who can open it, with the open tool that upgrades them.
+  // That is said under the page head now, by tiles-studio.js (UX review 2026-12-10).
   if (doc.kind !== "slpk" || !doc.manages) return;
   const source = await api(`/content/scenes/${encodeURIComponent(doc.id)}/source`).catch(() => null);
   if (docOpen !== doc || !source) return;
@@ -36262,6 +36315,7 @@ function drawDocSide() {
           aria-label="Copy the item ID">Copy</button></dd>
       ${doc.url && !docIsNet(doc) ? `<dt>URL</dt><dd class="docfile"><a href="${h(doc.url)}" target="_blank" rel="noopener noreferrer">${
         h(doc.url)}</a></dd>` : ""}
+      ${doc.url ? "" : globalThis.GraticulaTilesStudio?.tzUrlRow?.(doc) || ""}
       ${doc.app || definitionDoc(doc) ? "" : `<dt>File</dt><dd class="docfile">${h(doc.fileName || "—")}</dd>`}
       ${(doc.app && !doc.size) || definitionDoc(doc) ? "" : `<dt>Size</dt><dd>${h(fileSize(doc.size))}</dd>`}
       <dt>Owner</dt><dd>${h(doc.owner || "—")}</dd>
@@ -36334,7 +36388,7 @@ function drawDocAbout(editing = false) {
         : docIsNet(doc) ? "Which streets it routes over, how current they are and who should use it."
         : doc.app ? "What the app is for, who uses it and what it reads." : "What the file is, where it came from and how current it is."}</span></p>`}
     ${doc.licenseInfo ? `<details class="itemterms"><summary>Terms of use</summary><p>${h(doc.licenseInfo)}</p></details>` : ""}
-    ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title, summary, tags, description and terms</button>` : ""}
+    ${doc.manages ? `<button type="button" class="tiny ghost" id="docEditOpen">Edit title and details</button>` : ""}
     <p class="hint" id="docAboutSays" role="status" aria-live="polite"></p>`;
 }
 
@@ -36577,7 +36631,10 @@ document.addEventListener("click", async event => {
       const scope = document.querySelector('input[name="docShareScope"]:checked')?.value;
       const ticked = new Set([...document.querySelectorAll("[data-doc-group]:checked")].map(b => b.dataset.docGroup));
       $("docShareGroups").hidden = scope !== "group";
-      $("docShareSave").disabled = scope === doc.sharing && ticked.size === had.size && [...ticked].every(g => had.has(g));
+      // Groups with none ticked shares with nobody: Save waits for a group (UX review 2026-12-10, S3).
+      const noGroup = scope === "group" && ticked.size === 0;
+      $("docShareSave").disabled = noGroup || (scope === doc.sharing && ticked.size === had.size && [...ticked].every(g => had.has(g)));
+      $("docShareSays").textContent = noGroup ? "Tick at least one group to share with." : "";
     };
     for (const radio of document.querySelectorAll('input[name="docShareScope"]')) radio.onchange = changed;
     api("/admin/groups").then(listed => {
@@ -36585,7 +36642,7 @@ document.addEventListener("click", async event => {
       $("docShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
         ? mine.map(g => `<label class="check"><input type="checkbox" data-doc-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
             <span><b>${h(g.title || g.name)}</b> <span class="hint">${num(g.members || 0)} member${g.members === 1 ? "" : "s"}</span></span></label>`).join("")
-        : `<p class="hint">You own or manage no group. A group is made on the Groups page.</p>`}`;
+        : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
       for (const box of document.querySelectorAll("[data-doc-group]")) box.onchange = changed;
     }).catch(e => { $("docShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
     $("docShare").showModal();
@@ -36708,7 +36765,11 @@ document.addEventListener("change", async event => {
     form.append("file", file);
     await sendDocument("PUT", `/content/documents/${encodeURIComponent(docOpen.id)}/data`, form, $("docReplaceBar"));
     await showDocumentItem(docOpen.id);
-    $("docSays").textContent = `Replaced with ${file.name} (${fileSize(file.size)}). Its address and sharing are as they were.`;
+    const replaced = `Replaced with ${file.name} (${fileSize(file.size)}). Its address and sharing are as they were.${
+      docOpen?.kind === "3tz" && docOpen?.contentWarning ? " It will not draw in a scene yet; see the notice below." : ""}`;
+    $("docSays").textContent = "";
+    $("docReplace")?.focus();
+    setTimeout(() => { $("docSays").textContent = replaced; }, 150);
   } catch (e) {
     says.textContent = `Not replaced: ${lowerFirst(e.message || String(e))}`;
   } finally {
@@ -36814,7 +36875,8 @@ document.addEventListener("click", async event => {
     handedFile = null;
     // Said on the page it lands on, in its live line, once the page is drawn; focus goes to its title.
     docSayNext = `${made.title || file.name} is uploaded. It is ${made.sharing === "private" ? "yours alone until you share it"
-      : `shared: ${MAP_SCOPES.find(([v]) => v === made.sharing)?.[1] || made.sharing}`}.`;
+      : `shared: ${MAP_SCOPES.find(([v]) => v === made.sharing)?.[1] || made.sharing}`}.${made.contentWarning
+      ? " It will not draw in a scene yet; see the notice below." : ""}`;
     navigateTo(`#/item/${encodeURIComponent(made.id)}`);
   } catch (e) {
     dialog.removeEventListener("close", stop);
@@ -37829,7 +37891,7 @@ function drawFormShare(doc) {
     $("formShareGroups").innerHTML = `<legend>Groups</legend>${mine.length
       ? mine.map(g => `<label class="check"><input type="checkbox" data-form-group="${h(g.name)}"${had.has(g.name) ? " checked" : ""}>
           <span>${h(g.title || g.name)}</span></label>`).join("")
-      : `<p class="hint">You own or manage no group. A group is made on the Groups page.</p>`}`;
+      : `<p class="hint">You own or manage no group. A group is made on the <a href="/studio/groups">Groups page</a>.</p>`}`;
     for (const box of document.querySelectorAll("[data-form-group]")) box.onchange = changed;
   }).catch(e => { $("formShareGroups").innerHTML = `<legend>Groups</legend><p class="bad-inline">${h(e.message || e)}</p>`; });
   $("docShare").showModal();

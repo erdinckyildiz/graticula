@@ -79,14 +79,27 @@ internal sealed partial class WebhookRaiser(
     /// <param name="began">A moment before the edit's transaction began (ADR-311 §5.11).</param>
     /// <param name="cancellation">Cancellation.</param>
     /// <returns>A task.</returns>
-    public Task RaiseAsync(PublishedLayer layer, EditOutcome outcome, DateTimeOffset began, CancellationToken cancellation)
+    public async Task RaiseAsync(PublishedLayer layer, EditOutcome outcome, DateTimeOffset began, CancellationToken cancellation)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        return WebhookEvents.FromEdit(layer.ServiceName, layer.Folder, layer.LayerIndex, outcome, now,
-                TracksChanges(layer) ? WebhookEvents.Window(began, now) : null) is { } raised
-            ? QueueAsync(layer.ServiceId, raised, cancellation)
-            : Task.CompletedTask;
+
+        // D-471: the window's end on the database's clock, as its start was taken, where the layer tracks its changes.
+        DateTimeOffset end = TracksChanges(layer) && DatabaseClock is { } database
+            ? await database(layer, cancellation).ConfigureAwait(false)
+            : now;
+
+        if (WebhookEvents.FromEdit(layer.ServiceName, layer.Folder, layer.LayerIndex, outcome, now,
+                TracksChanges(layer) ? WebhookEvents.Window(began, end) : null) is { } raised)
+        {
+            await QueueAsync(layer.ServiceId, raised, cancellation).ConfigureAwait(false);
+        }
     }
+
+    /// <summary>
+    /// The layer's database's clock (D-471), set where the layers are wired; null keeps this server's clock for a window's
+    /// end.
+    /// </summary>
+    public Func<PublishedLayer, CancellationToken, Task<DateTimeOffset>>? DatabaseClock { get; set; }
 
     /// <summary>
     /// Whether a layer's edits get a <c>changesUrl</c> — ADR-311 §5.11: its service has change tracking on and it is a

@@ -949,7 +949,7 @@ internal static class OAuthEndpoints
     /// — ADR-204 §5e item 16 — or nothing.
     /// </summary>
     private const string OtherOrganizationHint =
-        "<p class=\"hint\" id=\"signinOther\">From another organization? Sign in as <code>organization\\name</code>, "
+        "<p class=\"hint\" id=\"signinOther\">From another organization? Sign in as “organization\\name”, "
         + "with your organization's key before the backslash.</p>";
 
     private static async Task SignInPageAsync(
@@ -981,9 +981,8 @@ internal static class OAuthEndpoints
         static Html Hidden(string name, string? value) =>
             value is null ? Html.Empty : Html.OfReferenced($"<input type=\"hidden\" name=\"{name}\" value=\"{value}\">");
 
-        string where = string.Equals(request.RedirectUri, OAuthRules.OutOfBand, StringComparison.Ordinal)
-            ? "the app on this device"
-            : request.RedirectUri;
+        bool outOfBand = string.Equals(request.RedirectUri, OAuthRules.OutOfBand, StringComparison.Ordinal);
+        string where = outOfBand ? "the app on this device" : request.RedirectUri;
 
         List<IdentityProvider> buttons = [.. offered.Where(p => Graticula.Host.Oidc.OidcEndpoints.IsButton(context, p))];
         List<string> directories = [.. offered.Where(p => p.Settings is { Enabled: true, Kind: "ldap" }).Select(p => p.Settings.Name)];
@@ -1036,7 +1035,7 @@ internal static class OAuthEndpoints
             + Hidden("state", request.State)
             + Hidden("code_challenge", request.Challenge)
             + Hidden("code_challenge_method", request.ChallengeMethod)
-            + Html.Markup("<label for=\"username\">Name</label><input id=\"username\" name=\"username\" autocomplete=\"username\" required")
+            + Html.Markup("<label for=\"username\">User name</label><input id=\"username\" name=\"username\" autocomplete=\"username\" required")
             + (typedName is { Length: > 0 } typed ? Html.OfReferenced($" value=\"{typed}\"") : Html.Empty)
             + nameInvalid
             + (focus ? Html.Markup(" autofocus") : Html.Empty)
@@ -1045,8 +1044,13 @@ internal static class OAuthEndpoints
             + Html.OfReferenced($"<label for=\"password\">Password</label><input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" required{invalid}>")
             // ADR-201: the second step, for an account that has one.
             + Html.Markup("<label for=\"code\">Code <span class=\"small\">(only if your account asks for one)</span></label><input id=\"code\" name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\">")
-            + Html.Markup($"<button type=\"submit\"{(providers ? " class=\"second\"" : string.Empty)}>{(providers ? "Sign in with password" : "Sign in")}</button></form>")
-            + Html.OfReferenced($"<p class=\"where small\">You will be returned to <code>{where}</code>.</p>")
+            // UX review 2026-12-10, W1 (INFERRED, ADR-316): the password form's Sign in is the page's one primary action,
+            // as on Studio's sign-in page; a provider above it is an outlined secondary button.
+            + Html.Markup("<button type=\"submit\">Sign in</button></form>")
+            // W4: <code> only for an address; the out-of-band redirect is said in words.
+            + (outOfBand
+                ? Html.Markup("<p class=\"where small\">You will be returned to the app on this device.</p>")
+                : Html.OfReferenced($"<p class=\"where small\">You will be returned to <code>{where}</code>.</p>"))
             + OAuthInfo(new Dictionary<string, object?>
             {
                 ["oauth_state"] = oauthState,
@@ -1263,21 +1267,23 @@ internal static class OAuthEndpoints
             + $"<title>{Html.Referenced(title)}</title>"
             + (info is null ? string.Empty : "\n" + info.Value.ToString() + "\n")
             + "<style>"
-            + ":root{--ground:#f4f6f5;--card:#fff;--ink:#17262b;--muted:#5a6b70;--line:#d3dcdb;--field:#8a9a9e;--accent:#1d6a86;--bad:#a8321f}"
-            + "@media (prefers-color-scheme:dark){:root{--ground:#0f171a;--card:#162226;--ink:#e1eaea;--muted:#93a5a9;--line:#2a3a3f;--field:#5b6f75;--accent:#72b8d0;--bad:#f08c78}}"
+            // Studio's tokens (console.css --paper, --surface, --ink, --muted, --rule, --control-edge, --accent, --alert,
+            // --surface-2) and Studio's dark-mode rule: light unless the reader chose dark in Studio, which this page has no
+            // script to read, so it is light, as Studio is for a reader who never chose (UX review 2026-12-10, W1).
+            + ":root{--ground:#f4f6f9;--card:#fff;--ink:#101826;--muted:#566275;--line:#e3e8ef;--field:#7e889a;--accent:#1565d8;--bad:#a5342a;--hover:#f1f4f8}"
             + "*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;padding:32px 16px}"
             + "main{max-width:380px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:24px}"
             + ".providers{list-style:none;padding:0;margin:0 0 12px}.providers li{margin:0 0 8px}"
-            + ".providers a{display:block;padding:11px 12px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:var(--card);"
-            + "text-decoration:none;text-align:center;font-weight:600}.providers a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+            + ".providers a{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid var(--field);border-radius:6px;background:var(--card);color:var(--ink);"
+            + "text-decoration:none;text-align:center;font-weight:600}.providers a:hover{background:var(--hover)}"
+            + ".providers a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
             + ".or{display:flex;align-items:center;gap:10px;color:var(--muted);margin:16px 0}.or::before,.or::after{content:'';flex:1;border-top:1px solid var(--line)}"
             + ".lead{font-weight:600;margin:0 0 2px}.hint{font-size:.85rem;color:var(--muted);margin:4px 0 0}.small{font-size:.85rem;margin:16px 0 0}"
-            + "button.second{background:transparent;color:var(--accent);border:1px solid var(--accent)}"
             + "h1{font-size:1.4rem;margin:0 0 12px}p{margin:0 0 12px}.where,.code{color:var(--muted);overflow-wrap:anywhere}"
             + "code{font-size:.9em}.bad{color:var(--bad);font-weight:600}"
-            + "label{display:block;font-weight:600;margin:14px 0 4px}input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--field);border-radius:6px;background:var(--ground);color:var(--ink)}"
+            + "label{display:block;font-weight:600;margin:14px 0 4px}input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--field);border-radius:6px;background:var(--card);color:var(--ink)}"
             + "input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
-            + "button{margin-top:20px;width:100%;font:inherit;font-weight:600;padding:10px;border:0;border-radius:6px;background:var(--accent);color:var(--card);cursor:pointer}"
+            + "button{margin-top:20px;width:100%;font:inherit;font-weight:600;padding:10px;border:0;border-radius:6px;background:var(--accent);color:var(--card);cursor:pointer}button:hover{filter:brightness(.88)}"
             + "</style></head><body><main>"
             + body.ToString()
             + "</main></body></html>";

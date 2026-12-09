@@ -24,7 +24,10 @@ const scState = { id: scQuery.get("id"), scene: null, view: null, user: null, ma
 function scSay(text, bad = false) {
   const status = sc$("status");
   status.textContent = text;
-  status.style.color = bad ? "var(--alert)" : "";
+  // A third state, "warn": a layer that is there and will not draw is a risk, not a fault (UX review 2026-12-10).
+  status.style.color = bad === "warn" ? "var(--warn)" : bad ? "var(--alert)" : "";
+  // On a phone the status shares the title's line; a warning takes a line of its own there, so it is read whole.
+  status.classList.toggle("warn", bad === "warn");
 }
 
 function scEscape(value) {
@@ -275,14 +278,18 @@ function scDrawLayers() {
     const group = layer.type === "group";
     const mine = !group && selected && selected.id === layer.id;
     const children = group ? layer.layers.toArray().slice().reverse() : [];
+    // D-546: a hosted 3D tiles layer whose tiles are glTF 1.0 says so on its row (scene-tiles.js).
+    const silent = !group && layer.loadStatus !== "failed" && layer.__contentWarning ? sctzRowNote(k) : null;
     return `
     <li class="${layer.visible ? "" : "off"}${mine ? " sel" : ""}${group ? " group" : ""}" data-layer="${k}">
       <div class="lhead">
         <input type="checkbox" data-act="visible" aria-label="Show ${title}" ${layer.visible ? "checked" : ""}>
         ${group ? `<span class="lname gname"><span class="ltitle">${title}</span><span class="lkind">Group · ${children.length} ${children.length === 1 ? "layer" : "layers"}</span></span>`
-          : `<button type="button" class="lname" data-act="select" aria-pressed="${mine ? "true" : "false"}" aria-controls="side">
+          : `<button type="button" class="lname" data-act="select" aria-pressed="${mine ? "true" : "false"}" aria-controls="side"${
+            silent ? ` aria-describedby="${silent.described}"` : ""}>
           <span class="ltitle">${title}</span><span class="lkind">${scEscape(scKind(layer))}${
-            layer.loadStatus === "failed" ? ` · <span class="lnote">could not be read</span>` : ""}</span></button>`}
+            layer.loadStatus === "failed" ? ` · <span class="lnote">could not be read</span>`
+            : silent ? silent.note : ""}</span></button>${silent ? silent.hidden : ""}`}
         <button type="button" class="lmore" data-act="menu" aria-expanded="${scState.menu === layer.id}" aria-controls="menu-${k}"
           aria-label="Actions for ${title}">&hellip;</button>
       </div>
@@ -419,7 +426,8 @@ function scLayerDetail(layer) {
   // Title, opacity and Zoom to first; where it comes from folded; Remove last and apart (design review).
   const source = `<details class="lsource"><summary>Source</summary><p>${scEscape(scKind(layer))}${
     layer.url ? `<code>${scEscape(layer.url)}</code>` : ""}</p></details>`;
-  let html = `<div class="ldetail" data-detail="${id}"><div class="lsec" data-section="props">`;
+  // D-546: the item page's notice, above the title, for a layer that will not draw (scene-tiles.js).
+  let html = `<div class="ldetail" data-detail="${id}"><div class="lsec" data-section="props">${sctzNoticeHtml(layer)}`;
   if (!edit) return html + `<div class="row"><button type="button" class="tiny" data-act="zoom">Zoom to</button></div>${source}</div></div>`;
 
   html += `<label class="field" for="ttl-${id}">Title in this scene</label>
@@ -1131,6 +1139,21 @@ async function scIsSplatTileset(tileset) {
   }
 }
 
+/**
+ * D-546: what the server found in a hosted 3D Tiles archive the SDK will load and not draw — tiles holding glTF 1.0 —
+ * read from its document; null for a tileset elsewhere, which this viewer cannot look inside, or one that is drawn.
+ */
+async function scTilesWarning(url) {
+  const hosted = /\/rest\/services\/hosted\/([0-9a-f]{32})\/3DTilesServer/i.exec(url);
+  if (!hosted || new URL(url, location.href).origin !== location.origin) return null;
+  try {
+    const response = await fetch(`/content/documents/${hosted[1]}`, { headers: scToken ? { Authorization: "Bearer " + scToken } : {} });
+    return response.ok ? ((await response.json()).contentWarning || null) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function scAddUrl(url, title, itemId, kind) {
   const said = sc$("addSaid");
   said.className = "said";
@@ -1151,6 +1174,8 @@ async function scAddUrl(url, title, itemId, kind) {
       ? await scState.sdk.Layer.fromPortalItem({ portalItem: { id: itemId, portal: { url: SC_PORTAL } } })
       : await scState.sdk.Layer.fromArcGISServerUrl({ url });
     await layer.load();
+    // D-546: a hosted archive whose tiles are glTF 1.0 loads and draws nothing; the server's reading says so.
+    if (tiles) layer.__contentWarning = await scTilesWarning(tileset);
     // The item's title, when it was added from the list: a service's own name may be its item id (ADR-269); one
     // added by its address here is called by its item's title too, read from the portal.
     const hosted = /\/rest\/services\/hosted\/([0-9a-f]{32})\/SceneServer/i.exec(url);
@@ -1205,9 +1230,17 @@ async function scAddUrl(url, title, itemId, kind) {
     scDrawLayers();
     scDrawMode();
     said.textContent = `${layer.title || "The layer"} was added.`;
-    scSaySummary();
-    // One sentence, as the map says it (confirming review): what was added, then how many and whether saved.
-    scSay(`${layer.title || "The layer"} was added — ${sc$("status").textContent.replace(/\.$/, "").replace(/^(\d)/, "$1")}.`);
+    if (layer.__contentWarning) {
+      // Said where the person is, in one clause, and kept on the layer's row and in its Properties, where the fix is:
+      // the scene shows nothing for it and the SDK raises nothing (UX review 2026-12-10).
+      said.className = "said warn";
+      said.textContent = sctzStatus(layer.title);
+      scSay(said.textContent, "warn");
+    } else {
+      scSaySummary();
+      // One sentence, as the map says it (confirming review): what was added, then how many and whether saved.
+      scSay(`${layer.title || "The layer"} was added — ${sc$("status").textContent.replace(/\.$/, "").replace(/^(\d)/, "$1")}.`);
+    }
     scDrawAddItems();
     // Framed at an angle: a scene seen from straight above looks like a map (design: the point of a scene is height).
     if (layer.fullExtent) scState.view.goTo({ target: layer.fullExtent, tilt: 55 }).catch(() => {});
@@ -2799,6 +2832,14 @@ async function scStart() {
   // A layer's look or a slide applied elsewhere changes what the panel says; a removed layer leaves the list.
   scState.scene.layers.on("change", () => { if (scState.opened) { scDrawLayers(); scDrawConditionalTools(); scLearnSources(); } });
   scLearnSources();
+  // D-546: a saved scene's hosted 3D tiles layer whose archive holds glTF 1.0 says so on its row and in the status line.
+  Promise.all(scLeaves().filter(l => l.type === "integrated-mesh-3dtiles" && l.url)
+    .map(async l => { l.__contentWarning = await scTilesWarning(l.url); })).then(() => {
+    const silent = scLeaves().find(l => l.__contentWarning);
+    if (!silent) return;
+    scDrawLayers();
+    scSay(sctzStatus(silent.title || "A 3D tiles layer", true), "warn");
+  });
   scState.scene.watch("basemap", () => scDrawBasemaps());
 
   // ADR-269: opened from a scene layer's page (`?layer=`), a new scene starts with that layer, framed.

@@ -261,7 +261,7 @@ and `extractChanges` give one answer to one question.
 
 **Negative.** D-401's race reaches a polling client (§5.9, D-468). Each request reads the candidate features twice.
 `dataFormat=sqlite`, `includeRelated`, point and line filters and grid cells are refused (D-469). Studio has no switch
-for it: an owner turns it on through `updateDefinition` or `createService` (D-470). One migration (145).
+for it: an owner turns it on through `updateDefinition` or `createService` (D-470). One migration (145). *(Since 2026-12-10 Studio has one: Settings › Feature layer › Change tracking sends `updateDefinition` with the capabilities read back and `ChangeTracking` added or taken out — D-470 repaid. The administration document no longer says `Extract` for a service whose owner chose nothing, which that round trip had turned on.)*
 
 **State.** One column in the catalogue, `service.change_tracking` (migration 145), shared by every node. The history it
 stands on is ADR-078's, in each layer's datastore. An asynchronous request's job and its file are node-local, as every
@@ -273,7 +273,7 @@ replica job is (ADR-288 §5.5): a status URL is answered by the node that ran it
 
 | ID | Assumption | Status |
 |---|---|---|
-| — | The application's clock and the database's agree to the millisecond, so a generation taken on one compares with a history stamp taken on the other. ADR-288's generations assume the same. | Unmeasured |
+| — | ~~The application's clock and the database's agree to the millisecond, so a generation taken on one compares with a history stamp taken on the other. ADR-288's generations assume the same.~~ **No longer assumed, 2026-12-10 ([D-471](../architecture-debt.md) repaid):** a generation (`extractChanges`' now, a service document's `serverGen`, a replica's) and a webhook window's two ends are taken from the layer's database's clock (`IFeatureHistory.DatabaseNowAsync`, PostgreSQL's `clock_timestamp()`), the clock its history stamps; the application's clock is kept only where the engine does not say or cannot be reached. `AGenerationIsTakenOnTheDatabasesClockTests` skews the application's clock an hour each way. | Retired |
 
 ## 8. Dependencies
 

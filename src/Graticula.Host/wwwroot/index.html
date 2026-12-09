@@ -1300,7 +1300,7 @@
 
     <!-- Start a collaboration: ArcGIS Online's dialog name. One organization at a time; no CSV (ADR-219 §5.8). -->
     <dialog id="pcDialog" class="formdialog" aria-labelledby="pcDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="pcDialogTitle">Start a collaboration</h3>
         <button type="button" class="tiny ghost" id="pcDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -1326,7 +1326,7 @@
           <p class="bad-inline" id="pcFormSays" role="alert" hidden></p>
         </div>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="pcCancel">Cancel</button>
         <button type="button" class="primary" id="pcSend">Send invitation</button>
@@ -1335,7 +1335,7 @@
 
     <!-- Accept & configure, in ArcGIS Online's words: accepting is where the invited side says whether it is found. -->
     <dialog id="pcAccept" class="formdialog" aria-labelledby="pcAcceptTitle" aria-describedby="pcAcceptBody">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="pcAcceptTitle">Accept the invitation</h3>
         <button type="button" class="tiny ghost" id="pcAcceptClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -1353,7 +1353,7 @@
         <p class="hint">Either choice can be changed later, here.</p>
         <p class="bad-inline" id="pcAcceptSays" role="alert" hidden></p>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="pcAcceptCancel">Cancel</button>
         <button type="button" class="primary" id="pcAcceptGo">Accept</button>
@@ -1365,7 +1365,7 @@
       `GET /admin/partnerships/{id}/ending`, which changes nothing. Cancel has the focus.
     -->
     <dialog id="pcEnd" class="formdialog" aria-labelledby="pcEndTitle" aria-describedby="pcEndLede">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="pcEndTitle" tabindex="-1">End the collaboration</h3>
         <button type="button" class="tiny ghost" id="pcEndClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -1376,7 +1376,7 @@
         <p class="hint" id="pcEndAfter"></p>
         <p class="bad-inline" id="pcEndSays" role="alert" hidden></p>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="pcEndCancel">Cancel</button>
         <button type="button" class="danger" id="pcEndGo">End collaboration</button>
@@ -1793,7 +1793,7 @@
 
     <!-- New organization and Change, one form: the key and the first administrator are asked only when it is made. -->
     <dialog id="tnDialog" class="formdialog" aria-labelledby="tnDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="tnDialogTitle">New organization</h3>
         <button type="button" class="tiny ghost" id="tnDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -1827,7 +1827,7 @@
           <p class="bad-inline" id="tnFormSays" role="alert" hidden></p>
         </div>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="tnCancel">Cancel</button>
         <button type="button" class="primary" id="tnSave">Create organization</button>
@@ -1840,7 +1840,7 @@
       field is the fallback when a browser refuses the clipboard, and the button is what a reader looks for.
     -->
     <dialog id="tnIssued" class="formdialog" aria-labelledby="tnIssuedTitle" aria-describedby="tnIssuedOnce">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="tnIssuedTitle" tabindex="-1">Organization created</h3>
       </header>
       <div class="dialogbody">
@@ -1859,7 +1859,7 @@
         <p class="hint" id="tnIssuedDns"></p>
         <p class="hint" id="tnIssuedSays" role="status" aria-live="polite"></p>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="primary" id="tnIssuedDone">I have copied it</button>
       </footer>
@@ -1871,7 +1871,7 @@
       everything it owns, behind its key typed out — is the usual path, and the dialog says why it is being asked.
     -->
     <dialog id="tnRemove" class="formdialog" aria-labelledby="tnRemoveTitle" aria-describedby="tnRemoveBody">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="tnRemoveTitle" tabindex="-1">Remove organization</h3>
         <button type="button" class="tiny ghost" id="tnRemoveClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -1886,7 +1886,7 @@
         </div>
         <p class="bad-inline" id="tnRemoveSays" role="alert" hidden></p>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="tnRemoveCancel">Cancel</button>
         <button type="button" class="danger" id="tnRemoveGo">Remove</button>
@@ -1941,7 +1941,7 @@
       put away with ✕, Cancel or Escape, and the list behind it stays where it was.
     -->
     <dialog id="groupNewDialog" aria-labelledby="groupNewTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="groupNewTitle">New group</h3>
         <button type="button" class="tiny ghost" id="groupNewClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -1975,7 +1975,7 @@
               here — what ArcGIS calls a shared update group, and what a Field Maps task layer needs.</span></span></label>
         </fieldset>
       </div>
-      <footer class="dialogfoot withsays">
+      <footer class="dialogfoot withsays" role="none">
         <p class="consequence lowers"><b>This choice is permanent.</b> To change it later, make another group and
           move the shares to it.</p>
         <p class="bad-inline" id="newGroupSays" role="alert" hidden></p>
@@ -2085,6 +2085,8 @@
       <div class="itemactions" id="docActions"></div>
       <nav class="segmented solid" id="docTabs" aria-label="Item"></nav>
     </div>
+    <!-- D-546: a 3D Tiles archive whose tiles will not draw says so here, with the fix — tiles-studio.js. -->
+    <div id="docTzNotice" hidden></div>
     <p class="hint" id="docSays" role="status" aria-live="polite"></p>
     <!-- ADR-270 §5.4: a scene layer made here says what it was made from, and is made again from it. -->
     <div class="scenesource" id="docScene" hidden></div>
@@ -2385,7 +2387,7 @@
     </div>
 
     <dialog id="roleDialog" class="formdialog" aria-labelledby="roleDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="roleDialogTitle">New role</h3>
         <button type="button" class="tiny ghost" id="roleDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -2400,7 +2402,7 @@
           <p class="bad-inline" id="newRoleSays" role="alert" hidden></p>
         </div>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="roleNewCancel">Cancel</button>
         <button type="button" class="primary" id="roleNewSave">Create role</button>
@@ -2494,12 +2496,12 @@
       </div>
     </div>
     <dialog id="sfRequireDialog" class="formdialog" aria-labelledby="sfRequireDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="sfRequireDialogTitle">Require two-step sign-in?</h3>
         <button type="button" class="tiny ghost" id="sfRequireDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
       <div class="dialogbody" id="sfRequireDialogBody"></div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="sfRequireCancel">Cancel</button>
         <button type="button" class="primary" id="sfRequireConfirm">Require it</button>
@@ -2536,7 +2538,7 @@
       </div>
     </div>
     <dialog id="saDialog" class="formdialog" aria-labelledby="saDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="saDialogTitle">New service account</h3>
         <button type="button" class="tiny ghost" id="saDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -2560,14 +2562,14 @@
         <p class="bad-inline" id="saFormSays" role="alert" hidden></p>
       </div>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="saCancel">Cancel</button>
         <button type="button" class="primary" id="saSave">Create</button>
       </footer>
     </dialog>
     <dialog id="saKeyIssued" class="formdialog" aria-labelledby="saKeyIssuedTitle" aria-describedby="saKeyOnce">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="saKeyIssuedTitle" tabindex="-1">Key created</h3>
       </header>
       <div class="dialogbody">
@@ -2582,13 +2584,13 @@
           takes it as <code>apiKey</code>, and the ArcGIS API for Python as <code>api_key</code>.</p>
         <p class="hint" id="saKeySays" role="status" aria-live="polite"></p>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="primary" id="saKeyDone">I have copied it</button>
       </footer>
     </dialog>
     <dialog id="saSecretIssued" class="formdialog" aria-labelledby="saSecretIssuedTitle" aria-describedby="saSecretOnce">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="saSecretIssuedTitle" tabindex="-1">Client secret created</h3>
       </header>
       <div class="dialogbody">
@@ -2610,7 +2612,7 @@
           The secret itself is not a token.</p>
         <p class="hint" id="saSecretSays" role="status" aria-live="polite"></p>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="primary" id="saSecretDone">I have copied it</button>
       </footer>
@@ -2630,7 +2632,7 @@
       </div>
     </div>
     <dialog id="idpDialog" class="formdialog" aria-labelledby="idpDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="idpDialogTitle">Add a provider</h3>
         <button type="button" class="tiny ghost" id="idpDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -2672,7 +2674,7 @@
     </div>
 
     <dialog id="appDialog" class="formdialog" aria-labelledby="appDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="appDialogTitle">Register an app</h3>
         <button type="button" class="tiny ghost" id="appDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -2694,7 +2696,7 @@
         <p class="bad-inline" id="appFormSays" role="alert" hidden></p>
       </div>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="appCancel">Cancel</button>
         <button type="button" class="primary" id="appSave">Register</button>
@@ -2729,7 +2731,7 @@
 
     <!-- New member, as a dialog (owner, 2026-10-17: *"new olan her şey kapatılabilir modal olmalı"*). -->
     <dialog id="memberDialog" class="formdialog" aria-labelledby="memberDialogTitle">
-      <header class="dialoghead">
+      <header class="dialoghead" role="none">
         <h3 id="memberDialogTitle">New member</h3>
         <button type="button" class="tiny ghost" id="memberDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
@@ -2769,7 +2771,7 @@
         <p class="bad-inline" id="memberSays" role="alert" hidden></p>
       </div>
       </div>
-      <footer class="dialogfoot">
+      <footer class="dialogfoot" role="none">
         <span class="fill"></span>
         <button type="button" class="ghost" id="mCancel">Cancel</button>
         <button type="button" class="primary" id="mSave">Create</button>
@@ -2956,7 +2958,7 @@
 
   <!-- A domain's editor, over whichever list opened it (2026-10-17). Filled by console.js. -->
   <dialog id="domainEditDialog" class="formdialog" aria-labelledby="domEditTitle">
-    <header class="dialoghead">
+    <header class="dialoghead" role="none">
       <h3 id="domEditTitle">New domain</h3>
       <button type="button" class="tiny ghost" id="domainEditClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </header>
@@ -2964,7 +2966,7 @@
   </dialog>
 
   <dialog id="photoDialog" aria-labelledby="photoDialogTitle">
-    <header class="dialoghead">
+    <header class="dialoghead" role="none">
       <h3 id="photoDialogTitle">Profile photo</h3>
       <button type="button" class="tiny ghost" id="photoDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </header>
@@ -2978,7 +2980,7 @@
       </div>
       <p class="bad-inline" id="photoSays" role="alert" hidden></p>
     </div>
-    <footer class="dialogfoot">
+    <footer class="dialogfoot" role="none">
       <button type="button" class="ghost danger" id="photoRemove" hidden>Remove photo</button>
       <span class="fill"></span>
       <button type="button" class="ghost" id="photoCancel">Cancel</button>
@@ -2988,12 +2990,12 @@
 
   <!-- Member categories: drawn and assigned (2026-10-17). One dialog, two uses, filled by console.js. -->
   <dialog id="catDialog" aria-labelledby="catDialogTitle">
-    <header class="dialoghead">
+    <header class="dialoghead" role="none">
       <h3 id="catDialogTitle">Categories</h3>
       <button type="button" class="tiny ghost" id="catDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </header>
     <div class="dialogbody" id="catDialogBody"></div>
-    <footer class="dialogfoot" id="catDialogFoot"></footer>
+    <footer class="dialogfoot" role="none" id="catDialogFoot"></footer>
   </dialog>
 
   <!--
@@ -3001,13 +3003,13 @@
     that saved on change, and one arrow key changed them. Opened from the row's ⋯; filled by console.js.
   -->
   <dialog id="memberChangeDialog" class="formdialog" aria-labelledby="memberChangeTitle">
-    <header class="dialoghead">
+    <header class="dialoghead" role="none">
       <h3 id="memberChangeTitle">Change role</h3>
       <button type="button" class="tiny ghost" id="memberChangeClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </header>
     <div class="dialogbody" id="memberChangeBody"></div>
     <!-- What the chosen answer does sits over the button that does it, outside the scrolling body. -->
-    <footer class="dialogfoot withsays">
+    <footer class="dialogfoot withsays" role="none">
       <p class="consequence" id="memberChangeSays" role="status" aria-live="polite"></p>
       <span class="fill"></span>
       <button type="button" class="ghost" id="memberChangeCancel">Cancel</button>
@@ -3483,94 +3485,94 @@
   replace every feature with them, keeping the layer's id, address, style and the maps that use it.
 -->
 <dialog id="updateData" aria-labelledby="updateDataTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="updateDataTitle" tabindex="-1">Update data</h3>
     <button class="tiny ghost" id="updateDataClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="updateDataBody"></div>
-  <footer class="dialogfoot" id="updateDataFoot"></footer>
+  <footer class="dialogfoot" role="none" id="updateDataFoot"></footer>
 </dialog>
 
 <dialog id="createView" aria-labelledby="createViewTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="createViewTitle" tabindex="-1">Create view</h3>
     <button class="tiny ghost" id="createViewClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="createViewBody"></div>
-  <footer class="dialogfoot" id="createViewFoot"></footer>
+  <footer class="dialogfoot" role="none" id="createViewFoot"></footer>
 </dialog>
 
 <!-- ADR-269: a polygon layer's footprints, extruded, made into a scene layer the caller owns. -->
 <dialog id="createScene" aria-labelledby="createSceneTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="createSceneTitle" tabindex="-1">Create scene layer</h3>
     <button class="tiny ghost" id="createSceneClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="createSceneBody"></div>
-  <footer class="dialogfoot" id="createSceneFoot"></footer>
+  <footer class="dialogfoot" role="none" id="createSceneFoot"></footer>
 </dialog>
 
 <dialog id="analyzeDialog" aria-labelledby="analyzeTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="analyzeTitle" tabindex="-1">Analyze</h3>
     <button class="tiny ghost" id="analyzeClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="analyzeBody"></div>
-  <footer class="dialogfoot" id="analyzeFoot"></footer>
+  <footer class="dialogfoot" role="none" id="analyzeFoot"></footer>
 </dialog>
 
 <dialog id="contentFolderDialog" aria-labelledby="contentFolderTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="contentFolderTitle" tabindex="-1">Folder</h3>
     <button class="tiny ghost" id="contentFolderClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="contentFolderBody"></div>
-  <footer class="dialogfoot" id="contentFolderFoot"></footer>
+  <footer class="dialogfoot" role="none" id="contentFolderFoot"></footer>
 </dialog>
 
 <dialog id="changeOwner" aria-labelledby="changeOwnerTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="changeOwnerTitle" tabindex="-1">Change owner</h3>
     <button class="tiny ghost" id="changeOwnerClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="changeOwnerBody"></div>
-  <footer class="dialogfoot" id="changeOwnerFoot"></footer>
+  <footer class="dialogfoot" role="none" id="changeOwnerFoot"></footer>
 </dialog>
 
 <dialog id="mapShare" aria-labelledby="mapShareTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="mapShareTitle" tabindex="-1">Share</h3>
     <button class="tiny ghost" id="mapShareClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="mapShareBody"></div>
-  <footer class="dialogfoot" id="mapShareFoot"></footer>
+  <footer class="dialogfoot" role="none" id="mapShareFoot"></footer>
 </dialog>
 
 <dialog id="docShare" aria-labelledby="docShareTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="docShareTitle" tabindex="-1">Share</h3>
     <button class="tiny ghost" id="docShareClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="docShareBody"></div>
-  <footer class="dialogfoot" id="docShareFoot"></footer>
+  <footer class="dialogfoot" role="none" id="docShareFoot"></footer>
 </dialog>
 
 <dialog id="exportData" aria-labelledby="exportDataTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="exportDataTitle" tabindex="-1">Export data</h3>
     <button class="tiny ghost" id="exportDataClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="exportDataBody"></div>
-  <footer class="dialogfoot" id="exportDataFoot"></footer>
+  <footer class="dialogfoot" role="none" id="exportDataFoot"></footer>
 </dialog>
 
 <dialog id="share" aria-labelledby="shareTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="shareTitle" tabindex="-1">Share</h3>
     <button class="tiny ghost" id="shareClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="shareBody"></div>
-  <footer class="dialogfoot" id="shareFoot"></footer>
+  <footer class="dialogfoot" role="none" id="shareFoot"></footer>
 </dialog>
 
 <!-- ---------------------------------------------------------------- new item -->
@@ -3603,12 +3605,12 @@
   exist. The grid is laid out for the rest to arrive into.
 -->
 <dialog id="addItem" aria-labelledby="addItemTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="addItemTitle" tabindex="-1">New item</h3>
     <button class="tiny ghost" id="addItemClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="addItemBody"></div>
-  <footer class="dialogfoot" id="addItemFoot"></footer>
+  <footer class="dialogfoot" role="none" id="addItemFoot"></footer>
 </dialog>
 
 <!-- ------------------------------------------------------------------ publish -->
@@ -3621,12 +3623,12 @@
   offering a control that can disagree with the server.
 -->
 <dialog id="publish" aria-labelledby="publishTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="publishTitle" tabindex="-1">Publish</h3>
     <button class="tiny ghost" id="publishClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="publishBody"></div>
-  <footer class="dialogfoot" id="publishFoot"></footer>
+  <footer class="dialogfoot" role="none" id="publishFoot"></footer>
 </dialog>
 
 <!-- --------------------------------------------------------- database connection -->
@@ -3670,12 +3672,12 @@
 <div id="pubmenu" role="menu" hidden></div>
 
 <dialog id="pubsymbol" aria-labelledby="pubsymTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="pubsymTitle" tabindex="-1">Symbol</h3>
     <button class="tiny ghost" id="pubsymClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="pubsymBody"></div>
-  <footer class="dialogfoot" id="pubsymFoot"></footer>
+  <footer class="dialogfoot" role="none" id="pubsymFoot"></footer>
 </dialog>
 
 <!-- --------------------------------------------------------- the map's properties -->
@@ -3698,7 +3700,7 @@
   reason — a numeric keypad on a phone would make the second kind untypeable.
 -->
 <dialog id="mapprops" aria-labelledby="mappropsTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="mappropsTitle" tabindex="-1">Map properties</h3>
     <button class="tiny ghost" id="mappropsClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
@@ -3723,7 +3725,7 @@
     <p class="hint">Every layer is drawn and served in this. Leave it empty and the service
       serves each layer in whatever its own table is stored in.</p>
   </div>
-  <footer class="dialogfoot">
+  <footer class="dialogfoot" role="none">
     <button class="primary" id="mappropsDone">Done</button>
   </footer>
 </dialog>
@@ -3750,7 +3752,7 @@
   that would have started a fifteen-minute outage.
 -->
 <dialog id="quiesce" aria-labelledby="quiesceTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="quiesceTitle" tabindex="-1">Pause a database</h3>
     <button class="tiny ghost" id="quiesceClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
@@ -3768,14 +3770,14 @@
 
     <p class="hint" id="quiesceSays" role="status" aria-live="polite"></p>
   </div>
-  <footer class="dialogfoot">
+  <footer class="dialogfoot" role="none">
     <button class="ghost" id="quiesceCancel">Cancel</button>
     <button class="danger" id="quiesceGo">Pause it</button>
   </footer>
 </dialog>
 
 <dialog id="rename" aria-labelledby="renameTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="renameTitle" tabindex="-1">Rename</h3>
     <button class="tiny ghost" id="renameClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
@@ -3786,7 +3788,7 @@
     </div>
     <p class="hint" id="renameSays" role="status" aria-live="polite"></p>
   </div>
-  <footer class="dialogfoot">
+  <footer class="dialogfoot" role="none">
     <button class="ghost" id="renameCancel">Cancel</button>
     <button class="primary" id="renameDone">Rename</button>
   </footer>
@@ -3802,7 +3804,7 @@
   the backup's own name is typed, which the server also requires.
 -->
 <dialog id="bkrDialog" aria-labelledby="bkrDialogTitle" aria-describedby="bkrDialogBody">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="bkrDialogTitle" tabindex="-1">Restore this backup?</h3>
     <button class="tiny ghost" id="bkrDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
@@ -3812,21 +3814,21 @@
     <input type="text" id="bkrConfirm" autocomplete="off" spellcheck="false" aria-describedby="bkrConfirmSays">
     <p class="hint" id="bkrConfirmSays" aria-live="polite"></p>
   </div>
-  <footer class="dialogfoot">
+  <footer class="dialogfoot" role="none">
     <button class="ghost" id="bkrCancel">Cancel</button>
     <button class="danger" id="bkrGo" aria-disabled="true">Restore</button>
   </footer>
 </dialog>
 
 <dialog id="serverConfirm" aria-labelledby="serverConfirmTitle" aria-describedby="serverConfirmBody">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="serverConfirmTitle" tabindex="-1">Are you sure?</h3>
     <button class="tiny ghost" id="serverConfirmClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody">
     <p id="serverConfirmBody"></p>
   </div>
-  <footer class="dialogfoot">
+  <footer class="dialogfoot" role="none">
     <button class="ghost" id="serverConfirmCancel">Cancel</button>
     <button class="danger" id="serverConfirmGo">Go on</button>
   </footer>
@@ -3840,7 +3842,7 @@
   inactive unless told.
 -->
 <dialog id="whDialog" class="formdialog" aria-labelledby="whDialogTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="whDialogTitle">Create webhook</h3>
     <button type="button" class="tiny ghost" id="whDialogClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
@@ -3881,7 +3883,7 @@
         now on</label>
     </div>
   </div>
-  <footer class="dialogfoot">
+  <footer class="dialogfoot" role="none">
     <p class="bad-inline" id="whFormSays" role="alert" hidden></p>
     <span class="fill"></span>
     <button type="button" class="ghost" id="whCancel">Cancel</button>
@@ -3890,12 +3892,12 @@
 </dialog>
 
 <dialog id="dbconn" aria-labelledby="dbconnTitle">
-  <header class="dialoghead">
+  <header class="dialoghead" role="none">
     <h3 id="dbconnTitle" tabindex="-1">Database connection</h3>
     <button class="tiny ghost" id="dbconnClose" aria-label="Close"><svg class="closex" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
   <div class="dialogbody" id="dbconnBody"></div>
-  <footer class="dialogfoot" id="dbconnFoot"></footer>
+  <footer class="dialogfoot" role="none" id="dbconnFoot"></footer>
 </dialog>
 
 <!-- ------------------------------------------------------------------ drawer -->
@@ -4022,9 +4024,11 @@
 <script src="dashboard-studio.js" defer></script>
 <script src="network-studio.js" defer></script>
 <script src="locator-studio.js" defer></script>
+<script src="tiles-studio.js" defer></script>
 <script src="locator-order.js" defer></script>
 <script src="stream-core.js" defer></script>
 <script src="stream-studio.js" defer></script>
+<script src="change-tracking-studio.js" defer></script>
 </body>
 </html>
 

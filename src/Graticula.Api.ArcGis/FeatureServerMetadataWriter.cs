@@ -1041,7 +1041,8 @@ public static class FeatureServerMetadataWriter
             hasAttachments = attachments ?? layer.IsHosted,
 
             // <b>What queryAttachments can filter and read — ADR-309 §1.</b> `keywords` and the rest are the properties
-            // the endpoint answers; `exifInfo` is disabled because no EXIF is read, and the answer carries it as null.
+            // the endpoint answers; `exifInfo` is enabled since D-462 (2026-12-10): a JPEG's EXIF is read when
+            // `returnMetadata=true` is asked, and null otherwise, as the reference says.
             // Said only where attachments are kept, because a client that finds this list offers to query by it.
             attachmentProperties = (attachments ?? layer.IsHosted)
                 ? new object[]
@@ -1050,7 +1051,7 @@ public static class FeatureServerMetadataWriter
                     new { name = "size", isEnabled = true },
                     new { name = "contentType", isEnabled = true },
                     new { name = "keywords", isEnabled = true },
-                    new { name = "exifInfo", isEnabled = false },
+                    new { name = "exifInfo", isEnabled = true },
                 }
                 : null,
 
@@ -1125,10 +1126,10 @@ public static class FeatureServerMetadataWriter
 
                 // <b>queryAttachments answers where attachments do — 2026-09-15.</b>
                 supportsQueryAttachments = attachments ?? layer.IsHosted,
-                // ADR-309 §1: read by queryAttachments since 2026-11-21. Ordering the attachments is refused, so its flag is false.
+                // ADR-309 §1: read by queryAttachments since 2026-11-21; orderByFields since 2026-12-10 (D-462).
                 supportsQueryAttachmentsCountOnly = attachments ?? layer.IsHosted,
                 supportsQueryAttachmentsWithReturnUrl = attachments ?? layer.IsHosted,
-                supportsQueryAttachmentOrderByFields = false,
+                supportsQueryAttachmentOrderByFields = attachments ?? layer.IsHosted,
                 // <b>From the source, since a layer's file cannot answer it — ADR-066.</b>
                 supportsQueryWithDistance = description.AnswersDistance,
                 // <b>False from 2026-08-16 until the clause was parsed the way `where` is — D-41, Q-109.</b> It was

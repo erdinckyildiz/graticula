@@ -127,6 +127,16 @@ delegation to a database.
 `generateToken` unchanged (§5.6); the session after the ticket rather than per-request Negotiate (§2); the button's
 name being the provider's, which the operator calls *Windows* (§5.3).
 
+5.10 **`INFERRED`, for confirmation — the provider button's weight on every sign-in page** (UX review of 2026-12-10,
+item W1; the lead's choice). Studio drew *Sign in with Windows* as a secondary button but moved focus to it, and the
+OAuth page drew it as the filled primary in its own teal. Both now keep Studio's existing rule that the password
+form's *Sign in* is the page's one primary action (`console.css`, the `#signinProviders a.provider` rule): the provider
+is an outlined secondary button above the form, focus is no longer moved to it, and it is the size and shape of
+*Sign in* at each width. The OAuth page has a ruled "or" between them, the password button reads *Sign in* rather
+than *Sign in with password*, and the field label is *User name* as Studio's is. It takes Studio's tokens: one accent
+colour, and Studio's dark-mode rule — light unless the reader chose dark in Studio, which the scriptless page cannot
+read, so it no longer turns dark with the operating system. `<code>` is kept for a real redirect address only. The second render (condition 5) adds one point to confirm: with focus starting in *User name*, the provider is one Shift+Tab away and the last stop on Tab, which matters on a deployment where Windows is how most people sign in.
+
 ## 6. Consequences
 
 **Positive.** A domain's people open Studio and are signed in by Windows, as in ArcGIS Enterprise.
@@ -160,6 +170,8 @@ the platform.
 ## 10. Dissent
 
 None recorded.
+
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.10 — the password form's *Sign in* the one primary, the provider an outlined secondary that focus does not move to and so the last stop on Tab, the OAuth page light. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
 
 ## 11. Conditions
 
@@ -199,3 +211,22 @@ None recorded.
    findings repaired, as ADR-315 condition 5 records, and no button appears on any sign-in page while the server is
    not set up for Windows. **The button itself was not seen**: the fixture has no IWA, and the reviewer simulated only
    the provider screen's set-up state, not a sign-in page with the button on it.
+   *2026-12-10 (branch n1210-studio): the button has now been put in front of a reviewer, and not yet reviewed.* A
+   fixture started with `Graticula__Iwa__Enabled=true` and an `iwa` provider (`Windows`, accounts made on first
+   sign-in as viewers) shows **Sign in with Windows** on `/studio/`'s and `/server/`'s sign-in page and on the OAuth
+   page (`/sharing/rest/oauth2/authorize?client_id=arcgisprodesktop&response_type=code&expiration=-1&redirect_uri=urn:ietf:wg:oauth:2.0:oob`),
+   and the provider in Studio › Organization › Settings › Security › Sign-in (`/studio/signin`); screenshots at 1366,
+   390 and 320 px were handed to the design review. Seen in passing, for that review: the Studio page draws the button
+   as a secondary, outlined button above the password form, the OAuth page as a filled primary one in its own colour.
+   The condition stays partly discharged until the review's findings are repaired.
+   **DISCHARGED 2026-12-10** — the second render (ux-designer, branch night-1210) returned *ship*: on all three
+   pages, at 1366, 390 and 320 px, *Sign in* is the one filled button (5.41:1) and the provider an outlined secondary
+   (border 3.57:1); focus is not moved to it; Studio's and Server's buttons are the same size and shape at every
+   width; the OAuth page has the ruled *or*, *Sign in*, *User name*, Studio's one accent, and stays light under the
+   operating system's dark; every control shows the 2 px focus ring; nothing overflows at 320 px; the axe,
+   target-size, responsive, overflow and state gates pass on the OAuth page. Of its five minor findings, three were
+   repaired in the same branch — the OAuth provider was 46 px beside a 44 px *Sign in*, its fields grey where
+   Studio's are white, and its *Sign in* had no visible hover. Two stand: Studio and the OAuth page divide provider
+   from form two ways (a hint against a ruled *or*), and the muted text passes AA with little room. The Windows
+   button comes last in Studio's Tab order because focus starts in *User name* — a consequence of §5.10's rule, put
+   to the owner with it rather than counted as a defect.

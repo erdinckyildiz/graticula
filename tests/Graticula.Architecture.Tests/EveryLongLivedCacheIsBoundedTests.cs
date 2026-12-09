@@ -83,6 +83,9 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["ContingentValuesDocument._used"] = "one request: a DomainDictionaries is built per contingentValues answer, and holds the domains its served groups name, at most the layers' domains (ADR-314 §5.5)",
         ["AdminEndpoints.WebMapTasks._members"] = "one request: an Access is built per tasks answer, and holds at most the organization's groups (ADR-286)",
         ["LayerExportEndpoints.Formats"] = "fixed: the three export formats (ADR-107)",
+        ["JpegExifReader.Ifd0Tags"] = "fixed: the EXIF IFD0 tags the reader names (D-462, ADR-309 §5.1)",
+        ["JpegExifReader.ExifTags"] = "fixed: the EXIF SubIFD tags the reader names (D-462, ADR-309 §5.1)",
+        ["JpegExifReader.GpsTags"] = "fixed: the EXIF GPS tags the reader names (D-462, ADR-309 §5.1)",
         ["ModelConverters.Extensions"] = "fixed: the model formats the converters offer (ADR-282, ADR-283)",
         ["ModelConverters.tools"] = "fixed: the converter programs found on the path when the server starts, three at most (ADR-283)",
         ["AdminEndpoints.Meshes.MeshLocks"] = "one lock per 3D object layer this node has edited — a count of layers (ADR-280 §5.4; between nodes, ADR-283 §5.1)",
@@ -115,7 +118,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["FileSystemTileCache._index"] = "byte budget with least-recently-used eviction",
 
         // ADR-326: one point-address index per locator item asked for on this node.
-        ["Locators._entries"] = "one per locator item a request has reached since the process started, so the catalogue bounds it; never evicted, and a deleted locator's stays until a restart (D-525)",
+        ["Locators._entries"] = "one per locator item a request has reached and asked for within Graticula:Locators:IdleMinutes (a day by default), so the catalogue bounds it; an idle one, a deleted locator's included, is let go by the next request (D-525)",
 
         // ADR-299: what ArcGIS Pro uploaded for a publish, and the finished publishing job it polls.
         ["PortalEndpoints.ProReferencePublish.ProUploads"] = "at most MostHeld (256), each dropped after an hour or when its job runs; a further upload is refused",
@@ -157,7 +160,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["SiteAnnouncements._handlers"] = "fixed: one per kind of change a node announces, registered once at start (ADR-012)",
         ["SiteAnnouncements._inline"] = "fixed: one per kind announced in arrival order, registered once at start — today only stream (ADR-324 §5.6)",
         ["StreamHub._streams"] = "the stream services this process has had a subscriber for: added only after the stream is found readable, each holding its open sockets; a deleted stream's empty entry stays until restart (ADR-324 §5.5)",
-        ["StreamHub._rates"] = "the stream services this process has been POSTed to: one token bucket each, added only after the stream is found readable (ADR-324 §5.4)",
+        ["StreamHub._rates"] = "the stream services this site has been POSTed to: one token bucket each, added after the stream is found readable here, or when another node of the site announces it admitted a POST to one (D-517, ADR-324 §5.4); a stream id the announcement carries is at most 64 characters",
         ["ServiceThumbnails._held"] =
             "explicit capacity of 256 pictures with oldest-drawn eviction; an evicted "
             + "picture is read back from disk (D-58, ADR-071)",
@@ -166,7 +169,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["OidcClient._known"] = "one per issuer an operator configured (ADR-088); a removed provider's entry is an hour's worth of a discovery document, replaced when read again",
         ["ServiceContexts._times"] = "one per layer; removed by Forget on unpublish and refresh (D-160)",
         ["SourceBreaker._tripped"] = "one per data source; removed on recovery",
-        ["StoreHosts.Built"] = "one per multi-host connection string a pool was built from: the platform store's pools and its datastore row's, a handful (ADR-319 §5.2)",
+        ["StoreHosts.Built"] = "one per multi-host connection string a pool was built from: the platform store's pools, its datastore row's and its two listening sessions' (D-495), a handful (ADR-319 §5.2)",
         ["StoreEpoch._newest"] = "one per PostgreSQL system the platform store has been, a system identifier each: one, and one more for each time the cluster is rebuilt from nothing (ADR-319 §5.3)",
         ["StoreEpoch.Suspects"] = "one per database host this node has voted down, each for thirty seconds: the hosts the platform store names, two (ADR-319 §5.4)",
         ["StoreFailover._views"] = "one per host the platform store names, two (ADR-319 §5.4)",

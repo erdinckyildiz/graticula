@@ -108,4 +108,40 @@ public sealed class StoreHostsTests
             System.IO.File.Delete(file);
         }
     }
+
+    /// <summary>
+    /// D-496: the site's file in the shared server directories is read at start, so a node that never ran knows what the
+    /// others saw; and it is merged, never lowered, when this node writes — another node may have raised it meanwhile.
+    /// </summary>
+    [Fact]
+    public void The_sites_timeline_is_read_from_the_shared_directories_and_never_lowered_by_a_write()
+    {
+        string I(long v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        long seenByOthers = Random.Shared.NextInt64(1, long.MaxValue);
+        long seenHere = Random.Shared.NextInt64(1, long.MaxValue);
+        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "store-epoch-site-" + Guid.NewGuid().ToString("N"));
+        string shared = System.IO.Path.Combine(folder, "store-epoch.json");
+        System.IO.Directory.CreateDirectory(folder);
+
+        try
+        {
+            System.IO.File.WriteAllText(shared, "{\"" + I(seenByOthers) + "\":3}");
+            StoreEpoch.LoadShared(shared);
+            Assert.Equal(3, StoreEpoch.Newest(seenByOthers));
+
+            // Another node raises it to 5 while this one raises a system of its own.
+            System.IO.File.WriteAllText(shared, "{\"" + I(seenByOthers) + "\":5}");
+            Assert.True(StoreEpoch.Observe(seenHere, 2));
+
+            string written = System.IO.File.ReadAllText(shared);
+            Assert.Contains("\"" + I(seenByOthers) + "\":5", written, StringComparison.Ordinal);
+            Assert.Contains("\"" + I(seenHere) + "\":2", written, StringComparison.Ordinal);
+            Assert.Equal(5, StoreEpoch.Newest(seenByOthers));
+            Assert.Single(System.IO.Directory.GetFiles(folder));
+        }
+        finally
+        {
+            System.IO.Directory.Delete(folder, recursive: true);
+        }
+    }
 }

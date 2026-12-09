@@ -413,8 +413,15 @@ ArcGIS Data Store's primary/standby pair ([ADR-319](adr/ADR-319-the-platform-sto
 off by default; nothing below applies to a server that names one database host.
 
 **With compose:** `docker compose -f compose.yaml -f compose.standby.yaml up -d` adds `datastore-standby`, cloned from
-`datastore` on first start, and points the server at both. *Not yet run on Docker (D-494); the steps below are what it
-automates, and they are what the tests run.*
+`datastore` on first start, and points the server at both. Set `COMPOSE_FILE=compose.yaml:compose.standby.yaml` in
+`.env` (`;` between the two on Windows) so every later `docker compose` command — `run --rm server migrate --apply`,
+`logs`, `ps`, and an `up -d` after an upgrade — sees both files; one run with `compose.yaml` alone recreates the server
+with only the first host in its connection string. Run
+on Docker (ADR-319 condition 7): when the primary's container dies the standby is promoted and written to about 11 s
+later, and when the old container is started again it finds the new primary, rewinds itself with `pg_rewind` and starts
+as its standby — the last block of commands below, done for you. If the rewind cannot find a common point (its log says
+*pg_rewind failed*), remove that container's volume and start it again: it clones the primary instead. The steps below
+are what the containers automate, and they are what the tests run.
 
 **By hand:**
 
@@ -470,8 +477,10 @@ There is no automatic failback: the rejoined host stays the standby until the ne
 when it died is lost — the lag on System › Database is how much that can be. Set `synchronous_standby_names` if none
 may be, and accept that the primary then stops committing while the standby is down. And it protects against the
 server's own writes only: someone writing to the old primary with `psql` while it was cut off loses those writes when
-it is rewound. A node set up from scratch while the old primary is back and the new one unreachable is the one case
-the fence may not reach in time (D-496).
+it is rewound. A node set up from scratch while the old primary is back and the new one unreachable, with no other
+node running, reads the newest timeline from the site's shared server directories (`Graticula:ServerDirectories`) and
+fences the old primary rather than writing to it; on a site without shared directories it has nothing to read it from,
+and that is the one case the fence may not reach in time (D-496).
 
 ---
 
@@ -915,8 +924,9 @@ Its index is built in memory on each node the first time it is asked, and again 
 | Setting | Default | |
 |---|---|---|
 | `Graticula__Locators__MaximumPoints` | 2000000 | The most points one locator is built from; a larger layer is refused with its count |
-| `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it; `POST /content/locators/<id>/rebuild` rebuilds at once |
+| `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it, for a source that has no table version to check (a view, a partitioned table, a provider other than PostGIS); a registered PostGIS table is rebuilt within about ten seconds of an edit made anywhere (D-526). `POST /content/locators/<id>/rebuild` rebuilds at once |
 | `Graticula__Locators__MaxBatchSize` | 1000 | The most addresses one `geocodeAddresses` request geocodes |
+| `Graticula__Locators__IdleMinutes` | 1440 | How long a locator's index nobody has asked for is kept in a node's memory before it is let go; the next request builds it again (100,000 points in about 1.5 s, measured) |
 
 ## 6. Signing in with a certificate (PKI)
 

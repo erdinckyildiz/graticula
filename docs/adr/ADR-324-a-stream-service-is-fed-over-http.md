@@ -163,8 +163,21 @@ track id present. One bad feature refuses the request with a 400 listing each ba
 nothing is sent. The answer to a good POST is `{"received":n}`.
 
 **Limits**: a body of at most 1 MiB; at most 1,000 features per POST; each feature at most 7,000 bytes as sent
-(so one fits in one `NOTIFY`, §5.6); at most 50 POSTs per second per stream per node, a burst of 100, beyond which a
-429 says when to retry (INFERRED figures, constants rather than settings until somebody needs another number).
+(so one fits in one `NOTIFY`, §5.6); at most 50 POSTs per second per stream ~~per node~~ **for the site**, a burst of
+100, beyond which a 429 says when to retry (INFERRED figures, constants rather than settings until somebody needs
+another number).
+
+**Site-wide since 2026-12-10 (D-517).** Each node still keeps a token bucket per stream, and a POST it admits is
+announced on the site's channel as `stream-admitted`; every other node takes a token from its own bucket for that
+stream, letting it go below zero (down to minus the burst) so what the site admitted is paid back before it admits
+again. No store read sits on the request's path and no table was added: the announcement is said in the same
+statement as the POST's first batch (two `pg_notify` calls, one round trip, one connection), and alone only for a POST
+refused after the door. A first version sent it on its own, unawaited, and doubled the connections a burst of POSTs
+held — the two-node test then met `53300` on the shared PostgreSQL.
+What can still pass the figure is what two nodes admit within the relay's latency (about a millisecond, §4), and
+everything a node admits while it does not hear the site, when its bucket is its own again. Tested by
+`AStreamsIngestLimitHoldsForTheSiteTests`: 240 POSTs, 8 at a time to each of two nodes, admitted 112 and 111 in 0.28 s
+(the figure is 114); without the announcement's handler, 16 at a time, all 240 were admitted in 0.89 s.
 
 ### 5.5 The fan-out
 
@@ -218,6 +231,23 @@ them to its own subscribers. Batches are cut to fit the 8,000-byte payload; the 
 always possible. The handler runs in the order notifications arrive, so one track's observations stay in order on a
 node. No new connection, no new process, no broker. The latency it adds is measured (condition 2).
 
+**A node whose listener came back asks for what it missed** (amended 2026-12-10, D-518). PostgreSQL keeps no
+notification for a session that is not connected, so each node keeps the batches it announced for **60 seconds, at most
+512 of them** (INFERRED figures; a batch is at most 7,400 bytes, so at most about 3.7 MiB). When `SiteAnnouncements`
+connects again after losing its session it calls back with the last moment the lost session was known to hear — its
+last notification or answered heartbeat — and, when the node has a stream subscriber, the node announces
+`stream-replay` with its name and that moment less **2 seconds for the clocks** (INFERRED). Every other node announces
+again, as `stream-replayed` addressed to the asking node, each batch it still keeps from then on; every other node
+ignores it, and a node of an older version ignores both kinds. The asking node delivers a replayed observation only if
+it has not delivered that object id already and has not delivered a newer observation of the same track — it remembers
+the last 4,096 observations it delivered — so a subscriber sees none twice and no track step back. Batches are now cut
+200 bytes short of the stream detail's limit to leave room for the asking node's name. **What stays lost:** what was
+announced more than 60 seconds (or 512 batches) before the session came back, which a store outage longer than that
+costs; and an answer sent while the answering node's own listener is down. Tested by
+`AStreamIsReplayedToANodeWhoseListenerCameBackTests` (node B's site sessions ended with `pg_terminate_backend`, three
+observations POSTed to A meanwhile, all three reach B's subscriber in order when B listens again, the one it had before
+not repeated; without the callback none arrives).
+
 ### 5.7 The latest observation per track, optional
 
 A stream may name **a hosted feature layer the stream's owner may edit**, holding the track id field. Each accepted
@@ -225,8 +255,14 @@ observation is written there on the ingest node — updated where a row has that
 the hosted layer's own edit path, so its webhooks, tiles and editor tracking behave as for any edit. The document then
 carries `keepLatestArchive`. A write that fails does not refuse the POST: the observation has already been pushed, and
 the failure is logged (INFERRED). Studio offers it when the stream's fields were taken from a hosted layer: that layer
-keeps the latest observations. Two nodes inserting the first row of one new track at once can both insert it
-([D-515](../architecture-debt.md)).
+keeps the latest observations. ~~Two nodes inserting the first row of one new track at once can both insert it
+([D-515](../architecture-debt.md)).~~ **Amended 2026-12-10 (D-515 repaid):** the lookup and the write run under a
+transaction-scoped advisory lock in the platform store, keyed by the store's schema and the stream
+(`pg_advisory_xact_lock(hashtext(current_schema()), hashtext('stream-latest:' || id))`), beside the per-node semaphore,
+so one stream's latest rows are written by one node of the site at a time. The customer's layer gets no unique
+constraint and the store no migration; the price is one pooled store connection for the length of a write. Tested by
+`AStreamKeepsOneLatestRowPerTrackOnEveryNodeTests` (30 new tracks, each POSTed twice to each of two nodes at once: one
+row each; without the lock 28 of 30 had two).
 
 ### 5.8 Sharing
 
@@ -261,6 +297,10 @@ what arrives after it connects); `maximumFeatureAge` purging of the latest-per-t
 8. ~~One message per feature on the wire (§5.5), until condition 3.~~ Confirmed by condition 3: the SDK draws it.
 9. A stream not shared with the caller closes with 4404 rather than Esri's 4403 (§5.5).
 
+10. *(Added 2026-12-10, D-518 — after the confirmation below, so not covered by it and open for confirmation.)* The
+    replay's figures: batches kept 60 seconds, at most 512; 2 seconds of clock skew; 4,096 delivered observations
+    remembered against repeats (§5.6).
+
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named who may post to a stream (whoever manages or edits the item, or holds features:edit, never anonymous) and its limits of 1 MiB, 1000 features and 50 posts a second among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
 ## 6. Consequences
@@ -268,15 +308,17 @@ what arrives after it connects); `maximumFeatureAge` purging of the latest-per-t
 **Positive.** Map Viewer-class clients draw live data from Graticula with the layer type they already have; a feed is a
 `curl` away; one more process, broker or port is not needed; several nodes behave as one.
 
-**Negative.** Every node parses every observation of every stream; a notification lost while a node's listener
-reconnects is an observation that node's subscribers never see; the WebSocket path is long-lived code in a server whose
+**Negative.** Every node parses every observation of every stream; ~~a notification lost while a node's listener
+reconnects is an observation that node's subscribers never see~~ a notification lost while a node's listener reconnects
+is sent again if the session is back within the replay window (§5.6, 60 seconds), and lost beyond it; the WebSocket path is long-lived code in a server whose
 middleware assumed short requests, so a future middleware must remember `/ws/services`.
 
 **State.** In the catalogue: one document per stream (its definition as the document's content), and the
 latest-per-track rows in a hosted layer the customer chose. At runtime, node-local and never shared: each node's
-subscribers, their queues and their filters, and each stream's ingest rate bucket — so the rate limit is per node, and
-a site of two nodes admits twice the rate. Nothing is replayed after a restart; a subscriber reconnects and sees what
-arrives next.
+subscribers, their queues and their filters, and each stream's ingest rate bucket — ~~so the rate limit is per node,
+and a site of two nodes admits twice the rate~~ each bucket also paying for the POSTs the other nodes admit (§5.4), so
+the limit is the site's while the nodes hear each other. Nothing is replayed after a restart; a subscriber reconnects and sees what
+arrives next. Each node keeps the batches it announced in the last minute, for a node whose listener reconnects (§5.6).
 
 **Ports created.** None; nothing adopted. ASP.NET Core's WebSockets are the framework's.
 
@@ -293,6 +335,8 @@ arrives next.
 [ADR-018](ADR-018-authorization-and-roles.md) (privileges), [ADR-181](ADR-181-the-rest-api-version-is-12-1.md).
 
 **Depended on by**: —
+
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.11 item 10 and the figures marked INFERRED — batches kept 60 seconds, at most 512, 2 seconds for the clocks. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
 
 ## 9. Conditions
 
@@ -318,7 +362,8 @@ arrives next.
 5. **The latest per track.** An observation POSTed to a stream with a latest-per-track layer updates that track's one
    row there, or inserts it, tested against a fixture.
    **DISCHARGED 2026-12-08** — `A_stream_keeps_each_tracks_latest_observation_in_a_hosted_layer`: two tracks, four
-   observations, one row each holding the last. The cross-node first insert is [D-515](../architecture-debt.md).
+   observations, one row each holding the last. The cross-node first insert was [D-515](../architecture-debt.md), repaid 2026-12-10
+   (§5.7).
 6. **Studio.** The stream screen makes a stream, shows its ingest URL and a `curl`, and draws its live feed; reviewed
    by the ux-designer agent, phone and desktop.
    *(Open: the screens are built and driven headless at 1366 and 390 pixels on 2026-12-08 — New item › Stream

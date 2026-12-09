@@ -5964,19 +5964,33 @@ async function wmLoadTable() {
 
     // ADR-134 condition 3: in edit mode a cell of an editable field is its control, as the card's form makes it.
     const editable = new Set(wmTable.editing ? wmEditFields(info).map(f => f.name) : []);
+    // D-478: per row, the fields the layer's form calculates or keeps read-only are its values, not controls.
+    const formLocked = wmTable.editing && typeof wmtfLocked === "function" ? wmtfLocked(layer, info, wmTable.rows) : null;
     const named = feature => {
       const shown = info.displayField && (feature.attributes || {})[info.displayField];
       return shown !== null && shown !== undefined && shown !== ""
         ? String(wmCodedName(info, info.displayField, shown, feature.attributes)) : `feature ${(feature.attributes || {})[oid]}`;
     };
     wmTable.keepSaid = false;
+    // M7: a column the form sets in every row says so in its header, and a table with nothing left to edit says it.
+    const columnTag = name => (formLocked && editable.has(name) ? GraticulaTableForm.tfColumnTag(formLocked, name) : "");
+    const allLocked = !!formLocked && wmTable.rows.length > 0 && editable.size > 0
+      && shownFields.filter(f => editable.has(f.name)).every(f => columnTag(f.name));
     wm$("tableGrid").innerHTML = `<thead><tr>${shownFields.map(f =>
       `<th scope="col"${WM_NUMBER_TYPES.has(f.type) && !(f.domain && f.domain.type === "codedValue") ? ' class="num"' : ""}>${
-        wmEscape(f.alias || f.name)}</th>`).join("")}</tr></thead>
+        wmEscape(f.alias || f.name)}${columnTag(f.name) ? ` <span class="wmtf-tag">${wmEscape(columnTag(f.name))}</span>` : ""}</th>`).join("")}</tr></thead>
       <tbody>${wmTable.rows.map((feature, i) => `<tr tabindex="${!wmTable.editing && i === Math.max(0, wmTable.chosen) ? 0 : -1}" data-row="${i}"
         aria-selected="${i === wmTable.chosen ? "true" : "false"}">${shownFields.map(f => {
         const value = (feature.attributes || {})[f.name];
         const number = WM_NUMBER_TYPES.has(f.type) && !(f.domain && f.domain.type === "codedValue");
+        if (editable.has(f.name) && formLocked && formLocked[i] && formLocked[i].has(f.name)) {
+          const shownValue = value === null || value === undefined ? "" : String(wmCodedName(info, f.name, value, feature.attributes) !== value
+            ? wmCodedName(info, f.name, value, feature.attributes) : wmFormatValue(value, null, f.type));
+          // Why the cell is not a control, and whether it is required, in words: a cell takes no aria-required (M6).
+          const words = GraticulaTableForm.tfLockWords(formLocked[i].get(f.name));
+          return `<td class="wmtf-locked${number ? " num" : ""}" title="${wmEscape(`${shownValue} — ${words}`)}">${
+            wmEscape(shownValue)}<span class="sr"> (${wmEscape(words)})</span></td>`;
+        }
         if (editable.has(f.name)) {
           return `<td class="celledit${number ? " num" : ""}">${wmFieldControl(f, value, { row: i, label: `${f.alias || f.name} of ${named(feature)}` })}</td>`;
         }
@@ -5993,14 +6007,14 @@ async function wmLoadTable() {
     const first = wmTable.page * WM_TABLE_PAGE;
     const last = first + wmTable.rows.length;
     const pages = Math.max(1, Math.ceil(wmTable.total / WM_TABLE_PAGE));
+    const lockedSaid = allLocked ? " This layer's form sets every column here, so nothing is edited in the table." : "";
     wmTable.countSaid = wmTable.total === 0 ? "" : `${first + 1}–${last} of ${wmTable.total.toLocaleString()}${wmTable.byExtent ? " in view" : ""}${
-        wmWhere(layer) !== "1=1" ? ", filtered" : ""}.${pages > 1 ? ` Page ${wmTable.page + 1} of ${pages}.` : ""}`;
+        wmWhere(layer) !== "1=1" ? ", filtered" : ""}.${pages > 1 ? ` Page ${wmTable.page + 1} of ${pages}.` : ""}${lockedSaid}`;
     wmSayIn("tableStatus", wmTable.total === 0
       ? (wmTimeNarrowed(layer)
         ? `No feature ${wmTable.byExtent ? "in view " : ""}${wmTimeBetween()}. Widen the time window or choose Show all time.`
         : wmTable.byExtent ? "No feature in view." : "No feature matches this layer's filter.")
-      : `${first + 1}–${last} of ${wmTable.total.toLocaleString()}${wmTable.byExtent ? " in view" : ""}${
-        wmWhere(layer) !== "1=1" ? ", filtered" : ""}.${pages > 1 ? ` Page ${wmTable.page + 1} of ${pages}.` : ""}`);
+      : wmTable.countSaid);
     wm$("tablePrev").disabled = wmTable.page === 0;
     wm$("tableNext").disabled = last >= wmTable.total;
   } catch (e) {
@@ -6030,7 +6044,10 @@ function wmTableChanges() {
     else row.changed[field.name] = read.value;
     rows.set(control.dataset.cell, row);
   }
-  return [...rows.values()];
+  const changes = [...rows.values()];
+  // D-478: each changed row checked by the layer's form — a required field left empty, and the values it calculates.
+  if (typeof wmtfCheck === "function") wmtfCheck(wmTable.layer, info, changes, wmTable.rows, wmTable.named);
+  return changes;
 }
 
 /** Says how many rows have changed, and offers Save and Discard while any has. */
@@ -6043,6 +6060,15 @@ function wmTableCount() {
   wm$("tableSave").disabled = n === 0 || changes.some(c => c.problems.length);
   wm$("tableDiscard").disabled = n === 0;
   wm$("tableSave").textContent = n ? `Save ${n} ${n === 1 ? "row" : "rows"}` : "Save changes";
+  // D-478: a row the form refuses says why where the table speaks, since its Save is unavailable until it is right.
+  const formRefused = changes.find(c => c.formProblem);
+  if (formRefused && wmTable.formSaid !== formRefused.formProblem) {
+    wmTable.formSaid = formRefused.formProblem;
+    wmSayIn("tableStatus", `Not ready to save: ${formRefused.formProblem}`, true);
+  } else if (!formRefused && wmTable.formSaid) {
+    wmTable.formSaid = null;
+    wmSayIn("tableStatus", wmTable.countSaid || "");
+  }
 }
 
 /**
@@ -6152,7 +6178,10 @@ async function wmSaveTable() {
     wmRefreshLayer(layer, true);
     await wmLoadTable();
     wmSayIn("tableStatus", `${updates.length} ${updates.length === 1 ? "row" : "rows"} saved.${warned ? ` ${warned}` : ""}`);
-    document.querySelector("#tableGrid [data-cell]")?.focus();
+    // Focus returns to the row that was saved, found again by its object id — the rows may come back in another order (M11).
+    const savedId = String(updates[0].attributes[oid]);
+    const at = wmTable.rows.findIndex(r => String((r.attributes || {})[oid]) === savedId);
+    (at >= 0 && document.querySelector(`#tableGrid [data-cell="${at}"]`) || document.querySelector("#tableGrid [data-cell]"))?.focus();
   } catch (e) {
     wmSayIn("tableStatus", `Not saved: ${e.message || e}`, true);
     wm$("tableSave").disabled = false;
