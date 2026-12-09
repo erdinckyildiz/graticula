@@ -597,7 +597,7 @@
     get size() { return this.map.size; }
   }
 
-  /** A geometry as ArcGIS JSON. Studio's engine reads its kind and properties; it builds no operation on it (D-476). */
+  /** A geometry as ArcGIS JSON: its kind and properties, and the planar operations of the geometry section (D-476). */
   class ArcGeometry {
     constructor(json) {
       this.json = json || {};
@@ -2465,6 +2465,275 @@
   }
 
 
+  // ---------------------------------------------------------------------------------------------------- geometry
+  //
+  // D-476: the geometry operations a form uses most — Area, Length, Distance, Intersects, Contains, Within, Disjoint and
+  // Buffer — over ArcGIS JSON, in the page, with no library and no network. Written from the function reference
+  // (developers.arcgis.com/arcade/function-reference/geometry_functions/, read 2026-12-10), which calls Area, Length,
+  // Distance and Buffer "planar … using Cartesian mathematics" and names AreaGeodetic, LengthGeodetic, DistanceGeodetic
+  // and BufferGeodetic for the curved earth.
+  //
+  // INFERRED, where the page leaves a choice (ADR-313 §7 (q)):
+  // (a) Measured in the geometry's own spatial reference. Studio's map viewer reads features in Web Mercator (3857), so
+  //     a form's $feature is measured there, as Map Viewer measures in the map's spatial reference; Web Mercator
+  //     stretches lengths by 1/cos(latitude), so at 40° an area reads about 1.7 times its ground area — the caveat
+  //     ArcGIS's own planar answers carry, and the reason the Geodetic functions exist (they are not built here).
+  // (b) Without a unit the answer is in the spatial reference's unit (metres for every projected one this reads, degrees
+  //     for a geographic one). A unit is converted from metres; asked of a geographic geometry it is refused, because a
+  //     planar degree has no length in metres.
+  // (c) Units are the names the page lists; a numeric unit code is refused by name.
+  // (d) A missing geometry answers null for a measurement and false for a relation.
+  // (e) Buffer is built for a point: a circle of 64 sides, its ring clockwise as ArcGIS writes outer rings. A buffer of
+  //     a line or a polygon needs a polygon union, which is not written here, and is refused by name.
+  // (f) Contains and Within use ArcGIS's rule that a geometry on the boundary only is not contained; segments are
+  //     tested at their ends and middles, which is exact for straight-sided shapes that do not touch twice.
+
+  const LINEAR_UNITS = {
+    meters: 1, kilometers: 1000, centimeters: 0.01, decimeters: 0.1, millimeters: 0.001, inches: 0.0254, feet: 0.3048,
+    yards: 0.9144, miles: 1609.344, "nautical-miles": 1852, "us-feet": 1200 / 3937, "us-miles": 1609.3472186944373,
+  };
+  const AREAL_UNITS = {
+    "square-meters": 1, "square-kilometers": 1e6, "square-centimeters": 1e-4, "square-decimeters": 0.01,
+    "square-millimeters": 1e-6, "square-inches": 0.0254 ** 2, "square-feet": 0.3048 ** 2, "square-yards": 0.9144 ** 2,
+    "square-miles": 1609.344 ** 2, "square-us-feet": (1200 / 3937) ** 2, "square-us-miles": 1609.3472186944373 ** 2,
+    acres: 4046.8564224, hectares: 10000,
+  };
+  const GEOGRAPHIC_WKIDS = new Set([4326, 4269, 4267, 4258, 4283, 4612, 4617, 4618, 4674, 4258, 4230, 4231, 4171]);
+
+  /** The geometry a value holds: a Geometry, a Feature's geometry, an array of points as a multipoint; null for none. */
+  function geometryOf(value, fn) {
+    if (value === null || value === undefined) return null;
+    if (value instanceof ArcGeometry) return value;
+    if (value instanceof ArcFeature) return value.geometry || null;
+    if (value instanceof ArcDict) return new ArcGeometry(toJson(value));
+    if (Array.isArray(value)) {
+      const points = value.map(p => (p instanceof ArcGeometry ? [p.json.x, p.json.y] : Array.isArray(p) ? p : null)).filter(Boolean);
+      return new ArcGeometry({ points });
+    }
+    throw new ArcadeError(`${fn} takes a geometry or a feature; a ${typeOf(value)} was given.`);
+  }
+
+  const isGeographic = g => {
+    const sr = (g && g.json && g.json.spatialReference) || {};
+    return GEOGRAPHIC_WKIDS.has(sr.latestWkid) || GEOGRAPHIC_WKIDS.has(sr.wkid) || /^\s*GEOGCS/i.test(sr.wkt || "");
+  };
+
+  /** The factor from the spatial reference's unit to `unit` (b, c); 1 without a unit. */
+  function unitFactor(g, unit, areal, fn) {
+    if (unit === null || unit === undefined || unit === "") return 1;
+    if (typeof unit === "number") throw new ArcadeError(`${fn}: a numeric unit code is not read here; give the unit's name, such as '${areal ? "square-meters" : "meters"}'.`);
+    const table = areal ? AREAL_UNITS : LINEAR_UNITS;
+    const factor = table[toText(unit).toLowerCase()];
+    if (!factor) throw new ArcadeError(`${fn}: '${toText(unit)}' is not a unit; ${Object.keys(table).join(", ")} are.`);
+    if (isGeographic(g)) {
+      throw new ArcadeError(`${fn} is planar, and this geometry is in a geographic spatial reference, whose degrees have no `
+        + `length in ${toText(unit)}. ${fn}Geodetic is the curved-earth measure, and it is not built in Studio's form engine.`);
+    }
+    return 1 / factor;
+  }
+
+  /** Every part of a geometry, as plain arrays: its vertices, its segments, its rings (polygons only). */
+  function partsOfGeometry(g) {
+    const j = g.json;
+    if (j.xmin !== undefined && j.xmax !== undefined) {
+      const ring = [[j.xmin, j.ymin], [j.xmin, j.ymax], [j.xmax, j.ymax], [j.xmax, j.ymin], [j.xmin, j.ymin]];
+      return { kind: "polygon", rings: [ring], paths: [ring], points: ring.slice(0, 4) };
+    }
+    if (Array.isArray(j.rings)) {
+      const rings = j.rings.filter(r => Array.isArray(r) && r.length > 1).map(r => {
+        const first = r[0];
+        const last = r[r.length - 1];
+        return first[0] === last[0] && first[1] === last[1] ? r : [...r, first];
+      });
+      return { kind: "polygon", rings, paths: rings, points: rings.flatMap(r => r.slice(0, -1)) };
+    }
+    if (Array.isArray(j.paths)) return { kind: "polyline", rings: [], paths: j.paths, points: j.paths.flat() };
+    if (Array.isArray(j.points)) return { kind: "point", rings: [], paths: [], points: j.points };
+    if (typeof j.x === "number" && typeof j.y === "number") return { kind: "point", rings: [], paths: [], points: [[j.x, j.y]] };
+    return { kind: "empty", rings: [], paths: [], points: [] };
+  }
+
+  function* segmentsOf(parts) {
+    for (const path of parts.paths) for (let i = 1; i < path.length; i++) yield [path[i - 1], path[i]];
+  }
+
+  /** A ring's signed area, positive clockwise, as ArcGIS writes an outer ring. */
+  function ringArea(ring) {
+    let sum = 0;
+    for (let i = 1; i < ring.length; i++) sum += (ring[i - 1][0] * ring[i][1]) - (ring[i][0] * ring[i - 1][1]);
+    return -sum / 2;
+  }
+
+  const EPSILON = 1e-9;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const scale = (a, b) => EPSILON * Math.max(1, Math.abs(a[0]), Math.abs(a[1]), Math.abs(b[0]), Math.abs(b[1]));
+
+  function onSegment(p, a, b) {
+    if (Math.abs(cross(a, b, p)) > scale(a, b) * Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]))) return false;
+    return p[0] >= Math.min(a[0], b[0]) - EPSILON && p[0] <= Math.max(a[0], b[0]) + EPSILON
+      && p[1] >= Math.min(a[1], b[1]) - EPSILON && p[1] <= Math.max(a[1], b[1]) + EPSILON;
+  }
+
+  function segmentsMeet(a, b, c, d) {
+    const d1 = cross(c, d, a);
+    const d2 = cross(c, d, b);
+    const d3 = cross(a, b, c);
+    const d4 = cross(a, b, d);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+    return onSegment(a, c, d) || onSegment(b, c, d) || onSegment(c, a, b) || onSegment(d, a, b);
+  }
+
+  /** Whether two segments cross at a point inside both — a proper crossing, not a touch. */
+  function segmentsCross(a, b, c, d) {
+    const d1 = cross(c, d, a);
+    const d2 = cross(c, d, b);
+    const d3 = cross(a, b, c);
+    const d4 = cross(a, b, d);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+
+  /** 1 inside a polygon's rings (even-odd, so holes are holes), 0 on a boundary, -1 outside. */
+  function pointInPolygon(p, rings) {
+    let inside = false;
+    for (const ring of rings) {
+      for (let i = 1; i < ring.length; i++) {
+        const a = ring[i - 1];
+        const b = ring[i];
+        if (onSegment(p, a, b)) return 0;
+        if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+      }
+    }
+    return inside ? 1 : -1;
+  }
+
+  function onAnySegment(p, parts) {
+    for (const [a, b] of segmentsOf(parts)) if (onSegment(p, a, b)) return true;
+    return false;
+  }
+
+  const samePoint = (p, q) => Math.abs(p[0] - q[0]) <= EPSILON && Math.abs(p[1] - q[1]) <= EPSILON;
+
+  /** Whether a point touches a geometry: inside or on a polygon, on a line, equal to a point. */
+  function pointTouches(p, parts) {
+    if (parts.kind === "polygon") return pointInPolygon(p, parts.rings) >= 0;
+    if (parts.kind === "polyline") return onAnySegment(p, parts);
+    return parts.points.some(q => samePoint(p, q));
+  }
+
+  function intersects(a, b) {
+    for (const [p, q] of segmentsOf(a)) for (const [r, s] of segmentsOf(b)) if (segmentsMeet(p, q, r, s)) return true;
+    return a.points.some(p => pointTouches(p, b)) || b.points.some(p => pointTouches(p, a));
+  }
+
+  /** The test points of an inner geometry: its vertices and the middle of each of its segments. */
+  function probes(parts) {
+    const out = parts.points.slice();
+    for (const [p, q] of segmentsOf(parts)) out.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
+    return out;
+  }
+
+  function contains(outer, inner) {
+    if (inner.kind === "empty" || outer.kind === "empty") return false;
+    if (outer.kind === "point") return inner.kind === "point" && inner.points.every(p => outer.points.some(q => samePoint(p, q)));
+    if (outer.kind === "polyline") {
+      if (inner.kind === "polygon") return false;
+      return probes(inner).every(p => onAnySegment(p, outer));
+    }
+    for (const [p, q] of segmentsOf(inner)) for (const [r, s] of segmentsOf(outer)) if (segmentsCross(p, q, r, s)) return false;
+    const where = probes(inner).map(p => pointInPolygon(p, outer.rings));
+    // (f): every probe inside or on the boundary, and at least one inside.
+    return where.every(w => w >= 0) && where.some(w => w === 1);
+  }
+
+  function pointSegmentDistance(p, a, b) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length = dx * dx + dy * dy;
+    const t = length ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length)) : 0;
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  }
+
+  function distance(a, b) {
+    if (intersects(a, b)) return 0;
+    let best = Infinity;
+    const segA = [...segmentsOf(a)];
+    const segB = [...segmentsOf(b)];
+    for (const p of a.points) {
+      for (const q of b.points) best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1]));
+      for (const [r, s] of segB) best = Math.min(best, pointSegmentDistance(p, r, s));
+    }
+    for (const p of b.points) for (const [r, s] of segA) best = Math.min(best, pointSegmentDistance(p, r, s));
+    return best;
+  }
+
+  /** The two geometries a relation takes; null when either is missing (d). */
+  function pairOf(args, fn) {
+    arity(fn, args, 2);
+    const a = geometryOf(args[0], fn);
+    const b = geometryOf(args[1], fn);
+    return a && b ? [partsOfGeometry(a), partsOfGeometry(b)] : null;
+  }
+
+  builtin("Area", (_, args) => {
+    arity("Area", args, 1, 2);
+    const g = geometryOf(args[0], "Area");
+    if (!g) return null;
+    const parts = partsOfGeometry(g);
+    const factor = unitFactor(g, args[1], true, "Area");
+    if (parts.kind !== "polygon") return 0;
+    return Math.abs(parts.rings.reduce((sum, ring) => sum + ringArea(ring), 0)) * factor;
+  });
+
+  builtin("Length", (_, args) => {
+    arity("Length", args, 1, 2);
+    const g = geometryOf(args[0], "Length");
+    if (!g) return null;
+    const factor = unitFactor(g, args[1], false, "Length");
+    let total = 0;
+    for (const [p, q] of segmentsOf(partsOfGeometry(g))) total += Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return total * factor;
+  });
+
+  builtin("Distance", (_, args) => {
+    arity("Distance", args, 2, 3);
+    const a = geometryOf(args[0], "Distance");
+    const b = geometryOf(args[1], "Distance");
+    if (!a || !b) return null;
+    return distance(partsOfGeometry(a), partsOfGeometry(b)) * unitFactor(a, args[2], false, "Distance");
+  });
+
+  builtin("Intersects", (_, args) => { const pair = pairOf(args, "Intersects"); return pair ? intersects(...pair) : false; });
+  builtin("Disjoint", (_, args) => { const pair = pairOf(args, "Disjoint"); return pair ? !intersects(...pair) : false; });
+  builtin("Contains", (_, args) => { const pair = pairOf(args, "Contains"); return pair ? contains(pair[0], pair[1]) : false; });
+  builtin("Within", (_, args) => { const pair = pairOf(args, "Within"); return pair ? contains(pair[1], pair[0]) : false; });
+
+  builtin("Buffer", (_, args) => {
+    arity("Buffer", args, 2, 3);
+    const g = geometryOf(args[0], "Buffer");
+    if (!g) return null;
+    const parts = partsOfGeometry(g);
+    if (parts.kind !== "point" || parts.points.length !== 1) {
+      throw new NotBuiltFunction("The Arcade function Buffer is not built in Studio's form engine for a line, a polygon or "
+        + "several points: it needs a polygon union, which is not written here (D-476); Field Maps runs it.");
+    }
+    const radius = toNumber(args[1]) / unitFactor(g, args[2], false, "Buffer");
+    const spatialReference = g.json.spatialReference;
+    if (!(radius > 0)) return new ArcGeometry({ rings: [], ...(spatialReference ? { spatialReference } : {}) });
+    const [cx, cy] = parts.points[0];
+    const ring = [];
+    for (let i = 0; i <= 64; i++) {
+      const angle = (-2 * Math.PI * (i % 64)) / 64; // clockwise
+      ring.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
+    }
+    return new ArcGeometry({ rings: [ring], ...(spatialReference ? { spatialReference } : {}) });
+  });
+
+  /** The geometry relations, for arcade-featureset.js's FeatureSet overloads (Intersects(features, geometry) …). */
+  const GEOMETRY_RELATIONS = {
+    intersects: (a, b) => { const x = geometryOf(a, "Intersects"); const y = geometryOf(b, "Intersects"); return !!(x && y) && intersects(partsOfGeometry(x), partsOfGeometry(y)); },
+    contains: (a, b) => { const x = geometryOf(a, "Contains"); const y = geometryOf(b, "Contains"); return !!(x && y) && contains(partsOfGeometry(x), partsOfGeometry(y)); },
+  };
+
   // ---------------------------------------------------------------------------------------------------- the catalogue
   //
   // Every function of the function reference, by category, read from developers.arcgis.com/arcade/function-reference
@@ -2587,7 +2856,8 @@
    */
   function extend(installer) {
     installer({ builtin, arity, callFn, firstIs, ArcadeError, NotBuiltFunction, ArcDict, ArcFeature, ArcGeometry, ArcDate,
-      ArcDateOnly, ArcTime, ArcFunction, typeOf, toText, toNumber, toBool, equal, fromJson, toJson, NO_NETWORK });
+      ArcDateOnly, ArcTime, ArcFunction, typeOf, toText, toNumber, toBool, equal, fromJson, toJson, NO_NETWORK,
+      GEOMETRY_RELATIONS });
     FUNCTIONS = functionTable();
   }
 

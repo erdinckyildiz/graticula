@@ -554,16 +554,16 @@ test("Field Maps' and Map Viewer's form examples (doc.esri.com configure-the-for
   fails('($feature, "debris_length") > 3', /'\)' was expected/, { $feature: feature({ debris_length: 4 }) });
   // A calculated date.
   assert.equal(A.typeOf(run("return Today();")), "Date");
-  // The calculated area: with no geometry it returns nothing; with one, Area is refused by name.
+  // The calculated area: with no geometry it returns nothing; with one, its planar area (D-476).
   const area = "if (IsEmpty(Geometry($feature))) { return; } else { return Area($feature, 'square-meters') }";
   equal(area, null, { $feature: feature({}) });
-  fails(area, /The Arcade function Area is not built in Studio's form engine: geometry operations/, {
-    $feature: feature({}, null, { rings: [[[0, 0], [0, 10], [10, 10], [0, 0]]] }) });
+  equal(area, 50, { $feature: feature({}, null, { rings: [[[0, 0], [0, 10], [10, 10], [0, 0]]] }) });
   // The calculated user name, printed on one line: GetUser is refused by name before Portal is reached.
   fails('var userInfo = GetUser(portal("https://www.arcgis.com"),"")return (userinfo["fullName"])', /The Arcade function GetUser is not built/);
-  // The ZIP code from an intersecting layer: $map is refused by name.
+  // The ZIP code from an intersecting layer, without arcade-featureset.js: FeatureSetByName is refused by name. With it,
+  // and a caller that lends the map's layers, it answers (arcade-forms.test.js).
   fails('var parcels_FS = Intersects($feature, FeatureSetByName($map,"Redlands parcels")); if (Count(parcels_FS) == 1) { return Text(First(parcels_FS).ZIP_CODE); }',
-    /Intersects is not built|'\$map' is not available/, { $feature: feature({}) });
+    /FeatureSetByName is not built|'\$map' is not available/, { $feature: feature({}) });
 });
 
 test("$editContext.editType and $originalFeature (the form profiles' variables)", () => {

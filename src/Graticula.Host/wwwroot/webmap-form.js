@@ -1160,9 +1160,17 @@ function wmfApplyResult(form, held, announce) {
   const previous = wmfEditing.result ? wmfEditing.result.visible : null;
   const result = WMF_F.evaluate(wmfEditing.compiled, { fields: wmfEditing.info.fields || [], values,
     original: held.isNew ? null : held.feature.attributes || {}, editType: held.isNew ? "INSERT" : "UPDATE",
-    geometry: held.isNew ? held.geometry : held.feature.geometry || null, layer: wmfEditing.info, previousVisible: previous });
+    geometry: held.isNew ? held.geometry : held.feature.geometry || null, layer: wmfEditing.info, previousVisible: previous,
+    featureSets: typeof wmfsSource === "function" ? wmfsSource(held) : null });
   const { appeared, went } = wmfShowResult(form, result, { preview: false });
   wmfEditing.result = result;
+  // D-476: an expression read a layer not fetched yet — fetch it, then evaluate again while the same form is open.
+  if (result.needed && result.needed.length && typeof wmfsFetch === "function") {
+    const key = wmfEditing.key;
+    wmfsFetch(result.needed, held).then(arrived => {
+      if (arrived && form.isConnected && wmfEditing.key === key) wmfApplyResult(form, held, true);
+    });
+  }
   if (announce && (appeared || went)) {
     const parts = [];
     if (appeared) parts.push(`${appeared} ${appeared === 1 ? "question appeared" : "questions appeared"}`);
@@ -1247,7 +1255,9 @@ function wmfOpenEdit(key) {
   wmfEditing.result = null;
   const values = { ...(held.feature.attributes || {}) };
   const opened = WMF_F.evaluate(wmfEditing.compiled, { fields: info.fields || [], values, original: held.isNew ? null : values,
-    editType: held.isNew ? "INSERT" : "UPDATE", layer: info });
+    editType: held.isNew ? "INSERT" : "UPDATE", layer: info,
+    // D-476: the layers its expressions read, lent by webmap-form-featuresets.js.
+    featureSets: typeof wmfsSource === "function" ? wmfsSource(held) : null });
   card.innerHTML = `<div class="top"><b>${held.isNew ? "New feature" : `Edit ${wmEscape(wmFeatureName(held))}`} <span class="lkind">${
       wmEscape(held.layer.title)}</span></b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>
