@@ -291,7 +291,7 @@ internal sealed partial class LocatorIndexes(
         {
             return answer.Blind
                 ? (null, 503, "The platform store cannot be reached, so the layer this locator is built from cannot be read. Try again shortly.")
-                : (null, 503, "The layer this locator is built from is no longer published. Its owner can make the locator again from another layer.");
+                : (null, 503, "The layer this locator is built from is no longer published. Its owner can choose another layer with Edit fields on its item page.");
         }
 
         if (service.LayerOrTable(definition.Layer) is not { } layer)

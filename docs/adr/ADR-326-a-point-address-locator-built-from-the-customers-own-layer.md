@@ -125,7 +125,11 @@ in-memory index of the layer's points that this server builds, keeps and rebuild
 - **Made** by `POST /content/locators` (`title`, `folder`, `service`, `layer`, `fields`), by a member with the
   content-create privilege who may read the source layer; private to its maker. **Read** by `GET
   /content/locators/{id}` (the definition and the index's state); **rebuilt** by `POST /content/locators/{id}/rebuild`
-  (its owner or an administrator); deleted, shared and moved as any document is.
+  (its owner or an administrator); deleted, shared and moved as any document is. **Changed** since 2026-12-09 by
+  `POST /content/locators/{id}` with the same body as making one — its layer, its fields, its title — by its owner or an
+  administrator, accepted by the same rule, keeping its id, URL, sharing and place in the order, and rebuilding its
+  index at once ([D-528](../architecture-debt.md), repaid); Studio's item page has *Edit fields*, which opens the New
+  locator form filled in.
 
 ### 5.2 The service
 

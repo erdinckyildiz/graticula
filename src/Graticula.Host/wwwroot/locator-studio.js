@@ -161,8 +161,15 @@
       + "Share the layer as widely, or share the locator less widely, if they should not.";
   }
 
+  /** The layer list's index of the layer a locator is built from, or -1 (D-528). */
+  function lcLayerIndexOf(layers, source) {
+    if (!source) return -1;
+    return (layers || []).findIndex(l => l.service === source.service && (l.folder || null) === (source.folder || null)
+      && Number(l.layerIndex) === Number(source.layer));
+  }
+
   const api = {
-    lcBeyond, lcBeyondSentence, lcRank,
+    lcBeyond, lcBeyondSentence, lcRank, lcLayerIndexOf,
     lcLayerSentence, lcSharingLabel, lcRoles, lcGuessRoles, lcUsableFields, lcIsPointLayer, lcMappingProblem, lcHitRows, lcHitSentence, lcFold, lcScore,
   };
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
@@ -264,11 +271,21 @@
 
   // ---------- the New item dialog ----------
 
-  function lcDraw() {
+  /**
+   * The locator being changed (D-528): `{ id, title, source, fields }` while the form edits one, null while it makes one.
+   * The same form for both, so a field is chosen the same way whichever it is.
+   */
+  let lcEditing = null;
+
+  /** What the item page says once it is drawn again after an edit, or null. */
+  let lcAfterEdit = null;
+
+  function lcDraw(editing) {
     lcStyle();
     lcTrying = null;
     lcBusy = false;
-    $("addItemTitle").textContent = "New locator";
+    lcEditing = editing || null;
+    $("addItemTitle").textContent = lcEditing ? `Edit ${lcEditing.title}` : "New locator";
     // The form first and the list of locators after it: the list arrives later, and above the form it pushed the focused
     // select under the dialog's footer on a phone (design review 2026-12-08, WCAG 2.4.11).
     $("addItemBody").innerHTML = `
@@ -281,17 +298,23 @@
       <div class="stacked"><label for="lcTitle">Title</label>
         <input type="text" id="lcTitle" maxlength="250" autocomplete="off"></div>
       <p class="hint" id="lcSays" role="status" aria-live="polite">Reading your layers…</p>
-      <h3 class="lc-head">Your locators</h3>
-      <ul class="lc-list" id="lcList"><li><span>Reading…</span></li></ul>`;
-    $("addItemFoot").innerHTML = `
+      ${lcEditing ? `<p class="hint">Saving keeps the locator's address, its sharing and its place in the portal's order, and
+        builds its index again from the layer and fields chosen here.</p>` : `<h3 class="lc-head">Your locators</h3>
+      <ul class="lc-list" id="lcList"><li><span>Reading…</span></li></ul>`}`;
+    $("addItemFoot").innerHTML = lcEditing ? `
+      <span class="fill"></span>
+      <button type="button" class="ghost" id="lcCancel">Cancel</button>
+      <button type="button" class="primary" id="lcSaveEdit" aria-describedby="lcSays">Save changes</button>` : `
       <button type="button" class="ghost" id="lcBack">Back</button>
       <span class="fill"></span>
       <button type="button" class="ghost" id="lcCancel">Cancel</button>
       <button type="button" class="primary" id="lcCreate" aria-describedby="lcSays">Create locator</button>`;
+    if (lcEditing) $("lcTitle").value = lcEditing.title || "";
     $("lcLayer").focus();
-    lcReadList();
+    if (!lcEditing) lcReadList();
     lcReadLayers();
   }
+
 
   async function lcReadList() {
     const list = $("lcList");
@@ -345,6 +368,10 @@
         `<option value="${i}">${lcEscape(l.title || l.name)} (${lcEscape(l.folder ? l.folder + "/" : "")}${lcEscape(l.service)})</option>`).join("");
       lcLayerState = "ready";
       lcSay(`${lcLayers.length} point ${lcLayers.length === 1 ? "layer" : "layers"} to choose from.`);
+      // Editing: the layer it is built from, chosen, and its fields as they are mapped now (D-528).
+      const at = lcEditing ? lcLayerIndexOf(lcLayers, lcEditing.source) : -1;
+      if (at >= 0) { select.value = String(at); await lcChooseLayer(lcEditing.fields); }
+      else if (lcEditing) lcSay("The layer this locator is built from is not among your point layers. Choose one.");
     } catch (e) {
       lcLayerState = "failed";
       lcLayerFailure = e.message;
@@ -354,7 +381,7 @@
     }
   }
 
-  async function lcChooseLayer() {
+  async function lcChooseLayer(preset) {
     const roles = $("lcRoles");
     roles.innerHTML = "";
     lcLayerFields = [];
@@ -369,7 +396,8 @@
       }
       if (lcLayers[Number($("lcLayer").value)] !== layer) return;
       lcLayerFields = lcUsableFields(fields);
-      const chosen = lcGuessRoles(lcLayerFields);
+      // The mapping the locator has, when the layer it is built from is the one chosen; a guess from the names otherwise.
+      const chosen = preset && typeof preset === "object" && !(preset instanceof Event) ? { ...preset } : lcGuessRoles(lcLayerFields);
       const options = selected => `<option value="">Not in this layer</option>` + lcLayerFields.map(f =>
         `<option value="${lcEscape(f.name)}"${f.name === selected ? " selected" : ""}>${lcEscape(f.alias && f.alias !== f.name ? `${f.alias} (${f.name})` : f.name)}</option>`).join("");
       roles.innerHTML = `<fieldset class="lc-fieldset"><legend>Which field holds each part of the address</legend><div class="lc-roles">${
@@ -377,7 +405,9 @@
           <select id="lcRole-${r.role}" data-role="${r.role}">${options(chosen[r.role])}</select>`).join("")}</div></fieldset>`;
       if (!$("lcTitle").value.trim()) $("lcTitle").value = `${layer.title || layer.name} addresses`;
       const guessed = Object.keys(chosen).length;
-      lcSay(`${lcLayerFields.length} fields can be used; ${guessed} ${guessed === 1 ? "was" : "were"} matched to a role by name. Check them.`);
+      lcSay(preset && typeof preset === "object" && !(preset instanceof Event)
+        ? `${lcLayerFields.length} fields can be used; ${guessed} ${guessed === 1 ? "role is" : "roles are"} mapped as the locator has them now.`
+        : `${lcLayerFields.length} fields can be used; ${guessed} ${guessed === 1 ? "was" : "were"} matched to a role by name. Check them.`);
     } catch (e) {
       lcSay(`The layer could not be read: ${e.message}.`, true);
     }
@@ -430,6 +460,62 @@
       button.removeAttribute("aria-disabled");
       lcRefuse(`The locator was not made: ${e.message}.`, button);
     }
+  }
+
+  /** Sends the changed definition (D-528), then shows the item page again with what the rebuild found. */
+  async function lcSaveEdit(button) {
+    if (lcBusy || !lcEditing) return;
+    const waiting = lcLayerSentence(lcLayerState, lcLayerFailure);
+    if (waiting) {
+      if (lcLayerState === "reading") lcSay(waiting); else lcRefuse(waiting);
+      return;
+    }
+    const layer = lcLayers[Number($("lcLayer").value)];
+    if (!layer || $("lcLayer").value === "") { lcRefuse("Choose a point layer.", $("lcLayer")); return; }
+    if (!lcLayerFields.length) { lcRefuse("Choose a point layer whose fields can be read.", $("lcLayer")); return; }
+    const chosen = lcChosen();
+    const problem = lcMappingProblem(chosen);
+    if (problem) { lcRefuse(problem.text, $(`lcRole-${problem.role}`) || $("lcLayer")); return; }
+    const title = $("lcTitle").value.trim();
+    if (!title) { lcRefuse("Give the locator a title.", $("lcTitle")); return; }
+    lcBusy = true;
+    button.setAttribute("aria-disabled", "true");
+    lcSay("Saving and building the locator's index again…");
+    const id = lcEditing.id;
+    try {
+      const answer = await lcJson(`/content/locators/${encodeURIComponent(id)}`, {
+        method: "POST", headers: lcHeaders(true),
+        body: JSON.stringify({ title, folder: layer.folder || null, service: layer.service, layer: layer.layerIndex, fields: chosen }),
+      });
+      lcBusy = false;
+      lcEditing = null;
+      $("addItem").close();
+      // The item page drawn again from the server; once its locator section is there, the cursor goes back to Edit fields
+      // and the sentence is said in its status line (lcItem reads lcAfterEdit).
+      lcAfterEdit = answer.warning ? `Saved, but the index was not built: ${answer.warning}` : `Saved. ${lcIndexLine(answer.locator.index)}`;
+      // eslint-disable-next-line no-undef
+      if (typeof showDocumentItem === "function") await showDocumentItem(id);
+      // The same item drawn again keeps its locator section (console.js), so the section is drawn here, from the server.
+      // eslint-disable-next-line no-undef
+      const doc = typeof docOpen !== "undefined" && docOpen && docOpen.id === id ? docOpen : { id, kind: "locator", sharing: "private", groups: [] };
+      await lcItem(doc, $("docLocator"));
+    } catch (e) {
+      lcBusy = false;
+      button.removeAttribute("aria-disabled");
+      lcRefuse(`Not saved: ${e.message}.`, button);
+    }
+  }
+
+  /** Opens the locator form on a locator's item page to change its layer, fields or title (D-528). */
+  function lcEdit(button) {
+    const box = button.closest("[data-lc-id]");
+    const locator = box && box.lcLocator;
+    if (!locator) return;
+    // eslint-disable-next-line no-undef
+    if (typeof addItemOpener !== "undefined") addItemOpener = button;
+    lcDraw({ id: box.dataset.lcId, title: box.dataset.lcTitle || locator.title, source: locator.source, fields: locator.fields });
+    $("addItem").showModal();
+    $("lcLayer").focus();
   }
 
   function lcTry(locator, warning, said) {
@@ -503,14 +589,23 @@
         <dt>Index</dt><dd id="lcItemIndex">${lcEscape(lcIndexLine(locator.index))}</dd>
       </dl>
       ${wider ? `<p class="warn-inline lc-wider" id="lcItemWider" role="note">${lcEscape(wider)}</p>` : ""}
-      ${locator.mayManage ? `<button type="button" id="lcRebuild" aria-describedby="lcItemSays">Rebuild</button>
+      ${locator.mayManage ? `<button type="button" id="lcEdit">Edit fields</button>
+        <button type="button" id="lcRebuild" aria-describedby="lcItemSays">Rebuild</button>
         <span class="hint">Reads the layer again now. A hosted layer's locator is rebuilt on its own when the layer changes.</span>` : ""}
       <p class="hint" id="lcItemSays" role="status" aria-live="polite"></p>
       <h3 id="lcItemTryHead" tabindex="-1">Try an address</h3>
       ${lcTryMarkup("lcItem")}`;
     box.dataset.lcUrl = locator.url;
     box.dataset.lcId = doc.id;
+    box.dataset.lcTitle = doc.title || locator.title;
+    box.lcLocator = locator;
     box.hidden = false;
+    if (lcAfterEdit && $("lcEdit")) {
+      const said = lcAfterEdit;
+      lcAfterEdit = null;
+      $("lcEdit").focus();
+      setTimeout(() => { if ($("lcItemSays")) $("lcItemSays").textContent = said; }, 150);
+    }
   }
 
   async function lcRebuild(button) {
@@ -579,6 +674,24 @@
   root.GraticulaLocatorStudio.lcItem = lcItem;
   root.GraticulaLocatorStudio.lcShareWarning = lcShareWarning;
 
+  /** The item page's warning again, for the sharing the document has now — after a share is saved (D-529). */
+  function lcRefresh(doc) {
+    const box = $("docLocator");
+    if (!box || !doc || doc.kind !== "locator" || !lcSource || lcSource.id !== doc.id || box.dataset.lcId !== doc.id) return;
+    const sentence = lcBeyondSentence(lcBeyond({ sharing: doc.sharing, groups: doc.groups || [] }, lcSource.sharing, lcMultiTenant()), lcSource.layer);
+    let line = $("lcItemWider");
+    if (!line && sentence) {
+      line = document.createElement("p");
+      line.id = "lcItemWider";
+      line.className = "warn-inline lc-wider";
+      line.setAttribute("role", "note");
+      box.querySelector(".lc-facts")?.after(line);
+    }
+    if (line) line.textContent = sentence;
+  }
+
+  root.GraticulaLocatorStudio.lcRefresh = lcRefresh;
+
   document.addEventListener("change", event => {
     if (event.target instanceof Element && event.target.id === "lcLayer") lcChooseLayer();
   });
@@ -593,14 +706,16 @@
   });
 
   document.addEventListener("click", event => {
-    const t = event.target instanceof Element ? event.target.closest("#kindLocator, #lcBack, #lcCancel, #lcCreate, #lcToList, #lcDone, .lc-try, #lcRebuild, #lcItemTryGo, #lcItemLink, .lc-open") : null;
+    const t = event.target instanceof Element ? event.target.closest("#kindLocator, #lcBack, #lcCancel, #lcCreate, #lcSaveEdit, #lcEdit, #lcToList, #lcDone, .lc-try, #lcRebuild, #lcItemTryGo, #lcItemLink, .lc-open") : null;
     if (!t) return;
-    if (t.id === "kindLocator" || t.id === "lcToList") lcDraw();
+    if (t.id === "kindLocator" || t.id === "lcToList") lcDraw(null);
     else if (t.id === "lcBack") {
       // The New item dialog's first screen, which console.js draws.
       if (typeof drawAddItem === "function") { itemStep = "item"; drawAddItem(); } // eslint-disable-line no-undef
     } else if (t.id === "lcCancel" || t.id === "lcDone") $("addItem").close();
     else if (t.id === "lcCreate") lcCreate(t);
+    else if (t.id === "lcSaveEdit") lcSaveEdit(t);
+    else if (t.id === "lcEdit") lcEdit(t);
     else if (t.id === "lcRebuild") lcRebuild(t);
     else if (t.id === "lcItemTryGo") {
       // The page's main task: the try box, in view, with the cursor in it.

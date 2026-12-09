@@ -121,3 +121,16 @@ test("on a server of one organization, nobody is said to be in another", () => {
   assert.deepEqual(L.lcBeyond({ sharing: "public", groups: [] }, { sharing: "organization", groups: [] }, false), ["anonymous"]);
   assert.deepEqual(L.lcBeyond({ sharing: "allorganizations", groups: [] }, { sharing: "organization", groups: [] }, false), []);
 });
+
+// D-528: Edit fields opens the New locator form on the layer the locator is built from.
+test("the layer a locator is built from is found in the layer list by folder, service and index", () => {
+  const layers = [
+    { folder: "hosted", service: "parcels", layerIndex: 0 },
+    { folder: "hosted", service: "addresses", layerIndex: 1 },
+    { folder: null, service: "addresses", layerIndex: 1 },
+  ];
+  assert.equal(L.lcLayerIndexOf(layers, { folder: "hosted", service: "addresses", layer: 1 }), 1);
+  assert.equal(L.lcLayerIndexOf(layers, { folder: null, service: "addresses", layer: 1 }), 2);
+  assert.equal(L.lcLayerIndexOf(layers, { folder: "hosted", service: "addresses", layer: 0 }), -1);
+  assert.equal(L.lcLayerIndexOf(layers, null), -1);
+});

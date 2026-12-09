@@ -214,6 +214,34 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             (_, JsonElement still) = await GetAsync($"{root}/sharing/rest/content/items/{id}?f=json", token);
             Assert.Equal("Geocoding Service", still.GetProperty("type").GetString());
 
+            // D-528: the definition is changed in place — the unit no longer mapped, a new title — and the same URL answers
+            // from the rebuilt index; a field the layer lacks is refused and changes nothing; a stranger is not told it exists.
+            var changedFields = new Dictionary<string, string>
+            {
+                ["houseNumber"] = "kapi", ["street"] = "sokak", ["neighborhood"] = "mahalle", ["district"] = "ilce", ["city"] = "il",
+            };
+            int layerIndex = int.Parse(parts[5], System.Globalization.CultureInfo.InvariantCulture);
+            (HttpStatusCode refusedEdit, string refusedWhy) = await RequestAsync(HttpMethod.Post, $"{root}/content/locators/{id}", token!,
+                JsonSerializer.Serialize(new { folder = parts[2], service = parts[3], layer = layerIndex, fields = new Dictionary<string, string> { ["street"] = "nope", ["houseNumber"] = "kapi" } }));
+            Assert.True(refusedEdit == HttpStatusCode.BadRequest, $"An edit naming a missing field answered {(int)refusedEdit}: {refusedWhy}");
+            (HttpStatusCode strangerEdit, _) = await RequestAsync(HttpMethod.Post, $"{root}/content/locators/{id}", null!,
+                JsonSerializer.Serialize(new { folder = parts[2], service = parts[3], layer = layerIndex, fields = changedFields }));
+            Assert.NotEqual(HttpStatusCode.OK, strangerEdit);
+            (HttpStatusCode edited, string editedBody) = await RequestAsync(HttpMethod.Post, $"{root}/content/locators/{id}", token!,
+                JsonSerializer.Serialize(new { title = $"zz locator {layer} renamed", folder = parts[2], service = parts[3], layer = layerIndex, fields = changedFields }));
+            Assert.True(edited == HttpStatusCode.OK, $"Changing the locator answered {(int)edited}: {editedBody}");
+            JsonElement editedLocator = JsonDocument.Parse(editedBody).RootElement.GetProperty("locator");
+            Assert.Equal(id, editedLocator.GetProperty("id").GetString());
+            Assert.False(editedLocator.GetProperty("fields").TryGetProperty("unit", out _), $"The unit is still mapped: {editedLocator}");
+            Assert.Equal(Points.Length, editedLocator.GetProperty("index").GetProperty("points").GetInt32());
+            (_, JsonElement renamed) = await GetAsync($"{root}/sharing/rest/content/items/{id}?f=json", token);
+            Assert.Equal($"zz locator {layer} renamed", renamed.GetProperty("title").GetString());
+            Assert.Equal("Geocoding Service", renamed.GetProperty("type").GetString());
+            (_, JsonElement afterEdit) = await GetAsync($"{url}/reverseGeocode?location=32.85631,39.91241&f=json", token);
+            Assert.Equal("5", afterEdit.GetProperty("address").GetProperty("AddNum").GetString());
+            Assert.True(!afterEdit.GetProperty("address").TryGetProperty("SubAddr", out JsonElement unitAfter) || string.IsNullOrEmpty(unitAfter.GetString()),
+                $"The unit is still answered after it was unmapped: {afterEdit}");
+
             // D-529: the services directory lists it in the locators folder, and names that folder at its root, to whoever
             // may read it — its owner now, and the anonymous caller only once it is shared with everyone (below).
             (_, JsonElement rootListing) = await GetAsync($"{root}/rest/services?f=json", token);

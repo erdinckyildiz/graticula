@@ -36094,6 +36094,8 @@ async function showDocumentItem(id) {
   if (typeof netItem === "function") netItem(doc, $("docNetwork"));
   // ADR-326: a locator's source, its fields, its index and a try box — locator-studio.js draws them.
   if (!again) globalThis.GraticulaLocatorStudio?.lcItem?.(doc, $("docLocator"));
+  // D-529: drawn again after a share, its warning follows the sharing saved; the try box keeps what it found.
+  else globalThis.GraticulaLocatorStudio?.lcRefresh?.(doc);
   imcMount("doc");   // ADR-267: its metadata and comments
   // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
   if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();

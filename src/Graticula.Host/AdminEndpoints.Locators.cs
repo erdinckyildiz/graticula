@@ -41,6 +41,8 @@ internal static partial class AdminEndpoints
         app.MapGet("/content/locators", ListLocatorsAsync);
         app.MapPost("/content/locators", CreateLocatorAsync);
         app.MapGet("/content/locators/{id}", GetLocatorAsync);
+        // D-528: its definition changed in place, keeping its id and URL.
+        app.MapPost("/content/locators/{id}", UpdateLocatorAsync);
         app.MapPost("/content/locators/{id}/rebuild", RebuildLocatorAsync);
         app.MapGet("/admin/settings/locators", LocatorOrderAsync);
         app.MapPut("/admin/settings/locators", SetLocatorOrderAsync);
@@ -118,61 +120,16 @@ internal static partial class AdminEndpoints
             return Results.Empty;
         }
 
-        if (string.IsNullOrWhiteSpace(request.Service) || request.Layer is null)
+        (LocatorDefinition? made, string layerName, string serviceName, IResult? refused) =
+            await LocatorDefinitionOfAsync(context, request, catalog, contexts, cancellation).ConfigureAwait(false);
+
+        if (refused is not null || made is null)
         {
-            return Refuse(400, "Name the layer: its service, its folder if it has one, and its layer index.");
+            return refused ?? Results.Empty;
         }
 
-        Dictionary<string, string> fields = new(StringComparer.Ordinal);
-
-        foreach ((string role, string field) in request.Fields ?? [])
-        {
-            if (!string.IsNullOrWhiteSpace(field))
-            {
-                fields[role] = field.Trim();
-            }
-        }
-
-        if (LocatorDefinition.Refusal(fields) is { } wrong)
-        {
-            return Refuse(400, wrong);
-        }
-
-        // The maker must be able to read the layer: ServiceLookup answers as the layer's own door would.
-        string? folder = string.IsNullOrWhiteSpace(request.Folder) ? null : request.Folder.Trim();
-
-        if (await ServiceLookup.ServiceAsync(context, catalog, request.Service.Trim(), cancellation, folder ?? string.Empty).ConfigureAwait(false)
-            is not { } service)
-        {
-            return Results.Empty;
-        }
-
-        if (service.LayerOrTable(request.Layer.Value) is not { } layer)
-        {
-            return Refuse(404, $"'{service.QualifiedName}' has no layer {request.Layer.Value}.");
-        }
-
-        if (layer.GeometryType is not (GeometryKind.Point or GeometryKind.MultiPoint))
-        {
-            return Refuse(400, $"'{layer.Definition.Name}' is not a point layer. A point-address locator is built from one point per address.");
-        }
-
-        (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
-        Dictionary<string, string> actual = new(StringComparer.Ordinal);
-
-        foreach ((string role, string field) in fields)
-        {
-            if (described.Fields.FirstOrDefault(f => f.Name.Equals(field, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name })
-            {
-                return Refuse(400, $"'{field}', mapped to {role}, is not a field of '{layer.Definition.Name}'. Its fields are "
-                    + string.Join(", ", described.Fields.Select(f => f.Name)) + ".");
-            }
-
-            actual[role] = name;
-        }
-
-        LocatorDefinition definition = new(service.Folder, service.Name, request.Layer.Value, actual);
-        string title = string.IsNullOrWhiteSpace(request.Title) ? $"{layer.Definition.Name} locator" : request.Title.Trim();
+        LocatorDefinition definition = made;
+        string title = string.IsNullOrWhiteSpace(request.Title) ? $"{layerName} locator" : request.Title.Trim();
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
         Document document = await documents.CreateAsync(
@@ -190,7 +147,7 @@ internal static partial class AdminEndpoints
         (IndexGeocoder? index, int status, string? why) = await indexes.GetAsync(document, definition, force: true, cancellation).ConfigureAwait(false);
 
         await AuditAsync(context, audit, "document.create", document.Id,
-            Detail(new { title, kind = "locator", service = service.QualifiedName, layer = request.Layer.Value, points = index?.Index.Count }),
+            Detail(new { title, kind = "locator", service = serviceName, layer = definition.Layer, points = index?.Index.Count }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
         return Results.Json(new
@@ -199,6 +156,140 @@ internal static partial class AdminEndpoints
             warning = index is null ? why : null,
             status = index is null ? status : 200,
         }, statusCode: StatusCodes.Status201Created);
+    }
+
+    /// <summary>
+    /// A locator's definition from what was sent — the same rule for making one and for changing one (ADR-326 §5.1, D-528):
+    /// a point layer the caller may read, and fields of that layer for the roles. The refusal is written when it is not.
+    /// </summary>
+    private static async Task<(LocatorDefinition? Definition, string LayerName, string ServiceName, IResult? Refused)> LocatorDefinitionOfAsync(
+        HttpContext context, LocatorRequest request, CatalogFallback catalog, ServiceContexts contexts, CancellationToken cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(request.Service) || request.Layer is null)
+        {
+            return (null, "", "", Refuse(400, "Name the layer: its service, its folder if it has one, and its layer index."));
+        }
+
+        Dictionary<string, string> fields = new(StringComparer.Ordinal);
+
+        foreach ((string role, string field) in request.Fields ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(field))
+            {
+                fields[role] = field.Trim();
+            }
+        }
+
+        if (LocatorDefinition.Refusal(fields) is { } wrong)
+        {
+            return (null, "", "", Refuse(400, wrong));
+        }
+
+        // The caller must be able to read the layer: ServiceLookup answers as the layer's own door would.
+        string? folder = string.IsNullOrWhiteSpace(request.Folder) ? null : request.Folder.Trim();
+
+        if (await ServiceLookup.ServiceAsync(context, catalog, request.Service.Trim(), cancellation, folder ?? string.Empty).ConfigureAwait(false)
+            is not { } service)
+        {
+            return (null, "", "", Results.Empty);
+        }
+
+        if (service.LayerOrTable(request.Layer.Value) is not { } layer)
+        {
+            return (null, "", "", Refuse(404, $"'{service.QualifiedName}' has no layer {request.Layer.Value}."));
+        }
+
+        if (layer.GeometryType is not (GeometryKind.Point or GeometryKind.MultiPoint))
+        {
+            return (null, "", "", Refuse(400, $"'{layer.Definition.Name}' is not a point layer. A point-address locator is built from one point per address."));
+        }
+
+        (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
+        Dictionary<string, string> actual = new(StringComparer.Ordinal);
+
+        foreach ((string role, string field) in fields)
+        {
+            if (described.Fields.FirstOrDefault(f => f.Name.Equals(field, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name })
+            {
+                return (null, "", "", Refuse(400, $"'{field}', mapped to {role}, is not a field of '{layer.Definition.Name}'. Its fields are "
+                    + string.Join(", ", described.Fields.Select(f => f.Name)) + "."));
+            }
+
+            actual[role] = name;
+        }
+
+        return (new LocatorDefinition(service.Folder, service.Name, request.Layer.Value, actual), layer.Definition.Name, service.QualifiedName, null);
+    }
+
+    /// <summary>
+    /// Changes a locator's definition — its source layer and its field mapping — and its title, keeping its id, its URL,
+    /// its sharing and its place in the portal's order, and rebuilds its index now (D-528). Its owner's or an
+    /// administrator's; the same rule as making one decides what is accepted.
+    /// </summary>
+    private static async Task<IResult> UpdateLocatorAsync(
+        HttpContext context, string id, LocatorRequest request, CatalogFallback catalog, ServiceContexts contexts, IDocumentStore documents,
+        LocatorIndexes indexes, IAuditLog audit, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        (Document? document, LocatorDefinition? before, IResult? missing) =
+            await LocatorOfAsync(context, id, documents, cancellation).ConfigureAwait(false);
+
+        if (missing is not null || document is null || before is null)
+        {
+            return missing ?? Refuse(500, "The locator could not be read.");
+        }
+
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        if (!LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization))
+        {
+            return Refuse(403, $"Only the locator's owner, {document.OwnerName}, or an administrator can change '{document.Title}'.");
+        }
+
+        (LocatorDefinition? definition, _, string serviceName, IResult? refused) =
+            await LocatorDefinitionOfAsync(context, request, catalog, contexts, cancellation).ConfigureAwait(false);
+
+        if (refused is not null || definition is null)
+        {
+            return refused ?? Results.Empty;
+        }
+
+        string title = string.IsNullOrWhiteSpace(request.Title) ? document.Title : request.Title.Trim();
+
+        // The definition is the document's content, replaced as a file is; its kind stays a locator's.
+        if (!await documents.ReplaceAsync(document.Id, SafeFileName(title) + ".json", Documents.LocatorKind, definition.ToJson(), cancellation)
+                .ConfigureAwait(false))
+        {
+            return Refuse(404, "No locator by that id is visible to you.");
+        }
+
+        if (title != document.Title)
+        {
+            await documents.UpdateAsync(document.Id, title, document.Snippet, document.Sharing, cancellation).ConfigureAwait(false);
+        }
+
+        Document changed = await documents.FindAsync(document.Id, cancellation).ConfigureAwait(false) ?? document;
+
+        // Built now, as when it was made, so the owner learns at once what the new mapping gave.
+        (IndexGeocoder? index, int status, string? why) = await indexes.GetAsync(changed, definition, force: true, cancellation).ConfigureAwait(false);
+
+        await AuditAsync(context, audit, "document.update", document.Id,
+            Detail(new
+            {
+                kind = "locator",
+                from = new { service = $"{before.Folder}/{before.Service}".TrimStart('/'), layer = before.Layer, fields = before.Fields },
+                to = new { service = serviceName, layer = definition.Layer, fields = definition.Fields },
+                points = index?.Index.Count,
+            }),
+            succeeded: true, cancellation).ConfigureAwait(false);
+
+        return Results.Json(new
+        {
+            locator = LocatorSummary(context, changed, definition, indexes.StateOf(changed.Id)),
+            warning = index is null ? why : null,
+            status = index is null ? status : 200,
+        });
     }
 
     private static async Task<(Document? Document, LocatorDefinition? Definition, IResult? Refused)> LocatorOfAsync(
