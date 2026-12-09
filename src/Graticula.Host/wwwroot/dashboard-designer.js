@@ -37,6 +37,7 @@
   let page = null;
   let chosen = null;      // the selected widget's id
   let dirty = false;
+  let typed = false;      // a field was typed in since the last commit or save
   let services = null;    // portal search: feature services the author can read
   let webmapItems = null; // portal search: web maps
   const fieldCache = new Map();
@@ -51,7 +52,10 @@
 
   /** A new widget of a type, in the current family's shape (ADR-320 §5.12). */
   function template(type, raw) {
-    const count = D.containers(raw).widgets.filter(w => w && w.type === type).length + 1;
+    // The next number no widget of the dashboard already carries (UX review, 2026-12-09: removing one made two alike).
+    const names = new Set(allWidgets(raw).map(w => w.name));
+    let count = allWidgets(raw).filter(w => w && w.type === type).length + 1;
+    while (names.has(`${D.typeName(type)} (${count})`)) count++;
     const base = { id: D.newId(), type, name: `${D.typeName(type)} (${count})`, showLastUpdate: false, noDataState: { ...STATE }, noFilterState: { ...STATE } };
     switch (type) {
       case "indicatorWidget": return { ...base, valueType: "statistic", comparison: "none", datasets: [],
@@ -156,16 +160,33 @@
 
   // --------------------------------------------------------------------------------------------- the panel
 
+  const phone = () => window.matchMedia("(max-width: 760px)").matches;
+
   function open(p) {
     page = p;
-    page.state.onSelectWidget = id => { chosen = id; draw(); markChosen(); };
+    page.state.onSelectWidget = id => {
+      chosen = id;
+      markChosen();
+      // On a phone the panel is below the dashboard: the chosen widget's form is brought into view (UX review, 2026-12-09).
+      draw().then(() => { if (phone()) $("ddWidget")?.scrollIntoView({ block: "start" }); });
+    };
     $("dbDesign").hidden = false;
+    if (!$("ddJump") && $("dbActions")) {
+      const jump = document.createElement("button");
+      jump.type = "button";
+      jump.id = "ddJump";
+      jump.className = "ddPhoneOnly";
+      jump.textContent = "Design panel";
+      jump.addEventListener("click", () => { $("dbDesign").scrollIntoView({ block: "start" }); $("dbDesignTitle")?.setAttribute("tabindex", "-1"); ($("ddSave") || $("dbDesign")).focus(); });
+      $("dbActions").appendChild(jump);
+    }
     loadChoices().then(draw);
     draw();
     window.addEventListener("beforeunload", warnUnsaved);
   }
 
   function close() {
+    $("ddJump")?.remove();
     $("dbDesign").hidden = true;
     $("dbDesign").innerHTML = "";
     if (page) page.state.onSelectWidget = null;
@@ -187,6 +208,7 @@
   /** Something changed: the dashboard is drawn again and the panel says it is unsaved. */
   function changed(text = "Changed. Not saved yet.", keepUndo = false) {
     dirty = true;
+    typed = false;
     page.render();
     markChosen();
     tell(text);
@@ -205,7 +227,7 @@
     page.state.raw = JSON.parse(undoable.json);
     chosen = undoable.id;
     const name = undoable.name;
-    changed(`“${name}” is back.`);
+    changed(`“${name}” is back. Not saved yet.`);
     draw().then(() => $(`ddPick-${chosen}`)?.focus());
   }
 
@@ -251,13 +273,24 @@
           <div class="row">
             <button type="button" class="primary" id="ddSave"${dirty ? "" : ' aria-disabled="true"'}>Save</button>
             <span id="ddSaved" class="hint">${dirty ? "Not saved" : ""}</span>
-            <a href="#" id="ddDone">Done</a>
+            <button type="button" id="ddDone">Done</button>
           </div>
           <p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p>
           <button type="button" id="ddUndo" hidden>Undo</button>
         </div>
         <div id="ddBody"></div>`;
       $("ddSave").addEventListener("click", save);
+      // A press on Save keeps focus where it was, so the field being typed in does not blur — and redraw the page —
+      // between the press and the click, which lost the click (UX review, 2026-12-09); save() reads that field itself.
+      $("ddSave").addEventListener("mousedown", e => e.preventDefault());
+      // Typing makes the form unsaved at once, not only when the field is left (the same review).
+      panel.addEventListener("input", e => {
+        if (!e.target.closest("#ddBody")) return;
+        typed = true;
+        $("ddSave").removeAttribute("aria-disabled");
+        if ($("ddSaved")) $("ddSaved").textContent = "Not saved";
+        checkForm(panel);
+      });
       $("ddDone").addEventListener("click", done);
       $("ddUndo").addEventListener("click", undo);
     }
@@ -368,11 +401,11 @@
       html += `<div class="field"><label for="ddNumKind">Choose</label><select id="ddNumKind"><option value="range"${single ? "" : " selected"}>A range</option><option value="single"${single ? " selected" : ""}>One value</option></select></div>
         ${single ? `<div class="field"><label for="ddNumOp">Matches</label><select id="ddNumOp">${[["equal", "Equal to"], ["greater_or_equal", "At least"], ["less_or_equal", "At most"]].map(([k, l]) => `<option value="${k}"${w.operator === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>` : ""}
         <div class="field"><label for="ddNumShow">Shown as</label><select id="ddNumShow">${[["spinner", "Number boxes"], ["slider", "A slider"], ["combination", "Both"]].map(([k, l]) => `<option value="${k}"${w.displayType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
-        <div class="row"><div class="field"><label for="ddNumMin">Lowest</label><input id="ddNumMin" type="number" value="${h(c.lowerLimit ?? "")}"></div>
-        <div class="field"><label for="ddNumMax">Highest</label><input id="ddNumMax" type="number" value="${h(c.upperLimit ?? "")}"></div>
-        <div class="field"><label for="ddNumStep">Step</label><input id="ddNumStep" type="number" min="0" value="${h(w.increment ?? 1)}"></div></div>
-        <div class="row"><div class="field"><label for="ddNumFirst">${single ? "Starts at" : "Starts from"}</label><input id="ddNumFirst" type="number" value="${h(w.firstDefault ?? "")}" aria-describedby="ddNumHint"></div>
-        ${single ? "" : `<div class="field"><label for="ddNumSecond">Starts up to</label><input id="ddNumSecond" type="number" value="${h(w.secondDefault ?? "")}" aria-describedby="ddNumHint"></div>`}</div>
+        <div class="row"><div class="field"><label for="ddNumMin">Lowest</label><input id="ddNumMin" type="number" value="${h(c.lowerLimit ?? "")}" aria-describedby="ddNumMinErr"><p class="ddErr" id="ddNumMinErr" hidden></p></div>
+        <div class="field"><label for="ddNumMax">Highest</label><input id="ddNumMax" type="number" value="${h(c.upperLimit ?? "")}" aria-describedby="ddNumMaxErr"><p class="ddErr" id="ddNumMaxErr" hidden></p></div>
+        <div class="field"><label for="ddNumStep">Step</label><input id="ddNumStep" type="number" min="0" value="${h(w.increment ?? 1)}" aria-describedby="ddNumStepErr"><p class="ddErr" id="ddNumStepErr" hidden></p></div></div>
+        <div class="row"><div class="field"><label for="ddNumFirst">${single ? "Starts at" : "Starts from"}</label><input id="ddNumFirst" type="number" value="${h(w.firstDefault ?? "")}" aria-describedby="ddNumHint ddNumFirstErr"><p class="ddErr" id="ddNumFirstErr" hidden></p></div>
+        ${single ? "" : `<div class="field"><label for="ddNumSecond">Starts up to</label><input id="ddNumSecond" type="number" value="${h(w.secondDefault ?? "")}" aria-describedby="ddNumHint ddNumSecondErr"><p class="ddErr" id="ddNumSecondErr" hidden></p></div>`}</div>
         <p class="hint" id="ddNumHint">Leave empty to start with no filter. A starting value filters as soon as the dashboard opens.</p>`;
     }
     if (w.type === "dateSelectorWidget") {
@@ -410,21 +443,76 @@
       .sort((a, b) => Number(a.threshold) - Number(b.threshold)).slice(0, 3);
     const hex = c => (/^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : null);
     const fallback = i => `#${SLICES[(i + 1) % SLICES.length].slice(0, 3).map(n => n.toString(16).padStart(2, "0")).join("")}`;
-    return `<fieldset><legend>Colour by value</legend><p class="hint" id="ddThrHint">From each value up, the ${w.type === "gaugeWidget" ? "arc" : "number"} takes that colour. Leave a value empty to not use it.</p>
+    // Each band is numbered where it is seen and in its controls' names (UX review, 2026-12-09).
+    return `<fieldset><legend>Colour by value</legend><p class="hint" id="ddThrHint">From each value up, the ${w.type === "gaugeWidget" ? "arc" : "number"} takes that band's colour. Each band starts above the one before; leave a band empty to not use it.</p>
       ${[0, 1, 2].map(i => {
         const t = rows[i] || {};
-        return `<div class="row"><div class="field"><label for="ddThr-${i}">From</label><input id="ddThr-${i}" type="number" data-thr="${i}" aria-describedby="ddThrHint" value="${h(t.threshold ?? "")}"></div>
-          <div class="field"><label for="ddThrC-${i}">Colour</label><input id="ddThrC-${i}" type="color" data-thr-colour="${i}" value="${h(hex(t.color) || fallback(i))}"></div></div>`;
+        const empty = t.threshold === undefined;
+        return `<div class="row ddBand"><div class="field"><label for="ddThr-${i}">Band ${i + 1}, from</label><input id="ddThr-${i}" type="number" data-thr="${i}" aria-describedby="ddThrHint ddThrErr-${i}" value="${h(t.threshold ?? "")}"></div>
+          <div class="field"><label for="ddThrC-${i}">Band ${i + 1}, colour</label><input id="ddThrC-${i}" type="color" data-thr-colour="${i}" aria-describedby="ddThrWarn-${i}"${empty ? ' class="ddEmptyBand"' : ""} value="${h(hex(t.color) || fallback(i))}"></div>
+          <p class="ddErr" id="ddThrErr-${i}" hidden></p><p class="hint ddWarn" id="ddThrWarn-${i}" hidden></p></div>`;
       }).join("")}</fieldset>`;
   }
 
-  /** The thresholds from the form, written where each kind keeps them. */
+  /** The bands as typed, checked; marks each wrong box and says why beside it. Answers the wrong ones. */
+  function checkBandsForm(panel) {
+    const boxes = [0, 1, 2].map(i => panel.querySelector(`[data-thr="${i}"]`));
+    if (!boxes[0]) return [];
+    const colours = [0, 1, 2].map(i => panel.querySelector(`[data-thr-colour="${i}"]`));
+    const checked = D.checkBands(boxes.map(b => ({ text: b.value, bad: b.validity && b.validity.badInput })), colours.map(c => c.value),
+      undefined, v => v.toLocaleString());
+    const wrong = [];
+    checked.forEach((c, i) => {
+      say(boxes[i], $(`ddThrErr-${i}`), c.error);
+      colours[i].classList.toggle("ddEmptyBand", boxes[i].value === "" && !c.error);
+      const warn = $(`ddThrWarn-${i}`);
+      warn.textContent = c.value !== null ? c.warning : "";
+      warn.hidden = !warn.textContent;
+      if (c.error) wrong.push({ el: boxes[i], label: `Band ${i + 1}`, message: c.error });
+    });
+    return wrong;
+  }
+
+  /** An error sentence beside a box: aria-invalid on it, the sentence in the paragraph it is described by. */
+  function say(box, line, error) {
+    if (!box || !line) return;
+    line.textContent = error || "";
+    line.hidden = !error;
+    if (error) box.setAttribute("aria-invalid", "true"); else box.removeAttribute("aria-invalid");
+  }
+
+  /** The number selector's settings as typed, checked (UX review, 2026-12-09). Answers the wrong ones. */
+  function checkNumberForm(panel) {
+    const ids = { min: "ddNumMin", max: "ddNumMax", step: "ddNumStep", first: "ddNumFirst", second: "ddNumSecond" };
+    if (!panel.querySelector("#ddNumMin")) return [];
+    const read = id => { const el = panel.querySelector(`#${id}`); return el ? { text: el.value, bad: el.validity && el.validity.badInput } : null; };
+    const errors = D.checkNumberSelector(Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, read(id)])), v => v.toLocaleString());
+    const names = { min: "Lowest", max: "Highest", step: "Step", first: "Starts from", second: "Starts up to" };
+    const wrong = [];
+    for (const [k, id] of Object.entries(ids)) {
+      const el = panel.querySelector(`#${id}`);
+      if (!el) continue;
+      say(el, panel.querySelector(`#${id}Err`), errors[k]);
+      if (errors[k]) wrong.push({ el, label: names[k], message: errors[k] });
+    }
+    return wrong;
+  }
+
+  /** Every check of the open form; Save is refused while any fails. */
+  function checkForm(panel) {
+    if (!panel) return [];
+    return [...checkBandsForm(panel), ...checkNumberForm(panel)];
+  }
+
+  /** The bands from the form, written where each kind keeps them — only when every band is right. */
   function writeThresholds(w, panel) {
+    if (checkBandsForm(panel).length) return false;
     const rows = [0, 1, 2].map(i => ({ v: panel.querySelector(`[data-thr="${i}"]`), c: panel.querySelector(`[data-thr-colour="${i}"]`) }))
       .filter(r => r.v && r.v.value !== "" && Number.isFinite(Number(r.v.value)))
       .map(r => ({ threshold: Number(r.v.value), color: r.c.value }));
     w.colorThresholds = rows;
     if (w.type === "indicatorWidget") thresholdExpression(w);
+    return true;
   }
 
   /** An indicator's own colour script, rewritten from its thresholds and its statistic; removed when it has none. */
@@ -509,12 +597,12 @@
       const { view } = D.containers(raw);
       if (raw.desktopView) { view.header = view.header || { type: "header", selectors: [] }; view.header.title = e.target.value; }
       else { raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] }; raw.headerPanel.title = e.target.value; }
-      changed();
+      changed("Dashboard: title changed. Not saved yet.");
     });
     on("ddTheme", "change", e => {
       if (typeof raw.theme === "string" || !raw.desktopView) raw.theme = e.target.value; else raw.theme = { type: "defined", id: e.target.value };
       document.documentElement.dataset.theme = e.target.value;
-      changed();
+      changed("Dashboard: theme changed. Not saved yet.");
     });
     on("ddAddType", "change", e => { $("ddAddWhere").innerHTML = whereOptions(e.target.value, w); });
     on("ddAdd", "click", () => {
@@ -531,14 +619,15 @@
       }
       chosen = made.id;
       const place = where === "header" ? "to the header" : where === "right" ? "to the right" : where === "below" ? "below" : "at the end of the layout";
-      changed(`${D.typeName(type)} added ${place}.${DATA.has(type) ? " Choose its data below." : ""}`);
+      changed(`${made.name} added ${place}.${DATA.has(type) ? " Choose its data below." : ""} Not saved yet.`);
       draw().then(() => $("ddName")?.focus());
     });
     panel.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { chosen = b.dataset.pick; markChosen(); draw(); }));
     if (!w) return;
+    const edit = what => changed(`${w.name}: ${what}. Not saved yet.`);
 
-    on("ddName", "change", e => { w.name = e.target.value.trim() || w.name; changed(); draw(); });
-    on("ddCaption", "change", e => { const t = e.target.value.trim(); w.caption = t ? `<h3>${h(t)}</h3>` : ""; changed(); });
+    on("ddName", "change", e => { w.name = e.target.value.trim() || w.name; edit("changed"); draw(); });
+    on("ddCaption", "change", e => { const t = e.target.value.trim(); w.caption = t ? `<h3>${h(t)}</h3>` : ""; edit("changed"); });
     on("ddSource", "change", async e => {
       const v = e.target.value;
       if (!v) return;
@@ -552,81 +641,84 @@
       await setSource(w, source);
       const main = w.datasets.find(d => d.name === "main");
       changed(["serialChartWidget", "pieChartWidget"].includes(w.type) && !main.groupByFields.length
-        ? "Its data changed. Choose a category field: no text field of this layer has between 2 and 25 values."
-        : "Its data changed.");
+        ? `${w.name}: data changed. Choose a category field: no text field of this layer has between 2 and 25 values. Not saved yet.`
+        : `${w.name}: data changed. Not saved yet.`);
       draw();
     });
     on("ddLayer", "change", async e => {
       const main = w.datasets.find(d => d.name === "main");
       await setSource(w, { ...main.dataSource, layerId: Number(e.target.value) });
-      changed("Its layer changed.");
+      edit("layer changed");
       draw();
     });
-    on("ddStat", "change", e => { statOf(w).statisticType = e.target.value; if (e.target.value === "count") statOf(w).onStatisticField = statOf(w).onStatisticField || "OBJECTID"; nameStat(w); changed(); draw(); });
-    on("ddStatField", "change", e => { statOf(w).onStatisticField = e.target.value; nameStat(w); changed(); });
+    on("ddStat", "change", e => { statOf(w).statisticType = e.target.value; if (e.target.value === "count") statOf(w).onStatisticField = statOf(w).onStatisticField || "OBJECTID"; nameStat(w); edit("changed"); draw(); });
+    on("ddStatField", "change", e => { statOf(w).onStatisticField = e.target.value; nameStat(w); edit("changed"); });
     on("ddGroup", "change", e => {
       const main = w.datasets.find(d => d.name === "main");
       const f = e.target.value;
       main.groupByFields = f ? [f] : [];
       main.orderByFields = f ? (w.type === "categorySelectorWidget" ? [`${f} asc`] : [`${statOf(w).outStatisticFieldName} DESC`]) : [];
       if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = f;
-      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = f; w.chartConfig.chartRenderer.uniqueValueInfos = []; colourSlices(w, main.dataSource, f).then(() => changed()); }
+      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = f; w.chartConfig.chartRenderer.uniqueValueInfos = []; colourSlices(w, main.dataSource, f).then(() => edit("slice colours read")); }
       if (w.category && w.type !== "categorySelectorWidget") w.category.fieldName = f;
       if (w.type === "categorySelectorWidget") { main.statisticDefinitions = [{ statisticType: "count", onStatisticField: f, outStatisticFieldName: statName("count", f) }]; main.maxFeatures = 100; }
-      changed();
+      edit("changed");
     });
     on("ddGaugeMax", "change", e => {
       const max = w.datasets.find(d => d.name === "max");
       if (max) { max.type = "staticDataset"; max.data = Number(e.target.value) || 0; delete max.dataSource; }
-      changed();
+      edit("changed");
     });
-    on("ddText", "change", e => { w.text = e.target.value; changed(); });
-    on("ddOrder", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.orderByFields = e.target.value ? [`${e.target.value} asc`] : []; changed(); });
-    on("ddMax", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.maxFeatures = Math.max(1, Math.min(50000, Number(e.target.value) || 100)); changed(); });
+    on("ddText", "change", e => { w.text = e.target.value; edit("changed"); });
+    on("ddOrder", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.orderByFields = e.target.value ? [`${e.target.value} asc`] : []; edit("changed"); });
+    on("ddMax", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.maxFeatures = Math.max(1, Math.min(50000, Number(e.target.value) || 100)); edit("changed"); });
     panel.querySelectorAll("[data-col]").forEach(c => c.addEventListener("change", () => {
       const cols = [...panel.querySelectorAll("[data-col]:checked")].map(x => x.dataset.col);
       setColumns(w, cols);
       const main = w.datasets.find(d => d.name === "main");
       if (main) main.outFields = cols.length ? cols : ["*"];
-      changed();
+      edit("changed");
     }));
-    on("ddUrl", "change", e => { w.url = e.target.value.trim(); changed(); });
-    on("ddContent", "change", e => { w.contentType = e.target.value; changed(); });
-    on("ddWebmap", "change", e => { w.itemId = e.target.value; changed("Its web map changed."); draw(); });
-    on("ddLegendMap", "change", e => { w.mapWidgetId = e.target.value; changed(); });
+    on("ddUrl", "change", e => { w.url = e.target.value.trim(); edit("changed"); });
+    on("ddContent", "change", e => { w.contentType = e.target.value; edit("changed"); });
+    on("ddWebmap", "change", e => { w.itemId = e.target.value; edit("web map changed"); draw(); });
+    on("ddLegendMap", "change", e => { w.mapWidgetId = e.target.value; edit("changed"); });
     on("ddMultiple", "change", e => {
       if (w.type === "categorySelectorWidget") { w.selection = { ...(w.selection || {}), type: e.target.value, operator: e.target.value === "multiple" ? "is_in" : "equal" }; }
       else if (w.type === "listWidget" || w.type === "tableWidget") {
         if (w.type === "listWidget") w.selectionMode = e.target.value; else w.tableSettings = { ...(w.tableSettings || {}), selectionMode: e.target.value };
         delete w.actionMode;
       } else w.actionMode = e.target.value === "multiple" ? "multiSelection" : "monoSelection";
-      changed();
+      edit("changed");
     });
-    on("ddNumKind", "change", e => { w.selectionType = e.target.value; w.operator = "equal"; if (e.target.value === "single") w.secondDefault = null; changed(); draw(); });
-    on("ddNumOp", "change", e => { w.operator = e.target.value; changed(); });
-    on("ddNumShow", "change", e => { w.displayType = e.target.value; changed(); });
+    on("ddNumKind", "change", e => { w.selectionType = e.target.value; w.operator = "equal"; if (e.target.value === "single") w.secondDefault = null; edit("changed"); draw(); });
+    on("ddNumOp", "change", e => { w.operator = e.target.value; edit("changed"); });
+    on("ddNumShow", "change", e => { w.displayType = e.target.value; edit("changed"); });
     const num = v => (v === "" ? null : Number(v));
-    on("ddNumMin", "change", e => { w.constraint = { ...(w.constraint || {}), type: "fixed", lowerLimit: num(e.target.value) }; changed(); });
-    on("ddNumMax", "change", e => { w.constraint = { ...(w.constraint || {}), type: "fixed", upperLimit: num(e.target.value) }; changed(); });
-    on("ddNumStep", "change", e => { w.increment = num(e.target.value) ?? 1; changed(); });
-    on("ddNumFirst", "change", e => { w.firstDefault = num(e.target.value); changed(); });
-    on("ddNumSecond", "change", e => { w.secondDefault = num(e.target.value); changed(); });
-    on("ddDateKind", "change", e => { w.datePickerOption = { ...(w.datePickerOption || {}), selectionType: e.target.value, operator: e.target.value === "single" ? "is_on" : "between" }; changed(); });
-    panel.querySelectorAll("[data-target], [data-target-field]").forEach(c => c.addEventListener("change", () => { writeTargets(w, panel); changed("What it filters changed."); draw(); }));
-    panel.querySelectorAll("[data-act]").forEach(c => c.addEventListener("change", () => { writeMapActions(w, panel); changed(); }));
-    panel.querySelectorAll("[data-thr], [data-thr-colour]").forEach(c => c.addEventListener("change", () => { writeThresholds(w, panel); changed("Its colours changed."); }));
+    on("ddNumMin", "change", e => { w.constraint = { ...(w.constraint || {}), type: "fixed", lowerLimit: num(e.target.value) }; edit("changed"); });
+    on("ddNumMax", "change", e => { w.constraint = { ...(w.constraint || {}), type: "fixed", upperLimit: num(e.target.value) }; edit("changed"); });
+    on("ddNumStep", "change", e => { w.increment = num(e.target.value) ?? 1; edit("changed"); });
+    on("ddNumFirst", "change", e => { w.firstDefault = num(e.target.value); edit("changed"); });
+    on("ddNumSecond", "change", e => { w.secondDefault = num(e.target.value); edit("changed"); });
+    on("ddDateKind", "change", e => { w.datePickerOption = { ...(w.datePickerOption || {}), selectionType: e.target.value, operator: e.target.value === "single" ? "is_on" : "between" }; edit("changed"); });
+    panel.querySelectorAll("[data-target], [data-target-field]").forEach(c => c.addEventListener("change", () => { writeTargets(w, panel); edit("what it filters changed"); draw(); }));
+    panel.querySelectorAll("[data-act]").forEach(c => c.addEventListener("change", () => { writeMapActions(w, panel); edit("changed"); }));
+    panel.querySelectorAll("[data-thr], [data-thr-colour]").forEach(c => c.addEventListener("change", () => {
+      if (writeThresholds(w, panel)) edit("colours changed");
+      else tell(`${w.name}: a colour band needs fixing before it is used.`, true);
+    }));
 
-    on("ddEarlier", "click", e => { if (D.moveWidget(raw, w.id, -1)) changed(`${e.target.textContent.replace("Move ", "Moved ")}.`); else tell("It is already first where it is."); });
-    on("ddLater", "click", e => { if (D.moveWidget(raw, w.id, 1)) changed(`${e.target.textContent.replace("Move ", "Moved ")}.`); else tell("It is already last where it is."); });
-    on("ddWider", "click", e => { if (D.resizeWidget(raw, w.id, 0.1)) changed(`Made ${e.target.textContent.toLowerCase()}.`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
-    on("ddNarrower", "click", e => { if (D.resizeWidget(raw, w.id, -0.1)) changed(`Made ${e.target.textContent.toLowerCase()}.`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
+    on("ddEarlier", "click", e => { if (D.moveWidget(raw, w.id, -1)) edit(e.target.textContent.replace("Move ", "moved ")); else tell("It is already first where it is."); });
+    on("ddLater", "click", e => { if (D.moveWidget(raw, w.id, 1)) edit(e.target.textContent.replace("Move ", "moved ")); else tell("It is already last where it is."); });
+    on("ddWider", "click", e => { if (D.resizeWidget(raw, w.id, 0.1)) edit(`made ${e.target.textContent.toLowerCase()}`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
+    on("ddNarrower", "click", e => { if (D.resizeWidget(raw, w.id, -0.1)) edit(`made ${e.target.textContent.toLowerCase()}`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
     on("ddRemove", "click", () => {
       // Removed at once, with Undo beside the sentence until the next change (UX review D11).
       const name = w.name;
       undoable = { json: JSON.stringify(raw), id: w.id, name };
       D.removeWidget(raw, w.id);
       chosen = null;
-      changed(`“${name}” removed.`, true);
+      changed(`“${name}” removed. Not saved yet.`, true);
       $("ddUndo").hidden = false;
       draw().then(() => $("ddUndo")?.focus());
     });
@@ -720,7 +812,13 @@
     const grouped = ["serialChartWidget", "pieChartWidget", "categorySelectorWidget"].includes(w.type) ? await groupFieldOf(source, fields) : null;
     let layerTitle = "";
     try { layerTitle = (await page.layerFor(source)).title || ""; } catch { /* untitled */ }
-    if (["indicatorWidget", "gaugeWidget"].includes(w.type) && !w.caption && layerTitle) w.caption = `<h3>${h(`Count of ${layerTitle}`)}</h3>`;
+    if (["indicatorWidget", "gaugeWidget"].includes(w.type) && !w.caption && layerTitle) {
+      // A second widget given the same default title gets a number, so two cards never read alike.
+      const taken = new Set(allWidgets(page.state.raw).filter(x => x !== w).map(x => D.stripTags(x.caption || "")));
+      let title = `Count of ${layerTitle}`;
+      for (let n = 2; taken.has(title); n++) title = `Count of ${layerTitle} (${n})`;
+      w.caption = `<h3>${h(title)}</h3>`;
+    }
     const rest = (w.datasets || []).filter(d => d.name !== "main");
     let main;
     const count = statName("count", oid);
@@ -802,7 +900,21 @@
   /** Saves the JSON through the item's own `update`, as ArcGIS's designer does (ADR-320 §5.11). */
   async function save() {
     const button = $("ddSave");
-    if (!dirty || (button && button.getAttribute("aria-busy") === "true")) { tell("Nothing to save."); return; }
+    if (button && button.getAttribute("aria-busy") === "true") return;
+    // The field still being typed in is committed first, whatever kind it is: its change, and the commit a select
+    // chosen with the keyboard makes when it is left (onSettled).
+    // Leaving it is what commits it (the browser's own change, once, and onSettled's blur); focus goes back after.
+    const active = document.activeElement;
+    const field = active && active.closest && active.closest("#dbDesign") && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName) ? active : null;
+    if (field) field.blur();
+    const back = () => { if (field && field.isConnected) field.focus({ preventScroll: true }); };
+    const wrong = checkForm($("dbDesign"));
+    if (wrong.length) {
+      tell(`Not saved: ${wrong.length === 1 ? "one setting needs" : `${wrong.length} settings need`} fixing — ${wrong[0].label}: ${wrong[0].message}`, true);
+      wrong[0].el.focus();
+      return;
+    }
+    if (!dirty) { typed = false; tell("Nothing to save."); back(); return; }
     button.setAttribute("aria-busy", "true");
     tell("Saving…");
     const raw = page.state.raw;
@@ -814,6 +926,7 @@
       await page.api(`/sharing/rest/content/users/${encodeURIComponent(owner)}/items/${encodeURIComponent(page.itemId)}/update`,
         { f: "json", text: JSON.stringify(raw) }, { method: "POST" });
       dirty = false;
+      typed = false;
       button.setAttribute("aria-disabled", "true");
       if ($("ddSaved")) $("ddSaved").textContent = "Saved";
       window.removeEventListener("beforeunload", warnUnsaved);
@@ -822,6 +935,7 @@
       tell(`Not saved: ${e.message}. Your changes are still here; try Save again.`, true);
     } finally {
       button.removeAttribute("aria-busy");
+      back();
     }
   }
 

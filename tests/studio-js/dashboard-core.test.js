@@ -582,3 +582,50 @@ test("an indicator's colour thresholds become a formatting script ArcGIS draws, 
   assert.equal(run(1234.5).middleText, "1,234.5");
   assert.equal(D.thresholdColour(24, [{ threshold: 20, color: "#1f5fa8" }, { threshold: 10, color: "#b8422e" }]), "#1f5fa8");
 });
+
+// ------------------------------------------------------------------------------------------------- UX rework, 2026-12-09
+
+test("colour bands: each above the one before, a number or an error, a faint colour warned with its ratio", () => {
+  const out = D.checkBands([{ text: "20" }, { text: "20" }, { text: "", bad: true }], ["#b8422e", "#2f7a55", "#000000"]);
+  assert.equal(out[0].error, "");
+  assert.equal(out[1].error, "Must be above 20, the row before.");
+  assert.equal(out[2].error, "Enter a number.", "a box the browser could not read is an error, not empty");
+  const gap = D.checkBands([{ text: "5" }, { text: "" }, { text: "3" }], ["#b8422e", "#000000", "#2f7a55"]);
+  assert.equal(gap[2].error, "Must be above 5, the row before.", "an empty band is skipped, the one before it counts");
+  const faint = D.checkBands([{ text: "1" }], ["#ffff00"]);
+  assert.match(faint[0].warning, /1\.1:1 on the light card/);
+  assert.equal(faint[0].error, "", "a faint colour warns, it does not block");
+  assert.match(D.checkBands([{ text: "1" }], ["#0f1828"])[0].warning, /on the dark card/);
+});
+
+test("the number selector's settings are checked: lowest below highest, a step above 0, defaults inside", () => {
+  const t = text => ({ text });
+  assert.deepEqual(D.checkNumberSelector({ min: t("0"), max: t("200"), step: t("5"), first: t("10"), second: t("90") }), { min: "", max: "", step: "", first: "", second: "" });
+  const bad = D.checkNumberSelector({ min: t("10"), max: t("10"), step: t("0"), first: t("500"), second: t("5") });
+  assert.equal(bad.max, "Must be above the lowest, 10.");
+  assert.equal(bad.step, "Must be above 0.");
+  assert.equal(bad.first, "Must be at most the highest, 10.");
+  assert.equal(bad.second, "Must be at least the lowest, 10.");
+  assert.equal(D.checkNumberSelector({ first: t("8"), second: t("4") }).second, "Must not be below where it starts from, 8.");
+  assert.equal(D.checkNumberSelector({ step: { text: "", bad: true } }).step, "Enter a number.");
+});
+
+test("a committed end of a range is held inside the range and the other end", () => {
+  const spec = { min: 0, max: 200 };
+  assert.equal(D.clampEnd(500, "max", spec, 10), 200);
+  assert.equal(D.clampEnd(5, "max", spec, 10), 10);
+  assert.equal(D.clampEnd(80, "min", spec, 50), 50);
+  assert.equal(D.clampEnd(-3, "v", spec, ""), 0);
+  assert.equal(D.clampEnd("", "min", spec, 50), "");
+});
+
+test("one selected feature is named by its label, and a geometry filter says it is one", () => {
+  assert.equal(D.selectionText({ objectIds: [3], label: "Site 03" }), "Site 03");
+  assert.equal(D.selectionText({ objectIds: [3, 4], label: "Site 03" }), "2 features");
+  const m = D.read({ widgets: [
+    { id: "a", type: "listWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "x", layerId: 0 } }],
+      events: [{ type: "selectionChanged", actions: [{ type: "filter", targets: [{ targetId: "b#main", by: "geometry" }] }] }] },
+    { id: "b", type: "indicatorWidget", datasets: [{ name: "main", dataSource: { type: "itemDataSource", itemId: "y", layerId: 0 } }] }] });
+  const f = D.activeFilters(m, "b", { a: { objectIds: [3], label: "Site 03" } });
+  assert.deepEqual(f.map(x => [x.text, x.by]), [["Site 03", "geometry"]]);
+});

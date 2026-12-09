@@ -459,7 +459,7 @@
     }
 
     $("dbRefresh").hidden = !m.widgets.size;
-    $("dbClear").hidden = !Object.keys(state.selections).length;
+    updateClear();
 
     const all = [...m.widgets.values()];
     // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
@@ -578,6 +578,30 @@
     return f;
   }
 
+  /**
+   * One rule for a frame too small to draw in, whatever the widget (UX review, 2026-12-09): below 80 × 48 px its body
+   * is hidden — no clipped fragment, no scroller left to tab into — and one line names it. The Dashboards app's default
+   * docking can leave a widget a sliver; enlarging the window or the element draws it again.
+   */
+  const TOO_SMALL = { width: 80, height: 48 };
+  const tooSmall = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const f = entry.target;
+      const r = f.getBoundingClientRect();
+      const small = r.width < TOO_SMALL.width || r.height < TOO_SMALL.height;
+      if (small === f.classList.contains("dbTooSmall")) continue;
+      f.classList.toggle("dbTooSmall", small);
+      let note = f.querySelector(":scope > .dbTooSmallNote");
+      if (small && !note) {
+        note = document.createElement("p");
+        note.className = "dbTooSmallNote";
+        note.textContent = `${f.getAttribute("aria-label") || "Widget"} — Too small to draw`;
+        note.title = note.textContent;
+        f.appendChild(note);
+      }
+    }
+  });
+
   /** A widget's frame: caption, body, description — the body is filled by drawWidget. */
   function frameFor(widget, inHeader = false) {
     const f = document.createElement("section");
@@ -595,6 +619,7 @@
       ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
     state.drawn.set(widget.id, { widget, frame: f, body });
+    if (!inHeader) tooSmall.observe(f);
     if (state.designing) {
       f.tabIndex = -1;
       f.addEventListener("click", e => {
@@ -635,7 +660,9 @@
     const note = held && held.frame.querySelector(".dbFilterNote");
     if (!note) return;
     const filters = widget.selector ? [] : filtersOn(widget);
-    note.textContent = filters.length ? `Filtered by ${filters.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "";
+    const within = filters.filter(f => f.by === "geometry").map(f => `Within ${f.text} (selected in ${f.source})`);
+    const by = filters.filter(f => f.by !== "geometry");
+    note.textContent = [by.length ? `Filtered by ${by.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "", ...within].filter(Boolean).join(" · ");
     note.hidden = !filters.length;
   }
 
@@ -664,7 +691,10 @@
       held.truncated = false;
       await draw(widget, body, plan);
       // A data expression read from a capped layer says so where its numbers are (ADR-320 condition 4).
-      if (held.truncated) body.insertAdjacentHTML("beforeend", `<p class="dbNote">Computed from the first ${FS.RECORD_CAP.toLocaleString(LOCALE)} records of its layer; the layer has more.</p>`);
+      // In the frame, under the body, so that a chart drawing itself again at its size does not wipe it (UX review,
+      // 2026-12-09: the notice had never been seen).
+      frame.querySelector(":scope > .dbNote")?.remove();
+      if (held.truncated) frame.querySelector(".dbBody").insertAdjacentHTML("afterend", `<p class="dbNote">Computed from the first ${FS.RECORD_CAP.toLocaleString(LOCALE)} records of its layer; the layer has more.</p>`);
       return finish(true);
     } catch (e) {
       if (e && e.superseded) return true;
@@ -702,13 +732,13 @@
    * A source's selection changed (ADR-320 §5.5): kept, its filter targets redrawn, and its zoom, pan and flash actions
    * done on their maps. `geometries` are the selected features' shapes in WGS84, for the map actions.
    */
-  async function select(sourceId, selection, geometries = []) {
+  async function select(sourceId, selection, geometries = [], options = {}) {
     const source = state.model.widgets.get(sourceId);
     if (!source) return;
     const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
       || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
     if (empty) delete state.selections[sourceId]; else state.selections[sourceId] = selection;
-    $("dbClear").hidden = !Object.keys(state.selections).length;
+    updateClear();
     const count = await redrawTargets(sourceId);
     // A chart, a list or a table shows what is selected in it, so it is drawn again too; a selector's own control
     // already shows it.
@@ -721,7 +751,11 @@
       }
     }
     const name = D.stripTags(source.caption) || source.name || D.typeName(source.type);
-    if (count) say(empty ? `${name}: selection cleared; ${count} widget${count === 1 ? "" : "s"} updated.` : `${name}: ${count} widget${count === 1 ? "" : "s"} filtered.`);
+    if (options.quiet) return count;
+    const what = selection && selection.label ? `${selection.label} selected; ` : "";
+    if (count) say(empty ? `${name}: selection cleared; ${count} widget${count === 1 ? "" : "s"} updated.` : `${name}: ${what}${count} widget${count === 1 ? "" : "s"} filtered.`);
+    updateClear();
+    return count;
   }
 
   /** Whether a widget is the source of any action — only then are its items selectable. */
@@ -900,13 +934,8 @@
 
   /** Watches a chart's box and redraws it at its own size. */
   function sized(body, draw) {
-    // A box too small to draw in says so, rather than "Loading…" for ever: the Dashboards app's default docking can
-    // leave a widget a sliver (observed, 4.33.0); enlarging the window or the element draws it.
-    const run = () => {
-      const r = body.getBoundingClientRect();
-      if (r.width > 20 && r.height > 20) draw(r.width, r.height);
-      else if (r.width > 0 || r.height > 0) body.innerHTML = `<p class="dbState" title="Too small to draw">Too small to draw.</p>`;
-    };
+    // A box too small to draw in is the frame's too-small rule's to name (tooSmall, above).
+    const run = () => { const r = body.getBoundingClientRect(); if (r.width > 20 && r.height > 20) draw(r.width, r.height); };
     run();
     if (body._dbObserver) body._dbObserver.disconnect();
     const o = new ResizeObserver(() => run());
@@ -1056,7 +1085,12 @@
   async function pickFeatures(widget, result, indexes) {
     const ids = indexes.map(i => valueOf(result.rows[i], result.idField)).filter(v => v !== null && v !== undefined);
     const geometries = indexes.map(i => (result.features[i] || {}).geometry).filter(Boolean);
-    await select(widget.id, ids.length ? { objectIds: ids, idField: result.idField, extent: extentOf(geometries), geometries } : null, geometries);
+    // One feature is named by its display field, else its first non-id field, for the captions and the status.
+    const info = result.layer && result.layer.info;
+    const row = indexes.length === 1 ? result.rows[indexes[0]] : null;
+    const key = row && ((info && info.displayField && info.displayField in row) ? info.displayField : Object.keys(row).find(k => k !== result.idField));
+    const label = row && key ? String(displayValue(info, key, row[key]) ?? "") : "";
+    await select(widget.id, ids.length ? { objectIds: ids, idField: result.idField, extent: extentOf(geometries), geometries, label } : null, geometries);
   }
 
   const selectedIds = widget => new Set(((state.selections[widget.id] || {}).objectIds || []).map(String));
@@ -1132,7 +1166,8 @@
     const numeric = name => { const f = fieldOf(info, name); return f ? /Integer|Double|Single|OID/.test(f.type) : typeof valueOf(result.rows[0], name) === "number"; };
     const head = columns.map((c, ci) => {
       const now = sort && sort.name === c.name ? (sort.desc ? "descending" : "ascending") : "none";
-      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}</button></th>`;
+      const arrow = now === "ascending" ? "▲" : now === "descending" ? "▼" : "";
+      return `<th scope="col" aria-sort="${now}"${numeric(c.name) ? ' class="num"' : ""}><button type="button" data-sort="${h(c.name)}" data-key="sort-${h(c.name)}">${h(c.label)}${arrow ? `<span class="dbSortArrow" aria-hidden="true">${arrow}</span>` : ""}</button></th>`;
     }).join("");
     const first = order.find(i => chosen.has(String(valueOf(result.rows[i], result.idField))));
     const stopAt = first === undefined ? order[0] : first;
@@ -1280,6 +1315,8 @@
       held.defaulted = true;
       const f = fieldOf(info, fieldName);
       state.selections[widget.id] = { values: [options[0].value], fieldType: f ? f.type : undefined, field: fieldName };
+      (state.defaults = state.defaults || {})[widget.id] = JSON.parse(JSON.stringify(state.selections[widget.id]));
+      updateClear();
       chosen.add(valueKey(options[0].value));
       queueMicrotask(() => redrawTargets(widget.id));
     }
@@ -1347,32 +1384,73 @@
       if (first) { state.selections[widget.id] = { ...first, fieldType: "esriFieldTypeDouble" }; queueMicrotask(() => redrawTargets(widget.id)); }
     }
     const now = state.selections[widget.id] || {};
+    if (held.defaulted && state.selections[widget.id] && !(state.defaults || {})[widget.id] && D.numberDefault(spec)) {
+      (state.defaults = state.defaults || {})[widget.id] = JSON.parse(JSON.stringify(state.selections[widget.id]));
+      updateClear();
+    }
     const step = spec.step > 0 ? spec.step : "any";
     const bounded = spec.min !== null && spec.max !== null;
     const attrs = `${spec.min !== null ? ` min="${spec.min}"` : ""}${spec.max !== null ? ` max="${spec.max}"` : ""} step="${step}"`;
     const boxes = spec.display !== "slider" || !bounded;
     const slider = spec.display !== "spinner" && bounded;
-    const input = (suffix, text, value, kind) => `<label for="${h(id)}-${suffix}${kind}" class="vh">${h(label)}${text}</label><input type="${kind === "r" ? "range" : "number"}" id="${h(id)}-${suffix}${kind}" data-part="${suffix}"${kind === "n" && spec.placeholder ? ` placeholder="${h(spec.placeholder)}"` : ""}${attrs} value="${h(value ?? (kind === "r" ? (suffix === "max" ? spec.max : spec.min) : ""))}">`;
+    const said = (suffix, v) => `${suffix === "min" ? "from " : suffix === "max" ? "to " : ""}${v}`;
+    const input = (suffix, text, value, kind) => {
+      const v = value ?? (kind === "r" ? (suffix === "max" ? spec.max : spec.min) : "");
+      return `<label for="${h(id)}-${suffix}${kind}" class="vh">${h(label)}${text}</label><input type="${kind === "r" ? "range" : "number"}" id="${h(id)}-${suffix}${kind}" data-part="${suffix}"${kind === "n" && spec.placeholder ? ` placeholder="${h(spec.placeholder)}"` : ""}${kind === "r" ? ` aria-valuetext="${h(said(suffix, v))}"` : ""}${attrs} value="${h(v)}">`;
+    };
     const parts = spec.range ? [["min", ", from", now.min], ["max", ", to", now.max]] : [["v", "", now.min !== "" && now.min !== undefined ? now.min : now.max]];
     const row = kind => parts.map(([suffix, text, value]) => input(suffix, text, value, kind)).join(spec.range ? `<span aria-hidden="true">–</span>` : "");
     fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>
       ${boxes ? `<div class="pair">${row("n")}</div>` : ""}${slider ? `<div class="pair dbSlider">${row("r")}</div>` : ""}
-      ${slider && !boxes ? `<p class="dbHint" aria-live="polite" id="${h(id)}-said">${h(spec.range ? `${now.min ?? spec.min} – ${now.max ?? spec.max}` : String(now.min ?? spec.min))}</p>` : ""}
+      ${slider && !boxes ? `<p class="dbHint" id="${h(id)}-said">${h(spec.range ? `${now.min ?? spec.min} – ${now.max ?? spec.max}` : String(now.min ?? spec.min))}</p>` : ""}
       </fieldset></div>`);
+    body.oninput = e => {
+      if (e.target.type === "range") e.target.setAttribute("aria-valuetext", said(e.target.dataset.part, e.target.value));
+    };
     body.onchange = e => {
       const part = e.target.dataset && e.target.dataset.part;
       if (!part) return;
-      const value = e.target.value !== "" && Number.isFinite(Number(e.target.value)) ? Number(e.target.value) : "";
-      // Boxes and slider show the same value: the other control of the same part follows.
-      for (const other of body.querySelectorAll(`[data-part="${part}"]`)) if (other !== e.target) other.value = value === "" ? "" : value;
       const read = suffix => { const el = body.querySelector(`input[data-part="${suffix}"]`); return el && el.value !== "" && Number.isFinite(Number(el.value)) ? Number(el.value) : ""; };
+      let value = e.target.value !== "" && Number.isFinite(Number(e.target.value)) ? Number(e.target.value) : "";
+      // A committed end is held inside the range and the other end (UX review, 2026-12-09: 500 in a 0–200 box stayed
+      // 500), and written back to its box and its slider alike.
+      const other = part === "min" ? read("max") : part === "max" ? read("min") : "";
+      value = D.clampEnd(value, part, spec, other);
+      for (const el of body.querySelectorAll(`[data-part="${part}"]`)) {
+        el.value = value === "" ? "" : value;
+        if (el.type === "range") el.setAttribute("aria-valuetext", said(part, el.value));
+      }
       const selection = spec.range ? D.numberSelection(spec, read("min"), read("max")) : D.numberSelection(spec, read("v"));
-      const said = $(`${id}-said`);
-      if (said) said.textContent = spec.range ? `${selection.min} – ${selection.max}` : String(selection.min !== "" ? selection.min : selection.max);
-      select(widget.id, { ...selection, fieldType: "esriFieldTypeDouble" });
+      const text = spec.range ? `${selection.min} – ${selection.max}` : String(selection.min !== "" ? selection.min : selection.max);
+      const readout = $(`${id}-said`);
+      if (readout) readout.textContent = text;
+      // One sentence once the targets have drawn, half a second after the last change, saying what it did.
+      clearTimeout(held.sayTimer);
+      const done = select(widget.id, { ...selection, fieldType: "esriFieldTypeDouble" }, [], { quiet: true });
+      held.sayTimer = setTimeout(async () => { await done; say(`${label} ${text}. ${targetSummary(widget.id)}`.trim()); }, 500);
     };
   };
   DRAW.numericSelectorWidget = DRAW.numberSelectorWidget;
+
+  /** What a source's filter targets show now, in a few words: "Table (1): 1 row; Indicator (1): 6". */
+  function targetSummary(sourceId) {
+    const source = state.model.widgets.get(sourceId);
+    const parts = [];
+    for (const e of (source && source.events) || []) for (const a of e.actions) {
+      if (a.type !== "filter") continue;
+      for (const t of a.targets) {
+        const held = state.drawn.get(t.widgetId);
+        if (!held || held.widget.type === "mapWidget") continue;
+        const name = D.stripTags(held.widget.caption) || held.widget.name || D.typeName(held.widget.type);
+        const count = held.body.querySelector(".dbCount");
+        const middle = held.body.querySelector(".dbIndicator .middle");
+        const state_ = held.body.querySelector(".dbState");
+        const what = count ? count.textContent : middle ? middle.textContent.trim() : state_ ? state_.textContent.trim() : "";
+        if (what && !parts.some(p => p.startsWith(`${name}:`))) parts.push(`${name}: ${what}`);
+      }
+    }
+    return parts.length ? `${parts.join("; ")}.` : "";
+  }
 
   DRAW.dateSelectorWidget = async (widget, body) => {
     const raw = widget.raw;
@@ -1457,6 +1535,10 @@
       const target = body.querySelector(".dbMap");
       const base = new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) });
       const map = new ol.Map({ target, layers: [base], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
+      // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
+      for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
+        for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
+      }
       const layers = new Map();
       const colours = ["#b8422e", "#1f5fa8", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157"];
       const ops = operationalLayers(webmap).filter(l => l.url && l.visibility !== false);
@@ -1629,16 +1711,34 @@
     say(`Refreshed${failed ? `; ${failed} widget${failed === 1 ? "" : "s"} could not read their data` : ""}.`, failed > 0);
   });
 
+  /**
+   * Whether anything is selected beyond the selectors' own defaults. Clear selections keeps its place in the header
+   * either way (visibility, not display), so the header does not shift when it comes and goes (UX review, 2026-12-09).
+   */
+  function updateClear() {
+    const button = $("dbClear");
+    if (!button) return;
+    button.hidden = false;
+    const defaults = state.defaults || {};
+    const extra = Object.keys(state.selections).some(id => JSON.stringify(state.selections[id]) !== JSON.stringify(defaults[id]))
+      || Object.keys(defaults).some(id => !state.selections[id]);
+    button.style.visibility = extra ? "" : "hidden";
+    button.setAttribute("aria-hidden", extra ? "false" : "true");
+    button.tabIndex = extra ? 0 : -1;
+  }
+
   $("dbClear").addEventListener("click", async () => {
-    const sources = Object.keys(state.selections);
-    state.selections = {};
-    $("dbClear").hidden = true;
+    const sources = new Set([...Object.keys(state.selections), ...Object.keys(state.defaults || {})]);
+    const defaults = state.defaults || {};
+    // Back to where the dashboard opened: the selectors' defaults are chosen again, everything else cleared.
+    state.selections = Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]));
+    updateClear();
     for (const id of sources) {
       const held = state.drawn.get(id);
-      if (held) drawWidget(held.widget);
+      if (held) await drawWidget(held.widget);
       await redrawTargets(id);
     }
-    say("Every selection was cleared.");
+    say(Object.keys(defaults).length ? "Selections reset to their defaults." : "Every selection was cleared.");
     $("dbRefresh").focus();
   });
 
