@@ -35878,7 +35878,10 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   // ADR-326: a locator built from a point layer is kept as an item and opens its page, with its source and a try box.
   "Geocoding Service",
   // ADR-324: a stream service is a document whose content is its definition; its page opens the live feed.
-  "Stream Service"]);
+  "Stream Service",
+  // ADR-278, D-546: a 3D Tiles archive opened from Content said "Studio has no page for yet"; it has the document's page,
+  // which opens it in the scene viewer and says when its tiles are glTF 1.0.
+  "3DTiles Service"]);
 
 /** The document whose item page is open, as the server last described it. */
 let docOpen = null;
@@ -35902,7 +35905,7 @@ const DOC_KINDS = {
   // ADR-264's review: a registered service is named as Studio names a layer, with where it is said beside it.
   featureservicelink: "Feature layer (by URL)", mapservicelink: "Map image layer (by URL)",
   vectortileservicelink: "Vector tile layer (by URL)", imageservicelink: "Imagery layer (by URL)", documentlink: "Document link",
-  webscene: "Web scene", slpk: "Scene layer", locator: "Locator",
+  webscene: "Web scene", slpk: "Scene layer", "3tz": "3D tiles layer", locator: "Locator",
   streamservice: "Stream service",
   networkservice: "Network analysis service",
 };
@@ -36064,6 +36067,8 @@ async function showDocumentItem(id) {
     ${doc.kind === "webscene" ? `<a class="btn primary" id="docOpenScene" href="/studio/scene.html?id=${encodeURIComponent(doc.id)}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "slpk" ? `<a class="btn primary" id="docOpenScene"
       href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/SceneServer`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
+    ${doc.kind === "3tz" ? `<a class="btn primary" id="docOpenScene"
+      href="/studio/scene.html?layer=${encodeURIComponent(`${location.origin}/rest/services/hosted/${doc.id}/3DTilesServer/tileset.json`)}&title=${encodeURIComponent(doc.title || "")}">Open in Scene Viewer</a>` : ""}
     ${doc.kind === "locator" ? `<button type="button" class="primary" id="lcItemTryGo">Try an address</button>` : ""}
     ${doc.kind === "streamservice" ? `<a class="btn primary" id="docOpenStream" href="/studio/stream.html?id=${encodeURIComponent(doc.id)}">Open live feed</a>` : ""}
     ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
@@ -36071,13 +36076,13 @@ async function showDocumentItem(id) {
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
       pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
-      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
+      : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
     <button type="button" id="docFavorite" data-of="doc" hidden></button>
     ${doc.manages && !doc.app && !doc.sceneSource && !definitionDoc(doc) ? `<button type="button" id="docReplace" aria-describedby="docReplaceSays">Replace file</button>` : ""}
@@ -36166,6 +36171,13 @@ async function drawDocScene(doc) {
   const box = $("docScene");
   box.hidden = true;
   box.innerHTML = "";
+  // D-546: a 3D Tiles archive whose tiles hold glTF 1.0 is kept and served, and a scene draws nothing of it; the server's
+  // reading of its tiles is said here to everyone who can open it, with the open tool that upgrades them.
+  if (doc.kind === "3tz" && doc.contentWarning) {
+    box.innerHTML = `<h3>Tiles</h3><p class="warn-inline" id="docTilesWarning">${h(doc.contentWarning)}</p>`;
+    box.hidden = false;
+    return;
+  }
   if (doc.kind !== "slpk" || !doc.manages) return;
   const source = await api(`/content/scenes/${encodeURIComponent(doc.id)}/source`).catch(() => null);
   if (docOpen !== doc || !source) return;
@@ -36708,7 +36720,8 @@ document.addEventListener("change", async event => {
     form.append("file", file);
     await sendDocument("PUT", `/content/documents/${encodeURIComponent(docOpen.id)}/data`, form, $("docReplaceBar"));
     await showDocumentItem(docOpen.id);
-    $("docSays").textContent = `Replaced with ${file.name} (${fileSize(file.size)}). Its address and sharing are as they were.`;
+    $("docSays").textContent = `Replaced with ${file.name} (${fileSize(file.size)}). Its address and sharing are as they were.${
+      docOpen?.contentWarning ? ` ${docOpen.contentWarning}` : ""}`;
   } catch (e) {
     says.textContent = `Not replaced: ${lowerFirst(e.message || String(e))}`;
   } finally {
@@ -36814,7 +36827,7 @@ document.addEventListener("click", async event => {
     handedFile = null;
     // Said on the page it lands on, in its live line, once the page is drawn; focus goes to its title.
     docSayNext = `${made.title || file.name} is uploaded. It is ${made.sharing === "private" ? "yours alone until you share it"
-      : `shared: ${MAP_SCOPES.find(([v]) => v === made.sharing)?.[1] || made.sharing}`}.`;
+      : `shared: ${MAP_SCOPES.find(([v]) => v === made.sharing)?.[1] || made.sharing}`}.${made.contentWarning ? ` ${made.contentWarning}` : ""}`;
     navigateTo(`#/item/${encodeURIComponent(made.id)}`);
   } catch (e) {
     dialog.removeEventListener("close", stop);

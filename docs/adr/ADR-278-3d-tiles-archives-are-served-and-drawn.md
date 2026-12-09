@@ -127,6 +127,18 @@ ADR-269, ADR-272 §5.5, ADR-273, ADR-274.
      is still owed (ArcGIS Pro's *Package 3D Tiles* writes one to the 3TZ specification,
      [Pro 3.4](https://pro.arcgis.com/ar/pro-app/3.4/tool-reference/data-management/package-3d-tiles.htm); which other
      tools do was not checked).
+   - **Said where it is met, 2026-12-10 ([D-546](../architecture-debt.md) repaid).** An archive whose tiles hold glTF
+     1.0 is still kept and served as it is; the server now reads its tileset and first tile (`TilesContent`: a glb's
+     header version, a b3dm's or i3dm's embedded glb, a cmpt's first tile, a `.gltf`'s `asset.version`, following
+     external tilesets as Lyon's root does) and says that the SDK will not draw it and that 3d-tiles-tools'
+     `upgrade --targetVersion 1.1` then `convert` is what does — in the upload's answer (`contentWarning`), on the item
+     page in Studio (which a 3D Tiles archive did not have until now: it said *"Studio has no page for yet"*), and on
+     the scene viewer's layer row and status line, for a layer added or a saved scene reopened. Evidence:
+     `TilesContentTests` (Host, 7) and `ATilesArchiveOfGltfOneSaysSoTests` (conformance), on b3dm the tests write.
+     **This does not change the condition's state**: what is still open is the owner's question above, and Lyon's
+     upgraded archive drawn on 2026-12-09 is already its partial evidence. A tileset added by an address elsewhere is
+     not looked inside (the viewer cannot read another origin's tiles without its CORS), and a tileset of mixed content
+     is judged by its first tile (`INFERRED`).
 2. **3D Tiles 1.0 content** (b3dm): measured whether the SDK draws it, and the answer said where a 1.0 archive is
    added. *(Discharged 2026-11-07: an archive of the same box as b3dm in a 1.0 tileset was kept, served and loaded, and
    SDK 4.34 created no layer view for it. 1.0 content is not drawn, and adding one now says so. Drawing it is a
