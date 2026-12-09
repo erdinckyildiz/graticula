@@ -126,3 +126,7 @@
   .wmf textarea { min-height: 44px; }
   #identify .wmf-form label.check { min-height: 44px; }
 }
+
+/* D-478: a table cell the layer's form calculates or keeps read-only, in edit mode — its value, not a control, set apart
+   from the editable cells beside it (webmap-table-form.js). */
+#tableGrid td.wmtf-locked { color: var(--muted); background: var(--surface); padding: 2px 8px; }

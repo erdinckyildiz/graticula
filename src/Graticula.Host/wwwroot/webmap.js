@@ -5964,6 +5964,8 @@ async function wmLoadTable() {
 
     // ADR-134 condition 3: in edit mode a cell of an editable field is its control, as the card's form makes it.
     const editable = new Set(wmTable.editing ? wmEditFields(info).map(f => f.name) : []);
+    // D-478: per row, the fields the layer's form calculates or keeps read-only are its values, not controls.
+    const formLocked = wmTable.editing && typeof wmtfLocked === "function" ? wmtfLocked(layer, info, wmTable.rows) : null;
     const named = feature => {
       const shown = info.displayField && (feature.attributes || {})[info.displayField];
       return shown !== null && shown !== undefined && shown !== ""
@@ -5977,6 +5979,12 @@ async function wmLoadTable() {
         aria-selected="${i === wmTable.chosen ? "true" : "false"}">${shownFields.map(f => {
         const value = (feature.attributes || {})[f.name];
         const number = WM_NUMBER_TYPES.has(f.type) && !(f.domain && f.domain.type === "codedValue");
+        if (editable.has(f.name) && formLocked && formLocked[i] && formLocked[i].has(f.name)) {
+          const shownValue = value === null || value === undefined ? "" : String(wmCodedName(info, f.name, value, feature.attributes) !== value
+            ? wmCodedName(info, f.name, value, feature.attributes) : wmFormatValue(value, null, f.type));
+          return `<td class="wmtf-locked${number ? " num" : ""}" title="${wmEscape(`${shownValue} — set by this layer's form`)}">${
+            wmEscape(shownValue)}<span class="sr"> (set by this layer's form)</span></td>`;
+        }
         if (editable.has(f.name)) {
           return `<td class="celledit${number ? " num" : ""}">${wmFieldControl(f, value, { row: i, label: `${f.alias || f.name} of ${named(feature)}` })}</td>`;
         }
@@ -6030,7 +6038,10 @@ function wmTableChanges() {
     else row.changed[field.name] = read.value;
     rows.set(control.dataset.cell, row);
   }
-  return [...rows.values()];
+  const changes = [...rows.values()];
+  // D-478: each changed row checked by the layer's form — a required field left empty, and the values it calculates.
+  if (typeof wmtfCheck === "function") wmtfCheck(wmTable.layer, info, changes, wmTable.rows, wmTable.named);
+  return changes;
 }
 
 /** Says how many rows have changed, and offers Save and Discard while any has. */
@@ -6043,6 +6054,15 @@ function wmTableCount() {
   wm$("tableSave").disabled = n === 0 || changes.some(c => c.problems.length);
   wm$("tableDiscard").disabled = n === 0;
   wm$("tableSave").textContent = n ? `Save ${n} ${n === 1 ? "row" : "rows"}` : "Save changes";
+  // D-478: a row the form refuses says why where the table speaks, since its Save is unavailable until it is right.
+  const formRefused = changes.find(c => c.formProblem);
+  if (formRefused && wmTable.formSaid !== formRefused.formProblem) {
+    wmTable.formSaid = formRefused.formProblem;
+    wmSayIn("tableStatus", `Not ready to save: ${formRefused.formProblem}`, true);
+  } else if (!formRefused && wmTable.formSaid) {
+    wmTable.formSaid = null;
+    wmSayIn("tableStatus", wmTable.countSaid || "");
+  }
 }
 
 /**
