@@ -199,9 +199,12 @@ internal sealed class RasterAnalysisRunner
             File.Move(writing, path);
             JsonObject? caller = plan["caller"] as JsonObject;
             handed = true;
+
+            // Past here a cancel is too late: the file is whole and named, and a cancel landing inside the publish would
+            // finish the job as Cancelled beside an image service it had made (D-524). So the publish is not cancellable.
             (PublishedCoverage? published, string? refusal) = await CoverageAdminEndpoints.PublishWrittenAsync(
                 _services, path, output, output, job.Owner, job.Id, RasterAnalysisEndpoints.CellLimit, "coverage.raster-analysis",
-                cancellation, caller?["name"]?.GetValue<string>(), caller?["address"]?.GetValue<string>()).ConfigureAwait(false);
+                CancellationToken.None, caller?["name"]?.GetValue<string>(), caller?["address"]?.GetValue<string>()).ConfigureAwait(false);
 
             if (published is null)
             {

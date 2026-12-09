@@ -3586,7 +3586,8 @@ const SUBPAGES = {
   // Organization's screens. It draws them in two levels rather than one column — `ORG_SETTINGS`.
   // Utility services left on 2026-10-26 (ADR-221 §5.3): its one setting, the geometry service clients use, is the
   // server's, and it is System's Utility services page now.
-  members: [["members", "Members"], ["general", "General"], ["orgsettings", "Map"], ["roles", "Member roles"],
+  // Geocoding (D-529): the organization's locator order, after Map as Portal's Utility services follow its Map settings.
+  members: [["members", "Members"], ["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["roles", "Member roles"],
     ["signin", "Security"], ["collaborations", "Collaborations"], ["apps", "Apps"], ["webhooks", "Webhooks"]],
 };
 
@@ -3598,7 +3599,7 @@ const SUBPAGES = {
  * Organization › Settings › General has them, and the one page here every member reads.
  */
 // Webhooks last (ADR-266 condition 2), as Portal for ArcGIS lists them after its other settings.
-const ORG_SETTINGS = [["general", "General"], ["orgsettings", "Map"], ["roles", "Member roles"], ["signin", "Security"],
+const ORG_SETTINGS = [["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["roles", "Member roles"], ["signin", "Security"],
   ["collaborations", "Collaborations"], ["webhooks", "Webhooks"]];
 
 /**
@@ -3694,6 +3695,8 @@ const SCREEN_SURFACE = {
   members: "studio",
   general: "studio",
   orgsettings: "studio",
+  // D-529: the organization's locator order (locator-order.js).
+  orggeocoding: "studio",
   collaborations: "studio",
   webhooks: "studio",
   search: "studio",
@@ -4539,6 +4542,7 @@ function openScreen(surface, screen, folder) {
   if (screen === "organizations") section("organizations", loadTenants, "tnRows");
   if (screen === "general") { section("organization", loadOrganizationProfile); loadOrgComments(); }
   if (screen === "orgsettings") section("settings", loadOrgSettings);
+  if (screen === "orggeocoding" && typeof loLoad === "function") section("geocoding", loLoad);
   if (screen === "utilities") {
     section("utility services", loadSystemServices, "sysRows");
     section("settings", loadGeometryService);
@@ -10373,6 +10377,10 @@ function drawServiceHead(item) {
         : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}`;
   thumb.hidden = false;
 
+  // D-529 (design review 2026-12-09, L4): which control of the Used by list held focus, read before the card is rebuilt.
+  const lcuActive = document.activeElement?.closest?.("#lcUsedByHost") ? document.activeElement : null;
+  const lcuFocused = lcuActive ? (lcuActive.matches("[data-share]") ? "[data-share]" : lcuActive.getAttribute("href") ? `a[href="${CSS.escape(lcuActive.getAttribute("href"))}"]` : null) : null;
+
   // ADR-325 §5.10: which control of Save as new layer held focus, read before this card is rebuilt and its old panel goes.
   const rsvActive = document.activeElement?.closest?.("#rasterSaveHost") ? document.activeElement : null;
   const rsvFocused = rsvActive ? { id: rsvActive.id, start: rsvActive.selectionStart ?? null, end: rsvActive.selectionEnd ?? null } : null;
@@ -10395,10 +10403,13 @@ function drawServiceHead(item) {
           item.created ? ` · published ${h(day(item.created))}` : ""}</div>
       </div>
 
-    </div>${imagery && token && item.status !== "stopped" ? `<div id="rasterSaveHost"></div>` : ""}`;
+    </div>${imagery && token && item.status !== "stopped" ? `<div id="rasterSaveHost"></div>` : ""}${
+      !imagery && token ? `<div id="lcUsedByHost" hidden></div>` : ""}`;
 
   // ADR-325 §5.10: an image service's page offers its raster functions as a new layer (raster-save.js).
   if (imagery && typeof rasterSaveDraw === "function") rasterSaveDraw($("rasterSaveHost"), item, rsvFocused);
+  // D-529 (L4): a layer's page lists the locators built from it, and warns when one is shared more widely (locator-studio.js).
+  if (!imagery && token) globalThis.GraticulaLocatorStudio?.lcUsedBy?.(item, $("lcUsedByHost"), lcuFocused);
 
   // <b>The subtitle is the line this panel used to carry.</b> Kind, how many layers and whose it is. Who
   // may read it is the Sharing pill's, once — it was here, in the pill and in the facts column, three
@@ -36090,6 +36101,8 @@ async function showDocumentItem(id) {
   if (typeof netItem === "function") netItem(doc, $("docNetwork"));
   // ADR-326: a locator's source, its fields, its index and a try box — locator-studio.js draws them.
   if (!again) globalThis.GraticulaLocatorStudio?.lcItem?.(doc, $("docLocator"));
+  // D-529: drawn again after a share, its warning follows the sharing saved; the try box keeps what it found.
+  else globalThis.GraticulaLocatorStudio?.lcRefresh?.(doc);
   imcMount("doc");   // ADR-267: its metadata and comments
   // Arriving on Settings — the row's *Delete…* — puts the reader on what they came for, not on the page.
   if (!again && docTab === "settings") ($("docDelete")?.disabled ? $("docProtect") : $("docDelete"))?.focus();
@@ -36577,6 +36590,8 @@ document.addEventListener("click", async event => {
     }).catch(e => { $("docShareGroups").innerHTML = `<legend>Groups</legend><p class="hint">${h(e.message || e)}</p>`; });
     $("docShare").showModal();
     $("docShareTitle").focus();
+    // D-529: a locator says who the choice would let use it without opening its layer (locator-studio.js).
+    if (doc.kind === "locator") globalThis.GraticulaLocatorStudio?.lcShareWarning?.(doc);
     return;
   }
 

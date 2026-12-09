@@ -29,8 +29,15 @@ public sealed class ImageryDisplayTests : ArcGisClient
     /// <summary>A float elevation model as the smallest GeoTIFF this server opens.</summary>
     private static byte[] Elevation() => Elevation(Side);
 
-    private static byte[] Elevation(int side, double west = 30.0, double pixel = 0, int srid = 4326, double north = 41.0, int bands = 1, int declared = 0, ushort compression = 1)
+    private static byte[] Elevation(int side, double west = 30.0, double pixel = 0, int srid = 4326, double north = 41.0, int bands = 1, int declared = 0, ushort compression = 1, string? gdalNoData = null)
     {
+        // `gdalNoData` is GDAL_NODATA (tag 42113), ASCII of at most three characters so it fits the entry itself: "nan"
+        // is what GDAL writes for a float product by default (D-522).
+        if (gdalNoData is { Length: > 3 })
+        {
+            throw new ArgumentException("At most three characters fit in the tag's entry.", nameof(gdalNoData));
+        }
+
         using MemoryStream file = new();
         using BinaryWriter w = new(file);
 
@@ -66,6 +73,13 @@ public sealed class ImageryDisplayTests : ArcGisClient
             (279, 4, 1, image.Length), (284, 3, 1, 1), (339, 3, 1, 3),
             (33550, 12, 3, scaleAt), (33922, 12, 6, tieAt), (34735, 3, 16, geoAt),
         ];
+
+        if (gdalNoData is not null)
+        {
+            byte[] text = new byte[4];
+            Encoding.ASCII.GetBytes(gdalNoData).CopyTo(text, 0);
+            tags = [.. tags, ((ushort)42113, (ushort)2, gdalNoData.Length + 1, BitConverter.ToInt32(text))];
+        }
 
         w.Write((ushort)tags.Length);
         foreach ((ushort tag, ushort type, int count, int value) in tags)
@@ -224,6 +238,61 @@ public sealed class ImageryDisplayTests : ArcGisClient
         }
 
         return null;
+    }
+
+    [Fact]
+    public async Task An_image_whose_no_data_is_NaN_answers_every_document_it_has()
+    {
+        // D-522: a GeoTIFF whose GDAL_NODATA says "nan" — GDAL's default for a float product — registered, and then its
+        // service document answered 500, because JSON has no NaN and System.Text.Json refuses to write one. What else
+        // writes a band's numbers as JSON is asked here too: statistics, histograms, identify, keyProperties, legend.
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+
+        Assert.False(token is null, "No administrator credential; set the suite's user and password.");
+
+        string name = $"zz_nan_{Guid.NewGuid():N}"[..16];
+        string service = $"/rest/services/hosted/{name}/ImageServer";
+
+        try
+        {
+            using MultipartFormDataContent form = new();
+            form.Add(new ByteArrayContent(Elevation(Side, gdalNoData: "nan")), "file", "nan.tif");
+            form.Add(new StringContent(name), "name");
+            (HttpStatusCode made, byte[] madeBody) = await SendAsync(root, token!, HttpMethod.Post, "/admin/coverages/upload", form);
+            Assert.True(made == HttpStatusCode.Created, $"Uploading answered {(int)made}: {Encoding.UTF8.GetString(madeBody)}");
+
+            (HttpStatusCode status, byte[] body) = await SendAsync(root, token!, HttpMethod.Get, $"{service}?f=json");
+            Assert.True(status == HttpStatusCode.OK, $"The service document answered {(int)status}: {Encoding.UTF8.GetString(body)}");
+            JsonElement document = JsonDocument.Parse(body).RootElement;
+            Assert.Equal("esriImageServiceDataTypeGeneric", document.GetProperty("serviceDataType").GetString());
+            Assert.True(!document.TryGetProperty("noDataValue", out JsonElement said) || said.ValueKind == JsonValueKind.Null,
+                $"noDataValue is {said}: a NaN no-data is said by saying none, as a float's NaN is no value either way.");
+
+            foreach (string resource in new[] { "statistics", "histograms", "keyProperties", "legend",
+                "identify?geometry=30.0001,40.9999&geometryType=esriGeometryPoint&returnGeometry=false",
+                "identify?geometry=30.6399,40.3601&geometryType=esriGeometryPoint&returnGeometry=false" })
+            {
+                (HttpStatusCode answered, byte[] text) = await SendAsync(root, token!, HttpMethod.Get,
+                    $"{service}/{resource}{(resource.Contains('?') ? "&" : "?")}f=json");
+                Assert.True(answered == HttpStatusCode.OK, $"{resource} answered {(int)answered}: {Encoding.UTF8.GetString(text)}");
+                JsonDocument.Parse(text);
+            }
+
+            // The last pixel is NaN: identify says NoData there, as for any declared no-data.
+            JsonElement hole = JsonDocument.Parse((await SendAsync(root, token!, HttpMethod.Get,
+                $"{service}/identify?geometry=30.6399,40.3601&geometryType=esriGeometryPoint&returnGeometry=false&f=json")).Body).RootElement;
+            Assert.Equal("NoData", hole.GetProperty("value").GetString());
+
+            JsonElement statistics = JsonDocument.Parse((await SendAsync(root, token!, HttpMethod.Get, $"{service}/statistics?f=json")).Body)
+                .RootElement.GetProperty("statistics")[0];
+            Assert.True(statistics.GetProperty("min").GetDouble() >= 800, $"The NaN pixel reached the statistics: {statistics}");
+        }
+        finally
+        {
+            (HttpStatusCode removed, _) = await SendAsync(root, token!, HttpMethod.Delete, $"/admin/coverages/{name}?folder=hosted");
+            Assert.Equal(HttpStatusCode.OK, removed);
+        }
     }
 
     [Fact]

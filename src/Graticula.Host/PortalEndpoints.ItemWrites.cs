@@ -524,7 +524,7 @@ internal static partial class PortalEndpoints
         // ADR-326, D-528: a locator's content is its definition; a file would turn it into another kind of item.
         if (Documents.IsLocator(document.Kind) && form.Files.GetFile("file") is not null)
         {
-            return PortalError(400, $"'{document.Title}' was not changed: a locator has no file to replace. Make a new locator to build it from other fields.");
+            return PortalError(400, $"'{document.Title}' was not changed: a locator has no file to replace. Its layer and fields are changed with Edit fields on its item page (POST /content/locators/{document.Id}).");
         }
 
         (string FileName, DocumentKind Kind, byte[] Content)? replacement = null;

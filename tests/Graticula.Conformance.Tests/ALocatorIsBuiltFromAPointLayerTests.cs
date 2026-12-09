@@ -25,6 +25,8 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
 {
     private static readonly string[] Fields = ["kapi", "sokak", "mahalle", "ilce", "il", "unit"];
 
+    private static readonly string[] Scopes = ["private", "group", "organization", "allorganizations", "public"];
+
     private static readonly (string No, string Street, string Nbhd, string District, string City, string? Unit, double X, double Y)[] Points =
     [
         ("12", "Lale Sokak", "Gülbahçe Mahallesi", "Çankaya", "Ankara", null, 32.8541, 39.9101),
@@ -212,11 +214,74 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             (_, JsonElement still) = await GetAsync($"{root}/sharing/rest/content/items/{id}?f=json", token);
             Assert.Equal("Geocoding Service", still.GetProperty("type").GetString());
 
+            // D-528: the definition is changed in place — the unit no longer mapped, a new title — and the same URL answers
+            // from the rebuilt index; a field the layer lacks is refused and changes nothing; a stranger is not told it exists.
+            var changedFields = new Dictionary<string, string>
+            {
+                ["houseNumber"] = "kapi", ["street"] = "sokak", ["neighborhood"] = "mahalle", ["district"] = "ilce", ["city"] = "il",
+            };
+            int layerIndex = int.Parse(parts[5], System.Globalization.CultureInfo.InvariantCulture);
+            (HttpStatusCode refusedEdit, string refusedWhy) = await RequestAsync(HttpMethod.Post, $"{root}/content/locators/{id}", token!,
+                JsonSerializer.Serialize(new { folder = parts[2], service = parts[3], layer = layerIndex, fields = new Dictionary<string, string> { ["street"] = "nope", ["houseNumber"] = "kapi" } }));
+            Assert.True(refusedEdit == HttpStatusCode.BadRequest, $"An edit naming a missing field answered {(int)refusedEdit}: {refusedWhy}");
+            (HttpStatusCode strangerEdit, _) = await RequestAsync(HttpMethod.Post, $"{root}/content/locators/{id}", null!,
+                JsonSerializer.Serialize(new { folder = parts[2], service = parts[3], layer = layerIndex, fields = changedFields }));
+            Assert.NotEqual(HttpStatusCode.OK, strangerEdit);
+            (HttpStatusCode edited, string editedBody) = await RequestAsync(HttpMethod.Post, $"{root}/content/locators/{id}", token!,
+                JsonSerializer.Serialize(new { title = $"zz locator {layer} renamed", folder = parts[2], service = parts[3], layer = layerIndex, fields = changedFields }));
+            Assert.True(edited == HttpStatusCode.OK, $"Changing the locator answered {(int)edited}: {editedBody}");
+            JsonElement editedLocator = JsonDocument.Parse(editedBody).RootElement.GetProperty("locator");
+            Assert.Equal(id, editedLocator.GetProperty("id").GetString());
+            Assert.False(editedLocator.GetProperty("fields").TryGetProperty("unit", out _), $"The unit is still mapped: {editedLocator}");
+            Assert.Equal(Points.Length, editedLocator.GetProperty("index").GetProperty("points").GetInt32());
+            (_, JsonElement renamed) = await GetAsync($"{root}/sharing/rest/content/items/{id}?f=json", token);
+            Assert.Equal($"zz locator {layer} renamed", renamed.GetProperty("title").GetString());
+            Assert.Equal("Geocoding Service", renamed.GetProperty("type").GetString());
+            (_, JsonElement afterEdit) = await GetAsync($"{url}/reverseGeocode?location=32.85631,39.91241&f=json", token);
+            Assert.Equal("5", afterEdit.GetProperty("address").GetProperty("AddNum").GetString());
+            Assert.True(!afterEdit.GetProperty("address").TryGetProperty("SubAddr", out JsonElement unitAfter) || string.IsNullOrEmpty(unitAfter.GetString()),
+                $"The unit is still answered after it was unmapped: {afterEdit}");
+
+            // D-529: the services directory lists it in the locators folder, and names that folder at its root, to whoever
+            // may read it — its owner now, and the anonymous caller only once it is shared with everyone (below).
+            (_, JsonElement rootListing) = await GetAsync($"{root}/rest/services?f=json", token);
+            Assert.Contains(rootListing.GetProperty("folders").EnumerateArray(), f => f.GetString() == "locators");
+            (HttpStatusCode folderStatus, JsonElement folderListing) = await GetAsync($"{root}/rest/services/locators?f=json", token);
+            Assert.True(folderStatus == HttpStatusCode.OK, $"/rest/services/locators answered {(int)folderStatus}: {folderListing}");
+            Assert.Contains(folderListing.GetProperty("services").EnumerateArray(),
+                s => s.GetProperty("name").GetString() == $"locators/{id}" && s.GetProperty("type").GetString() == "GeocodeServer");
+            (_, JsonElement strangerFolder) = await GetAsync($"{root}/rest/services/locators?f=json", null);
+            Assert.False(strangerFolder.TryGetProperty("services", out JsonElement strangerSees)
+                && strangerSees.EnumerateArray().Any(s => s.GetProperty("name").GetString() == $"locators/{id}"),
+                $"A private locator was listed to an anonymous caller: {strangerFolder}");
+            // D-529: to its owner, who its source layer is shared with, so Studio can say who the locator answers that the
+            // layer does not.
+            (_, JsonElement definition) = await GetAsync($"{root}/content/locators/{id}", token);
+            JsonElement sourceSharing = definition.GetProperty("sourceSharing");
+            Assert.Contains(sourceSharing.GetProperty("sharing").GetString(), Scopes);
+            Assert.Equal(JsonValueKind.Array, sourceSharing.GetProperty("groups").ValueKind);
+            Assert.True(sourceSharing.GetProperty("mayManage").GetBoolean(), "The layer's owner was not told they may share it.");
+
+            // The layer's own page lists what is built from it (Used by): the locators of one service, with their source.
+            (_, JsonElement usedBy) = await GetAsync($"{root}/content/locators?source={Uri.EscapeDataString($"{parts[2]}/{parts[3]}")}", token);
+            JsonElement user0 = Assert.Single(usedBy.GetProperty("locators").EnumerateArray(), l => l.GetProperty("id").GetString() == id);
+            Assert.Equal(parts[3], user0.GetProperty("source").GetProperty("service").GetString());
+            (_, JsonElement usedByOther) = await GetAsync($"{root}/content/locators?source=hosted%2Fzz_no_such_layer", token);
+            Assert.DoesNotContain(usedByOther.GetProperty("locators").EnumerateArray(), l => l.GetProperty("id").GetString() == id);
+            using (HttpRequestMessage page = new(HttpMethod.Get, $"{root}/rest/services/locators?f=html"))
+            {
+                page.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage html = await Http.SendAsync(page);
+                Assert.Contains($"/rest/services/locators/{id}/GeocodeServer", await html.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            }
+
             // Shared with everyone, the anonymous caller is answered.
             (HttpStatusCode shared, JsonElement share) = await FormAsync($"{root}/sharing/rest/content/users/{user}/items/{id}/share", token, ("everyone", "true"), ("f", "json"));
             Assert.True(shared == HttpStatusCode.OK, $"share: {share}");
             (HttpStatusCode open, JsonElement opened) = await GetAsync($"{url}/findAddressCandidates?SingleLine=Lale+Sokak+14&f=json", null);
             Assert.True(open == HttpStatusCode.OK && opened.GetProperty("candidates").GetArrayLength() > 0, $"Shared, anonymous: {opened}");
+            (_, JsonElement openFolder) = await GetAsync($"{root}/rest/services/locators?f=json", null);
+            Assert.Contains(openFolder.GetProperty("services").EnumerateArray(), s => s.GetProperty("name").GetString() == $"locators/{id}");
         }
         finally
         {

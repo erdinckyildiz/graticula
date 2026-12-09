@@ -228,7 +228,7 @@ already computes them; a second implementation would answer a saved slope differ
 6. **The Studio screen** at phone (390 px) and desktop width, reviewed by the ux-designer agent. **DISCHARGED
    2026-12-08** — the first review rejected it (a decimal keypad on the expression, errors indistinguishable from
    progress, a live line repeating itself every two seconds, a redraw losing what was typed); each was repaired and
-   driven again in headless Chrome at 1280 and 390 px, the error state included. Cancel while running is not offered.
+   driven again in headless Chrome at 1280 and 390 px, the error state included. ~~Cancel while running is not offered.~~ *Amended 2026-12-09 (D-524):* the panel offers **Cancel run** while the server knows the job and it is unfinished (`jobs/{id}/cancel`, busy with `aria-disabled` once asked, focus handed to *Run and save* when it goes), and a full reload finds the reader's own unfinished run again from `GET /admin/jobs?running=true&mine=true` and the job's `inputs/rasterFunction` or `inputs/functionArguments` — no browser storage, so another browser or device finds it too. Driven in headless Chrome at 1366, 390 and 320 px: run, reload, found, cancelled, no page errors. Pressing Cancel on a running analysis stopped the server until the same day ([D-531](../architecture-debt.md)).
 7. **A restart fails the job.** A run whose worker stops is reclaimed as failed, with its sentence on the job.
    **DISCHARGED 2026-12-08** — observed (§4): failed 61 s after the restart. The reclaim's sentence was on the job row
    and not in the job's `messages`, for every analysis run; the job document now adds it (`AnalysisEndpoints`).

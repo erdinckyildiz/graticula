@@ -262,6 +262,41 @@ public sealed class JobStoreTests : PostgresFixture
     }
 
     /// <summary>
+    /// An analysis or a tool run finishes as Cancelled; no other kind can be finished that way here.
+    /// </summary>
+    /// <remarks>
+    /// <b>D-531.</b> The store refused Cancelled for every kind, and an analysis runner that read its
+    /// cancel mark threw from its own catch and stopped the host. Tile seeds and exports are still
+    /// cancelled through their own stores, so the same status sent for one of them changes nothing.
+    /// </remarks>
+    [Fact]
+    public async Task An_analysis_finishes_as_cancelled_and_an_import_cannot()
+    {
+        await MigrateAsync();
+
+        PostgresJobStore jobs = new(DataSource);
+        (Guid owner, _) = await MemberAsync("zz_job_cancelled");
+
+        JobRecord analysis = await jobs.CreateAsync(
+            owner, JobKind.Analysis, "analysis/slope", null, CancellationToken.None);
+        await jobs.StartAsync(analysis.Id, CancellationToken.None);
+        await jobs.FinishAsync(analysis.Id, JobStatus.Cancelled, null, null, CancellationToken.None);
+
+        Assert.Equal(
+            JobStatus.Cancelled,
+            (await jobs.FindAsync(analysis.Id, owner, false, CancellationToken.None))!.Status);
+
+        JobRecord import = await jobs.CreateAsync(
+            owner, JobKind.GeodatabaseImport, "hosted/import", null, CancellationToken.None);
+        await jobs.StartAsync(import.Id, CancellationToken.None);
+        await jobs.FinishAsync(import.Id, JobStatus.Cancelled, null, null, CancellationToken.None);
+
+        Assert.Equal(
+            JobStatus.Running,
+            (await jobs.FindAsync(import.Id, owner, false, CancellationToken.None))!.Status);
+    }
+
+    /// <summary>
     /// Progress outside a percentage is refused, and a late report cannot reopen a finished job.
     /// </summary>
     /// <remarks>

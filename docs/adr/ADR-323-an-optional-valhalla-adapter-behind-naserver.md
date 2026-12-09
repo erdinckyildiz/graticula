@@ -105,7 +105,9 @@ outbound-connection check, with ADR-258's reason.
   defaults to false behind this adapter and `true` is refused by name (INFERRED a — differencing polygons needs a
   geometry engine the adapter does not have); `outputLines` other than `None` is refused.
 - **Closest facility** → `/sources_to_targets` from incidents to facilities (or the reverse), ranked and cut off here;
-  the routes of the chosen pairs, when `returnCFRoutes=true`, by `/route`.
+  the routes of the chosen pairs, when `returnCFRoutes=true`, ~~by `/route`~~ *(amended 2026-12-09, D-512)* by one more
+  `/sources_to_targets` per facility kept — that facility and the incidents that chose it — asked with the matrix
+  reference's `shape_format`; a pair the engine draws no shape for (a release without it) is still drawn by `/route`.
 - **Point barriers** → Valhalla's `exclude_locations` for `BarrierType` 0; added-cost barriers refused.
 - Everything ADR-322 §5.6 refuses is refused here too.
 
