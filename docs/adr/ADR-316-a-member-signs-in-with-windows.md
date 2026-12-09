@@ -135,7 +135,7 @@ is an outlined secondary button above the form, focus is no longer moved to it, 
 *Sign in* at each width. The OAuth page has a ruled "or" between them, the password button reads *Sign in* rather
 than *Sign in with password*, and the field label is *User name* as Studio's is. It takes Studio's tokens: one accent
 colour, and Studio's dark-mode rule — light unless the reader chose dark in Studio, which the scriptless page cannot
-read, so it no longer turns dark with the operating system. `<code>` is kept for a real redirect address only.
+read, so it no longer turns dark with the operating system. `<code>` is kept for a real redirect address only. The second render (condition 5) adds one point to confirm: with focus starting in *User name*, the provider is one Shift+Tab away and the last stop on Tab, which matters on a deployment where Windows is how most people sign in.
 
 ## 6. Consequences
 
@@ -217,3 +217,14 @@ None recorded.
    390 and 320 px were handed to the design review. Seen in passing, for that review: the Studio page draws the button
    as a secondary, outlined button above the password form, the OAuth page as a filled primary one in its own colour.
    The condition stays partly discharged until the review's findings are repaired.
+   **DISCHARGED 2026-12-10** — the second render (ux-designer, branch night-1210) returned *ship*: on all three
+   pages, at 1366, 390 and 320 px, *Sign in* is the one filled button (5.41:1) and the provider an outlined secondary
+   (border 3.57:1); focus is not moved to it; Studio's and Server's buttons are the same size and shape at every
+   width; the OAuth page has the ruled *or*, *Sign in*, *User name*, Studio's one accent, and stays light under the
+   operating system's dark; every control shows the 2 px focus ring; nothing overflows at 320 px; the axe,
+   target-size, responsive, overflow and state gates pass on the OAuth page. Of its five minor findings, three were
+   repaired in the same branch — the OAuth provider was 46 px beside a 44 px *Sign in*, its fields grey where
+   Studio's are white, and its *Sign in* had no visible hover. Two stand: Studio and the OAuth page divide provider
+   from form two ways (a hint against a ruled *or*), and the muted text passes AA with little room. The Windows
+   button comes last in Studio's Tab order because focus starts in *User name* — a consequence of §5.10's rule, put
+   to the owner with it rather than counted as a defect.
