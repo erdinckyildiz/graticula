@@ -115,7 +115,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["FileSystemTileCache._index"] = "byte budget with least-recently-used eviction",
 
         // ADR-326: one point-address index per locator item asked for on this node.
-        ["Locators._entries"] = "one per locator item a request has reached since the process started, so the catalogue bounds it; never evicted, and a deleted locator's stays until a restart (D-525)",
+        ["Locators._entries"] = "one per locator item a request has reached and asked for within Graticula:Locators:IdleMinutes (a day by default), so the catalogue bounds it; an idle one, a deleted locator's included, is let go by the next request (D-525)",
 
         // ADR-299: what ArcGIS Pro uploaded for a publish, and the finished publishing job it polls.
         ["PortalEndpoints.ProReferencePublish.ProUploads"] = "at most MostHeld (256), each dropped after an hour or when its job runs; a further upload is refused",
