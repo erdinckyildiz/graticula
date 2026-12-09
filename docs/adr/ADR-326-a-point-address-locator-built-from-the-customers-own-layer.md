@@ -300,6 +300,13 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named an English street's number written before it, which changes Photon's labels too among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
+**Confirmed by the owner 2026-12-09** (*"Hepsi yazıldığı gibi"*), the night's further INFERRED choices, made while
+repaying D-528 and D-529: the portal's locator order is a screen under Organization › Settings › Geocoding; a locator
+shared more widely than its layer keeps answering from its own index (§3), and Studio warns on the locator's page, in
+its Share dialog and on the layer's own page instead of the server refusing; the warning names the layer's groups only
+to someone who manages the layer, and says *other organizations* only on a multi-tenant server; making such a locator
+public asks first.
+
 ## Conditions
 
 1. **Measured.** The index is built from ~1 000 000 generated address points, and its build time, its memory (managed

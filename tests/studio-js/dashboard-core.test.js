@@ -276,7 +276,7 @@ test("an indicator fills its sections with formatted value, reference and percen
 test("a gauge reads static bounds, statistic bounds and the classic axis, and colours by threshold", () => {
   const g = D.gaugeSpec(current().widgets.get("w-gauge"), { min: 0, max: 10, main: 6 });
   assert.equal(g.fraction, 0.6);
-  assert.equal(g.colour, "#92620d");
+  assert.equal(g.colour, "#a5342a", "a gauge takes the lowest threshold its value reaches, as ArcGIS does (D-535): 0, not 5");
   const c = D.gaugeSpec(classic().widgets.get("c-gauge"), { min: 0, max: 40, main: 15 });
   assert.equal(c.percent, true);
   assert.equal(c.shown, 0.375);

@@ -200,6 +200,12 @@ already computes them; a second implementation would answer a saved slope differ
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the content:publishFeatures privilege, one run at a time on the server and at most two unfinished runs per member among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
+**Confirmed by the owner 2026-12-09** (*"Hepsi yazıldığı gibi"*), the night's further INFERRED choices, made while
+narrowing D-524 and repaying D-531 and D-522: a job is finished as Cancelled only when its kind is `analysis.run` or
+`tool.run`, so a seed or an export sent that state is left unchanged; a GenerateRaster job reports its percent as the
+documented step progressor, `{type: "step", message: "N% done", percent: N}`; an image whose no-data value is NaN or
+infinite leaves `noDataValue` out of its service document rather than failing it.
+
 ## Conditions
 
 1. **The chain's values checked by hand.** Unit tests over a small known raster: slope, aspect, hillshade, remap over

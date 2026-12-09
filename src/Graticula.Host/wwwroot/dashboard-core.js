@@ -716,7 +716,8 @@
     const guideColour = name => { const g = guides.find(x => x.name === name); return g && isObject(g.style) ? colourOf(g.style.color) : null; };
     return {
       min, max, value, shown, fraction, percent,
-      colour: thresholdColour(percent ? shown : value, thresholds) || band.color || guideColour("value") || null,
+      // ArcGIS colours a gauge by the lowest threshold its value reaches (D-535, measured 2026-12-09; owner decision).
+      colour: thresholdColour(percent ? shown : value, thresholds, "lowest") || band.color || guideColour("value") || null,
       track: background.color || guideColour("background") || null,
       style: w.style === "meter" ? "meter" : "progress",
       // The classic axis measures from the top; the current family's chartConfig from three o'clock (-210…30 is the
@@ -1168,13 +1169,20 @@
     return `${fmt.valuePrefix || ""}${text}${fmt.valueSuffix || ""}`;
   }
 
-  /** The colour a value takes from `colorThresholds` (`{threshold, color}`, the last one the value reaches), or null. */
-  function thresholdColour(value, thresholds) {
+  /**
+   * The colour a value takes from `colorThresholds` (`{threshold, color}`), or null. By default the highest threshold the
+   * value reaches, which is what the indicator script the designer writes does and ArcGIS runs as written; `"lowest"` is
+   * the lowest threshold it reaches, which is how ArcGIS Dashboards colours a gauge (D-535).
+   */
+  function thresholdColour(value, thresholds, rule) {
     const n = Number(value);
     if (!Number.isFinite(n)) return null;
     let colour = null;
     for (const t of list(thresholds).filter(isObject).sort((a, b) => Number(a.threshold) - Number(b.threshold))) {
-      if (n >= Number(t.threshold)) colour = t.color;
+      if (n >= Number(t.threshold)) {
+        colour = t.color;
+        if (rule === "lowest") break;
+      }
     }
     return colour;
   }

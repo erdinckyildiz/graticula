@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-09; `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `MEDIUM` — the operation's parameters and its answer's keys are ArcGIS's public reference; the difference itself is the one offline sync has computed since ADR-288 and is tested against PostgreSQL. the ArcGIS API for Python has called it against a local fixture (condition 2), and no webhook integration has followed a `changesUrl` yet, and eleven points the reference does not settle are `INFERRED` (§5.12) |
 | **Decided** | 2026-11-22. The owner, on Enterprise 12.2 band 2 group 1 (*field work and editing*), answering *"extractChanges"* in a question dialog: **"Hosted + webhook"** — serve `extractChanges` on hosted layers that keep change history, and make the webhook payload's `changesUrl` a real `extractChanges` address. Everything below that the owner did not say is this session's, and what public documentation does not settle is `INFERRED` (§5.12) |
 | **Supersedes** | — (amends [ADR-266](ADR-266-a-webhook-tells-another-system-what-changed.md) §5.3 and §5.10 Q2; ends the `extractChanges` half of [ADR-082](ADR-082-offline-sync-is-not-in-v1.md)'s exclusion, which [ADR-288](ADR-288-offline-sync-is-in.md) left standing) |
@@ -230,7 +230,7 @@ about one. Where the service does not track changes, `changesUrl` stays absent a
 remains in every payload either way: `objectIds`, `layerUrl` and `queryUrl` are kept beside `changesUrl`, so no
 receiver built on them breaks.
 
-### 5.12 `INFERRED`, for the owner to confirm
+### 5.12 `INFERRED`, for the owner to confirm — confirmed 2026-12-09, all eleven as written
 
 1. A layer without history is given one when change tracking is asked for (§5.3), rather than refused.
 2. `layers` omitted means every layer and table (§5.4).
@@ -314,5 +314,5 @@ None recorded. The case against §5.10 is in §3 and is the reference's own sent
    added through `edit_features`. Its first call was refused: the client sends `returnDeletedFeatures=true` with every
    request, ids only included, which this server refused as the reference's rule says; it is now ignored where it
    cannot apply (§5.4), and the second run answered. No webhook integration (Power Automate, Make) was tried.
-3. **The owner confirms or changes the eleven `INFERRED` points of §5.12.**
+3. **The owner confirms or changes the eleven `INFERRED` points of §5.12.** **DISCHARGED 2026-12-09:** confirmed as a whole, all eleven as written (*"Hepsi yazıldığı gibi"*), in answer to a question that named the history given rather than refused, every layer when `layers` is omitted, the changes answered without `async=true`, the 400 below `minServerGen`, a future `max` read as now, asynchronous requests for signed-in callers and sync beside change tracking.
 4. **When D-401 closes**, this operation's window is re-read against the fix, and D-468 closes or is restated. **DISCHARGED 2026-11-22**: D-401 closed by closing each generation at the oldest open writer, and `extractChanges`' *now* is taken the same way (`OfflineReplicaEndpoints.ClosedGenerationAsync`); D-468 is repaid with it, and the repeat it allows is stated there.

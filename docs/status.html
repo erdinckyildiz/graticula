@@ -110,13 +110,13 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>4d7ec4e4</code> · 2026-12-09 12:00</p>
+<p class="stamp">Generated from commit <code>8b0624b1</code> · 2026-12-09 17:50</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">311</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">820/866</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">35 live · 11 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">821/866</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">34 live · 11 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
-<div class="kpi warn"><div class="kpi-v">62</div><div class="kpi-l">open debts</div><div class="kpi-n">370 repaid · 23 waiting on a trigger · 1 partly</div></div>
+<div class="kpi warn"><div class="kpi-v">61</div><div class="kpi-l">open debts</div><div class="kpi-n">371 repaid · 23 waiting on a trigger · 1 partly</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
 <div class="kpi good"><div class="kpi-v">7792</div><div class="kpi-l">tests</div><div class="kpi-n">816 source files, 364,033 lines</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">101 items</span></div><p><b>35 ADR conditions</b> outstanding across 29 decisions — the largest commitment on this page.</p><p><b>62 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">99 items</span></div><p><b>34 ADR conditions</b> outstanding across 28 decisions — the largest commitment on this page.</p><p><b>61 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -154,7 +154,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-287 · A form is an XLSForm, filled in Gr</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-301 · A feature report is a Word templat</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-302 · A feature report is also a PDF, la</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-311 · Extract Changes on hosted layers t</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-315 · A member signs in with a client ce</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-317 · A backup is validated and restored</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-318 · A server that refuses to serve sta</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -457,7 +456,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">279</td><td>The scene viewer takes Scene Viewer&#x27;s and Studio&#x27;s map&#x27;s shape</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">1/1</td></tr>
 <tr><td class="id">280</td><td>A 3D object feature layer holds meshes, and the scene edits them</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW</td><td class="num">5/5</td></tr>
 <tr><td class="id">281</td><td>The owner&#x27;s four answers on what 3D left partly built</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">5/5</td></tr>
-<tr><td class="id">282</td><td>3D models are converted to glb by Assimp, in a process of its own</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
+<tr><td class="id">282</td><td>3D models are converted to glb by Assimp, in a process of its own</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-09; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
 <tr><td class="id">283</td><td>The owner&#x27;s two answers: IFC and USD are converted, and a 3D object layer has one writer per site</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/4</td></tr>
 <tr><td class="id">284</td><td>Contributor and Mobile Worker, as ArcGIS has them: one ceiling, two names</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">1/1</td></tr>
 <tr><td class="id">285</td><td>Graticula does not provide ArcGIS Pro licences</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
@@ -473,7 +472,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">304</td><td>grapy&#x27;s tool outputs carry z and m as ArcGIS Pro&#x27;s do</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">309</td><td>The 12.2 query gaps are closed where the public reference says how, and refused by name where it does not</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">310</td><td>Append on the service, into registered layers, and from addresses</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM — the routes are tested end to end against a running server, the geocoder against…</td><td class="num"></td></tr>
-<tr><td class="id">311</td><td>Extract Changes on hosted layers that keep their history, and a webhook&#x27;s `changesUrl`</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the operation&#x27;s parameters and its answer&#x27;s keys are ArcGIS&#x27;s public reference;…</td><td class="num">3/4</td></tr>
+<tr><td class="id">311</td><td>Extract Changes on hosted layers that keep their history, and a webhook&#x27;s `changesUrl`</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-09; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM — the operation&#x27;s parameters and its answer&#x27;s keys are ArcGIS&#x27;s public reference;…</td><td class="num">4/4</td></tr>
 <tr><td class="id">312</td><td>A hosted layer keeps and serves its contingent values, Studio writes them, and nothing refuses an edit for them</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the resource&#x27;s keys are the public reference&#x27;s, but how a value is encoded in it…</td><td class="num">6/8</td></tr>
 <tr><td class="id">313</td><td>A map&#x27;s layer has a form: Studio designs its `formInfo` and runs it with its own Arcade</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the language core and the form logic are tested headless against the…</td><td class="num">6/6</td></tr>
 <tr><td class="id">314</td><td>Contingent values are served as protobuf in the encoding an ArcGIS server was observed to write, and their JSON takes the shape it was observed to have</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — every key and field number below was read off answers ArcGIS Online wrote for…</td><td class="num">3/3</td></tr>
@@ -482,7 +481,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">317</td><td>A backup is validated and restored through the admin API</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-09 (§11); ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM</td><td class="num">5/6</td></tr>
 <tr><td class="id">318</td><td>A server that refuses to serve stays up and says why</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">3/4</td></tr>
 <tr><td class="id">319</td><td>The platform store fails over to a standby, and the nodes are its witnesses</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM for the mechanism, which uses PostgreSQL&#x27;s own replication, promotion and…</td><td class="num">6/7</td></tr>
-<tr><td class="id">320</td><td>Graticula runs ArcGIS Dashboards items: Studio&#x27;s own runtime and designer, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the format was read from 21 real items of two families and, on 2026-12-09, from…</td><td class="num">6/6</td></tr>
+<tr><td class="id">320</td><td>Graticula runs ArcGIS Dashboards items: Studio&#x27;s own runtime and designer, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-09; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM — the format was read from 21 real items of two families and, on 2026-12-09, from…</td><td class="num">6/6</td></tr>
 <tr><td class="id">321</td><td>Experience Builder Developer Edition signs in to this portal</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — every request below was made by Developer Edition 1.17 itself against a fixture…</td><td class="num">6/6</td></tr>
 <tr><td class="id">322</td><td>A network analysis service over a line layer, solved by our own code</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the graph, the solver and the wire shapes are ours and tested; the REST surface…</td><td class="num">7/7</td></tr>
 <tr><td class="id">323</td><td>An optional Valhalla adapter behind NAServer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW until condition 3 is measured — the choice of engine rests on its public API…</td><td class="num">4/4</td></tr>
@@ -580,11 +579,10 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-527</td><td>A layer that has only a full-address field costs nine times the memory and has a slow tail.</td><td class="muted-t">A customer whose address layer has one text field, or a measured query past a second</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-530</td><td>A scene layer package&#x27;s SceneServer is not listed in the services directory.</td><td class="muted-t">A client or a user who browses the directory for a scene service, or the next change to DirectoryDocuments</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-532</td><td>Studio&#x27;s dialogs have no header and footer landmarks, and the item Share dialog is narrower than what it says.</td><td class="muted-t">The next dialog redesign, or a reader who reports either</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-535</td><td>ArcGIS colours a gauge by the lowest threshold its value reaches; Studio by the highest.</td><td class="muted-t">A gauge with conditional colours authored in the Dashboards app and read here</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-536</td><td>A data expression runs in the page over at most 5,000 records a layer, and its ROWIDs are positions.</td><td class="muted-t">A data expression over a layer larger than the cap that a dashboard depends on, or a script that reads ROWID as an…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-546</td><td>A 3D Tiles archive whose tiles hold glTF 1.0 is kept, served and added to a scene, and draws nothing, and nothing says so.</td><td class="muted-t">The first archive a person uploads whose content is glTF 1.0, or an owner decision on ADR-278 condition 1</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
-<p class="sub">370 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
+<p class="sub">371 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
 </section>
 <section><h2>Assumptions</h2>
 <p class="sub">Invalidating one triggers a review of every ADR that rests on it. The unvalidated majority is the honest state of the project, not an oversight.</p>
@@ -749,6 +747,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>8b0624b1</code><time>2026-12-09</time><span>The GenerateRaster cancel test sends its cancel as soon as a percent is seen, over a raster four times larger: CI&#x27;s runner finished the old one first</span></li>
+<li><code>0c7469da</code><time>2026-12-09</time><span>Merge branch &#x27;n1209-dash&#x27; into night-1209</span></li>
+<li><code>409a8fa7</code><time>2026-12-09</time><span>Dashboard page, UX rework: one too-small rule for every widget, the number selector clamps its ends and says what it filtered once, a geometry filter reads &quot;Within Site 03&quot;, sort arrows, narrow details stack, named map buttons, Clear selections resets to the defaults without shifting the header, the capped-layer notice survives a chart&#x27;s redraw</span></li>
+<li><code>4d2ccf0f</code><time>2026-12-09</time><span>Dashboard designer, UX rework: Save reads the field being typed in and is never lost to a redraw, colour bands and number selector settings are checked beside each box and block Save, bands are numbered, one status pattern, Done is a button, unique default names, a phone jump to the panel</span></li>
+<li><code>4ccfbe1c</code><time>2026-12-09</time><span>Status page regenerated after the dashboards branch</span></li>
 <li><code>4d7ec4e4</code><time>2026-12-09</time><span>Merge branch &#x27;n1209-dash&#x27; into night-1209</span></li>
 <li><code>d74bf968</code><time>2026-12-09</time><span>ADR-320 conditions 2, 3 and 4 discharged: ArcGIS opens a dashboard Studio saved, Studio opens one ArcGIS authored, data expressions run; D-499, D-500 and D-503 repaid, D-501 narrowed, D-535 and D-536 opened</span></li>
 <li><code>985599ad</code><time>2026-12-09</time><span>A dashboard&#x27;s geometry filter sends the selected feature&#x27;s own shape, as the Dashboards app does, and the designer colours an indicator and a gauge by value (D-503, D-501)</span></li>
@@ -758,11 +761,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>c326e713</code><time>2026-12-09</time><span>Merge branch &#x27;n1209-forms&#x27; into night-1209</span></li>
 <li><code>0f702164</code><time>2026-12-09</time><span>Merge branch &#x27;n1209-debts&#x27; into night-1209</span></li>
 <li><code>1a0a4bd6</code><time>2026-12-09</time><span>Geocoding and the locator pages answer their design review: notices, Used by, field errors (D-529, D-532 opened)</span></li>
-<li><code>ac52f6a7</code><time>2026-12-09</time><span>Save as new layer shows its progress and finds a reloaded run with its form (design review of D-524)</span></li>
-<li><code>b990d5dd</code><time>2026-12-09</time><span>ADR-282 condition 2 discharged: nineteen real files on Windows and on the arm64 image, and through the server</span></li>
-<li><code>f333f656</code><time>2026-12-09</time><span>usd2glb reads a binary USD&#x27;s metersPerUnit when GCC builds it, and real-models measures the converter&#x27;s own peak</span></li>
-<li><code>a4a5e4c8</code><time>2026-12-09</time><span>A USD refusal names what is not read, and a newer crate names its version (ADR-282 condition 2)</span></li>
-<li><code>9e17d80b</code><time>2026-12-09</time><span>A dashboard authored in the ArcGIS Dashboards app opens in Studio: numericSelectorWidget, table column and data settings, placeholders by kind, gauge guides, details titles, data expressions drawn (ADR-320 conditions 3 and 4, D-500)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>
