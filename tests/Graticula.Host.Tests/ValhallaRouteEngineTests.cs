@@ -190,6 +190,31 @@ public sealed class ValhallaRouteEngineTests
         Assert.Equal(1200, costs[0, 0].Meters, 6);
         Assert.Equal(1.5, costs[0, 0].Minutes, 6);
         Assert.False(costs[0, 1].Reached);
+        Assert.Null(costs[0, 0].Shape);
+        Assert.False(valhalla.Asked[0].Body.ContainsKey("shape_format"), "costs alone do not ask for shapes");
+    }
+
+    /// <summary>
+    /// D-512: asked for shapes, the matrix sends the documented <c>shape_format</c> and decodes each cell's <c>shape</c>;
+    /// a cell without one (an older release) has none, and the caller draws it by <c>/route</c>.
+    /// </summary>
+    [Fact]
+    public async Task A_matrix_asked_for_shapes_decodes_each_cells_shape()
+    {
+        Stub valhalla = new((_, _) => (HttpStatusCode.OK, """
+            {"sources_to_targets":[[{"from_index":0,"to_index":0,"distance":1.2,"time":90,"shape":"_p~iF~ps|U_ulLnnqC_mqNvxq`@"},
+              {"from_index":0,"to_index":1,"distance":2.0,"time":120}]]}
+            """));
+        using ValhallaRouteEngine engine = new(Settings, valhalla);
+
+        EngineCost[,] costs = await engine.MatrixAsync(
+            [new RoutePosition(0, 0)], [new RoutePosition(1, 1), new RoutePosition(2, 2)], RouteMetric.Minutes, [], CancellationToken.None,
+            shapes: true);
+
+        Assert.Equal("polyline6", valhalla.Asked[0].Body["shape_format"]!.GetValue<string>());
+        Assert.Equal<RoutePosition>(ValhallaRouteEngine.DecodePolyline6("_p~iF~ps|U_ulLnnqC_mqNvxq`@"), costs[0, 0].Shape!);
+        Assert.True(costs[0, 1].Reached);
+        Assert.Null(costs[0, 1].Shape);
     }
 
     [Fact]

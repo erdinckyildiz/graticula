@@ -513,6 +513,7 @@ internal static class RoutingNaServerEndpoints
         JsonArray routes = [];
         List<string> unreached = [];
         int objectId = 0;
+        List<(int Incident, List<(int Facility, EngineCost Cost)> Ranked)> chosen = [];
 
         for (int i = 0; i < incidents.Count; i++)
         {
@@ -523,6 +524,7 @@ internal static class RoutingNaServerEndpoints
                 .Where(x => cutoff is null || x.Value <= cutoff)
                 .OrderBy(x => x.Value)
                 .Take((int)count)
+                .Select(x => (x.Facility, x.Cost))
                 .ToList();
 
             if (ranked.Count == 0)
@@ -531,9 +533,46 @@ internal static class RoutingNaServerEndpoints
                 continue;
             }
 
+            chosen.Add((i, ranked));
+        }
+
+        // D-512: the shapes of the pairs kept, one matrix per facility kept — that facility and the incidents that chose
+        // it — rather than one /route per pair; a pair the engine drew no shape for is drawn by /route as before.
+        Dictionary<(int Incident, int Facility), IReadOnlyList<RoutePosition>> shapes = [];
+
+        if (returnRoutes)
+        {
+            foreach (IGrouping<int, int> group in chosen
+                .SelectMany(c => c.Ranked.Select(r => (c.Incident, r.Facility)))
+                .GroupBy(x => x.Facility, x => x.Incident))
+            {
+                List<int> those = [.. group];
+                List<RoutePosition> at = [.. those.Select(i => incidentAt[i])];
+                List<RoutePosition> one = [facilityAt[group.Key]];
+                EngineCost[,]? drawn = await Engine(context, () => toFacility
+                    ? engine.MatrixAsync(at, one, job.Metric, avoid, cancellation, shapes: true)
+                    : engine.MatrixAsync(one, at, job.Metric, avoid, cancellation, shapes: true)).ConfigureAwait(false);
+
+                if (drawn is null)
+                {
+                    return;
+                }
+
+                for (int k = 0; k < those.Count; k++)
+                {
+                    if ((toFacility ? drawn[k, 0] : drawn[0, k]).Shape is { Count: > 1 } shape)
+                    {
+                        shapes[(those[k], group.Key)] = shape;
+                    }
+                }
+            }
+        }
+
+        foreach ((int i, List<(int Facility, EngineCost Cost)> ranked) in chosen)
+        {
             for (int rank = 0; rank < ranked.Count; rank++)
             {
-                (int f, EngineCost cost, _) = ranked[rank];
+                (int f, EngineCost cost) = ranked[rank];
                 objectId++;
                 string incidentName = StopName(incidents, i), facilityName = StopName(facilities, f);
                 JsonObject attributes = new()
@@ -549,17 +588,24 @@ internal static class RoutingNaServerEndpoints
 
                 if (returnRoutes)
                 {
-                    RoutePosition[] pair = toFacility ? [incidentAt[i], facilityAt[f]] : [facilityAt[f], incidentAt[i]];
-                    EngineRoute? drawn = await Engine(context, () => engine.RouteAsync(pair, job.Metric, avoid, null, cancellation)).ConfigureAwait(false);
+                    IReadOnlyList<RoutePosition>? line = shapes.GetValueOrDefault((i, f));
 
-                    if (context.Response.HasStarted)
+                    if (line is null)
                     {
-                        return;
+                        RoutePosition[] pair = toFacility ? [incidentAt[i], facilityAt[f]] : [facilityAt[f], incidentAt[i]];
+                        EngineRoute? drawn = await Engine(context, () => engine.RouteAsync(pair, job.Metric, avoid, null, cancellation)).ConfigureAwait(false);
+
+                        if (context.Response.HasStarted)
+                        {
+                            return;
+                        }
+
+                        line = drawn?.Shape;
                     }
 
-                    if (drawn is not null)
+                    if (line is not null)
                     {
-                        route["geometry"] = await PathsAsync(context, projector, [drawn.Shape], outSr, cancellation).ConfigureAwait(false);
+                        route["geometry"] = await PathsAsync(context, projector, [line], outSr, cancellation).ConfigureAwait(false);
                     }
                 }
 
