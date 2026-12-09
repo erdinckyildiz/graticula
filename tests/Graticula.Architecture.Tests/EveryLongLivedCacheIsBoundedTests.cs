@@ -115,7 +115,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["FileSystemTileCache._index"] = "byte budget with least-recently-used eviction",
 
         // ADR-326: one point-address index per locator item asked for on this node.
-        ["Locators._entries"] = "one per locator item a request has reached since the process started, so the catalogue bounds it; never evicted, and a deleted locator's stays until a restart (D-525)",
+        ["Locators._entries"] = "one per locator item a request has reached and asked for within Graticula:Locators:IdleMinutes (a day by default), so the catalogue bounds it; an idle one, a deleted locator's included, is let go by the next request (D-525)",
 
         // ADR-299: what ArcGIS Pro uploaded for a publish, and the finished publishing job it polls.
         ["PortalEndpoints.ProReferencePublish.ProUploads"] = "at most MostHeld (256), each dropped after an hour or when its job runs; a further upload is refused",
@@ -157,7 +157,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["SiteAnnouncements._handlers"] = "fixed: one per kind of change a node announces, registered once at start (ADR-012)",
         ["SiteAnnouncements._inline"] = "fixed: one per kind announced in arrival order, registered once at start — today only stream (ADR-324 §5.6)",
         ["StreamHub._streams"] = "the stream services this process has had a subscriber for: added only after the stream is found readable, each holding its open sockets; a deleted stream's empty entry stays until restart (ADR-324 §5.5)",
-        ["StreamHub._rates"] = "the stream services this process has been POSTed to: one token bucket each, added only after the stream is found readable (ADR-324 §5.4)",
+        ["StreamHub._rates"] = "the stream services this site has been POSTed to: one token bucket each, added after the stream is found readable here, or when another node of the site announces it admitted a POST to one (D-517, ADR-324 §5.4); a stream id the announcement carries is at most 64 characters",
         ["ServiceThumbnails._held"] =
             "explicit capacity of 256 pictures with oldest-drawn eviction; an evicted "
             + "picture is read back from disk (D-58, ADR-071)",

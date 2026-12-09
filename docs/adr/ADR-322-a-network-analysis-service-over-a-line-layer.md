@@ -139,6 +139,14 @@ in memory, and answers `NAServer` at `/rest/services/Network/{name}/NAServer` wi
   starts a rebuild, and requests keep being answered from the old graph until the new one is ready.
 - **And on demand** — `POST /content/network-services/{name}/rebuild` — for a registered layer whose table another
   program changes (§3).
+- **Amended 2026-12-10 (D-510 repaid): and when a registered table's own version moves.** `DataChangedAt` moves only on
+  writes through this server, so a registered layer's graph also records its table's version, read before its rows —
+  `RegisteredTableVersion`, the same check the locators use (ADR-326 §5.3): on PostGIS one catalogue read of the
+  table's write counters, file node and statistics reset times, no scan. Each solve reads it, and a moved version starts
+  a rebuild behind the graph that answers. It is late by up to ten seconds; a source with no version (a view, another
+  provider) is still rebuilt on demand only. Tested by `ARegisteredTableEditedOutsideIsNoticedTests`: a street inserted by SQL into a
+  registered table is taken by the next routes within the thirty seconds the test allows (about ten on the fixture);
+  without the version the route is unchanged at thirty.
 - **Capped at 2,000,000 edges** (INFERRED c): a layer with more is refused at publish and at build with the count. Read
   through the layer's own feature source in pages of the query maximum, so a registered layer of any provider works.
 
@@ -346,7 +354,9 @@ it — the rule the geocoder entry follows (ADR-258 §5.8). Added beside the oth
 extension; the graph follows edits made through this server.
 
 **Negative.** Memory per network; an answer that differs from Esri's on the same data (no hierarchy, no turns, our
-polygons and wording); a registered table changed elsewhere needs a rebuild by hand; one more service kind in the
+polygons and wording); ~~a registered table changed elsewhere needs a rebuild by hand~~ a registered table changed
+elsewhere is noticed within about ten seconds where its source has a version (PostGIS), and needs a rebuild by hand
+where it has none (§5.2, D-510); one more service kind in the
 directory, the portal and Studio.
 
 **State.** In the catalogue: one `item` row and one `document` row of kind `networkservice` (the definition), and one

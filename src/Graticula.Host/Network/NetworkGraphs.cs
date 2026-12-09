@@ -190,6 +190,12 @@ internal sealed record BuiltNetwork(RoadNetwork Network, DateTimeOffset? DataCha
 {
     /// <summary>When it was built, which the item page says beside its edge count.</summary>
     public DateTimeOffset BuiltAt { get; init; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// A registered layer's table version read before its rows (<see cref="RegisteredTableVersion"/>, D-510), or null for a
+    /// hosted layer or a source that cannot say.
+    /// </summary>
+    public string? TableVersion { get; init; }
 }
 
 /// <summary>A layer that cannot be built into a network, with the sentence why.</summary>
@@ -197,7 +203,8 @@ internal sealed class NetworkBuildException(string message) : Exception(message)
 
 /// <summary>
 /// The networks of every network service, kept in memory — ADR-322 §5.2: built on first use, rebuilt when the layer's
-/// rows changed (its <c>DataChangedAt</c>) or when asked, and answered from the old graph while a new one builds.
+/// rows changed (its <c>DataChangedAt</c>, or for a registered table its own version, D-510) or when asked, and answered
+/// from the old graph while a new one builds.
 /// </summary>
 internal sealed partial class NetworkGraphs(ServiceContexts contexts, ILogger<NetworkGraphs> logger)
 {
@@ -227,11 +234,15 @@ internal sealed partial class NetworkGraphs(ServiceContexts contexts, ILogger<Ne
         Entry entry = _entries.GetOrAdd(service.Id, _ => new Entry());
         Task<BuiltNetwork>? current, building;
 
+        // D-510: a registered table edited outside this server moves its own version, which DataChangedAt never sees.
+        string? version = await RegisteredTableVersion.OfAsync(contexts, layer, cancellation).ConfigureAwait(false);
+
         lock (entry.Gate)
         {
             current = entry.Current;
             bool stale = current is { IsCompletedSuccessfully: true }
-                && (current.Result.DataChangedAt != layer.DataChangedAt || current.Result.Mapping != service.Mapping);
+                && (current.Result.DataChangedAt != layer.DataChangedAt || current.Result.Mapping != service.Mapping
+                    || (version is not null && !string.Equals(version, current.Result.TableVersion, StringComparison.Ordinal)));
             bool failed = current is { IsFaulted: true } or { IsCanceled: true };
 
             if ((current is null || stale || failed || force) && entry.Building is null)
@@ -302,6 +313,9 @@ internal sealed partial class NetworkGraphs(ServiceContexts contexts, ILogger<Ne
     internal async Task<BuiltNetwork> BuildAsync(NetworkService service, PublishedLayer layer, CancellationToken cancellation)
     {
         NetworkMapping mapping = NetworkMapping.Read(service.Mapping);
+
+        // Before the rows: an edit during the read leaves this graph behind the table and the next solve rebuilds (D-510).
+        string? version = await RegisteredTableVersion.OfAsync(contexts, layer, cancellation).ConfigureAwait(false);
         (IFeatureSource source, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
         List<string> fields = [];
 
@@ -379,7 +393,7 @@ internal sealed partial class NetworkGraphs(ServiceContexts contexts, ILogger<Ne
 
         Built(logger, service.Name, network.EdgeCount, network.JunctionCount, network.Report.Parts, network.Report.Milliseconds);
 
-        return new BuiltNetwork(network, layer.DataChangedAt, service.Mapping, unknown);
+        return new BuiltNetwork(network, layer.DataChangedAt, service.Mapping, unknown) { TableVersion = version };
 
         static object? Value(Feature feature, string field)
         {

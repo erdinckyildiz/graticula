@@ -363,6 +363,9 @@ public sealed partial class TwoNodeSite : IAsyncLifetime
         /// <summary>Whether it is still running.</summary>
         public bool Running => !_process.HasExited;
 
+        /// <summary>Its process id, which its connections' <c>application_name</c> ends with (PoolNames.Of).</summary>
+        public int ProcessId => _process.Id;
+
         /// <summary>Ends it at once, as a crash would.</summary>
         public void Kill()
         {
