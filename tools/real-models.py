@@ -13,7 +13,8 @@ measured.
 
 On Linux the converter runs as `ModelConverters` runs it, under `sh -c 'ulimit -v 2097152; exec ...'`, the server's
 2 GB address-space ceiling, so a model that needs more is refused here as it would be there; its peak resident memory
-is read from the kernel's account of that one child (wait4). On Windows there is no ulimit, and the peak is the
+is read from the kernel's account of that one child (wait4), taken by a small Python that forks it, so that this
+script's own memory is not counted as the converter's. On Windows there is no ulimit, and the peak is the
 process's peak working set.
 
 --cache DIR keeps each download in DIR/<source>/<name> and uses it again when its hash is still the pinned one.
@@ -199,43 +200,42 @@ def glb_box(path):
 
 
 
+# Linux keeps, as a process's peak memory, the peak of the address space it was forked from: a converter forked from
+# this script inherits the script's own (a 66 MB model read whole), and its ru_maxrss says that and not its own (the
+# arm64 run of 2026-12-09 read 162 MB for every file after the cookie). So the converter is forked by a small Python of
+# its own, which waits for it and reports its account on the last line of stderr.
+MEASURER = (
+    "import os, sys\n"
+    "pid = os.fork()\n"
+    "if pid == 0:\n"
+    "    os.execvp(sys.argv[1], sys.argv[1:])\n"
+    "_, status, usage = os.wait4(pid, 0)\n"
+    "sys.stderr.write('\\n@peak-kb %d\\n' % usage.ru_maxrss)\n"
+    "sys.exit(os.waitstatus_to_exitcode(status))\n")
+
+
 def run_converter(command):
     """Runs one conversion as the server does: its exit code, what it said, milliseconds, and peak memory in MB."""
-    if os.name == "posix":
-        command = ["sh", "-c", f'ulimit -v {ULIMIT_KB}; exec "$0" "$@"', *command]
+    posix = os.name == "posix"
+    if posix:
+        command = [sys.executable, "-I", "-c", MEASURER,
+                   "sh", "-c", f'ulimit -v {ULIMIT_KB}; exec "$0" "$@"', *command]
     start = time.perf_counter()
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=posix)
     peak = None
     try:
-        out, err = process.communicate(timeout=LIMIT_SECONDS) if os.name != "posix" else (None, None)
-        if os.name == "posix":
-            # wait4 reaps the child and gives its own resource account; the pipes are read on threads meanwhile.
-            import threading
-            said = {}
-            readers = [threading.Thread(target=lambda k, f: said.__setitem__(k, f.read()), args=(k, f))
-                       for k, f in (("out", process.stdout), ("err", process.stderr))]
-            for r in readers:
-                r.start()
-            deadline = time.monotonic() + LIMIT_SECONDS
-            while True:
-                pid, status, usage = os.wait4(process.pid, os.WNOHANG)
-                if pid:
-                    break
-                if time.monotonic() > deadline:
-                    process.kill()
-                    pid, status, usage = os.wait4(process.pid, 0)
-                    status = -1
-                    break
-                time.sleep(0.01)
-            process.returncode = os.waitstatus_to_exitcode(status) if status != -1 else -9
-            for r in readers:
-                r.join()
-            out, err = said.get("out", b""), said.get("err", b"")
-            peak = usage.ru_maxrss / 1024  # kilobytes on Linux
+        out, err = process.communicate(timeout=LIMIT_SECONDS)
+        if posix:
+            head, marker, tail = err.rpartition(b"\n@peak-kb ")
+            if marker:
+                err, peak = head, int(tail.split()[0]) / 1024  # kilobytes on Linux
         else:
             peak = windows_peak(process)
     except subprocess.TimeoutExpired:
-        process.kill()
+        if posix:
+            os.killpg(process.pid, 9)  # the measurer and the converter under it
+        else:
+            process.kill()
         out, err = process.communicate()
         process.returncode = -9
     took = (time.perf_counter() - start) * 1000
