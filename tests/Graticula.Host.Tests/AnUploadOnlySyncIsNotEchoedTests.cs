@@ -70,6 +70,26 @@ public sealed class AnUploadOnlySyncIsNotEchoedTests(OneStartedNode started)
             await client.SendAsync(HttpMethod.Post, $"{layer.Feature}/updateFeatures", ReplicaClient.Form(
                 ("features", $"[{{\"attributes\":{{\"objectid\":{first},\"label\":\"server's own\"}}}}]")));
 
+            // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401). On CI's
+            // shared database another test's open writer can end the window before the two edits above, and they then come in
+            // the next sync, which is right but not what this test holds (seen 2026-12-10 on night-1210, D-498). A second
+            // download from the same generation cannot stand in, because the first forgets the uploads it left out, so the
+            // download waits, for at most thirty seconds, until no writer older than the edits is still open.
+            for (int attempt = 0; attempt < 300; attempt++)
+            {
+                long older = await ReplicaClient.CountAsync(
+                    started.Site.Database,
+                    "select count(*) from pg_stat_activity where datname = current_database() and backend_xid is not null "
+                    + "and pid <> pg_backend_pid() and xact_start <= now() - interval '50 milliseconds'");
+
+                if (older == 0)
+                {
+                    break;
+                }
+
+                await Task.Delay(100);
+            }
+
             // ---- the download ----
             JsonElement down = await client.DownloadSyncAsync(layer, replicaId, generation, format: "json");
             string path = await client.FetchAsync(down, directory, "changes.json");
