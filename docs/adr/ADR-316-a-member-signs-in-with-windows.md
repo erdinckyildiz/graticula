@@ -171,6 +171,8 @@ the platform.
 
 None recorded.
 
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.10 — the password form's *Sign in* the one primary, the provider an outlined secondary that focus does not move to and so the last stop on Tab, the OAuth page light. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
+
 ## 11. Conditions
 
 1. **The route, the button and the refusals are tested** without a domain: off, no button and 503; on, a challenge with

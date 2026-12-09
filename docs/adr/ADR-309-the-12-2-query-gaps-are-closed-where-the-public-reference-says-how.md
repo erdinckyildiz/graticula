@@ -142,6 +142,8 @@ statistics, and any parameter not listed. One answer holds at most 10,000 bins, 
 - **I-10.** Empty bins are returned between the first bin and the last, and from the start to a stated `end`.
 - **I-11.** `queryBinsCapabilities` is at the layer document's top level; the reference defines the flags and not where they sit.
 
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: the groups of a sorted `queryAttachments` answer following the order of their first attachment, and `exifInfo`'s group names and a GPS coordinate as signed decimal degrees. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
+
 ## 6. Consequences
 
 **Positive.** A client asking for an attachment count gets a count; a client naming a version it will not get is told; a 12.2

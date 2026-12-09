@@ -336,6 +336,8 @@ arrives next. Each node keeps the batches it announced in the last minute, for a
 
 **Depended on by**: —
 
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.11 item 10 and the figures marked INFERRED — batches kept 60 seconds, at most 512, 2 seconds for the clocks. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
+
 ## 9. Conditions
 
 1. **A real client draws it.** The Maps SDK for JavaScript's `StreamLayer`, in a headless browser against a fixture,

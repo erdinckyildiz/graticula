@@ -323,6 +323,8 @@ its Share dialog and on the layer's own page instead of the server refusing; the
 to someone who manages the layer, and says *other organizations* only on a multi-tenant server; making such a locator
 public asks first.
 
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.9 item 15 — an idle index let go after a day. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
+
 ## Conditions
 
 1. **Measured.** The index is built from ~1 000 000 generated address points, and its build time, its memory (managed

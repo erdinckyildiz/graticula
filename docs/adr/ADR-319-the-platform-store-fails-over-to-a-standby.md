@@ -336,6 +336,8 @@ standby is configured and links deployment.md §1.6.
 14. The compose wrapper **does not reclone by itself** when `pg_rewind` fails: it stops with a sentence saying how,
     because recloning discards the volume (§5.9, condition 7).
 
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.12 items 12–14 — the 30-second re-check, the timeline in `store-epoch.json`, no reclone by itself when `pg_rewind` fails. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
+
 ## Conditions
 
 1. **A failover with real processes.** Two local PostgreSQL clusters, one streaming from the other, and real

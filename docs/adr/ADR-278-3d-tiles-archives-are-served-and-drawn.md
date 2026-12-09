@@ -83,6 +83,8 @@ the tileset's east-north-up transform, so nothing of anyone else's is in it.
 
 ADR-269, ADR-272 §5.5, ADR-273, ADR-274.
 
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: the archive judged by its first tile; the three-step upgrade recipe (3d-tiles-tools `convert`, `upgrade`, `convert`); *Edit title and details* on every document's item page; the recycle bin recording a scene layer package's and a 3D Tiles archive's ArcGIS type. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
+
 ## 9. Conditions
 
 1. **A real-world archive** (a city's photogrammetry exported as `.3tz`) is drawn, and its size and node count are

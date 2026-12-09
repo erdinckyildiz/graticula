@@ -241,6 +241,8 @@ read from the same pages), [ADR-259](ADR-259-the-map-viewer-takes-arcgis-map-vie
 
 None recorded.
 
+**Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §7 (p)–(s). Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
+
 ## 11. Conditions
 
 1. **The language core is tested headless against the documentation's own examples**, every example expression from
