@@ -11429,6 +11429,9 @@ async function fillLayerStewardship() {
       state.textContent = `Could not be read: ${e.message || e}`;
     }
   }
+
+  // D-470: a layer's history turned off stops change tracking being offered; the switch above says so when read again.
+  if (typeof window.ctkRefresh === "function") window.ctkRefresh();
 }
 
 /**
@@ -11565,6 +11568,7 @@ async function drawFeatureFacts(name, folder) {
         + "Field Maps. Export data decides whether people other than you may take the layer away as a file here; "
         + "you and administrators always may."
       : "Only the item's owner or an administrator changes this."}</p>
+    ${ctkOffered(st) ? `<div id="ctkBox" class="ctkbox"></div>` : ""}
     <h4>${serviceTables.length === 0 ? "Layers" : serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group")) ? "Layers and tables" : "Tables"}</h4>
     <div id="featureLayers">${featureBlocks(serviceLayers.filter(one => !(one.type || "").toLowerCase().includes("group")))}${
       serviceTables.length && serviceLayers.some(one => !(one.type || "").toLowerCase().includes("group"))
@@ -11608,7 +11612,20 @@ async function drawFeatureFacts(name, folder) {
     }
   });
 
+  // D-470: the change tracking switch, drawn by change-tracking-studio.js into the box the markup left for it.
+  if ($("ctkBox") && typeof window.ctkDraw === "function") window.ctkDraw($("ctkBox"), { name, folder });
+
   fillLayerStewardship();
+}
+
+/**
+ * Whether Settings › Feature layer offers the change tracking switch (D-470): to a manager, on a hosted service that is
+ * not a view, where ADR-311 §5.1 lets it be on. Elsewhere the switch could only be refused, so it is not drawn.
+ */
+function ctkOffered(st) {
+  const entries = serviceDataEntries();
+  return !!st?.manages && !serviceItem?.isView && entries.length > 0
+    && entries.every(one => layerNamed(one.name || "").hosted);
 }
 
 function drawServiceSettings(name, folder) {

@@ -261,7 +261,7 @@ and `extractChanges` give one answer to one question.
 
 **Negative.** D-401's race reaches a polling client (§5.9, D-468). Each request reads the candidate features twice.
 `dataFormat=sqlite`, `includeRelated`, point and line filters and grid cells are refused (D-469). Studio has no switch
-for it: an owner turns it on through `updateDefinition` or `createService` (D-470). One migration (145).
+for it: an owner turns it on through `updateDefinition` or `createService` (D-470). One migration (145). *(Since 2026-12-10 Studio has one: Settings › Feature layer › Change tracking sends `updateDefinition` with the capabilities read back and `ChangeTracking` added or taken out — D-470 repaid. The administration document no longer says `Extract` for a service whose owner chose nothing, which that round trip had turned on.)*
 
 **State.** One column in the catalogue, `service.change_tracking` (migration 145), shared by every node. The history it
 stands on is ADR-078's, in each layer's datastore. An asynchronous request's job and its file are node-local, as every

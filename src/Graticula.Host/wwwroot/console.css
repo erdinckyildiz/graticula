@@ -8235,3 +8235,16 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 #rsvName[readonly] { background: var(--surface-2); }
 /* New item › Stream service (stream-studio.js, ADR-324): a checkbox beside its sentence. */
 #addItemBody label.check { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+
+/* Settings › Feature layer › Change tracking (D-470, change-tracking-studio.js): the layer blocks' row, label column and
+   phone stretch, so the switch reads like Keep history beneath it. */
+.ctkbox .setting { display: grid; grid-template-columns: 180px auto auto; justify-content: start; align-items: center;
+  gap: 8px; margin: 8px 0 0; max-width: none; }
+.ctkbox .setting .q { width: auto; text-align: left; }
+.ctkbox .setting .val { font-family: inherit; }
+.ctkbox .hint { max-width: 70ch; }
+.ctkbox #ctkSays:empty { display: none; }
+.ctkbox { margin-bottom: var(--gap-4); }
+@media (max-width: 640px) {
+  .ctkbox .setting { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+}
