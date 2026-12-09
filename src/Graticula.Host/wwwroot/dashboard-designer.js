@@ -15,15 +15,23 @@
   const h = D.escapeHtml;
 
   /**
-   * The widget types the designer makes, in the order offered. <b>Not a table and not a number selector</b>: their shapes
-   * were never observed (D-500), and ArcGIS Dashboards answered the inferred ones with "No data" and "Unsupported
-   * visualization" (ADR-320 condition 2, 2026-11-24). The runtime still draws both from an item that has them.
+   * The widget types the designer makes, in the order offered. The table and the number selector came back on
+   * 2026-12-09, written in the shapes the Dashboards app wrote at 4.33.0 (ADR-320 condition 3): the inferred shapes of
+   * 2026-11-24 were answered "No data" and "Unsupported visualization" there (D-500). An item's older
+   * `numberSelectorWidget` is still drawn, and kept as it is here.
    */
-  const MAKES = ["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "detailsWidget",
-    "mapWidget", "legendWidget", "richTextWidget", "embeddedContentWidget", "categorySelectorWidget", "dateSelectorWidget"];
-  const SELECTOR = new Set(["categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
+  const MAKES = ["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "tableWidget", "detailsWidget",
+    "mapWidget", "legendWidget", "richTextWidget", "embeddedContentWidget", "categorySelectorWidget", "numericSelectorWidget", "dateSelectorWidget"];
+  const SELECTOR = new Set(["categorySelectorWidget", "numberSelectorWidget", "numericSelectorWidget", "dateSelectorWidget"]);
   const DATA = new Set(["indicatorWidget", "serialChartWidget", "pieChartWidget", "gaugeWidget", "listWidget", "tableWidget", "detailsWidget", "categorySelectorWidget"]);
-  const SOURCE_CAPABLE = new Set(["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget", "categorySelectorWidget", "numberSelectorWidget", "dateSelectorWidget"]);
+  const SOURCE_CAPABLE = new Set(["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget", "categorySelectorWidget", "numberSelectorWidget", "numericSelectorWidget", "dateSelectorWidget"]);
+
+  /**
+   * A statistic's output name as the Dashboards app writes it: the statistic and the field, upper case — `COUNT_OBJECTID`,
+   * `COUNT_KIND` (observed, 4.33.0). The designer wrote `value` before, which ArcGIS drew as no value (ADR-320
+   * condition 2); the other statistics' names follow the same rule (INFERRED: only counts were observed).
+   */
+  const statName = (type, field) => `${String(type || "count").toUpperCase()}_${String(field || "OBJECTID").toUpperCase()}`;
   const STATISTICS = [["count", "Count"], ["sum", "Sum"], ["avg", "Average"], ["min", "Minimum"], ["max", "Maximum"]];
 
   let page = null;
@@ -47,7 +55,7 @@
     const base = { id: D.newId(), type, name: `${D.typeName(type)} (${count})`, showLastUpdate: false, noDataState: { ...STATE }, noFilterState: { ...STATE } };
     switch (type) {
       case "indicatorWidget": return { ...base, valueType: "statistic", comparison: "none", datasets: [],
-        defaultSettings: { topSection: { fontSize: 80, textInfo: {} }, middleSection: { fontSize: 160, textInfo: { text: "{value}" } }, bottomSection: { fontSize: 80, textInfo: {} } },
+        defaultSettings: { topSection: { fontSize: 80, textInfo: {} }, middleSection: { fontSize: 160, textInfo: { text: "{calculated/value}" } }, bottomSection: { fontSize: 80, textInfo: {} } },
         valueFormat: FORMAT("value"), percentageFormat: FORMAT("percentage", "percent"), ratioFormat: FORMAT("ratio"), noValueState: { ...STATE } };
       // The current family keeps a gauge's arc in `chartConfig` (format note §8); ArcGIS Dashboards stops with a fatal
       // error on a gauge without one (measured 2026-11-24, ADR-320 condition 2), so it is written whole.
@@ -57,33 +65,45 @@
           axes: [{ type: "chartAxis", visible: true, title: TEXT("bold"),
             valueFormat: { type: "number", intlOptions: { style: "decimal", notation: "standard", minimumFractionDigits: 0, maximumFractionDigits: 1 } },
             lineSymbol: { type: "esriSLS", style: "esriSLSSolid", color: [200, 200, 200, 255], width: 0 },
-            labels: TEXT("normal"), guides: [], innerLabel: { ...TEXT("normal"), content: { ...TEXT("normal").content, verticalAlignment: "middle" } },
+            labels: TEXT("normal"),
+            // The arc's two bands, which ArcGIS draws the value with (observed, 4.33.0); written empty, it drew none.
+            guides: [{ type: "chartGuide", name: "background", visible: true, above: false, start: "0%", end: "100%", tooltipReverseColor: true, style: { type: "esriSFS", style: "esriSFSSolid", color: [214, 214, 214, 255] } },
+              { type: "chartGuide", name: "value", visible: true, above: false, start: "0%", tooltipReverseColor: true, style: { type: "esriSFS", style: "esriSFSSolid", color: [20, 158, 206, 255] } }],
+            innerLabel: { ...TEXT("normal"), content: { ...TEXT("normal").content, verticalAlignment: "middle" } },
             needle: { type: "gaugeNeedle", visible: false, startWidth: 8, endWidth: 1, innerRadius: 0, symbol: { type: "esriSFS", style: "esriSFSSolid", color: [80, 80, 80, 255] } },
             ticks: { type: "gaugeAxisTick", visible: false }, onlyShowFirstAndLastLabels: true }],
-          series: [{ type: "gaugeSeries", id: "main", name: "main", x: "value", dataLabels: TEXT("normal"), dataTooltipVisible: true, dataTooltipReverseColor: true }] },
+          series: [{ type: "gaugeSeries", id: "main", name: "main", x: statName("count", "OBJECTID"), dataLabels: TEXT("normal"), dataTooltipVisible: true, dataTooltipReverseColor: true }] },
         colorThresholds: [] };
-      case "serialChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "singleSelection", datasets: [],
+      case "serialChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "monoSelection", datasets: [],
         category: { nullLabel: "null", blankLabel: "blank", labelOverrides: [] },
-        chartConfig: { version: "9.7.0", type: "chart", series: [{ type: "barSeries", id: "main", name: "main", x: "", y: "value", stackedType: "sideBySide" }] },
+        chartConfig: { version: "9.7.0", type: "chart", series: [{ type: "barSeries", id: "main", name: "main", x: "", y: statName("count", "OBJECTID"), stackedType: "sideBySide" }] },
         valueFormat: { ...FORMAT("value"), prefix: true }, labelFormat: { ...FORMAT("label"), prefix: true } };
-      case "pieChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "singleSelection", datasets: [],
+      case "pieChartWidget": return { ...base, categoryType: "groupByValues", actionMode: "monoSelection", datasets: [],
         category: { nullLabel: "null", blankLabel: "blank", labelOverrides: [] },
         // A pie's slices take their colours from a unique-value renderer, which ArcGIS Dashboards reads unguarded (a pie
         // without one is a fatal error there, measured 2026-11-24); empty, it gives every slice the default colour.
         chartConfig: { version: "9.7.0", type: "chart", sortLabelsBy: "originalValue", colorMatch: true,
           chartRenderer: { type: "uniqueValue", field1: "", uniqueValueInfos: [] },
-          series: [{ type: "pieSeries", id: "main", name: "main", x: "", y: "value", innerRadius: 0, startAngle: 270 }] },
+          series: [{ type: "pieSeries", id: "main", name: "main", x: "", y: statName("count", "OBJECTID"), innerRadius: 0, startAngle: 270 }] },
         dataLabelsFormat: "percentage", valueFormat: { ...FORMAT("value"), prefix: true }, percentageFormat: FORMAT("percentage", "percent") };
-      case "listWidget": return { ...base, actionMode: "singleSelection", iconType: "none", datasets: [], text: "<p>{OBJECTID}</p>" };
-      case "tableWidget": return { ...base, actionMode: "singleSelection", datasets: [], fieldInfos: [] };
-      case "detailsWidget": return { ...base, datasets: [] };
+      // A list's fields are `{field/name}` (observed, 4.33.0); the plain `{name}` drew empty rows in ArcGIS (condition 2).
+      case "listWidget": return { ...base, selectionMode: "single", iconType: "none", datasets: [], text: "<p>{field/OBJECTID}</p>", showFilter: false };
+      // A table as the app writes one (observed, 4.33.0): the fields in `dataSettings`, each column's look in `columnSettings`.
+      case "tableWidget": return { ...base, datasets: [], dataSettings: { type: "features", valueFields: [] }, columnSettings: [],
+        tableSettings: { layout: "fit-columns", scale: "medium", hoverText: false, rowStriping: false, selectionMode: "single",
+          verticalGrid: { thickness: 1 }, horizontalGrid: { thickness: 1 }, headerSettings: { rule: { thickness: 3 } } },
+        editingEnabled: false, editColumnPlacement: "end" };
+      case "detailsWidget": return { ...base, datasets: [], showTitle: true, showContents: true, showMedia: true, showAttachments: true };
       case "mapWidget": return { ...base, itemId: "", mapTools: [{ type: "legendTool" }], showNavigation: true, showPopup: true, scalebarStyle: "none", flashRepeats: 3 };
       case "legendWidget": return { ...base, mapWidgetId: "" };
       case "richTextWidget": return { ...base, text: "<p>Text</p>" };
       case "embeddedContentWidget": return { ...base, url: "", contentType: "image", imageRefreshInterval: 0 };
       case "categorySelectorWidget": return { ...base, category: { type: "groupByValues", nullLabel: "Null", blankLabel: "Blank", labelOverrides: [] },
         selection: { type: "single", operator: "equal", allowNone: true, noneLabelPlacement: "first" }, displayType: "dropdown", datasets: [], events: [] };
-      case "numberSelectorWidget": return { ...base, selection: { type: "range", operator: "between", min: 0, max: 100, step: 1 }, events: [] };
+      // The number selector as the app writes one (observed, 4.33.0): no dataset, fixed limits, the defaults it filters with.
+      case "numericSelectorWidget": return { ...base, datasets: [], events: [], displayType: "spinner", selectionType: "range", operator: "equal",
+        allowNone: true, firstDefault: null, secondDefault: null, increment: 1, precision: 0, valueFormat: { name: "value", prefix: false, style: "decimal", useGrouping: true },
+        constraint: { type: "fixed", lowerLimit: 0, upperLimit: 100 }, presentationMode: "dropdown" };
       case "dateSelectorWidget": return { ...base, optionType: "datePicker",
         datePickerOption: { type: "datePicker", selectionType: "range", operator: "between", minDefaultValue: null, maxDefaultValue: null }, events: [] };
       default: return base;
@@ -307,20 +327,21 @@
     if (["serialChartWidget", "pieChartWidget", "categorySelectorWidget"].includes(w.type) && source) {
       html += `<div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, (main.groupByFields || [])[0] || "")}</select></div>`;
     }
+    if (["indicatorWidget", "gaugeWidget"].includes(w.type) && source) html += thresholdsField(w);
     if (w.type === "gaugeWidget") {
       const max = (w.datasets || []).find(d => d.name === "max");
       html += `<div class="field"><label for="ddGaugeMax">Maximum</label><input id="ddGaugeMax" type="number" value="${h(max && max.type === "staticDataset" ? max.data : 100)}"></div>`;
     }
     if (w.type === "listWidget" && source) {
       html += `<div class="field"><label for="ddText">Each row shows</label><textarea id="ddText" rows="3" aria-describedby="ddTextHint">${h(w.text || "")}</textarea>
-        <p class="hint" id="ddTextHint">HTML with a field in braces, as {${h((fields[1] || fields[0] || { name: "field" }).name)}}.</p></div>`;
+        <p class="hint" id="ddTextHint">HTML with a field in braces, as {field/${h((fields[1] || fields[0] || { name: "field" }).name)}}.</p></div>`;
     }
     if (["listWidget", "tableWidget", "detailsWidget"].includes(w.type) && source) {
       html += `<div class="field"><label for="ddOrder">Sort by</label><select id="ddOrder"><option value="">The layer's order</option>${fieldOptions("order", false, String((main.orderByFields || [])[0] || "").split(" ")[0])}</select></div>
         <div class="field"><label for="ddMax">At most this many</label><input id="ddMax" type="number" min="1" max="50000" value="${h(main.maxFeatures || (w.type === "detailsWidget" ? 10 : 100))}"></div>`;
     }
     if (w.type === "tableWidget" && source) {
-      const shown = new Set((w.fieldInfos || []).map(f => f.fieldName));
+      const shown = new Set(((w.dataSettings && w.dataSettings.valueFields) || (w.fieldInfos || []).map(f => f.fieldName)));
       html += `<fieldset><legend>Columns</legend>${fields.map((f, i) => `<label><input type="checkbox" id="ddCol-${i}" data-col="${h(f.name)}"${shown.has(f.name) ? " checked" : ""}> ${h(f.alias || f.name)}</label>`).join("<br>")}</fieldset>`;
     }
     if (w.type === "richTextWidget") {
@@ -338,15 +359,21 @@
       html += `<div class="field"><label for="ddLegendMap">Map</label><select id="ddLegendMap"><option value="">Choose a map widget</option>${maps.map(m => `<option value="${h(m.id)}"${m.id === w.mapWidgetId ? " selected" : ""}>${h(m.name)}</option>`).join("")}</select></div>`;
     }
     if (w.type === "categorySelectorWidget" || ["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(w.type)) {
-      const multiple = w.type === "categorySelectorWidget" ? (w.selection || {}).type === "multiple" : w.actionMode === "multiSelection";
+      const multiple = w.type === "categorySelectorWidget" ? (w.selection || {}).type === "multiple" : w.actionMode === "multiSelection" || w.selectionMode === "multiple";
       html += `<div class="field"><label for="ddMultiple">Selection</label><select id="ddMultiple"><option value="single"${multiple ? "" : " selected"}>One at a time</option><option value="multiple"${multiple ? " selected" : ""}>Several</option></select></div>`;
     }
-    if (w.type === "numberSelectorWidget") {
-      const s = w.selection || {};
-      html += `<div class="field"><label for="ddNumKind">Choose</label><select id="ddNumKind"><option value="range"${s.type !== "single" ? " selected" : ""}>A range</option><option value="single"${s.type === "single" ? " selected" : ""}>One value</option></select></div>
-        <div class="row"><div class="field"><label for="ddNumMin">Lowest</label><input id="ddNumMin" type="number" value="${h(s.min ?? "")}"></div>
-        <div class="field"><label for="ddNumMax">Highest</label><input id="ddNumMax" type="number" value="${h(s.max ?? "")}"></div>
-        <div class="field"><label for="ddNumStep">Step</label><input id="ddNumStep" type="number" min="0" value="${h(s.step ?? 1)}"></div></div>`;
+    if (w.type === "numericSelectorWidget") {
+      const c = w.constraint || {};
+      const single = w.selectionType === "single";
+      html += `<div class="field"><label for="ddNumKind">Choose</label><select id="ddNumKind"><option value="range"${single ? "" : " selected"}>A range</option><option value="single"${single ? " selected" : ""}>One value</option></select></div>
+        ${single ? `<div class="field"><label for="ddNumOp">Matches</label><select id="ddNumOp">${[["equal", "Equal to"], ["greater_or_equal", "At least"], ["less_or_equal", "At most"]].map(([k, l]) => `<option value="${k}"${w.operator === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>` : ""}
+        <div class="field"><label for="ddNumShow">Shown as</label><select id="ddNumShow">${[["spinner", "Number boxes"], ["slider", "A slider"], ["combination", "Both"]].map(([k, l]) => `<option value="${k}"${w.displayType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="row"><div class="field"><label for="ddNumMin">Lowest</label><input id="ddNumMin" type="number" value="${h(c.lowerLimit ?? "")}"></div>
+        <div class="field"><label for="ddNumMax">Highest</label><input id="ddNumMax" type="number" value="${h(c.upperLimit ?? "")}"></div>
+        <div class="field"><label for="ddNumStep">Step</label><input id="ddNumStep" type="number" min="0" value="${h(w.increment ?? 1)}"></div></div>
+        <div class="row"><div class="field"><label for="ddNumFirst">${single ? "Starts at" : "Starts from"}</label><input id="ddNumFirst" type="number" value="${h(w.firstDefault ?? "")}" aria-describedby="ddNumHint"></div>
+        ${single ? "" : `<div class="field"><label for="ddNumSecond">Starts up to</label><input id="ddNumSecond" type="number" value="${h(w.secondDefault ?? "")}" aria-describedby="ddNumHint"></div>`}</div>
+        <p class="hint" id="ddNumHint">Leave empty to start with no filter. A starting value filters as soon as the dashboard opens.</p>`;
     }
     if (w.type === "dateSelectorWidget") {
       const s = w.datePickerOption || {};
@@ -368,6 +395,50 @@
         <button type="button" class="danger" id="ddRemove">Remove this widget</button>
       </fieldset>`;
     return html;
+  }
+
+  /**
+   * Colour by value (D-501): up to three thresholds, each a lowest value and a colour. A gauge keeps them in
+   * `colorThresholds`, which ArcGIS Dashboards draws (measured 2026-12-09); an indicator also as a formatting script,
+   * because ArcGIS ignored `colorThresholds` on an indicator. An indicator whose script is the author's own is left alone.
+   */
+  function thresholdsField(w) {
+    if (w.type === "indicatorWidget" && D.formattingScript(w) && !D.isThresholdScript(D.formattingScript(w))) {
+      return `<fieldset><legend>Colour by value</legend><p class="hint">This indicator is coloured by its own Arcade expression, which the designer keeps as it is.</p></fieldset>`;
+    }
+    const rows = (Array.isArray(w.colorThresholds) ? w.colorThresholds : []).filter(t => t && Number.isFinite(Number(t.threshold)))
+      .sort((a, b) => Number(a.threshold) - Number(b.threshold)).slice(0, 3);
+    const hex = c => (/^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : null);
+    const fallback = i => `#${SLICES[(i + 1) % SLICES.length].slice(0, 3).map(n => n.toString(16).padStart(2, "0")).join("")}`;
+    return `<fieldset><legend>Colour by value</legend><p class="hint" id="ddThrHint">From each value up, the ${w.type === "gaugeWidget" ? "arc" : "number"} takes that colour. Leave a value empty to not use it.</p>
+      ${[0, 1, 2].map(i => {
+        const t = rows[i] || {};
+        return `<div class="row"><div class="field"><label for="ddThr-${i}">From</label><input id="ddThr-${i}" type="number" data-thr="${i}" aria-describedby="ddThrHint" value="${h(t.threshold ?? "")}"></div>
+          <div class="field"><label for="ddThrC-${i}">Colour</label><input id="ddThrC-${i}" type="color" data-thr-colour="${i}" value="${h(hex(t.color) || fallback(i))}"></div></div>`;
+      }).join("")}</fieldset>`;
+  }
+
+  /** The thresholds from the form, written where each kind keeps them. */
+  function writeThresholds(w, panel) {
+    const rows = [0, 1, 2].map(i => ({ v: panel.querySelector(`[data-thr="${i}"]`), c: panel.querySelector(`[data-thr-colour="${i}"]`) }))
+      .filter(r => r.v && r.v.value !== "" && Number.isFinite(Number(r.v.value)))
+      .map(r => ({ threshold: Number(r.v.value), color: r.c.value }));
+    w.colorThresholds = rows;
+    if (w.type === "indicatorWidget") thresholdExpression(w);
+  }
+
+  /** An indicator's own colour script, rewritten from its thresholds and its statistic; removed when it has none. */
+  function thresholdExpression(w) {
+    if (w.type !== "indicatorWidget") return;
+    const own = D.formattingScript(w);
+    if (own && !D.isThresholdScript(own)) return;
+    const rows = Array.isArray(w.colorThresholds) ? w.colorThresholds : [];
+    if (!rows.length) { if (own) { delete w.expression; delete w.arcadeEnabled; } return; }
+    const main = (w.datasets || []).find(d => d.name === "main");
+    const stat = main && main.statisticDefinitions && main.statisticDefinitions[0];
+    const text = name => D.stripTags((((w.defaultSettings || {})[name] || {}).textInfo || {}).text || "");
+    w.arcadeEnabled = true;
+    w.expression = D.thresholdScript(stat ? stat.outStatisticFieldName : statName("count", "OBJECTID"), rows, { top: text("topSection"), bottom: text("bottomSection") });
   }
 
   /** The layer picker: a map layer of the dashboard's maps, or a layer of a feature service item. */
@@ -400,7 +471,7 @@
     for (const m of await mapLayers(raw)) candidates.push({ key: `${m.mapId}#${m.opId}`, label: m.title, source: { type: "layerDataSource", itemId: m.webmapId, layerId: m.opId } });
     const filter = ((w.events || [])[0] || { actions: [] }).actions.find(a => a.type === "filter");
     const targets = new Map(((filter && filter.targets) || []).map(t => [t.targetId, t]));
-    const needsField = w.type === "numberSelectorWidget" || w.type === "dateSelectorWidget";
+    const needsField = D.isNumberSelector(w.type) || w.type === "dateSelectorWidget";
     const rows = [];
     for (const [i, c] of candidates.entries()) {
       const t = targets.get(c.key);
@@ -491,17 +562,17 @@
       changed("Its layer changed.");
       draw();
     });
-    on("ddStat", "change", e => { statOf(w).statisticType = e.target.value; if (e.target.value === "count") statOf(w).onStatisticField = statOf(w).onStatisticField || "OBJECTID"; changed(); draw(); });
-    on("ddStatField", "change", e => { statOf(w).onStatisticField = e.target.value; changed(); });
+    on("ddStat", "change", e => { statOf(w).statisticType = e.target.value; if (e.target.value === "count") statOf(w).onStatisticField = statOf(w).onStatisticField || "OBJECTID"; nameStat(w); changed(); draw(); });
+    on("ddStatField", "change", e => { statOf(w).onStatisticField = e.target.value; nameStat(w); changed(); });
     on("ddGroup", "change", e => {
       const main = w.datasets.find(d => d.name === "main");
       const f = e.target.value;
       main.groupByFields = f ? [f] : [];
-      main.orderByFields = f ? (w.type === "categorySelectorWidget" ? [`${f} asc`] : ["value DESC"]) : [];
+      main.orderByFields = f ? (w.type === "categorySelectorWidget" ? [`${f} asc`] : [`${statOf(w).outStatisticFieldName} DESC`]) : [];
       if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = f;
-      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = f; w.chartConfig.chartRenderer.uniqueValueInfos = []; }
+      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = f; w.chartConfig.chartRenderer.uniqueValueInfos = []; colourSlices(w, main.dataSource, f).then(() => changed()); }
       if (w.category && w.type !== "categorySelectorWidget") w.category.fieldName = f;
-      if (w.type === "categorySelectorWidget") { main.statisticDefinitions = [{ statisticType: "count", onStatisticField: f, outStatisticFieldName: "count_result" }]; main.maxFeatures = 100; }
+      if (w.type === "categorySelectorWidget") { main.statisticDefinitions = [{ statisticType: "count", onStatisticField: f, outStatisticFieldName: statName("count", f) }]; main.maxFeatures = 100; }
       changed();
     });
     on("ddGaugeMax", "change", e => {
@@ -514,7 +585,7 @@
     on("ddMax", "change", e => { const main = w.datasets.find(d => d.name === "main"); main.maxFeatures = Math.max(1, Math.min(50000, Number(e.target.value) || 100)); changed(); });
     panel.querySelectorAll("[data-col]").forEach(c => c.addEventListener("change", () => {
       const cols = [...panel.querySelectorAll("[data-col]:checked")].map(x => x.dataset.col);
-      w.fieldInfos = cols.map(n => ({ fieldName: n, label: n }));
+      setColumns(w, cols);
       const main = w.datasets.find(d => d.name === "main");
       if (main) main.outFields = cols.length ? cols : ["*"];
       changed();
@@ -525,14 +596,25 @@
     on("ddLegendMap", "change", e => { w.mapWidgetId = e.target.value; changed(); });
     on("ddMultiple", "change", e => {
       if (w.type === "categorySelectorWidget") { w.selection = { ...(w.selection || {}), type: e.target.value, operator: e.target.value === "multiple" ? "is_in" : "equal" }; }
-      else w.actionMode = e.target.value === "multiple" ? "multiSelection" : "singleSelection";
+      else if (w.type === "listWidget" || w.type === "tableWidget") {
+        if (w.type === "listWidget") w.selectionMode = e.target.value; else w.tableSettings = { ...(w.tableSettings || {}), selectionMode: e.target.value };
+        delete w.actionMode;
+      } else w.actionMode = e.target.value === "multiple" ? "multiSelection" : "monoSelection";
       changed();
     });
-    on("ddNumKind", "change", e => { w.selection = { ...(w.selection || {}), type: e.target.value, operator: e.target.value === "single" ? "equal" : "between" }; changed(); });
-    for (const k of ["Min", "Max", "Step"]) on(`ddNum${k}`, "change", e => { w.selection = { ...(w.selection || {}), [k.toLowerCase()]: e.target.value === "" ? null : Number(e.target.value) }; changed(); });
+    on("ddNumKind", "change", e => { w.selectionType = e.target.value; w.operator = "equal"; if (e.target.value === "single") w.secondDefault = null; changed(); draw(); });
+    on("ddNumOp", "change", e => { w.operator = e.target.value; changed(); });
+    on("ddNumShow", "change", e => { w.displayType = e.target.value; changed(); });
+    const num = v => (v === "" ? null : Number(v));
+    on("ddNumMin", "change", e => { w.constraint = { ...(w.constraint || {}), type: "fixed", lowerLimit: num(e.target.value) }; changed(); });
+    on("ddNumMax", "change", e => { w.constraint = { ...(w.constraint || {}), type: "fixed", upperLimit: num(e.target.value) }; changed(); });
+    on("ddNumStep", "change", e => { w.increment = num(e.target.value) ?? 1; changed(); });
+    on("ddNumFirst", "change", e => { w.firstDefault = num(e.target.value); changed(); });
+    on("ddNumSecond", "change", e => { w.secondDefault = num(e.target.value); changed(); });
     on("ddDateKind", "change", e => { w.datePickerOption = { ...(w.datePickerOption || {}), selectionType: e.target.value, operator: e.target.value === "single" ? "is_on" : "between" }; changed(); });
     panel.querySelectorAll("[data-target], [data-target-field]").forEach(c => c.addEventListener("change", () => { writeTargets(w, panel); changed("What it filters changed."); draw(); }));
     panel.querySelectorAll("[data-act]").forEach(c => c.addEventListener("change", () => { writeMapActions(w, panel); changed(); }));
+    panel.querySelectorAll("[data-thr], [data-thr-colour]").forEach(c => c.addEventListener("change", () => { writeThresholds(w, panel); changed("Its colours changed."); }));
 
     on("ddEarlier", "click", e => { if (D.moveWidget(raw, w.id, -1)) changed(`${e.target.textContent.replace("Move ", "Moved ")}.`); else tell("It is already first where it is."); });
     on("ddLater", "click", e => { if (D.moveWidget(raw, w.id, 1)) changed(`${e.target.textContent.replace("Move ", "Moved ")}.`); else tell("It is already last where it is."); });
@@ -585,8 +667,30 @@
 
   function statOf(w) {
     const main = w.datasets.find(d => d.name === "main");
-    if (!main.statisticDefinitions.length) main.statisticDefinitions.push({ statisticType: "count", onStatisticField: "OBJECTID", outStatisticFieldName: "value" });
+    if (!main.statisticDefinitions.length) main.statisticDefinitions.push({ statisticType: "count", onStatisticField: "OBJECTID", outStatisticFieldName: statName("count", "OBJECTID") });
     return main.statisticDefinitions[0];
+  }
+
+  /** Renames a widget's statistic after its kind and field, and every place that names it: the series, the order. */
+  function nameStat(w) {
+    const stat = statOf(w);
+    const before = stat.outStatisticFieldName;
+    stat.outStatisticFieldName = statName(stat.statisticType, stat.onStatisticField);
+    const series = w.chartConfig && Array.isArray(w.chartConfig.series) ? w.chartConfig.series[0] : null;
+    if (series) { if (w.type === "gaugeWidget") series.x = stat.outStatisticFieldName; else series.y = stat.outStatisticFieldName; }
+    const main = w.datasets.find(d => d.name === "main");
+    main.orderByFields = (main.orderByFields || []).map(o => o.split(" ")[0] === before ? o.replace(before, stat.outStatisticFieldName) : o);
+    thresholdExpression(w);
+  }
+
+  /** A table's columns, in the two places the app keeps them (observed, 4.33.0). */
+  function setColumns(w, names, fields = []) {
+    const byName = new Map(((w.columnSettings) || []).map(c => [c.fieldName, c]));
+    const numeric = n => /Integer|Double|Single|OID/.test((fields.find(f => f.name === n) || {}).type || "");
+    w.dataSettings = { type: "features", valueFields: names.slice() };
+    w.columnSettings = names.map(n => byName.get(n) || { title: (fields.find(f => f.name === n) || {}).alias || n, fieldName: n,
+      textAlign: numeric(n) ? "right" : "left", isBold: false, isItalic: false, isUnderlined: false });
+    delete w.fieldInfos;
   }
 
   /**
@@ -619,22 +723,49 @@
     if (["indicatorWidget", "gaugeWidget"].includes(w.type) && !w.caption && layerTitle) w.caption = `<h3>${h(`Count of ${layerTitle}`)}</h3>`;
     const rest = (w.datasets || []).filter(d => d.name !== "main");
     let main;
-    if (["indicatorWidget", "gaugeWidget"].includes(w.type)) main = dataset(source, { statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
-    else if (["serialChartWidget", "pieChartWidget"].includes(w.type)) {
+    const count = statName("count", oid);
+    if (["indicatorWidget", "gaugeWidget"].includes(w.type)) {
+      main = dataset(source, { statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: count }] });
+      if (w.type === "gaugeWidget" && w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = count;
+    } else if (["serialChartWidget", "pieChartWidget"].includes(w.type)) {
       const g = grouped || "";
-      main = dataset(source, { groupByFields: g ? [g] : [], orderByFields: g ? ["value DESC"] : [], statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: "value" }] });
-      if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = g;
-      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = g; w.chartConfig.chartRenderer.uniqueValueInfos = []; }
+      main = dataset(source, { groupByFields: g ? [g] : [], orderByFields: g ? [`${count} DESC`] : [], statisticDefinitions: [{ statisticType: "count", onStatisticField: oid, outStatisticFieldName: count }] });
+      if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) { w.chartConfig.series[0].x = g; w.chartConfig.series[0].y = count; }
+      if (w.chartConfig && w.chartConfig.chartRenderer) { w.chartConfig.chartRenderer.field1 = g; w.chartConfig.chartRenderer.uniqueValueInfos = []; await colourSlices(w, source, g); }
       if (w.category) w.category.fieldName = g;
     } else if (w.type === "categorySelectorWidget") {
       const g = grouped || (text ? text.name : oid);
-      main = dataset(source, { groupByFields: [g], orderByFields: [`${g} asc`], maxFeatures: 100, statisticDefinitions: [{ statisticType: "count", onStatisticField: g, outStatisticFieldName: "count_result" }] });
+      main = dataset(source, { groupByFields: [g], orderByFields: [`${g} asc`], maxFeatures: 100, statisticDefinitions: [{ statisticType: "count", onStatisticField: g, outStatisticFieldName: statName("count", g) }] });
     } else {
       main = dataset(source, { maxFeatures: w.type === "detailsWidget" ? 10 : 100 });
-      if (w.type === "listWidget") w.text = `<p><b>{${(text || { name: oid }).name}}</b></p>`;
-      if (w.type === "tableWidget") w.fieldInfos = fields.filter(f => f.type !== "esriFieldTypeGeometry").slice(0, 6).map(f => ({ fieldName: f.name, label: f.alias || f.name }));
+      if (w.type === "listWidget") w.text = `<p><b>{field/${(text || { name: oid }).name}}</b></p>`;
+      if (w.type === "tableWidget") setColumns(w, fields.filter(f => !/Geometry|OID|GlobalID/.test(f.type)).slice(0, 6).map(f => f.name), fields);
     }
     w.datasets = [...rest, main];
+  }
+
+  /** Colours for a pie's slices, in turn; the designer's own, chosen to stay apart for colour-blind readers. */
+  const SLICES = [[31, 95, 168], [184, 66, 46], [47, 122, 85], [146, 98, 13], [107, 63, 160], [11, 97, 87], [196, 110, 20], [90, 90, 90]];
+
+  /**
+   * A pie's unique-value renderer filled with the group field's values, each its own colour. ArcGIS Dashboards draws a
+   * pie whose renderer lists no values in one grey (condition 2, 2026-12-09); the app writes one entry per value it
+   * found, and a grey one for null and for blank (observed, 4.33.0).
+   */
+  async function colourSlices(w, source, field) {
+    const renderer = w.chartConfig && w.chartConfig.chartRenderer;
+    if (!renderer || !field) return;
+    let values = [];
+    try {
+      const layer = await page.layerFor(source);
+      const body = await page.api(`${layer.url}/query`, { f: "json", where: "1=1", returnGeometry: "false", groupByFieldsForStatistics: field,
+        outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: field, outStatisticFieldName: "n" }]) });
+      values = (body.features || []).map(x => (x.attributes || {})[field] ?? (x.attributes || {})[Object.keys(x.attributes || {}).find(k => k.toLowerCase() === field.toLowerCase())])
+        .filter(v => v !== null && v !== undefined && v !== "").slice(0, 50);
+    } catch { /* left grey: the layer did not answer */ }
+    const fill = color => ({ type: "esriSFS", style: "esriSFSSolid", color, outline: { type: "esriSLS", style: "esriSLSSolid", width: 0 } });
+    renderer.uniqueValueInfos = [...values.map((v, i) => ({ label: String(v), value: v, symbol: fill([...SLICES[i % SLICES.length], 255]) })),
+      { label: "null", value: null, symbol: fill([214, 214, 214, 255]) }, { label: "blank", value: "", symbol: fill([214, 214, 214, 255]) }];
   }
 
   /** The filter action's targets, from the checkboxes (format note §6), keeping the widget's other actions. */
@@ -643,7 +774,8 @@
       const key = c.dataset.target;
       const t = { targetId: key, by: "whereClause", requiresSelection: false };
       const pick = panel.querySelector(`[data-target-field="${CSS.escape(key)}"]`);
-      if (pick && pick.value) t.fieldMap = [{ sourceName: "value", targetName: pick.value }];
+      // The number selector's source name is `filterField` (observed, 4.33.0); the date selector's is not observed.
+      if (pick && pick.value) t.fieldMap = [{ sourceName: w.type === "numericSelectorWidget" ? "filterField" : "value", targetName: pick.value }];
       return t;
     });
     setAction(w, "filter", targets);
