@@ -224,6 +224,14 @@ public static class Program
             if (StoreHosts.IsMultiHost(settings.PlatformStore))
             {
                 StoreEpoch.Load(Path.Combine(settings.StatePath, "store-epoch.json"));
+
+                // D-496: and the site's, in the shared server directories, so a node that has never run starts knowing
+                // the newest timeline any node of the site has seen -- without asking the store, which may be the old
+                // primary come back.
+                if (settings.ServerDirectories is { } shared)
+                {
+                    StoreEpoch.LoadShared(Path.Combine(shared, "store-epoch.json"));
+                }
             }
 
             // ADR-258: a GeocodeServer over a Photon the operator runs, only when one is configured.

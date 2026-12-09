@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -129,6 +130,11 @@ public sealed class TheStoreFailsOverTests(ITestOutputHelper output)
             await TwoNodeSite.Node.UntilAsync(
                 async () => RoleOf(await StoreReportAsync(node, token), store.PrimaryPort),
                 role => role == "standby", TimeSpan.FromSeconds(10), "The report naming the rejoined host a standby");
+
+            // On the timeline it receives, the new primary's, not its last checkpoint's (found on Docker, condition 7).
+            await TwoNodeSite.Node.UntilAsync(
+                async () => TimelineOf(await StoreReportAsync(node, token), store.PrimaryPort),
+                timeline => timeline == 2, TimeSpan.FromSeconds(10), "The report giving the rejoined standby timeline 2");
         }
         finally
         {
@@ -285,6 +291,66 @@ public sealed class TheStoreFailsOverTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// D-496: a node that has never run, started while the old primary is back read-write and the new one is unreachable,
+    /// with no other node running to fence it. It reads the site's newest timeline from the shared server directories,
+    /// so it refuses and fences the old primary instead of writing to it; and it serves once the new primary returns.
+    /// Without the site's file it knew no timeline, took the old primary for the primary and served on it.
+    /// </summary>
+    [Fact]
+    public async Task A_node_that_never_ran_reads_the_sites_timeline_and_never_writes_to_a_returned_old_primary()
+    {
+        await using StandbyStore store = await StandbyStore.StartAsync();
+        TwoNodeSite site = new(build: null, migrate: true, database: store.Hosts());
+        string shared = Path.Combine(Path.GetTempPath(), site.Schema, "shared");
+        Directory.CreateDirectory(shared);
+        Dictionary<string, string> sharing = new() { ["Graticula__ServerDirectories"] = shared };
+
+        try
+        {
+            await site.InitializeAsync();
+            TwoNodeSite.Node first = await site.StartAsync("ha-first", sharing);
+            string token = await first.SignInAsync();
+            await WriteAsync(first, token, "first", 0);
+            await StreamedAsync(store, site.Schema, "first", 1);
+
+            await store.KillAsync(store.PrimaryData);
+            await TwoNodeSite.Node.UntilAsync(() => TryWriteAsync(first, token, "promoted", 0), done => done,
+                TimeSpan.FromSeconds(90), "A write after the failover");
+            string remembered = await File.ReadAllTextAsync(Path.Combine(shared, "store-epoch.json"));
+            Assert.Contains(":2", remembered, StringComparison.Ordinal);
+
+            // Everything that knows timeline 2 goes: the node, and the new primary. The old primary returns as it was.
+            first.Kill();
+            await store.StopAsync(store.StandbyData);
+            await store.StartAsync(store.PrimaryData);
+            Assert.False(await StandbyStore.ScalarAsync<bool>(store.PrimaryPort, "select pg_is_in_recovery()", "postgres"));
+
+            TwoNodeSite.Node fresh = site.Launched("ha-fresh", sharing);
+            string? refused = await fresh.WaitRefusingAsync(TimeSpan.FromSeconds(90));
+            Assert.True(refused == "store-unreachable", $"The new node answered '{refused}' rather than refusing.\n{fresh.Log}");
+            await TwoNodeSite.Node.UntilAsync(
+                () => StandbyStore.ScalarAsync<string>(store.PrimaryPort, "show default_transaction_read_only", "postgres"),
+                fenced => fenced == "on", TimeSpan.FromSeconds(10), "The new node fencing the old primary");
+            Assert.Equal(0L, await StandbyStore.ScalarAsync<long>(
+                store.PrimaryPort, $"select count(*) from {site.Schema}.site_node where name = 'ha-fresh'"));
+
+            // The new primary returns, and the node that never ran serves on it.
+            await store.StartAsync(store.StandbyData);
+            await TwoNodeSite.Node.UntilAsync(
+                () => fresh.SendAsync(HttpMethod.Get, "/healthz/ready", null), r => r.Status == 200,
+                TimeSpan.FromSeconds(60), "The new node serving once the new primary is back");
+            string freshToken = await fresh.SignInAsync();
+            await WriteAsync(fresh, freshToken, "fresh", 0);
+            Assert.Equal(1L, await CountAsync(store, store.StandbyPort, site.Schema, "ha-fresh-%"));
+            Assert.Equal(0L, await CountAsync(store, store.PrimaryPort, site.Schema, "ha-fresh-%"));
+        }
+        finally
+        {
+            await DisposeQuietlyAsync(site);
+        }
+    }
+
+    /// <summary>
     /// §5.7: with <c>Graticula:StoreFailover=manual</c> a lost primary is not replaced until an administrator promotes
     /// the standby with <c>graticula store promote</c> — refused while the primary answers, done once it is gone, and
     /// recorded as manual. <b>A command, because this test found the admin route could never work</b>: it answered 401,
@@ -374,6 +440,19 @@ public sealed class TheStoreFailsOverTests(ITestOutputHelper output)
             if (host.GetProperty("address").GetString()!.EndsWith(":" + port.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
             {
                 return host.GetProperty("role").GetString();
+            }
+        }
+
+        return null;
+    }
+
+    private static int? TimelineOf(JsonElement report, int port)
+    {
+        foreach (JsonElement host in report.GetProperty("hosts").EnumerateArray())
+        {
+            if (host.GetProperty("address").GetString()!.EndsWith(":" + port.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+            {
+                return host.GetProperty("timeline").ValueKind == JsonValueKind.Number ? host.GetProperty("timeline").GetInt32() : null;
             }
         }
 

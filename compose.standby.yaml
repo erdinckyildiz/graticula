@@ -5,8 +5,13 @@
 # An override file rather than a profile (§5.9): a profile can only add a service, and the primary's own settings and
 # entrypoint change too. Without this file compose.yaml is exactly the baseline, `graticula -> PostgreSQL`.
 #
-# NOT RUN (D-494): written on a machine without Docker. The mechanism it drives is tested against two real clusters and
-# real server processes (TheStoreFailsOverTests); docs/deployment.md §1.6 is the same steps by hand.
+# Run on Docker 2026-12-10 (ADR-319 condition 7, D-494 repaid), with the published 1.0.536 images on arm64: from clean
+# volumes the standby cloned and streamed, `docker kill` of the primary's container was followed by an automatic
+# promotion and the first accepted write about 11 s later, and `docker start` of the old container rewound it into the
+# new primary's standby, streaming within 7 s; then the same the other way round. The first run found the rewind
+# refusing for ever ("target server needs to use either data checksums or wal_log_hints = on"): the settings were on
+# the command line only, and pg_rewind's own crash recovery reads postgresql.conf. deploy/standby/*.sh now write them
+# there. docs/deployment.md §1.6 is the same steps by hand.
 
 services:
   datastore:

@@ -209,8 +209,9 @@ internal sealed partial class SiteAnnouncements : BackgroundService
 
         async Task ListenAsync(CancellationToken cancellation)
         {
-            await using NpgsqlConnection connection = new(_listenConnection);
-            await connection.OpenAsync(cancellation).ConfigureAwait(false);
+            // ADR-319 §5.3 on this session too, not only on the pools' (D-495): a returned old primary is passed over.
+            await using NpgsqlConnection connection = await Graticula.Platform.Postgres.StoreHosts
+                .OpenSessionAsync(_listenConnection, cancellation).ConfigureAwait(false);
 
             await using (NpgsqlCommand where = new("select current_schema()", connection))
             {
@@ -232,12 +233,25 @@ internal sealed partial class SiteAnnouncements : BackgroundService
                 reported = false;
             }
 
+            DateTimeOffset checkedAt = DateTimeOffset.UtcNow;
+
             while (!cancellation.IsCancellationRequested)
             {
-                if (!await connection.WaitAsync(Heartbeat, cancellation).ConfigureAwait(false))
+                bool heard = await connection.WaitAsync(Heartbeat, cancellation).ConfigureAwait(false);
+
+                // Re-checked against the epoch at least once a heartbeat, quiet or not (D-495): a session that outlived
+                // its primary hears nothing, and the check's throw sends the retry to the host the pools now use.
+                if (!heard || DateTimeOffset.UtcNow - checkedAt >= Heartbeat)
                 {
-                    await using NpgsqlCommand alive = new("select 1", connection);
-                    await alive.ExecuteScalarAsync(cancellation).ConfigureAwait(false);
+                    await Graticula.Platform.Postgres.StoreHosts.StillCurrentAsync(connection, _listenConnection).ConfigureAwait(false);
+
+                    if (!heard)
+                    {
+                        await using NpgsqlCommand alive = new("select 1", connection);
+                        await alive.ExecuteScalarAsync(cancellation).ConfigureAwait(false);
+                    }
+
+                    checkedAt = DateTimeOffset.UtcNow;
                 }
             }
         }

@@ -749,8 +749,13 @@ internal sealed class Backups
 
     private static async Task ExecuteAsync(string connection, string sql, CancellationToken cancellation)
     {
-        await using NpgsqlConnection open = new(StoreHosts.ForConnection(connection));
+        string target = StoreHosts.ForConnection(connection);
+        await using NpgsqlConnection open = new(target);
         await open.OpenAsync(cancellation).ConfigureAwait(false);
+
+        // ADR-319 §5.3 before a restore's write (D-495): never a returned old primary, never a host this node voted down.
+        // It fails rather than passing to the next host, as a pool would: a restore is retried by a person.
+        await StoreHosts.StillCurrentAsync(open, target).ConfigureAwait(false);
         await using NpgsqlCommand command = new(sql, open);
         await command.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
     }

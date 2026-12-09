@@ -55,7 +55,11 @@ internal sealed partial class StoreFailover : BackgroundService
 
     private const string ProbeSql =
         "select pg_is_in_recovery(), (select system_identifier from pg_control_system()), "
-        + "case when pg_is_in_recovery() then (select timeline_id from pg_control_checkpoint()) "
+        // A standby's timeline is the one it receives: its last checkpoint's lags behind a rewind or a promotion upstream
+        // until its next restartpoint, so a standby rejoined on timeline 2 was reported on 1 (seen on Docker, ADR-319
+        // condition 7). The receiver's columns are hidden from a role without pg_read_all_stats; then the checkpoint's.
+        + "case when pg_is_in_recovery() then coalesce((select received_tli from pg_stat_wal_receiver limit 1), "
+        + "(select timeline_id from pg_control_checkpoint())) "
         + "else ('x' || substr(pg_walfile_name(pg_current_wal_lsn()), 1, 8))::bit(32)::int end, "
         + "current_setting('default_transaction_read_only') = 'on', "
         + "(select status from pg_stat_wal_receiver limit 1), "

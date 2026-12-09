@@ -228,10 +228,11 @@ that works.
   behind Caddy, with a rolling upgrade ([ADR-012](docs/adr/ADR-012-clustering.md)), and a PostgreSQL standby the
   server promotes by itself when the primary is lost and every machine agrees — about 12 s on one computer — with a
   returned old primary fenced and never written to
-  ([ADR-319](docs/adr/ADR-319-the-platform-store-fails-over-to-a-standby.md)). All of it is tested on one computer;
-  `compose.standby.yaml` has not yet been run on Docker. A server that refuses to serve — an un-migrated store, say —
-  stays up and answers 503 with the reason, so a host reboot brings it back
-  ([ADR-318](docs/adr/ADR-318-a-refusing-server-stays-up-and-says-why.md)).
+  ([ADR-319](docs/adr/ADR-319-the-platform-store-fails-over-to-a-standby.md)). All of it is tested on one computer, and
+  `compose.standby.yaml` has been run on Docker: the primary's container killed, the standby promoted and written to
+  about 11 s later, the old container started again and turned into the new standby by itself. A server that refuses to
+  serve — an un-migrated store, say — stays up and answers 503 with the reason, so a host reboot brings it back
+  ([ADR-318](docs/adr/ADR-318-a-refusing-server-stays-up-and-says-why.md)), measured on Docker by restarting its daemon.
 
 ## Quickstart
 
