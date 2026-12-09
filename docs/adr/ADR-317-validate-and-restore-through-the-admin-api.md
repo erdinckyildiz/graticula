@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-09 (§11); `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2026-11-23, by owner decision — *"Validate + API'den restore"* (validate, and restore from the API), the second answer of band 2 group 2's question dialog, on the recommendation that every node of the site goes into maintenance, the backup is restored into a new database, the server switches to it when it is done, and the old database is kept for a way back. The details below §5.1 are the dr agent's and are marked `INFERRED` where neither Esri's public documentation nor an earlier ADR settles them. |
 | **Supersedes** | [ADR-193](ADR-193-backup-and-restore-are-the-server-s-own-commands.md) §5.5, *"restore runs only from the command line, against a stopped server"* — reopened by the owner; the command line keeps working |
@@ -251,3 +251,22 @@ None recorded.
    tree), 7 are user toolboxes that need Linux's Landlock, and the rest — a wrong password reported *Usable* by a
    cluster that trusts local logins, the request-log tests reading another fixture's log — were read and none touches a
    restored row; **they were not compared against a run on ae8e76c7**, which is why this is partly.
+   **DISCHARGED 2026-12-09 — the same suite before and after a restore, failure for failure** (branch n1209-forms, the
+   host built from a7d7d8de, whose code this branch did not change; local fixture on port 18683, database `gisn1209f`,
+   seeded as CI seeds it, the Conformance tests built in the tree so none looks for the repository root in vain).
+   In order: a backup through `POST /admin/backups` of the freshly seeded fixture, 0.8 s (378 KB, schema 149);
+   *Validate* `succeeded` in 7.3 s (`checks → restore → count → drop`; 8 services, 9 layers, 8 items, schema 149; no
+   `_validate_` database left). **The conformance suite on the seeded server: 1,077 of 1,090** in 8.0 minutes. Then
+   *Restore*: without `confirm` 400; with it `succeeded` in 4.0 s (`checks → maintenance → drain → restore → files →
+   switch → return`, nothing running at the drain), `/healthz/ready` seen 503 `restoring` during it and 200 at 4.1 s,
+   and `gisn1209f_before_restore_20261209071712` kept. What the restore undid was the suite's own work: the kept
+   database holds 19 hosted tables and the 158 tables of the recycle bin's schema the suite left, the restored one the
+   backup's 8 hosted tables and no recycle schema, with the backup's 8 services, 9 layers and 8 items. (A marker table
+   was meant to show the same and does not: it was created in the same `psql -c` as a query that failed, so the
+   transaction rolled it back, and neither database held it — the suite's leftovers are the evidence instead.)
+   **The suite again, on the restored server: 1,077 of 1,090** in 6.0 minutes, and **the 13 failures are the same 13
+   tests by name**: seven user toolboxes (Landlock is Linux only), the two ED50 transformations (PROJ grids), the
+   feature report's PDF (the PDF engine), the two `DataSourceLifecycle` refusals and `ci_EarlyAlert`'s discovery
+   extent — every one on the brief's list of what fails on this Windows machine with nothing restored. The shared
+   PostgreSQL's `53300` appeared once in the server's log and failed nothing. Neither run touches anything a restore
+   could have left out: the restored server serves the suite exactly as the seeded one did.
