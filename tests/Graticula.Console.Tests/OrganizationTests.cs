@@ -88,8 +88,8 @@ public sealed class OrganizationTests : ConsoleTest
         await OpenAsync("/studio/#/orgsettings", token);
 
         await WaitForAsync(
-            "document.querySelectorAll('.view.on > nav.subpages a').length === 5",
-            "Settings drew no column of five pages.");
+            "document.querySelectorAll('.view.on > nav.subpages a').length === 6",
+            "Settings drew no column of six pages (Geocoding joined it, D-529).");
 
         await ClickAsync(".view.on > nav.subpages a[href$='/roles']");
 

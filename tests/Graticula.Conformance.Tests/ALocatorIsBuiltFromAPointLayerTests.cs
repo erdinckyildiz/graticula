@@ -260,6 +260,14 @@ public sealed class ALocatorIsBuiltFromAPointLayerTests : ArcGisClient
             JsonElement sourceSharing = definition.GetProperty("sourceSharing");
             Assert.Contains(sourceSharing.GetProperty("sharing").GetString(), Scopes);
             Assert.Equal(JsonValueKind.Array, sourceSharing.GetProperty("groups").ValueKind);
+            Assert.True(sourceSharing.GetProperty("mayManage").GetBoolean(), "The layer's owner was not told they may share it.");
+
+            // The layer's own page lists what is built from it (Used by): the locators of one service, with their source.
+            (_, JsonElement usedBy) = await GetAsync($"{root}/content/locators?source={Uri.EscapeDataString($"{parts[2]}/{parts[3]}")}", token);
+            JsonElement user0 = Assert.Single(usedBy.GetProperty("locators").EnumerateArray(), l => l.GetProperty("id").GetString() == id);
+            Assert.Equal(parts[3], user0.GetProperty("source").GetProperty("service").GetString());
+            (_, JsonElement usedByOther) = await GetAsync($"{root}/content/locators?source=hosted%2Fzz_no_such_layer", token);
+            Assert.DoesNotContain(usedByOther.GetProperty("locators").EnumerateArray(), l => l.GetProperty("id").GetString() == id);
             using (HttpRequestMessage page = new(HttpMethod.Get, $"{root}/rest/services/locators?f=html"))
             {
                 page.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

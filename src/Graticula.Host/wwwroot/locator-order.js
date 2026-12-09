@@ -25,10 +25,18 @@
   /** Whether two orders name the same entries in the same order. */
   const loSame = (a, b) => a.length === b.length && a.every((e, i) => e.id === b[i].id);
 
-  /** What an entry is called on screen, with what clients get from it. */
+  /** What an entry is called on screen, with what clients get from it; one that is not available says so in a tag (G3). */
   function loLabel(entry) {
     const what = entry.id === "photon" ? "OpenStreetMap search" : "Your locator";
-    return entry.available === false ? `${entry.title} — not configured on this server, so clients are not offered it` : `${entry.title} — ${what}`;
+    return entry.available === false ? entry.title : `${entry.title} — ${what}`;
+  }
+
+  /** An order as a sentence's list: "A, then B, then C", or "none". */
+  const loList = order => (order.length ? order.map(e => e.title).join(", then ") : "none");
+
+  /** G1: while the order is changed and not saved, both orders, said once each. */
+  function loDirtySentence(saved, order) {
+    return `Saved order: ${loList(saved)}. Saving changes it to: ${loList(order)}.`;
   }
 
   /** The sentence said after a move. */
@@ -44,7 +52,7 @@
       + "Each is offered only to people who may use it.";
   }
 
-  const pure = { loMove, loSame, loLabel, loMovedSentence, loOrderSentence };
+  const pure = { loMove, loSame, loLabel, loMovedSentence, loOrderSentence, loDirtySentence };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
   root.GraticulaLocatorOrder = pure;
 
@@ -88,11 +96,16 @@
       .lo-list li > .lo-name { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
       .lo-order li > .lo-name::before { counter-increment: lo; content: counter(lo) ". "; font-weight: 600;
         font-variant-numeric: tabular-nums; }
+      .lo-order li.lo-unavailable > .lo-name::before { counter-increment: none; content: none; }
+      .lo-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--rule); border-radius: 999px;
+        color: var(--muted); font-size: var(--t-small); white-space: nowrap; }
       .lo-list .lo-acts { display: flex; flex-wrap: wrap; gap: 6px; }
       .lo-list .lo-acts button { min-height: 36px; }
       .lo-list .lo-off { color: var(--muted); }
       #loCard button[aria-disabled="true"] { opacity: .55; cursor: default; }
-      #loCard h5 { margin: 12px 0 0; }`;
+      #loCard h2 { margin: 0; font-size: var(--t-h3, 1.125rem); }
+      #loCard h3 { margin: 12px 0 0; font-size: var(--t-body, 1rem); }
+      @media (max-width: 600px) { .lo-list .lo-acts button { min-height: 44px; } }`;
     document.head.appendChild(style);
   }
 
@@ -101,8 +114,9 @@
     return loOrder.map((e, i) => {
       const first = i === 0;
       const last = i === loOrder.length - 1;
-      return `<li data-lo-entry="${loEscape(e.id)}">
-        <span class="lo-name${e.available === false ? " lo-off" : ""}">${loEscape(loLabel(e))}</span>
+      const off = e.available === false;
+      return `<li data-lo-entry="${loEscape(e.id)}"${off ? ` class="lo-unavailable"` : ""}>
+        <span class="lo-name${off ? " lo-off" : ""}">${loEscape(loLabel(e))}${off ? ` <span class="lo-tag">Not available on this server</span>` : ""}</span>
         <span class="lo-acts">
           <button type="button" class="tiny" data-lo-act="up" data-lo-id="${loEscape(e.id)}"${first ? ` aria-disabled="true"` : ""}>Move up<span class="sr-only"> ${loEscape(e.title)}</span></button>
           <button type="button" class="tiny" data-lo-act="down" data-lo-id="${loEscape(e.id)}"${last ? ` aria-disabled="true"` : ""}>Move down<span class="sr-only"> ${loEscape(e.title)}</span></button>
@@ -114,7 +128,7 @@
   function loOthersMarkup() {
     if (!loOthers.length) return `<li><span class="lo-name">Every locator is in the list.</span></li>`;
     return loOthers.map(e => `<li data-lo-other="${loEscape(e.id)}">
-        <span class="lo-name">${loEscape(loLabel(e))}</span>
+        <span class="lo-name">${loEscape(loLabel(e))}${e.available === false ? ` <span class="lo-tag">Not available on this server</span>` : ""}</span>
         <span class="lo-acts"><button type="button" class="tiny" data-lo-act="add" data-lo-id="${loEscape(e.id)}">Add<span class="sr-only"> ${loEscape(e.title)}</span></button></span>
       </li>`).join("");
   }
@@ -127,6 +141,11 @@
     $("loDirty").textContent = dirty ? "Unsaved changes." : "No unsaved changes.";
     $("loSave").setAttribute("aria-disabled", dirty ? "false" : "true");
     $("loDiscard").hidden = !dirty;
+    // G1: while it is changed, the line under Save says both orders; once saved or discarded, what clients get.
+    const says = $("loSays");
+    if (dirty) { const now = loDirtySentence(loSaved, loOrder); if (says.textContent !== now) says.textContent = now; }
+    else if (says.dataset.loDirty === "1") says.textContent = loOrderSentence(loSaved);
+    says.dataset.loDirty = dirty ? "1" : "0";
     if (focus) {
       const button = document.querySelector(`#loCard [data-lo-act="${focus.act}"][data-lo-id="${CSS.escape(focus.id)}"]`);
       (button || $("loOrderHead")).focus();
@@ -142,7 +161,7 @@
     try {
       answer = await loJson("/admin/settings/locators");
     } catch (e) {
-      card.innerHTML = `<h4>Locators</h4><p class="hint" role="status" aria-live="polite">${e.status === 403
+      card.innerHTML = `<h2>Locators</h2><p class="hint" role="status" aria-live="polite">${e.status === 403
         ? "The order is set by an administrator who manages this organization's server settings."
         : `The locators could not be read: ${loEscape(e.message)}.`}</p>`;
       return;
@@ -151,13 +170,11 @@
     loOrder = loSaved.slice();
     loOthers = (answer.others || []).slice();
     card.innerHTML = `
-      <h4 id="loOrderHead" tabindex="-1">Locators</h4>
-      <p class="hint">The locators Map Viewer's search, the Maps SDK's Search widget, ArcGIS Pro and the ArcGIS API for
-        Python are offered by this portal, first first — what they read as its geocode utility services. A client tries
-        the first it may use; each locator is offered only to people who may use it, by its own sharing. ArcGIS Enterprise
-        has this under Organization › Settings › Utility services › Geocoding.</p>
+      <h2 id="loOrderHead" tabindex="-1">Locators</h2>
+      <p class="hint">Map Viewer, the Search widget, ArcGIS Pro and other ArcGIS clients try these in order and use the
+        first one each person may use.</p>
       <ol class="lo-list lo-order" id="loOrderList" aria-labelledby="loOrderHead"></ol>
-      <h5 id="loOthersHead">Not offered</h5>
+      <h3 id="loOthersHead">Not offered</h3>
       <p class="hint">Locators made here, and the OpenStreetMap search when this server has one, that clients are not
         offered. New item › Locator makes one; a new locator joins the end of the list.</p>
       <ul class="lo-list" id="loOthersList" aria-labelledby="loOthersHead"></ul>
@@ -208,12 +225,15 @@
         method: "PUT", headers: loHeaders(true), body: JSON.stringify({ order: loOrder.map(e => e.id) }),
       });
       loSaved = loOrder.slice();
+      loBusy = false;
+      loRedraw(null);
       $("loSays").textContent = `Saved. ${loOrderSentence(loSaved)}`;
     } catch (e) {
+      loBusy = false;
+      loRedraw(null);
       $("loSays").textContent = `Not saved: ${e.message}.`;
     } finally {
       loBusy = false;
-      loRedraw(null);
       if (document.activeElement === document.body) button.focus();
     }
   }
@@ -223,11 +243,39 @@
     loOthers = all.filter(e => !loSaved.some(s => s.id === e.id));
     loOrder = loSaved.slice();
     loRedraw(null);
+    $("loSays").textContent = loOrderSentence(loSaved);
     $("loMoved").textContent = "Changes discarded.";
     $("loSave").focus();
   }
 
   root.loLoad = loLoad;
+
+  /** Whether this screen is showing an order that is not saved. */
+  function loDirty() {
+    const card = $("loCard");
+    return !!card && !!$("loOrderList") && card.offsetParent !== null && !loSame(loOrder, loSaved);
+  }
+
+  /** G2, as console.js `idpGroupsLeave` asks: true to go on, after the reader has agreed to lose the changes. */
+  function loLeave() {
+    if (!loDirty()) return true;
+    if (!confirm("The locator order has changes that are not saved. Discard them?")) return false;
+    loOrder = loSaved.slice();
+    return true;
+  }
+
+  // A link or a menu entry that leaves the screen asks first. Captured ahead of the console's own click handler, since a
+  // route change cannot be taken back once it has happened (console.js, the note above `unsaved`).
+  window.addEventListener("click", event => {
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!link || link.closest("#loCard") || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+    if (!loLeave()) { event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
+
+  // Closing the tab or reloading: the browser asks in its own words.
+  window.addEventListener("beforeunload", event => {
+    if (loDirty()) { event.preventDefault(); event.returnValue = ""; }
+  });
 
   document.addEventListener("click", event => {
     const t = event.target instanceof Element ? event.target.closest("#loCard [data-lo-act], #loSave, #loDiscard") : null;

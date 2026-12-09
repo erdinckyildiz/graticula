@@ -10377,6 +10377,10 @@ function drawServiceHead(item) {
         : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}`;
   thumb.hidden = false;
 
+  // D-529 (design review 2026-12-09, L4): which control of the Used by list held focus, read before the card is rebuilt.
+  const lcuActive = document.activeElement?.closest?.("#lcUsedByHost") ? document.activeElement : null;
+  const lcuFocused = lcuActive ? (lcuActive.matches("[data-share]") ? "[data-share]" : lcuActive.getAttribute("href") ? `a[href="${CSS.escape(lcuActive.getAttribute("href"))}"]` : null) : null;
+
   // ADR-325 §5.10: which control of Save as new layer held focus, read before this card is rebuilt and its old panel goes.
   const rsvActive = document.activeElement?.closest?.("#rasterSaveHost") ? document.activeElement : null;
   const rsvFocused = rsvActive ? { id: rsvActive.id, start: rsvActive.selectionStart ?? null, end: rsvActive.selectionEnd ?? null } : null;
@@ -10399,10 +10403,13 @@ function drawServiceHead(item) {
           item.created ? ` · published ${h(day(item.created))}` : ""}</div>
       </div>
 
-    </div>${imagery && token && item.status !== "stopped" ? `<div id="rasterSaveHost"></div>` : ""}`;
+    </div>${imagery && token && item.status !== "stopped" ? `<div id="rasterSaveHost"></div>` : ""}${
+      !imagery && token ? `<div id="lcUsedByHost" hidden></div>` : ""}`;
 
   // ADR-325 §5.10: an image service's page offers its raster functions as a new layer (raster-save.js).
   if (imagery && typeof rasterSaveDraw === "function") rasterSaveDraw($("rasterSaveHost"), item, rsvFocused);
+  // D-529 (L4): a layer's page lists the locators built from it, and warns when one is shared more widely (locator-studio.js).
+  if (!imagery && token) globalThis.GraticulaLocatorStudio?.lcUsedBy?.(item, $("lcUsedByHost"), lcuFocused);
 
   // <b>The subtitle is the line this panel used to carry.</b> Kind, how many layers and whose it is. Who
   // may read it is the Sharing pill's, once — it was here, in the pill and in the facts column, three

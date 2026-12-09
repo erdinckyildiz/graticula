@@ -61,12 +61,30 @@ internal static partial class AdminEndpoints
 
         List<object> found = [];
 
+        // `?source=folder/service` narrows to the locators built from that service's layers, with their sources: what a
+        // layer's own page lists as *Used by* (D-529, the design review of 2026-12-09). Only then is each definition read.
+        string? source = context.Request.Query["source"].FirstOrDefault();
+
         foreach (Document document in await documents.ListAsync(cancellation).ConfigureAwait(false))
         {
             if (Documents.IsLocator(document.Kind)
                 && LayerAccess.Evaluate(document.Sharing, document.Owner, current.Principal, current.Authorization, document.SharedWith).IsAllowed())
             {
-                found.Add(LocatorSummary(context, document, null, indexes.StateOf(document.Id)));
+                if (string.IsNullOrEmpty(source))
+                {
+                    found.Add(LocatorSummary(context, document, null, indexes.StateOf(document.Id)));
+                    continue;
+                }
+
+                LocatorDefinition? definition = LocatorDefinition.Read(
+                    await documents.ContentAsync(document.Id, cancellation).ConfigureAwait(false), out _);
+                string? built = definition is null ? null
+                    : string.IsNullOrEmpty(definition.Folder) ? definition.Service : $"{definition.Folder}/{definition.Service}";
+
+                if (string.Equals(built, source, StringComparison.OrdinalIgnoreCase))
+                {
+                    found.Add(LocatorSummary(context, document, definition, indexes.StateOf(document.Id)));
+                }
             }
         }
 
@@ -346,6 +364,9 @@ internal static partial class AdminEndpoints
             sharing = ScopeWord(layer.Sharing),
             groups = names,
             groupsUnnamed = managesLayer ? 0 : layer.SharedWith.Length,
+
+            // Whether this reader may change the layer's sharing, so Studio offers "Share the layer…" only to them.
+            mayManage = managesLayer,
         }));
     }
 

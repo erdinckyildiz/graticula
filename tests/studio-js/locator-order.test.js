@@ -37,7 +37,7 @@ test("the page says which locator clients try first, then the rest", () => {
 
 test("Photon in the order on a server with none configured is said, and not counted as offered", () => {
   const missing = { ...photon, available: false };
-  assert.match(O.loLabel(missing), /not configured on this server/);
+  assert.equal(O.loLabel(missing), "Photon geocoder (OpenStreetMap)", "its tag says Not available on this server");
   assert.equal(O.loOrderSentence([missing, own]),
     "Clients try Ankara addresses first. Each is offered only to people who may use it.");
   assert.equal(O.loLabel(photon), "Photon geocoder (OpenStreetMap) — OpenStreetMap search");
@@ -46,4 +46,10 @@ test("Photon in the order on a server with none configured is said, and not coun
 
 test("a move is said with the place it went to", () => {
   assert.equal(O.loMovedSentence(own, 0, 3), "Ankara addresses moved to 1 of 3.");
+});
+
+test("G1: a changed order says the saved one and the one Save would write", () => {
+  assert.equal(O.loDirtySentence([own, other], [other, own]),
+    "Saved order: Ankara addresses, then İzmir addresses. Saving changes it to: İzmir addresses, then Ankara addresses.");
+  assert.equal(O.loDirtySentence([], [own]), "Saved order: none. Saving changes it to: Ankara addresses.");
 });
