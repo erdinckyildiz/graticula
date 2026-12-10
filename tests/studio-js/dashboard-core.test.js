@@ -629,3 +629,14 @@ test("one selected feature is named by its label, and a geometry filter says it 
   const f = D.activeFilters(m, "b", { a: { objectIds: [3], label: "Site 03" } });
   assert.deepEqual(f.map(x => [x.text, x.by]), [["Site 03", "geometry"]]);
 });
+
+test("a field holds years when its name or alias says year, so its whole numbers are not grouped", () => {
+  assert.equal(D.isYearField({ name: "YEAR_BUILT" }), true);
+  assert.equal(D.isYearField({ name: "built", alias: "Year built" }), true);
+  assert.equal(D.isYearField({ name: "YearBuilt" }), true);
+  assert.equal(D.isYearField({ name: "built", label: "Year it was built" }), true);
+  assert.equal(D.isYearField({ name: "population", alias: "Population" }), false);
+  assert.equal(D.isYearField(null), false);
+  assert.equal(D.formatNumber(1970, { useGrouping: false }, undefined, "en-US"), "1970");
+  assert.equal(D.formatNumber(1970, {}, undefined, "en-US"), "1,970");
+});

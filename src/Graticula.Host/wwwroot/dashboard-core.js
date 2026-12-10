@@ -1145,6 +1145,19 @@
    * A number as a widget's format says (ADR-320 §5.7; format note §7): `Intl.NumberFormat`'s own arguments, the SI
    * prefix when `prefix` is true, and `valuePrefix`/`valueSuffix` around it. `null` is an empty string.
    */
+  /**
+   * Whether a field holds years, so its whole numbers are written 1970 and not 1,970 (UX review of 2026-12-10). The
+   * rule is the field's name, its alias or the label a widget gives it (a table column's) containing "year", without
+   * regard to case — YEAR, YearBuilt, BUILD_YEAR, "Year it was built". It is the simplest rule that says why: a
+   * value-range test (1000–2999) would ungroup a population of 2,500 too, and a name is what the reader sees in the
+   * column heading. A year field called something else
+   * (`Built`, `Yil`) is still grouped; that is INFERRED and accepted rather than guessed at.
+   */
+  function isYearField(field) {
+    if (!isObject(field)) return false;
+    return [field.name, field.alias, field.label].some(t => /year/i.test(String(t || "")));
+  }
+
   function formatNumber(value, format = {}, prefixes = prefixesOf(null), locale = undefined) {
     if (value === null || value === undefined || value === "") return "";
     const n = Number(value);
@@ -1514,7 +1527,7 @@
     selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
-    prefixesOf, formatNumber, thresholdColour,
+    prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
   };

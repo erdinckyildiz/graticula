@@ -230,7 +230,13 @@ None recorded.
    their defaults, focus kept on the widget; a table wider than its widget says *scroll sideways for all N columns*
    beside its count while it is; and on a phone the header's selectors open from a **Filters** button that says how
    many are set (`aria-expanded`, `aria-controls`). Measured on the d-studio fixture at 390 and 1440 px. The
-   designer's native selects remain D-509.)*
+   designer's native selects remain D-509. After that branch's UX review the same day: a chart's bar or slice is named
+   by the category field and what the value counts — *"floors 2, 1 feature"*, a statistic other than a count by the
+   field it is taken of — not *"2: 1"*; the account link is at least 24 by 24 px; and a whole number in a field whose
+   name, alias or column label contains *year* is written without thousands grouping (`1970`, not `1,970`) —
+   INFERRED, listed for confirmation: a name test rather than a 1000–2999 value test, which would ungroup a
+   population of 2,500 too, and a year field named otherwise is still grouped. A range selector's sentence on a year
+   field still groups, since its formatter is not told the field.)*
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew

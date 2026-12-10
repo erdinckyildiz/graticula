@@ -6,7 +6,7 @@
 
   The menu is built from the page's own `#studioNav` each time it opens, so a section a page reveals later — the
   Organization link, shown to an administrator once the session is read — is in it too. It closes on Escape (focus back
-  on its button), on a click outside it, and when a section is chosen.
+  on its button), on a click outside it, when focus leaves it (Tab past its last link), and when a section is chosen.
 
   Its own file, every name in it starts with `stm`, and it adds its own style: Studio's classic scripts share one
   namespace, and the two pages have their own style sheets.
@@ -64,6 +64,10 @@
 
   document.addEventListener("click", event => {
     if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  // Tabbing out of the open sheet closes it, so it does not stay open over the page behind the focus.
+  menu.addEventListener("focusout", event => {
+    if (menu.open && event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
   });
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || !menu.open) return;

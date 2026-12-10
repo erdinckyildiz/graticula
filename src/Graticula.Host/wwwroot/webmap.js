@@ -1940,7 +1940,7 @@ function wmPopupPanel(layer, run, key, title) {
       <p class="lkind popinsert">Insert a field: ${fields.map(f => `<button type="button" class="tiny" data-act="popInsert"
         data-layer="${k}" data-field="${wmEscape(f.name)}">{${wmEscape(f.name)}}</button>`).join(" ")}</p>
       ${expressions.length ? `<p class="lkind popinsert">Insert an expression: ${expressions.map(e => `<button type="button" class="tiny" data-act="popInsert"
-        data-layer="${k}" data-field="${wmEscape(e.name)}" aria-label="Insert the expression ${wmEscape(e.title)}">{${wmEscape(e.name)}}</button>`).join(" ")}</p>` : ""}
+        data-layer="${k}" data-field="${wmEscape(e.name)}" title="{${wmEscape(e.name)}}">${wmEscape(e.title)}</button>`).join(" ")}</p>` : ""}
     </div>
     <label class="lkind" for="popImage-${k}">Image — a field holding its web address (https://…)</label>
     <select id="popImage-${k}">

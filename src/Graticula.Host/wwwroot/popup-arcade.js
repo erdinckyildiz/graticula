@@ -172,6 +172,23 @@
       .replace(/ \(line \d+\)$/, "");
   }
 
+  /**
+   * The sentence a pop-up's reader is given for an expression that was not calculated, after its label: what it uses
+   * and where to see the value, with no register ids (design review of 2026-12-10, item 3).
+   */
+  function readerNote(message, failedLayer = null) {
+    const text = String(message || "");
+    const fn = /The Arcade function (\w+) /.exec(text);
+    const variable = /The profile variable '(\$\w+)'/.exec(text);
+    const what = fn ? fn[1] : variable ? variable[1] : null;
+    if (what && !failedLayer && /not built|not available in Studio/.test(text)) {
+      return `uses ${what}, which Studio cannot calculate yet. Open the map in ArcGIS Map Viewer to see this value.`;
+    }
+    if (failedLayer) return `reads the layer '${failedLayer}', which could not be read. Close the pop-up and click again to retry.`;
+    if (/has no expression named/.test(text)) return "the pop-up names an expression the map does not hold.";
+    return `its expression failed: ${said(text).replace(/\s*\((?:ADR|D)-[^)]*\)/g, "")}`;
+  }
+
   /** An expression's value as the pop-up writes it: null as empty, a number as a number, the rest as Arcade's text. */
   function display(value) {
     if (value === null || value === undefined) return null;
@@ -179,7 +196,7 @@
     return Arcade.toText(value);
   }
 
-  const api = { PREFIX, POPUP_REFUSED_VARIABLES, expressionName, referenced, compile, evaluate, display, said };
+  const api = { PREFIX, POPUP_REFUSED_VARIABLES, expressionName, referenced, compile, evaluate, display, said, readerNote };
 
   if (inNode) module.exports = api;
   else root.GraticulaPopupArcade = api;

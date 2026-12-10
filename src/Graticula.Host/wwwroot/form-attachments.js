@@ -57,7 +57,7 @@
   function canAdd(element, count) {
     const max = Number(element && element.maxAttachmentCount);
     if (Number.isFinite(max) && max > 0 && count >= max) {
-      return { ok: false, said: `${max === 1 ? "One file is" : `${max} files are`} the most this question takes.` };
+      return { ok: false, said: `This takes up to ${max} ${max === 1 ? "file" : "files"}.` };
     }
     return { ok: true, said: "" };
   }
@@ -66,8 +66,9 @@
   function tooFew(element, count) {
     const min = Number(element && element.minAttachmentCount);
     if (!Number.isFinite(min) || min <= 0 || count >= min) return "";
-    const label = (element && element.label) || "Attachments";
-    return `${label} needs ${min === 1 ? "a file" : `at least ${min} files`}; it has ${count === 0 ? "none" : count}.`;
+    const input = inputOf(element);
+    const noun = input.kinds.length && input.kinds.every(k => k === "image") ? "photo" : "file";
+    return `Add at least ${min} ${noun}${min === 1 ? "" : "s"}.`;
   }
 
   /** A new file's name: as chosen, or — `useOriginalFilename: false` — the keyword and the time, keeping its extension. */
@@ -108,7 +109,8 @@ function wmatMarkup(state, uid) {
   const input = FA.inputOf(element);
   const id = `wmat-${uid}`;
   return `<div class="editfield wmf-el wmat" data-wmf-uid="${uid}" data-wmat="${uid}" role="group" aria-labelledby="${id}-label">
-    <span class="field" id="${id}-label">${wmEscape(label)}<span class="wmat-ro lkind" hidden> read-only</span></span>
+    <span class="field" id="${id}-label">${wmEscape(label)}</span>
+    <span class="wmat-ro hint" hidden>Read-only</span>
     ${element.description ? `<p class="hint wmf-desc">${wmEscape(element.description)}</p>` : ""}
     <ul class="wmat-list" id="${id}-list"><li class="hint">The feature's files are listed here when it is edited.</li></ul>
     ${input.signature ? `<p class="hint">A signature is drawn in Field Maps; this card does not draw one.</p>` : `<div class="wmat-add" hidden>
@@ -116,6 +118,7 @@ function wmatMarkup(state, uid) {
         input.capture ? ` capture="environment"` : ""} tabindex="-1" aria-hidden="true">
       <button type="button" class="tiny" data-wmat-add="${uid}" data-focus="wmat-add-${uid}" aria-describedby="${id}-says">${
         input.kinds.length === 1 && input.kinds[0] === "image" ? "Add a photo" : "Add a file"}</button>
+      <p class="hint wmat-now">Files are added and deleted straight away. Cancel does not undo them.</p>
     </div>`}
     <p class="fieldsays wmat-says" id="${id}-says" role="status" aria-live="polite"></p>
   </div>`;
@@ -138,12 +141,12 @@ function wmatDraw(form, uid) {
   const mine = FA.answering(held.element, held.infos);
   const hadFocus = list.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
   list.innerHTML = mine.length
-    ? mine.map(a => `<li><span class="wmat-name">${wmEscape(a.name || `Attachment ${a.id}`)}</span>
+    ? mine.map(a => `<li><span class="wmat-name">${wmEscape(a.name || `Attachment ${a.id}`)}</span><span class="wmat-acts">
         <span class="lkind">${wmEscape(FA.sizeText(a.size))}</span>
         <button type="button" class="tiny" data-wmat-open="${a.id}" data-wmat-of="${uid}" data-focus="wmat-open-${uid}-${a.id}"
           aria-label="Open ${wmEscape(a.name || `attachment ${a.id}`)}">Open</button>${held.editable ? `
         <button type="button" class="tiny danger" data-wmat-delete="${a.id}" data-wmat-of="${uid}" data-focus="wmat-del-${uid}-${a.id}"
-          aria-label="Delete ${wmEscape(a.name || `attachment ${a.id}`)}">Delete</button>` : ""}</li>`).join("")
+          aria-label="Delete ${wmEscape(a.name || `attachment ${a.id}`)}">Delete</button>` : ""}</span></li>`).join("")
     : `<li class="hint">No files yet.</li>`;
   const ro = node.querySelector(".wmat-ro");
   if (ro) ro.hidden = !!held.editable || !!held.isNew;
@@ -329,21 +332,26 @@ if (typeof document !== "undefined") {
     const FA = window.GraticulaFormAttachments;
     const held = wmIdentified.get(form.dataset.editing);
     if (!held || held.isNew) return;
+    let count = 0;
+    let first = null;
     for (const node of form.querySelectorAll("[data-wmat]")) {
       if (node.closest("[hidden]") || node.hidden) continue;
       const state = wmatState.get(node.dataset.wmat);
       if (!state || state.unread) continue;
       const problem = FA.tooFew(state.element, FA.answering(state.element, state.infos).length);
-      if (!problem) continue;
-      event.preventDefault();
-      event.stopImmediatePropagation();
       node.querySelector(".wmat-says").textContent = problem;
-      const said = form.querySelector("#editSays");
-      if (said) said.textContent = `Not saved: ${problem}`;
-      const group = node.closest("details");
-      if (group) group.open = true;
-      (node.querySelector("[data-wmat-add]") || said)?.focus();
-      return;
+      if (!problem) continue;
+      count++;
+      if (!first) first = node;
     }
+    if (!count) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // The question's own line says what; the card's status only how many, so the sentence is not spoken twice.
+    const said = form.querySelector("#editSays");
+    if (said) said.textContent = `Not saved: ${count} ${count === 1 ? "question needs" : "questions need"} attention.`;
+    const group = first.closest("details");
+    if (group) group.open = true;
+    (first.querySelector("[data-wmat-add]") || said)?.focus();
   }, true);
 }

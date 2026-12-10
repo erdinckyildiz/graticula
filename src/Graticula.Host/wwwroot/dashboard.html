@@ -94,7 +94,9 @@
   #studioBar .end { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
   #studioBar .end a.btn { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--control-edge);
                           border-radius: var(--round); text-decoration: none; color: var(--ink); }
-  #dbAccount { color: var(--ink); text-decoration: none; font-weight: 500; }
+  /* At least 24 by 24 px as a target (WCAG 2.5.8), however short the name or narrow the bar (UX review 2026-12-10). */
+  #dbAccount { color: var(--ink); text-decoration: none; font-weight: 500; display: inline-block; line-height: 24px;
+               min-height: 24px; min-width: 24px; box-sizing: border-box; }
   #dbNavMenu .sheet .dbMenuSignIn { display: none; }
   #dbNavMenu { display: none; position: relative; }
   #dbNavMenu > summary { list-style: none; cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
@@ -310,7 +312,7 @@
     #brand .surf { display: none; }
     #studioBar { gap: 8px; }
     #studioBar .end { gap: 6px; flex: 0 1 auto; min-width: 0; }
-    #dbAccount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 30vw; }
+    #dbAccount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 24px; max-width: 30vw; flex: none; }
     #dbLayout > * + * { margin-top: 8px; }
     #dbDesign .ddHead h2 { display: none; }
     #dbHead { padding: 8px 12px; }

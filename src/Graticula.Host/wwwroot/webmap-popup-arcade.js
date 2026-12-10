@@ -95,9 +95,11 @@ function wmpaEvaluate(layer, attributes, info, feature, key) {
     notes() {
       if (!result.errors.size) return "";
       const lines = [...result.errors].map(([name, { message, failedLayer }]) => {
+        // The row's own label, as the reader sees it above; else the expression's title (design review, item 3).
+        const row = (popup.fieldInfos || []).find(f => f && PA.expressionName(f.fieldName) === name);
         const entry = compiled.byName.get(name);
-        const said = entry ? `${entry.title}` : name;
-        return `<li><b>${wmEscape(said)}</b>: ${wmEscape(failedLayer ? `${failedLayer} could not be read. ${message}` : message)}</li>`;
+        const label = (row && row.label) || (entry && entry.title) || name;
+        return `<li><b>${wmEscape(label)}</b>: ${wmEscape(PA.readerNote(message, failedLayer))}</li>`;
       });
       return `<div class="pnote"><p>${result.errors.size === 1 ? "An expression in this pop-up was" : `${result.errors.size} expressions in this pop-up were`} not calculated, and ${result.errors.size === 1 ? "its value is" : "their values are"} shown as a dash:</p><ul>${lines.join("")}</ul></div>`;
     },

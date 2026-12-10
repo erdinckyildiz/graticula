@@ -146,3 +146,14 @@ test("an engine error is worded for a pop-up's reader: not a form, not Field Map
   assert.equal(PA.said("The Arcade function Union is not built in Studio's form engine: geometry operations are not built in Studio's form engine (ADR-313, D-476); Field Maps runs them. (line 1)"),
     "The Arcade function Union is not built in Studio's Arcade: geometry operations are not built in Studio's Arcade (ADR-313, D-476); ArcGIS's map viewer runs them.");
 });
+
+test("the reader's note names what an expression uses and where to see it, with no register ids", () => {
+  assert.equal(PA.readerNote("The Arcade function Union is not built in Studio's form engine: geometry operations are not built in Studio's form engine (ADR-313, D-476); Field Maps runs them. (line 1)"),
+    "uses Union, which Studio cannot calculate yet. Open the map in ArcGIS Map Viewer to see this value.");
+  assert.equal(PA.readerNote("The profile variable '$graph' is not available in Studio's form engine: a knowledge graph is not served by this server."),
+    "uses $graph, which Studio cannot calculate yet. Open the map in ArcGIS Map Viewer to see this value.");
+  assert.match(PA.readerNote("The layer this expression reads could not be read: 403", "Rivers"), /^reads the layer 'Rivers', which could not be read/);
+  assert.equal(PA.readerNote("The pop-up has no expression named 'x'."), "the pop-up names an expression the map does not hold.");
+  const other = PA.readerNote("Expected an expression (ADR-313, D-476) (line 2)");
+  assert.doesNotMatch(other, /ADR-|D-\d|line/);
+});

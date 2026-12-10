@@ -37,10 +37,12 @@ test("the input type sets what the picker offers and whether it asks the camera;
 
 test("the most files stops adding, the fewest refuses the save", () => {
   assert.equal(FA.canAdd({ maxAttachmentCount: 2 }, 1).ok, true);
-  assert.deepEqual(FA.canAdd({ maxAttachmentCount: 2 }, 2), { ok: false, said: "2 files are the most this question takes." });
+  assert.deepEqual(FA.canAdd({ maxAttachmentCount: 2 }, 2), { ok: false, said: "This takes up to 2 files." });
   assert.equal(FA.canAdd({}, 50).ok, true);
-  assert.equal(FA.tooFew({ minAttachmentCount: 1, label: "Site photo" }, 0), "Site photo needs a file; it has none.");
-  assert.equal(FA.tooFew({ minAttachmentCount: 3 }, 1), "Attachments needs at least 3 files; it has 1.");
+  assert.equal(FA.tooFew({ minAttachmentCount: 1, label: "Site photo" }, 0), "Add at least 1 file.");
+  assert.equal(FA.tooFew({ minAttachmentCount: 1, inputType: { type: "image" } }, 0), "Add at least 1 photo.");
+  assert.equal(FA.canAdd({ maxAttachmentCount: 1 }, 1).said, "This takes up to 1 file.");
+  assert.equal(FA.tooFew({ minAttachmentCount: 3 }, 1), "Add at least 3 files.");
   assert.equal(FA.tooFew({ minAttachmentCount: 1 }, 1), "");
   assert.equal(FA.tooFew({}, 0), "");
 });
