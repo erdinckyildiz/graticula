@@ -904,7 +904,7 @@ internal static class FeatureServerQueryParameters
         HashSet<string> known = [.. allFields.Select(f => f.Name), .. computed];
 
         // <b>A group expression is ordered by as written — 2026-11-20 (ADR-083 condition 2).</b> ArcGIS Map Viewer orders a
-        // date histogram by the same CASE it groups by; the expression is answered as Expr1, Expr2… (D-301), so the text is
+        // date histogram by the same CASE it groups by; the expression is answered as EXPR_1, EXPR_2… (D-301, D-430), so the text is
         // matched to the group it names, in the order TryStatistics names them, and never passed on.
         Dictionary<string, string> grouped = new(StringComparer.Ordinal);
 
@@ -917,7 +917,7 @@ internal static class FeatureServerQueryParameters
             {
                 if (!fieldNames.Contains(part) && StatisticExpression.IsExpression(part))
                 {
-                    string name = $"Expr{grouped.Count + 1}";
+                    string name = StatisticExpression.GroupName(grouped.Count + 1);
                     grouped[Spaced(part)] = name;
                     known.Add(name);
                 }
@@ -2043,7 +2043,7 @@ internal static class FeatureServerQueryParameters
         foreach (string field in groups.Split(
             ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            // D-301: an expression groups too, answered as Expr1, Expr2… as ArcGIS answers it, each parsed and bound by
+            // D-301: an expression groups too, answered as EXPR_1, EXPR_2… as ArcGIS's hosted layers answer it (D-430), each parsed and bound by
             // the where grammar with placeholders of its own.
             if (!known.TryGetValue(field, out string? actual) && groupExpressions is not null && StatisticExpression.IsExpression(field))
             {
@@ -2060,7 +2060,7 @@ internal static class FeatureServerQueryParameters
                     return false;
                 }
 
-                groupExpressions.Add(new GroupExpression($"Expr{groupExpressions.Count + 1}", grouped!));
+                groupExpressions.Add(new GroupExpression(StatisticExpression.GroupName(groupExpressions.Count + 1), grouped!));
                 continue;
             }
 

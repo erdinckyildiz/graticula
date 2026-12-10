@@ -41,13 +41,14 @@ public sealed class StatisticOverAnExpressionTests : ArcGisClient
     }
 
     /// <summary>
-    /// D-301: an expression groups, answered as <c>Expr1</c> as Esri's server answers one (sampleserver6, 2026-10-18), and
+    /// D-301: an expression groups, answered as <c>EXPR_1</c> as ArcGIS's hosted layers answer one (D-430: ArcGIS Online and
+    /// Enterprise 11.3, measured 2026-12-10; sampleserver6's <c>Expr1</c> until then), and
     /// the groups together hold every feature. An expression in the order was refused as sampleserver6 (10.9.1) refuses it,
     /// until 2026-11-20: ArcGIS Map Viewer orders a histogram by the expression it groups by, and ArcGIS Online's hosted
     /// layers (version 12, <c>useStandardizedQueries</c>) answer that order, DESC included — so it is ordered by now.
     /// </summary>
     [Fact]
-    public async Task A_grouped_expression_is_answered_as_expr1_and_covers_every_feature()
+    public async Task A_grouped_expression_is_answered_as_EXPR_1_and_covers_every_feature()
     {
         string layer = $"/rest/services/{Queryable()}/FeatureServer/0";
         string oid = (await GetJsonAsync(layer)).GetProperty("objectIdField").GetString()!;
@@ -58,7 +59,7 @@ public sealed class StatisticOverAnExpressionTests : ArcGisClient
         string grouped = Uri.EscapeDataString($"FLOOR({oid}/100)");
         JsonElement answer = await GetJsonAsync($"{layer}/query?where=1%3D1&outStatistics={statistics}&groupByFieldsForStatistics={grouped}");
 
-        Assert.Contains(answer.GetProperty("fields").EnumerateArray(), f => f.GetProperty("name").GetString() == "Expr1");
+        Assert.Contains(answer.GetProperty("fields").EnumerateArray(), f => f.GetProperty("name").GetString() == "EXPR_1");
         Assert.Equal(total, answer.GetProperty("features").EnumerateArray()
             .Sum(f => f.GetProperty("attributes").GetProperty("n").GetInt64()));
 
@@ -70,7 +71,7 @@ public sealed class StatisticOverAnExpressionTests : ArcGisClient
             token!, null);
         Assert.Equal(200, (int)code);
         double[] keys = [.. JsonDocument.Parse(body).RootElement.GetProperty("features").EnumerateArray()
-            .Select(f => f.GetProperty("attributes").GetProperty("Expr1").GetDouble())];
+            .Select(f => f.GetProperty("attributes").GetProperty("EXPR_1").GetDouble())];
         Assert.Equal(keys.OrderByDescending(k => k), keys);
     }
 
