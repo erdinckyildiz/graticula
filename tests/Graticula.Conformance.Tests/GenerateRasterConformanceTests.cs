@@ -672,4 +672,101 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
             }
         }
     }
+
+    /// <summary>
+    /// D-524: a spatial analysis is not queued behind GenerateRaster runs. Two large runs are submitted, so under the one
+    /// queue ADR-222 began with a CreateBuffers submitted after them waited for both; with a slot of its own it finishes
+    /// while the second run is still waiting or running. The runs are cancelled once that is seen.
+    /// </summary>
+    [Fact]
+    public async Task A_spatial_analysis_is_not_queued_behind_raster_runs()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        using HttpClient http = Unverified();
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string dem = $"zz_q_{stamp}";
+        string input = (Environment.GetEnvironmentVariable(QueryCapabilityConformanceTests.LayerVariable) ?? "hosted/ci_buildings").Trim('/');
+        const string Analysis = "/rest/services/System/SpatialAnalysisTools/GPServer";
+        List<string> made = [dem, $"zz_q1_{stamp}", $"zz_q2_{stamp}"];
+        List<string> runs = [];
+
+        using (MultipartFormDataContent form = new())
+        {
+            form.Add(new ByteArrayContent(LargePlane(6144)), "file", "large.tif");
+            form.Add(new StringContent(dem), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, $"{root}/admin/coverages/upload") { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage uploaded = await http.SendAsync(upload);
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        }
+
+        try
+        {
+            foreach (string output in made.Skip(1))
+            {
+                (int status, JsonElement submitted) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/submitJob", new Dictionary<string, string>
+                {
+                    ["rasterFunction"] = "Slope",
+                    ["functionArguments"] = Json(new { Raster = new { url = $"{root}/rest/services/hosted/{dem}/ImageServer" } }),
+                    ["outputName"] = Json(new { serviceProperties = new { name = output } }),
+                    ["f"] = "json",
+                });
+                Assert.True(status == 200, submitted.ToString());
+                runs.Add(submitted.GetProperty("jobId").GetString()!);
+            }
+
+            (int asked, JsonElement buffering) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Analysis}/CreateBuffers/submitJob", new Dictionary<string, string>
+            {
+                ["inputLayer"] = Json(new { url = $"{root}/rest/services/{input}/FeatureServer/0" }),
+                ["distances"] = "[10]",
+                ["units"] = "Meters",
+                ["f"] = "json",
+            });
+            Assert.True(asked == 200, buffering.ToString());
+            string buffers = buffering.GetProperty("jobId").GetString()!;
+
+            string state = "";
+            for (int i = 0; i < 600 && state is not ("esriJobSucceeded" or "esriJobFailed" or "esriJobCancelled"); i++)
+            {
+                await Task.Delay(100);
+                (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Analysis}/CreateBuffers/jobs/{buffers}?f=json");
+                state = read.GetProperty("jobStatus").GetString()!;
+            }
+
+            // Read the moment the analysis is seen done: the second raster run cannot have finished unless both did.
+            (_, JsonElement second) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{runs[1]}?f=json");
+            Assert.Equal("esriJobSucceeded", state);
+            Assert.True(second.GetProperty("jobStatus").GetString() is "esriJobSubmitted" or "esriJobWaiting" or "esriJobExecuting",
+                $"The second raster run was {second.GetProperty("jobStatus").GetString()} when the analysis finished, so this did not show the analysis jumping the queue.");
+        }
+        finally
+        {
+            foreach (string job in runs)
+            {
+                await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/jobs/{job}/cancel", new Dictionary<string, string> { ["f"] = "json" });
+            }
+
+            foreach (string job in runs)
+            {
+                for (int i = 0; i < 240; i++)
+                {
+                    (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}?f=json");
+                    if (read.GetProperty("jobStatus").GetString() is "esriJobCancelled" or "esriJobSucceeded" or "esriJobFailed")
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(250);
+                }
+            }
+
+            foreach (string name in made)
+            {
+                using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
+                remove.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage _ = await http.SendAsync(remove);
+            }
+        }
+    }
 }
