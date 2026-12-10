@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>0bb0b072</code> · 2026-12-10 23:28</p>
+<p class="stamp">Generated from commit <code>85336117</code> · 2026-12-11 00:56</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">312</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
 <div class="kpi good"><div class="kpi-v">831/869</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">27 live · 11 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
-<div class="kpi warn"><div class="kpi-v">37</div><div class="kpi-l">open debts</div><div class="kpi-n">405 repaid · 23 waiting on a trigger · 2 partly</div></div>
+<div class="kpi warn"><div class="kpi-v">36</div><div class="kpi-l">open debts</div><div class="kpi-n">411 repaid · 23 waiting on a trigger · 2 partly</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">7847</div><div class="kpi-l">tests</div><div class="kpi-n">825 source files, 367,758 lines</div></div>
+<div class="kpi good"><div class="kpi-v">7894</div><div class="kpi-l">tests</div><div class="kpi-n">827 source files, 370,062 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">68 items</span></div><p><b>27 ADR conditions</b> outstanding across 22 decisions — the largest commitment on this page.</p><p><b>37 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">67 items</span></div><p><b>27 ADR conditions</b> outstanding across 22 decisions — the largest commitment on this page.</p><p><b>36 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -533,27 +533,26 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-465</td><td>An append into a registered layer is an applyEdits batch, so it is bounded by the edit ceiling and cannot upsert or truncate.</td><td class="muted-t">Somebody appends more rows to a registered layer than the ceiling allows and cannot split the file, or asks for upsert…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-467</td><td>JSON Lines is read as one GeoJSON feature per line, and that is INFERRED.</td><td class="muted-t">A client sends JSON Lines this reader refuses, or Esri documents the line.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-469</td><td>Four parts of extractChanges were refused by name; two still are, and a third only where the reference says it is honoured.</td><td class="muted-t">An ArcGIS client is seen sending one of them here (ADR-311 §9).</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-472</td><td>An offline replica does not carry its layer&#x27;s contingent values.</td><td class="muted-t">Esri publishes the blob&#x27;s encoding, or a mobile geodatabase written by Pro with contingent values is available to read…</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-473</td><td>ArcGIS Pro&#x27;s publish does not bring a layer&#x27;s contingent values in.</td><td class="muted-t">Esri documents the storage, or GDAL reads it.</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-475</td><td>A contingent-values definition grows through ArcGIS&#x27;s door and is replaced whole through Studio&#x27;s; neither deleteFromDefinition nor updateDefinition changes one.</td><td class="muted-t">A client sends deleteFromDefinition or updateDefinition with contingent values, or Esri documents either.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-476</td><td>Studio&#x27;s Arcade has no FeatureSet, geometry or portal functions.</td><td class="muted-t">A user&#x27;s form needs one of them in Studio&#x27;s editor, or the refusals are met in a review.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-477</td><td>Attachment and relationship elements are not edited in Studio&#x27;s form, and some input types are drawn as text boxes.</td><td class="muted-t">A user authors a relationship element in Studio, or edits attachments through Studio&#x27;s form.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-484</td><td>Four field types are served to a protobuf reader as Any.</td><td class="muted-t">A public or controlled ArcGIS layer is found with one of the four, or Esri publishes the .proto.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-485</td><td>The protobuf encoding was observed on ArcGIS Online only, not on ArcGIS Enterprise.</td><td class="muted-t">The QA portal serves again, or any public ArcGIS Enterprise 11.2+ layer with a definition is found: its answer is…</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-486</td><td>The authorities a client certificate must chain to are a file read at start, not set from the admin API.</td><td class="muted-t">A site asks to add a certificate authority without a restart, or ADR-014 condition on the trust store comes due.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-497</td><td>A node that cannot be asked holds automatic failover.</td><td class="muted-t">A held failover is reported from a real deployment, or a site runs more than two nodes.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-498</td><td>A long write anywhere in the database widens every sync.</td><td class="muted-t">Bound it: ignore a writer older than a configured limit (it will commit at a time no sync can wait for), or count only…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-501</td><td>The designer edits part of what the runtime draws.</td><td class="muted-t">A user who designs dashboards in Studio alone and needs one of them</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-502</td><td>The dashboard map draws renderers with its own small copy of the map viewer&#x27;s symbol code.</td><td class="muted-t">A renderer that draws differently in the two, or the next page that needs it</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-509</td><td>What the first design review of the dashboard screens left.</td><td class="muted-t">The second design review, or a user who meets one</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-521</td><td>Every input of a GenerateRaster run is in one spatial reference, sampled nearest-neighbour onto the first&#x27;s grid.</td><td class="muted-t">A run refused for its SRID, or a calculation whose nearest-neighbour sampling of a coarser input shows as blocks</td><td><span class="pill cond">PARTLY</span></td></tr>
 <tr class=""><td class="id">D-525</td><td>A locator&#x27;s index lives in each node&#x27;s memory, is built again after every restart and is never evicted.</td><td class="muted-t">A deployment whose locators together pass a gigabyte, or a complaint about the first search after a restart</td><td><span class="pill cond">PARTLY</span></td></tr>
 <tr class=""><td class="id">D-527</td><td>A layer that has only a full-address field costs nine times the memory and has a slow tail.</td><td class="muted-t">A customer whose address layer has one text field, or a measured query past a second</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-536</td><td>A data expression runs in the page over at most 5,000 records a layer, and its ROWIDs are positions.</td><td class="muted-t">A data expression over a layer larger than the cap that a dashboard depends on, or a script that reads ROWID as an…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-564</td><td>A node that remembers an older timeline can be sent to a returned, unfenced old primary.</td><td class="muted-t">A site of several nodes without shared server directories asks for automatic failover, or the case is observed.</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-569</td><td>Studio&#x27;s map viewer reads no popupInfo.popupElements, and writes no Arcade expression.</td><td class="muted-t">A map built in Map Viewer whose pop-up is drawn differently in Studio is reported, or a user asks to write an…</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-599</td><td>No change to a layer&#x27;s contingent values raises a webhook event.</td><td class="muted-t">A webhook owner asks to hear of contingent-value changes, or ADR-266 takes up LayerDefinitionChanged.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-600</td><td>An offline replica of a layer with subtypes carries no contingent values.</td><td class="muted-t">An offline replica carries its layer&#x27;s subtypes (ADR-288), or a Pro-written file with subtypes and contingent values is…</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-601</td><td>A geodatabase import refuses an archive&#x27;s whole contingent-values definition when one value offers NULL on a column every row filled.</td><td class="muted-t">An owner&#x27;s archive is refused for this, or the importer takes a geodatabase field&#x27;s nullability from its declaration.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-604</td><td>Studio&#x27;s Pop-up panel does not author popupElements.</td><td class="muted-t">A user asks to build an element pop-up in Studio, or edits one Map Viewer wrote.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-605</td><td>A dashboard&#x27;s map draws a vector-tile basemap as OpenStreetMap.</td><td class="muted-t">A dashboard whose web map has a vector-tile basemap, or a second page that needs one</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
-<p class="sub">405 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
+<p class="sub">411 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
 </section>
 <section><h2>Assumptions</h2>
 <p class="sub">Invalidating one triggers a review of every ADR that rests on it. The unvalidated majority is the honest state of the project, not an oversight.</p>
@@ -655,21 +654,21 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>What is verified</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">2905</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:41.4%"></div></div><div class="bar-n">1204</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:36.4%"></div></div><div class="bar-n">1058</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:22.7%"></div></div><div class="bar-n">658</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:21.1%"></div></div><div class="bar-n">613</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:16.5%"></div></div><div class="bar-n">479</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">2920</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:41.2%"></div></div><div class="bar-n">1204</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:36.4%"></div></div><div class="bar-n">1062</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:22.5%"></div></div><div class="bar-n">658</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:21.0%"></div></div><div class="bar-n">613</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:17.0%"></div></div><div class="bar-n">495</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:8.4%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.5%"></div></div><div class="bar-n">131</div></div>
-<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:4.3%"></div></div><div class="bar-n">124</div></div>
+<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:4.2%"></div></div><div class="bar-n">124</div></div>
 <div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.6%"></div></div><div class="bar-n">106</div></div>
 <div class="bar"><div class="bar-l">Providers.MySql</div><div class="bar-t"><div class="bar-f" style="width:2.4%"></div></div><div class="bar-n">70</div></div>
 <div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:2.0%"></div></div><div class="bar-n">59</div></div>
+<div class="bar"><div class="bar-l">Offline.Sqlite</div><div class="bar-t"><div class="bar-f" style="width:1.9%"></div></div><div class="bar-n">55</div></div>
 <div class="bar"><div class="bar-l">Render.Skia</div><div class="bar-t"><div class="bar-f" style="width:1.7%"></div></div><div class="bar-n">50</div></div>
 <div class="bar"><div class="bar-l">Raster.Tiff</div><div class="bar-t"><div class="bar-f" style="width:1.7%"></div></div><div class="bar-n">49</div></div>
-<div class="bar"><div class="bar-l">Offline.Sqlite</div><div class="bar-t"><div class="bar-f" style="width:1.5%"></div></div><div class="bar-n">43</div></div>
 <div class="bar"><div class="bar-l">Providers.SqlServer</div><div class="bar-t"><div class="bar-f" style="width:1.0%"></div></div><div class="bar-n">29</div></div>
 <div class="bar"><div class="bar-l">Security.Argon2</div><div class="bar-t"><div class="bar-f" style="width:0.8%"></div></div><div class="bar-n">24</div></div>
 </div></section>
@@ -718,20 +717,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
-<li><code>0bb0b072</code><time>2026-12-10</time><span>Merge d-fix: D-579 (migration 150), keywords after the file, gdbVersion on reads, EXPR_n, extractChanges filters</span></li>
-<li><code>30ec8f8f</code><time>2026-12-10</time><span>Merge d-pro: grapy against Pro 3.7 (D-397, D-411 repaid; D-415, D-417 narrowed)</span></li>
-<li><code>6c8dcbd6</code><time>2026-12-10</time><span>Repay D-397 and D-411; narrow D-415 and D-417; note D-410, D-418 and D-419 against the Pro sweep</span></li>
-<li><code>21a5f31c</code><time>2026-12-10</time><span>grapy keeps archive history, attachment keys and four management tools as Pro 3.7 does (D-411, D-415, D-417)</span></li>
-<li><code>a2444084</code><time>2026-12-10</time><span>grapy buffers geodesically on every side, end, seam and pole as Pro 3.7 does (D-397)</span></li>
-<li><code>852a08d2</code><time>2026-12-10</time><span>Registers: D-579, D-589, D-430 and D-463 repaid; D-460 and D-469 narrowed</span></li>
-<li><code>0781ed40</code><time>2026-12-10</time><span>extractChanges filters by a point, multipoint or polyline, and ignores includeRelated where the reference does (D-469, narrowed)</span></li>
-<li><code>3328f95e</code><time>2026-12-10</time><span>A grouped expression is answered as EXPR_1, as ArcGIS&#x27;s hosted layers answer it (D-430)</span></li>
-<li><code>163f3ac4</code><time>2026-12-10</time><span>The query parser ignores gdbVersion on a read (D-463, the half the last commit left out)</span></li>
-<li><code>6ba415c9</code><time>2026-12-10</time><span>A non-default gdbVersion is ignored on a read and still refused on an edit (D-463)</span></li>
-<li><code>9b1c812e</code><time>2026-12-10</time><span>A keywords part after the file is kept, on addAttachment and updateAttachment (D-589)</span></li>
-<li><code>2c38ccc1</code><time>2026-12-10</time><span>A member who ran a job can be removed, their jobs with them (D-579, migration 150)</span></li>
-<li><code>e83d42c9</code><time>2026-12-10</time><span>Merge d-studio: Studio debts and the ux review&#x27;s fixes</span></li>
-<li><code>ec682b6f</code><time>2026-12-10</time><span>Studio after the d-studio UX review: named Insert buttons, the attachment card&#x27;s honest note, named chart bars, years ungrouped (D-552, D-477, D-509)</span></li>
+<li><code>85336117</code><time>2026-12-11</time><span>Merge e-svc: queryAttachments GlobalIDs, Double codes in protobuf, client certificate authorities from the admin API, queryBins snapToData last and stack/split (D-486 repaid; D-461, 462, 484 narrowed)</span></li>
+<li><code>11eff471</code><time>2026-12-11</time><span>Merge e-studio: Map Viewer pop-up elements, related records and dynamic choices, dashboard push-down and shared symbols, after two ux reviews (D-569, D-502 repaid; D-477, D-536 narrowed)</span></li>
+<li><code>f87913b3</code><time>2026-12-11</time><span>The pop-up&#x27;s header stays over its charts, the related line says only the count, and a one-colour swatch matches the map</span></li>
+<li><code>6fad33ef</code><time>2026-12-11</time><span>queryBins stacks and splits by a category in the shapes ArcGIS Online answers (D-461 narrowed)</span></li>
+<li><code>6738263d</code><time>2026-12-11</time><span>queryBins reads snapToData: last for the fixed units, bins running backward from the last value (D-461 narrowed)</span></li>
+<li><code>618d8686</code><time>2026-12-11</time><span>The dashboard&#x27;s map after its UX review: a legend tool, the web map&#x27;s basemap, one widget filling a phone (ADR-320)</span></li>
+<li><code>033a0232</code><time>2026-12-11</time><span>The form after its UX review: a named dynamic choice, stale values refused, read-only as a note (D-477)</span></li>
+<li><code>38049392</code><time>2026-12-11</time><span>The element pop-up after its UX review: drawn charts, one title, and expressions kept named (D-569)</span></li>
+<li><code>cd8b7088</code><time>2026-12-11</time><span>Merge e-pro: grapy against Pro 3.7, the rest of the sweep (D-409, 413, 415, 416 narrowed)</span></li>
+<li><code>c999c63a</code><time>2026-12-11</time><span>Client certificate authorities are added and removed from the admin API without a restart (D-486 repaid)</span></li>
+<li><code>eecc9e09</code><time>2026-12-11</time><span>A contingent value&#x27;s code on a Double field is written to protobuf as observed: field 7, a double (D-484 narrowed, D-485 searched)</span></li>
+<li><code>11c4b9da</code><time>2026-12-11</time><span>queryAttachments reads REL_GLOBALID and the attachment&#x27;s GlobalID, and attachmentProperties names each fieldName (D-462 narrowed)</span></li>
+<li><code>0359fd53</code><time>2026-12-11</time><span>Merge e-cv: contingent values through ArcGIS&#x27;s doors, in a replica and from a geodatabase (D-475, D-472, D-473)</span></li>
+<li><code>3b4fb085</code><time>2026-12-11</time><span>A geodatabase import brings the archive&#x27;s contingent values in (D-473, ADR-312 §5.8)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>
