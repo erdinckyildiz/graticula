@@ -168,12 +168,18 @@ class Tools(unittest.TestCase):
         frequency = arcpy.analysis.Frequency(self.parcels, self.out("fq"), "kind", "value").getOutput(0)
         self.assertEqual(sorted(self.rows(frequency, ["kind", "FREQUENCY", "value"])), [("a", 2, 3.0), ("b", 1, 4.0)])
 
-    def test_multiple_ring_buffer_writes_bands(self):
+    def test_multiple_ring_buffer_writes_bands_or_whole_buffers(self):
+        # ALL cuts bands; NONE keeps each buffer whole, the widest first (ArcGIS Pro 3.7, measured 2026-12-10, D-415 —
+        # this test pinned bands under NONE until then).
         out = arcpy.analysis.MultipleRingBuffer(self.wells, self.out("rings"), [10, 20], "Meters",
                                                 dissolve_option="NONE").getOutput(0)
         got = self.rows(out, ["well", "distance", "SHAPE@AREA"])
-        self.assertEqual([r[:2] for r in got[:2]], [("w0", 10.0), ("w0", 20.0)])
-        self.assertAlmostEqual(got[1][2] / got[0][2], 3.0, places=2)  # π(20²−10²) over π·10²
+        self.assertEqual([r[:2] for r in got[:2]], [("w0", 20.0), ("w0", 10.0)])
+        self.assertAlmostEqual(got[0][2] / got[1][2], 4.0, places=2)  # π·20² over π·10²
+        bands = arcpy.analysis.MultipleRingBuffer(self.wells, self.out("bands"), [10, 20], "Meters").getOutput(0)
+        inner, outer = (shape._shape for _, shape in sorted(self.rows(bands, ["distance", "SHAPE@"]),
+                                                             key=lambda r: r[0]))
+        self.assertLess(inner.intersection(outer).area, 1e-6)          # bands do not overlap
 
     def test_pairwise_tools_answer_as_their_classic_twins(self):
         out = arcpy.analysis.PairwiseIntersect([self.parcels, self.zones], self.out("pi")).getOutput(0)

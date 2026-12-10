@@ -137,10 +137,25 @@ class Geometry(_Case):
         self.equal("Length3D(Polyline({paths: [[[0,0],[3,4]]], spatialReference: {wkid: 3857}}), 'kilometers')", 0.005)
 
     def test_geodetic_buffer_and_densify(self):
-        # 64 sides of a geodesic radius of 1,000 m: 32 r² sin(2π/64) = 3,136,548 m², within a part in a thousand.
+        # 256 sides of a geodesic radius of 1,000 m (grapy._geodesic's circle since 2026-12-10, D-397):
+        # 128 r² sin(2π/256) = 3,141,277 m², within a part in ten thousand.
         area = evaluate("AreaGeodetic(BufferGeodetic(Point({x: 10, y: 50, spatialReference: {wkid: 4326}}), 1, "
                         "'kilometers'), 'square-meters')")
-        self.assertAlmostEqual(area / 3136548.0, 1.0, places=3)
+        self.assertAlmostEqual(area / 3141277.0, 1.0, places=4)
+        # A 2,000 km line along 60° N, its segment a geodesic: every vertex of a 50 km buffer is 50 km from the
+        # geodesic on the ellipsoid to within a chord's sagitta, 3.75 m (one projection at the centroid was 204 m off).
+        line = ("Polyline({paths: [[[0,60],[36,60]]], spatialReference: {wkid: 4326}})")
+        ring = evaluate(f"BufferGeodetic({line}, 50, 'kilometers').rings[0]")
+        import numpy
+        from pyproj import Geod
+        geod = Geod(ellps="WGS84")
+        lonlat = numpy.asarray([[p.shape.x, p.shape.y] for p in ring], float)
+        path = numpy.vstack([[0, 60], geod.npts(0, 60, 36, 60, 4000), [36, 60]])
+        worst = 0.0
+        for lon, lat in lonlat[:: max(1, len(lonlat) // 80)]:
+            metres = geod.inv(numpy.full(len(path), lon), numpy.full(len(path), lat), path[:, 0], path[:, 1])[2]
+            worst = max(worst, abs(metres.min() - 50000))
+        self.assertLess(worst, 5)
         # Ten degrees of the equator, 1,113,195 m, in pieces of at most 100 km: 12 pieces, 13 points.
         self.equal("Count(DensifyGeodetic(Polyline({paths: [[[0,0],[10,0]]], spatialReference: {wkid: 4326}}), "
                    "100000, 'meters').paths[0])", 13)

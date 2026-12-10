@@ -23,5 +23,8 @@ GRAPY=D:/temp/grapy-env/Scripts/python.exe
 `cases/zm.py` (2026-11-20, D-412) is not a module of arcpy but a cut across the general tools: the same tools on
 inputs with z and m, compared with z and m (`compare._z_distance`, `_m_distance`).
 
+`cases/geodesic.py` (2026-12-10, D-397) is another cut: the three buffer tools' sides, flat ends, antimeridian and
+poles, in WGS 84, Web Mercator, polar stereographic and UTM ([results/geodesic.md](results/geodesic.md)).
+
 Not compared on this machine: `arcpy.locref` and `arcpy.topographic` (their extensions are not licensed here). Checked
 again 2026-11-20: both still fail with ERROR 000824.
