@@ -372,8 +372,19 @@ internal sealed partial class ToolRunner : BackgroundService
             throw new InvalidOperationException($"The image service given as {name} was removed after the run was submitted.");
         }
 
-        Graticula.Coverages.CoverageInfo info = coverage.Info;
-        using Graticula.Coverages.ICoverageReader reader = await _readers.OpenAsync(coverage.Path, cancellation).ConfigureAwait(false);
+        // D-557: a mosaic is read as its service draws it with no mosaicRule and no time — its images in their own order,
+        // ZOrder first (ADR-230 condition 5) — through the reader its exports use, as GenerateRaster reads one (D-520).
+        (Graticula.Coverages.ICoverageReaderFactory drawn, string? refused) = await ImageServerEndpoints.MosaicReadersAsync(
+            new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = _services },
+            _ => null, coverage, _readers, coverage.Info.Extent, cancellation).ConfigureAwait(false);
+
+        if (refused is not null)
+        {
+            throw new InvalidOperationException(refused);
+        }
+
+        using Graticula.Coverages.ICoverageReader reader = await drawn.OpenAsync(coverage.Path, cancellation).ConfigureAwait(false);
+        Graticula.Coverages.CoverageInfo info = reader.Info;
         string raw = Path.Combine("inputs", name + ".f64");
 
         await using (FileStream file = File.Create(Path.Combine(directory, raw)))

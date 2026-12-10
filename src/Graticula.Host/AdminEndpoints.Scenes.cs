@@ -41,7 +41,8 @@ internal sealed record SceneFromLayerRequest(
 /// </summary>
 internal sealed record SceneSource(
     string Service, string? Folder, int Layer, string? HeightField, string? BaseField, string? Title, string? Colour,
-    double? HeightScale, bool? OnTheGround, Guid ServiceId, DateTimeOffset Built, bool? AutoRebuild = null)
+    double? HeightScale, bool? OnTheGround, Guid ServiceId, DateTimeOffset Built, bool? AutoRebuild = null,
+    string? TableVersion = null)
 {
     /// <summary>The item resource it is kept as: private, so only the scene layer's owner and administrators read it.</summary>
     internal const string Path = "graticula/scene-source.json";
@@ -53,7 +54,7 @@ internal sealed record SceneSource(
 /// <summary>A package made from a layer, before it is kept.</summary>
 internal sealed record SceneMade(
     byte[] Package, string Title, string Counted, string Noun, int Count, PublishedService Service, int Index,
-    string? Partial = null);
+    string? Partial = null, string? TableVersion = null);
 
 internal static partial class AdminEndpoints
 {
@@ -138,8 +139,13 @@ internal static partial class AdminEndpoints
         SceneFromLayerRequest request, PublishedService service, ServiceContexts contexts, CancellationToken cancellation,
         byte[]? previous = null)
     {
+        // D-562: a registered table's version, read before its rows are, so an edit made outside this server during the
+        // build leaves the package stamped with the version before it and the sweep makes it again (RegisteredTableVersion).
+        string? version = request.Layer is { } index && service.LayerOrTable(index) is { } layer
+            ? await RegisteredTableVersion.OfAsync(contexts, layer, cancellation).ConfigureAwait(false)
+            : null;
         (SceneMade? made, IResult? refused) = await MakeSceneCoreAsync(request, service, contexts, cancellation, previous).ConfigureAwait(false);
-        return made is not null ? (made, 200, null)
+        return made is not null ? (made with { TableVersion = version }, 200, null)
             : refused is IStatusCodeHttpResult { StatusCode: { } code } and IValueHttpResult { Value: { } value }
                 ? (null, code, JsonSerializer.Serialize(value) is var text && JsonDocument.Parse(text).RootElement.TryGetProperty("error", out JsonElement e)
                     && e.TryGetProperty("message", out JsonElement m) ? m.GetString() : text)
@@ -465,7 +471,7 @@ internal static partial class AdminEndpoints
         SceneSource source = new(
             made.Service.Name, string.IsNullOrEmpty(made.Service.Folder) ? null : made.Service.Folder, made.Index, request.HeightField,
             request.BaseField, request.Title, request.Colour, request.HeightScale, request.OnTheGround, made.Service.Id, DateTimeOffset.UtcNow,
-            autoRebuild);
+            autoRebuild, made.TableVersion);
 
         // The store adds only where nothing is, or replaces only where something is: a first build adds, a rebuild replaces.
         IItemResourceStore resources = services.GetRequiredService<IItemResourceStore>();

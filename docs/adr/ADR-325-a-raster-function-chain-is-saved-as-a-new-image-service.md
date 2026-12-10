@@ -140,12 +140,26 @@ already computes them; a second implementation would answer a saved slope differ
    time. A chain nests through `Raster`; the calculator's `Rasters` may themselves be chains. Clipping by extent is
    `context.extent`; by polygon is `Clip`.
 4. **The output grid** is the first input's own, at full resolution, trimmed by `context.extent` when given. Every
-   other calculator input must be in the same reference (refused by name otherwise, D-521) and is sampled at each output
+   other calculator input ~~must be in the same reference (refused by name otherwise, D-521) and~~ is sampled at each output
    cell's centre, nearest neighbour; outside it the cell has no value. `ExtentType`/`CellsizeType` other than `0`
-   (`FirstOf`) are refused by name.
+   (`FirstOf`) are refused by name. *(Amended 2026-12-10, D-521 narrowed: an input in another reference is no longer
+   refused. Each block's cell centres are carried into that input's reference through a control grid of about one point
+   per 64 cells, projected by `IProjector` in one batch per block and interpolated between — `CoverageWarp`, whose error
+   ADR-043 condition 2 measured — and sampled there, nearest neighbour (`WarpedGridSource`). An image with no reference is
+   still refused beside one with a reference. Nearest neighbour is kept for the reason `CoverageWarp` gives: the file
+   does not say whether a surface is continuous or classified (INFERRED). `outSR`, an extent in another reference,
+   bilinear or cubic resampling, `cellSize` and `snapRaster` remain D-521.)*
 5. **Running.** A submission is checked at once (inputs readable, the chain parsed and fitted to each input's bands,
    the name free, the size within the limit) and written as a run of task `GenerateRaster` in job kind
-   `analysis.run`; the Spatial Analysis runner hands it to the raster runner. The chain is computed in blocks of
+   `analysis.run`; the Spatial Analysis runner hands it to the raster runner. *(Amended 2026-12-10, D-524 repaid: the
+   runner has two slots, one for GenerateRaster runs and one for every other analysis, each claimed by the subject of
+   the job (`JobSubjectFilter`), so a member's buffer no longer waits behind another member's raster, nor the other way
+   round; two of the same kind still run one at a time per server. A feature analysis is a statement in the datastore
+   and a raster run is bounded by its block, so the second slot adds no budget of its own: measured on the fixture, the
+   server's peak private bytes were 142 MiB with a 6144² slope running alone and 127 MiB with that slope and a
+   `CreateBuffers` running together. `A_spatial_analysis_is_not_queued_behind_raster_runs` submits two slopes and then a
+   buffer, which finishes while the second slope is unfinished; with one slot (the control, run by hand) the buffer
+   waited 41 s behind both.)* The chain is computed in blocks of
    512 × 512 output cells, each read with the margin the whole chain needs (the sum of each step's `Margin`), so memory
    is bounded by the block, not the raster. Progress is written as the blocks pass; cancellation is read between
    blocks and the half-written file removed. A restart is the store's reclaim: the lease lapses and the run is failed

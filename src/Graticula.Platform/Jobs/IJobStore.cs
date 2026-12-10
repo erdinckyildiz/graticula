@@ -5,6 +5,21 @@ using System.Threading.Tasks;
 
 namespace Graticula.Platform.Jobs;
 
+/// <summary>
+/// Which of a kind's jobs a claim takes, by their subject — D-524. <see cref="Only"/> takes jobs with the subject;
+/// <see cref="Except"/> takes every other, those with no subject among them.
+/// </summary>
+/// <param name="Subject">The subject, compared exactly.</param>
+/// <param name="Excluded">True to take every job but those with it.</param>
+public sealed record JobSubjectFilter(string Subject, bool Excluded)
+{
+    /// <summary>Jobs with this subject only.</summary>
+    public static JobSubjectFilter Only(string subject) => new(subject, false);
+
+    /// <summary>Every job but those with this subject.</summary>
+    public static JobSubjectFilter Except(string subject) => new(subject, true);
+}
+
 /// <summary>What kind of long work a job is.</summary>
 /// <remarks>
 /// <b>One value, and the enumeration exists anyway.</b> The alternative is a bare string, and
@@ -310,8 +325,12 @@ public interface IJobStore
     /// as before, and is diagnosed by <paramref name="worker"/> rather than prevented —
     /// stating otherwise would be a guarantee this store cannot keep.
     /// </param>
+    /// <param name="subject">
+    /// Which of the kind's jobs to take by their subject, or null for any — D-524: a server runs a GenerateRaster run and
+    /// a spatial analysis side by side, each claimed by the slot that is free.
+    /// </param>
     Task<JobRecord?> ClaimAsync(
-        JobKind kind, string worker, int speaks, CancellationToken cancellationToken);
+        JobKind kind, string worker, int speaks, CancellationToken cancellationToken, JobSubjectFilter? subject = null);
 
     /// <summary>Reports how far along a running job is.</summary>
     /// <param name="id">Which job.</param>

@@ -27,6 +27,12 @@ namespace Graticula.Host;
 /// </summary>
 /// <remarks>
 /// <para>
+/// <b>Two slots, not one queue — D-524.</b> A GenerateRaster run (ADR-325) is computed block by block in this process
+/// and a feature analysis is a statement in the datastore, so neither waits for the other: one of each runs at a time per
+/// server, each claimed by the slot that is free (<see cref="JobSubjectFilter"/>). Two of the same still queue, as
+/// ADR-222 has them.
+/// </para>
+/// <para>
 /// <b>Reads only what the submission wrote.</b> The input was resolved to a layer id, its fields checked and its output
 /// name found free when the job was submitted (<see cref="AnalysisEndpoints.PlanAsync"/>); what can have changed since —
 /// the layer removed, the name taken by somebody faster — fails the job with that sentence.
@@ -103,40 +109,121 @@ internal sealed partial class AnalysisRunner : BackgroundService
     {
         TimeSpan waiting = Idle;
 
-        while (!stopping.IsCancellationRequested)
+        // D-524: the run in each slot, or null when the slot is free.
+        Task? feature = null, raster = null;
+
+        try
         {
-            JobRecord? job;
+            while (!stopping.IsCancellationRequested)
+            {
+                feature = feature is { IsCompleted: true } ? null : feature;
+                raster = raster is { IsCompleted: true } ? null : raster;
 
-            try
-            {
-                job = await _jobs.ClaimAsync(JobKind.Analysis, Who, Speaks, stopping).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception unreachable)
-            {
-                ClaimFailed(unreachable.Message);
-                await _signal.WaitAsync(JobKind.Analysis, Patience, stopping).ConfigureAwait(false);
-                continue;
-            }
+                if (feature is not null && raster is not null)
+                {
+                    // Both slots are busy: nothing to claim until one is free.
+                    try
+                    {
+                        await Task.WhenAny(feature, raster).WaitAsync(stopping).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+                    {
+                        return;
+                    }
 
-            if (job is null)
-            {
-                await _leases.SweepAsync(_jobs, _log, stopping).ConfigureAwait(false);
-                await _signal.WaitAsync(JobKind.Analysis, waiting, stopping).ConfigureAwait(false);
-                waiting = waiting < Patience ? waiting * 2 : Patience;
-                continue;
-            }
+                    continue;
+                }
 
-            waiting = Idle;
+                // Any job while both slots are free, else only what the free slot runs.
+                JobSubjectFilter? which = feature is not null ? JobSubjectFilter.Only(RasterAnalysisEndpoints.Task)
+                    : raster is not null ? JobSubjectFilter.Except(RasterAnalysisEndpoints.Task)
+                    : null;
 
-            // ADR-204: a job runs as the tenant it was started in, so what it reads and writes is that tenant's.
-            using (Graticula.Platform.Tenancy.TenantScope.EnterJob(job.Tenant))
-            {
-                await RunAsync(job, stopping).ConfigureAwait(false);
+                JobRecord? job;
+
+                try
+                {
+                    job = await _jobs.ClaimAsync(JobKind.Analysis, Who, Speaks, stopping, which).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception unreachable)
+                {
+                    ClaimFailed(unreachable.Message);
+                    await WaitAsync(Patience, feature, raster, stopping).ConfigureAwait(false);
+                    continue;
+                }
+
+                if (job is null)
+                {
+                    await _leases.SweepAsync(_jobs, _log, stopping).ConfigureAwait(false);
+                    await WaitAsync(waiting, feature, raster, stopping).ConfigureAwait(false);
+                    waiting = waiting < Patience ? waiting * 2 : Patience;
+                    continue;
+                }
+
+                waiting = Idle;
+                Task running = Task.Run(
+                    async () =>
+                    {
+                        // ADR-204: a job runs as the tenant it was started in, so what it reads and writes is that tenant's.
+                        using (Graticula.Platform.Tenancy.TenantScope.EnterJob(job.Tenant))
+                        {
+                            try
+                            {
+                                await RunAsync(job, stopping).ConfigureAwait(false);
+                            }
+                            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+                            {
+                                // Stopping: the lease lapses and the store's reclaim decides the job.
+                            }
+#pragma warning disable CA1031 // A run whose record could not be written is said; the other slot and the loop go on.
+                            catch (Exception lost)
+#pragma warning restore CA1031
+                            {
+                                RunFailed(job.Subject ?? "analysis", "its outcome could not be recorded: " + lost.Message);
+                            }
+                        }
+                    },
+                    CancellationToken.None);
+
+                if (string.Equals(job.Subject, RasterAnalysisEndpoints.Task, StringComparison.Ordinal))
+                {
+                    raster = running;
+                }
+                else
+                {
+                    feature = running;
+                }
             }
+        }
+        finally
+        {
+            // The runs stop with the server's token; each finishes its own job's record before this returns.
+            await Task.WhenAll(new[] { feature, raster }.OfType<Task>()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Waits for a job to be signalled, for <paramref name="patience"/>, or for a busy slot to come free — whichever is
+    /// first, so a slot freed by a finished run is offered the next job at once rather than after the backoff.
+    /// </summary>
+    private async Task WaitAsync(TimeSpan patience, Task? feature, Task? raster, CancellationToken stopping)
+    {
+        using CancellationTokenSource freed = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        Task signalled = _signal.WaitAsync(JobKind.Analysis, patience, freed.Token);
+        await Task.WhenAny(new[] { signalled, feature, raster }.OfType<Task>()).ConfigureAwait(false);
+        await freed.CancelAsync().ConfigureAwait(false);
+
+        try
+        {
+            await signalled.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The wait ended because a slot came free, or because the server is stopping; the caller's loop reads which.
         }
     }
 

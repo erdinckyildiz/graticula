@@ -66,7 +66,8 @@ not reopen.
   ([gp-research.md](../research/gp-research.md) §3.4–3.9); each tool is tested against those documents, and where this
   server does less it refuses by name rather than doing something else (§5.5).
 - **Analysis in the serving database competes with serving.** A dissolve over a national layer is a long statement on
-  the database the maps read. Answer: it runs as a job, one at a time per server, with the statement timeout every job
+  the database the maps read. Answer: it runs as a job, one at a time per server (*a GenerateRaster run beside it in a
+  slot of its own since 2026-12-10, D-524 — ADR-325 §5.5*), with the statement timeout every job
   has, and the connection comes from the datastore's own pool; ADR-011's fair-share scheduler is the remedy when two
   kinds of long work contend, and this is the evidence ADR-011's increment said it would wait for.
 - **SQL built from parameters.** Every field name is checked against the layer's described fields and quoted; every

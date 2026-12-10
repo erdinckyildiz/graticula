@@ -160,7 +160,11 @@ internal sealed class RasterAnalysisRunner
                 first.Srid,
                 AxisOrder.IsGeographic(first.Srid));
             (int, int, int, int) domain = (-x0, -y0, first.Width - x0, first.Height - y0);
-            IRasterSource[] sources = [.. opened.Select(r => (IRasterSource)new RasterGridSource(r, grid))];
+            // D-521: an input in another reference is carried onto the first one's grid as it is read, block by block.
+            IProjector projector = _services.GetRequiredService<IProjector>();
+            IRasterSource[] sources = [.. opened.Select(r => r.Info.Srid == grid.Srid
+                ? (IRasterSource)new RasterGridSource(r, grid)
+                : new WarpedGridSource(r, grid, projector))];
 
             (SampleKind kind, double? noData) = OutputType(bands!);
             say("esriJobMessageTypeInformative",

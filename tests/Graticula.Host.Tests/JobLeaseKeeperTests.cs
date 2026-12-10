@@ -134,7 +134,7 @@ public sealed class JobLeaseKeeperTests
             throw new NotSupportedException();
 
         public Task<JobRecord?> ClaimAsync(
-            JobKind kind, string worker, int speaks, CancellationToken cancellationToken) =>
+            JobKind kind, string worker, int speaks, CancellationToken cancellationToken, JobSubjectFilter? subject = null) =>
             throw new NotSupportedException();
 
         public Task ProgressAsync(Guid id, int percent, CancellationToken cancellationToken) =>

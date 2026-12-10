@@ -78,6 +78,36 @@ public sealed class JobStoreTests : PostgresFixture
     }
 
     /// <summary>
+    /// D-524: a claim by subject takes only the jobs of that subject, or every other — those with no subject among them —
+    /// and leaves the rest queued for the slot that runs them.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_by_subject_takes_only_its_own_and_leaves_the_rest_queued()
+    {
+        await MigrateAsync();
+
+        PostgresJobStore jobs = new(DataSource);
+        (Guid owner, _) = await MemberAsync("zz_job_subjects");
+
+        JobRecord raster = await jobs.CreateAsync(owner, JobKind.Analysis, "GenerateRaster", null, CancellationToken.None);
+        JobRecord buffers = await jobs.CreateAsync(owner, JobKind.Analysis, "CreateBuffers", null, CancellationToken.None);
+        JobRecord unnamed = await jobs.CreateAsync(owner, JobKind.Analysis, null, null, CancellationToken.None);
+
+        // The oldest is the raster run; a claim for everything else passes over it.
+        JobRecord? first = await jobs.ClaimAsync(JobKind.Analysis, "w", 1, CancellationToken.None, JobSubjectFilter.Except("GenerateRaster"));
+        JobRecord? second = await jobs.ClaimAsync(JobKind.Analysis, "w", 1, CancellationToken.None, JobSubjectFilter.Except("GenerateRaster"));
+        JobRecord? none = await jobs.ClaimAsync(JobKind.Analysis, "w", 1, CancellationToken.None, JobSubjectFilter.Except("GenerateRaster"));
+
+        Assert.Equal(buffers.Id, first?.Id);
+        Assert.Equal(unnamed.Id, second?.Id);
+        Assert.Null(none);
+        Assert.Equal(JobStatus.Queued, (await jobs.FindAsync(raster.Id, owner, false, CancellationToken.None))!.Status);
+
+        JobRecord? only = await jobs.ClaimAsync(JobKind.Analysis, "w", 1, CancellationToken.None, JobSubjectFilter.Only("GenerateRaster"));
+        Assert.Equal(raster.Id, only?.Id);
+    }
+
+    /// <summary>
     /// A job written in a shape this worker does not speak is left alone.
     /// </summary>
     /// <remarks>

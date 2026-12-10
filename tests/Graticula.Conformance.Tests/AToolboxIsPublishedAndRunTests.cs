@@ -409,6 +409,82 @@ public sealed class AToolboxIsPublishedAndRunTests : ArcGisClient
         }
     }
 
+    private const string MosaicToolbox = """
+        import grapy as arcpy
+
+        class Toolbox:
+            def __init__(self):
+                self.label = "Mosaic probe"
+                self.tools = [Halves]
+
+        class Halves:
+            def __init__(self):
+                self.label = "Halves"
+
+            def getParameterInfo(self):
+                return [arcpy.Parameter(name="in_raster", datatype="GPRasterLayer"),
+                        arcpy.Parameter(name="cells", datatype="GPString", direction="Output", parameterType="Derived")]
+
+            def execute(self, parameters, messages):
+                raster = arcpy.Raster(parameters[0].valueAsText)
+                a = arcpy.RasterToNumPyArray(raster)
+                parameters[1].value = f"{raster.width} {raster.height} {a[2, 2]:g} {a[2, raster.width - 3]:g}"
+        """;
+
+    /// <summary>
+    /// D-557: a mosaic reaches a tool as its service draws it with no rule — two images side by side, of 100 and 200, are
+    /// one raster sixteen cells wide whose west half is 100 and east half 200. Until D-557 it was refused at submitJob.
+    /// </summary>
+    [Fact]
+    public async Task A_mosaic_reaches_a_tool_as_its_service_draws_it()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string mosaic = $"zz_toolmos_{stamp}", toolbox = $"zz_mtools_{stamp}";
+        using HttpClient http = Unverified();
+
+        using (MultipartFormDataContent form = new())
+        {
+            form.Add(new ByteArrayContent(MosaicCatalogConformanceTests.Constant(100)), "file", "west.tif");
+            form.Add(new ByteArrayContent(MosaicCatalogConformanceTests.Constant(200, 30.08)), "file", "east.tif");
+            form.Add(new StringContent(mosaic), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, new Uri($"{root}/admin/coverages/upload")) { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage made = await http.SendAsync(upload);
+            Assert.True(made.IsSuccessStatusCode, $"uploading: {(int)made.StatusCode} {await made.Content.ReadAsStringAsync()}");
+        }
+
+        try
+        {
+            using MultipartFormDataContent publishForm = new()
+            {
+                { new StringContent(toolbox), "name" },
+                { new ByteArrayContent(Encoding.UTF8.GetBytes(MosaicToolbox)), "file", "mosaic.pyt" },
+            };
+            using HttpRequestMessage publish = new(HttpMethod.Post, new Uri($"{root}/content/toolboxes")) { Content = publishForm };
+            publish.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage published = await http.SendAsync(publish);
+            Assert.True((int)published.StatusCode == 201, $"Publishing answered {(int)published.StatusCode}: {await published.Content.ReadAsStringAsync()}");
+
+            JsonElement cells = await RunAsync(http, token, $"{root}/rest/services/Tools/{toolbox}/GPServer", "Halves", "cells", new()
+            {
+                ["in_raster"] = Json(new { url = $"{root}/rest/services/hosted/{mosaic}/ImageServer" }),
+            });
+            Assert.Equal("16 8 100 200", cells.GetProperty("value").GetString());
+        }
+        finally
+        {
+            await DeleteToolboxAsync(toolbox);
+            (int status, string body) = await AdminAsync(HttpMethod.Delete, $"/admin/coverages/{mosaic}?folder=hosted");
+
+            if (status == 200 && JsonDocument.Parse(body).RootElement.TryGetProperty("recycled", out JsonElement entry) && entry.ValueKind == JsonValueKind.String)
+            {
+                await AdminAsync(HttpMethod.Delete, $"/admin/recycle-bin/{entry.GetString()}");
+            }
+        }
+    }
+
     /// <summary>
     /// D-324: a raster a tool answers is published as an image service of the caller's, through the upload door's
     /// checks, and named as the caller asked. Read back through the same tool path, every cell is one more than the

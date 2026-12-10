@@ -198,7 +198,7 @@ public sealed class PostgresJobStore : IJobStore
 
     /// <inheritdoc/>
     public async Task<JobRecord?> ClaimAsync(
-        JobKind kind, string worker, int speaks, CancellationToken cancellationToken)
+        JobKind kind, string worker, int speaks, CancellationToken cancellationToken, JobSubjectFilter? subject = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(worker);
         ArgumentOutOfRangeException.ThrowIfLessThan(speaks, 1);
@@ -215,6 +215,9 @@ public sealed class PostgresJobStore : IJobStore
             with taken as (
                 select id from job
                  where status = 'queued' and kind = @kind and protocol <= @speaks
+                   and (@subject::text is null
+                        or (@excluded and subject is distinct from @subject)
+                        or (not @excluded and subject = @subject))
                  order by created_at
                  limit 1
                  for update skip locked
@@ -232,6 +235,8 @@ public sealed class PostgresJobStore : IJobStore
         command.Parameters.AddWithValue("worker", worker);
         command.Parameters.AddWithValue("speaks", speaks);
         command.Parameters.AddWithValue("lease", JobLease.Duration);
+        command.Parameters.Add(new NpgsqlParameter("subject", NpgsqlDbType.Text) { Value = (object?)subject?.Subject ?? DBNull.Value });
+        command.Parameters.AddWithValue("excluded", subject?.Excluded ?? false);
 
         await using NpgsqlDataReader reader = await command
             .ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
