@@ -1371,6 +1371,14 @@ internal static partial class OfflineReplicaEndpoints
 
     // ------------------------------------------------------------------------------------------------ reading rows
 
+    /// <summary>
+    /// How long a transaction that has written elsewhere in a layer's database, and holds nothing of the layer, still
+    /// closes the layer's generation at its start — D-498. <b>INFERRED</b> (ADR-288 §5.12): a minute is far longer than
+    /// any edit of this server's reaches its next layer, and short enough that a long import into another table, or a
+    /// session left idle in a transaction, widens syncs for a minute rather than for as long as it stays open.
+    /// </summary>
+    internal static readonly TimeSpan OtherWritersFor = TimeSpan.FromMinutes(1);
+
     /// <summary>A layer of a replica, with what its rows are read through.</summary>
     /// <summary>
     /// A generation no later than the start of any transaction still writing to these layers' databases — D-401.
@@ -1405,8 +1413,10 @@ internal static partial class OfflineReplicaEndpoints
         // where no database said (an engine that does not, or one that could not be reached).
         DateTimeOffset? databases = null;
         List<DateTimeOffset> oldestWrites = [];
+        HashSet<string> clocksRead = new(StringComparer.Ordinal);
 
-        foreach (PublishedLayer layer in layers.DistinctBy(l => l.ConnectionString))
+        // D-498: every layer is asked, not one per database, because the writers that count are those of its own tables.
+        foreach (PublishedLayer layer in layers)
         {
             DateTimeOffset? oldest;
             IFeatureHistory history;
@@ -1414,9 +1424,10 @@ internal static partial class OfflineReplicaEndpoints
             try
             {
                 history = connections.HistoryFor(layer);
-                oldest = await history.OldestOpenWriteAsync(cancellationToken).ConfigureAwait(false);
+                oldest = await history.OldestOpenWriteAsync(OtherWritersFor, cancellationToken).ConfigureAwait(false);
 
-                if (await history.DatabaseNowAsync(cancellationToken).ConfigureAwait(false) is { } clock
+                if (clocksRead.Add(layer.ConnectionString)
+                    && await history.DatabaseNowAsync(cancellationToken).ConfigureAwait(false) is { } clock
                     && (databases is null || clock < databases))
                 {
                     databases = clock;

@@ -207,6 +207,11 @@ began and its end after it committed (§5.11), so the change that fired it is al
 an explicit `[min, max]` in the past sees every transaction committed by the time it asks. D-468 records the residue
 against D-401's trigger.
 
+**Amended 2026-12-11 ([D-498](../architecture-debt.md)).** The *now* this operation closes at the oldest open writer
+(condition 4) is scoped as a replica's generation is: to writers holding the layer's table or history, and to ones that
+wrote elsewhere less than a minute ago ([ADR-288](ADR-288-offline-sync-is-in.md) §11a item 11). A long write into
+another table no longer holds a polling client's window back.
+
 ### 5.10 Sync and change tracking may both be on (`INFERRED`)
 
 The reference says a hosted feature service cannot have both. Here both read one history and neither interferes with

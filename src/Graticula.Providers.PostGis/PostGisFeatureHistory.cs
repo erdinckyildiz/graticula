@@ -130,6 +130,23 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
             + LayerDefinition.Quote(layer.TableName);
     }
 
+    /// <summary>
+    /// The oldest open transaction that may still stamp rows into this layer's history at its start: one holding a writer's
+    /// lock on the table or the history, or one that has written anywhere and began less than <c>@others</c> seconds ago.
+    /// </summary>
+    /// <remarks>
+    /// <c>to_regclass</c> takes a quoted, qualified name and gives null for a relation that is not there, so a layer whose
+    /// history was never made matches on its table alone. <c>pg_locks</c> lists fast-path locks too; it is readable by
+    /// every role, unlike another role's <c>xact_start</c>.
+    /// </remarks>
+    internal const string OldestOpenWriteSql =
+        "select min(a.xact_start) from pg_stat_activity a "
+        + "where a.datname = current_database() and a.pid <> pg_backend_pid() and a.xact_start is not null "
+        + "and ((a.backend_xid is not null and a.xact_start > clock_timestamp() - make_interval(secs => @others)) "
+        + "or exists (select 1 from pg_locks l where l.pid = a.pid and l.locktype = 'relation' "
+        + "and l.mode <> 'AccessShareLock' "
+        + "and l.relation in (to_regclass(@table), to_regclass(@history))))";
+
     /// <inheritdoc />
     /// <remarks>
     /// <para>
@@ -141,15 +158,27 @@ public sealed class PostGisFeatureHistory : IFeatureHistory
     /// <c>pg_read_all_stats</c>. Every edit of a hosted layer is written by this server's own role, which sees its own
     /// sessions; a transaction opened in the database by another role is not seen and keeps D-401's race for itself.
     /// </para>
+    /// <para>
+    /// <b>Scoped to this layer — D-498, 2026-12-11.</b> Until then every writing transaction in the database counted, so
+    /// an hour-long import into another table, or a session left idle in a transaction, held every replica's window back
+    /// to its start. A transaction now counts when it holds a lock stronger than <c>AccessShareLock</c> on this layer's
+    /// table or its history (<c>pg_locks</c>: it is writing here, whether or not it has a transaction id yet), or when it
+    /// has written anywhere and began less than <paramref name="othersFor"/> ago — it may still reach this table, and
+    /// its rows would be stamped with its start. <b>What that gives up</b>: a transaction that writes elsewhere for longer
+    /// than <paramref name="othersFor"/> and only then writes here stamps rows before a generation already handed out,
+    /// and no window carries them. This server's own edits across several layers lock every table they will write as
+    /// their first statement (<c>LayerConnections</c>), so they are counted from their start; the case left is a
+    /// transaction from outside, which, like another role's, was never wholly covered.
+    /// </para>
     /// </remarks>
-    public async Task<DateTimeOffset?> OldestOpenWriteAsync(CancellationToken cancellationToken)
+    public async Task<DateTimeOffset?> OldestOpenWriteAsync(TimeSpan othersFor, CancellationToken cancellationToken)
     {
         // A plain connection: nothing here is read on a reader's behalf, so no reader session (ADR-300 §5.3) is opened.
         await using NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using NpgsqlCommand command = new(
-            "select min(xact_start) from pg_stat_activity "
-            + "where datname = current_database() and backend_xid is not null and pid <> pg_backend_pid()",
-            connection);
+        await using NpgsqlCommand command = new(OldestOpenWriteSql, connection);
+        command.Parameters.AddWithValue("table", _layer.QuotedTable);
+        command.Parameters.AddWithValue("history", Qualified);
+        command.Parameters.AddWithValue("others", Math.Max(0, othersFor.TotalSeconds));
         object? oldest = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
 
         return oldest is DateTime at ? new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc))
