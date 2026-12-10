@@ -29,8 +29,9 @@ namespace Graticula.Host;
 /// <c>rollbackOnFailure</c> is.
 /// </para>
 /// <para>
-/// <b>What follows from that is what is refused.</b> <c>truncateExisting</c> and <c>upsert</c> are not offered on a
-/// registered layer (the table is the database owner's to empty, and an update is an edit of named features); a layer
+/// <b>What follows from that is what is refused.</b> <c>truncateExisting</c> is not offered on a registered layer (the
+/// table is the database owner's to empty); <c>upsert</c> is, since 2026-12-10 (D-465), its matches found through the
+/// layer's own query and written as the updates of the same batch; a layer
 /// over a file or a source that is read only is refused by the writer's own refusal; and a file with more features than
 /// the service accepts in one edit is refused rather than cut, as an <c>applyEdits</c> is.
 /// </para>
@@ -39,7 +40,7 @@ internal static partial class ArcGisAppendEndpoints
 {
     private static async Task<Written?> AppendRegisteredAsync(
         HttpContext context, Target target, ImportedDataset dataset, ServiceContexts contexts, LayerConnections connections,
-        IAuditLog audit, CancellationToken cancellation)
+        IAuditLog audit, CancellationToken cancellation, Upsert? upsert = null)
     {
         PublishedLayer layer = target.Layer;
         (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
@@ -84,43 +85,50 @@ internal static partial class ArcGisAppendEndpoints
             }
         }
 
-        using MemoryStream body = new();
+        // D-465: an upsert finds the features its keys match through the layer's own query, and they become updates.
+        IReadOnlyDictionary<string, string>? matched = null;
+        string? keyColumn = null;
 
-        await using (Utf8JsonWriter json = new(body))
+        if (upsert is not null)
         {
-            json.WriteStartArray();
-
-            foreach (ImportedFeature feature in dataset.Features)
+            if (await UpsertMatchesAsync(context, layer, described, dataset, columns, upsert, connections, cancellation)
+                    .ConfigureAwait(false) is not { } found)
             {
-                json.WriteStartObject();
-                json.WriteStartObject("attributes");
-
-                foreach ((string source, string name) in columns)
-                {
-                    if (feature.Values.TryGetValue(source, out JsonElement value))
-                    {
-                        json.WritePropertyName(name);
-                        value.WriteTo(json);
-                    }
-                }
-
-                json.WriteEndObject();
-
-                if (feature.Geometry is { } geometry)
-                {
-                    json.WritePropertyName("geometry");
-                    ArcGisGeometryWriter.Write(json, geometry, dataset.Srid);
-                }
-
-                json.WriteEndObject();
+                return null;
             }
 
-            json.WriteEndArray();
+            (matched, keyColumn) = found;
         }
 
-        string adds = System.Text.Encoding.UTF8.GetString(body.ToArray());
+        List<ImportedFeature> added = [];
+        List<(ImportedFeature Feature, string ObjectId)> updated = [];
 
-        if (await Program.PrepareEditAsync(context, layer, adds, null, null, rollbackOnFailure: true, contexts, cancellation)
+        foreach (ImportedFeature feature in dataset.Features)
+        {
+            if (matched is not null && keyColumn is not null && KeyOf(feature, keyColumn) is { } key
+                && matched.TryGetValue(key, out string? objectId))
+            {
+                if (!upsert!.SkipUpdates)
+                {
+                    updated.Add((feature, objectId));
+                }
+            }
+            else if (upsert is not { SkipInserts: true })
+            {
+                added.Add(feature);
+            }
+        }
+
+        string? adds = added.Count == 0 && upsert is not null ? null : EditsJson(added.Select(f => (f, (string?)null)), columns, dataset.Srid, layer, geometry: true);
+        string? updates = updated.Count == 0 ? null
+            : EditsJson(updated.Select(u => (u.Feature, (string?)u.ObjectId)), columns, dataset.Srid, layer, geometry: upsert!.UpdateGeometry);
+
+        if (adds is null && updates is null)
+        {
+            return new Written(layer, 0);
+        }
+
+        if (await Program.PrepareEditAsync(context, layer, adds, updates, null, rollbackOnFailure: true, contexts, cancellation)
                 .ConfigureAwait(false) is not { } prepared)
         {
             return null;
@@ -136,16 +144,171 @@ internal static partial class ArcGisAppendEndpoints
 
         if (outcome.RolledBack || !outcome.AllSucceeded)
         {
-            string why = outcome.Adds.Where(r => !r.Succeeded).Select(r => r.Error).FirstOrDefault(e => e is { Length: > 0 })
-                ?? "The features were not written.";
+            string why = outcome.Adds.Concat(outcome.Updates).Where(r => !r.Succeeded).Select(r => r.Error)
+                .FirstOrDefault(e => e is { Length: > 0 }) ?? "The features were not written.";
             int row = outcome.Adds.ToList().FindIndex(r => !r.Succeeded) + 1;
+            string which = row > 0 ? $"added feature {row} of the file" : "an update of a matched feature";
 
             await RefuseAsync(context, 400,
-                $"'{layer.Definition.Name}' was not changed: feature {row} of the file was refused — {why}")
+                $"'{layer.Definition.Name}' was not changed: {which} was refused — {why}")
                 .ConfigureAwait(false);
             return null;
         }
 
-        return new Written(layer, outcome.Adds.Count);
+        return new Written(layer, outcome.Adds.Count + outcome.Updates.Count);
+    }
+
+    /// <summary>A file row's key, as text, or null when it has none.</summary>
+    private static string? KeyOf(ImportedFeature feature, string column) =>
+        feature.Values.TryGetValue(column, out JsonElement value)
+            ? value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString() is { Length: > 0 } text ? text.Trim() : null,
+                JsonValueKind.Number => value.GetRawText(),
+                _ => null,
+            }
+            : null;
+
+    /// <summary>The file rows as applyEdits features — with the object id of the feature each updates, when it does.</summary>
+    private static string EditsJson(
+        IEnumerable<(ImportedFeature Feature, string? ObjectId)> rows, List<(string Source, string Target)> columns, int srid,
+        PublishedLayer layer, bool geometry)
+    {
+        using MemoryStream body = new();
+
+        using (Utf8JsonWriter json = new(body))
+        {
+            json.WriteStartArray();
+
+            foreach ((ImportedFeature feature, string? objectId) in rows)
+            {
+                json.WriteStartObject();
+                json.WriteStartObject("attributes");
+
+                if (objectId is not null)
+                {
+                    json.WriteNumber(layer.Definition.IntegerIdentityColumn!, long.Parse(objectId, System.Globalization.CultureInfo.InvariantCulture));
+                }
+
+                foreach ((string source, string name) in columns)
+                {
+                    if (feature.Values.TryGetValue(source, out JsonElement value))
+                    {
+                        json.WritePropertyName(name);
+                        value.WriteTo(json);
+                    }
+                }
+
+                json.WriteEndObject();
+
+                if (geometry && feature.Geometry is { } shape)
+                {
+                    json.WritePropertyName("geometry");
+                    ArcGisGeometryWriter.Write(json, shape, srid);
+                }
+
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(body.ToArray());
+    }
+
+    /// <summary>How many keys one lookup asks for, so the clause stays well inside <see cref="WhereClause.MaximumLength"/>.</summary>
+    private const int KeysPerLookup = 100;
+
+    /// <summary>
+    /// The features of a registered layer the file's keys match, key to object id, and the file column the key is read
+    /// from — or null with the refusal written. ADR-116's rules: a key twice in the file, or held by more than one feature,
+    /// is refused and nothing is written; a row with no key, or a key nothing holds, is added.
+    /// </summary>
+    /// <remarks>
+    /// <b>Through the layer's own query</b> (<see cref="LayerConnections.SourceFor"/>), with the keys as an <c>IN</c> list the
+    /// where clause parser rebuilds — so every engine a registered layer can be in finds them in its own dialect, and no
+    /// key reaches SQL as text. Matched on a whole-number or text field the file writes; a GlobalID is not matched here,
+    /// since the file's GlobalID is never written to a registered layer and whose an unmatched row's should be is not
+    /// settled (D-465).
+    /// </remarks>
+    private static async Task<(IReadOnlyDictionary<string, string> Matched, string KeyColumn)?> UpsertMatchesAsync(
+        HttpContext context, PublishedLayer layer, LayerDescription described, ImportedDataset dataset,
+        List<(string Source, string Target)> columns, Upsert upsert, LayerConnections connections, CancellationToken cancellation)
+    {
+        string name = layer.Definition.Name;
+
+        if (layer.Definition.IntegerIdentityColumn is null)
+        {
+            await RefuseAsync(context, 400,
+                $"'{name}' has no object id column, so a matched feature cannot be updated: 'upsert' is not offered on it. "
+                + "Nothing was written.").ConfigureAwait(false);
+            return null;
+        }
+
+        FieldDescription? field = described.Fields.Where(f => string.Equals(f.Name, upsert.MatchOn, StringComparison.OrdinalIgnoreCase))
+            .Select(f => (FieldDescription?)f).FirstOrDefault();
+
+        if (field is not { } key || key.Type is not (FieldType.SmallInteger or FieldType.Integer or FieldType.BigInteger or FieldType.Text))
+        {
+            await RefuseAsync(context, 400,
+                $"'upsertMatchingField' {upsert.MatchOn} is not a whole-number or text field of '{name}': a registered layer is "
+                + "matched on one of those. Nothing was written.").ConfigureAwait(false);
+            return null;
+        }
+
+        if (columns.FirstOrDefault(c => string.Equals(c.Target, key.Name, StringComparison.OrdinalIgnoreCase)) is not { Source: { } source })
+        {
+            await RefuseAsync(context, 400,
+                $"The file has no column for '{key.Name}', the field the upsert matches on. Nothing was written.").ConfigureAwait(false);
+            return null;
+        }
+
+        HashSet<string> keys = new(StringComparer.Ordinal);
+
+        foreach (ImportedFeature feature in dataset.Features)
+        {
+            if (KeyOf(feature, source) is { } value && !keys.Add(value))
+            {
+                await RefuseAsync(context, 400,
+                    $"'{value}' is in the file's {source} column more than once, so which row updates its feature is not "
+                    + "known. Nothing was written.").ConfigureAwait(false);
+                return null;
+            }
+        }
+
+        bool numeric = key.Type is not FieldType.Text;
+        Dictionary<string, string> matched = new(StringComparer.Ordinal);
+        IFeatureSource reader = connections.SourceFor(layer);
+        string[] names = [.. described.Fields.Select(f => f.Name)];
+        Dictionary<string, FieldType> types = described.Fields.ToDictionary(f => f.Name, f => f.Type, StringComparer.OrdinalIgnoreCase);
+
+        foreach (string[] chunk in keys.Where(k => !numeric || long.TryParse(k, out _)).Chunk(KeysPerLookup))
+        {
+            string list = string.Join(", ", chunk.Select(k => numeric ? k : "'" + k.Replace("'", "''", StringComparison.Ordinal) + "'"));
+
+            if (!WhereClause.TryParse($"{key.Name} IN ({list})", names, Graticula.Catalog.LayerDefinition.Quote, out ParsedWhere where, out string? bad, types))
+            {
+                await RefuseAsync(context, 400, $"The file's keys could not be looked up in '{name}': {bad} Nothing was written.")
+                    .ConfigureAwait(false);
+                return null;
+            }
+
+            FeatureQuery query = new(chunk.Length + 1, fields: [key.Name], includeGeometry: false, where: where);
+
+            await foreach (Feature feature in reader.ReadAsync(query, cancellation).ConfigureAwait(false))
+            {
+                string held = Convert.ToString(feature[key.Name], System.Globalization.CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+
+                if (!matched.TryAdd(held, feature.Id))
+                {
+                    await RefuseAsync(context, 400,
+                        $"'{held}' is held by more than one feature of '{name}' in {key.Name}, so which one it updates is not "
+                        + "known. Nothing was written.").ConfigureAwait(false);
+                    return null;
+                }
+            }
+        }
+
+        return (matched, source);
     }
 }

@@ -637,8 +637,7 @@ internal static partial class ArcGisAppendEndpoints
     }
 
     /// <summary>
-    /// The refusals every append shares, before a file is read: <c>upsert</c> and <c>truncateExisting</c> where the layer
-    /// is registered, <c>async</c>, <c>edits</c> and a format this server does not read. True when one was written.
+    /// The refusals every append shares, before a file is read: <c>truncateExisting</c> where the layer is registered, <c>async</c>, <c>edits</c> and a format this server does not read. True when one was written.
     /// </summary>
     private static async Task<bool> RefusedAsync(
         HttpContext context, IFormCollection form, IReadOnlyList<Target> targets, bool replace, string? upsertWhy)
@@ -662,13 +661,8 @@ internal static partial class ArcGisAppendEndpoints
                 return true;
             }
 
-            if (HostedDataEndpoints.UpsertOf(form, out _) is not null)
-            {
-                await RefuseAsync(context, 400,
-                    $"'{name}' is a registered layer, so 'upsert' is not offered: a registered layer is appended to, and "
-                    + "applyEdits updates the features. Nothing was written.").ConfigureAwait(false);
-                return true;
-            }
+            // D-465, 2026-12-10: an upsert into a registered layer is offered — its matches are found through the layer's
+            // own query and become the updates of the one applyEdits batch (ArcGisAppendEndpoints.Registered).
         }
 
         if (IsTrue(form["async"]))
@@ -792,7 +786,7 @@ internal static partial class ArcGisAppendEndpoints
     {
         if (target.Registered)
         {
-            return await AppendRegisteredAsync(context, target, dataset, contexts, connections, audit, cancellation)
+            return await AppendRegisteredAsync(context, target, dataset, contexts, connections, audit, cancellation, upsert)
                 .ConfigureAwait(false);
         }
 

@@ -141,8 +141,15 @@ serves it from a schema other than `hosted` ([ADR-058](ADR-058-the-datastore-sch
 [ADR-207](ADR-207-attachments-and-history-on-registered-layers.md), [ADR-208](ADR-208-a-registered-mysql-database-is-served-like-postgis.md),
 [ADR-210](ADR-210-a-registered-sql-server-database-is-served-to-read.md) and [ADR-211](ADR-211-attached-duckdb-and-motherduck-tables-are-edited.md) edit them, and the
 v1 scope says *read/write where rights allow*. What stays refused on a registered layer, each in a sentence and with nothing
-written: `truncateExisting` (emptying a table in the database it was registered from is that database's owner's), `upsert`,
-and a source this server only reads (`Writable` false). The native `POST /admin/hosted/{layer}/append` is **unchanged** and still
+written: `truncateExisting` (emptying a table in the database it was registered from is that database's owner's), ~~`upsert`,~~
+and a source this server only reads (`Writable` false). *Amended 2026-12-10 (D-465):* `upsert` is offered. The file's keys are
+looked up through the layer's own query — an `IN` list rebuilt by the where clause parser, so each engine finds them in its own
+dialect and no key reaches SQL as text — and a matched row becomes an update (its object id the feature's, its geometry the
+file's unless `updateGeometry=false`) in the same one batch as the adds, with ADR-116's rules: a key twice in the file or held
+by two features is refused with nothing written, `skipUpdates` and `skipInserts` hold. Matched on a whole-number or text field
+the file writes; a layer with no object id column, and matching on a GlobalID, are refused by name (`INFERRED`: whose GlobalID
+an unmatched row's add carries is not settled). Measured on a registered PostGIS table; the other engines share the path and
+were not run. The native `POST /admin/hosted/{layer}/append` is **unchanged** and still
 refuses a registered layer ([ADR-103](ADR-103-a-hosted-layer-is-updated-from-a-file.md) condition 2's test holds).
 
 A registered layer's document says `supportsAppend` when its caller may add features (`Create` in the capabilities the document
