@@ -259,12 +259,58 @@ class _Environment:
 
     _NAMES = ("workspace", "scratchWorkspace", "overwriteOutput", "outputCoordinateSystem", "extent", "cellSize", "mask",
               "snapRaster", "addOutputsToMap", "randomGenerator", "outputZFlag", "outputMFlag")
+    # ArcGIS Pro 3.7's other environments, each with the value Pro answers before it is set and after
+    # ResetEnvironments (measured 2026-12-10, D-409: ListEnvironments answers 75 names). grapy holds them so that a
+    # script reads, sets and resets them as in Pro, where it raised AttributeError on reading one; its tools consult
+    # only the two that steer them (qualifiedFieldNames in AddJoin, resamplingMethod in two raster tools) besides
+    # _NAMES. INFERRED: packageWorkspace and scriptWorkspace, Pro's temporary folder, are the run's directory here, as
+    # the workspace is (ADR-223 §5.5).
+    _UNCONSULTED = {
+        "autoCommit": 1000, "XYResolution": None, "processingServerUser": None, "gpuId": None, "XYDomain": None,
+        "processingServerPassword": None, "recycleProcessingWorkers": None, "cartographicPartitions": None,
+        "terrainMemoryUsage": False, "MTolerance": None, "compression": "LZ77", "coincidentPoints": "MEAN",
+        "baUseDetailedAggregation": False, "timeZone": None, "curveProcessingMethod": "EXACT",
+        "rasterStatistics": "STATISTICS 1 1", "transferGDBAttributeProperties": False, "ZDomain": None,
+        "cellSizeProjectionMethod": "CONVERT_UNITS", "maintainCurveSegments": None, "transferDomains": False,
+        "S100FeatureCatalogueFile": None, "maintainAttachments": True, "resamplingMethod": "NEAREST",
+        "cartographicCoordinateSystem": None, "baNetworkSource": None, "configKeyword": None,
+        "matchMultidimensionalVariable": True, "qualifiedFieldNames": True, "baUseSegmentNames": None,
+        "tileSize": "128 128", "annotationTextStringFieldLength": None, "parallelProcessingFactor": None,
+        "pyramid": "PYRAMIDS -1 NEAREST DEFAULT 75 NO_SKIP NO_SIPS", "referenceScale": None, "processingServer": None,
+        "unionDimension": False, "XYTolerance": None, "daylightSaving": None, "tinSaveVersion": "CURRENT",
+        "nodata": "NONE", "MDomain": None, "outputZValue": None, "cellAlignment": "DEFAULT",
+        "geographicTransformations": None, "ZResolution": None, "processorType": None, "maintainSpatialIndex": False,
+        "preserveGlobalIds": False, "retryOnFailures": None, "MResolution": None, "baDataSource": None,
+        "ZTolerance": None, "packageWorkspace": None, "scriptWorkspace": None,
+        "buildStatsAndRATForTempRaster": True, "autoCancelling": True, "isCancelled": False,
+        "overwriteOutputOptions": "DELETE", "useCompatibleFieldTypes": False, "returnPathlib": False}
+    # Pro's ListEnvironments order (measured 2026-12-10).
+    _ORDER = ("autoCommit", "XYResolution", "processingServerUser", "gpuId", "XYDomain", "processingServerPassword",
+              "scratchWorkspace", "recycleProcessingWorkers", "cartographicPartitions", "terrainMemoryUsage",
+              "MTolerance", "compression", "coincidentPoints", "baUseDetailedAggregation", "timeZone",
+              "curveProcessingMethod", "randomGenerator", "outputCoordinateSystem", "rasterStatistics",
+              "transferGDBAttributeProperties", "ZDomain", "cellSizeProjectionMethod", "maintainCurveSegments",
+              "transferDomains", "S100FeatureCatalogueFile", "maintainAttachments", "resamplingMethod", "snapRaster",
+              "cartographicCoordinateSystem", "baNetworkSource", "configKeyword", "matchMultidimensionalVariable",
+              "outputZFlag", "qualifiedFieldNames", "baUseSegmentNames", "tileSize",
+              "annotationTextStringFieldLength", "parallelProcessingFactor", "pyramid", "referenceScale",
+              "processingServer", "extent", "unionDimension", "XYTolerance", "daylightSaving", "tinSaveVersion",
+              "nodata", "MDomain", "cellSize", "outputZValue", "outputMFlag", "cellAlignment",
+              "geographicTransformations", "ZResolution", "mask", "processorType", "maintainSpatialIndex",
+              "preserveGlobalIds", "workspace", "retryOnFailures", "MResolution", "baDataSource", "ZTolerance",
+              "scratchGDB", "scratchFolder", "packageWorkspace", "scriptWorkspace", "addOutputsToMap",
+              "buildStatsAndRATForTempRaster", "autoCancelling", "isCancelled", "overwriteOutput",
+              "overwriteOutputOptions", "useCompatibleFieldTypes", "returnPathlib")
 
     def __init__(self):
         self._reset()
 
-    @staticmethod
-    def _default(name):
+    @classmethod
+    def _default(cls, name):
+        if name in ("packageWorkspace", "scriptWorkspace"):
+            return os.getcwd()
+        if name in cls._UNCONSULTED:
+            return cls._UNCONSULTED[name]
         return {"workspace": os.getcwd(), "scratchWorkspace": os.getcwd(), "overwriteOutput": True,
                 "addOutputsToMap": False, "outputZFlag": "Same As Input", "outputMFlag": "Same As Input"}.get(name)
 
@@ -277,11 +323,11 @@ class _Environment:
         object.__setattr__(self, name, value)
 
     def _reset(self, name=None):
-        for each in ([name] if name else self._NAMES):
+        for each in ([name] if name else (*self._NAMES, *self._UNCONSULTED)):
             setattr(self, each, self._default(each))
 
     def _name(self, name):
-        for each in (*self._NAMES, "scratchFolder", "scratchGDB"):
+        for each in self._ORDER:
             if each.lower() == str(name).lower():
                 return each
         raise AttributeError(f"'{name}' is not a geoprocessing environment grapy holds.")
@@ -293,7 +339,7 @@ class _Environment:
         setattr(self, self._name(name), value)
 
     def keys(self):
-        return list(self._NAMES) + ["scratchFolder", "scratchGDB"]
+        return list(self._ORDER)
 
     @property
     def scratchFolder(self):
@@ -308,7 +354,8 @@ env = _Environment()
 
 
 def ListEnvironments(wild_card=None):
-    """The names of the environment settings grapy holds, filtered by a case-insensitive wildcard."""
+    """The names of the environment settings, ArcGIS Pro 3.7's 75 in its order (measured 2026-12-10, D-409), filtered
+    by a case-insensitive wildcard."""
     return [n for n in env.keys() if wildcard(n, wild_card)]
 
 

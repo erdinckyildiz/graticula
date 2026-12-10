@@ -75,11 +75,23 @@ name follow from the column, not from a constant.
 Where Pro's measured behaviour contradicts its own Esri page, grapy follows the page and the sweep's results record
 the difference. This is the rule from now on, not only for the tools named in §1.
 
+*(Applied 2026-12-10, D-415, branch e-pro.)* Resample on an extent that is not a whole number of new cells keeps the
+input's lower-left corner, as the page says, where Pro keeps the top-left; the rounding (nearest, half up) and the
+right edge's NoData are Pro's, the page being silent on them. **INFERRED, for confirmation:** a new centre above the
+input's top edge is NoData and one on it takes the cell below (the mirror of Pro's bottom edge); MAJORITY leaves NoData
+cells out of its sixteen.
+
 ### 5.3 Messages — built
 
 GetMessages, GetMessage, GetMessageCount, GetMaxSeverity, GetSeverity and the Result's messages answer the last tool's
 messages, with the start and end lines Pro writes. AddMessage outside a tool does not join them. What the server's job
 answers (ADR-223) is kept.
+
+*(Amended 2026-12-10, D-409, branch e-pro.)* `arcpy.env` holds Pro's 75 environments in ListEnvironments' order, each
+one grapy's tools do not consult at the value Pro answers before it is set, and ClearEnvironment, ResetEnvironments and
+EnvManager return them there. **INFERRED, for confirmation:** packageWorkspace and scriptWorkspace are the run's
+directory, as ADR-223 §5.5 makes the workspace; holding an environment no tool consults, rather than refusing it, is
+taken from Pro, whose tools also ignore the environments that do not apply to them.
 
 ### 5.4 Attachments — built
 

@@ -2,7 +2,8 @@
 
 Measured with ``tools/pro-compare/sweep/cases/management_2.py`` (MinimumBoundingGeometry.CONVEX_HULL.MBG_FIELDS,
 GeodeticDensify.LOXODROME / GREAT_ELLIPTIC / NORMAL_SECTION, Resample.BILINEAR / CUBIC / MAJORITY / NEAREST.edge /
-BILINEAR.coarse — every one MATCH). Pro's own numbers are written here; the rasters are checked against the rule
+BILINEAR.coarse — every one MATCH; MAJORITY's rule and an extent that is not a whole number of cells measured
+again on 2026-12-10, below). Pro's own numbers are written here; the rasters are checked against the rule
 recomputed independently (the rule is what was measured to hold to 2e-5 on every cell).
 """
 import math
@@ -105,6 +106,27 @@ class GeodeticCurves(_Folder):
         self.assertGreater(numpy.ptp(turned), 10 * numpy.ptp(bearings))
 
 
+class BoundingCircle(_Folder):
+    def test_a_circle_is_pro_s_202_chords_from_the_top(self):
+        # Measured 2026-12-10 (D-415): Pro stores the circle as one true arc from its top, and its WKT is 203 vertices,
+        # the second 360/202 degrees anticlockwise — for a 1 m square (radius 0.7071) the second vertex is
+        # (499999.97801, 4500000.70676) round a centre at (500000, 4500000).
+        square = self.feature("sq", "POLYGON", 32635, ["POLYGON((499999.5 4499999.5,499999.5 4500000.5,"
+                                                       "500000.5 4500000.5,500000.5 4499999.5,499999.5 4499999.5))"])
+        out = arcpy.management.MinimumBoundingGeometry(square, self.out("c"), "CIRCLE", mbg_fields_option="MBG_FIELDS"
+                                                       ).getOutput(0)
+        with arcpy.da.SearchCursor(out, ["SHAPE@WKT", "MBG_Diameter"]) as rows:
+            wkt, diameter = next(iter(rows))
+        vertices = wkt.split("(((")[1].split(")))")[0].split(", ")
+        self.assertEqual(len(vertices), 203)
+        first, second = ([float(v) for v in vertex.split()] for vertex in vertices[:2])
+        self.assertAlmostEqual(first[0], 500000, places=6)
+        self.assertAlmostEqual(first[1], 4500000.70711, places=5)
+        self.assertAlmostEqual(second[0], 499999.97801, places=5)
+        self.assertAlmostEqual(second[1], 4500000.70676, places=5)
+        self.assertAlmostEqual(diameter, math.sqrt(2), places=9)
+
+
 class ResampleMethods(_Folder):
     def dem(self):
         rows = numpy.arange(30)[:, None]
@@ -151,16 +173,49 @@ class ResampleMethods(_Folder):
         # Centres at 10, 30 … m: on the edge between cells 0 and 1, 2 and 3 …; Pro takes 1, 3 …
         self.assertTrue(numpy.array_equal(got, values[1::2, 1::2]))
 
-    def test_majority_is_the_commonest_value_inside(self):
-        zones = numpy.ones((6, 6), "int32")
-        zones[:, 3:] = 2
-        zones[0, 2] = 2                                             # a minority in the first block
+    def test_majority_is_the_commonest_of_the_sixteen_nearest_cells(self):
+        # Measured 2026-12-10 (D-415) on a random 0-4 raster at 7, 13, 20 and 30 m from 10 m: every cell is the
+        # commonest of the sixteen input cells nearest its centre (cubic convolution's taps), those outside the raster
+        # left out, the smaller on a tie. The cells whose centres fall inside the new cell are not what Pro counts.
+        zones = numpy.full((8, 8), 7, "int32")
+        zones[:2, :2] = 5                      # the new cell (0, 0)'s own four cells
         path = os.path.join(self.directory, "z.tif")
         arcpy.NumPyArrayToRaster(zones, arcpy.Point(0, 0), 10, 10).save(path)
-        got = self.read(arcpy.management.Resample(path, os.path.join(self.directory, "m.tif"), "30", "MAJORITY"
+        got = self.read(arcpy.management.Resample(path, os.path.join(self.directory, "m.tif"), "20", "MAJORITY"
                                                   ).getOutput(0))
-        self.assertTrue(numpy.array_equal(got, [[1, 2], [1, 2]]))
+        # Its centre (10 m, 10 m) has rows and columns 0-2 among its sixteen: four 5s against five 7s.
+        self.assertEqual(got[0, 0], 7)
+        ties = numpy.zeros((4, 4), "int32")
+        ties[:, 2:] = 9                        # one new cell of 40 m over all sixteen: eight 0s and eight 9s
+        tied = os.path.join(self.directory, "t.tif")
+        arcpy.NumPyArrayToRaster(ties, arcpy.Point(0, 0), 10, 10).save(tied)
+        got = self.read(arcpy.management.Resample(tied, os.path.join(self.directory, "t2.tif"), "40", "MAJORITY"
+                                                  ).getOutput(0))
+        self.assertEqual(got.tolist(), [[0]])
 
+    def test_majority_refuses_floating_point(self):
+        path, _ = self.dem()
+        with self.assertRaisesRegex(arcpy.ExecuteError, "001847"):
+            arcpy.management.Resample(path, os.path.join(self.directory, "f.tif"), "30", "MAJORITY")
+
+    def test_an_extent_not_a_whole_number_of_cells_keeps_the_page_s_lower_left_corner(self):
+        # Measured 2026-12-10 (D-415): 600 m at 35, 45, 7, 13, 70, 250, 80, 48 and 240 m gives the nearest whole
+        # number of cells, half up, and a centre on or past the input's right edge is NoData. Pro keeps the top-left
+        # corner; the page says the lower-left, and grapy follows the page (ADR-289 §5.2).
+        path, values = self.dem()                                   # 30 × 30 cells of 10 m
+        out = arcpy.management.Resample(path, os.path.join(self.directory, "w.tif"), "35", "NEAREST").getOutput(0)
+        r = arcpy.Raster(out)
+        self.assertEqual((r.width, r.height), (9, 9))               # 8.57 cells → 9
+        self.assertEqual([round(v, 6) for v in (r.extent.XMin, r.extent.YMin, r.extent.XMax, r.extent.YMax)],
+                         [0, 0, 315, 315])
+        cells = self.read(out)
+        self.assertEqual(cells[8, 0], values[28, 1])                # (17.5, 17.5) from the lower-left corner
+        self.assertEqual(cells[0, 8], values[0, 29])                # (297.5, 297.5): the top row, 15 m above the input
+        half = arcpy.management.Resample(path, os.path.join(self.directory, "h.tif"), "40", "BILINEAR").getOutput(0)
+        grid = arcpy.RasterToNumPyArray(arcpy.Raster(half), nodata_to_value=numpy.nan)
+        self.assertEqual(grid.shape, (8, 8))                        # 7.5 cells → 8
+        self.assertTrue(numpy.isnan(grid[:, -1]).all())             # centres at x = 300 m, on the right edge
+        self.assertFalse(numpy.isnan(grid[:, :-1]).any())           # the top row's, at y = 300 m, take the cell below
 
 if __name__ == "__main__":
     unittest.main()

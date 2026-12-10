@@ -1671,3 +1671,25 @@ def _(ap, I, O):
 @case("management.Resample.BILINEAR.coarse")
 def _(ap, I, O):
     ap.management.Resample(I["dem"], O("coarse", "raster"), "40", "BILINEAR")
+
+
+@case("management.Resample.not_whole")
+def _(ap, I, O):
+    """D-415 (2026-12-10): 600 m at 35 and at 80 m — 17.14 and 7.5 cells — under each method."""
+    for size in (35, 80):
+        for method in ("NEAREST", "BILINEAR", "CUBIC"):
+            ap.management.Resample(I["dem"], O(f"{method.lower()}{size}", "raster"), f"{size} {size}", method)
+        ap.management.Resample(I["zones"], O(f"majority{size}", "raster"), f"{size} {size}", "MAJORITY")
+
+
+@case("management.Resample.MAJORITY.random")
+def _(ap, I, O):
+    """D-415 (2026-12-10): MAJORITY on a random 0-4 raster, finer and coarser — the cells Pro counts."""
+    import numpy as np
+    path = O("random", "raster")
+    ap.env.outputCoordinateSystem = ap.SpatialReference(I["srid"])
+    ap.NumPyArrayToRaster(np.random.default_rng(7).integers(0, 5, size=(60, 60)).astype("int32"),
+                          ap.Point(I["x0"], I["y0"]), I["cell"], I["cell"]).save(path)
+    ap.env.outputCoordinateSystem = None
+    for size in (7, 20, 35):
+        ap.management.Resample(path, O(f"majority{size}", "raster"), f"{size} {size}", "MAJORITY")

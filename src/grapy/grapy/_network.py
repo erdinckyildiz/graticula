@@ -952,13 +952,60 @@ def _cheaper(da_, ca, a_forward, db_, cb, b_forward):
     return []
 
 
-def solve_service_area(graph, facilities, breaks, direction, rings, trim):
+def _accumulated(solver, distances, predecessors, attributes):
+    """{attribute: {node: cost}} — each attribute's cost along the impedance's cheapest-path tree from the search's
+    source to every reached node; {} on the edge-expanded solver (``_turns.Solver``), whose tree is over turn states."""
+    if not isinstance(solver, _Solver):
+        return {}
+    graph = solver.graph
+    reached = [int(n) for n in numpy.flatnonzero(numpy.isfinite(distances))]
+    out = {}
+    for attribute in attributes:
+        values: dict = {}
+        for n in reached:
+            # Up the tree to a node already valued (or the source), then down again: nodes of equal cost (a facility
+            # on a junction, joined by a zero-cost arc) make the cost order no order of the tree.
+            chain = []
+            while n not in values:
+                p = int(predecessors[n])
+                if p < 0:
+                    values[n] = 0.0
+                    break
+                chain.append((p, n))
+                n = p
+            for p, n in reversed(chain):
+                i, t0, t1 = solver.arcs[(p, n)]
+                values[n] = values[p] + graph.cost(attribute, i, t1 > t0, t0, t1) +                     graph.junction_cost(attribute, graph.head_junction(i, t0, t1))
+        out[attribute] = values
+    return out
+
+
+def _cumul_at(graph, attribute, values, i, origin, away, q0, q1):
+    """(from, to) of an attribute on the line from position q0 to q1 of edge i, reached through ``origin`` (node, its
+    position on the edge): the node's cost, then that and the line's own cost. A line that starts part-way along its
+    edge — the second band's piece after a break — starts from its node's value rather than the point's: ArcGIS Pro
+    3.7 writes FromCumul_Minutes 0.3 and ToCumul_Minutes 0.4502 on a 0.15 km piece that begins 0.15 km past a node
+    of 0.3 minutes, the impedance's own fields running on (measured 2026-12-10, D-416, twelve pieces)."""
+    node, _ = origin
+    if not values or node not in values:
+        return (None, None)
+    start = values[node]
+    return (start, start + graph.cost(attribute, i, q1 > q0, q0, q1))
+
+
+def solve_service_area(graph, facilities, breaks, direction, rings, trim, accumulate=()):
     """For each facility, the network it reaches within each break, as lines and polygons. Each point of each piece of
     edge (between junctions and facilities) is reached through whichever end is cheaper; the piece is cut where the two
     meet and at each break. Lines run in the direction of travel with ``FromCumul_`` and ``ToCumul_`` the costs at
     their start and end. EQUIVALENT: a polygon is the reached lines, and the facility's point, buffered by the trim
     distance — with ``RINGS`` less the polygon of the break before — Pro's polygon generation not being published.
-    INFERRED: a polygon's name is "<facility> : <from break> - <to break>", as the page's example writes it."""
+    INFERRED: a polygon's name is "<facility> : <from break> - <to break>", as the page's example writes it.
+
+    ``accumulate`` names other cost attributes whose cumulative values each line carries in ``_cumul`` as
+    ``{attribute: (from, to)}``: each one's cost along the impedance's cheapest path to the line's start, then along the
+    line (arcpy.nax's lines carry the travel mode's time and distance both, ArcGIS Pro 3.7, measured 2026-12-10, D-416).
+    On a network with turns or a U-turn policy (the edge-expanded solver) they are None: that solver's tree is over
+    turn states, and following it was not built."""
     away = str(direction or "FROM_FACILITIES").upper() == "FROM_FACILITIES"
     solver = graph.solver(_nodes(facilities), reverse=not away)
     impedance = graph.impedance
@@ -973,6 +1020,7 @@ def solve_service_area(graph, facilities, breaks, direction, rings, trim):
         if facility["located"] is None:
             continue
         distances, search = solver.run(facility["key"])
+        along = _accumulated(solver, distances, search, accumulate) if accumulate else {}
         parts = []
         for i, edge in enumerate(graph.edges):
             stops = [(0.0, solver.node[edge["u"]])] + sorted(on_edge.get(i, [])) + [(1.0, solver.node[edge["v"]])]
@@ -991,11 +1039,13 @@ def solve_service_area(graph, facilities, breaks, direction, rings, trim):
                 else:
                     pieces = _cheaper(at_a, backward, False, at_b, forward, True)
                 for s, e, c0, c1, runs in pieces:
-                    parts.append((i, ta + (tb - ta) * s, ta + (tb - ta) * e, c0, c1, runs))
+                    # Reached through a when the piece runs from a (away) or toward it (toward): runs == away.
+                    origin = (na, ta) if runs == away else (nb, tb)
+                    parts.append((i, ta + (tb - ta) * s, ta + (tb - ta) * e, c0, c1, runs, origin))
         mine = []
         for k, cutoff in enumerate(breaks):
             low = breaks[k - 1] if k else 0.0
-            for i, p0, p1, c0, c1, runs in parts:
+            for i, p0, p1, c0, c1, runs, origin in parts:
                 if c1 == c0:
                     s0, s1 = (0.0, 1.0) if (low < c0 <= cutoff or (k == 0 and c0 == 0)) else (1.0, 0.0)
                 else:
@@ -1016,6 +1066,8 @@ def solve_service_area(graph, facilities, breaks, direction, rings, trim):
                        "SourceID": graph.sources.index(edge["source"]) + 1, "SourceOID": edge["oid"],
                        "FromPosition": position(q0), "ToPosition": position(q1), "SHAPE": piece,
                        "_edge": i, "_t": (q0, q1)}
+                if accumulate:
+                    row["_cumul"] = {a: _cumul_at(graph, a, along.get(a), i, origin, away, q0, q1) for a in accumulate}
                 lines.append(row)
                 mine.append((k, piece))
         previous = None

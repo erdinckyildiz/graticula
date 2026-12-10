@@ -312,8 +312,31 @@ def AggregateMultidimensionalRaster(in_multidimensional_raster, dimension, aggre
         if _upper(dimensionless, "DIMENSIONS") == "NO_DIMENSIONS" and len({_mdim._key(c[dim]) for c in coords}) == 1:
             dims = [d for d in dims if d != dim]
             coords = [{d: c[d] for d in dims} for c in coords]
-        out.append(Variable(v.name, dims, coords, np.stack(data), np.stack(mask), v.attrs, v.band_names, v.dim_attrs))
+        out.append(_mdim.as_pixel(Variable(v.name, dims, coords, np.stack(data), np.stack(mask), v.attrs, v.band_names,
+                                           v.dim_attrs), _aggregate_pixel(method, v.pixel)))
     return _result(out, cube.grid)
+
+
+def _aggregate_pixel(method, source):
+    """The cell type ArcGIS Pro 3.7 answers for an aggregation (measured 2026-12-10, D-413, netCDF variables of F32,
+    F64, S16 and S32 under MEAN, MAXIMUM, MINIMUM, STD and SUM): a floating-point source keeps its type under every
+    method (the methods not measured INFERRED); an integer one answers F32 under MEAN and STD. MAXIMUM, MINIMUM and SUM
+    of integers answer the smallest type Pro picks for the values (U8, U8 and S8 for 0-19 — not derived from one case)
+    and stay grapy's F64, as does a variable computed rather than read."""
+    if source in ("F32", "F64"):
+        return source
+    if source is not None and method in ("MEAN", "STD"):
+        return "F32"
+    return None
+
+
+def _float_pixel(source):
+    """sa.Anomaly's cell type in ArcGIS Pro 3.7 (measured 2026-12-10, D-413, DIFFERENCE_FROM_MEAN and PERCENT_OF_MEAN):
+    a floating-point source's own, F32 for an integer one; ia.GenerateMultidimensionalAnomaly answers F64 for all four,
+    grapy's default."""
+    if source is None:
+        return None
+    return source if source in ("F32", "F64") else "F32"
 
 
 # ---- anomalies
@@ -390,7 +413,8 @@ def Anomaly(in_raster, dimension_name="StdTime", anomaly_type="DIFFERENCE_FROM_M
         if dim != TIME:
             raise ValueError(f"{tool}: a temporal interval needs the time dimension, StdTime.")
         key = lambda v: period(v, interval)[0]  # noqa: E731
-    out = [_anomaly(v, dim, key, kind, _ignore(ignore_nodata)) for v in cube.chosen(None, dim)]
+    out = [_mdim.as_pixel(_anomaly(v, dim, key, kind, _ignore(ignore_nodata)), _float_pixel(v.pixel))
+           for v in cube.chosen(None, dim)]
     return _result(out, cube.grid)
 
 

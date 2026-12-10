@@ -32,8 +32,8 @@ ExtractByRectangle.
 | Abs | MATCH | MATCH | — |  |
 | AddSurfaceInformation | REFUSED | SCHEMA | recorded | points (Z) match. Lines: grapy refuses Z_MIN … AVG_SLOPE and SURFACE_LENGTH on a raster (only Z at points is built); Pro writes the seven fields. Building them needs Pro's sampling along a line (not measured): ~1 day. |
 | Aggregate | MATCH | MATCH | — |  |
-| AggregateMultidimensionalRaster | DIFF | DIFF | recorded | cells match (each slice's mean and minimum). Two differences: Pro answers F32 for an F32 netCDF, grapy's multidimensional rasters are always F64; and Pro's aggregated slice carries a time *range* clipped to the data — (2000-01-15, 2000-12-31T23:59:59.914), (2001-01-01, 2001-07-15) — where grapy writes the interval's start (ADR-236 §5.3's INFERRED rule). |
-| Anomaly | MATCH | DIFF | recorded | cells match on every slice; only the pixel type differs (Pro F32, grapy F64 — the multidimensional pixel-type difference). |
+| AggregateMultidimensionalRaster | DIFF | DIFF | recorded | cells match (each slice's mean and minimum). Two differences: Pro answers F32 for an F32 netCDF, grapy's multidimensional rasters are always F64; and Pro's aggregated slice carries a time *range* clipped to the data — (2000-01-15, 2000-12-31T23:59:59.914), (2001-01-01, 2001-07-15) — where grapy writes the interval's start (ADR-236 §5.3's INFERRED rule). Pixel type F32 since 2026-12-10 (D-413); the range is item 2. |
+| Anomaly | MATCH | MATCH | fixed 2026-12-10 | cells match on every slice; the pixel type differed (Pro F32, grapy F64) until grapy carried the source's type (D-413). |
 | ApplyEnvironment | REFUSED | MATCH | fixed | extent + cell size: Pro lays the output grid from the extent's lower-left corner with enough whole cells to cover it (100…460 m for 100…450 at 20 m) and takes the input cell holding each centre; grapy cut on the input grid first (90…450 m), up to 3.3 m off. Mask: grapy refused (ExtractByMask refused the mask environment it was applying); Pro keeps the input's whole extent. |
 | AreaSolarRadiation | DIFF | DIFF | recorded | EQUIVALENT (grapy's docstring): 2969 of 3600 cells differ, max 5.5 Wh/m² (well under 1 %); the sky-map and diffuse model are not published. |
 | ArgStatistics | DIFF | MATCH | aligned | Pro counts bands from 0 and answers an integer (U8); for a multidimensional raster it answers the slice index from 0, not a date. grapy answered 1-based band indexes as float and a decimal year (ADR-236 §5.3, INFERRED). FindArgumentStatistics on bands shares the code and is 0-based in Pro too (probe). |
@@ -192,8 +192,18 @@ ExtractByRectangle.
 
 1. Multidimensional rasters are always F64 in grapy; Pro keeps F32 (Aggregate, Anomaly, Foreach/Remap differ only by
    that). Carrying the source's cell type through `_mdim`: about a day.
+   *Partly built 2026-12-10 (D-413), by a probe beside the sweep on netCDF variables of F32, F64, S16 and S32:* a
+   variable answers its file's type (multidimensional and plain); AggregateMultidimensionalRaster keeps a float type
+   under MEAN, MAXIMUM, MINIMUM, STD and SUM and answers F32 for integers under MEAN and STD; sa.Anomaly keeps a float
+   type and answers F32 for integers; ia.GenerateMultidimensionalAnomaly answers F64 (grapy's default). sa.Anomaly is
+   now MATCH. Still F64 in grapy: MAXIMUM, MINIMUM and SUM of integers (Pro: U8, U8, S8 for values 0-19), Foreach,
+   XarrayToRaster, InterpolateFromSpatiotemporalPoints and every other tool's output.
 2. AggregateMultidimensionalRaster's slice value: Pro writes a time range clipped to the data, grapy the interval's
    start (ADR-236 §5.3 INFERRED, now contradicted).
+   *Measured again 2026-12-10, not built:* under ALL the range is (first, last) of the data; under YEARLY (first
+   data, 2000-12-31T23:59:59.914) and (2001-01-01, last data) — each interval's own bounds, its end one millionth of a
+   day before the next start, clipped to the data's first and last values. Building it makes a slice's dimension value
+   a pair, which `_mdim` keys and compares as one number everywhere; that is the day of work.
 3. Line properties of AddSurfaceInformation (Z_MIN … AVG_SLOPE, SURFACE_LENGTH) are refused on a raster: ~1 day.
 4. Contour's polygon types (CONTOUR_POLYGON, ContourMin/ContourMax): ~1 day; Hillshade SHADOWS, Fill z_limit,
    FlowDirection's drop raster and flats: undocumented.

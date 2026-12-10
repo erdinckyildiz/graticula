@@ -111,8 +111,11 @@ class Variable:
     """One variable: its dimension names, a coordinate (a dict of dimension values) per slice, and the slices' cells as
     an array of shape (slices, bands, rows, columns) with a NoData mask of the same shape."""
 
-    def __init__(self, name, dims, coords, data, mask, attrs=None, band_names=None, dim_attrs=None):
+    def __init__(self, name, dims, coords, data, mask, attrs=None, band_names=None, dim_attrs=None, pixel=None):
         self.name, self.dims = str(name), list(dims)
+        # The cell type the variable answers as pixelType: the source's for a variable read from a file (D-413), else
+        # None, answered F64 — the cells are held as doubles either way.
+        self.pixel = pixel
         self.coords = [dict(c) for c in coords]
         self.data = np.asarray(data)
         if self.data.ndim == 3:
@@ -139,7 +142,7 @@ class Variable:
 
     def copy(self, name=None):
         return Variable(name or self.name, self.dims, self.coords, self.data.copy(), self.mask.copy(), self.attrs,
-                        self.band_names, self.dim_attrs)
+                        self.band_names, self.dim_attrs)          # a tool's copy is its own output: no pixel kept
 
     def along(self, dim):
         """The slices grouped by the values of the other dimensions: [(other values, [slice indexes in order of
@@ -349,6 +352,7 @@ def _read_netcdf3(path):
             if len(dims) < 2 or dims[-2:] != [nc.variables[yname].dimensions[0], nc.variables[xname].dimensions[0]]:
                 continue
             attrs = {k: _text(a) for k, a in v._attributes.items()}
+            pixel = pixel_of(v[:].dtype)
             data = v[:].copy().astype(np.float64)
             fill = attrs.pop("_FillValue", attrs.pop("missing_value", None))
             outer = dims[:-2]
@@ -380,10 +384,28 @@ def _read_netcdf3(path):
             for key in ("grid_mapping", "coordinates"):
                 attrs.pop(key, None)
             variables.append(Variable(name, arcpy_dims or ["Band"], coords if axes else [{"Band": 1.0}],
-                                      np.where(mask, 0, data), mask, attrs, band_names, dim_attrs))
+                                      np.where(mask, 0, data), mask, attrs, band_names, dim_attrs, pixel))
     if not variables:
         raise NotBuiltError(f"'{path}' holds no variable over its x and y coordinates.")
     return Cube(grid, variables)
+
+
+_PIXELS = {"float32": "F32", "float64": "F64", "int8": "S8", "uint8": "U8", "int16": "S16", "uint16": "U16",
+           "int32": "S32", "uint32": "U32", "int64": "S64", "uint64": "U64"}
+
+
+def pixel_of(dtype):
+    """arcpy's name of a NumPy cell type, or None."""
+    return _PIXELS.get(np.dtype(dtype).name)
+
+
+def as_pixel(variable, pixel):
+    """``variable`` typed ``pixel``, its cells rounded to 32-bit floating point for F32 so that they are the values a
+    file of that type holds."""
+    variable.pixel = pixel
+    if pixel == "F32":
+        variable.data = variable.data.astype(np.float32).astype(np.float64)
+    return variable
 
 
 def _product(axes):
@@ -437,7 +459,8 @@ def _read_gdal(path):
                     band, mask = band[::-1], mask[::-1]
                 arrays.append(np.where(mask, 0, band))
                 masks.append(mask)
-            variables.append(Variable(name, dims or ["Band"], coords, np.stack(arrays), np.stack(masks)))
+            variables.append(Variable(name, dims or ["Band"], coords, np.stack(arrays), np.stack(masks),
+                                      pixel=pixel_of(np.dtype(source.dtypes[0]))))
     if not variables:
         raise NotBuiltError(f"'{path}' holds no raster variable GDAL can read.")
     return Cube(grid, variables)
@@ -575,7 +598,9 @@ def open_into(raster, value, is_multidimensional):
         raster._cube = cube
     else:
         v = cube.variable()
-        raster._arrays = [v.data[0, b] for b in range(v.bands)]
+        # In the file's own cell type, as Pro answers it (measured 2026-12-10, D-413: F32, F64, S16, S32).
+        kind = {name: dtype for dtype, name in _PIXELS.items()}.get(v.pixel, "float64")
+        raster._arrays = [v.data[0, b].astype(kind) for b in range(v.bands)]
         raster._masks = [v.mask[0, b] for b in range(v.bands)]
         raster._names = v.band_names
     raster._grid = cube.grid
@@ -651,7 +676,10 @@ def _class():
 
         @property
         def pixelType(self):
-            return "F64"
+            """The variable's cell type: a file's own (F32 for a float netCDF variable, S16 for a short …), as ArcGIS
+            Pro 3.7 answers it (measured 2026-12-10, D-413, four types); F64 for what grapy computed, unless the tool
+            says otherwise (AggregateMultidimensionalRaster)."""
+            return self._cube.variable().pixel or "F64"
 
         @property
         def noDataValue(self):
@@ -790,7 +818,7 @@ def _class():
             info.setBandCount(self.bandCount)
             info.setCellSize((self._grid.width, self._grid.height))
             info.setExtent(self.extent)
-            info.setPixelType("F64")
+            info.setPixelType(self.pixelType)
             if self.spatialReference is not None:
                 info.setSpatialReference(self.spatialReference)
             return info

@@ -85,7 +85,7 @@ label by hand; the one difference left there is FeatureSet's (below).
 | IsSynchronous | MATCH | MATCH | — | |
 | LinearUnitConversionFactor | MATCH | MATCH | — | |
 | ListDatasets | DIFF | MATCH | fixed | a GeoPackage's feature datasets listed; only `*` is a wildcard |
-| ListEnvironments | DIFF | DIFF | recorded | grapy holds 12 settings, Pro 75 (open 3) |
+| ListEnvironments | DIFF | MATCH | fixed 2026-12-10 | ~~grapy holds 12 settings, Pro 75~~ Pro's 75 in Pro's order (D-409; run alone) |
 | ListFeatureClasses | MATCH | MATCH | — | |
 | ListFields | DIFF | MATCH | case | compared on a GeoPackage |
 | ListFiles | MATCH | MATCH | — | |
@@ -112,7 +112,7 @@ label by hand; the one difference left there is FeatureSet's (below).
 | RasterToNumPyArray | REFUSED | MATCH | built | the window (lower_left_corner, ncols, nrows); a fill the cell type holds keeps it (float32) |
 | RecordSet | GRAPY-ERROR | MATCH | fixed | a table's JSON has no geometryType |
 | RemoveToolbox | GRAPY-ERROR | MATCH | case | .pyt import |
-| ResetEnvironments | DIFF | DIFF | recorded | workspace default and XYTolerance not held (open 3) |
+| ResetEnvironments | DIFF | DIFF | recorded | workspace default (open 3); XYTolerance and the other unheld environments held at Pro's defaults since 2026-12-10 (D-409) |
 | ResetProgressor | DIFF | MATCH | fixed | the counts after it are the last tool's (ADR-289 §5.3) |
 | Result.messages | — | MATCH | added | a Result's messages kept after Buffer runs; getInput past the end raises IndexError; Buffer's inputCount 7 (test_messages.py) |
 | Result | GRAPY-ERROR | MATCH | fixed | inputCount, getInput, messageCount, maxSeverity, getMessage(s), getSeverity, getAllMessages: the tool's, kept after other tools run (test_messages.py) |
@@ -153,6 +153,8 @@ label by hand; the one difference left there is FeatureSet's (below).
    grapy's default is the run's directory by its documented INFERRED choice for the fenced server (ADR-223 §5.5) — left,
    needs an owner decision. grapy holds 12 of Pro's 75 environments (XYTolerance, parallelProcessingFactor, cellAlignment…
    are not held, so ResetEnvironments does not reset them).
+   *2026-12-10 (D-409):* the 63 environments grapy did not hold are held at Pro's defaults (measured with
+   ListEnvironments and getattr), read, set, cleared and reset as in Pro; the workspace default stays ADR-223's.
 4. ~~**GeoPackage column names**~~ **Built 2026-11-12 (ADR-289 §5.1)**: grapy writes `OBJECTID` and `Shape`; every
    reader finds a table's key (its integer primary key) and shape (its gpkg_geometry_columns row) from the table, so a
    GeoPackage written with `fid`/`geom` still reads, edits and copies (test_gpkg_names.py). A copy of data holding a

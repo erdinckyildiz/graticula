@@ -1061,6 +1061,25 @@ def _hull_fields(shape):
     return made, [float(width), float(best), float(x1), float(y1), float(x2), float(y2), bearing]
 
 
+def _circle_as_pro_writes_it(shape):
+    """The smallest circle round a shape, as the 202 chords ArcGIS Pro 3.7's WKT writes of the true circle Pro stores:
+    from the top, anticlockwise, a vertex every 360/202 degrees (measured 2026-12-10, D-415: Pro's MinimumBoundingGeometry
+    CIRCLE stores one circular arc from the top, and SHAPE@WKT answers 203 vertices at radii from 0.7 m to 70 km).
+    grapy's geometries hold straight segments only, so a script reading the shape gets Pro's vertices; one asking
+    ``hasCurves`` gets False where Pro's says True."""
+    import math
+    import shapely
+    from shapely.geometry import Polygon
+    if shape is None or shape.is_empty:
+        return shapely.minimum_bounding_circle(shape)
+    radius = shapely.minimum_bounding_radius(shape)
+    if radius == 0:
+        return shapely.minimum_bounding_circle(shape)
+    centre = shapely.minimum_bounding_circle(shape).centroid
+    angles = [math.pi / 2 + 2 * math.pi * k / 202 for k in range(202)]
+    return Polygon([(centre.x + radius * math.cos(a), centre.y + radius * math.sin(a)) for a in angles])
+
+
 def MinimumBoundingGeometry(in_features, out_feature_class, geometry_type="RECTANGLE_BY_AREA", group_option="NONE",
                             group_field=None, mbg_fields_option="NO_MBG_FIELDS"):
     """The envelope, convex hull, rectangle of smallest area or of smallest width, or smallest circle around each
@@ -1101,7 +1120,7 @@ def MinimumBoundingGeometry(in_features, out_feature_class, geometry_type="RECTA
         if kind == "CONVEX_HULL":
             return _hull_fields(shape)
         if kind == "CIRCLE":
-            return shapely.minimum_bounding_circle(shape), [2 * shapely.minimum_bounding_radius(shape)]
+            return _circle_as_pro_writes_it(shape), [2 * shapely.minimum_bounding_radius(shape)]
         rectangle, u, v = _rectangle_by(shape, kind == "RECTANGLE_BY_WIDTH")
         lu, lv = math.hypot(*u), math.hypot(*v)
         longer = u if lu >= lv else v
@@ -3904,8 +3923,10 @@ def _mosaic_band(rasters, band, method, top, left, rows, columns, first):
 
 
 def Resample(in_raster, out_raster, cell_size=None, resampling_type="NEAREST"):
-    """A raster on cells of a new size over the same extent, its lower-left corner where the input's is, as documented.
-    An extent that is not a whole number of new cells is refused (the page rounds without saying which way).
+    """A raster on cells of a new size over the same extent. Its lower-left corner is the input's, as the page says,
+    and it holds the nearest whole number of new cells across and down, so the right and top edges move when the
+    extent is not a whole number of them (until 2026-12-10 refused). ArcGIS Pro 3.7 keeps the top-left corner instead
+    (measured); grapy follows the page there (ADR-289 §5.2).
 
     Each method as ArcGIS Pro 3.7 answered it (measured 2026-12-10, D-415, ``cases/management_2.py`` Resample.*):
 
@@ -3917,8 +3938,8 @@ def Resample(in_raster, out_raster, cell_size=None, resampling_type="NEAREST"):
     - ``CUBIC``: cubic convolution over sixteen cell centres with a = −0.5 (Keys 1981, *Cubic convolution
       interpolation for digital image processing*), the edge cells repeated outwards — within 3e-5 of Pro's inside
       and 0.009 on the outer two rows, whose rule Pro does not publish (INFERRED, D-415);
-    - ``MAJORITY``: the value most of the input cells whose centres fall in the new cell hold, the smaller on a tie
-      (the tie INFERRED; the measured case has none).
+    - ``MAJORITY``: the value most of the sixteen nearest input cells hold, the smaller on a tie (measured on a random
+      raster, below); a floating-point raster is refused with Pro's ERROR 001847.
 
     BILINEAR and CUBIC write 32-bit floating point, as Pro's did; a new value reached by a NoData cell with any weight
     is NoData (INFERRED)."""
@@ -3941,39 +3962,52 @@ def Resample(in_raster, out_raster, cell_size=None, resampling_type="NEAREST"):
         except ValueError:
             other = _raster_in(cell_size, "Resample")
             cw = ch = other._grid.width
-    columns = (g.right - g.left) / cw
-    rows = (g.top - g.bottom) / ch
-    for n in (columns, rows):
-        if abs(n - round(n)) > 1e-9 * max(1.0, n):
-            raise NotBuiltError("arcpy.management.Resample: an extent that is not a whole number of new cells is not "
-                                "built in grapy.")
-    columns, rows = int(round(columns)), int(round(rows))
+    # The nearest whole number of new cells across and down, half up (ArcGIS Pro 3.7, measured 2026-12-10, D-415: 600 m
+    # at 35, 45, 7, 13, 70, 250, 80, 48 and 240 m gives 17, 13, 86, 46, 9, 2, 8, 13 and 3; the page says only that it
+    # rounds). The grid keeps the input's LOWER-LEFT corner, as the page says, so the top and right edges move: Pro
+    # keeps the top-left corner instead, and where Pro contradicts its page grapy follows the page (ADR-289 §5.2).
+    columns = max(1, int(numpy.floor((g.right - g.left) / cw + 0.5 + 1e-9)))
+    rows = max(1, int(numpy.floor((g.top - g.bottom) / ch + 0.5 + 1e-9)))
     grid = _Grid(g.left, g.bottom + rows * ch, cw, ch, rows, columns, g.srid)
     xs, ys = grid.centres()
     fx = numpy.round((xs - g.left) / g.width, 9)        # in input cells from the left and from the top
     fy = numpy.round((g.top - ys) / g.height, 9)
     source, empty = raster._array, raster._mask
     path = _raster_path(out_raster, "Resample")
+    # A new cell whose centre is on the input's right edge or past it is NoData whatever the method (Pro 3.7, measured
+    # 2026-12-10, D-415: at 80, 48 and 240 m from 600 m the last column, and the last row on the bottom edge Pro's grid
+    # moves). With the page's corner the moving edge is the top: a centre above it is NoData, one on it takes the cell
+    # below as any centre on an edge does (INFERRED, the mirror of what Pro does at the bottom).
+    outside = numpy.logical_or.outer((fy < 0) | (fy >= g.rows), fx >= g.columns)
     if method == "NEAREST":
         cols = numpy.clip(numpy.floor(fx).astype(int), 0, g.columns - 1)
         rws = numpy.clip(numpy.floor(fy).astype(int), 0, g.rows - 1)
-        return _write_raster(source[numpy.ix_(rws, cols)], empty[numpy.ix_(rws, cols)], grid, path)
+        return _write_raster(source[numpy.ix_(rws, cols)], empty[numpy.ix_(rws, cols)] | outside, grid, path)
     if method == "MAJORITY":
+        # The value most of the sixteen input cells whose centres are nearest the new centre hold — the page's "4 by 4
+        # cells ... closest to the center of the output cell" — those outside the raster (and NoData ones, INFERRED)
+        # left out, the smaller on a tie (ArcGIS Pro 3.7, measured 2026-12-10, D-415: every cell of a random 0-4
+        # raster at 7, 13, 20, 30, 35 and 80 m from 10 m; the cells whose centres fall in the new cell matched 17-74 %).
+        if numpy.issubdtype(source.dtype, numpy.floating):
+            raise ExecuteError("ERROR 001847: Majority resample does not support floating point data type. Please "
+                               "choose another resample method.")
+        x0 = numpy.floor(fx - 0.5).astype(int) - 1
+        y0 = numpy.floor(fy - 0.5).astype(int) - 1
+        taps = []
+        for j in range(4):
+            yj = y0 + j
+            for i in range(4):
+                xi = x0 + i
+                inside = numpy.logical_and.outer((yj >= 0) & (yj < g.rows), (xi >= 0) & (xi < g.columns))
+                yc, xc = numpy.clip(yj, 0, g.rows - 1), numpy.clip(xi, 0, g.columns - 1)
+                taps.append((source[numpy.ix_(yc, xc)], inside & ~empty[numpy.ix_(yc, xc)]))
         out = numpy.zeros((rows, columns), dtype=source.dtype)
-        none = numpy.ones((rows, columns), dtype=bool)
-        cx = (numpy.arange(g.columns) + 0.5) * g.width / cw          # input centres in output cells
-        cy = (numpy.arange(g.rows) + 0.5) * g.height / ch
-        col_of, row_of = numpy.floor(cx).astype(int), numpy.floor(cy).astype(int)
-        for r in range(rows):
-            in_rows = numpy.nonzero(row_of == r)[0]
-            for c in range(columns):
-                in_cols = numpy.nonzero(col_of == c)[0]
-                block = source[numpy.ix_(in_rows, in_cols)][~empty[numpy.ix_(in_rows, in_cols)]]
-                if block.size:
-                    values, counts = numpy.unique(block, return_counts=True)
-                    out[r, c] = values[numpy.argmax(counts)]
-                    none[r, c] = False
-        return _write_raster(out, none, grid, path)
+        best = numpy.zeros((rows, columns), dtype=int)
+        for value in numpy.unique(source[~empty]):              # ascending: a tie keeps the smaller
+            count = sum(((v == value) & ok).astype(int) for v, ok in taps)
+            better = count > best
+            out[better], best[better] = value, count[better]
+        return _write_raster(out, (best == 0) | outside, grid, path)
     # BILINEAR and CUBIC, in input cell-centre coordinates
     px, py = fx - 0.5, fy - 0.5
     values = source.astype(numpy.float64)
@@ -4000,7 +4034,7 @@ def Resample(in_raster, out_raster, cell_size=None, resampling_type="NEAREST"):
             weight = numpy.outer(wy, wx)
             out += weight * values[numpy.ix_(yj, xi)]
             none |= (weight != 0) & empty[numpy.ix_(yj, xi)]
-    return _write_raster(out.astype(numpy.float32), none, grid, path)
+    return _write_raster(out.astype(numpy.float32), none | outside, grid, path)
 
 
 def Flip(in_raster, out_raster):
