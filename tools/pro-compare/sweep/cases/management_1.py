@@ -1222,6 +1222,9 @@ def _(ap, I, O):
     with ap.da.UpdateCursor(fc, ["a"]) as c:
         for row in c:
             c.updateRow([2])
+    with ap.da.UpdateCursor(fc, ["a"]) as c:     # a second state, then a deletion (2026-12-10, D-411)
+        for row in c:
+            c.updateRow([row[0] + 1])
     ap.management.DisableArchiving(fc, "PRESERVE")
     d = ap.da.Describe(fc)
     ws_old = ap.env.workspace
@@ -1230,7 +1233,13 @@ def _(ap, I, O):
         names = sorted(n.split(".")[-1] for n in ap.ListFeatureClasses() + ap.ListTables())
     finally:
         ap.env.workspace = ws_old
-    return {"isArchived": d.get("isArchived"), "names": names}
+    history = os.path.join(ws, "fc_H")
+    hd = ap.Describe(history)
+    fields = sorted([f.name.lower(), f.type] for f in ap.ListFields(history) if f.type != "Geometry")
+    with ap.da.SearchCursor(history, ["OBJECTID", "a", "gdb_archive_oid", "gdb_to_date", "SHAPE@WKT"]) as rows:
+        states = sorted([r[0], r[1], r[2], r[3].year == 9999, r[4]] for r in rows)
+    return {"isArchived": d.get("isArchived"), "names": names, "history": [hd.dataType, hd.shapeType, hd.OIDFieldName],
+            "fields": fields, "states": states}
 
 
 @case("management.DisableAttachments")
@@ -1340,8 +1349,36 @@ def _(ap, I, O):
 def _(ap, I, O):
     fc = cp(ap, I, O)
     ap.management.EnableAttachments(fc)
-    return {"attach": [[f.name, f.type] for f in ap.ListFields(fc + "__ATTACH") if f.type != "OID"],
+    # A text field's length too, since 2026-12-10 (D-411).
+    return {"attach": [[f.name, f.type, f.length if f.type == "String" else None]
+                       for f in ap.ListFields(fc + "__ATTACH") if f.type != "OID"],
             "rel": ap.Exists(fc + "__ATTACHREL"), "hasGlobalID": ap.Describe(fc).hasGlobalID}
+
+
+@case("management.EnableAttachments.GlobalIDs")
+def _(ap, I, O):
+    # A class with global IDs (2026-12-10, D-411): the attachment table's fields, then one attachment written and read.
+    fc = cp(ap, I, O)
+    ap.management.AddGlobalIDs(fc)
+    ap.management.EnableAttachments(fc)
+    folder = O("files", "folder")
+    match = ap.management.CreateTable(*split(O("match")))[0]
+    ap.management.AddField(match, "gid", "LONG")
+    ap.management.AddField(match, "path", "TEXT")
+    with open(os.path.join(folder, "g1.txt"), "w") as f:
+        f.write("x" * 7)
+    with ap.da.InsertCursor(match, ["gid", "path"]) as c:
+        c.insertRow((1, "g1.txt"))
+    ap.management.AddAttachments(fc, "gid", match, "gid", "path", folder)
+    fields = [[f.name.upper(), f.type, f.length if f.type in ("String", "Guid", "GlobalID") else None]
+              for f in ap.ListFields(fc + "__ATTACH") if f.type != "OID"]
+    names = [f[0] for f in fields]
+    gids = {k: gid for gid, k in ap.da.SearchCursor(fc, ["gid", "GLOBALID@"])}
+    read = ["REL_GLOBALID", "ATT_NAME", "DATA_SIZE"] + (["GLOBALID"] if "GLOBALID" in names else [])
+    with ap.da.SearchCursor(fc + "__ATTACH", read) as c:
+        rows = [[gids.get(r[0]), r[1], r[2], *([isinstance(r[3], str) and len(r[3]) == 38 and r[3] != r[0]]
+                                                if len(r) > 3 else [])] for r in c]
+    return {"fields": fields, "rows": rows}
 
 
 @case("management.EnableAttributeRules")

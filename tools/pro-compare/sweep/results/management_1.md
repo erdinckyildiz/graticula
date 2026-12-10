@@ -1,6 +1,6 @@
 # arcpy.management, part 1 (AddAttachments … EnableAttributeRules) against ArcGIS Pro 3.7
 
-Swept 2026-11-08: 126 names, `cases/management_1.py`. *First* is the first run with the comparator's
+Swept 2026-11-08: 126 names, `cases/management_1.py`. Run again whole 2026-12-10 with a case added (127): MATCH 102, DIFF 7, SCHEMA 2, GRAPY-ERROR 1, BOTH-ERROR 10, PRO-ERROR 5 — every DIFF and error one recorded below. *First* is the first run with the comparator's
 answer check (below); *now* is after the fixes. `-` in the action column: nothing to do.
 
 | name | first | now | action | note |
@@ -117,7 +117,7 @@ answer check (below); *now* is after the fixes. `-` in the action column: nothin
 | DeleteRows | MATCH | MATCH | - |  |
 | DeleteVersion | PRO-ERROR | PRO-ERROR | not comparable | enterprise only. |
 | Dice | DIFF | DIFF | recorded | EQUIVALENT algorithm: Pro cuts a 120-vertex circle at x = 310 / 290 (pieces of 29310 and 33494 m2), grapy at the envelope's middle (4 x 31402). Undocumented. |
-| DisableArchiving | DIFF | DIFF | recorded | PRESERVE: Pro keeps the history as a feature class <class>_H (listed); grapy renames its internal history table <class>_h, unlisted and in its own schema. |
+| DisableArchiving | DIFF | MATCH | fixed 2026-12-10 | PRESERVE writes Pro's listed `<class>_H`: the class's fields and shape, OBJECTID as Integer, gdb_archive_oid the object ID (a row per state), UTC gdb_from_date/gdb_to_date, 9999-12-31 23:59:59 for the current state. The case now also compares the fields and states (D-411; `test_versions.test_preserved_history_is_a_class_of_states_as_pro_keeps_it`). |
 | DisableAttachments | MATCH | MATCH | - |  |
 | DisableAttributeRules | MATCH | MATCH | - |  |
 | DisableCOGO | GRAPY-ERROR | MATCH | fixed | Describe.isCOGOEnabled added; COGO fields in Pro's order (Radius before ArcLength) with ArcLength's alias 'Arc Length'. |
@@ -130,6 +130,7 @@ answer check (below); *now* is after the fixes. `-` in the action column: nothin
 | EliminatePolygonPart | SCHEMA | MATCH | fixed | ORIG_FID written. |
 | EnableArchiving | DIFF | MATCH | fixed | compared on a mobile geodatabase (file: ERROR 001542); da.Describe isArchived added. |
 | EnableAttachments | DIFF | MATCH | fixed | as AddAttachments: no GlobalID added, REL_OBJECTID Integer, originClassKeys the OID and REL_OBJECTID (ADR-289 §5.4, run again 2026-11-12; `test_subtypes_attachments.ObjectIdKeyedAttachments`). Exists('<class>__ATTACHREL') answered False in grapy; fixed (relationship classes, topologies and network datasets now exist). |
+| EnableAttachments.GlobalIDs | — | MATCH | added and fixed 2026-12-10 | on a class with global IDs Pro's table has REL_GLOBALID a Guid (38), a GLOBALID of its own, CONTENT_TYPE 150 and ATT_NAME 250; grapy now too (D-411; the plain EnableAttachments case compares the lengths too, MATCH). In a GeoPackage Pro refuses global IDs and attachments (ERROR 000187) and writes a GUID field as TEXT(38), String. |
 | EnableAttributeRules | MATCH | MATCH | - |  |
 
 Counts, first run: MATCH 54, DIFF 29, BOTH-ERROR 15, PRO-ERROR 9, GRAPY-ERROR 9, REFUSED 6, SCHEMA 4.
@@ -157,7 +158,7 @@ block this sweep has no fixture for), the rest are recorded differences.
    `OBJECTID INTEGER PRIMARY KEY AUTOINCREMENT`, a `Shape` column, a `gpkg_contents` row, and leaves a template's OID
    out. grapy's ADR-240 design (unlisted, unmaintained OBJECTID; the shape column `Shape` since ADR-289 §5.1, `geom` before) differs on each point but the names. Needs a decision, since
    a GeoPackage has no unregistered state in Pro at all; AddIncrementingIDField depends on it.
-3. **Archive history kept by DisableArchiving PRESERVE**: Pro keeps a listed feature class `<class>_H` with the class's
+3. ~~**Archive history kept by DisableArchiving PRESERVE**~~ **Built 2026-12-10 (D-411), MATCH**: Pro keeps a listed feature class `<class>_H` with the class's
    fields; grapy renames its own history table `<class>_h` (gdb_* columns, moments not dates), unlisted. About half a
    day.
 4. **Database views** (CreateDatabaseView): grapy takes a view's first integer column as its object ID (ADR-240), so

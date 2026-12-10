@@ -195,7 +195,7 @@ def _copy_attachments(source_file, source_table, target_file, target_table):
         from_guid = {guid: key for key, guid in _key_to_guid(connection, "main", target_table, target).items()}
         own = {r[1].upper() for r in connection.execute(f'pragma main.table_info("{attached}")')}
         columns = [r[1] for r in connection.execute(f'pragma {schema}.table_info("{theirs}")')
-                   if r[1].upper() not in ("ATTACHMENTID", source[1]) and r[1].upper() in own]
+                   if r[1].upper() not in ("ATTACHMENTID", "GLOBALID", source[1]) and r[1].upper() in own]
         listed = ", ".join(f'"{c}"' for c in columns)
         marks = ", ".join("?" * (len(columns) + 1))
         for key, *values in connection.execute(f'select "{source[1]}", {listed} from {schema}."{theirs}"').fetchall():

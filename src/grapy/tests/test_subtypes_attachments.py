@@ -308,8 +308,32 @@ class Attachments(_Workspace):
         # until ADR-289 §5.4 grapy added them itself. A class without them is ObjectIdKeyedAttachments below.
         arcpy.management.AddGlobalIDs(self.pipes)
         arcpy.management.EnableAttachments(self.pipes)
-        self.assertEqual([f.name for f in arcpy.ListFields(self.attach)],
-                         ["ATTACHMENTID", "REL_GLOBALID", "CONTENT_TYPE", "ATT_NAME", "DATA_SIZE", "DATA"])
+        # Pro's fields, types and lengths (measured 2026-12-10, D-411): REL_GLOBALID a Guid, a GlobalID of the
+        # table's own, CONTENT_TYPE 150 and ATT_NAME 250.
+        self.assertEqual([(f.name, f.type, f.length if f.type in ("String", "Guid", "GlobalID") else None)
+                          for f in arcpy.ListFields(self.attach)],
+                         [("ATTACHMENTID", "OID", None), ("REL_GLOBALID", "Guid", 38), ("CONTENT_TYPE", "String", 150),
+                          ("ATT_NAME", "String", 250), ("DATA_SIZE", "Integer", None), ("DATA", "Blob", None),
+                          ("GLOBALID", "GlobalID", 38)])
+        self.assertEqual(arcpy.Describe(self.attach).globalIDFieldName, "GLOBALID")
+        with arcpy.da.SearchCursor(self.pipes, ["GLOBALID@"]) as rows:
+            owner = next(iter(rows))[0]
+        attached = self.gpkg + "/pipes__ATTACH"
+        with arcpy.da.InsertCursor(attached, ["REL_GLOBALID", "CONTENT_TYPE", "ATT_NAME", "DATA_SIZE", "DATA"]) as rows:
+            rows.insertRow((owner, "text/plain", "a.txt", 1, b"x"))
+        connection = sqlite3.connect(self.gpkg)
+        try:                                   # a row written by SQL alone gets a GlobalID too, from the default
+            connection.execute("insert into pipes__ATTACH (REL_GLOBALID, CONTENT_TYPE, ATT_NAME, DATA_SIZE, DATA) "
+                               "values (?, 'text/plain', 'b.txt', 1, x'79')", (owner,))
+            connection.commit()
+        finally:
+            connection.close()
+        with arcpy.da.SearchCursor(attached, ["GLOBALID@"]) as rows:
+            ids = [r[0] for r in rows]
+        self.assertEqual(len(set(ids)), 2)
+        for each in ids:
+            self.assertRegex(each, r"^\{[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}\}$")
+            self.assertNotEqual(each, owner)
         described = arcpy.Describe(self.gpkg + "/pipes__ATTACHREL")
         self.assertEqual((described.isAttachmentRelationship, described.isComposite, described.cardinality,
                           described.originClassKeys),

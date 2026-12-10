@@ -103,6 +103,13 @@ No benchmark is at stake: a user tool works on the data it was given.
    `grapy_relationship_class` (ADR-225). Deleting a row therefore deletes its attachments through every grapy delete
    path. The class is also written to the Related Tables Extension as a `media` relation. Delete removes a class's
    attachments, global IDs and subtypes with it, and Rename carries them under the new name.
+   *Amended 2026-12-10 (D-411, measured in ArcGIS Pro 3.7, `tools/pro-compare/sweep/cases/management_1.py`
+   `EnableAttachments` and `EnableAttachments.GlobalIDs`, both MATCH):* `CONTENT_TYPE` is `TEXT(150)` and `ATT_NAME`
+   `TEXT(250)`, Pro's lengths; on a class with global IDs `REL_GLOBALID` is `TEXT(38)` and answered as a `Guid` field,
+   and the table has a GlobalID of its own, `GLOBALID`, registered in `grapy_global_id` and filled by an SQL default
+   so that every insert path gives a row one. A GeoPackage has no GUID type: Pro itself writes a Guid field there as
+   `TEXT(38)` and reads it back as String, and refuses global IDs and attachments in a GeoPackage altogether
+   (ERROR 000187, measured the same day), so the `Guid` type is answered from the column's role, not stored.
 4. **Insert behaviour.** For each field a new row does not name, `da.InsertCursor` gives it the default subtype code,
    then its subtype's default or else the field's own, and then a new GlobalID. Every grapy tool that writes through
    the cursor does the same. A field that is named keeps its value, `None` included.
