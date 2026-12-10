@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>802c32d8</code> · 2026-12-09 22:27</p>
+<p class="stamp">Generated from commit <code>1b72aea7</code> · 2026-12-10 02:42</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">311</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">824/866</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">31 live · 11 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">828/866</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">27 live · 11 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">50</div><div class="kpi-l">open debts</div><div class="kpi-n">387 repaid · 23 waiting on a trigger · 2 partly</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">85 items</span></div><p><b>31 ADR conditions</b> outstanding across 26 decisions — the largest commitment on this page.</p><p><b>50 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">81 items</span></div><p><b>27 ADR conditions</b> outstanding across 22 decisions — the largest commitment on this page.</p><p><b>50 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -148,11 +148,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-237 · grapy holds SAR data and motion im</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-251 · grapy holds topographic production</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-259 · The Map Viewer takes ArcGIS Map Vi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-278 · A 3D Tiles archive is served from </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-283 · The owner&#x27;s two answers: IFC and U</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-287 · A form is an XLSForm, filled in Gr</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-301 · A feature report is a Word templat</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-302 · A feature report is also a PDF, la</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-315 · A member signs in with a client ce</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-316 · A member signs in with Windows (IW</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-317 · A backup is validated and restored</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -450,12 +446,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">275</td><td>A scene may be embedded by the sites the operator lists</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/2</td></tr>
 <tr><td class="id">276</td><td>Editing in the scene: the first step</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/3</td></tr>
 <tr><td class="id">277</td><td>A scene layer&#x27;s cache is rebuilt on a schedule, and in part</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW</td><td class="num">4/4</td></tr>
-<tr><td class="id">278</td><td>A 3D Tiles archive is served from its zip and drawn in a scene</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/4</td></tr>
+<tr><td class="id">278</td><td>A 3D Tiles archive is served from its zip and drawn in a scene</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-10; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
 <tr><td class="id">279</td><td>The scene viewer takes Scene Viewer&#x27;s and Studio&#x27;s map&#x27;s shape</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">1/1</td></tr>
 <tr><td class="id">280</td><td>A 3D object feature layer holds meshes, and the scene edits them</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW</td><td class="num">5/5</td></tr>
 <tr><td class="id">281</td><td>The owner&#x27;s four answers on what 3D left partly built</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">5/5</td></tr>
 <tr><td class="id">282</td><td>3D models are converted to glb by Assimp, in a process of its own</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-09; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
-<tr><td class="id">283</td><td>The owner&#x27;s two answers: IFC and USD are converted, and a 3D object layer has one writer per site</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">3/4</td></tr>
+<tr><td class="id">283</td><td>The owner&#x27;s two answers: IFC and USD are converted, and a 3D object layer has one writer per site</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-10; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
 <tr><td class="id">284</td><td>Contributor and Mobile Worker, as ArcGIS has them: one ceiling, two names</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH</td><td class="num">1/1</td></tr>
 <tr><td class="id">285</td><td>Graticula does not provide ArcGIS Pro licences</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num"></td></tr>
 <tr><td class="id">286</td><td>ArcGIS Field Maps tasks are turned on from a map&#x27;s Settings in Studio</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">2/4</td></tr>
@@ -465,8 +461,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">290</td><td>A hosted layer&#x27;s attachments keep the GlobalID a device gave them, and their changes are recorded by the database</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the mechanism is tested against PostgreSQL (§4), and Field Maps 26.2.2 was seen…</td><td class="num">6/6</td></tr>
 <tr><td class="id">299</td><td>ArcGIS Pro publishes a map image layer by reference to a registered database</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">4/4</td></tr>
 <tr><td class="id">300</td><td>A form&#x27;s Inbox is a view, and each reader sees their own rows of it</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-11-16 (§9); ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM — the shape is the owner&#x27;s (Q-232 (a), 2026-11-09) and the mechanism is one this…</td><td class="num">4/4</td></tr>
-<tr><td class="id">301</td><td>A feature report is a Word template filled per record, by the server&#x27;s own engine</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the syntax is Survey123&#x27;s public documentation and every part of it built is…</td><td class="num">4/5</td></tr>
-<tr><td class="id">302</td><td>A feature report is also a PDF, laid out by OfficeIMO in a child process</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — thirteen public Survey123 templates, filled and laid out on Windows and on the…</td><td class="num">2/3</td></tr>
+<tr><td class="id">301</td><td>A feature report is a Word template filled per record, by the server&#x27;s own engine</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-10; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM — the syntax is Survey123&#x27;s public documentation and every part of it built is…</td><td class="num">5/5</td></tr>
+<tr><td class="id">302</td><td>A feature report is also a PDF, laid out by OfficeIMO in a child process</td><td><span class="pill cond">ACCEPTED</span><div class="muted-t">every condition discharged by 2026-12-10; ACCEPTED WITH CONDITIONS until then</div></td><td class="muted-t">MEDIUM — thirteen public Survey123 templates, filled and laid out on Windows and on the…</td><td class="num">3/3</td></tr>
 <tr><td class="id">304</td><td>grapy&#x27;s tool outputs carry z and m as ArcGIS Pro&#x27;s do</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">309</td><td>The 12.2 query gaps are closed where the public reference says how, and refused by name where it does not</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">310</td><td>Append on the service, into registered layers, and from addresses</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM — the routes are tested end to end against a running server, the geocoder against…</td><td class="num"></td></tr>
@@ -734,20 +730,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
-<li><code>802c32d8</code><time>2026-12-09</time><span>A replica test waits for both attachment changes, not only for the first sync that has any (D-498&#x27;s race, partial window)</span></li>
-<li><code>538a5a72</code><time>2026-12-09</time><span>The OAuth page&#x27;s provider is Sign in&#x27;s height, its fields Studio&#x27;s white, and Sign in shows its hover; ADR-316 condition 5 discharged by the second render</span></li>
-<li><code>0914b662</code><time>2026-12-09</time><span>Status pages after the night of 2026-12-10&#x27;s four branches</span></li>
-<li><code>de255c21</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-svc&#x27; into night-1210</span></li>
-<li><code>15c15538</code><time>2026-12-09</time><span>A 3D scene file uploads by the obvious route, and a glTF 1.0 archive says so once, in the warning colour, with the fix (D-546 UX review)</span></li>
-<li><code>eccdbb11</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-studio&#x27; into night-1210</span></li>
-<li><code>1f328d03</code><time>2026-12-09</time><span>Change tracking, Share and the sign-in pages after their UX review (D-470, D-532, ADR-316)</span></li>
-<li><code>463236a3</code><time>2026-12-09</time><span>The map viewer&#x27;s form and table after their UX review (D-476, D-477, D-478)</span></li>
-<li><code>dedc9b4c</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-stream&#x27; into night-1210</span></li>
-<li><code>4a81690a</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-ha&#x27; into night-1210</span></li>
-<li><code>7bf5e326</code><time>2026-12-09</time><span>ADR-319 condition 7 discharged; listeners are epoch-checked; a node that never ran reads the site&#x27;s timeline (D-494, D-495 repaid; D-496, D-497 narrowed)</span></li>
-<li><code>7079e2fe</code><time>2026-12-09</time><span>A stream&#x27;s admission is said in its first batch&#x27;s statement, not a second connection (D-517)</span></li>
-<li><code>8b9f5d2d</code><time>2026-12-09</time><span>The EXIF reader&#x27;s tag tables are named as fixed lookups in the bounded-cache rule</span></li>
-<li><code>1306e6e3</code><time>2026-12-09</time><span>ADR-316 condition 5: the Windows sign-in button seen on a fixture, review still owed</span></li>
+<li><code>1b72aea7</code><time>2026-12-10</time><span>README: stream services are listed in the directory, and the ingest limit and missed observations are site-wide (v1.0.537)</span></li>
+<li><code>46cd38a7</code><time>2026-12-10</time><span>v1.0.537: the night&#x27;s leftovers — failover proven in Docker, stream services across nodes, edits made outside the server noticed, and Studio&#x27;s forms, change tracking and Windows sign-in reviewed</span></li>
+<li><code>7c5b7171</code><time>2026-12-09</time><span>v1.0.536: the README says what v1.0.535 brought — dashboards open both ways with ArcGIS, data expressions run, locators are ordered, edited and warned about</span></li>
+<li><code>5d5893d1</code><time>2026-12-09</time><span>v1.0.535: what group 4 left — locator order and editing, cancel that no longer stops the server, dashboards both ways with ArcGIS, and real files for 3D and forms</span></li>
+<li><code>259173cd</code><time>2026-12-08</time><span>v1.0.534: analysis services — routing over your own streets, stream services fed over HTTP, raster analysis written as a new image service, and a locator from your own addresses</span></li>
+<li><code>25c52e86</code><time>2026-12-08</time><span>v1.0.533: the README and the overview page say what v1.0.532 made true — Studio designs dashboards, and Experience Builder signs in here</span></li>
+<li><code>00a24ec7</code><time>2026-12-08</time><span>v1.0.532: apps — Studio runs and designs ArcGIS Dashboards items, Experience Builder Developer Edition signs in here, and a command with a bad setting exits again</span></li>
+<li><code>eb8eae90</code><time>2026-11-24</time><span>v1.0.531: the README says what v1.0.530 made true — certificate and Windows sign-in, restore from the console, and a standby</span></li>
+<li><code>2a48770b</code><time>2026-11-23</time><span>v1.0.530: enterprise operations — certificate and Windows sign-in, restore through the API, a standby the store fails over to, and a refusing server that stays up</span></li>
+<li><code>ae8e76c7</code><time>2026-11-23</time><span>v1.0.529: field work and editing — offline out of prototype, extractChanges, contingent values Field Maps narrows by, and Studio&#x27;s own forms and Arcade</span></li>
+<li><code>0bd8450a</code><time>2026-11-22</time><span>v1.0.528: what ArcGIS Enterprise 12.2 clients send — counts, versions, bins and appends answered or refused by name</span></li>
+<li><code>2ad90825</code><time>2026-11-21</time><span>v1.0.527: Pro opens a web scene authored in Studio as it was authored, and Studio&#x27;s scene viewer draws a layer stored in 4326 (ADR-270 c2, ADR-214 c2, ADR-073 amended)</span></li>
+<li><code>2708fbea</code><time>2026-11-20</time><span>v1.0.526: the night of 2026-11-20 — fourteen conditions and six debts closed, and what ArcGIS clients found on the way</span></li>
+<li><code>c4bc8b60</code><time>2026-11-18</time><span>The report PDF engine&#x27;s fonts stay out of /usr/share/fonts, which killed the server&#x27;s map drawing on arm64 (D-428, ADR-302)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

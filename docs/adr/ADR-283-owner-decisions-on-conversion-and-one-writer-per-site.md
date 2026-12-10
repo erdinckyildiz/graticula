@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-10; `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2026-11-07, **by owner decision**: *"Karar verdim. İkisini de uygula"* ("I have decided. Carry out both"), in answer to the fifth night's morning report, which put two questions, each with a recommendation (§2). The owner chose against both recommendations. How each answer is carried out is this ADR's. |
 | **Supersedes** | — It amends [ADR-282](ADR-282-3d-models-are-converted-by-assimp-in-its-own-process.md) §5, which refuses IFC, DWG and USD, and closes [D-390](../architecture-debt.md). |
@@ -189,3 +189,4 @@ The two questions, as the morning report put them. **(R)** marks the recommendat
      135,648 triangles, 1.93 x 1.22 x 0.61 m, in 2-3 s; their *McUsd* (a Mineways export) is refused by tinyusdz, which
      requires `doubleSided` to be `uniform`, with the converter's own sentence as the reason.
 4. **The two INFERRED readings in §5.2 confirmed by the owner:** tinyusdz rather than OpenUSD, and DWG left refused.
+   **DISCHARGED 2026-12-10 — confirmed by the owner**: *"İkisi de böyle kalsın"*, to a question that named both costs: tinyusdz reads less of USD than OpenUSD and refuses a binary USD newer than it, saying the version, while OpenUSD's build costs most of an hour on every image and CI run; and DWG has no carriable reader (LibreDWG is GPL-3.0, ADR-254; ODA's is closed and paid), so it stays refused and a drawing is saved as DXF.
