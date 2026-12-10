@@ -344,10 +344,91 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
         Assert.True(response.IsSuccessStatusCode, $"{path} answered {(int)response.StatusCode}: {body}");
     }
 
+    /// <summary>
+    /// D-589, 2026-12-10: a <c>keywords</c> part is kept whether it comes before the file or after it, on
+    /// <c>addAttachment</c> and on <c>updateAttachment</c>. Until then a part after the file was dropped without a word.
+    /// </summary>
+    [Fact]
+    public async Task Keywords_are_kept_before_the_file_and_after_it_on_add_and_on_update()
+    {
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+        Assert.False(token is null, "No administrator credential.");
+
+        (string feature, string[] parts) = await DefineAsync(root, token!, "zz_qa_kw_", "[{\"name\":\"label\",\"type\":\"text\",\"nullable\":true}]");
+
+        try
+        {
+            using HttpClient http = Client();
+            JsonElement added = await PostFormAsync(http, root, token!, $"{feature}/addFeatures",
+                "[{\"geometry\":{\"x\":1000,\"y\":2000,\"spatialReference\":{\"wkid\":3857}},\"attributes\":{\"label\":\"a\"}}]");
+            long oid = added.GetProperty("addResults")[0].GetProperty("objectId").GetInt64();
+
+            int before = await SendPartsAsync(http, root, token!, $"{feature}/{oid}/addAttachment", "addAttachmentResult",
+                ("keywords", "q_before"), ("attachment", null));
+            int after = await SendPartsAsync(http, root, token!, $"{feature}/{oid}/addAttachment", "addAttachmentResult",
+                ("attachment", null), ("keywords", "q_after"));
+            int replaced = await SendPartsAsync(http, root, token!, $"{feature}/{oid}/addAttachment", "addAttachmentResult",
+                ("attachment", null));
+
+            // An update with its keywords after the file, and one with them before it.
+            await SendPartsAsync(http, root, token!, $"{feature}/{oid}/updateAttachment", "updateAttachmentResult",
+                ("attachmentId", replaced.ToString(CultureInfo.InvariantCulture)), ("attachment", null), ("keywords", "q_updated_after"));
+            await SendPartsAsync(http, root, token!, $"{feature}/{oid}/updateAttachment", "updateAttachmentResult",
+                ("attachmentId", before.ToString(CultureInfo.InvariantCulture)), ("keywords", "q_updated_before"), ("attachment", null));
+
+            (HttpStatusCode listed, JsonElement list) = await AskAsync(root, token!, $"{feature}/{oid}/attachments?f=json");
+            Assert.Equal(HttpStatusCode.OK, listed);
+            Dictionary<int, string> kept = list.GetProperty("attachmentInfos").EnumerateArray()
+                .ToDictionary(a => a.GetProperty("id").GetInt32(), a => a.GetProperty("keywords").GetString() ?? "");
+
+            Assert.Equal("q_updated_before", kept[before]);
+            Assert.Equal("q_after", kept[after]);
+            Assert.Equal("q_updated_after", kept[replaced]);
+        }
+        finally
+        {
+            await DropAsync(root, token!, parts);
+        }
+    }
+
+    /// <summary>Posts multipart parts in the order given — a null value is the file — and answers the result's id.</summary>
+    private static async Task<int> SendPartsAsync(
+        HttpClient http, string root, string token, string path, string result, params (string Name, string? Value)[] sent)
+    {
+        using MultipartFormDataContent form = new();
+
+        foreach ((string name, string? value) in sent)
+        {
+            if (value is null)
+            {
+                ByteArrayContent file = new([.. Png, .. new byte[20]]);
+                file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                form.Add(file, name, "photo.png");
+            }
+            else
+            {
+                form.Add(new StringContent(value), name);
+            }
+        }
+
+        form.Add(new StringContent("json"), "f");
+
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"{root}{path}")) { Content = form };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await http.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(response.IsSuccessStatusCode, $"{path} answered {(int)response.StatusCode}: {body}");
+        JsonElement answer = JsonDocument.Parse(body).RootElement.GetProperty(result);
+        Assert.True(answer.GetProperty("success").GetBoolean(), $"{path}: {body}");
+        return answer.GetProperty("objectId").GetInt32();
+    }
+
     // ---------- gdbVersion, outDistance ----------
 
     [Fact]
-    public async Task A_version_other_than_the_default_is_refused_where_it_would_change_the_answer()
+    public async Task A_version_other_than_the_default_is_ignored_on_a_read_and_refused_on_an_edit()
     {
         (string root, string token, string feature, string[] parts, long first, _) = await AttachedLayerAsync("zz_qa_gdb_");
 
@@ -361,13 +442,21 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 Assert.Equal(HttpStatusCode.OK, ok);
             }
 
-            (HttpStatusCode read, JsonElement refusal) = await AskAsync(root, token, $"{feature}/query?where=1%3D1&gdbVersion=Edits&f=json");
-            Assert.Equal(HttpStatusCode.BadRequest, read);
-            Assert.Contains("gdbVersion=Edits", refusal.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+            // D-463, 2026-12-10: on a read it is ignored, as ArcGIS ignores it on a layer that says isDataVersioned: false —
+            // the answer is the one version there is.
+            (_, JsonElement described) = await AskAsync(root, token, $"{feature}?f=json");
+            Assert.False(described.GetProperty("isDataVersioned").GetBoolean());
 
-            (HttpStatusCode related, _) = await AskAsync(root, token,
+            (HttpStatusCode read, JsonElement answered) = await AskAsync(root, token,
+                $"{feature}/query?where=1%3D1&returnCountOnly=true&gdbVersion=Edits&f=json");
+            Assert.True(read == HttpStatusCode.OK, $"A read naming another version answered {(int)read}: {answered}");
+            Assert.Equal(2, answered.GetProperty("count").GetInt32());
+
+            (HttpStatusCode related, JsonElement relatedBody) = await AskAsync(root, token,
                 $"{feature}/queryRelatedRecords?objectIds={first}&relationshipId=1&gdbVersion=Edits&f=json");
-            Assert.Equal(HttpStatusCode.BadRequest, related);
+            Assert.False(relatedBody.TryGetProperty("error", out JsonElement relatedError)
+                && (relatedError.GetProperty("message").GetString() ?? "").Contains("gdbVersion", StringComparison.Ordinal),
+                $"queryRelatedRecords still refused the version: {(int)related} {relatedBody}");
 
             // An edit aimed at another version is not applied to the default one.
             using HttpClient http = Client();
