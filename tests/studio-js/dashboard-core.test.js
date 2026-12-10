@@ -630,6 +630,15 @@ test("one selected feature is named by its label, and a geometry filter says it 
   assert.deepEqual(f.map(x => [x.text, x.by]), [["Site 03", "geometry"]]);
 });
 
+test("a range's formatter is told the field the selection filters, as the target names it", () => {
+  const m = current();
+  const seen = [];
+  const f = D.activeFilters(m, "w-pie", { "w-number": { min: 1970, max: 2000 } },
+    { format: (v, end, name) => { seen.push([end, name]); return name === "cost" ? `<${v}>` : String(v); } });
+  assert.deepEqual(f.filter(x => x.sourceId === "w-number").map(x => x.text), ["<1970> – <2000>"]);
+  assert.deepEqual(seen, [["min", "cost"], ["max", "cost"]]);
+});
+
 test("a field holds years when its name or alias says year, so its whole numbers are not grouped", () => {
   assert.equal(D.isYearField({ name: "YEAR_BUILT" }), true);
   assert.equal(D.isYearField({ name: "built", alias: "Year built" }), true);

@@ -237,8 +237,10 @@ None recorded.
    field it is taken of — not *"2: 1"*; the account link is at least 24 by 24 px; and a whole number in a field whose
    name, alias or column label contains *year* is written without thousands grouping (`1970`, not `1,970`) —
    INFERRED, listed for confirmation: a name test rather than a 1000–2999 value test, which would ungroup a
-   population of 2,500 too, and a year field named otherwise is still grouped. A range selector's sentence on a year
-   field still groups, since its formatter is not told the field.)*
+   population of 2,500 too, and a year field named otherwise is still grouped. ~~A range selector's sentence on a year
+   field still groups, since its formatter is not told the field.~~ *(Repaired 2026-12-10, branch e-studio: the
+   *Filtered by* line's formatter is told the field the selection filters, as the target's `fieldMap` names it, and
+   writes 1970 – 2000 on a year field; Node-tested, not driven in a page, since no fixture layer has a year field.)*)*
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew

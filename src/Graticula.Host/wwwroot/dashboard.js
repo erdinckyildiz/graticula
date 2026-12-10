@@ -688,8 +688,10 @@
   function filtersOn(widget) {
     const labels = {};
     for (const [id, held] of state.drawn) if (held.labels) labels[id] = held.labels;
-    const format = v => (typeof v === "number" && Math.abs(v) > 1e11 ? new Date(v).toLocaleDateString(LOCALE)
-      : typeof v === "number" ? D.formatNumber(v, { maximumFractionDigits: 2 }, state.model.prefixes, LOCALE) : String(v));
+    // A year field's whole numbers are written 1970, not 1,970, as displayValue writes them (D.isYearField).
+    const format = (v, end, name) => (typeof v === "number" && Math.abs(v) > 1e11 ? new Date(v).toLocaleDateString(LOCALE)
+      : typeof v === "number" ? D.formatNumber(v, { maximumFractionDigits: 2, useGrouping: !(Number.isInteger(v) && name && D.isYearField({ name })) }, state.model.prefixes, LOCALE)
+      : String(v));
     return D.activeFilters(state.model, widget.id, state.selections, { wiring: state.wiring, labels, format });
   }
 
