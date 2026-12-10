@@ -570,6 +570,12 @@ internal static partial class PortalEndpoints
             ? null
             : await catalog.FindServiceAtAsync(FeatureServerMetadataWriter.HostedFolder, service, cancellation).ConfigureAwait(false);
 
+        // D-466: what the geocoder did to a table of addresses, which the import answered and the portal's shape had no place for.
+        JsonElement? geocoding = answer.ValueKind == JsonValueKind.Object
+            && answer.TryGetProperty("geocoding", out JsonElement geocoded) && geocoded.ValueKind == JsonValueKind.Object
+                ? geocoded.Clone()
+                : null;
+
         if (made is { } done)
         {
             if (folder is { } into)
@@ -579,7 +585,8 @@ internal static partial class PortalEndpoints
 
             // The item's own words go to the layer's item, as the portal's publish carries them.
             await ApplyDetailsAsync(
-                new ItemDetails(null, document.Description ?? document.Snippet, document.Tags is { Count: > 0 } t ? string.Join(",", t) : null),
+                new ItemDetails(null, WithUnlocatedNote(document.Description ?? document.Snippet, geocoding),
+                    document.Tags is { Count: > 0 } t ? string.Join(",", t) : null),
                 done.Name, catalog, cancellation).ConfigureAwait(false);
 
             // ADR-260: the layer's item is called what the data's item is called; the service keeps the name it was given.
@@ -597,25 +604,59 @@ internal static partial class PortalEndpoints
         string url = $"{context.Request.Scheme}://{context.Request.Host}/rest/services/{FeatureServerMetadataWriter.HostedFolder}/"
             + $"{Uri.EscapeDataString(made?.Name ?? name)}/FeatureServer";
 
-        return Results.Ok(new
+        Dictionary<string, object?> entry = new()
         {
-            services = new[]
-            {
-                new
-                {
-                    type = "Feature Service",
-                    serviceurl = url,
-                    encodedServiceURL = url,
-                    size = document.Size,
-                    jobId = job,
+            ["type"] = "Feature Service",
+            ["serviceurl"] = url,
+            ["encodedServiceURL"] = url,
+            ["size"] = document.Size,
+            ["jobId"] = job,
 
-                    // Still importing: the source item stands in until the service exists (INFERRED, ADR-257 §5).
-                    serviceItemId = made is { } service1 ? service1.Id.ToString("N") : document.Id,
-                    serviceItemType = "Feature Service",
-                    success = true,
-                },
-            },
-        });
+            // Still importing: the source item stands in until the service exists (INFERRED, ADR-257 §5).
+            ["serviceItemId"] = made is { } service1 ? service1.Id.ToString("N") : document.Id,
+            ["serviceItemType"] = "Feature Service",
+            ["success"] = true,
+        };
+
+        // D-466 (INFERRED): beside the members ArcGIS answers, as the append answer carries it; a client reading the portal's
+        // shape passes over a member it does not know.
+        if (geocoding is { } report)
+        {
+            entry["geocoding"] = report;
+        }
+
+        return Results.Ok(new { services = new[] { entry } });
+    }
+
+    /// <summary>
+    /// The published layer's description, with a sentence naming the rows the geocoder did not locate — D-466. A layer
+    /// short of rows says so where its readers look, not only in the answer its publisher may not have read.
+    /// </summary>
+    /// <param name="text">The item's own description, or null.</param>
+    /// <param name="geocoding">The import's <c>geocoding</c> report, or null.</param>
+    /// <returns>The description to write.</returns>
+    internal static string? WithUnlocatedNote(string? text, JsonElement? geocoding)
+    {
+        if (geocoding is not { } report
+            || !report.TryGetProperty("unmatchedCount", out JsonElement count) || !count.TryGetInt32(out int unmatched) || unmatched <= 0
+            || !report.TryGetProperty("rows", out JsonElement total) || !total.TryGetInt32(out int rows))
+        {
+            return text;
+        }
+
+        List<int> listed = report.TryGetProperty("unmatchedRows", out JsonElement numbers) && numbers.ValueKind == JsonValueKind.Array
+            ? [.. numbers.EnumerateArray().Where(n => n.TryGetInt32(out _)).Select(n => n.GetInt32())]
+            : [];
+
+        string which = listed.Count == 0 ? string.Empty
+            : listed.Count < unmatched ? $" (rows {string.Join(", ", listed)} and {unmatched - listed.Count} more)"
+            : $" (row{(listed.Count == 1 ? string.Empty : "s")} {string.Join(", ", listed)})";
+
+        string note = $"{unmatched} of {rows} rows of the published table were not located by their address and were not "
+            + $"written{which}. Rows are counted from 1, below the header.";
+
+        // First, so that a long description cut to the catalogue's limit never cuts the note.
+        return string.IsNullOrWhiteSpace(text) ? note : note + "\n\n" + text.Trim();
     }
 
     /// <summary>The service an import made, from its own answer's <c>services.feature</c>, or null.</summary>

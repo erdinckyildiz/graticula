@@ -157,6 +157,11 @@ same) and keeps one list rather than two.
 One GeoJSON `Feature` on each line, blank lines ignored, read into a feature collection and by the GeoJSON reader, so its
 limits and its CRS rule (4326) apply. A line that is not a JSON object is refused with its number; an upload is the only way in
 (an item has no JSON Lines type here). `INFERRED` ([D-467](../architecture-debt.md)): the reference does not say what a line holds.
+*Amended 2026-12-10 (D-467):* a line in ArcGIS's shape — `attributes` and no `type` — is refused by its number and named as
+an ArcGIS JSON feature, rather than read as a GeoJSON feature with no properties. Esri's 12.2 page lists `jsonl` as
+*Javascript Object Notation Lines* and nothing more; ArcGIS Velocity documents Esri JSON features one per line
+(<https://doc.esri.com/en/arcgis-velocity/latest/ingest/esrijson.html>), which is why the other shape is named rather than
+ignored. Which shape a reference feature service means stays `INFERRED`.
 
 ### 5.4 `layerMappings` over a file that holds one table
 
@@ -190,7 +195,9 @@ countries as `findAddressCandidates` does. `appendSourceInfo` also now carries t
 **An unmatched row is not written, and is reported** (`INFERRED`, [D-466](../architecture-debt.md)): the public references say
 nothing. The ArcGIS `append` answer and the native import and update answers carry
 `geocoding {rows, matchedCount, unmatchedCount, unmatchedRows}` (the first hundred row numbers); a table nothing matched is
-refused. `publish` has no place for it (D-466).
+refused. ~~`publish` has no place for it (D-466).~~ *Amended 2026-12-10 (D-466, `INFERRED`):* the portal's `publish`
+answer carries the same `geocoding` object in its service entry, beside the members ArcGIS answers, and the published
+layer's description begins with a sentence naming the rows that were not located (the first hundred, and how many more).
 
 ### 5.6 Not built, and why
 

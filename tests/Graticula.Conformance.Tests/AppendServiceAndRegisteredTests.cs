@@ -292,6 +292,20 @@ public sealed class AppendServiceAndRegisteredTests : ArcGisClient
             Assert.True(refused == HttpStatusCode.BadRequest, $"A bad line answered {(int)refused}: {refusedBody}");
             Assert.Contains("Line 2", refusedBody, StringComparison.Ordinal);
             Assert.Equal(3, await CountAsync(token, address, 0));
+
+            // D-467: a line in ArcGIS's shape is refused by name, not read as a feature with no properties.
+            string esri = await UploadAsync(address, token,
+                lines.Split('\n')[0] + "\n{\"attributes\":{\"name\":\"e1\"},\"geometry\":{\"x\":32.8,\"y\":39.9}}\n", "esri.jsonl");
+
+            (HttpStatusCode esriRefused, string esriBody) = await PostFormAsync(token, $"{address}/0/append", new()
+            {
+                ["appendUploadId"] = esri, ["appendUploadFormat"] = "jsonl", ["f"] = "json",
+            });
+
+            Assert.True(esriRefused == HttpStatusCode.BadRequest, $"An ArcGIS JSON line answered {(int)esriRefused}: {esriBody}");
+            Assert.Contains("Line 2", esriBody, StringComparison.Ordinal);
+            Assert.Contains("ArcGIS JSON feature", esriBody, StringComparison.Ordinal);
+            Assert.Equal(3, await CountAsync(token, address, 0));
         }
         finally
         {

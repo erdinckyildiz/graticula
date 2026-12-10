@@ -834,6 +834,17 @@ internal static partial class ArcGisAppendEndpoints
                         throw new JsonException("a feature is a JSON object");
                     }
 
+                    // D-467: a line in ArcGIS's shape — `attributes` and an Esri geometry, no `type` — is refused by name
+                    // rather than read as a GeoJSON feature with no properties (which line ArcGIS means is INFERRED).
+                    if (!feature.RootElement.TryGetProperty("type", out _)
+                        && feature.RootElement.TryGetProperty("attributes", out _))
+                    {
+                        throw new JsonException(
+                            "it is an ArcGIS JSON feature (attributes and an Esri geometry), and a line here is a GeoJSON "
+                            + "Feature (\"type\": \"Feature\", properties and a GeoJSON geometry in longitude and latitude). "
+                            + "ArcGIS JSON features are added through applyEdits");
+                    }
+
                     feature.RootElement.WriteTo(writer);
                 }
                 catch (JsonException e)

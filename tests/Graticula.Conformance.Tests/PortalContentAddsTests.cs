@@ -162,6 +162,16 @@ public sealed class PortalContentAddsTests : ArcGisClient
 
             // One of the two was located; the other is not written.
             Assert.Equal(1, await CountAsync(name));
+
+            // D-466: and the caller is told which, in the answer and on the layer's item.
+            JsonElement report = answer.GetProperty("services")[0].GetProperty("geocoding");
+            Assert.Equal(2, report.GetProperty("rows").GetInt32());
+            Assert.Equal(1, report.GetProperty("unmatchedCount").GetInt32());
+            Assert.Equal([2], report.GetProperty("unmatchedRows").EnumerateArray().Select(r => r.GetInt32()));
+
+            string serviceItem = answer.GetProperty("services")[0].GetProperty("serviceItemId").GetString()!;
+            JsonElement layerItem = await SendAsync(HttpMethod.Get, $"/sharing/rest/content/items/{serviceItem}?f=json");
+            Assert.Contains("1 of 2 rows", layerItem.GetProperty("description").GetString() ?? string.Empty, StringComparison.Ordinal);
         }
         finally
         {
