@@ -332,4 +332,170 @@ public sealed record ContingentValues(IReadOnlyList<FieldGroup> Groups, IReadOnl
 
         return new ContingentValues([.. Groups, .. groups], all);
     }
+
+    /// <summary>
+    /// This definition with groups and values taken out — ArcGIS's <c>deleteFromDefinition</c> (ADR-312 §5.5, amended
+    /// 2026-12-10). A group taken out takes its values with it, as Pro's <i>Delete Field Group</i> does.
+    /// </summary>
+    /// <param name="groups">Groups to delete, by name without regard to case.</param>
+    /// <param name="values">Values to delete: the group each is named under, and its id.</param>
+    /// <param name="removed">The ids of every value that went, those of deleted groups included.</param>
+    /// <param name="refusal">Why not, when it returns null: a group or a value the layer does not have.</param>
+    /// <returns>The new definition, or null.</returns>
+    public ContingentValues? Deleting(
+        IReadOnlyList<string> groups, IReadOnlyList<(string Group, int Id)> values, out List<int> removed, out string? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(values);
+
+        removed = [];
+        refusal = null;
+
+        foreach (string name in groups)
+        {
+            if (Group(name) is null)
+            {
+                refusal = $"The field group '{name}' does not exist on this layer. Nothing was applied.";
+                return null;
+            }
+        }
+
+        foreach ((string group, int id) in values)
+        {
+            if (Group(group) is null)
+            {
+                refusal = $"The field group '{group}' does not exist on this layer. Nothing was applied.";
+                return null;
+            }
+
+            if (!Values.Any(v => v.Id == id && string.Equals(v.FieldGroup, group, StringComparison.OrdinalIgnoreCase)))
+            {
+                refusal = $"The field group '{group}' has no contingent value {id}. Nothing was applied.";
+                return null;
+            }
+        }
+
+        HashSet<string> gone = new(groups, StringComparer.OrdinalIgnoreCase);
+        HashSet<int> ids = [.. values.Select(v => v.Id)];
+        List<ContingentValue> kept = [];
+
+        foreach (ContingentValue value in Values)
+        {
+            if (gone.Contains(value.FieldGroup) || ids.Contains(value.Id))
+            {
+                removed.Add(value.Id);
+            }
+            else
+            {
+                kept.Add(value);
+            }
+        }
+
+        return new ContingentValues([.. Groups.Where(g => !gone.Contains(g.Name))], kept);
+    }
+
+    /// <summary>
+    /// This definition with groups and values changed in place — ArcGIS's <c>updateDefinition</c> (ADR-312 §5.5, amended
+    /// 2026-12-10). Nothing is added and nothing is removed: a group or a value the layer does not have is a refusal.
+    /// </summary>
+    /// <param name="groups">Changes to groups: whether each is restrictive, and its fields, where given.</param>
+    /// <param name="values">Changes to values, by id.</param>
+    /// <param name="changed">The ids of the values whose entries or subtype changed, and of every value of a group whose
+    /// fields changed — what must be judged again against the layer.</param>
+    /// <param name="refusal">Why not, when it returns null.</param>
+    /// <returns>The new definition, or null.</returns>
+    public ContingentValues? Updating(
+        IReadOnlyList<FieldGroupChange> groups, IReadOnlyList<ContingentValueChange> values, out List<int> changed, out string? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(values);
+
+        changed = [];
+        refusal = null;
+        List<FieldGroup> all = [.. Groups];
+        HashSet<string> refielded = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (FieldGroupChange change in groups)
+        {
+            int at = all.FindIndex(g => string.Equals(g.Name, change.Name, StringComparison.OrdinalIgnoreCase));
+
+            if (at < 0)
+            {
+                refusal = $"The field group '{change.Name}' does not exist on this layer; addToDefinition adds one. Nothing was applied.";
+                return null;
+            }
+
+            FieldGroup held = all[at];
+
+            IReadOnlyList<string> fields = held.Fields;
+
+            if (change.Fields is { } given && !given.SequenceEqual(held.Fields))
+            {
+                refielded.Add(held.Name);
+                fields = given;
+            }
+
+            all[at] = held with { Restrictive = change.Restrictive ?? held.Restrictive, Fields = fields };
+        }
+
+        List<ContingentValue> kept = [.. Values];
+        HashSet<int> seen = [];
+
+        foreach (ContingentValueChange change in values)
+        {
+            if (!seen.Add(change.Id))
+            {
+                refusal = $"Contingent value {change.Id} is changed twice in one request. Nothing was applied.";
+                return null;
+            }
+
+            int at = kept.FindIndex(v => v.Id == change.Id);
+
+            if (at < 0 || !string.Equals(kept[at].FieldGroup, change.FieldGroup, StringComparison.OrdinalIgnoreCase))
+            {
+                refusal = $"The field group '{change.FieldGroup}' has no contingent value {change.Id}; addToDefinition adds one. "
+                    + "Nothing was applied.";
+                return null;
+            }
+
+            ContingentValue held = kept[at];
+            kept[at] = held with
+            {
+                Subtype = change.MovesSubtype ? change.Subtype : held.Subtype,
+                Retired = change.Retired ?? held.Retired,
+                Entries = change.Entries ?? held.Entries,
+            };
+
+            if (change.Entries is not null || (change.MovesSubtype && change.Subtype != held.Subtype))
+            {
+                changed.Add(change.Id);
+            }
+        }
+
+        foreach (ContingentValue value in kept)
+        {
+            if (refielded.Contains(value.FieldGroup) && !changed.Contains(value.Id))
+            {
+                changed.Add(value.Id);
+            }
+        }
+
+        return new ContingentValues(all, kept);
+    }
 }
+
+/// <summary>A change to a field group by <c>updateDefinition</c>: what is null stays as it is.</summary>
+/// <param name="Name">The group's name, without regard to case.</param>
+/// <param name="Restrictive">Whether it becomes restrictive, or null.</param>
+/// <param name="Fields">Its new fields in order, or null.</param>
+public sealed record FieldGroupChange(string Name, bool? Restrictive, IReadOnlyList<string>? Fields);
+
+/// <summary>A change to one contingent value by <c>updateDefinition</c>: what is null stays as it is.</summary>
+/// <param name="Id">The value's id.</param>
+/// <param name="FieldGroup">The group it is named under, which must be the group it belongs to.</param>
+/// <param name="MovesSubtype">Whether <paramref name="Subtype"/> is given.</param>
+/// <param name="Subtype">The subtype code it is given under.</param>
+/// <param name="Retired">Whether it becomes retired, or null.</param>
+/// <param name="Entries">Its new entries, or null.</param>
+public sealed record ContingentValueChange(
+    int Id, string FieldGroup, bool MovesSubtype, long? Subtype, bool? Retired, IReadOnlyList<ContingentEntry>? Entries);

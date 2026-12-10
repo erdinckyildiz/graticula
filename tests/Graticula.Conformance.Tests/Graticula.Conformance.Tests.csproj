@@ -40,6 +40,9 @@
          them, and reads whether a trigger is still on a table, which no client of the server
          can see. -->
     <PackageReference Include="Npgsql" />
+    <!-- D-472: the mobile geodatabase createReplica downloads is opened to read what it carries, as a client's
+         geodatabase engine would; the server's own writer is not used to read it. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
 
   <ItemGroup>

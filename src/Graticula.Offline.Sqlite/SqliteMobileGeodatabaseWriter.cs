@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Api.ArcGis.Offline;
+using Graticula.Api.ArcGis.Pbf;
 using Graticula.Geometries;
 
 namespace Graticula.Offline.Sqlite;
@@ -99,6 +100,7 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             file.RowidGenerator(rows.Registration, rows.Count > 0 ? rows.MaxObjectId + 1 : 1, rows.Count > 0 ? rows.MaxObjectId : 1);
 
             string fields = string.Concat(layer.Fields.Select(f => ItemXml.Field(f, fieldDomains.GetValueOrDefault(f.Name))));
+            (string groups, byte[]? contingentValues) = ContingentValuesOf(layer);
             int dsid = file.NextItemId;
             string itemName = $"main.{table}";
             string itemUuid;
@@ -106,14 +108,15 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             if (geometry is not null)
             {
                 fields += ItemXml.Field(new OfflineField(Shape, "esriFieldTypeGeometry", null, null, true, null), null);
-                (string uuid, int id) = WriteFeatureClassItem(file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, "10.2");
+                (string uuid, int id) = WriteFeatureClassItem(
+                    file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, "10.2", groups, contingentValues);
                 itemUuid = uuid;
                 layerId = id;
             }
             else
             {
-                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, "10.2");
-                itemUuid = file.Item("Table", itemName, "\\" + itemName, definition).Uuid;
+                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, "10.2", groups);
+                itemUuid = file.Item("Table", itemName, "\\" + itemName, definition, contingentValues: contingentValues).Uuid;
             }
 
             file.Relate("DatasetInFolder", file.Root, itemUuid);
@@ -186,7 +189,7 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
     /// </summary>
     internal static (string Uuid, int LayerId) WriteFeatureClassItem(
         GeodatabaseBuilder file, GeodatabaseTable rows, TableGeometry geometry, string itemName, int dsid, string fields,
-        Envelope? layerExtent, bool changeTracked, string clientVersion)
+        Envelope? layerExtent, bool changeTracked, string clientVersion, string fieldGroups = "", byte[]? contingentValues = null)
     {
         foreach (string sql in TableStatements.SpatialIndexTriggers(rows.Name, Shape))
         {
@@ -205,14 +208,36 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             : ItemXml.Extent(extent.MinX, extent.MinY, extent.MaxX, extent.MaxY, z?.Min, z?.Max, reference);
         string definition = ItemXml.FeatureClass(
             itemName, dsid, rows.ObjectId, fields, rows.GlobalId, changeTracked, clientVersion,
-            geometry.GeometryType, Shape, geometry.HasZ, geometry.HasM, extentXml, reference);
+            geometry.GeometryType, Shape, geometry.HasZ, geometry.HasM, extentXml, reference, fieldGroups);
 
         (byte[]? shape, Envelope bounds) = rows.Extent is null ? (null, Envelope.Empty) : ItemShape(extent, geometry);
         string uuid = file.Item(
             "Feature Class", itemName, "\\" + itemName, definition,
             subtype1: 1, subtype2: TableStatements.ItemShapeType(geometry.GeometryType), info1: Shape,
-            shape: shape, shapeBounds: bounds).Uuid;
+            shape: shape, shapeBounds: bounds, contingentValues: contingentValues).Uuid;
         return (uuid, layerId);
+    }
+
+    /// <summary>
+    /// A layer's field groups as its dataset definition carries them, and its values as <c>GDB_Items.ContingentValues</c>
+    /// carries them — D-472. Both are empty for a layer without a definition, so its item is written as before.
+    /// </summary>
+    /// <remarks>
+    /// The blob is the <c>Definition</c> message of the protobuf answer (ADR-314), and the groups are the served ones, so the
+    /// file says what the layer serves — drift left out, retired values kept and marked.
+    /// </remarks>
+    internal static (string FieldGroups, byte[]? Blob) ContingentValuesOf(OfflineLayer layer)
+    {
+        // A layer with subtypes is left without them (D-600): its values each name a subtype, and this file writes no
+        // subtype into its dataset's definition for them to name.
+        if (layer.ContingentValues is not { Groups.Count: > 0, HasSubType: false } served)
+        {
+            return (string.Empty, null);
+        }
+
+        string groups = ItemXml.FieldGroups(served.Groups.Select(g =>
+            (g.Name, g.Restrictive, (IReadOnlyList<string>)[.. g.Fields.Select(f => f.Name)])));
+        return (groups, ContingentValuesPbf.WriteDefinition(served));
     }
 
     /// <summary>

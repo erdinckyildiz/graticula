@@ -349,4 +349,131 @@ public sealed class ContingentValuesAnswerTests
         Assert.Equal(DomainValue.Of("AIR"), values[3].Entries[0].Code);
         Assert.Equal(Code("tail", "G-ABCD"), values[3].Entries[3]);
     }
+    [Fact]
+    public void A_served_answer_sent_back_through_update_definition_changes_nothing()
+    {
+        // D-475: updateDefinition reads the resource's own shape, so what a client read is what it can send back.
+        JsonElement answer = JsonAnswer([Served()]);
+        string definition = answer.GetProperty("contingentValuesDefinition").GetRawText();
+        string sent = "{\"stringDicts\":" + answer.GetProperty("stringDicts").GetRawText() + "," + definition[1..];
+        ContingentValues held = Definition();
+
+        using JsonDocument request = JsonDocument.Parse(sent);
+        Assert.True(ContingentValuesDocument.TryReadUpdate(
+            request.RootElement, Described(), held, out List<FieldGroupChange> groups, out List<ContingentValueChange> values, out string? error), error);
+
+        Assert.Equal(4, groups.Count);
+        Assert.Equal(7, values.Count);
+        Assert.True(values.Single(v => v.Id == 2).Retired);
+        Assert.Null(values.Single(v => v.Id == 1).Retired); // the compact answer says nothing of a live value: it stays live
+
+        ContingentValues? after = held.Updating(groups, values, out List<int> changed, out string? refusal);
+        Assert.NotNull(after);
+        Assert.Null(refusal);
+        Assert.All(changed, id => Assert.Equal(held.Values.Single(v => v.Id == id).Entries, after!.Values.Single(v => v.Id == id).Entries));
+        Assert.Equal(held.Groups, after!.Groups);
+        Assert.Equal(held.Values.Select(v => (v.Id, v.FieldGroup, v.Subtype, v.Retired)), after.Values.Select(v => (v.Id, v.FieldGroup, v.Subtype, v.Retired)));
+    }
+
+    [Fact]
+    public void Update_definition_retires_one_value_and_leaves_the_rest()
+    {
+        using JsonDocument request = JsonDocument.Parse(
+            "{\"fieldGroups\":[{\"name\":\"MAKE_MODEL\",\"restrictive\":false,\"contingentValues\":[{\"id\":1,\"retired\":true}]}]}");
+        ContingentValues held = Definition();
+
+        Assert.True(ContingentValuesDocument.TryReadUpdate(
+            request.RootElement, Described(), held, out List<FieldGroupChange> groups, out List<ContingentValueChange> values, out string? error), error);
+
+        ContingentValues after = held.Updating(groups, values, out List<int> changed, out _)!;
+
+        Assert.Empty(changed); // retirement changes no entry: nothing is judged again
+        Assert.True(after.Values.Single(v => v.Id == 1).Retired);
+        Assert.Equal(held.Values.Single(v => v.Id == 1).Entries, after.Values.Single(v => v.Id == 1).Entries);
+        Assert.False(after.Group("make_model")!.Restrictive);
+        Assert.Equal(held.Values.Where(v => v.Id != 1), after.Values.Where(v => v.Id != 1));
+    }
+
+    [Theory]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"nowhere\",\"restrictive\":true}]}", "nowhere")]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"make_model\"}]}", "nothing to change")]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"id\":1}]}]}", "nothing to change")]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"id\":1,\"retired\":\"yes\"}]}]}", "retired is")]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"id\":1,\"values\":[1]}]}]}", "without types")]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"make_model\",\"fields\":[]}]}", "no fields")]
+    [InlineData("{\"fieldGroups\":[]}", "no fieldGroups")]
+    public void Update_definition_refuses_what_it_cannot_read(string json, string said)
+    {
+        using JsonDocument request = JsonDocument.Parse(json);
+        Assert.False(ContingentValuesDocument.TryReadUpdate(request.RootElement, Described(), Definition(), out _, out _, out string? error));
+        Assert.Contains(said, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Update_definition_refuses_an_unknown_value_and_a_value_named_under_another_group()
+    {
+        ContingentValues held = Definition();
+
+        Assert.Null(held.Updating([], [new ContingentValueChange(99, "make_model", false, null, true, null)], out _, out string? unknown));
+        Assert.Contains("99", unknown, StringComparison.Ordinal);
+
+        Assert.Null(held.Updating([], [new ContingentValueChange(4, "make_model", false, null, true, null)], out _, out string? elsewhere));
+        Assert.Contains("no contingent value 4", elsewhere, StringComparison.Ordinal);
+
+        Assert.Null(held.Updating(
+            [], [new ContingentValueChange(1, "make_model", false, null, true, null), new ContingentValueChange(1, "make_model", false, null, false, null)],
+            out _, out string? twice));
+        Assert.Contains("twice", twice, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_group_whose_fields_change_has_every_value_judged_again()
+    {
+        ContingentValues held = Definition();
+
+        ContingentValues after = held.Updating([new FieldGroupChange("ranges", null, ["model"])], [], out List<int> changed, out _)!;
+
+        Assert.Equal([7], changed);
+        Assert.Contains("does not give one entry",
+            new ContingentValues(after.Groups, [.. after.Values.Where(v => changed.Contains(v.Id))])
+                .Refusal(Described().Fields, null, "objectid"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Delete_from_definition_takes_values_by_id_or_a_group_with_its_values()
+    {
+        using JsonDocument request = JsonDocument.Parse(
+            "{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"id\":1},3]},{\"name\":\"Owner_Kind\"}]}");
+        ContingentValues held = Definition();
+
+        Assert.True(ContingentValuesDocument.TryReadDeletion(request.RootElement, out List<string> groups, out List<(string Group, int Id)> values, out string? error), error);
+        Assert.Equal(["Owner_Kind"], groups);
+        Assert.Equal([("make_model", 1), ("make_model", 3)], values);
+
+        ContingentValues after = held.Deleting(groups, values, out List<int> removed, out _)!;
+
+        Assert.Equal([1, 3, 4, 5], removed);
+        Assert.Equal(["make_model", "unobserved", "ranges"], after.Groups.Select(g => g.Name));
+        Assert.Equal([2, 6, 7], after.Values.Select(v => v.Id));
+    }
+
+    [Theory]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"nowhere\"}]}", "nowhere")]
+    [InlineData("{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"id\":4}]}]}", "no contingent value 4")]
+    public void Delete_from_definition_refuses_what_the_layer_does_not_have(string json, string said)
+    {
+        using JsonDocument request = JsonDocument.Parse(json);
+        Assert.True(ContingentValuesDocument.TryReadDeletion(request.RootElement, out List<string> groups, out List<(string Group, int Id)> values, out _));
+        Assert.Null(Definition().Deleting(groups, values, out _, out string? refusal));
+        Assert.Contains(said, refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Delete_from_definition_refuses_a_value_without_an_id()
+    {
+        using JsonDocument request = JsonDocument.Parse("{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"types\":[1,1,1]}]}]}");
+        Assert.False(ContingentValuesDocument.TryReadDeletion(request.RootElement, out _, out _, out string? error));
+        Assert.Contains("no id", error, StringComparison.Ordinal);
+    }
 }

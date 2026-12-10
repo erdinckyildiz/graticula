@@ -137,7 +137,8 @@ owner (`on delete cascade`) and with the service.
   `attachments: {parentObjectId, attachmentIds}`), LayerSchemaChanged (wherever a layer's fields change — the admin API,
   Studio, an overwrite, editor tracking — from the one place every such change passes) and
   FeatureServiceDefinitionChanged (the service's `updateDefinition` and `addToDefinition`, with `layerId` null and the
-  service's address). **Not raised:** LayerDefinitionChanged — this server has no layer-level `updateDefinition` — and a
+  service's address). **Not raised:** LayerDefinitionChanged — this server has no layer-level `updateDefinition` *(since 2026-12-10 it has one
+  for contingent values only, ADR-312 §5.5, which raises nothing yet — D-599)* — and a
   webhook naming only it is refused at creation; a webhook's document lists `changeTypesRaised`.
 
 ### 5.3 What a feature-service payload carries ~~instead of~~ beside `changesUrl`
