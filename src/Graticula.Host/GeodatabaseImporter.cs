@@ -1149,12 +1149,15 @@ internal sealed class GeodatabaseImporter : BackgroundService
             asked.Owner,
             stopping).ConfigureAwait(false);
 
-        // The columns `ImportAsync` made: one per property the rows carried, typed by what the rows held.
+        // The columns `ImportAsync` made: one per property the rows carried, typed by what the rows held — and nullable,
+        // as the table it made has them (PostGisImporter.CreateTable writes no `not null`). Until 2026-12-11 this said
+        // `not null` of a column no row left empty, which the table never was, and ADR-312 §5.3 then refused an
+        // archive's whole contingent-values definition for a value offering NULL there (D-601).
         LayerDescription madeColumns = new(
             [
                 new FieldDescription("objectid", FieldType.Integer, false, null),
                 .. dataset.Columns.Select(c => new FieldDescription(
-                    PostGisImporter.ColumnNameFor(c.Name), c.Type, c.Nullable, null)),
+                    PostGisImporter.ColumnNameFor(c.Name), c.Type, Nullable: true, null)),
             ],
             null);
 
@@ -1454,11 +1457,12 @@ internal sealed class GeodatabaseImporter : BackgroundService
             made = await CopyAgainAsync(archive, layer, dataset, GeometryOrdinates.None, read, stopping)
                 .ConfigureAwait(false);
 
+            // Nullable, as the table it made has them (D-601; see the feature path).
             madeColumns = new(
                 [
                     new FieldDescription("objectid", FieldType.Integer, false, null),
                     .. dataset.Columns.Select(c => new FieldDescription(
-                        PostGisImporter.ColumnNameFor(c.Name), c.Type, c.Nullable, null)),
+                        PostGisImporter.ColumnNameFor(c.Name), c.Type, Nullable: true, null)),
                 ],
                 null);
 
