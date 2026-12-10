@@ -129,6 +129,16 @@ already computes them; a second implementation would answer a saved slope differ
      reference is refused by name, D-521*); `outSR` is accepted only when it is the input's own reference, otherwise refused by
      name; `cellSize`, `snapRaster`, `mask` and any other key are refused by name. `parallelProcessingFactor` and
      `processorType` are accepted and do nothing, since they change how fast, not what (INFERRED).
+     *(Amended 2026-12-10, D-521 repaid: `context` is read as Esri's raster analysis environment pages define it —
+     [extent](https://developers.arcgis.com/rest/services-reference/enterprise/extent-ra/),
+     [outSR](https://developers.arcgis.com/rest/services-reference/enterprise/output-spatial-reference/),
+     [cellSize](https://developers.arcgis.com/rest/services-reference/enterprise/cell-size/),
+     [snapRaster](https://developers.arcgis.com/rest/services-reference/enterprise/snap-raster/) and
+     [resamplingMethod](https://developers.arcgis.com/rest/services-reference/enterprise/resampling-method/), read
+     2026-12-10. `extent` may be in any reference and is carried into the result's; `outSR` is any reference the
+     projection engine knows; `cellSize` is a number of the result's units, `"MAXOF"`, or `{"url"}` naming an image
+     service whose cell is taken; `snapRaster` is `{"url"}`; `resamplingMethod` is `NEAREST`, `BILINEAR` or `CUBIC`, each
+     refused by name otherwise. `mask` and any other key are still refused by name.)*
    - `outputRasterProperties` — refused by name when it is not empty: the server keeps no key properties on an image.
    - A request input is one of this server's image services the caller may read: `{"url": ".../ImageServer"}`, the
      bare URL, or `{"itemId": …}`. ~~A mosaic of several images is refused for now (D-520).~~ *(Amended 2026-12-10, D-520 repaid: a mosaic is read as its service draws it with no `mosaicRule` and no `time` — its own order, ZOrder first — through the reader its exports use; the cell limit applies to the mosaic's grid. GenerateRaster takes no rule of its own for an input (INFERRED).)*
@@ -148,7 +158,26 @@ already computes them; a second implementation would answer a saved slope differ
    ADR-043 condition 2 measured — and sampled there, nearest neighbour (`WarpedGridSource`). An image with no reference is
    still refused beside one with a reference. Nearest neighbour is kept for the reason `CoverageWarp` gives: the file
    does not say whether a surface is continuous or classified (INFERRED). `outSR`, an extent in another reference,
-   bilinear or cubic resampling, `cellSize` and `snapRaster` remain D-521.)*
+   bilinear or cubic resampling, `cellSize` and `snapRaster` remain D-521.)* *(Amended again 2026-12-10, D-521 repaid:)*
+   **When `context` names no `outSR` other than the first input's, no `cellSize` and no `snapRaster`**, the grid is the
+   first input's as above — every run written before keeps its grid. **Otherwise the result has a grid of its own**:
+   its reference `outSR` (the first input's when not given); its cell `cellSize`, or the first input's carried into
+   that reference — the square that keeps the image's count of cells over its ground carried across (INFERRED, the size
+   GDAL's warp suggests), `MAXOF` the largest of the inputs' cells so carried; its extent `extent` carried into that
+   reference, or the first input's; with a `snapRaster` (which must be in the result's reference, refused by name
+   otherwise — INFERRED) the extent's edges moved outward onto the snap raster's cell corners, as its page says, and
+   without one its lower-left corner the extent's (INFERRED from Esri's analysis-environment help). Every input, the
+   first included, is then read onto that grid: in the same reference by its cell positions, in another through the
+   warp above, **sampled by `resamplingMethod`** — nearest; bilinear, the four nearest centres weighted by distance; or
+   cubic convolution over sixteen, Keys' kernel with a = −0.5 (INFERRED: the page says *"a smooth curve through the 16
+   nearest input cell centres"*), one sampler for all (`GridSampler`). A cell with no value is never averaged in: a
+   position whose kernel would take one takes the nearest cell's value instead (INFERRED). **A grid at least two of an
+   input's cells coarse reads that input's coarsest overview no coarser than a grid cell**, as an image service draws a
+   small-scale request, so a far finer input is no longer read whole under each block (INFERRED; an input with no
+   overviews still is). Nearest stays the default, as the page says. **The default cell is still the first input's**,
+   where Esri's cell-size page says *"the largest cell size of all the input rasters"*: kept so that no run submitted
+   before changes its answer, with `MAXOF` there for a caller who wants the documented default (INFERRED, for the
+   owner).
 5. **Running.** A submission is checked at once (inputs readable, the chain parsed and fitted to each input's bands,
    the name free, the size within the limit) and written as a run of task `GenerateRaster` in job kind
    `analysis.run`; the Spatial Analysis runner hands it to the raster runner. *(Amended 2026-12-10, D-524 repaid: the
@@ -236,6 +265,12 @@ already computes them; a second implementation would answer a saved slope differ
        `created` and `modified` are left out because no role keeps them, `returnPrivileges=true` is refused by name, and
        a caller with no identity is refused.
     m. An image service item's title refused rather than written (§5.13), and `properties` passed over, not kept.
+15. **INFERRED** (2026-12-10, D-521; not settled by a document read; for the owner to confirm):
+    n. The default cell size the first input's, not the largest of the inputs' as Esri's cell-size page says (§5.4).
+    o. A cell carried into another reference as the square that keeps the image's count of cells over its ground.
+    p. A snap raster only in the result's reference; without one, the extent's lower-left corner anchors the grid.
+    q. Cubic convolution with a = −0.5; a cell with no value never averaged in, the nearest cell's value taken instead.
+    r. A grid two or more input cells coarse read from the input's overview, for every method.
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the content:publishFeatures privilege, one run at a time on the server and at most two unfinished runs per member among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 

@@ -19,8 +19,10 @@ namespace Graticula.Coverages;
 /// quarter of a million coordinates to the projection engine for each 512-cell block.
 /// </para>
 /// <para>
-/// <b>Nearest neighbour, for the reason <see cref="CoverageWarp"/> gives</b>: this server cannot tell a continuous
-/// surface from a classified one by the file, and the average of two classes is a class that does not exist.
+/// <b>Nearest neighbour unless the run asks otherwise</b>, for the reason <see cref="CoverageWarp"/> gives: this server
+/// cannot tell a continuous surface from a classified one by the file, and the average of two classes is a class that
+/// does not exist. A run's <c>resamplingMethod</c> of <c>BILINEAR</c> or <c>CUBIC</c> is the caller saying it is a
+/// surface (D-521, <see cref="GridSampler"/>).
 /// </para>
 /// <para>
 /// <b>Off the image, or where the projection has no answer, a cell has no value</b> — NaN, as
@@ -33,12 +35,14 @@ public sealed class WarpedGridSource : IRasterSource
     private readonly CoverageInfo _info;
     private readonly RasterGrid _grid;
     private readonly IProjector _projector;
+    private readonly RasterResampling _method;
 
     /// <summary>Reads an image in another reference onto a grid.</summary>
     /// <param name="reader">The image, opened.</param>
     /// <param name="grid">The chain's grid, in its own reference.</param>
     /// <param name="projector">Carries the grid's positions into the image's reference.</param>
-    public WarpedGridSource(ICoverageReader reader, RasterGrid grid, IProjector projector)
+    /// <param name="method">How the image is sampled at each carried position (D-521).</param>
+    public WarpedGridSource(ICoverageReader reader, RasterGrid grid, IProjector projector, RasterResampling method = RasterResampling.Nearest)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(grid);
@@ -47,6 +51,7 @@ public sealed class WarpedGridSource : IRasterSource
         _info = reader.Info;
         _grid = grid;
         _projector = projector;
+        _method = method;
     }
 
     /// <inheritdoc/>
@@ -55,13 +60,9 @@ public sealed class WarpedGridSource : IRasterSource
     /// <inheritdoc/>
     public async Task<CoverageWindow> ReadAsync(int x, int y, int width, int height, CancellationToken cancellationToken)
     {
-        int bands = _info.Bands.Count;
-        double[] samples = new double[width * height * bands];
-        Array.Fill(samples, double.NaN);
-
         if (width <= 0 || height <= 0)
         {
-            return new CoverageWindow(width, height, bands, samples);
+            return new CoverageWindow(width, height, _info.Bands.Count, Array.Empty<double>());
         }
 
         // The window's ground, edge to edge, in the grid's reference; its control points carried into the image's.
@@ -85,10 +86,9 @@ public sealed class WarpedGridSource : IRasterSource
 
         CoverageWarp warp = new(width, height, steps, groundX, groundY);
 
-        // Each cell's centre on the image, and the image's window that holds them all.
-        int[] columns = new int[width * height];
-        int[] rows = new int[width * height];
-        int minC = int.MaxValue, minR = int.MaxValue, maxC = int.MinValue, maxR = int.MinValue;
+        // Each cell's centre on the image, in its pixels, continuous; sampled there by the run's method.
+        double[] columns = new double[width * height];
+        double[] rows = new double[width * height];
 
         for (int j = 0; j < height; j++)
         {
@@ -96,45 +96,22 @@ public sealed class WarpedGridSource : IRasterSource
             {
                 (double gx, double gy) = warp.Ground(i + 0.5, j + 0.5);
                 int at = (j * width) + i;
-                double c = Math.Floor((gx - _info.Extent.MinX) / _info.PixelWidth);
-                double r = Math.Floor((_info.Extent.MaxY - gy) / _info.PixelHeight);
-
-                if (!double.IsFinite(c) || !double.IsFinite(r) || c < 0 || r < 0 || c >= _info.Width || r >= _info.Height)
-                {
-                    columns[at] = -1;
-                    continue;
-                }
-
-                columns[at] = (int)c;
-                rows[at] = (int)r;
-                minC = Math.Min(minC, columns[at]);
-                maxC = Math.Max(maxC, columns[at]);
-                minR = Math.Min(minR, rows[at]);
-                maxR = Math.Max(maxR, rows[at]);
+                columns[at] = (gx - _info.Extent.MinX) / _info.PixelWidth;
+                rows[at] = (_info.Extent.MaxY - gy) / _info.PixelHeight;
             }
         }
 
-        if (minC > maxC)
-        {
-            return new CoverageWindow(width, height, bands, samples);
-        }
+        // How many of the image's cells one grid cell spans, at the window's middle: what resolution is read.
+        (double cx, double cy) = warp.Ground(width / 2.0, height / 2.0);
+        (double ax, double ay) = warp.Ground((width / 2.0) + 1, height / 2.0);
+        (double dx, double dy) = warp.Ground(width / 2.0, (height / 2.0) + 1);
+        double scale = Math.Max(
+            Math.Sqrt(Square((ax - cx) / _info.PixelWidth) + Square((ay - cy) / _info.PixelHeight)),
+            Math.Sqrt(Square((dx - cx) / _info.PixelWidth) + Square((dy - cy) / _info.PixelHeight)));
 
-        CoverageWindow read = await _reader.ReadAsync(0, minC, minR, maxC - minC + 1, maxR - minR + 1, cancellationToken)
-            .ConfigureAwait(false);
-
-        for (int at = 0; at < columns.Length; at++)
-        {
-            if (columns[at] < 0)
-            {
-                continue;
-            }
-
-            for (int b = 0; b < bands; b++)
-            {
-                samples[(at * bands) + b] = read.At(columns[at] - minC, rows[at] - minR, b);
-            }
-        }
-
-        return new CoverageWindow(width, height, bands, samples);
+        return await GridSampler.SampleAsync(
+            _reader, columns, rows, width, height, _method, double.IsFinite(scale) ? scale : 1, cancellationToken).ConfigureAwait(false);
     }
+
+    private static double Square(double v) => v * v;
 }
