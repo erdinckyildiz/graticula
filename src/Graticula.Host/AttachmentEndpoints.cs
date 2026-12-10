@@ -391,6 +391,11 @@ internal static class AttachmentEndpoints
         // page is cut from: a page that moved between requests would repeat and drop attachments.
         List<(long Parent, AttachmentInfo Attachment)> kept = [];
 
+        // D-462: the two GlobalIDs an attachments expression and an order may name, where the layer keeps them.
+        Guid? GlobalIdOf(AttachmentInfo a) =>
+            names ? OfflineReplicaShapes.AttachmentGlobalId(resolved!.Id, a.Id, a.GlobalId) : null;
+        Guid? ParentOf(long parent) => parents.TryGetValue(parent, out Guid g) ? g : null;
+
         foreach (long id in ids.Distinct().Order())
         {
             IReadOnlyList<AttachmentInfo> attachments =
@@ -401,7 +406,7 @@ internal static class AttachmentEndpoints
                 if ((types.Length == 0 || types.Any(t => Matches(a.ContentType, t)))
                     && (keywordsAsked.Length == 0 || keywordsAsked.Contains(a.Keywords, StringComparer.OrdinalIgnoreCase))
                     && (sizeLow is null || (a.Size >= sizeLow && a.Size <= sizeHigh))
-                    && (attachmentFilter is null || attachmentFilter.Matches(a)))
+                    && (attachmentFilter is null || attachmentFilter.Matches(a, GlobalIdOf(a), ParentOf(id))))
                 {
                     kept.Add((id, a));
                 }
@@ -417,8 +422,8 @@ internal static class AttachmentEndpoints
             foreach ((string property, bool descending) in order)
             {
                 sorted = descending
-                    ? sorted.ThenByDescending(k => AttachmentFilter.ValueOf(k.Attachment, property), AttachmentValues.Instance)
-                    : sorted.ThenBy(k => AttachmentFilter.ValueOf(k.Attachment, property), AttachmentValues.Instance);
+                    ? sorted.ThenByDescending(k => AttachmentFilter.ValueOf(new AttachmentFilter.Row(k.Attachment, GlobalIdOf(k.Attachment), ParentOf(k.Parent)), property), AttachmentValues.Instance)
+                    : sorted.ThenBy(k => AttachmentFilter.ValueOf(new AttachmentFilter.Row(k.Attachment, GlobalIdOf(k.Attachment), ParentOf(k.Parent)), property), AttachmentValues.Instance);
             }
 
             kept = [.. sorted.ThenBy(k => k.Parent).ThenBy(k => k.Attachment.Id)];
@@ -491,7 +496,7 @@ internal static class AttachmentEndpoints
                 || AttachmentFilter.PropertyOf(words[0]) is not { } property)
             {
                 error = $"'{part}' in 'orderByFields' is not a field of an attachment followed by ASC or DESC. The fields are "
-                    + "id, name, contentType, size and keywords (or ATTACHMENTID, ATT_NAME, CONTENT_TYPE, DATA_SIZE and KEYWORDS).";
+                    + "id, name, contentType, size, keywords and globalId (or ATTACHMENTID, ATT_NAME, CONTENT_TYPE, DATA_SIZE, KEYWORDS and GLOBALID).";
                 return false;
             }
 

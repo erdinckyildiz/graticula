@@ -151,6 +151,37 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 $"{feature}/queryAttachments?{ids}&attachmentsDefinitionExpression={Uri.EscapeDataString("ATT_NAME LIKE 'photo%' AND DATA_SIZE > 100")}&f=json");
             Assert.Equal(["photo-two.png"], Infos(byBoth).Select(i => i.GetProperty("name").GetString()!));
 
+            // D-462, 2026-12-10: the feature's GlobalID as REL_GLOBALID and the attachment's as GLOBALID or
+            // AttachmentGlobalID, braced or not, in either case — as an ArcGIS Online hosted layer answered them.
+            (_, JsonElement all) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&f=json");
+            JsonElement secondGroup = all.GetProperty("attachmentGroups").EnumerateArray()
+                .Single(g => g.GetProperty("parentObjectId").GetInt64() == second);
+            string parentGlobal = secondGroup.GetProperty("parentGlobalId").GetString()!;
+            Assert.False(string.IsNullOrEmpty(parentGlobal), "A hosted layer's feature has a GlobalID.");
+            string sketchGlobal = Infos(all).Single(i => i.GetProperty("name").GetString() == "sketch.png").GetProperty("globalId").GetString()!;
+
+            foreach (string expression in (string[])[
+                $"REL_GLOBALID = '{parentGlobal}'",
+                $"REL_GLOBALID = '{parentGlobal.Trim('{', '}').ToLowerInvariant()}'",
+                $"REL_GLOBALID IN ('{parentGlobal}', '{{00000000-0000-0000-0000-000000000000}}')",
+            ])
+            {
+                (_, JsonElement byParent) = await AskAsync(root, token,
+                    $"{feature}/queryAttachments?{ids}&attachmentsDefinitionExpression={Uri.EscapeDataString(expression)}&f=json");
+                Assert.True(Infos(byParent).Select(i => i.GetProperty("name").GetString()!).SequenceEqual(["photo-two.png"]), $"{expression}: {byParent}");
+            }
+
+            foreach (string expression in (string[])[
+                $"GLOBALID = '{sketchGlobal}'",
+                $"AttachmentGlobalID = '{sketchGlobal.Trim('{', '}').ToLowerInvariant()}'",
+                $"AttachmentGlobalID LIKE '{sketchGlobal.Trim('{', '}').ToLowerInvariant()[..4]}%' AND ATT_NAME = 'sketch.png'",
+            ])
+            {
+                (_, JsonElement byOwn) = await AskAsync(root, token,
+                    $"{feature}/queryAttachments?{ids}&attachmentsDefinitionExpression={Uri.EscapeDataString(expression)}&f=json");
+                Assert.True(Infos(byOwn).Select(i => i.GetProperty("name").GetString()!).SequenceEqual(["sketch.png"]), $"{expression}: {byOwn}");
+            }
+
             // A page of attachments, cut in a stable order (feature, then attachment id).
             (_, JsonElement page1) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&resultRecordCount=2&f=json");
             (_, JsonElement page2) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&resultOffset=2&resultRecordCount=2&f=json");
@@ -204,6 +235,12 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
             Assert.True(properties["keywords"]);
             Assert.True(properties["size"]);
             Assert.True(properties["exifInfo"], "EXIF is read when returnMetadata is asked, so it says so");
+
+            // D-462: each names the field an attachmentsDefinitionExpression uses, as ArcGIS writes it.
+            Dictionary<string, string> fieldNames = layer.GetProperty("attachmentProperties").EnumerateArray()
+                .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("fieldName").GetString()!);
+            Assert.Equal("ATT_NAME", fieldNames["name"]);
+            Assert.Equal("ATTACHMENTID", fieldNames["id"]);
         }
         finally
         {

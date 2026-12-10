@@ -109,6 +109,22 @@ coordinate as signed decimal degrees are `INFERRED`, Esri's own answer was not o
 reader of the Exif 2.32 layout for the listed tags only (`JpegExifReader`). `supportsQueryAttachmentOrderByFields` and
 `attachmentProperties`' `exifInfo` are now true. The per-feature `attachments` list still answers `exifInfo` null.)*
 
+*(Amended 2026-12-10 again, D-462: **the GlobalIDs and the `fieldName`s.** The reference says a client takes the names an
+`attachmentsDefinitionExpression` uses from `attachmentProperties`' `fieldName` (10.8.1), and this server's
+`attachmentProperties` named none; each entry now carries one — `ATTACHMENTID`, `ATT_NAME`, `DATA_SIZE`, `CONTENT_TYPE`,
+`KEYWORDS`, `EXIFINFO`, the upper-case spellings ArcGIS Enterprise 10.91 writes (observed on
+`sampleserver6.arcgisonline.com/arcgis/rest/services/Wildfire/FeatureServer/0`) — and an `id` entry is added. The expression
+now accepts **`REL_GLOBALID`**, the feature's GlobalID, and **`GLOBALID`** or **`AttachmentGlobalID`**, the attachment's own,
+where the layer keeps them (hosted layers); elsewhere both are null. What they mean was observed on 2026-12-10 against a public
+ArcGIS Online hosted layer (`services1.arcgis.com/nRHtyn3uE1kyzoYc/arcgis/rest/services/FPS_POIs/FeatureServer/0`, currentVersion
+12, read anonymously): `REL_GLOBALID = '<the feature's GlobalID>'` answered that feature's attachments, braced or not, in either
+case; `AttachmentGlobalID = '<an attachment's GlobalID>'` answered that attachment; `AttachmentGlobalID LIKE 'a04f%'` matched and
+`REL_GLOBALID LIKE '{40D9%'` did not, so `LIKE` sees a GlobalID unbraced in lower case. **`GLOBALID` as the attachment's own is
+`INFERRED`** from Enterprise's `fieldName`: on that Online layer `GLOBALID` named some other column and matched no attachment's
+GlobalID. Online answered an expression over a name it does not have (`id > 0`, `foo > 0`) with an empty list; this server
+still refuses it by name (ADR-008 §2). `orderByFields` takes `globalId` too. What is left of D-462 is the filter's place: it is
+still evaluated over each feature's list in memory, not pushed down.)*
+
 **2. `gdbVersion`** other than empty, `sde.DEFAULT` or `DEFAULT` (any case) is **refused with 400** by the layer query,
 `queryTopFeatures`, the attachment/forms faces that share the query parser, `queryRelatedRecords`, and every edit operation
 (`applyEdits`, `addFeatures`, `updateFeatures`, `deleteFeatures`; with *Nothing was applied* in the sentence). The comment is
@@ -152,7 +168,7 @@ statistics, and any parameter not listed. One answer holds at most 10,000 bins, 
 - **I-2.** Refusing a non-default `gdbVersion` on a layer whose `isDataVersioned` is false, where ArcGIS ignores it (§3). *Since 2026-12-10, on edits only; reads ignore it (§5.2's amendment, D-463, INFERRED and awaiting confirmation).*
 - **I-3.** `size=min,max` is inclusive at both ends.
 - **I-4.** `resultOffset`/`resultRecordCount` page over attachments in (feature id, attachment id) order, and over features when `returnCountOnly` is set; the page ceiling is the server's `MaximumRecordCount`.
-- **I-5.** `attachmentsDefinitionExpression` accepts `ATTACHMENTID`, `ATT_NAME`, `CONTENT_TYPE`, `DATA_SIZE`, `KEYWORDS` and the property names `id`, `name`, `contentType`, `size`, `keywords`; comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `NOT`, `AND`, `OR`. `GLOBALID` and `REL_GLOBALID` are not accepted.
+- **I-5.** `attachmentsDefinitionExpression` accepts `ATTACHMENTID`, `ATT_NAME`, `CONTENT_TYPE`, `DATA_SIZE`, `KEYWORDS` and the property names `id`, `name`, `contentType`, `size`, `keywords`; comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `NOT`, `AND`, `OR`. ~~`GLOBALID` and `REL_GLOBALID` are not accepted.~~ *Since 2026-12-10 (D-462) `REL_GLOBALID`, `AttachmentGlobalID` and `GLOBALID` are, as observed on ArcGIS Online — `GLOBALID` as the attachment's own GlobalID is a new `INFERRED`, awaiting confirmation (§5.1's second amendment).*
 - **I-6.** Where the three attachment filters meet, a feature appears only if one of its attachments passes all of them.
 - **I-7.** Bin boundaries are the origin plus `offset` plus whole intervals (from example 3: a day bin starting 16:00 UTC with an 8 hour offset begins at midnight). Without a `start`, the origin is the first value cut back to the start of its unit in the shifted time, and a month, quarter or year begins on a calendar month. With a `start` inside a month, the first month bin is that whole month and values before `start` are excluded.
 - **I-8.** A numeric bin with an `end` counts a value equal to `end` in the last bin. A fixed interval without an `end` has as many bins as the data reaches, and its bins are the full interval wide.

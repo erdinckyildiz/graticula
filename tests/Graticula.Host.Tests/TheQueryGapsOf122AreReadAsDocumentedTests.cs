@@ -52,6 +52,33 @@ public sealed class TheQueryGapsOf122AreReadAsDocumentedTests
     }
 
     [Theory]
+    [InlineData("REL_GLOBALID = '{40D975A7-C760-4A45-B412-AAD032F27D0E}'", true)]
+    [InlineData("REL_GLOBALID = '40d975a7-c760-4a45-b412-aad032f27d0e'", true)]
+    [InlineData("rel_globalid IN ('{00000000-0000-0000-0000-000000000000}', '40d975a7-c760-4a45-b412-aad032f27d0e')", true)]
+    [InlineData("REL_GLOBALID = 'zz'", false)]
+    [InlineData("AttachmentGlobalID = 'a04f7df3-0900-4ffd-a7b7-e0328e195c86'", true)]
+    [InlineData("GLOBALID = '{A04F7DF3-0900-4FFD-A7B7-E0328E195C86}'", true)]
+    [InlineData("AttachmentGlobalID LIKE 'a04f%'", true)]
+    [InlineData("REL_GLOBALID LIKE '{40D9%'", false)]
+    [InlineData("GLOBALID IS NULL", false)]
+    public void An_attachments_expression_reads_the_attachments_and_the_features_GlobalIDs(string expression, bool expected)
+    {
+        // D-462: the shapes an ArcGIS Online hosted layer answered on 2026-12-10, replayed against one attachment.
+        Assert.True(AttachmentFilter.TryParse(expression, out AttachmentFilter? filter, out string? error), error);
+        Assert.Equal(expected, filter!.Matches(
+            Attachment(7, "photo.png", "image/png", 150),
+            Guid.Parse("a04f7df3-0900-4ffd-a7b7-e0328e195c86"),
+            Guid.Parse("40d975a7-c760-4a45-b412-aad032f27d0e")));
+    }
+
+    [Fact]
+    public void A_layer_that_keeps_no_GlobalIDs_has_none_to_match()
+    {
+        Assert.True(Matches("GLOBALID IS NULL AND REL_GLOBALID IS NULL", Attachment(1, "a", "image/png", 1)));
+        Assert.False(Matches("REL_GLOBALID = '40d975a7-c760-4a45-b412-aad032f27d0e'", Attachment(1, "a", "image/png", 1)));
+    }
+
+    [Theory]
     [InlineData("nosuchfield = 1")]
     [InlineData("ATT_NAME = ")]
     [InlineData("ATT_NAME = 'a'; drop table t")]

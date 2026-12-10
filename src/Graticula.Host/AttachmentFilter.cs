@@ -21,8 +21,9 @@ namespace Graticula.Host;
 /// <b>What is accepted.</b> Comparisons (<c>= &lt;&gt; != &lt; &gt; &lt;= &gt;=</c>), <c>LIKE</c>, <c>IN</c>,
 /// <c>BETWEEN</c>, <c>IS [NOT] NULL</c>, <c>NOT</c>, <c>AND</c>, <c>OR</c> and parentheses, over the properties an
 /// attachment has: the field names ArcGIS's reference lists (<c>ATTACHMENTID</c>, <c>ATT_NAME</c>, <c>CONTENT_TYPE</c>,
-/// <c>DATA_SIZE</c>, <c>KEYWORDS</c>) and the property names <c>attachmentProperties</c> advertises (<c>id</c>,
-/// <c>name</c>, <c>contentType</c>, <c>size</c>, <c>keywords</c>). Anything else is refused by name, which is the
+/// <c>DATA_SIZE</c>, <c>KEYWORDS</c>), the property names <c>attachmentProperties</c> advertises (<c>id</c>,
+/// <c>name</c>, <c>contentType</c>, <c>size</c>, <c>keywords</c>), and since 2026-12-10 (D-462) the attachment's GlobalID
+/// (<c>GLOBALID</c>, <c>AttachmentGlobalID</c>) and its feature's (<c>REL_GLOBALID</c>). Anything else is refused by name, which is the
 /// ADR-008 §2 rule: an expression that is read as something other than what was written answers a different question.
 /// </para>
 /// </remarks>
@@ -40,6 +41,14 @@ internal sealed class AttachmentFilter
         ["CONTENT_TYPE"] = "contentType", ["contentType"] = "contentType",
         ["DATA_SIZE"] = "size", ["size"] = "size",
         ["KEYWORDS"] = "keywords",
+
+        // D-462, observed 2026-12-10 on an ArcGIS Online hosted layer (FPS_POIs, currentVersion 12): the attachment's own
+        // GlobalID is the field `attachmentProperties` names for `globalId` — `AttachmentGlobalID` there, `GLOBALID` on
+        // ArcGIS Enterprise 10.91 (sampleserver6's Wildfire layer) — and REL_GLOBALID is the feature's GlobalID.
+        // GLOBALID as the attachment's GlobalID is INFERRED from Enterprise's fieldName: on Online it names another
+        // column that matched none of the attachments' GlobalIDs.
+        ["GLOBALID"] = "globalId", ["AttachmentGlobalID"] = "globalId", ["globalId"] = "globalId",
+        ["REL_GLOBALID"] = "parentGlobalId",
     };
 
     /// <summary>Parses an expression, or explains why not.</summary>
@@ -63,7 +72,7 @@ internal sealed class AttachmentFilter
         catch (FormatException fault)
         {
             error = $"'attachmentsDefinitionExpression' could not be read: {fault.Message} "
-                + "The fields are ATTACHMENTID, ATT_NAME, CONTENT_TYPE, DATA_SIZE and KEYWORDS.";
+                + "The fields are ATTACHMENTID, ATT_NAME, CONTENT_TYPE, DATA_SIZE, KEYWORDS, GLOBALID (or AttachmentGlobalID) and REL_GLOBALID.";
             return false;
         }
     }
@@ -71,7 +80,18 @@ internal sealed class AttachmentFilter
     /// <summary>Whether an attachment satisfies the expression.</summary>
     /// <param name="attachment">The attachment.</param>
     /// <returns>Whether it does.</returns>
-    public bool Matches(AttachmentInfo attachment) => _root.Test(attachment);
+    public bool Matches(AttachmentInfo attachment) => _root.Test(new Row(attachment, null, null));
+
+    /// <summary>Whether an attachment satisfies the expression, knowing its GlobalID and its feature's (D-462).</summary>
+    /// <param name="attachment">The attachment.</param>
+    /// <param name="globalId">The attachment's GlobalID, where the layer keeps them.</param>
+    /// <param name="parentGlobalId">The feature's GlobalID, where the layer has them.</param>
+    /// <returns>Whether it does.</returns>
+    public bool Matches(AttachmentInfo attachment, Guid? globalId, Guid? parentGlobalId) =>
+        _root.Test(new Row(attachment, globalId, parentGlobalId));
+
+    /// <summary>An attachment with the two GlobalIDs an expression may name.</summary>
+    internal readonly record struct Row(AttachmentInfo Attachment, Guid? GlobalId, Guid? ParentGlobalId);
 
     /// <summary>The attachment property a field name names, by any of its spellings, or null (D-462: <c>orderByFields</c> too).</summary>
     internal static string? PropertyOf(string field) => Fields.TryGetValue(field, out string? property) ? property : null;
@@ -79,7 +99,17 @@ internal sealed class AttachmentFilter
     // ---------- evaluation ----------
 
     /// <summary>An attachment's value of one property: a number for <c>id</c> and <c>size</c>, text otherwise.</summary>
-    internal static object? ValueOf(AttachmentInfo a, string property) => property switch
+    internal static object? ValueOf(AttachmentInfo a, string property) => ValueOf(new Row(a, null, null), property);
+
+    /// <summary>A row's value of one property: a GUID for the two GlobalIDs (D-462).</summary>
+    internal static object? ValueOf(Row row, string property) => property switch
+    {
+        "globalId" => row.GlobalId,
+        "parentGlobalId" => row.ParentGlobalId,
+        _ => ValueOfAttachment(row.Attachment, property),
+    };
+
+    private static object? ValueOfAttachment(AttachmentInfo a, string property) => property switch
     {
         "id" => (double)a.Id,
         "name" => a.Name,
@@ -91,22 +121,22 @@ internal sealed class AttachmentFilter
 
     private abstract class Node
     {
-        public abstract bool Test(AttachmentInfo a);
+        public abstract bool Test(Row a);
     }
 
     private sealed class Logical(bool and, Node left, Node right) : Node
     {
-        public override bool Test(AttachmentInfo a) => and ? left.Test(a) && right.Test(a) : left.Test(a) || right.Test(a);
+        public override bool Test(Row a) => and ? left.Test(a) && right.Test(a) : left.Test(a) || right.Test(a);
     }
 
     private sealed class Negation(Node inner) : Node
     {
-        public override bool Test(AttachmentInfo a) => !inner.Test(a);
+        public override bool Test(Row a) => !inner.Test(a);
     }
 
     private sealed class Predicate(string property, Func<object?, bool> test) : Node
     {
-        public override bool Test(AttachmentInfo a) => test(ValueOf(a, property));
+        public override bool Test(Row a) => test(ValueOf(a, property));
     }
 
     // ---------- parsing ----------
@@ -343,12 +373,23 @@ internal sealed class AttachmentFilter
             throw new FormatException($"A literal was expected, found '{t.Text}'.");
         }
 
-        private static string Show(object v) => v is double d ? d.ToString(CultureInfo.InvariantCulture) : (string)v;
+        // A GlobalID is shown unbraced and in lower case, which is the form an ArcGIS Online layer matched with LIKE
+        // (`'a04f%'` matched, `'{40D9%'` did not; observed 2026-12-10, INFERRED as the rule).
+        private static string Show(object v) => v switch
+        {
+            double d => d.ToString(CultureInfo.InvariantCulture),
+            Guid g => g.ToString("D", CultureInfo.InvariantCulture),
+            _ => (string)v,
+        };
 
         /// <summary>Orders a property against a literal: numbers numerically, anything else as text without regard to case.</summary>
         private static int Compare(object property, object literal)
         {
             if (property is double p && literal is double l) { return p.CompareTo(l); }
+
+            // A GlobalID equals a literal that names the same GUID, braced or not, in either case (observed on ArcGIS
+            // Online 2026-12-10 for REL_GLOBALID and AttachmentGlobalID).
+            if (property is Guid g && literal is string text && Guid.TryParse(text, out Guid named)) { return g.CompareTo(named); }
 
             return string.Compare(Show(property), Show(literal), StringComparison.OrdinalIgnoreCase);
         }
