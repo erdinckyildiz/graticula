@@ -325,8 +325,11 @@ class Round2(unittest.TestCase):
         # Centres on the edges between cells take the cell right of and below the edge (Pro 3.7, 2026-12-10, D-415).
         self.assertEqual(self.cells(arcpy.management.Resample(square, self.out("even.tif"), 2)[0]),
                          [[7, 9, 11], [19, 21, 23], [31, 33, 35]])
-        with self.assertRaises(arcpy.NotBuiltError):
-            arcpy.management.Resample(path, self.out("odd.tif"), 20)        # 30 is not a whole number of 20s
+        # 30 is not a whole number of 20s: 1.5 rounds up to 2 rows (Pro 3.7, 2026-12-10, D-415), up from the bottom as
+        # the page says (ADR-289 §5.2); the top row's centres, on the input's top edge, take the cells below.
+        odd = arcpy.Raster(arcpy.management.Resample(path, self.out("odd.tif"), 20)[0])
+        self.assertEqual((odd.height, odd.width, odd.extent.YMin), (2, 2, arcpy.Raster(path).extent.YMin))
+        self.assertNotIn(None, self.cells(odd.catalogPath)[0])
         with self.assertRaises(arcpy.ExecuteError):
             arcpy.management.Resample(path, self.out("bil.tif"), 5, "LANCZOS")
 

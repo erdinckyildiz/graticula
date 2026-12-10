@@ -75,6 +75,12 @@ name follow from the column, not from a constant.
 Where Pro's measured behaviour contradicts its own Esri page, grapy follows the page and the sweep's results record
 the difference. This is the rule from now on, not only for the tools named in §1.
 
+*(Applied 2026-12-10, D-415, branch e-pro.)* Resample on an extent that is not a whole number of new cells keeps the
+input's lower-left corner, as the page says, where Pro keeps the top-left; the rounding (nearest, half up) and the
+right edge's NoData are Pro's, the page being silent on them. **INFERRED, for confirmation:** a new centre above the
+input's top edge is NoData and one on it takes the cell below (the mirror of Pro's bottom edge); MAJORITY leaves NoData
+cells out of its sixteen.
+
 ### 5.3 Messages — built
 
 GetMessages, GetMessage, GetMessageCount, GetMaxSeverity, GetSeverity and the Result's messages answer the last tool's
