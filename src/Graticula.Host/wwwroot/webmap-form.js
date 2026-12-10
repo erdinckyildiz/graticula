@@ -178,8 +178,17 @@ function wmfPanel(layer, run, key) {
         <button type="button" class="tiny" data-wmf-act="addGroup" data-focus="wmf-addGroup-${k}">Add group</button>
         <button type="button" class="tiny" data-wmf-act="addText" data-focus="wmf-addText-${k}">Add text</button>
         ${wmfInfo(layer).hasAttachments ? `<button type="button" class="tiny" data-wmf-act="addAttachment" data-focus="wmf-addAttachment-${k}">Add attachments</button>` : ""}
-        ${(wmfInfo(layer).relationships || []).length ? `<button type="button" class="tiny" data-wmf-act="addRelationship" data-focus="wmf-addRelationship-${k}">Add related records</button>` : ""}
+        ${(() => {
+          // D-477: one element a relationship; with every one in the form the button stays, focusable, and says why.
+          const relations = wmfInfo(layer).relationships || [];
+          if (!relations.length) return "";
+          const full = typeof wmrlFree === "function" && !wmrlFree(form, relations).length;
+          return `<button type="button" class="tiny" data-wmf-act="addRelationship" data-focus="wmf-addRelationship-${k}"${full
+            ? ` aria-disabled="true" aria-describedby="wmf-relfull-${k}"` : ""}>Add related records</button>`;
+        })()}
       </div>
+      ${(wmfInfo(layer).relationships || []).length && typeof wmrlFree === "function" && !wmrlFree(form, wmfInfo(layer).relationships).length
+        ? `<p class="hint" id="wmf-relfull-${k}">Every relationship of this layer is already in the form.</p>` : ""}
     </div>
   </section>`;
 
@@ -794,13 +803,21 @@ function wmfOnClick(event) {
       return;
     }
     case "addRelationship": {
-      // D-477: the layer's first relationship, chosen again in the element's properties.
-      const relation = (wmfInfo(layer).relationships || [])[0];
+      // D-477: the first relationship the form does not hold yet, labelled by its related table's own name as Field
+      // Maps Designer labels it (UX review of 2026-12-10); chosen again in the element's properties.
+      if (button.getAttribute("aria-disabled") === "true" || button.dataset.busy) return;
+      const relation = (typeof wmrlFree === "function" ? wmrlFree(form, wmfInfo(layer).relationships) : wmfInfo(layer).relationships || [])[0];
       if (!relation) return;
-      const element = { type: "relationship", label: relation.name || "Related records", relationshipId: relation.id, displayCount: 3, displayType: "list" };
-      form.formElements.push(element);
-      draft.chosen = String(form.formElements.length - 1);
-      wmfRedraw(layer, `${wmfKindName.relationship} added at the end.`, false, `wmf-pick-${wmfUid(element)}`);
+      button.dataset.busy = "1";
+      button.setAttribute("aria-disabled", "true");
+      const named = typeof wmrlTable === "function" ? wmrlTable(layer, relation).catch(() => null) : Promise.resolve(null);
+      named.then(table => {
+        const element = { type: "relationship", label: (table && table.name) || relation.name || "Related records",
+          relationshipId: relation.id, displayCount: 3, displayType: "list" };
+        form.formElements.push(element);
+        draft.chosen = String(form.formElements.length - 1);
+        wmfRedraw(layer, `${wmfKindName.relationship} added at the end.`, false, `wmf-pick-${wmfUid(element)}`);
+      });
       return;
     }
     case "addGroup":
@@ -1128,7 +1145,7 @@ function wmfElementMarkup(state, values) {
     const input = element.inputType || WMF_F.defaultInput(field);
     const id = `edit-${field.name}`;
     const coded = WMF_F.codedValues(field) || [];
-    const number = WM_NUMBER_TYPES.has(field.type) && !coded.length && !["radio-buttons", "switch", "combo-box"].includes(input.type);
+    const number = WM_NUMBER_TYPES.has(field.type) && !coded.length && !["radio-buttons", "switch", "combo-box", "dynamic-choice"].includes(input.type);
     const usesProxy = (input.type === "radio-buttons" && coded.length)
       || (input.type === "switch" && coded.length === 2)
       || (field.type === "esriFieldTypeDate" && input.type === "datetime-picker" && !input.includeTime)
@@ -1138,9 +1155,9 @@ function wmfElementMarkup(state, values) {
     const labelTag = forId ? `<label class="field" id="${wmEscape(id)}-label" for="${wmEscape(forId)}">` : `<span class="field" id="${wmEscape(id)}-label">`;
     return `<div class="editfield wmf-el" data-wmf-uid="${uid}" data-wmf-field="${wmEscape(field.name)}">
       ${labelTag}${wmEscape(element.label || field.alias || field.name)}<span class="wmf-req" aria-hidden="true" hidden> *</span><span class="wmf-calc lkind" hidden> calculated</span>${forId ? "</label>" : "</span>"}
-      <span class="wmf-ro hint" hidden>Read-only</span>
       ${element.description ? `<p class="hint wmf-desc" id="${wmEscape(id)}-desc">${wmEscape(element.description)}</p>` : ""}
       ${wmfControlMarkup(element, field, values[field.name], input, element.description ? `${id}-desc ${id}-says` : `${id}-says`)}
+      <p class="wmf-ro" hidden><svg class="wmf-lock" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor"></rect><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"></path></svg>Read-only</p>
       <p class="fieldsays" id="${wmEscape(id)}-says"></p>
       <p class="fieldsays wmf-exprsays" id="wmf-x-${uid}"></p>
     </div>`;
@@ -1543,12 +1560,20 @@ function wmfOnSubmit(event) {
     return;
   }
   const missing = WMF_F.missing(result);
-  for (const node of form.querySelectorAll(".editfield .fieldsays:not(.wmf-exprsays)")) { node.textContent = ""; delete node.dataset.wmfRequired; }
+  // D-477: a dynamic choice whose value its expression no longer offers is refused like an empty required field.
+  const stale = typeof wmdcStaleFields === "function" ? wmdcStaleFields(form, result).filter(s => !missing.includes(s.name)) : [];
+  for (const node of form.querySelectorAll(".editfield .fieldsays:not(.wmf-exprsays)")) { node.textContent = ""; delete node.dataset.wmfRequired; delete node.dataset.wmdcStale; }
   for (const control of form.querySelectorAll('[aria-invalid="true"]')) control.removeAttribute("aria-invalid");
-  if (!missing.length) return;
+  if (!missing.length && !stale.length) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   let first = null;
+  for (const { name, select } of stale) {
+    const says = form.querySelector(`#${CSS.escape(`edit-${name}-says`)}`);
+    if (says) { says.textContent = wmdcStaleSentence(select.value); says.dataset.wmdcStale = "1"; }
+    select.setAttribute("aria-invalid", "true");
+    if (!first && !select.closest("[hidden]")) first = select;
+  }
   for (const name of missing) {
     const state = result.byField.get(name);
     const label = state.element.label || state.field.alias || name;
@@ -1559,7 +1584,12 @@ function wmfOnSubmit(event) {
     if (!first && control && control.type !== "hidden" && !control.closest("[hidden]")) first = control;
   }
   const said = form.querySelector("#editSays");
-  if (said) said.textContent = `Not saved: ${missing.length === 1 ? "a required field is" : `${missing.length} required fields are`} empty.`;
+  if (said) {
+    const parts = [];
+    if (missing.length) parts.push(`${missing.length === 1 ? "a required field is" : `${missing.length} required fields are`} empty`);
+    if (stale.length) parts.push(`${stale.length === 1 ? "a value is" : `${stale.length} values are`} no longer a choice`);
+    said.textContent = `Not saved: ${parts.join(", and ")}.`;
+  }
   const group = first && first.closest("details");
   if (group) group.open = true;
   (first || said)?.focus();

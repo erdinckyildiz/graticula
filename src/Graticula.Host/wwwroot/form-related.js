@@ -52,6 +52,20 @@ async function wmrlTable(layer, relation) {
   return wmrlTables.get(url);
 }
 
+/** The layer's relationships no relationship element of the form names yet, groups included, in the layer's order. */
+function wmrlFree(form, relations) {
+  const used = new Set();
+  const walk = list => {
+    for (const el of list || []) {
+      if (!el) continue;
+      if (el.type === "relationship") used.add(String(el.relationshipId));
+      if (el.type === "group") walk(el.formElements);
+    }
+  };
+  walk(form && form.formElements);
+  return (relations || []).filter(r => !used.has(String(r.id)));
+}
+
 /** A related record's name: the table's display field, else its first value that is not empty. */
 function wmrlName(record, table) {
   const a = (record && record.attributes) || {};
@@ -99,7 +113,7 @@ async function wmrlLoad(form, held) {
         : `<li class="hint">No related records${table.name ? ` in ${wmEscape(table.name)}` : ""}.</li>`;
       says.classList.remove("bad");
       says.textContent = records.length
-        ? `${records.length} related record${records.length === 1 ? "" : "s"}${table.name ? ` in ${table.name}` : ""}${records.length > shown.length ? `, the first ${shown.length} shown` : ""}.`
+        ? `${records.length} record${records.length === 1 ? "" : "s"}${table.name ? ` in ${table.name}` : ""}${records.length > shown.length ? `, the first ${shown.length} shown` : ""}.`
         : "";
     } catch (e) {
       list.innerHTML = "";
@@ -136,6 +150,31 @@ function wmdcOptions(state, current) {
   return out;
 }
 
+/**
+ * Whether a dynamic-choice field's value has dropped out of the choices its expression now answers — "" is never
+ * stale, and nothing is stale while the choices are still being read or when the field is hidden. Such a value is
+ * refused by Save the way an empty required field is (INFERRED, ADR-313 §7 (x)).
+ */
+function wmdcStale(state, current) {
+  if (current === "" || current === null || current === undefined) return false;
+  if (!state.choices || state.choicesPending || state.visible === false) return false;
+  return !state.choices.some(c => String(c.code) === String(current));
+}
+
+/** The sentence under a field whose value is no longer one of its choices. */
+const wmdcStaleSentence = value => `${value} is no longer a choice here. Choose another.`;
+
+/** The dynamic-choice fields whose value is no longer a choice, as [{ name, select }]. */
+function wmdcStaleFields(form, result) {
+  const out = [];
+  for (const state of result.elements) {
+    if (state.type !== "field" || !state.field || !state.element.inputType || state.element.inputType.type !== "dynamic-choice") continue;
+    const select = form.querySelector(`select[data-wmdc="${CSS.escape(state.field.name)}"]`);
+    if (select && wmdcStale(state, select.value)) out.push({ name: state.field.name, select });
+  }
+  return out;
+}
+
 /** After each evaluation: every dynamic-choice select takes the choices its expression answered. */
 function wmdcFollow(form, result) {
   for (const state of result.elements) {
@@ -143,6 +182,21 @@ function wmdcFollow(form, result) {
     const select = form.querySelector(`select[data-wmdc="${CSS.escape(state.field.name)}"]`);
     if (!select) continue;
     const current = select.value;
+    // A value the choices no longer hold is said under the field, and Save refuses it (wmfOnSubmit).
+    const says = form.querySelector(`#${CSS.escape(`edit-${state.field.name}-says`)}`);
+    if (says) {
+      if (wmdcStale(state, current)) {
+        const sentence = wmdcStaleSentence(current);
+        if (says.textContent !== sentence) says.textContent = sentence;
+        says.dataset.wmdcStale = "1";
+        delete says.dataset.wmfRequired;
+        select.setAttribute("aria-invalid", "true");
+      } else if (says.dataset.wmdcStale) {
+        says.textContent = "";
+        delete says.dataset.wmdcStale;
+        select.removeAttribute("aria-invalid");
+      }
+    }
     const options = wmdcOptions(state, current);
     const signature = JSON.stringify(options);
     if (select.dataset.wmdcDrawn === signature) continue;
@@ -153,4 +207,4 @@ function wmdcFollow(form, result) {
   }
 }
 
-if (typeof module === "object" && module.exports) module.exports = { wmdcOptions, wmrlName };
+if (typeof module === "object" && module.exports) module.exports = { wmdcOptions, wmdcStale, wmdcStaleSentence, wmrlFree, wmrlName };

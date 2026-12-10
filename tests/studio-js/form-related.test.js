@@ -84,3 +84,23 @@ test("an image's largest side follows the image input's maxImageSize", () => {
   assert.deepEqual(FA.scaled(900, 1600, 800), { width: 450, height: 800 });
   assert.equal(FA.scaled(640, 480, 1280), null);
 });
+
+test("a dynamic choice's value is stale only when the answered choices no longer hold it", () => {
+  const choices = [{ name: "Low", code: 1 }, { name: "High", code: 3 }];
+  assert.equal(R.wmdcStale({ choices }, "3"), false);
+  assert.equal(R.wmdcStale({ choices }, "2"), true);
+  assert.equal(R.wmdcStale({ choices }, ""), false, "no value is never stale");
+  assert.equal(R.wmdcStale({ choices: null }, "2"), false, "nothing is stale before the choices are answered");
+  assert.equal(R.wmdcStale({ choices, choicesPending: true }, "2"), false);
+  assert.equal(R.wmdcStale({ choices, visible: false }, "2"), false, "a hidden field is not refused");
+  assert.equal(R.wmdcStaleSentence("2"), "2 is no longer a choice here. Choose another.");
+});
+
+test("the relationships a form does not hold yet are found in its groups too", () => {
+  const relations = [{ id: 0 }, { id: 1 }, { id: 2 }];
+  const form = { formElements: [{ type: "relationship", relationshipId: 0 },
+    { type: "group", formElements: [{ type: "relationship", relationshipId: "2" }] }] };
+  assert.deepEqual(R.wmrlFree(form, relations).map(r => r.id), [1]);
+  form.formElements.push({ type: "relationship", relationshipId: 1 });
+  assert.deepEqual(R.wmrlFree(form, relations), []);
+});
