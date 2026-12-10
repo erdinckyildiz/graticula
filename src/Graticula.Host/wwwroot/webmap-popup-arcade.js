@@ -99,7 +99,7 @@ function wmpaEvaluate(layer, attributes, info, feature, key) {
         const said = entry ? `${entry.title}` : name;
         return `<li><b>${wmEscape(said)}</b>: ${wmEscape(failedLayer ? `${failedLayer} could not be read. ${message}` : message)}</li>`;
       });
-      return `<div class="pnote"><p>${result.errors.size === 1 ? "An expression in this pop-up was" : `${result.errors.size} expressions in this pop-up were`} not calculated, and ${result.errors.size === 1 ? "its value is" : "their values are"} left empty:</p><ul>${lines.join("")}</ul></div>`;
+      return `<div class="pnote"><p>${result.errors.size === 1 ? "An expression in this pop-up was" : `${result.errors.size} expressions in this pop-up were`} not calculated, and ${result.errors.size === 1 ? "its value is" : "their values are"} shown as a dash:</p><ul>${lines.join("")}</ul></div>`;
     },
   };
 }

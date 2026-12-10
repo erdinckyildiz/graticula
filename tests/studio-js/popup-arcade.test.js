@@ -141,3 +141,8 @@ test("display: null is empty, a number stays a number, a date and a Boolean are 
   assert.equal(PA.expressionName(" Expression/Area "), "area");
   assert.equal(PA.expressionName("name"), null);
 });
+
+test("an engine error is worded for a pop-up's reader: not a form, not Field Maps, no line number", () => {
+  assert.equal(PA.said("The Arcade function Union is not built in Studio's form engine: geometry operations are not built in Studio's form engine (ADR-313, D-476); Field Maps runs them. (line 1)"),
+    "The Arcade function Union is not built in Studio's Arcade: geometry operations are not built in Studio's Arcade (ADR-313, D-476); ArcGIS's map viewer runs them.");
+});

@@ -142,7 +142,7 @@
         continue;
       }
       if (entry.error) {
-        errors.set(name, { message: entry.error });
+        errors.set(name, { message: said(entry.error) });
         continue;
       }
       try {
@@ -153,11 +153,23 @@
           pending.add(name);
           needed.set(FS.formRequestKey(error.request), error.request);
         } else {
-          errors.set(name, { message: error.message || String(error), failedLayer: error.failedLayer || null });
+          errors.set(name, { message: said(error.message || String(error)), failedLayer: error.failedLayer || null });
         }
       }
     }
     return { values, errors, pending, needed: [...needed.values()] };
+  }
+
+  /**
+   * An engine error as a pop-up's reader reads it: the engine speaks of a form (it is the form engine of ADR-313), of
+   * Field Maps and of a line number; a pop-up is not a form, ArcGIS's map viewer runs what Studio does not, and the
+   * line is the map author's business.
+   */
+  function said(message) {
+    return String(message || "")
+      .replace(/Studio's form engine/g, "Studio's Arcade")
+      .replace(/Field Maps runs (them|it)/g, "ArcGIS's map viewer runs $1")
+      .replace(/ \(line \d+\)$/, "");
   }
 
   /** An expression's value as the pop-up writes it: null as empty, a number as a number, the rest as Arcade's text. */
@@ -167,7 +179,7 @@
     return Arcade.toText(value);
   }
 
-  const api = { PREFIX, POPUP_REFUSED_VARIABLES, expressionName, referenced, compile, evaluate, display };
+  const api = { PREFIX, POPUP_REFUSED_VARIABLES, expressionName, referenced, compile, evaluate, display, said };
 
   if (inNode) module.exports = api;
   else root.GraticulaPopupArcade = api;

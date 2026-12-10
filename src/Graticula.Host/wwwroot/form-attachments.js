@@ -107,8 +107,8 @@ function wmatMarkup(state, uid) {
   const label = element.label || "Attachments";
   const input = FA.inputOf(element);
   const id = `wmat-${uid}`;
-  return `<div class="wmf-el wmat" data-wmf-uid="${uid}" data-wmat="${uid}" role="group" aria-labelledby="${id}-label">
-    <span class="field" id="${id}-label">${wmEscape(label)}</span>
+  return `<div class="editfield wmf-el wmat" data-wmf-uid="${uid}" data-wmat="${uid}" role="group" aria-labelledby="${id}-label">
+    <span class="field" id="${id}-label">${wmEscape(label)}<span class="wmat-ro lkind" hidden> read-only</span></span>
     ${element.description ? `<p class="hint wmf-desc">${wmEscape(element.description)}</p>` : ""}
     <ul class="wmat-list" id="${id}-list"><li class="hint">The feature's files are listed here when it is edited.</li></ul>
     ${input.signature ? `<p class="hint">A signature is drawn in Field Maps; this card does not draw one.</p>` : `<div class="wmat-add" hidden>
@@ -145,6 +145,8 @@ function wmatDraw(form, uid) {
         <button type="button" class="tiny danger" data-wmat-delete="${a.id}" data-wmat-of="${uid}" data-focus="wmat-del-${uid}-${a.id}"
           aria-label="Delete ${wmEscape(a.name || `attachment ${a.id}`)}">Delete</button>` : ""}</li>`).join("")
     : `<li class="hint">No files yet.</li>`;
+  const ro = node.querySelector(".wmat-ro");
+  if (ro) ro.hidden = !!held.editable || !!held.isNew;
   const add = node.querySelector(".wmat-add");
   if (add) {
     add.hidden = !held.editable || held.isNew;
@@ -223,9 +225,11 @@ async function wmatAdd(form, uid, file) {
   const said = node.querySelector(".wmat-says");
   const name = FA.fileName(state.element, file.name);
   const body = new FormData();
-  body.append("attachment", name === file.name ? file : new File([file], name, { type: file.type }));
+  // The keyword goes before the file: the server writes the file's bytes as they arrive, so a part after them is not
+  // read (AttachmentEndpoints, ADR-287 §5.2), and the file would answer no question.
   if (state.element.attachmentKeyword) body.append("keywords", state.element.attachmentKeyword);
   body.append("f", "json");
+  body.append("attachment", name === file.name ? file : new File([file], name, { type: file.type }));
   state.busy = true;
   wmatDraw(form, uid);
   said.textContent = `Adding ${name}…`;
