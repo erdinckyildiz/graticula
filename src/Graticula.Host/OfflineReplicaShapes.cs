@@ -236,7 +236,69 @@ internal static class OfflineReplicaShapes
             Flag("hasAttachments"),
             extent,
             rows,
-            attachments);
+            attachments,
+            Subtypes: SubtypesOf(serviceName, root, fields));
+    }
+
+    /// <summary>
+    /// A layer document's subtypes as the file carries them — D-600: from <c>subtypeField</c>, <c>defaultSubtypeCode</c>
+    /// and <c>subtypes</c>, each field a subtype gives its own domain, an inherited one (the field's) or a default. Null
+    /// for a layer without them.
+    /// </summary>
+    internal static OfflineSubtypes? SubtypesOf(string serviceName, JsonElement root, IReadOnlyList<OfflineField> fields)
+    {
+        if (!root.TryGetProperty("subtypeField", out JsonElement field) || field.ValueKind != JsonValueKind.String
+            || field.GetString() is not { Length: > 0 } subtypeField
+            || !root.TryGetProperty("subtypes", out JsonElement types) || types.ValueKind != JsonValueKind.Array
+            || types.GetArrayLength() == 0)
+        {
+            return null;
+        }
+
+        long defaultCode = root.TryGetProperty("defaultSubtypeCode", out JsonElement d) && d.ValueKind == JsonValueKind.Number
+            && d.TryGetInt64(out long code) ? code : types[0].GetProperty("code").GetInt64();
+        List<OfflineSubtype> read = [];
+
+        foreach (JsonElement type in types.EnumerateArray())
+        {
+            Dictionary<string, (OfflineDomain? Domain, object? Default)> given = new(StringComparer.Ordinal);
+
+            if (type.TryGetProperty("domains", out JsonElement domains) && domains.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty named in domains.EnumerateObject())
+                {
+                    OfflineDomain? domain = named.Value.ValueKind == JsonValueKind.Object
+                        && named.Value.TryGetProperty("type", out JsonElement kind) && kind.GetString() == "inherited"
+                            ? fields.FirstOrDefault(f => f.Name == named.Name)?.Domain
+                            : DomainFrom(serviceName, $"{named.Name}_{type.GetProperty("code").GetInt64().ToString(CultureInfo.InvariantCulture)}", named.Value);
+                    given[named.Name] = (domain, null);
+                }
+            }
+
+            if (type.TryGetProperty("defaultValues", out JsonElement defaults) && defaults.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty named in defaults.EnumerateObject())
+                {
+                    object? value = named.Value.ValueKind switch
+                    {
+                        JsonValueKind.Number when named.Value.TryGetInt64(out long whole) => whole,
+                        JsonValueKind.Number => named.Value.GetDouble(),
+                        JsonValueKind.String => named.Value.GetString(),
+                        _ => null,
+                    };
+                    given[named.Name] = (given.GetValueOrDefault(named.Name).Domain, value);
+                }
+            }
+
+            // Only the layer's own fields, in its order, and only where the subtype says something.
+            read.Add(new OfflineSubtype(
+                type.GetProperty("code").GetInt64(),
+                type.TryGetProperty("name", out JsonElement name) ? name.GetString() ?? string.Empty : string.Empty,
+                [.. fields.Where(f => given.TryGetValue(f.Name, out var g) && (g.Domain is not null || g.Default is not null))
+                    .Select(f => new OfflineSubtypeField(f.Name, given[f.Name].Domain, given[f.Name].Default))]));
+        }
+
+        return new OfflineSubtypes(subtypeField, defaultCode, read);
     }
 
     /// <summary>The names of a layer document's fields a client may write, from their <c>editable</c> flag.</summary>
@@ -289,9 +351,14 @@ internal static class OfflineReplicaShapes
         return null;
     }
 
-    private static OfflineDomain? DomainOf(string serviceName, JsonElement field)
+    private static OfflineDomain? DomainOf(string serviceName, JsonElement field) =>
+        field.TryGetProperty("domain", out JsonElement domain) && domain.ValueKind == JsonValueKind.Object
+            ? DomainFrom(serviceName, field.GetProperty("name").GetString()!, domain)
+            : null;
+
+    private static OfflineDomain? DomainFrom(string serviceName, string fieldName, JsonElement domain)
     {
-        if (!field.TryGetProperty("domain", out JsonElement domain) || domain.ValueKind != JsonValueKind.Object)
+        if (domain.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
@@ -299,7 +366,7 @@ internal static class OfflineReplicaShapes
         // Written as given by the writer, so prefixed here as ArcGIS's files name a service's domains: {service}_{domain}.
         string name = serviceName + "_" + (domain.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String
             ? n.GetString()!
-            : field.GetProperty("name").GetString() + "_domain");
+            : fieldName + "_domain");
         string type = domain.TryGetProperty("type", out JsonElement t) ? t.GetString() ?? string.Empty : string.Empty;
 
         if (type == "codedValue" && domain.TryGetProperty("codedValues", out JsonElement codes))

@@ -96,10 +96,11 @@ internal static class ItemXml
         return x.Append("</GPFieldInfoEx>").ToString();
     }
 
-    private static string Tail(string clsid, string? globalId) =>
+    private static string Tail(string clsid, string? globalId, string subtypes = "") =>
         $"<CLSID>{clsid}</CLSID><EXTCLSID></EXTCLSID><RelationshipClassNames xsi:type='typens:Names'></RelationshipClassNames><AliasName></AliasName><ModelName></ModelName>"
         + $"<HasGlobalID>{(globalId is null ? "false" : "true")}</HasGlobalID><GlobalIDFieldName>{FileValues.Xml(globalId)}</GlobalIDFieldName><RasterFieldName></RasterFieldName>"
         + "<ExtensionProperties xsi:type='typens:PropertySet'><PropertyArray xsi:type='typens:ArrayOfPropertySetProperty'></PropertyArray></ExtensionProperties>"
+        + subtypes
         + "<ControllerMemberships xsi:type='typens:ArrayOfControllerMembership'></ControllerMemberships><EditorTrackingEnabled>false</EditorTrackingEnabled>"
         + "<CreatorFieldName></CreatorFieldName><CreatedAtFieldName></CreatedAtFieldName><EditorFieldName></EditorFieldName><EditedAtFieldName></EditedAtFieldName><IsTimeInUTC>true</IsTimeInUTC>";
 
@@ -126,23 +127,121 @@ internal static class ItemXml
         return written.Length == 0 ? string.Empty : $"<FieldGroups xsi:type='typens:ArrayOfFieldGroup'>{written}</FieldGroups>";
     }
 
+    /// <summary>
+    /// A dataset's subtypes, which sit between <c>ExtensionProperties</c> and <c>ControllerMemberships</c> — D-600, read off a
+    /// mobile geodatabase ArcGIS Pro 3.7 wrote through <c>arcpy</c> (research note §7): the subtype field, the default
+    /// code, and per subtype each field it gives a domain or a default. Empty when there are none, so a dataset without
+    /// them is written exactly as before.
+    /// </summary>
+    /// <param name="subtypes">The layer's subtypes, or null.</param>
+    /// <param name="fields">The layer's fields, whose types say how a default is typed.</param>
+    /// <param name="domainName">The name a domain has in the file.</param>
+    /// <returns>The XML.</returns>
+    public static string Subtypes(OfflineSubtypes? subtypes, IReadOnlyList<OfflineField> fields, Func<OfflineDomain, string> domainName)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(domainName);
+
+        if (subtypes is null || subtypes.Types.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var x = new StringBuilder();
+        x.Append("<SubtypeFieldName>").Append(FileValues.Xml(subtypes.Field)).Append("</SubtypeFieldName>");
+        x.Append("<DefaultSubtypeCode>").Append(FileValues.Number(subtypes.DefaultCode)).Append("</DefaultSubtypeCode>");
+        x.Append("<Subtypes xsi:type='typens:ArrayOfSubtype'>");
+
+        foreach (OfflineSubtype type in subtypes.Types)
+        {
+            x.Append("<Subtype xsi:type='typens:Subtype'><SubtypeName>").Append(FileValues.Xml(type.Name)).Append("</SubtypeName>");
+            x.Append("<SubtypeCode>").Append(FileValues.Number(type.Code)).Append("</SubtypeCode>");
+            x.Append("<FieldInfos xsi:type='typens:ArrayOfSubtypeFieldInfo'>");
+
+            foreach (OfflineSubtypeField field in type.Fields)
+            {
+                string esriType = fields.FirstOrDefault(f => string.Equals(f.Name, field.Field, StringComparison.Ordinal))?.EsriType
+                    ?? "esriFieldTypeString";
+                x.Append("<SubtypeFieldInfo xsi:type='typens:SubtypeFieldInfo'><FieldName>").Append(FileValues.Xml(field.Field)).Append("</FieldName>");
+
+                if (field.Domain is { } domain)
+                {
+                    x.Append("<DomainName>").Append(FileValues.Xml(domainName(domain))).Append("</DomainName>");
+                }
+
+                if (SubtypeDefault(field.Default, esriType) is { } typed)
+                {
+                    x.Append("<DefaultValue xsi:type='").Append(typed.Type).Append("'>").Append(FileValues.Xml(typed.Text)).Append("</DefaultValue>");
+                }
+
+                x.Append("</SubtypeFieldInfo>");
+            }
+
+            x.Append("</FieldInfos></Subtype>");
+        }
+
+        return x.Append("</Subtypes>").ToString();
+    }
+
+    /// <summary>
+    /// A subtype's default as Pro 3.7 types it by the field's type: <c>xs:short</c>, <c>xs:int</c>, <c>xs:long</c>,
+    /// <c>xs:float</c>, <c>xs:double</c>, <c>xs:string</c> and <c>xs:dateTime</c> (measured, D-600). Null for no default,
+    /// or for one on a field of another type.
+    /// </summary>
+    internal static (string Type, string Text)? SubtypeDefault(object? value, string esriType)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        IFormatProvider c = CultureInfo.InvariantCulture;
+
+        try
+        {
+            return esriType switch
+            {
+                "esriFieldTypeSmallInteger" => ("xs:short", Convert.ToInt16(value, c).ToString(c)),
+                "esriFieldTypeInteger" => ("xs:int", Convert.ToInt32(value, c).ToString(c)),
+                "esriFieldTypeBigInteger" => ("xs:long", Convert.ToInt64(value, c).ToString(c)),
+                "esriFieldTypeSingle" => ("xs:float", FileValues.Number(Convert.ToDouble(value, c))),
+                "esriFieldTypeDouble" => ("xs:double", FileValues.Number(Convert.ToDouble(value, c))),
+                "esriFieldTypeString" => ("xs:string", Convert.ToString(value, c) ?? string.Empty),
+                "esriFieldTypeDate" => value switch
+                {
+                    DateTimeOffset moment => ("xs:dateTime", moment.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", c)),
+                    DateTime moment => ("xs:dateTime", moment.ToString("yyyy-MM-dd'T'HH:mm:ss", c)),
+                    _ => ("xs:dateTime", DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(value, c)).UtcDateTime
+                        .ToString("yyyy-MM-dd'T'HH:mm:ss", c)),
+                },
+                _ => null,
+            };
+        }
+        catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException)
+        {
+            // A default the field's type cannot hold is left out rather than written as something Pro would misread.
+            return null;
+        }
+    }
+
     /// <summary>A table's definition.</summary>
     public static string Table(
         string name, int dsid, string objectId, string fields, string? globalId, bool changeTracked, string clientVersion,
-        string fieldGroups = "") =>
+        string fieldGroups = "", string subtypes = "") =>
         Head("DETableInfo", "esriDTTable", name, dsid, clientVersion, false, objectId)
         + $"<GPFieldInfoExs xsi:type='typens:ArrayOfGPFieldInfoEx'>{fields}</GPFieldInfoExs>"
-        + Tail(TableClsid, globalId)
+        + Tail(TableClsid, globalId, subtypes)
         + ChangeTracked(changeTracked, fieldGroups)
         + "</DETableInfo>";
 
     /// <summary>A feature class's definition.</summary>
     public static string FeatureClass(
         string name, int dsid, string objectId, string fields, string? globalId, bool changeTracked, string clientVersion,
-        string geometryType, string shape, bool hasZ, bool hasM, string extent, string spatialReference, string fieldGroups = "") =>
+        string geometryType, string shape, bool hasZ, bool hasM, string extent, string spatialReference, string fieldGroups = "",
+        string subtypes = "") =>
         Head("DEFeatureClassInfo", "esriDTFeatureClass", name, dsid, clientVersion, false, objectId)
         + $"<GPFieldInfoExs xsi:type='typens:ArrayOfGPFieldInfoEx'>{fields}</GPFieldInfoExs>"
-        + Tail(FeatureClassClsid, globalId)
+        + Tail(FeatureClassClsid, globalId, subtypes)
         + $"<FeatureType>esriFTSimple</FeatureType><ShapeType>{geometryType}</ShapeType><ShapeFieldName>{shape}</ShapeFieldName><HasM>{(hasM ? "true" : "false")}</HasM><HasZ>{(hasZ ? "true" : "false")}</HasZ><HasSpatialIndex>false</HasSpatialIndex><AreaFieldName></AreaFieldName><LengthFieldName></LengthFieldName>"
         + extent + spatialReference
         + ChangeTracked(changeTracked, fieldGroups)

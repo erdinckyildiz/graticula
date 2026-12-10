@@ -356,5 +356,22 @@ definition and writes a message by this table's rules, and `arcpy.da.ListConting
 value as written — five values over members 1, 2, 3, 5, 7, 8 and 10 and Any, a retired one, a date range and a date code
 in OLE days.
 
-**What is not known.** How Field Maps on a device takes it (no device here); a layer with subtypes, because this
-writer gives the file's dataset no subtypes for its values to name (D-600); a code on a GUID or date-only field.
+**Subtypes (D-600, 2026-12-11).** *(measured)* Two more mobile geodatabases ArcGIS Pro 3.7 wrote through `arcpy` on
+definitions we chose (`SetSubtypeField`, `AddSubtype`, `SetDefaultSubtype`, `AssignDomainToField` and
+`AssignDefaultToField` per subtype, `AddContingentValue` with `subtype`), kept outside the repository in
+`D:\temp\fcv-evidence\`. A dataset's subtypes are in its definition XML between `ExtensionProperties` and
+`ControllerMemberships`:
+`<SubtypeFieldName>kind</SubtypeFieldName><DefaultSubtypeCode>2</DefaultSubtypeCode><Subtypes xsi:type='typens:ArrayOfSubtype'><Subtype xsi:type='typens:Subtype'><SubtypeName>…</SubtypeName><SubtypeCode>1</SubtypeCode><FieldInfos xsi:type='typens:ArrayOfSubtypeFieldInfo'><SubtypeFieldInfo xsi:type='typens:SubtypeFieldInfo'><FieldName>…</FieldName><DomainName>…</DomainName><DefaultValue xsi:type='xs:int'>150</DefaultValue></SubtypeFieldInfo>…</FieldInfos></Subtype>…</Subtypes>`.
+A `SubtypeFieldInfo` is written for each field the subtype gives a domain (its own, or the field's) or a default, and
+none for the rest — a subtype that says nothing has an empty `FieldInfos`. A default's `xsi:type` follows the field:
+`xs:short` (SmallInteger), `xs:int` (Integer), `xs:long` (BigInteger), `xs:float` (Single), `xs:double` (Double),
+`xs:string` (Text) and `xs:dateTime` (Date, `2020-01-02T00:00:00`). Pro wrote an empty `<DomainName></DomainName>` on
+fields without a domain and none on the date field; this writer writes none, and Pro reads it. Each domain a subtype
+names is an item related to the dataset by `DomainInDataset`, as a field's is. The values' subtype codes are member 2,
+zigzag, as for the REST answer. **Read back:** a file this server wrote with two subtypes (one inheriting a field's
+range domain with a Double default, one with its own range domain, a text default and a date default) and seven values
+under them was read by `arcpy.da.ListSubtypes` and `arcpy.da.ListContingentValues` with every subtype, default, domain
+and value as written.
+
+**What is not known.** How Field Maps on a device takes it (no device here); ~~a layer with subtypes, because this
+writer gives the file's dataset no subtypes for its values to name (D-600);~~ a code on a GUID or date-only field.
