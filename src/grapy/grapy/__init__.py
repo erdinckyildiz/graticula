@@ -125,6 +125,8 @@ class _Described:
             field.defaultValue = defaults.get((field.name.lower(), None))
             if global_id and field.name.lower() == global_id.lower():
                 field.type, field.editable, field.required, field.isNullable, field.length = "GlobalID", False, True, False, 38
+            elif field.name.upper() == _attachments_guid_key() and table.upper().endswith("__ATTACH"):
+                field.type, field.length = "Guid", 38          # an attachment table's key (D-411)
         # The geodatabase table properties of ADR-228. INFERRED: without a subtype field, subtypeFieldName is empty and
         # defaultSubtypeCode -1; relationshipClassNames names the relationship classes the table takes part in.
         self.subtypeFieldName = subtype[0] if subtype else ""
@@ -173,6 +175,11 @@ class _Described:
             self.path = ""
         if shape == "Geometry" and srid == 0:
             self.dataType = self.datasetType = "Table"
+
+
+def _attachments_guid_key():
+    from ._attachments import GUID_KEY
+    return GUID_KEY
 
 
 def _model_properties(connection, table):

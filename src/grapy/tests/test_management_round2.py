@@ -3,6 +3,7 @@
 Every answer is worked out by hand from the coordinates and values written here, never read back from the code under
 test.
 """
+import math
 import os
 import sqlite3
 import sys
@@ -194,8 +195,10 @@ class Round2(unittest.TestCase):
         single = arcpy.management.MinimumBoundingGeometry(self.parcels, self.out("c1.gpkg"), "CIRCLE", "NONE", None, "MBG_FIELDS")[0]
         self.assertAlmostEqual(self.rows(single, ["MBG_Diameter"])[0][0], 50 * 2 ** 0.5)
         self.assertEqual(len(self.rows(circles, ["MBG_Diameter"])), 1)
-        with self.assertRaises(arcpy.NotBuiltError):
-            arcpy.management.MinimumBoundingGeometry(shapes, self.out("h.gpkg"), "CONVEX_HULL", mbg_fields_option="MBG_FIELDS")
+        # A convex hull's fields are built since 2026-12-10 (D-415; Pro's numbers in test_pro_sweep_d415).
+        hulls = arcpy.management.MinimumBoundingGeometry(shapes, self.out("h.gpkg"), "CONVEX_HULL",
+                                                         mbg_fields_option="MBG_FIELDS")[0]
+        self.assertAlmostEqual(self.rows(hulls, ["MBG_Length"])[0][0], math.hypot(100, 20))
 
     def test_calculate_end_time_and_transpose_fields(self):
         times = self.table("times", [("who", "TEXT"), ("t", "TEXT"), ("e", "TEXT")],
@@ -319,12 +322,13 @@ class Round2(unittest.TestCase):
         square = self.raster(np.arange(36).reshape(6, 6).tolist(), cell=1.0, name="sq.tif")
         # New 3 × 3 cells centred at 1.5 and 4.5 from each edge take input cells 1 and 4.
         self.assertEqual(self.cells(arcpy.management.Resample(square, self.out("coarse.tif"), 3)[0]), [[7, 10], [25, 28]])
-        with self.assertRaises(arcpy.NotBuiltError):
-            arcpy.management.Resample(square, self.out("even.tif"), 2)      # centres on the edges between cells
+        # Centres on the edges between cells take the cell right of and below the edge (Pro 3.7, 2026-12-10, D-415).
+        self.assertEqual(self.cells(arcpy.management.Resample(square, self.out("even.tif"), 2)[0]),
+                         [[7, 9, 11], [19, 21, 23], [31, 33, 35]])
         with self.assertRaises(arcpy.NotBuiltError):
             arcpy.management.Resample(path, self.out("odd.tif"), 20)        # 30 is not a whole number of 20s
-        with self.assertRaises(arcpy.NotBuiltError):
-            arcpy.management.Resample(path, self.out("bil.tif"), 5, "BILINEAR")
+        with self.assertRaises(arcpy.ExecuteError):
+            arcpy.management.Resample(path, self.out("bil.tif"), 5, "LANCZOS")
 
 
 if __name__ == "__main__":

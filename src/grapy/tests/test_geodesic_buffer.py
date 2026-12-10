@@ -173,24 +173,79 @@ class AsProBuildsThem(_Folder):
         self.assertLess(abs(band / inner - 3), 1e-3)
 
 
-class WhatIsNotBuiltIsRefused(_Folder):
-    def test_a_side_or_a_flat_end_is_refused_by_name(self):
-        source = self.feature("l", "POLYLINE", 4326, "LINESTRING (10 60, 20 60)")
-        with self.assertRaisesRegex(arcpy.NotBuiltError, "line_side"):
-            arcpy.analysis.Buffer(source, os.path.join(self.directory, "a.gpkg"), "20 Kilometers", "LEFT",
-                                  method="GEODESIC")
-        with self.assertRaisesRegex(arcpy.NotBuiltError, "line_end_type"):
-            arcpy.analysis.Buffer(source, os.path.join(self.directory, "b.gpkg"), "20 Kilometers", "FULL", "FLAT",
-                                  method="GEODESIC")
+# What D-397 left refused, measured in ArcGIS Pro 3.7 on 2026-12-10 (tools/pro-compare/sweep/cases/geodesic.py, 23 of
+# 23 MATCH): Pro's area in the data's own units and its number of parts.
+# name: (kind, EPSG, WKT, distance, line_side, line_end_type, method, Pro's area, Pro's parts)
+_UTM_LINE = "LINESTRING (500000 4500000, 500400 4500100, 500500 4500450)"
+_NORTH_LINE = "LINESTRING (24 60, 25.2 60.3, 26 60.1, 27 60.6)"
+SIDES_AND_SEAMS = {
+    "flat_utm": ("POLYLINE", 32635, _UTM_LINE, "40 Meters", "FULL", "FLAT", "GEODESIC", 61993.2, 1),
+    "left_utm": ("POLYLINE", 32635, _UTM_LINE, "40 Meters", "LEFT", "ROUND", "GEODESIC", 32624.7, 1),
+    "right_utm": ("POLYLINE", 32635, _UTM_LINE, "40 Meters", "RIGHT", "ROUND", "GEODESIC", 34384.5, 1),
+    "left_flat_utm": ("POLYLINE", 32635, _UTM_LINE, "40 Meters", "LEFT", "FLAT", "GEODESIC", 30116.7, 1),
+    "planar_left_utm": ("POLYLINE", 32635, _UTM_LINE, "40 Meters", "LEFT", "ROUND", "PLANAR", 32639.0, 1),
+    "planar_right_flat_utm": ("POLYLINE", 32635, _UTM_LINE, "40 Meters", "RIGHT", "FLAT", "PLANAR", 31889.7, 1),
+    "flat_north": ("POLYLINE", 4326, _NORTH_LINE, "20 Kilometers", "FULL", "FLAT", "GEODESIC", 1.30459, 1),
+    "left_north": ("POLYLINE", 4326, _NORTH_LINE, "20 Kilometers", "LEFT", "ROUND", "GEODESIC", 0.742093, 1),
+    "right_flat_north": ("POLYLINE", 4326, _NORTH_LINE, "20 Kilometers", "RIGHT", "FLAT", "GEODESIC", 0.664709, 1),
+    "antimeridian": ("POINT", 4326, "POINT (179.5 10)", "100 Kilometers", "FULL", "ROUND", "GEODESIC", 2.59044, 2),
+    "antimeridian_west": ("POINT", 4326, "POINT (-179.7 -20)", "60 Kilometers", "FULL", "ROUND", "GEODESIC",
+                          0.976146, 2),
+    "antimeridian_line": ("POLYLINE", 4326, "LINESTRING (179 0, 179.8 0.5)", "50 Kilometers", "FULL", "ROUND",
+                          "GEODESIC", 1.48961, 2),
+    "antimeridian_mercator": ("POINT", 3857, "POINT (19981848.6 1118889.97)", "100 Kilometers", "FULL", "ROUND",
+                              "GEODESIC", 3.25967e10, 2),
+    "north_pole": ("POINT", 4326, "POINT (30 89.5)", "100 Kilometers", "FULL", "ROUND", "GEODESIC", 295.484, 1),
+    "south_pole": ("POINT", 4326, "POINT (-60 -89.8)", "50 Kilometers", "FULL", "ROUND", "GEODESIC", 152.786, 1),
+    "pole_polar_stereographic": ("POINT", 3413, "POINT (20000 -30000)", "100 Kilometers", "FULL", "ROUND", "GEODESIC",
+                                 2.95503e10, 1),
+}
 
-    def test_the_antimeridian_and_the_poles_are_refused(self):
-        # Pro 3.7 builds both (a 100 km disc at 179.5° E came back whole); grapy says it does not.
-        near = self.feature("a", "POINT", 4326, "POINT (179.5 10)")
-        with self.assertRaisesRegex(ValueError, "antimeridian"):
-            arcpy.analysis.Buffer(near, os.path.join(self.directory, "a_out.gpkg"), "100 Kilometers", method="GEODESIC")
-        pole = self.feature("p", "POINT", 4326, "POINT (0 89.5)")
-        with self.assertRaisesRegex(ValueError, "pole"):
-            arcpy.analysis.Buffer(pole, os.path.join(self.directory, "p_out.gpkg"), "100 Kilometers", method="GEODESIC")
+
+class SidesEndsAndSeamsAsProBuildsThem(_Folder):
+    """D-397's last refusals, built: a line's sides and flat ends, the antimeridian and the poles."""
+
+    def test_each_case_against_pro(self):
+        for name, (kind, srid, wkt, distance, side, end, method, pro_area, pro_parts) in SIDES_AND_SEAMS.items():
+            with self.subTest(name):
+                source = self.feature(name, kind, srid, wkt)
+                out = arcpy.analysis.Buffer(source, os.path.join(self.directory, f"o_{name}.gpkg"), distance, side,
+                                            end, method=method).getOutput(0)
+                (shape,), = self.rows(out, ["SHAPE@"])
+                parts = list(getattr(shape._shape, "geoms", [shape._shape]))
+                self.assertEqual(len(parts), pro_parts)
+                self.assertLess(abs(shape._shape.area / pro_area - 1), 3e-4, f"grapy/Pro area {shape._shape.area}")
+
+    def test_a_cap_cut_at_the_antimeridian_lies_on_both_edges_of_the_map(self):
+        source = self.feature("a", "POINT", 4326, "POINT (179.5 10)")
+        out = arcpy.analysis.Buffer(source, os.path.join(self.directory, "a_out.gpkg"), "100 Kilometers",
+                                    method="GEODESIC").getOutput(0)
+        (shape,), = self.rows(out, ["SHAPE@"])
+        west, east = sorted(shape._shape.geoms, key=lambda p: p.bounds[0])
+        self.assertAlmostEqual(west.bounds[0], -180.0, places=9)
+        self.assertAlmostEqual(east.bounds[2], 180.0, places=9)
+        self.assertLess(abs(geodesic_area(shape._shape, 4326) / 31413195899 - 1), 2e-4)
+
+    def test_a_cap_holding_a_pole_spans_every_longitude_up_to_the_pole(self):
+        source = self.feature("p", "POINT", 4326, "POINT (30 89.5)")
+        out = arcpy.analysis.Buffer(source, os.path.join(self.directory, "p_out.gpkg"), "100 Kilometers",
+                                    method="GEODESIC").getOutput(0)
+        (shape,), = self.rows(out, ["SHAPE@"])
+        lo_x, lo_y, hi_x, hi_y = shape._shape.bounds
+        self.assertEqual((round(lo_x, 9), round(hi_x, 9), round(hi_y, 9)), (-180.0, 180.0, 90.0))
+        self.assertAlmostEqual(lo_y, 88.6047, places=3)                      # Pro: 88.604710
+        self.assertTrue(shape._shape.contains(arcpy.FromWKT("POINT (-150 89.9)")._shape))
+
+    def test_multiple_rings_without_dissolving_are_whole_and_overlap(self):
+        # Pro 3.7 (2026-12-10): under NONE each feature's buffers are whole, the widest first; grapy cut bands.
+        source = self.feature("l", "POLYLINE", 32635, _UTM_LINE)
+        out = arcpy.analysis.MultipleRingBuffer(source, os.path.join(self.directory, "r.gpkg"), [10, 30], "Meters",
+                                                "distance", "NONE").getOutput(0)
+        rows = self.rows(out, ["distance", "SHAPE@"])
+        self.assertEqual([d for d, _ in rows], [30.0, 10.0])
+        for (d, shape), pro in zip(rows, (49355.7, 15834.8)):
+            self.assertLess(abs(shape._shape.area / pro - 1), 3e-4)
+        self.assertTrue(rows[0][1]._shape.contains(rows[1][1]._shape.buffer(-0.01)))
 
 
 if __name__ == "__main__":

@@ -83,7 +83,7 @@ class ProSweepAnalysis(unittest.TestCase):
         points = self.make("pts", "POINT", [("k", "TEXT")], [("a", point(0, 0))])
         out = arcpy.analysis.MultipleRingBuffer(points, self.out("r"), [10, 20], "Meters", "distance", "NONE")
         self.assertEqual(self.names(out.getOutput(0)), ["k", "distance", "ORIG_FID"])
-        self.assertEqual(self.rows(out.getOutput(0), ["k", "distance", "ORIG_FID"]), [("a", 10.0, 1), ("a", 20.0, 1)])
+        self.assertEqual(self.rows(out.getOutput(0), ["k", "distance", "ORIG_FID"]), [("a", 20.0, 1), ("a", 10.0, 1)])  # widest first, as Pro writes NONE (2026-12-10)
         dissolved = arcpy.analysis.MultipleRingBuffer(points, self.out("d"), [10, 20], "Meters")
         self.assertEqual(self.names(dissolved.getOutput(0)), ["distance"])
 

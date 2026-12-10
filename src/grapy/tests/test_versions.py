@@ -166,12 +166,52 @@ class Versions(unittest.TestCase):
         arcpy.management.TrimArchiveHistory(self.gpkg, "DELETE")
         self.assertEqual(self.rows(self.gpkg), [(1, "a", 100)])
         arcpy.management.DisableArchiving(self.gpkg, "PRESERVE")
-        import sqlite3
-        connection = sqlite3.connect(self.gpkg)
-        kept = connection.execute("select count(*) from parcels_h").fetchone()[0]
-        connection.close()
-        # After the trim only the current rows' history is left: A's latest row and B's delete.
-        self.assertEqual(kept, 2)
+        # Kept as Pro 3.7 keeps it (D-411, measured 2026-12-10): a listed class <class>_H, one row per state with the
+        # object's OBJECTID and its dates. After the trim only A's current state is left — B's delete ends a state and
+        # is not one, and B's states went with the trim.
+        history = self.gpkg + "/parcels_H"
+        self.assertTrue(arcpy.Exists(history))
+        self.assertEqual(arcpy.Describe(history).OIDFieldName, "gdb_archive_oid")
+        with arcpy.da.SearchCursor(history, ["OBJECTID", "value", "gdb_to_date"]) as rows:
+            self.assertEqual([(o, v, to.year) for o, v, to in rows], [(1, 100, 9999)])
+
+    def test_preserved_history_is_a_class_of_states_as_pro_keeps_it(self):
+        # ArcGIS Pro 3.7 on a mobile geodatabase (2026-12-10, D-411; tools/pro-compare/sweep/cases/management_1.py
+        # DisableArchiving, MATCH): two updates of A and B, then B deleted, kept as <class>_H — a listed feature class
+        # whose object ID is gdb_archive_oid, one row per state numbered in the order the states were made, the
+        # class's OBJECTID as a plain Integer, and UTC dates: a state ends where the next begins, the current one at
+        # 9999-12-31 23:59:59, a deleted object's last one at its deletion.
+        start = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - datetime.timedelta(seconds=1)
+        arcpy.management.EnableArchiving(self.gpkg)
+        with arcpy.da.UpdateCursor(self.gpkg, ["value"]) as rows:
+            for row in rows:
+                rows.updateRow([row[0] + 10])
+        with arcpy.da.UpdateCursor(self.gpkg, ["name"], "\"name\" = 'b'") as rows:
+            for _ in rows:
+                rows.deleteRow()
+        arcpy.management.DisableArchiving(self.gpkg, "PRESERVE")
+        history = self.gpkg + "/parcels_H"
+        arcpy.env.workspace = self.gpkg
+        self.assertIn("parcels_H", arcpy.ListFeatureClasses())
+        described = arcpy.Describe(history)
+        self.assertEqual((described.dataType, described.shapeType, described.OIDFieldName),
+                         ("FeatureClass", "Point", "gdb_archive_oid"))
+        types = {f.name: f.type for f in arcpy.ListFields(history)}
+        self.assertEqual({n: types[n] for n in ("OBJECTID", "gdb_archive_oid", "gdb_from_date", "gdb_to_date")},
+                         {"OBJECTID": "Integer", "gdb_archive_oid": "OID", "gdb_from_date": "Date",
+                          "gdb_to_date": "Date"})
+        with arcpy.da.SearchCursor(history, ["gdb_archive_oid", "OBJECTID", "value", "gdb_from_date", "gdb_to_date",
+                                             "SHAPE@XY"]) as rows:
+            states = list(rows)
+        self.assertEqual([(s[0], s[1], s[2], s[5]) for s in states],
+                         [(1, 1, 1, (0, 0)), (2, 2, 2, (1, 1)), (3, 1, 11, (0, 0)), (4, 2, 12, (1, 1))])
+        by_id = {s[0]: s for s in states}
+        self.assertEqual(by_id[1][4], by_id[3][3])                   # A's first state ends where its second begins
+        self.assertEqual(by_id[2][4], by_id[4][3])
+        self.assertEqual(by_id[3][4], datetime.datetime(9999, 12, 31, 23, 59, 59))
+        self.assertLess(by_id[4][4], datetime.datetime(9999, 1, 1))  # B's last state ends at its deletion
+        self.assertGreater(by_id[4][4], by_id[4][3])
+        self.assertTrue(all(start <= s[3] for s in states))          # UTC, as the moments are taken
 
     def test_what_stays_refused(self):
         with self.assertRaisesRegex(arcpy.NotBuiltError, "EDITS_TO_BASE"):

@@ -620,9 +620,12 @@ def _lonlat(wkid):
 
 @builtin("BufferGeodetic")
 def _buffer_geodetic(_, args):
-    """EQUIVALENT (ADR-224 §5.6, ADR-235 §5.3): the page names a geodesic buffer but not its construction. grapy buffers
-    in an azimuthal equidistant projection centred on the geometry — where distance from the centre is true geodesic
-    distance (Snyder 1987, *Map Projections — A Working Manual*, USGS PP 1395, §25) — and projects the polygon back."""
+    """EQUIVALENT (ADR-224 §5.6, ADR-235 §5.3): the page names a geodesic buffer but not its construction. Arcade's
+    segments are geodesics (the default curve type), so the geometry is first densified along them
+    (``DensifyGeodetic``) and then buffered by the analysis tools' geodesic construction, ``grapy._geodesic`` — each
+    run in its own azimuthal equidistant projection, exact from its centre (Snyder 1987, *Map Projections — A Working
+    Manual*, USGS PP 1395, §25), measured against ArcGIS Pro 3.7's Buffer (D-397). Until 2026-12-10 the whole geometry
+    was buffered in one projection at its centroid, exact for a point and drifting for a long line."""
     arity("BufferGeodetic", args, 2, 4)
     _curve("BufferGeodetic", args, 3)
     geometry = geometry_of(args[0], "BufferGeodetic")
@@ -631,19 +634,14 @@ def _buffer_geodetic(_, args):
     if not geometry.wkid:
         raise ArcadeError("BufferGeodetic needs a spatial reference.")
     metres = _geodetic_metres("BufferGeodetic", geometry, args[1], args[2] if len(args) > 2 else None)
-    import numpy
-    from pyproj import CRS, Transformer
-    to_ll, _, _ = _lonlat(geometry.wkid)
-
-    def transform(transformer, shape):
-        return shapely.transform(shape, lambda xy: numpy.column_stack(transformer.transform(xy[:, 0], xy[:, 1])))
-    centre = geometry.shape.centroid
-    lon, lat = to_ll.transform(centre.x, centre.y)
-    local = CRS.from_proj4(f"+proj=aeqd +lat_0={lat} +lon_0={lon} +datum=WGS84 +units=m")
-    there = Transformer.from_crs(CRS.from_epsg(int(geometry.wkid)), local, always_xy=True)
-    back = Transformer.from_crs(local, CRS.from_epsg(int(geometry.wkid)), always_xy=True)
-    buffered = transform(there, geometry.shape).buffer(metres)
-    return _wrap(transform(back, buffered), geometry, "Polygon")
+    from .. import _geodesic
+    step = min(max(abs(metres) / 4, 1.0), 10000.0)
+    dense = _densify_geodetic(None, [geometry, step, "meters"])
+    try:
+        buffered = _geodesic.buffer(dense.shape, metres, int(geometry.wkid))
+    except _geodesic.GeodesicRefusal as refusal:
+        raise ArcadeError(f"BufferGeodetic: {refusal}.") from None
+    return _wrap(buffered, geometry, "Polygon")
 
 
 @builtin("DensifyGeodetic")
