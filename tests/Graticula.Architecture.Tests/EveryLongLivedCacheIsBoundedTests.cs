@@ -171,6 +171,7 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["SourceBreaker._tripped"] = "one per data source; removed on recovery",
         ["StoreHosts.Built"] = "one per multi-host connection string a pool was built from: the platform store's pools, its datastore row's and its two listening sessions' (D-495), a handful (ADR-319 §5.2)",
         ["StoreEpoch._newest"] = "one per PostgreSQL system the platform store has been, a system identifier each: one, and one more for each time the cluster is rebuilt from nothing (ADR-319 §5.3)",
+        ["StoreEpoch._primaries"] = "one per PostgreSQL system the platform store has been, as _newest: the start of the primary written to on each, replaced in place (ADR-319 §5.3, D-564)",
         ["StoreEpoch.Suspects"] = "one per database host this node has voted down, each for thirty seconds: the hosts the platform store names, two (ADR-319 §5.4)",
         ["StoreFailover._views"] = "one per host the platform store names, two (ADR-319 §5.4)",
 
