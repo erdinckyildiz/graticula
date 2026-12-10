@@ -204,6 +204,21 @@
   .dbLegend button { border: 0; background: none; padding: 2px 4px; min-height: 24px; display: inline-flex; align-items: center; gap: 6px; }
   .dbLegend button[aria-pressed="true"] { font-weight: 650; text-decoration: underline; }
   .dbSwatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; flex: none; }
+  /* A legend's swatch drawn from the symbol (esri-symbols.js swatchHtml): a picture class shows its picture. */
+  .esw { width: 14px; height: 14px; box-sizing: border-box; border-radius: 2px; display: inline-block; flex: none; vertical-align: middle; }
+  .esw-pic { width: 16px; height: 16px; object-fit: contain; border-radius: 0; }
+  .esw-line { height: 0; }
+  .dbLegRow { display: flex; align-items: center; gap: 6px; }
+  /* The map widget's legend tool: a button on the map and the legend over it. */
+  .dbMapTool { position: absolute; top: 8px; right: 8px; z-index: 3; min-height: 32px; padding: 4px 10px; border: 1px solid var(--rule);
+    border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+  .dbMapTool[aria-expanded="true"] { background: var(--accent-soft, var(--surface)); }
+  .dbLegPanel { position: absolute; top: 46px; right: 8px; z-index: 3; max-width: min(260px, calc(100% - 16px)); max-height: calc(100% - 56px);
+    overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; font-size: 13px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .dbLegPanel[hidden] { display: none; }
+  .dbLegPanel .dbList { margin: 0; padding: 0; list-style: none; }
+  .dbLegPanel .dbList > li { padding: 3px 0; }
 
   .dbList { list-style: none; margin: 0; padding: 0; }
   .dbList li + li { border-top: 1px solid var(--rule); }
@@ -330,6 +345,8 @@
     .dbStack { display: flex; flex-direction: column !important; }
     .dbCell { flex: none !important; }
     .dbCell.fixed > .dbWidget, .dbCell.fixed > .dbTabs { height: var(--phone-h, 220px); }
+    /* A dashboard of one widget gives it the screen below the header, not a strip of it (UX review of 2026-12-10). */
+    .dbCell.fixed.dbOnly > .dbWidget, .dbCell.fixed.dbOnly > .dbTabs { height: max(var(--phone-h, 220px), calc(100dvh - var(--db-top, 200px) - 12px)); }
     .dbCell > .dbTabs .dbTabPanel { min-height: 0; }
     /* Not a scroll box on a phone: the page scrolls, so the sticky head sticks to the screen (second design review D3). */
     #dbDesign { border-left: 0; border-top: 1px solid var(--rule); padding: 12px; overflow: visible; }
@@ -391,7 +408,7 @@
     </div>
     <!-- D-509: on a phone the header's selectors wait behind this button, so the first widget is in view. -->
     <button type="button" id="dbFiltersToggle" aria-expanded="false" aria-controls="dbHeaderSelectors" hidden>Filters</button>
-    <div id="dbHeaderSelectors" aria-label="Dashboard filters"></div>
+    <div id="dbHeaderSelectors" role="group" aria-label="Dashboard filters"></div>
     <div id="dbActions">
       <a class="btn" id="dbItem" href="/studio/content" hidden>Item details</a>
       <button type="button" id="dbRefresh" hidden>Refresh</button>
@@ -413,6 +430,7 @@
 <script src="arcade.js" defer></script>
 <script src="arcade-featureset.js" defer></script>
 <script src="dashboard-core.js" defer></script>
+<script src="esri-symbols.js" defer></script>
 <script src="dashboard.js" defer></script>
 <script src="dashboard-designer.js" defer></script>
 </body>

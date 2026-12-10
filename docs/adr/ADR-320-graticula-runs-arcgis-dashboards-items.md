@@ -136,7 +136,8 @@ server endpoint is added beyond one redirect; every request a widget makes is on
 
 **Negative.** An undocumented format to track (§3). Data expressions are not run (D-499). Four widget shapes are
 inferred, not observed (D-500). The map widget draws simple, unique-value and class-break renderers itself — a second,
-smaller copy of what `webmap.js` draws (D-502).
+smaller copy of what `webmap.js` draws (D-502). *(Repaid 2026-12-10: both now draw through one file,
+`esri-symbols.js`, and the dashboard's copy — which had drifted — is gone.)*
 
 **Ports created.** None. No dependency: the charts are SVG drawn by the page, and the map is the vendored OpenLayers
 the other map pages use.
@@ -152,6 +153,7 @@ the other map pages use.
 | — | `INFERRED`, listed for confirmation: (a) `/apps/dashboards/{id}` redirects to the page (§5.1); (b) embedded content of another site is a link, not a frame (§5.3); (c) a geometry filter uses the selection's extent (§5.5); (d) date periods are computed in the viewer's time zone (§5.5); (e) `refreshInterval` is read on a dataset (§5.9); (f) a phone stacks the desktop widgets and ignores a `mobileView` (§5.10); (g) the designer names itself as `authoringApp` (§5.12); (h) the shapes of `tableWidget`, `detailsWidget`, `richTextWidget` and `numberSelectorWidget` — not present in any observed item — are read as the format note §8 infers (D-500); ArcGIS Dashboards drew the inferred details and rich text and refused the table and the number selector (condition 2); (i) a formatting expression is `expression` beside `arcadeEnabled: true` (§5.6); (j) a value takes the colour of the highest `colorThresholds` entry it reaches; (k) a week begins on Sunday for `thisWeek`/`lastWeek`; (l) the dashboard's own theme wins over the viewer's Studio theme, as ArcGIS Dashboards draws an item in the theme it names, and an authored text colour below 3:1 on the surface falls back to the theme's ink (UX review R6, 2026-11-24) | `INFERRED` |
 | — | **Settled 2026-12-09 by observation** (ADR-320 condition 3): (c) is replaced — a geometry filter sends the selected feature's own shape, as the app did (§4; D-503 repaid); (h) is settled for all four shapes, which the app wrote at 4.33.0 and which the runtime and the designer now read and write (D-500 repaid); (i) is confirmed — the app wrote `arcadeEnabled: true` beside `expression`. **(j) does not hold for a gauge in ArcGIS:** with thresholds at 10 and 20 and a value of 24, ArcGIS drew the 10 colour, and with 5 and 10 the 5 colour — the lowest threshold reached, where Studio drew the highest (D-535). **Owner decision 2026-12-09:** a gauge takes ArcGIS's rule, the lowest threshold its value reaches; an indicator keeps the highest, because ArcGIS ignores an indicator's `colorThresholds` and runs the script the designer writes as written (D-535 repaid). | Settled; (j) decided for the gauge |
 | — | `INFERRED` on 2026-12-09, listed for confirmation: (m) a data expression's `FeatureSetByPortalItem` reads at most 5,000 records of a layer, through the layer's own query with the viewer's rights, and a widget built from a capped layer says so under its numbers (D-536); (n) a `GroupBy` or `Distinct` row's `ROW__ID` is its position from 1 in the order of its group values, and groups come in that order before any `OrderBy` — ArcGIS answered other ids (8, 3, 5 for three groups), so a script that reads `ROW__ID` as an identity differs (D-536); (o) the standard deviation and variance of `GroupBy` and of `Stdev`/`Variance` are the sample ones; (p) `Filter`'s SQL is the subset `arcade-featureset.js` reads, and anything outside it is refused by name; (q) a statistic other than a count is named as the app names counts, `SUM_CAPACITY` (only counts were observed); (r) several selected lines or polygons keep their extent for a geometry filter, several points become one multipoint (only one point was observed); (s) a date selector's `fieldMap` source name stays `value` (the number selector's is `filterField`, observed); (t) the designer still writes `itemDataSource` for a layer of a feature service item, where the app wrote `layerDataSource` with that item's id — ArcGIS read Studio's (condition 2); (u) an indicator's colour thresholds are written as a formatting script that returns every line, marked by its first line as Studio's own, and an author's own script is never rewritten (D-501). **Confirmed by the owner 2026-12-09, all as written** (*"Hepsi yazıldığı gibi"*). | Confirmed 2026-12-09 |
+| — | `INFERRED` on 2026-12-10, listed for confirmation (D-536): (v) a data expression's layer is not read when FeatureSetByPortalItem names it: `Filter` with SQL that names no `@variable` becomes the layer query's `where` (two filters joined with AND), `GroupBy` whose fields and statistics are plain field names becomes one statistics query (`groupByFieldsForStatistics`, `outStatistics`) and `Count` a `returnCountOnly` query, all three over the whole layer, so their numbers are not capped and the widget does not say they are; a COUNT of `1` or `*` counts the object id; a field or statistic written as SQL, a Filter with a variable, `Distinct` and everything else run in the page over the first 5,000 records as (m) says; the server's standard deviation and variance stand for (o)'s where the statistic is pushed down; a pushed-down group's `ROW__ID` is still its position (n). | Unconfirmed |
 
 ## 8. Dependencies
 
@@ -235,8 +237,17 @@ None recorded.
    field it is taken of — not *"2: 1"*; the account link is at least 24 by 24 px; and a whole number in a field whose
    name, alias or column label contains *year* is written without thousands grouping (`1970`, not `1,970`) —
    INFERRED, listed for confirmation: a name test rather than a 1000–2999 value test, which would ungroup a
-   population of 2,500 too, and a year field named otherwise is still grouped. A range selector's sentence on a year
-   field still groups, since its formatter is not told the field.)*
+   population of 2,500 too, and a year field named otherwise is still grouped. ~~A range selector's sentence on a year
+   field still groups, since its formatter is not told the field.~~ *(Repaired 2026-12-10, branch e-studio: the
+   *Filtered by* line's formatter is told the field the selection filters, as the target's `fieldMap` names it, and
+   writes 1970 – 2000 on a year field; Node-tested, not driven in a page, since no fixture layer has a year field.)*)*
+   *(UX review of e-studio, 2026-12-10, repaired the same day:)* the map widget draws the legend tool the designer writes
+   (`mapTools: [{ type: "legendTool" }]`) — a *Legend* button on the map opening the legend over it, closed by the
+   button or Escape — and its legend rows and the legend widget's draw each class's own symbol
+   (`GraticulaEsriSymbols.swatchHtml`), so a picture class shows its picture; the header's selectors are a `role="group"`;
+   a dashboard of one widget gives it the phone's screen below the header; and the map draws the web map's own
+   basemap as the map viewer reads it — none when `baseMapLayers` is empty, OpenStreetMap otherwise; a vector-tile
+   basemap is still drawn as OpenStreetMap there (D-605).
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew

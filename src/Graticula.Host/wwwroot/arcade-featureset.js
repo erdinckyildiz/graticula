@@ -12,6 +12,15 @@
   script again. `runDataExpression` does that loop. Everything after the fetch runs in the page over the fetched
   features, so a FeatureSet is bounded by the cap, and a result built from a capped layer says so (`truncated`).
 
+  <b>Pushed down, since 2026-12-10 (D-536).</b> When the caller says it can answer them (`featureSets.pushDown`, as the
+  dashboard's runner does), a layer read by FeatureSetByPortalItem is not read at once: `Filter` with SQL that names no
+  variable becomes the layer query's `where`, `GroupBy` over plain fields with statistics of plain fields becomes one
+  statistics query (`groupByFieldsForStatistics`, `outStatistics`) and `Count` a `returnCountOnly` query, each over the
+  whole layer rather than the first RECORD_CAP records — what ArcGIS does with a GroupBy (ADR-320 condition 4). The rest
+  reads the layer's features, filtered where Filter was pushed, as before. INFERRED (ADR-320 §7): a COUNT of `1`, `*`
+  or the object id counts the rows; a statistic over an SQL expression, a group over one, or Filter with `@variables`
+  is not pushed and runs in the page as before.
+
   INFERRED where the reference leaves a choice (ADR-320 §7): a group's or a distinct row's ROW__ID is its position,
   from 1, in the order of its group values; groups are ordered by their values, ascending, before any OrderBy; the
   standard deviation and variance are the sample ones; Filter's SQL is the subset `sqlTest` reads.
@@ -316,6 +325,8 @@
       const fields = args.length > 3 && Array.isArray(args[3]) ? args[3].map(toText) : ["*"];
       const request = { portal: args[0].url, itemId: toText(args[1]), layerId: args.length > 2 && args[2] !== null ? toNumber(args[2]) : 0,
         fields, geometry: args.length > 4 ? args[4] === true : true };
+      // D-536: read when first looked at, so Filter, GroupBy and Count can become the layer's own queries.
+      if (source.pushDown) return new ArcLazyFeatureSet({ ...request, where: null }, source, interpreter.zone);
       const got = source(request);
       if (!got) throw new FeatureSetNeeded(request);
       const wanted = fields.includes("*") ? got.fields : got.fields.filter(f => fields.some(n => n.toLowerCase() === f.name.toLowerCase()) || f.type === "esriFieldTypeOID");
@@ -342,14 +353,35 @@
 
     // ---- shaping one
 
+    /** A FeatureSet the caller reads by a query of its own (D-536): FeatureSetByPortalItem's, perhaps filtered. */
+    const plannable = (fs, interpreter) => fs instanceof ArcLazyFeatureSet && !fs.loaded && fs.request && fs.request.itemId !== undefined
+      && !fs.request.statistics && !fs.request.countOnly && interpreter.featureSets && interpreter.featureSets.pushDown;
+
+    /** A pushed-down query's answer, or FeatureSetNeeded until the caller has fetched it. */
+    const askFor = (interpreter, request) => {
+      const got = interpreter.featureSets(request);
+      if (!got) throw new FeatureSetNeeded(request);
+      if (got.error) throw new ArcadeError(`The layer this expression reads could not be read: ${got.error}`, interpreter.line);
+      return got;
+    };
+
+    const PLAIN_FIELD = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
     builtin("Filter", (interpreter, args) => {
       arity("Filter", args, 2);
       const fs = args[0];
       const where = toText(args[1]);
+      // D-536: SQL naming no variable becomes the layer query's where, so the cap applies after it, not before.
+      if (plannable(fs, interpreter) && !where.includes("@")) {
+        const both = fs.request.where ? `(${fs.request.where}) AND (${where})` : where;
+        return new ArcLazyFeatureSet({ ...fs.request, where: both }, fs.source, fs.zone);
+      }
       const vars = variablesOf(interpreter);
       try {
         return new ArcFeatureSet(fs.fields, fs.features.filter(f => sqlTest(where, sqlGet(f), vars)), fs.geometryType, fs.truncated);
       } catch (e) {
+        // A layer still to be fetched, or one that failed, is the caller's to handle, not an SQL error (D-536).
+        if (e instanceof FeatureSetNeeded || (e && e.failedLayer)) throw e;
         throw new ArcadeError(`Filter: ${e.message}`, interpreter.line);
       }
     }, firstFS);
@@ -381,7 +413,15 @@
     }, firstFS);
 
     builtin("First", (_, args) => { arity("First", args, 1); return args[0].features[0] || null; }, firstFS);
-    builtin("Count", (_, args) => { arity("Count", args, 1); return args[0].features.length; }, firstFS);
+    builtin("Count", (interpreter, args) => {
+      arity("Count", args, 1);
+      // D-536: the layer counts its own rows, all of them.
+      if (plannable(args[0], interpreter)) {
+        const got = askFor(interpreter, { ...args[0].request, fields: ["*"], geometry: false, countOnly: true });
+        if (typeof got.count === "number") return got.count;
+      }
+      return args[0].features.length;
+    }, firstFS);
 
     /** A group-by or distinct field: a name, or `{name, expression}` whose expression is SQL. */
     function columnsOf(given, interpreter, what) {
@@ -447,6 +487,42 @@
         return { name: toText(d.get("name")), expression: toText(d.get("expression")), kind };
       });
       const vars = variablesOf(interpreter);
+      // D-536: plain fields grouped and summarised by the layer itself, over every feature.
+      const pushable = plannable(fs, interpreter)
+        && cols.every(c => PLAIN_FIELD.test(c.expression))
+        && stats.every(s => PLAIN_FIELD.test(s.expression) || (s.kind === "COUNT" && /^(1|\*)$/.test(s.expression.trim())));
+      if (pushable) {
+        const got = askFor(interpreter, { ...fs.request, fields: ["*"], geometry: false, statistics: {
+          groupBy: cols.map(c => c.expression),
+          outStatistics: stats.map(s => ({ statisticType: s.kind === "STDEV" ? "stddev" : s.kind.toLowerCase(),
+            onStatisticField: PLAIN_FIELD.test(s.expression) ? s.expression : null, outStatisticFieldName: s.name })),
+        } });
+        const read = (attributes, name) => {
+          const key = Object.keys(attributes || {}).find(k => k.toLowerCase() === String(name).toLowerCase());
+          return key === undefined ? null : attributes[key];
+        };
+        const fieldOf = name => (got.fields || []).find(f => f.name.toLowerCase() === String(name).toLowerCase());
+        const grouped = (got.features || []).map(f => ({ values: cols.map(c => read(f.attributes, c.expression)), attributes: f.attributes }))
+          .sort((a, b) => {
+            for (let k = 0; k < cols.length; k++) {
+              const x = a.values[k], y = b.values[k];
+              const c = x === y ? 0 : x === null ? -1 : y === null ? 1 : compare(x, y);
+              if (c) return c;
+            }
+            return 0;
+          });
+        const rows = grouped.map((g, i) => {
+          const attrs = { ROW__ID: i + 1 };
+          cols.forEach((c, k) => { attrs[c.name] = g.values[k]; });
+          for (const s of stats) attrs[s.name] = read(g.attributes, s.name);
+          return attrs;
+        });
+        const fields = [...cols.map(c => ({ name: c.name, type: (fieldOf(c.expression) || {}).type || "esriFieldTypeString", alias: c.name })),
+          ...stats.map(s => ({ name: s.name, type: s.kind === "COUNT" ? "esriFieldTypeInteger"
+            : (s.kind === "MIN" || s.kind === "MAX") ? (fieldOf(s.expression) || {}).type || "esriFieldTypeDouble" : "esriFieldTypeDouble", alias: s.name })),
+          { name: "ROW__ID", type: "esriFieldTypeOID", alias: "ROW__ID" }];
+        return new ArcFeatureSet(fields, rows.map(r => featureOf({ attributes: r }, fields, interpreter.zone)), null, false);
+      }
       const groups = groupsOf(fs, cols, interpreter);
       const rows = groups.map((g, i) => {
         const attrs = { ROW__ID: i + 1 };
@@ -629,11 +705,15 @@
    */
   async function runDataExpression(Arcade, script, fetch, options = {}) {
     const fetched = new Map();
-    const keyOf = r => JSON.stringify([r.portal, r.itemId, r.layerId, [...r.fields].map(f => f.toLowerCase()).sort(), r.geometry]);
+    const keyOf = r => JSON.stringify([r.portal, r.itemId, r.layerId, [...r.fields].map(f => f.toLowerCase()).sort(), r.geometry,
+      r.where || null, r.statistics || null, !!r.countOnly]);
+    const lookup = r => fetched.get(keyOf(r)) || null;
+    // D-536: the caller answers a request's `where`, `statistics` and `countOnly` with the layer's own queries.
+    lookup.pushDown = options.pushDown === true;
     for (let round = 0; round < 12; round++) {
       let value;
       try {
-        value = Arcade.run(script, options.profile || {}, { featureSets: r => fetched.get(keyOf(r)) || null, zone: options.zone }).value;
+        value = Arcade.run(script, options.profile || {}, { featureSets: lookup, zone: options.zone }).value;
       } catch (e) {
         if (e instanceof FeatureSetNeeded || (e && e.name === "FeatureSetNeeded" && e.request)) {
           fetched.set(keyOf(e.request), await fetch(e.request));

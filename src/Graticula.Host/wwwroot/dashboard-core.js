@@ -854,7 +854,8 @@
   /**
    * The selections filtering a widget now (UX review R3): `[{ sourceId, source, text }]`, one per source with a selection
    * that a filter action carries to any of the widget's datasets or, for a map, to any of its layers. `text` is the
-   * selection said briefly: the values, a range, or how many features.
+   * selection said briefly: the values, a range, or how many features. `options.format(value, end, fieldName)` writes a
+   * range's bound; `fieldName` is the field the selection filters, as the target names it, or null.
    */
   function activeFilters(model, widgetId, selections, options = {}) {
     const links = options.wiring || wiring(model);
@@ -865,10 +866,16 @@
       for (const link of incoming) {
         if (link.action !== "filter" || seen.has(link.sourceId)) continue;
         const selection = selections ? selections[link.sourceId] : null;
-        const text = selectionText(selection, options.labels && options.labels[link.sourceId], options.format);
+        const source = model.widgets.get(link.sourceId);
+        // The field the selection filters, as the target names it: a formatter told it writes a year range as
+        // 1970 – 2000 rather than 1,970 – 2,000 (UX review of 2026-12-10).
+        const own = source ? selectionField(source) : null;
+        const mapped = (link.fieldMap || []).find(m => m.source === own) || (link.fieldMap || [])[0];
+        const fieldName = mapped && mapped.target ? mapped.target : own;
+        const format = options.format ? (v, end) => options.format(v, end, fieldName) : undefined;
+        const text = selectionText(selection, options.labels && options.labels[link.sourceId], format);
         if (!text) continue;
         seen.add(link.sourceId);
-        const source = model.widgets.get(link.sourceId);
         // `by` says how: a geometry filter reads as "within" the selection rather than "filtered by" it (UX review, 2026-12-09).
         out.push({ sourceId: link.sourceId, source: source ? (stripTags(source.caption) || source.name || typeName(source.type)) : link.sourceId, text, by: link.by || "whereClause" });
       }
