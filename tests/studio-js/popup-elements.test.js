@@ -148,7 +148,7 @@ test("an attachments element filters by exact keyword and by type, and lists ima
 
 test("a relationship element shows displayCount records by the related table's display field", () => {
   const html = PE.render({ popupElements: [{ type: "relationship", relationshipId: 0, displayCount: 2, title: "Inspections" }] }, context());
-  assert.match(html, /4 records in Inspections, the first 2 shown/);
+  assert.match(html, /4 records, the first 2 shown/);
   assert.match(html, /<li>May<\/li><li>June<\/li><\/ul>/);
   assert.deepEqual(PE.needs({ popupElements: [{ type: "relationship", relationshipId: 0 }, { type: "attachments" }] }), { attachments: true, relationships: [0] });
 });

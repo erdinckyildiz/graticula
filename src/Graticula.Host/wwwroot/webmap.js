@@ -1064,7 +1064,7 @@ function wmRendererStyle(info, colour) {
   const plain = wmPlainStyle(colour);
   const renderer = info && info.drawingInfo && info.drawingInfo.renderer;
 
-  if (!renderer) return { style: plain, fields: [], own: false };
+  if (!renderer) return { style: plain, fields: [], own: false, plain: true };
 
   // ADR-121: a symbol whose size follows a number — each size made once and kept.
   const sizeInfo = (renderer.visualVariables || []).find(v => v && v.type === "sizeInfo" && v.field);
@@ -1094,7 +1094,8 @@ function wmRendererStyle(info, colour) {
   }
 
   if (renderer.type === "simple") {
-    return { style: wmSymbolStyle(renderer.symbol, colour) || plain, fields: [], own: true };
+    const drawn = wmSymbolStyle(renderer.symbol, colour);
+    return { style: drawn || plain, fields: [], own: true, plain: !drawn };
   }
 
   // A heat map is drawn as its own kind of layer (wmBuildLayer); here it only names the weight it reads.
@@ -1106,7 +1107,7 @@ function wmRendererStyle(info, colour) {
   const classes = GraticulaEsriSymbols.classStyle(ol, renderer, colour);
   if (classes) return { style: classes.style, fields: classes.fields, own: true };
 
-  return { style: plain, fields: [], own: false };
+  return { style: plain, fields: [], own: false, plain: true };
 }
 
 /** The colour a symbol reads as in a legend: its fill, or its line where the fill is empty. */
@@ -1187,6 +1188,8 @@ function wmBuildLayer(layer, run, index) {
   if (kind === "feature") {
     const renderer = wmRendererStyle(info, colour);
     run.ownStyle = renderer.own;
+    // Drawn in the one colour: the swatch is that style's — a translucent fill inside its outline — not a solid square.
+    run.swatchPlain = renderer.plain ? colour : null;
 
     const idField = (run.info && run.info.objectIdField) || "objectid";
     const label = wmLabelOf(layer);
@@ -1531,6 +1534,7 @@ function wmSwatchMarkup(run) {
       .then(blob => { if (blob) { run.thumbUrl = URL.createObjectURL(blob); wmDrawLayerList(); } })
       .catch(() => { /* the slot stays plain */ });
   }
+  if (run && run.swatchPlain) return `<span class="swatch" aria-hidden="true" style="${wmEscape(GraticulaEsriSymbols.plainSwatchCss(run.swatchPlain))}"></span>`;
   const colours = (run && run.swatches) || [];
   if (!colours.length) return `<span class="swatch none" aria-hidden="true"></span>`;
   const fill = colours.length === 1

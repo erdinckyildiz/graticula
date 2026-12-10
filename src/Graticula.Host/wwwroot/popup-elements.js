@@ -423,7 +423,7 @@
         return value === null || value === undefined || value === "" ? "(no name)" : String(value);
       };
       body = records.length
-        ? `<p class="pe-desc">${records.length} record${records.length === 1 ? "" : "s"}${said.table ? ` in ${esc(said.table)}` : ""}${
+        ? `<p class="pe-desc">${records.length} record${records.length === 1 ? "" : "s"}${
             records.length > shown.length ? `, the first ${shown.length} shown` : ""}.</p><ul class="pe-related">${shown.map(r => `<li>${esc(name(r))}</li>`).join("")}</ul>`
         : `<p class="pe-desc">No related records${said.table ? ` in ${esc(said.table)}` : ""}.</p>`;
     }

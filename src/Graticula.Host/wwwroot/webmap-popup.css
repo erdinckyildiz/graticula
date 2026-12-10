@@ -14,7 +14,7 @@
 .pe-media { margin: 0 0 8px; }
 .pe-mtitle { margin: 4px 0 2px; font-weight: 600; font-size: 13px; }
 /* Charts drawn as Map Viewer draws them; their values are also a table (.pe-chart.pe-sr) only a screen reader reads. */
-.pe-chartbox { position: relative; }
+.pe-chartbox { min-width: 0; }
 .pe-csvg { display: block; width: 100%; max-width: 420px; height: auto; }
 .pe-csvg text { font-size: 11px; fill: var(--ink); font-family: inherit; }
 .pe-csvg .pe-cval { font-variant-numeric: tabular-nums; }

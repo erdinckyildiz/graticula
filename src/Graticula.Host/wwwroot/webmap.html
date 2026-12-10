@@ -546,7 +546,8 @@
               box-shadow: 0 10px 28px -18px rgba(0,0,0,.45); font-size: 12.5px; }
   #identify[hidden] { display: none; }
   #identify .top { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-                   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--surface); }
+                   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--surface);
+                   z-index: 2; /* above a pop-up's SVG charts as the card scrolls (UX re-check of 2026-12-10) */ }
   #identify .top b { flex: 1; }
   #identify h3 { font-size: 12px; margin: 10px 10px 4px; color: var(--accent-ink); }
   #identify table { border-collapse: collapse; width: 100%; margin-bottom: 4px; }

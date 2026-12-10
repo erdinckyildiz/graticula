@@ -84,3 +84,10 @@ test("a legend swatch is the symbol's own: a picture marker's picture, a circle,
   assert.doesNotMatch(hostile, /script|<b>/);
   assert.match(hostile, /background:#888/);
 });
+
+test("a layer drawn in its one colour has a swatch of that style: the translucent fill inside its outline", () => {
+  assert.equal(S.plainSwatchCss("#b8422e"), "background:#b8422e44;border:2px solid #b8422e;box-sizing:border-box");
+  assert.match(S.swatchHtml(undefined, "#b8422e"), /background:#b8422e44;border:2px solid #b8422e/);
+  assert.match(S.swatchHtml({ type: "esriTS" }, "#b8422e"), /background:#b8422e44/);
+  assert.equal(S.plainSwatchCss('"><b>'), "background:#88888844;border:2px solid #888888;box-sizing:border-box");
+});

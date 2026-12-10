@@ -113,7 +113,7 @@ async function wmrlLoad(form, held) {
         : `<li class="hint">No related records${table.name ? ` in ${wmEscape(table.name)}` : ""}.</li>`;
       says.classList.remove("bad");
       says.textContent = records.length
-        ? `${records.length} record${records.length === 1 ? "" : "s"}${table.name ? ` in ${table.name}` : ""}${records.length > shown.length ? `, the first ${shown.length} shown` : ""}.`
+        ? `${records.length} record${records.length === 1 ? "" : "s"}${records.length > shown.length ? `, the first ${shown.length} shown` : ""}.`
         : "";
     } catch (e) {
       list.innerHTML = "";
