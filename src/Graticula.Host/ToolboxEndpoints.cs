@@ -669,11 +669,8 @@ internal static partial class ToolboxEndpoints
             return (null, $"There is no image service at '{url}' that you may read.");
         }
 
-        if (coverage.Images is { Count: > 1 })
-        {
-            return (null, $"'{url}' is a mosaic of {coverage.Images.Count} images; a tool takes a single image for now.");
-        }
-
+        // D-557: a mosaic is given too, read as its service draws it with no mosaicRule (ToolRunner.WriteRasterAsync); the
+        // cell limit below bounds its whole extent, as it bounds one image's.
         long cells = (long)coverage.Info.Width * coverage.Info.Height;
 
         if (cells > ToolRunner.RasterCellLimit)
