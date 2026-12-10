@@ -2141,6 +2141,10 @@ public static class Program
             }
         });
 
+        // ADR-329, D-563: a signed-in ArcGIS client's refusal is HTTP 200 with the code in the body, as ArcGIS answers it,
+        // because the ArcGIS API for Python sends any 4xx again without its token. After authentication, which it reads.
+        app.Use((context, next) => SignedInRefusals.InvokeAsync(context, () => next(context)));
+
         // After authentication, so setup is the only surface an unconfigured
         // server exposes, and before the endpoints, so nothing is reachable
         // around it.
