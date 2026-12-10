@@ -724,6 +724,63 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// D-461: <c>stackBy</c> and <c>splitBy</c> in the shapes a public ArcGIS Online layer answered on 2026-12-10 — a bin
+    /// number from 1, a stacked bin's categories in <c>stackedAttributes</c> with the empty ones left out, a series per
+    /// category with every bin, empty ones counted 0.
+    /// </summary>
+    [Fact]
+    public async Task Query_bins_stacks_and_splits_by_a_category_as_observed()
+    {
+        (string root, string token, string feature, string[] parts) = await BinnedLayerAsync();
+
+        try
+        {
+            // v is 0, 10, … 90; g is "lo" below 50 and "hi" from it. Bins of 30 from 0 to 90: 0–20, 30–50, 60–90.
+            const string bins = "\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":30,\"start\":0,\"end\":90}";
+
+            (HttpStatusCode status, JsonElement stacked) = await AskAsync(root, token,
+                $"{feature}/queryBins?{Bin("{" + bins + ",\"stackBy\":{\"value\":\"g\",\"type\":\"field\"}}")}&f=json");
+            Assert.True(status == HttpStatusCode.OK, stacked.ToString());
+            Assert.Equal(["g", "frequency"], stacked.GetProperty("stackFieldNames").EnumerateArray().Select(n => n.GetString()!));
+            Assert.Equal(["bin", "lowerBoundary", "upperBoundary", "g", "frequency"],
+                stacked.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString()!));
+
+            JsonElement[] stacks = [.. stacked.GetProperty("features").EnumerateArray()];
+            Assert.Equal([1, 2, 3], stacks.Select(f => f.GetProperty("attributes").GetProperty("bin").GetInt32()));
+            Assert.Equal(
+                ["lo:3", "hi:1 lo:2", "hi:4"],
+                stacks.Select(f => string.Join(" ", f.GetProperty("stackedAttributes").EnumerateArray()
+                    .Select(e => $"{e.GetProperty("g").GetString()}:{e.GetProperty("frequency").GetInt64()}"))));
+            Assert.False(stacks[0].GetProperty("attributes").TryGetProperty("frequency", out _));
+
+            (status, JsonElement split) = await AskAsync(root, token,
+                $"{feature}/queryBins?{Bin("{" + bins + ",\"splitBy\":{\"value\":\"g\",\"type\":\"Field\"}}")}&f=json");
+            Assert.True(status == HttpStatusCode.OK, split.ToString());
+            Assert.Equal(["g", "bin", "lowerBoundary", "upperBoundary", "frequency"],
+                split.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString()!));
+            Assert.Equal(
+                ["hi/1:0", "hi/2:1", "hi/3:4", "lo/1:3", "lo/2:2", "lo/3:0"],
+                split.GetProperty("features").EnumerateArray().Select(f => f.GetProperty("attributes")).Select(a =>
+                    $"{a.GetProperty("g").GetString()}/{a.GetProperty("bin").GetInt32()}:{a.GetProperty("frequency").GetInt64()}"));
+
+            // A SQL expression, a field that is not a category, and the same field twice are refused by name.
+            foreach (string refused in (string[])[
+                ",\"stackBy\":{\"value\":\"upper(g)\",\"type\":\"sqlExpression\"}",
+                ",\"splitBy\":{\"value\":\"d\",\"type\":\"field\"}",
+                ",\"stackBy\":{\"value\":\"g\"},\"splitBy\":{\"value\":\"g\"}",
+            ])
+            {
+                (status, JsonElement body) = await AskAsync(root, token, $"{feature}/queryBins?{Bin("{" + bins + refused + "}")}&f=json");
+                Assert.True(status == HttpStatusCode.BadRequest, $"{refused} answered {(int)status}: {body}");
+            }
+        }
+        finally
+        {
+            await DropAsync(root, token, parts);
+        }
+    }
+
     [Fact]
     public async Task The_layer_document_advertises_query_bins_as_it_is_answered()
     {
@@ -739,7 +796,11 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 Assert.True(caps.GetProperty(yes).GetBoolean(), yes);
             }
 
-            foreach (string no in (string[])["supportsAsync", "supportsStackBy", "supportsSplitBy", "supportsNormalization", "supportsClassificationBin"])
+            // D-461: stackBy and splitBy are answered since 2026-12-10.
+            Assert.True(caps.GetProperty("supportsStackBy").GetBoolean());
+            Assert.True(caps.GetProperty("supportsSplitBy").GetBoolean());
+
+            foreach (string no in (string[])["supportsAsync", "supportsNormalization", "supportsClassificationBin"])
             {
                 Assert.False(caps.GetProperty(no).GetBoolean(), no);
             }

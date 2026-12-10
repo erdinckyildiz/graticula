@@ -170,6 +170,20 @@ lower — the mirror of `first`. `INFERRED`, awaiting confirmation: which end of
 month, quarter or year, which has no backward origin; and `last` refused with a `start` or an `end`, which would be a second
 anchor. `returnFullIntervalBin` false clips the first bin at the first value, as it clips the last for `first`.)*
 
+*(Amended 2026-12-10, D-461: **`stackBy` and `splitBy` are read**, `{"value": "<field>", "type": "field"}` over a text or
+whole-number field, in the shapes a public ArcGIS Online layer answered that night
+(`services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_WaterInfrastructure/FeatureServer/20/queryBins`,
+currentVersion 12, anonymous): with either, each bin carries `bin`, numbered from 1, and the fields list gains it; `stackBy` moves
+a bin's statistics into `stackedAttributes`, one entry per category the bin holds and none for an absent one, in ascending
+order, and the answer adds `stackFieldNames` (the category, then the statistics); `splitBy` answers one series per category
+present, ascending, each with every bin and 0 for an empty one, the category as the first attribute and field; both together
+put the split category first and stack each bin. `supportsStackBy` and `supportsSplitBy` are true. `INFERRED`, awaiting
+confirmation: a null category sorts first; an empty stacked bin has an empty list; `binOrder=DESC` reverses the bins inside each
+series; the category's field is written without its domain (Online wrote it); a SQL expression as the value is refused.
+**A finding against I-8, not acted on:** asked for `fixedIntervalBin` with `start` 0, `end` 30 and `interval` 10, the same layer
+answered **four** bins — the fourth `lowerBoundary` 30, `upperBoundary` 30 — so ArcGIS Online counts a value equal to `end` in a
+bin of its own, where I-8 (owner-confirmed 2026-11-22) puts it in the last bin. It is recorded for the owner rather than changed.)*
+
 **INFERRED, for confirmation** (the public reference does not settle them): **Confirmed by the owner 2026-11-22, all as written** (*"Hepsi yazıldığı gibi"*), together with the release as v1.0.528.
 
 - **I-1.** `gdbVersion`'s default names: `sde.DEFAULT` and `DEFAULT`, case-insensitive. The reference gives `SDE.DEFAULT` as its example.

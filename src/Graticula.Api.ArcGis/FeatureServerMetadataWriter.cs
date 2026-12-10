@@ -1186,8 +1186,8 @@ public static class FeatureServerMetadataWriter
                     supportsFixedIntervalBin = true,
                     supportsFixedBoundariesBin = true,
                     supportsDateBin = true,
-                    supportsStackBy = false,
-                    supportsSplitBy = false,
+                    supportsStackBy = true,  // D-461, 2026-12-10
+                    supportsSplitBy = true,  // D-461, 2026-12-10
                     supportsFirstDayOfWeek = true,
                     supportsSnapToData = true,
                     supportsReturnFullIntervalBin = true,
