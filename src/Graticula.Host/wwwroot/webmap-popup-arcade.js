@@ -52,7 +52,11 @@ function wmpaFreshTurn() {
 function wmpaEvaluate(layer, attributes, info, feature, key) {
   const PA = window.GraticulaPopupArcade;
   const popup = layer && layer.popupInfo;
-  if (!PA || !popup || !Array.isArray(popup.expressionInfos) || !popup.expressionInfos.length) return null;
+  if (!PA || !popup) return null;
+  // D-569: an expression element carries its own expression, so a pop-up with one has expressions without expressionInfos.
+  const hasInfos = Array.isArray(popup.expressionInfos) && popup.expressionInfos.length > 0;
+  const hasElements = PA.usesElements(popup) && popup.popupElements.some(e => e && e.type === "expression" && e.expressionInfo);
+  if (!hasInfos && !hasElements) return null;
   const compiled = wmpaCompile(popup);
   if (!compiled.referenced.size) return null;
   wmpaFreshTurn();
@@ -86,6 +90,20 @@ function wmpaEvaluate(layer, attributes, info, feature, key) {
       if (result.pending.has(name)) return { pending: true };
       if (result.errors.has(name)) return { error: result.errors.get(name).message };
       return { value: PA.display(result.values.get(name)) };
+    },
+    /** D-569: an expression element's answer — { pending } | { error } | { value: the element it describes }. */
+    element(index) {
+      const name = PA.elementKey(index);
+      if (!compiled.byName.has(name)) return null;
+      if (result.pending.has(name)) return { pending: true };
+      if (result.errors.has(name)) return { error: result.errors.get(name).message };
+      if (!result.values.has(name)) return null;
+      try {
+        return { value: PA.elementValue(result.values.get(name)) };
+      } catch (e) {
+        if (!result.errors.has(name)) result.errors.set(name, { message: e.message || String(e) });
+        return { error: e.message || String(e) };
+      }
     },
     title(fieldName) {
       const name = lookup(fieldName);

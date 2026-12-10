@@ -297,7 +297,8 @@ function wmPutEditsBack(container, edits) {
     const panel = chosen.closest(".lstyle");
     if (!panel) continue;
     panel.classList.toggle("popmode-text", chosen.value === "text");
-    panel.classList.toggle("popmode-fields", chosen.value !== "text");
+    panel.classList.toggle("popmode-elements", chosen.value === "elements");
+    panel.classList.toggle("popmode-fields", chosen.value === "fields");
   }
 }
 
@@ -1917,22 +1918,28 @@ function wmPopupPanel(layer, run, key, title) {
   const shown = new Map(((popup && popup.fieldInfos) || []).map(f => [f.fieldName, f]));
   const enabled = layer.popupEnabled !== false;
 
-  const textMode = !!(popup && popup.description);
-  // D-552: the map's Arcade expressions (written in Map Viewer; Studio runs them, D-569 for writing them here) are
-  // listed beside the fields — shown or not, labelled, a number one formatted — and can be put in the text.
-  const expressions = ((popup && popup.expressionInfos) || []).filter(e => e && typeof e.name === "string")
+  // D-569: a pop-up Map Viewer wrote as `popupElements` is drawn from them, and the panel keeps them unless the reader
+  // chooses a list of fields or text in their place (webmap-popup-panel.js).
+  const elementsMode = typeof wmpeUses === "function" && wmpeUses(popup);
+  const textMode = !elementsMode && !!(popup && popup.description);
+  // D-552: the map's Arcade expressions are listed beside the fields — shown or not, labelled, a number one
+  // formatted — and can be put in the text; D-569: the panel writes them too, and lists what it holds.
+  const held = typeof wmppList === "function" ? wmppList(layer) : ((popup && popup.expressionInfos) || []);
+  const expressions = held.filter(e => e && typeof e.name === "string")
     .map(e => ({ name: `expression/${e.name}`, title: e.title || e.name,
       type: e.returnType === "number" ? "esriFieldTypeDouble" : "esriFieldTypeString" }));
 
-  return `<div class="lstyle ${textMode ? "popmode-text" : "popmode-fields"}" id="pop-${k}">
+  return `<div class="lstyle ${elementsMode ? "popmode-elements" : textMode ? "popmode-text" : "popmode-fields"}" id="pop-${k}">
     <p class="lsnote">${popup ? "Customized for this map." : "Showing every field (the default)."}</p>
     <label class="check"><input type="checkbox" id="popOn-${k}"${enabled ? " checked" : ""}> Show a pop-up when a feature is clicked</label>
     <label class="lkind" for="popTitle-${k}">Title — a field in braces is its value, as {${wmEscape((fields[0] || {}).name || "name")}}</label>
     <input type="text" id="popTitle-${k}" value="${wmEscape((popup && popup.title) || "")}" placeholder="${wmEscape(title)}">
     <fieldset class="popcontent"><legend>Content</legend>
-      <label class="check"><input type="radio" name="popMode-${k}" value="fields"${popup && popup.description ? "" : " checked"}> A list of fields</label>
-      <label class="check"><input type="radio" name="popMode-${k}" value="text"${popup && popup.description ? " checked" : ""}> Text</label>
+      ${elementsMode ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements" checked> The Map Viewer elements</label>` : ""}
+      <label class="check"><input type="radio" name="popMode-${k}" value="fields"${elementsMode || textMode ? "" : " checked"}> A list of fields</label>
+      <label class="check"><input type="radio" name="popMode-${k}" value="text"${textMode ? " checked" : ""}> Text</label>
     </fieldset>
+    ${elementsMode && typeof wmppElementsMarkup === "function" ? wmppElementsMarkup(popup, k) : ""}
     <div class="poptextpart">
       <label class="lkind" for="popText-${k}">Text</label>
       <textarea id="popText-${k}" rows="4" data-pop-text="${k}"
@@ -1942,12 +1949,14 @@ function wmPopupPanel(layer, run, key, title) {
       ${expressions.length ? `<p class="lkind popinsert">Insert an expression: ${expressions.map(e => `<button type="button" class="tiny" data-act="popInsert"
         data-layer="${k}" data-field="${wmEscape(e.name)}" title="{${wmEscape(e.name)}}">${wmEscape(e.title)}</button>`).join(" ")}</p>` : ""}
     </div>
+    <div class="popimagepart">
     <label class="lkind" for="popImage-${k}">Image — a field holding its web address (https://…)</label>
     <select id="popImage-${k}">
       <option value="">No image</option>
       ${fields.filter(f => WM_FILTER_TYPES[f.type] === "text").map(f => `<option value="${wmEscape(f.name)}"${wmPopupImageField(popup) === f.name ? " selected" : ""}>${wmEscape(f.alias || f.name)}</option>`).join("")}
     </select>
     <p class="lkind">Shown only for features whose value starts with http:// or https://.</p>
+    </div>
     <table class="popfields"><thead><tr><th class="popshow">Show</th><th>Field</th>
       <th><span class="popfieldshead">Label and format</span><span class="poptexthead">Format of {field} in the text</span></th></tr></thead><tbody>
       ${fields.map(f => {
@@ -1973,6 +1982,7 @@ function wmPopupPanel(layer, run, key, title) {
             })()}</td></tr>`;
       }).join("")}
     </tbody></table>
+    ${typeof wmppMarkup === "function" ? wmppMarkup(layer, k) : ""}
     <div class="row">
       <button class="tiny" data-act="popupApply" data-layer="${k}" data-focus="popupApply:${k}">Apply to this map</button>
       ${popup ? `<button class="tiny" data-act="popupReset" data-layer="${k}" data-focus="popupReset:${k}">Every field again</button>` : ""}
@@ -2016,10 +2026,14 @@ function wmApplyPopup(layer, reset = false) {
   const known = new Set(wmUserFields(run && run.info).map(f => f.name));
   // D-552: an expression of the map's pop-up is named as {expression/name}, its name read without regard to case.
   const before = layer.popupInfo || {};
-  const expressionNames = new Set((before.expressionInfos || []).filter(e => e && typeof e.name === "string")
-    .map(e => e.name.toLowerCase()));
+  // D-569: the expressions the panel holds — the map's, with those written or deleted here.
+  const heldExpressions = (typeof wmppList === "function" ? wmppList(layer) : (before.expressionInfos || []))
+    .filter(e => e && typeof e.name === "string");
+  const expressionNames = new Set(heldExpressions.map(e => e.name.toLowerCase()));
   const isKnown = n => known.has(n) || (/^expression\//i.test(n) && expressionNames.has(n.slice(11).trim().toLowerCase()));
-  const textMode = (panel.querySelector(`input[name="popMode-${k}"]:checked`) || {}).value === "text";
+  const mode = (panel.querySelector(`input[name="popMode-${k}"]:checked`) || {}).value;
+  const textMode = mode === "text";
+  const elementsMode = mode === "elements";
   const text = textMode ? (wm$(`popText-${k}`).value || "").trim() : "";
   const unknown = [...(`${wm$(`popTitle-${k}`).value} ${text}`.matchAll(/\{([^}]+)\}/g))]
     .map(m => m[1].trim()).filter(n => !isKnown(n));
@@ -2034,16 +2048,22 @@ function wmApplyPopup(layer, reset = false) {
   if (reset) {
     delete layer.popupInfo;
   } else {
+    // D-552, D-569: what the panel does not write — `layerOptions`, `relatedRecordsInfo`, `showLastEditInfo` and the
+    // like — is kept as the map had it; with the Map Viewer elements chosen, the elements and what they read are too.
+    const kept = { ...before };
+    for (const name of ["expressionInfos", "title", "fieldInfos", "showAttachments", ...(elementsMode ? [] : ["popupElements", "description", "mediaInfos"])]) {
+      delete kept[name];
+    }
     layer.popupInfo = {
-      // D-552: what the panel does not write — the expressions above all — is kept as the map had it.
-      ...(before.expressionInfos ? { expressionInfos: before.expressionInfos } : {}),
+      ...kept,
+      ...(heldExpressions.length ? { expressionInfos: heldExpressions.map(e => ({ ...e })) } : {}),
       title: wm$(`popTitle-${k}`).value.trim() || undefined,
       // A pop-up that does not say so hides a feature's attachments in ArcGIS clients (Field Maps among them); the
       // map's pop-up chooses fields, not whether photos stay visible (ArcGIS review, 2026-10-01).
       showAttachments: true,
       // ADR-122: text in place of the field list, and an image from a field holding its address.
       ...(text ? { description: text } : {}),
-      ...(wm$(`popImage-${k}`).value
+      ...(!elementsMode && wm$(`popImage-${k}`).value
         ? { mediaInfos: [{ type: "image", title: "", caption: "", value: { sourceURL: `{${wm$(`popImage-${k}`).value}}` } }] }
         : {}),
       fieldInfos: [...panel.querySelectorAll("[data-pop-field]")].map(box => {
@@ -2059,6 +2079,7 @@ function wmApplyPopup(layer, reset = false) {
     };
   }
 
+  if (typeof wmppForget === "function") wmppForget(layer);
   const said = reset
     ? `${layer.title} shows every field again. Save the map to keep it.`
     : `The pop-up of ${layer.title} is set in this map. Save the map to keep it.`;
@@ -3029,14 +3050,16 @@ function wmCodedName(info, name, value, attributes = null) {
  */
 function wmPopupMarkup(layer, attributes, info, feature = null, key = null) {
   const popup = layer.popupInfo;
+  // D-569: a pop-up Map Viewer wrote as `popupElements` is drawn from them (popup-elements.js, webmap-popup-elements.js).
+  const byElements = typeof wmpeUses === "function" && wmpeUses(popup);
 
-  if (!popup || !Array.isArray(popup.fieldInfos)) {
+  if (!popup || (!byElements && !Array.isArray(popup.fieldInfos))) {
     return `<table class="feature">${wmAttributeRows(attributes, info)
       || `<tr><td>No attributes besides its identifiers.</td></tr>`}</table>`;
   }
 
   // ADR-118: a field's value in the format the map's pop-up gives it.
-  const formats = new Map(popup.fieldInfos.filter(f => f && f.format).map(f => [f.fieldName, f.format]));
+  const formats = new Map((popup.fieldInfos || []).filter(f => f && f.format).map(f => [f.fieldName, f.format]));
   const types = new Map(((info && info.fields) || []).map(f => [f.name, f.type]));
   // D-552: `{expression/name}` and an `expression/name` field are the pop-up's Arcade (webmap-popup-arcade.js).
   const expressions = typeof wmpaEvaluate === "function" ? wmpaEvaluate(layer, attributes, info, feature, key) : null;
@@ -3053,6 +3076,10 @@ function wmPopupMarkup(layer, attributes, info, feature = null, key = null) {
     return named !== v ? String(named) : wmFormatValue(v, formats.get(name), types.get(name));
   };
   const title = popup.title ? String(popup.title).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())) : "";
+  if (byElements) {
+    const body = wmpeMarkup(layer, popup, { attributes, info, feature, key, value, formats, types, expressions });
+    return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${expressions ? expressions.notes() : ""}`;
+  }
   const rows = popup.fieldInfos.filter(f => f && f.visible !== false && f.fieldName)
     .map(f => `<tr><th scope="row">${wmEscape(f.label || (expressions && expressions.title(f.fieldName)) || f.fieldName)}</th><td>${wmEscape(value(f.fieldName))}</td></tr>`).join("");
 
@@ -3233,6 +3260,8 @@ async function wmIdentify(coordinate) {
   card.hidden = false;
   // D-552: a pop-up expression that reads a layer is drawn again once that layer has been read.
   if (typeof wmpaSettle === "function") wmpaSettle(card);
+  // D-569: a pop-up's attachments and related records elements are drawn again once they have been read.
+  if (typeof wmpeSettle === "function") wmpeSettle(card);
 
   const found = [count ? `${count} feature${count === 1 ? "" : "s"}` : "", valued ? `${valued} pixel value${valued === 1 ? "" : "s"}` : ""]
     .filter(Boolean).join(" and ");
@@ -7034,7 +7063,8 @@ wm$("layerTool").addEventListener("change", event => {
   const panel = t.closest(".lstyle");
   if (!panel) return;
   panel.classList.toggle("popmode-text", t.value === "text");
-  panel.classList.toggle("popmode-fields", t.value !== "text");
+  panel.classList.toggle("popmode-elements", t.value === "elements");
+  panel.classList.toggle("popmode-fields", t.value === "fields");
 });
 wm$("layerTool").addEventListener("input", event => {
   const t = event.target;
@@ -7044,6 +7074,6 @@ wm$("layerTool").addEventListener("input", event => {
   if (text && !text.checked) {
     text.checked = true;
     panel.classList.add("popmode-text");
-    panel.classList.remove("popmode-fields");
+    panel.classList.remove("popmode-fields", "popmode-elements");
   }
 });

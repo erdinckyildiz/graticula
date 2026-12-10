@@ -756,6 +756,20 @@ public sealed class WebMapViewerTests : ConsoleTest
                 """) ?? "";
             Assert.DoesNotContain("<img", unsafeImage, StringComparison.Ordinal);
 
+            // D-569: a pop-up Map Viewer wrote as elements is drawn from them — a text element as a safe subset of
+            // HTML with its fields escaped, a fields element without a list of its own as every attribute.
+            string elements = await Browser.EvaluateAsync<string>("""
+                wmPopupMarkup(
+                  { popupInfo: { popupElements: [
+                    { type: 'text', text: '<p onclick="x()">Seen by <b>{who}</b></p><script>alert(1)</script>' },
+                    { type: 'fields' } ] } },
+                  { who: 'Ayşe <i>' }, { fields: [] })
+                """) ?? "";
+            Assert.Contains("<p>Seen by <b>Ayşe &lt;i&gt;</b></p>", elements, StringComparison.Ordinal);
+            Assert.DoesNotContain("<script", elements, StringComparison.Ordinal);
+            Assert.DoesNotContain("onclick", elements, StringComparison.Ordinal);
+            Assert.Contains("<th scope=\"row\">who</th>", elements, StringComparison.Ordinal);
+
             // An unformatted date is still a date, not milliseconds.
             string plain = await Browser.EvaluateAsync<string>(
                 "wmFormatValue(Date.UTC(1997, 11, 21, 12), null, 'esriFieldTypeDate')") ?? "";

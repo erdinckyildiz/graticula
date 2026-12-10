@@ -41,24 +41,69 @@
     return t.toLowerCase().startsWith(PREFIX) ? t.slice(PREFIX.length).trim().toLowerCase() : null;
   }
 
-  /** The names of the expressions a pop-up shows: in its title, its description and its visible field infos. */
+  /** The key an expression element is compiled under (D-569): its index, in a form no `{expression/…}` can name. */
+  function elementKey(index) {
+    return `#element/${index}`;
+  }
+
+  /** Whether a pop-up is drawn from `popupElements` (D-569): it has at least one. */
+  function usesElements(popupInfo) {
+    return !!(popupInfo && Array.isArray(popupInfo.popupElements) && popupInfo.popupElements.some(e => e && typeof e.type === "string"));
+  }
+
+  function namesIn(text, out) {
+    for (const m of String(text || "").matchAll(/\{([^}]+)\}/g)) {
+      const name = expressionName(m[1]);
+      if (name) out.add(name);
+    }
+  }
+
+  function fieldNames(infos, out) {
+    for (const f of infos || []) {
+      if (!f || f.visible === false) continue;
+      const name = expressionName(f.fieldName);
+      if (name) out.add(name);
+    }
+  }
+
+  function mediaNames(infos, out) {
+    for (const m of infos || []) {
+      if (!m) continue;
+      for (const text of [m.title, m.caption, m.altText, (m.value || {}).sourceURL, (m.value || {}).linkURL]) namesIn(text, out);
+      const value = m.value || {};
+      for (const name of [...(Array.isArray(value.fields) ? value.fields : []), value.normalizeField, value.tooltipField]) {
+        const n = expressionName(name);
+        if (n) out.add(n);
+      }
+    }
+  }
+
+  /**
+   * The names of the expressions a pop-up shows: in its title, its description and its visible field infos — or, when
+   * it is drawn from `popupElements` (D-569), in its title and its elements, each expression element under its
+   * `elementKey`.
+   */
   function referenced(popupInfo) {
     const out = new Set();
     if (!popupInfo) return out;
-    for (const text of [popupInfo.title, popupInfo.description]) {
-      for (const m of String(text || "").matchAll(/\{([^}]+)\}/g)) {
-        const name = expressionName(m[1]);
-        if (name) out.add(name);
-      }
+    namesIn(popupInfo.title, out);
+    if (usesElements(popupInfo)) {
+      popupInfo.popupElements.forEach((element, index) => {
+        if (!element) return;
+        namesIn(element.title, out);
+        namesIn(element.description, out);
+        if (element.type === "text") namesIn(element.text, out);
+        if (element.type === "fields") fieldNames(Array.isArray(element.fieldInfos) ? element.fieldInfos : popupInfo.fieldInfos, out);
+        if (element.type === "media") mediaNames(Array.isArray(element.mediaInfos) ? element.mediaInfos : popupInfo.mediaInfos, out);
+        if (element.type === "expression" && element.expressionInfo) out.add(elementKey(index));
+      });
+      return out;
     }
+    namesIn(popupInfo.description, out);
     // The description replaces the field list when there is one (ADR-122), so its fields are not evaluated then.
-    if (!popupInfo.description) {
-      for (const f of popupInfo.fieldInfos || []) {
-        if (!f || f.visible === false) continue;
-        const name = expressionName(f.fieldName);
-        if (name) out.add(name);
-      }
-    }
+    if (!popupInfo.description) fieldNames(popupInfo.fieldInfos, out);
+    // An image's address may name one too.
+    mediaNames(popupInfo.mediaInfos, out);
     return out;
   }
 
@@ -77,6 +122,20 @@
         entry.error = e.message || String(e);
       }
       byName.set(info.name.toLowerCase(), entry);
+    }
+    // D-569: an expression element carries its own expression, which answers a dictionary describing an element.
+    if (usesElements(popupInfo)) {
+      popupInfo.popupElements.forEach((element, index) => {
+        if (!element || element.type !== "expression" || !element.expressionInfo) return;
+        const info = element.expressionInfo;
+        const entry = { name: elementKey(index), title: info.title || "An Arcade element", returnType: "dictionary", element: true };
+        try {
+          entry.program = Arcade.compile(String(info.expression || ""));
+        } catch (e) {
+          entry.error = e.message || String(e);
+        }
+        byName.set(elementKey(index), entry);
+      });
     }
     return { byName, referenced: referenced(popupInfo) };
   }
@@ -189,6 +248,21 @@
     return `its expression failed: ${said(text).replace(/\s*\((?:ADR|D)-[^)]*\)/g, "")}`;
   }
 
+  /**
+   * An expression element's answer as the element it describes (D-569): a dictionary whose `type` is text, fields or
+   * media, as plain JSON; anything else is an error naming what it answered.
+   */
+  function elementValue(value) {
+    if (!(value instanceof Arcade.ArcDict)) {
+      throw new Error(`An expression element answers a dictionary; this one answered ${Arcade.typeOf(value)}.`);
+    }
+    const json = Arcade.toJson(value);
+    if (!["text", "fields", "media"].includes(json.type)) {
+      throw new Error(`An expression element answers a text, fields or media element; this one answered type '${json.type ?? "none"}'.`);
+    }
+    return json;
+  }
+
   /** An expression's value as the pop-up writes it: null as empty, a number as a number, the rest as Arcade's text. */
   function display(value) {
     if (value === null || value === undefined) return null;
@@ -196,7 +270,8 @@
     return Arcade.toText(value);
   }
 
-  const api = { PREFIX, POPUP_REFUSED_VARIABLES, expressionName, referenced, compile, evaluate, display, said, readerNote };
+  const api = { PREFIX, POPUP_REFUSED_VARIABLES, expressionName, elementKey, usesElements, referenced, compile, evaluate, display,
+    elementValue, said, readerNote };
 
   if (inNode) module.exports = api;
   else root.GraticulaPopupArcade = api;
