@@ -19,7 +19,8 @@ totals alone (MATCH 63, DIFF 13, BOTH-ERROR 1).
 First run: 13 PRO-ERRORs, all the case's (Pro's NAClassFieldMap cannot be constructed, AltID must exist before
 PopulateAlternateIDFields, a solver needs a travel mode before it is made, `self.attribute` is None in `attach`, …).
 First comparable run: MATCH 11, DIFF 60, GRAPY-ERROR 3, BOTH-ERROR 3.
-Now: MATCH 69, DIFF 7, BOTH-ERROR 1 (LastMileDelivery, not comparable).
+Now: MATCH 69, DIFF 7, BOTH-ERROR 1 (LastMileDelivery, not comparable). 2026-12-10 (D-416) added five cases, run
+alone: the four failed solves MATCH; `nax.ServiceArea.Time` DIFF only in how the lines are cut.
 
 Also changed in the harness: `compare.py` pairs rows in order when no shape distance between them is finite (it
 crashed on Pro's shapeless service area line pieces).
@@ -73,7 +74,7 @@ crashed on Pro's shapeless service area line pieces).
 | RouteInputDataType | DIFF | MATCH | aligned | enumeration: an IntEnum with Pro's members, values and order (was string-valued) |
 | RouteOutputDataType | DIFF | MATCH | aligned | enumeration: an IntEnum with Pro's members, values and order (was string-valued) |
 | RouteShapeType | DIFF | MATCH | aligned | enumeration: an IntEnum with Pro's members, values and order (was string-valued) |
-| ServiceArea | DIFF | DIFF | fixed / recorded | cutoffs in distanceUnits/timeUnits (grapy read 0.15 km as 0.15 m), default cutoffs [5, 10, 15], polygon names '0 - 0.15', Name_1/Breaks/Additional*, lines SourceName and FromCumul_/ToCumul_ by unit. Open: lines are cut differently (Pro writes zero-length, shapeless pieces) and Pro's lines carry the time cumul of a distance solve; polygons EQUIVALENT |
+| ServiceArea | DIFF | DIFF | fixed / recorded | cutoffs in distanceUnits/timeUnits (grapy read 0.15 km as 0.15 m), default cutoffs [5, 10, 15], polygon names '0 - 0.15', Name_1/Breaks/Additional*, lines SourceName and FromCumul_/ToCumul_ by unit; 2026-12-10 (D-416): the lines carry the time and the distance both, whichever is the impedance — every one of the 48 pieces equal to Pro's (`nax.ServiceArea`, and `nax.ServiceArea.Time`, 56 of 56; `_cumul_at`). Open: lines are cut differently (Pro writes zero-length, shapeless pieces); polygons EQUIVALENT |
 | ServiceAreaInputDataType | DIFF | MATCH | aligned | enumeration: an IntEnum with Pro's members, values and order (was string-valued) |
 | ServiceAreaOutputDataType | DIFF | MATCH | aligned | enumeration: an IntEnum with Pro's members, values and order (was string-valued) |
 | ServiceAreaOutputType | DIFF | MATCH | aligned | enumeration: an IntEnum with Pro's members, values and order (was string-valued) |
@@ -115,14 +116,24 @@ crashed on Pro's shapeless service area line pieces).
   make grapy's EIDs per direction across `_network`, `_turns`, `_traversal` and the evaluators, and the order would
   still differ.
 - **ServiceArea lines and polygons**: Pro cuts the reached network into different pieces (zero-length, shapeless
-  ones among them) and writes every cost attribute's cumulative value (FromCumul_Minutes in a distance solve); grapy
-  writes the impedance's. Polygons are EQUIVALENT (Pro's generation is not published).
+  ones among them). ~~It writes every cost attribute's cumulative value (FromCumul_Minutes in a distance solve); grapy
+  writes the impedance's.~~ Built 2026-12-10 (D-416): the travel mode's time and distance both, along the impedance's
+  path; a piece that begins part-way along its edge after a break starts from its node's value, as Pro writes it
+  (twelve pieces of `nax.ServiceArea`: FromCumul_Minutes 0.3, ToCumul_Minutes 0.4502 where the point's own value is
+  0.4498). Polygons are EQUIVALENT (Pro's generation is not published).
 - **VehicleRoutingProblem schema One stops**: Pro writes Arrive/DepartCurbApproach 0, ORIG_FID 0 and SnapX/SnapY on
   the stops; grapy writes the sides and the order's ObjectID. When routes tie Pro's heuristic picks another order.
 - **WasteCollection RouteLineID**: Pro cuts a route into fewer lines than grapy.
 - **LastMileDelivery** is not comparable here: Pro refuses a network with no time zone attribute, and no arcpy tool
   makes one.
-- **A failed solve**: Pro answers a result with `solveSucceeded` False and the reasons in `solverMessages` (e.g.
+- ~~**A failed solve**: Pro answers a result with `solveSucceeded` False and the reasons in `solverMessages` (e.g.
   030092 for a waste collection with no collection mode); grapy raises ExecuteError, and its `solverMessages` is
-  always empty. A custom evaluator's `edgeValue` returning None failed Pro's solve (030024); grapy keeps the base
+  always empty.~~ **Built 2026-12-10 (D-416):** four new cases, each MATCH — `nax.Route.failed.one_stop`,
+  `nax.Route.failed.unlocated`, `nax.ServiceArea.failed.no_facilities`, `nax.WasteCollection.failed.no_mode`. Pro's
+  `solverMessages(All)` is a list of `[code, text]`: a route with too few valid stops answers each unlocated stop
+  (-2147201018), -2147200995 *Need at least 2 valid stops.*, 30024 *Solve returned a failure.* and -2147200972; a
+  service area with no valid facility -2147200995, 30024, -2147200995; a waste collection with no collection mode each
+  stop's -2147200814, 30092 and -2147200814 — its Stops and Depots still counted. A failed route's RouteEdges raise
+  RuntimeError *Output data type only available when solve succeeds.* (RouteJunctions and RouteTurns with it:
+  INFERRED). A route among enough valid stops that fails (a stop unreached) says only 30024: INFERRED. A custom evaluator's `edgeValue` returning None failed Pro's solve (030024); grapy keeps the base
   value (INFERRED).

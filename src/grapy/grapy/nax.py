@@ -782,6 +782,47 @@ class _Solver:
         return {f"{prefix}_Other" if prefix == "Total" else f"{prefix}_Cost": totals.get(graph.impedance, 0.0)}
 
     @staticmethod
+    def _line_costs(graph):
+        """The costs other than the impedance a service area line's cumulative fields are written for: the travel
+        mode's time and distance attributes (ArcGIS Pro 3.7, measured 2026-12-10, D-416)."""
+        mode = graph.mode or {}
+        wanted = [mode.get("timeAttributeName"), mode.get("distanceAttributeName")]
+        return tuple(dict.fromkeys(a for a in wanted if a and a != graph.impedance and a in graph.attributes))
+
+    def _line_cumuls(self, graph, k0, k1, others):
+        """A service area line's FromCumul_/ToCumul_ fields, in pairs, time then distance: Minutes (and timeUnits),
+        Miles, Kilometers (and distanceUnits) — the travel mode's time and distance along the impedance's path both,
+        whichever of them is the impedance (ArcGIS Pro 3.7, measured 2026-12-10, D-416). A cost the solver could not
+        follow (``others`` holding None) is written None. An impedance that is neither a time nor a distance keeps
+        the impedance's own field (``_impedance_totals``)."""
+        units = str(graph.attributes[graph.impedance][1] or "")
+        if _kind(units) not in ("time", "distance"):
+            return {**self._impedance_totals(graph, {graph.impedance: k0}, "FromCumul", both=True),
+                    **self._impedance_totals(graph, {graph.impedance: k1}, "ToCumul", both=True)}
+        out = {}
+        for end, k, prefix in ((0, k0, "FromCumul"), (1, k1, "ToCumul")):
+            values = {graph.impedance: k, **{a: (v[end] or 0.0) for a, v in others.items()}}
+            fields = self._totals(graph, values, prefix)
+            unknown = {a for a, v in others.items() if v[end] is None}
+            for name, value in fields.items():
+                suffix = name[len(prefix) + 1:]
+                if "_" in suffix or suffix in ("Other", "Cost"):
+                    continue                                    # accumulated attributes and other costs: not written
+                kind = "time" if suffix in ("Minutes", self.timeUnits.name) else "distance"
+                attribute = self._attribute_of(graph, kind)
+                out[name] = None if attribute in unknown else value
+        order = ["Minutes", self.timeUnits.name, "Miles", "Kilometers", self.distanceUnits.name]
+        return {f"{p}_{s}": out[f"{p}_{s}"] for s in dict.fromkeys(order) for p in ("FromCumul", "ToCumul")
+                if f"{p}_{s}" in out}
+
+    @staticmethod
+    def _attribute_of(graph, kind):
+        mode = graph.mode or {}
+        units = {a: u for a, (_, u) in graph.attributes.items()}
+        named = mode.get("timeAttributeName" if kind == "time" else "distanceAttributeName")
+        return named or (graph.impedance if _kind(units[graph.impedance]) == kind else None)
+
+    @staticmethod
     def _sides(graph, legs):
         """{(stop key, 'arrive' | 'depart'): CurbApproach} of the legs a route travelled."""
         out = {}
@@ -839,24 +880,32 @@ class _Solver:
 class _Result:
     """A solve's outputs, by output type: counted, read with a cursor, exported to a feature class."""
 
-    def __init__(self, outputs, srid, succeeded, traversal=None):
+    def __init__(self, outputs, srid, succeeded, traversal=None, messages=None):
         self._outputs, self._srid = outputs, srid
         self._traversal = traversal
         self.solveSucceeded = succeeded
         self.isPartialSolution = False
+        self._messages = list(messages or [])
+        self._unavailable = set()             # outputs a failed solve does not answer (see Route.solve)
 
     @property
     def spatialReference(self):
         from ._reference import SpatialReference
         return SpatialReference(self._srid) if self._srid > 0 else None
 
+    def _unanswered(self, output_type):
+        if output_type in self._unavailable:
+            raise RuntimeError("Output data type only available when solve succeeds.")
+
     def _rows(self, output_type):
+        self._unanswered(output_type)
         if output_type not in self._outputs:
             raise NotBuiltError(f"arcpy.nax: the output {getattr(output_type, 'name', output_type)} is not built in grapy "
                                 "(directions are not: Esri's direction rules are not published).")
         return self._outputs[output_type]
 
     def count(self, output_type):
+        self._unanswered(output_type)
         return len(self._outputs.get(output_type, []))
 
     def fieldNames(self, output_type):
@@ -925,7 +974,14 @@ class _Result:
         return Extent(*shapely.union_all(shapes).bounds, self.spatialReference)
 
     def solverMessages(self, severity):
-        return []
+        """[code, text] of each message the solve left, of ``severity`` (All: every one). A failed solve answers its
+        reasons here rather than raising, as ArcGIS Pro 3.7 does (measured 2026-12-10, D-416): a route with one valid
+        stop answers [-2147200995, "Need at least 2 valid stops."], [30024, "Solve returned a failure."] and
+        [-2147200972, '"Stops" does not contain valid input for any route.']. grapy writes the reasons it can name and
+        is silent otherwise; its solves leave no warnings or information here."""
+        level = MessageSeverity(int(severity)) if severity is not None else MessageSeverity.All
+        return [[code, text] for kind, code, text in self._messages
+                if level is MessageSeverity.All or kind is level]
 
     def saveAsLayerFile(self, file_name):
         raise NotBuiltError("arcpy.nax: saveAsLayerFile writes an ArcGIS Pro layer file, which a server tool does not hold.")
@@ -1001,7 +1057,48 @@ class Route(_Solver):
             "edges": (self.returnRouteEdges, RouteOutputDataType.RouteEdges),
             "junctions": (self.returnRouteJunctions, RouteOutputDataType.RouteJunctions),
             "turns": (self.returnRouteTurns, RouteOutputDataType.RouteTurns)})
-        return _Result(outputs, graph.srid, bool(routes), traversal)
+        result = _Result(outputs, graph.srid, bool(routes), traversal, None if routes else _route_failure(stops))
+        if not routes:
+            # ArcGIS Pro 3.7 raises RuntimeError "Output data type only available when solve succeeds." for a failed
+            # route's RouteEdges, and answers its Routes and Stops (measured 2026-12-10, D-416); RouteJunctions and
+            # RouteTurns with it: INFERRED.
+            result._unavailable = {RouteOutputDataType.RouteEdges, RouteOutputDataType.RouteJunctions,
+                                   RouteOutputDataType.RouteTurns}
+        return result
+
+
+def _unlocated(items, input_name):
+    """Pro's message for each input a solve could not locate (measured 2026-12-10, D-416)."""
+    return [(MessageSeverity.Error, -2147201018, f'Location "{i["name"]}" in "{input_name}" is unlocated.')
+            for i in items if i["located"] is None]
+
+
+_FAILED = (MessageSeverity.Error, 30024, "Solve returned a failure.")
+
+
+def _route_failure(stops):
+    """Why a route solve failed, as ArcGIS Pro 3.7 says it (measured 2026-12-10, D-416): each unlocated stop, too few
+    valid stops, the failure. A failure among enough valid stops (a stop not reached) says only the failure: INFERRED,
+    not measured."""
+    out = _unlocated(stops, "Stops")
+    few = sum(1 for s in stops if s["located"] is not None) < 2
+    if few:
+        out.append((MessageSeverity.Error, -2147200995, "Need at least 2 valid stops."))
+    out.append(_FAILED)
+    if few:
+        out.append((MessageSeverity.Error, -2147200972, '"Stops" does not contain valid input for any route.'))
+    return out
+
+
+def _too_few_failure(items, input_name, needed):
+    """ArcGIS Pro 3.7's failure of a solve with too few valid locations in an input (measured 2026-12-10, D-416: a
+    service area with no facilities)."""
+    valid = sum(1 for i in items if i["located"] is not None)
+    return [*_unlocated(items, input_name),
+            (MessageSeverity.Error, -2147200995,
+             f'{valid} location(s) in "{input_name}" are valid.  Need at least {needed} valid location(s).'),
+            _FAILED,
+            (MessageSeverity.Error, -2147200995, f'Insufficient number of valid locations in "{input_name}".')]
 
 
 class ClosestFacility(_Solver):
@@ -1153,7 +1250,7 @@ class ServiceArea(_Solver):
         lines, polygons = _network.solve_service_area(
             graph, facilities, [float(c) * per_cutoff for c in (self.defaultImpedanceCutoffs or [5, 10, 15])],
             "FROM_FACILITIES" if self.travelDirection is TravelDirection.FromFacility else "TO_FACILITIES",
-            self.geometryAtCutoff is ServiceAreaPolygonCutoffGeometry.Rings, trim)
+            self.geometryAtCutoff is ServiceAreaPolygonCutoffGeometry.Rings, trim, accumulate=self._line_costs(graph))
         echoed = self._inputs_out(facilities, None, graph, ServiceAreaInputDataType.Facilities, "FacilityOID")
         by_oid = {f["oid"]: (f, row) for f, row in zip(facilities, echoed)}
         sources = {s: s.rsplit("/", 1)[-1] for s in graph.sources}
@@ -1166,8 +1263,7 @@ class ServiceArea(_Solver):
             row["SourceName"] = sources[graph.edges[row["_edge"]]["source"]]
             row.pop("SourceID", None)
             row["FacilityOID"] = facility.get("_source_oid")
-            row.update(self._impedance_totals(graph, {impedance: k0}, "FromCumul", both=True))
-            row.update(self._impedance_totals(graph, {impedance: k1}, "ToCumul", both=True))
+            row.update(self._line_cumuls(graph, k0, k1, row.pop("_cumul", {})))
             row["ObjectID"] = n
         for n, row in enumerate(polygons, start=1):
             # Pro's (measured 2026-11-12): breaks in the solver's units, written as 0, 0.15, 5 in the name, and the
@@ -1183,7 +1279,10 @@ class ServiceArea(_Solver):
             outputs[ServiceAreaOutputDataType.Polygons] = polygons
         if self.outputType in (ServiceAreaOutputType.Lines, ServiceAreaOutputType.PolygonsAndLines):
             outputs[ServiceAreaOutputDataType.Lines] = lines
-        return _Result(outputs, graph.srid, bool(polygons))
+        failure = None
+        if not polygons:
+            failure = _too_few_failure(facilities, "Facilities", 1)                 if not any(f["located"] is not None for f in facilities) else [_FAILED]
+        return _Result(outputs, graph.srid, bool(polygons), messages=failure)
 
 
 # ---- fleet routing (ADR-239) ------------------------------------------------------------------------------------------
@@ -1538,14 +1637,38 @@ class WasteCollection(_FleetSolver):
         graph = self._check()
         mode = None if self.stopCollectionMode is None else (
             "ONE_SIDE" if self.stopCollectionMode is StopCollectionMode.OneSide else "BOTH_SIDES")
-        problem = _fleet.Waste(graph, self._fleet_inputs(graph), self.timeUnits.name, self.distanceUnits.name,
-                               self.routeStartTime, self.maxRouteTotalTime, mode,
-                               _turns.driving_side(self.networkDataSource))
-        problem.solve()
+        try:
+            problem = _fleet.Waste(graph, self._fleet_inputs(graph), self.timeUnits.name, self.distanceUnits.name,
+                                   self.routeStartTime, self.maxRouteTotalTime, mode,
+                                   _turns.driving_side(self.networkDataSource))
+            problem.solve()
+        except ExecuteError as error:
+            if "ERROR 030092" not in str(error):
+                raise
+            return self._invalid_inputs(graph, str(error))
         outputs = _fleet.waste_outputs(problem)
         self._waste_as_pro(graph, outputs)
         succeeded = any(r.get("StopCount") for r in outputs["Routes"])
         return self._result(outputs, WasteCollectionOutputDataType, graph, succeeded)
+
+
+    def _invalid_inputs(self, graph, text):
+        """A waste collection whose inputs are invalid (ERROR 030092) answers a failed result, not an exception, as
+        ArcGIS Pro 3.7 does (measured 2026-12-10, D-416): each invalid input's message, then 30092 "Solve failed due to
+        invalid inputs." and "Invalid input in the NA classes.", with the Stops and Depots given still counted. The
+        codes beside the lines are Pro's; arcpy.na.Solve still raises, as Pro's does."""
+        messages = []
+        for line in filter(None, text.splitlines()):
+            if line.startswith("ERROR 030092"):
+                messages.append((MessageSeverity.Error, 30092, line.split(": ", 1)[1]))
+            elif not line.startswith("Failed to execute"):
+                messages.append((MessageSeverity.Error, -2147200814, line))
+        outputs = {kind: [{"ObjectID": row["oid"], **{k: v for k, v in row.items() if k not in ("oid", "point")
+                                                      and not k.startswith(("_", "SHAPE"))}, "SHAPE": row["point"]}
+                          for row in self._inputs.get(getattr(WasteCollectionInputDataType, kind), [])]
+                   for kind in ("Stops", "Depots")}
+        return _Result({getattr(WasteCollectionOutputDataType, k): v for k, v in outputs.items()}, graph.srid, False,
+                       messages=messages)
 
 
 # Schema version One's Routes, as ArcGIS Pro 3.7 writes them (measured 2026-11-12): the solve's fields, not the input's.

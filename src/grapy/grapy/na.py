@@ -237,7 +237,10 @@ _COST_FIELDS = {
     ("Closest Facility", "Incidents"): [("Attr", "all"), ("Cutoff", "all")],
     ("Closest Facility", "CFRoutes"): [("Total", "totals")],
     ("Service Area", "Facilities"): [("Attr", "all"), ("Breaks", "all")],
-    ("Service Area", "SALines"): [("FromCumul", "impedance"), ("ToCumul", "impedance")],
+    # Every cost's field, the impedance's alone filled (Pro 3.7, measured 2026-12-10, D-416: Length and Minutes under
+    # either a time or a distance impedance, the other's values null). Every cost rather than the travel mode's
+    # totals is INFERRED: on the measured network the two are the same.
+    ("Service Area", "SALines"): [("FromCumul", "all"), ("ToCumul", "all")],
     ("OD Cost Matrix", "Origins"): [("Cutoff", "all")],
     ("OD Cost Matrix", "ODLines"): [("Total", "totals")],
     ("Location-Allocation", "Facilities"): [("Total", "totals"), ("TotalWeighted", "totals")],

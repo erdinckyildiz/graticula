@@ -466,6 +466,74 @@ def _(ap, I, O):
     return {"solveSucceeded": result.solveSucceeded, "counts": [result.count(U.Polygons), result.count(U.Lines)]}
 
 
+@case("nax.ServiceArea.Time")
+def _(ap, I, O):
+    """D-416 (2026-12-10): the same facility under the time travel mode — which costs' FromCumul_/ToCumul_ Pro's lines
+    carry when the impedance is a time."""
+    sa = _solver(ap, I, "ServiceArea")
+    sa.defaultImpedanceCutoffs = [1, 2]               # in timeUnits (minutes by default)
+    sa.outputType = ap.nax.ServiceAreaOutputType.Lines
+    _insert(ap, I, sa, ap.nax.ServiceAreaInputDataType.Facilities, ["Name"], [("F1", (300, 300))])
+    result = sa.solve()
+    _export(ap, result, ap.nax.ServiceAreaOutputDataType.Lines, O("lines"))
+    return {"solveSucceeded": result.solveSucceeded,
+            "lineFields": result.fieldNames(ap.nax.ServiceAreaOutputDataType.Lines)}
+
+
+def _failed(ap, result, outputs):
+    """What a solve answers when it fails: solveSucceeded, each message's (severity, code, text head), each output's
+    count (or the error asking for it)."""
+    messages = [[str(x)[:120] for x in (m if isinstance(m, (list, tuple)) else [m])]
+                for m in result.solverMessages(ap.nax.MessageSeverity.All)]
+    counts = {}
+    for kind in outputs:
+        try:
+            counts[kind.name] = result.count(kind)
+        except Exception as error:  # noqa: BLE001 — what asking a failed result answers is the measurement
+            counts[kind.name] = f"{type(error).__name__}: {str(error)[:100]}"
+    return {"solveSucceeded": result.solveSucceeded, "isPartialSolution": result.isPartialSolution,
+            "messages": messages, "counts": counts}
+
+
+@case("nax.Route.failed.one_stop")
+def _(ap, I, O):
+    """D-416 (2026-12-10): a route with one stop."""
+    route = _solver(ap, I, "Route")
+    _insert(ap, I, route, ap.nax.RouteInputDataType.Stops, ["Name"], [("a", (110, 103))])
+    return _failed(ap, route.solve(), list(ap.nax.RouteOutputDataType)[:3])
+
+
+@case("nax.Route.failed.unlocated")
+def _(ap, I, O):
+    """D-416 (2026-12-10): a route whose second stop is beyond the search tolerance."""
+    route = _solver(ap, I, "Route")
+    _insert(ap, I, route, ap.nax.RouteInputDataType.Stops, ["Name"], [("a", (110, 103)), ("far", (5000, 5000))])
+    return _failed(ap, route.solve(), list(ap.nax.RouteOutputDataType)[:3])
+
+
+@case("nax.ServiceArea.failed.no_facilities")
+def _(ap, I, O):
+    """D-416 (2026-12-10): a service area with no facilities."""
+    sa = _solver(ap, I, "ServiceArea")
+    return _failed(ap, sa.solve(), list(ap.nax.ServiceAreaOutputDataType)[:3])
+
+
+@case("nax.WasteCollection.failed.no_mode")
+def _(ap, I, O):
+    """D-416 (2026-12-10): a waste collection with no stop collection mode (Pro: 030092)."""
+    import datetime
+    wc = _solver(ap, I, "WasteCollection")
+    wc.routeStartTime = datetime.time(8)
+    wc.maxRouteTotalTime = 480
+    T = ap.nax.WasteCollectionInputDataType
+    _insert(ap, I, wc, T.Depots, ["Name"], [("Depot", (300, 300))])
+    _insert(ap, I, wc, T.Renewals, ["Name"], [("Landfill", (100, 100))])
+    _insert(ap, I, wc, T.Stops, ["Name"], [("S1", (150, 103)), ("S2", (250, 97))])
+    with wc.insertCursor(T.Routes, ["Name", "StartDepotName", "EndDepotName"]) as cursor:
+        cursor.insertRow(("Truck", "Depot", "Depot"))
+    return _failed(ap, wc.solve(), list(ap.nax.WasteCollectionOutputDataType)[:2])
+
+
 @case("nax.LocationAllocation")
 def _(ap, I, O):
     la = _solver(ap, I, "LocationAllocation")
