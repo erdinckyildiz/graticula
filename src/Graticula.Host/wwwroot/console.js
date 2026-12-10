@@ -2711,7 +2711,12 @@ function pkiFormPart(p) {
     : `reads certificates from the ${h(t.header)} header a trusted proxy sends`;
   return `    <h5>1. This server</h5>
     <p class="hint" id="idpPkiTransport">${t.enabled
-      ? `This server ${how}, and believes those issued by ${t.authorities.map(a => h(a.subject)).join("; ")}. Revocation: ${h(t.revocation)}.`
+      ? (t.authorities.length
+        ? `This server ${how}, and believes those issued by ${t.authorities.map(a => h(a.subject)).join("; ")}. Revocation: ${h(t.revocation)}.`
+        // D-486: the file is optional since authorities can be added from the admin API, so none may be trusted yet.
+        : `This server ${how}, <b>but believes no certificate authority yet</b>, so nobody can sign in with this. Add one in
+          <code>Graticula__ClientCertificates__Authorities</code> or at <code>/admin/security/client-certificates/authorities</code>.
+          ${idpGuideLink("pki")}.`)
       // Design review 2026-11-23 (3): the names as the deployment guide writes them, so that a search finds them, with
       // the two settings each choice also needs, and the guide's section linked rather than mentioned.
       : `<b>This server is not set up to receive certificates</b>, so nobody can sign in with this until it is, and the

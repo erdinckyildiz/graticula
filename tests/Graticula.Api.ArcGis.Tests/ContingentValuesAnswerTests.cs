@@ -111,9 +111,9 @@ public sealed class ContingentValuesAnswerTests
         {
             if (json.Name == "unobserved")
             {
-                // ADR-314 §5.3 (D-484): a code on a Double field, a range on a Single field and a fractional Double range
-                // go to a protobuf reader as Any; the JSON answer keeps them.
-                Assert.Equal([new Entry("Any"), new Entry("Any"), new Entry("Any")], pbf.Values.Single().Entries);
+                // ADR-314 §5.3 (D-484): a range on a Single field and a fractional Double range go to a protobuf reader
+                // as Any; the JSON answer keeps them. A code on a Double field is written since 2026-12-10 (field 7).
+                Assert.Equal([new Entry("Code", 1.5m), new Entry("Any"), new Entry("Any")], pbf.Values.Single().Entries);
                 Assert.Equal(new Entry("Code", 1.5m), json.Values.Single().Entries[0]);
                 Assert.Equal(new Entry("Range", Min: 1.5m, Max: 4m), json.Values.Single().Entries[2]);
                 continue;
@@ -186,6 +186,27 @@ public sealed class ContingentValuesAnswerTests
         IReadOnlyList<PbfReader.Field> range = ground.All(4)[1].Message.One(12).Message;
         Assert.Null(range.Find(f => f.Number == 1));             // a bound of 0 is not written
         Assert.Equal(6UL, range.One(2).Varint);
+    }
+
+    [Fact]
+    public void A_code_on_a_double_field_is_a_fixed64_double_in_field_7()
+    {
+        // D-484, observed 2026-12-10: a Double code was entry field 7, wire type 1, the code as an IEEE double — 0.4 on one
+        // public layer, whole numbers on another — so this project's own 1.5 and 2 are written the same way.
+        ContingentValues values = new(
+            [new FieldGroup("g", true, ["price"])],
+            [
+                new ContingentValue(1, "g", null, false, [Code("price", 1.5m)]),
+                new ContingentValue(2, "g", null, false, [Code("price", 2m)]),
+            ]);
+
+        byte[] bytes = ContingentValuesPbf.Write([Served(values)]);
+        List<PbfReader.Field> written = PbfReader.Read(bytes).One(1).Message.One(2).Message.One(1).Message.One(2).Message.All(1);
+
+        byte[] Entry(int id) => written.Single(v => v.Message.One(1).Varint == (ulong)id).Message.All(4)[0].Bytes;
+
+        Assert.Equal([0x39, .. BitConverter.GetBytes(1.5d)], Entry(1));
+        Assert.Equal([0x39, .. BitConverter.GetBytes(2d)], Entry(2));
     }
 
     [Fact]

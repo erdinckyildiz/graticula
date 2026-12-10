@@ -116,6 +116,7 @@ public static class ContingentValuesPbfReader
             2 or 12 => new Entry("Range", Min: Bound(member.Message, 1), Max: Bound(member.Message, 2)),
             3 => new Entry("Range", Min: DoubleBound(member.Message, 1), Max: DoubleBound(member.Message, 2)),
             4 or 5 => new Entry("Code", (decimal)member.SInt),
+            7 => new Entry("Code", (decimal)member.AsDouble),
             8 => new Entry("Code", decimal.Round(((decimal)member.AsDouble - OleEpochDays) * 86_400_000m)),
             10 => new Entry("Code", strings[(int)member.Varint]),
             _ => throw new FormatException($"Entry member {member.Number} is not in the observed map."),

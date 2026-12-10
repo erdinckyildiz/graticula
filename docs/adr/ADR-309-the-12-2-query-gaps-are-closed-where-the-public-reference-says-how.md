@@ -109,6 +109,22 @@ coordinate as signed decimal degrees are `INFERRED`, Esri's own answer was not o
 reader of the Exif 2.32 layout for the listed tags only (`JpegExifReader`). `supportsQueryAttachmentOrderByFields` and
 `attachmentProperties`' `exifInfo` are now true. The per-feature `attachments` list still answers `exifInfo` null.)*
 
+*(Amended 2026-12-10 again, D-462: **the GlobalIDs and the `fieldName`s.** The reference says a client takes the names an
+`attachmentsDefinitionExpression` uses from `attachmentProperties`' `fieldName` (10.8.1), and this server's
+`attachmentProperties` named none; each entry now carries one — `ATTACHMENTID`, `ATT_NAME`, `DATA_SIZE`, `CONTENT_TYPE`,
+`KEYWORDS`, `EXIFINFO`, the upper-case spellings ArcGIS Enterprise 10.91 writes (observed on
+`sampleserver6.arcgisonline.com/arcgis/rest/services/Wildfire/FeatureServer/0`) — and an `id` entry is added. The expression
+now accepts **`REL_GLOBALID`**, the feature's GlobalID, and **`GLOBALID`** or **`AttachmentGlobalID`**, the attachment's own,
+where the layer keeps them (hosted layers); elsewhere both are null. What they mean was observed on 2026-12-10 against a public
+ArcGIS Online hosted layer (`services1.arcgis.com/nRHtyn3uE1kyzoYc/arcgis/rest/services/FPS_POIs/FeatureServer/0`, currentVersion
+12, read anonymously): `REL_GLOBALID = '<the feature's GlobalID>'` answered that feature's attachments, braced or not, in either
+case; `AttachmentGlobalID = '<an attachment's GlobalID>'` answered that attachment; `AttachmentGlobalID LIKE 'a04f%'` matched and
+`REL_GLOBALID LIKE '{40D9%'` did not, so `LIKE` sees a GlobalID unbraced in lower case. **`GLOBALID` as the attachment's own is
+`INFERRED`** from Enterprise's `fieldName`: on that Online layer `GLOBALID` named some other column and matched no attachment's
+GlobalID. Online answered an expression over a name it does not have (`id > 0`, `foo > 0`) with an empty list; this server
+still refuses it by name (ADR-008 §2). `orderByFields` takes `globalId` too. What is left of D-462 is the filter's place: it is
+still evaluated over each feature's list in memory, not pushed down.)*
+
 **2. `gdbVersion`** other than empty, `sde.DEFAULT` or `DEFAULT` (any case) is **refused with 400** by the layer query,
 `queryTopFeatures`, the attachment/forms faces that share the query parser, `queryRelatedRecords`, and every edit operation
 (`applyEdits`, `addFeatures`, `updateFeatures`, `deleteFeatures`; with *Nothing was applied* in the sentence). The comment is
@@ -146,13 +162,35 @@ Refused by name, not ignored: `classificationBin`, `stackBy`, `splitBy`, `transf
 statistics, and any parameter not listed. One answer holds at most 10,000 bins, empty ones included. The layer document says
 `queryBinsCapabilities` with a flag per thing done and false per thing refused, on PostGIS layers only.
 
+*(Amended 2026-12-10, D-461: **`snapToData: last` is read** for week, day, hour, minute and second bins. The reference says only
+that *"when snapped to the last data point, binning begins from the most recent date and moves backward"*
+(<https://developers.arcgis.com/rest/services-reference/enterprise/query-bins/>), so the last bin ends at the last value, the
+bins are whole intervals back from it until the first value is inside one, and each bin holds its upper boundary and not its
+lower — the mirror of `first`. `INFERRED`, awaiting confirmation: which end of a bin is closed; `last` refused for a calendar
+month, quarter or year, which has no backward origin; and `last` refused with a `start` or an `end`, which would be a second
+anchor. `returnFullIntervalBin` false clips the first bin at the first value, as it clips the last for `first`.)*
+
+*(Amended 2026-12-10, D-461: **`stackBy` and `splitBy` are read**, `{"value": "<field>", "type": "field"}` over a text or
+whole-number field, in the shapes a public ArcGIS Online layer answered that night
+(`services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_WaterInfrastructure/FeatureServer/20/queryBins`,
+currentVersion 12, anonymous): with either, each bin carries `bin`, numbered from 1, and the fields list gains it; `stackBy` moves
+a bin's statistics into `stackedAttributes`, one entry per category the bin holds and none for an absent one, in ascending
+order, and the answer adds `stackFieldNames` (the category, then the statistics); `splitBy` answers one series per category
+present, ascending, each with every bin and 0 for an empty one, the category as the first attribute and field; both together
+put the split category first and stack each bin. `supportsStackBy` and `supportsSplitBy` are true. `INFERRED`, awaiting
+confirmation: a null category sorts first; an empty stacked bin has an empty list; `binOrder=DESC` reverses the bins inside each
+series; the category's field is written without its domain (Online wrote it); a SQL expression as the value is refused.
+**A finding against I-8, not acted on:** asked for `fixedIntervalBin` with `start` 0, `end` 30 and `interval` 10, the same layer
+answered **four** bins — the fourth `lowerBoundary` 30, `upperBoundary` 30 — so ArcGIS Online counts a value equal to `end` in a
+bin of its own, where I-8 (owner-confirmed 2026-11-22) puts it in the last bin. It is recorded for the owner rather than changed.)*
+
 **INFERRED, for confirmation** (the public reference does not settle them): **Confirmed by the owner 2026-11-22, all as written** (*"Hepsi yazıldığı gibi"*), together with the release as v1.0.528.
 
 - **I-1.** `gdbVersion`'s default names: `sde.DEFAULT` and `DEFAULT`, case-insensitive. The reference gives `SDE.DEFAULT` as its example.
 - **I-2.** Refusing a non-default `gdbVersion` on a layer whose `isDataVersioned` is false, where ArcGIS ignores it (§3). *Since 2026-12-10, on edits only; reads ignore it (§5.2's amendment, D-463, INFERRED and awaiting confirmation).*
 - **I-3.** `size=min,max` is inclusive at both ends.
 - **I-4.** `resultOffset`/`resultRecordCount` page over attachments in (feature id, attachment id) order, and over features when `returnCountOnly` is set; the page ceiling is the server's `MaximumRecordCount`.
-- **I-5.** `attachmentsDefinitionExpression` accepts `ATTACHMENTID`, `ATT_NAME`, `CONTENT_TYPE`, `DATA_SIZE`, `KEYWORDS` and the property names `id`, `name`, `contentType`, `size`, `keywords`; comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `NOT`, `AND`, `OR`. `GLOBALID` and `REL_GLOBALID` are not accepted.
+- **I-5.** `attachmentsDefinitionExpression` accepts `ATTACHMENTID`, `ATT_NAME`, `CONTENT_TYPE`, `DATA_SIZE`, `KEYWORDS` and the property names `id`, `name`, `contentType`, `size`, `keywords`; comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `NOT`, `AND`, `OR`. ~~`GLOBALID` and `REL_GLOBALID` are not accepted.~~ *Since 2026-12-10 (D-462) `REL_GLOBALID`, `AttachmentGlobalID` and `GLOBALID` are, as observed on ArcGIS Online — `GLOBALID` as the attachment's own GlobalID is a new `INFERRED`, awaiting confirmation (§5.1's second amendment).*
 - **I-6.** Where the three attachment filters meet, a feature appears only if one of its attachments passes all of them.
 - **I-7.** Bin boundaries are the origin plus `offset` plus whole intervals (from example 3: a day bin starting 16:00 UTC with an 8 hour offset begins at midnight). Without a `start`, the origin is the first value cut back to the start of its unit in the shifted time, and a month, quarter or year begins on a calendar month. With a `start` inside a month, the first month bin is that whole month and values before `start` are excluded.
 - **I-8.** A numeric bin with an `end` counts a value equal to `end` in the last bin. A fixed interval without an `end` has as many bins as the data reaches, and its bins are the full interval wide.

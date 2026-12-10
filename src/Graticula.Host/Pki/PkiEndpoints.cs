@@ -210,7 +210,8 @@ internal static class PkiEndpoints
 
     /// <summary>What the console says about this server's certificate transport — ADR-315 §5.2.</summary>
     /// <param name="settings">The settings.</param>
-    internal static object Describe(ClientCertificateSettings settings)
+    /// <param name="authorities">The authorities trusted now, the file's and the admin API's (D-486); the file's when null.</param>
+    internal static object Describe(ClientCertificateSettings settings, X509Certificate2Collection? authorities = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -220,7 +221,7 @@ internal static class PkiEndpoints
             mode = settings.Mode.ToString(),
             header = settings.Header,
             revocation = settings.Revocation.ToString(),
-            authorities = settings.Authorities.Cast<X509Certificate2>()
+            authorities = (authorities ?? settings.Authorities).Cast<X509Certificate2>()
                 .Select(a => new { subject = a.Subject, notAfter = a.NotAfter.ToUniversalTime() })
                 .ToArray(),
         };

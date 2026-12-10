@@ -117,6 +117,7 @@ its default is not written, except a value's one-of member, which is always writ
 | entry | 3 | message: 1 min, 2 max, double | a range on a Date field, in **milliseconds since 1970** |
 | entry | 4 | sint32 | a code on a SmallInteger field |
 | entry | 5 | sint32 | a code on an Integer field |
+| entry | 7 | double (fixed64) | a code on a Double field, whole or fractional — **observed 2026-12-10** (§5.3's amendment) |
 | entry | 8 | double | a code on a Date field, as an **OLE Automation date** (days since 1899-12-30) |
 | entry | 10 | varint | a code on a String field: its index in the string table |
 | entry | 12 | message: 1 min, 2 max, sint | a range on a Double field, **observed only with whole-number bounds** |
@@ -134,6 +135,19 @@ else. **Such an entry is written as `Any`** — an entry with no member set — 
 field in that combination rather than refusing a value the definition allows (**INFERRED**: widening is the safe
 direction; a guess could narrow). The JSON answer still carries the true value. D-484 holds it until an observation
 replaces it.
+
+*(Amended 2026-12-10, D-484: **a code on a Double field is observed and written.** A second anonymous search of public
+layers (about 9,300 feature services and 31,000 layers through the public item search and four organisations' service
+directories, about 120 layers with contingent values) found Double codes on four ArcGIS Online layers, among them
+`services3.arcgis.com/MWrw92Lq0JlIALnC/…/Government_Centre_Tree_Inventory_Tree_Features/FeatureServer/0`, whose
+`Tree_Species_Rating_Percent` codes 1.1, 1, 0.8, 0.6 and 0.4 (58 of its 99 Double codes fractional), and
+`services2.arcgis.com/CnkB6jCzAsyli34z/…/OpenData_WaterInfrastructure/FeatureServer/20` and `/21`, whose `diameter` codes are
+whole (0 to 5000). Each was paired value by value with its JSON answer: a Double code is entry **field 7, wire type 1, the code
+as a little-endian IEEE double**, whole numbers included — unlike a Double range, whose bounds stay zigzag integers in field 12.
+Every other observed entry fit §5.2's table with no exception. Captures are kept outside the repository
+(`D:\temp\cv-pbf-capture2\`); nothing Esri wrote is a test vector. **Still not observed, and still `Any`:** a code or range
+on a Single or a BigInteger field (one public layer had a BigInteger field in a group, as `Any` only), and a Double range with
+a fractional bound (all seven observed Double ranges were whole). A lead from geodatabase files written by ArcGIS Pro — Single codes as field 6 (float), BigInteger codes as field 11 (zigzag sint64) — agrees on field 7 but was not verified and not seen in a REST answer, so it is not written (D-484).)*
 
 ### 5.4 The layer's `fieldGroups` resource and flags
 
@@ -187,7 +201,12 @@ intermediate shape, so the two cannot disagree on which values are served.
 5. `supportsFieldGroups`, `supportsContingentValues` and `supportsEditingContingentValues` are not written (§5.4).
 6. `compactFormat=false` writes a code as itself where the field has no coded domain (§5.5).
 7. ArcGIS Enterprise writes the same encoding as ArcGIS Online: the observation is ArcGIS Online's (currentVersion 12),
-   because the one Enterprise this work may use could not serve (§5.1).
+   because the one Enterprise this work may use could not serve (§5.1). *2026-12-10 (D-485): a search for a public
+   Enterprise layer to pair found none* — about 457 reachable feature services on hosts other than arcgis.com in the item
+   search, 29 Enterprise 11.2+ service directories crawled (about 11,200 layers, among them mass.gov, dcgis, ohiodnr, BLM and
+   fs.usda), and 61 Enterprise portals searched anonymously (418 reachable services, 1,622 layers): none says
+   `hasContingentValuesDefinition: true`. sampleserver7's utility network folders answer *Token Required*. Enterprise layers
+   with contingent values appear to be behind sign-in, mostly in utility networks, so the inference stands.
 
 ## 6. Consequences
 

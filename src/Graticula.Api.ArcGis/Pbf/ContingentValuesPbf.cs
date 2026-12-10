@@ -24,7 +24,8 @@ namespace Graticula.Api.ArcGis.Pbf;
 /// Values      1 Value (repeated)
 /// Value       1 id · 2 subtype sint32 · 3 retired · 4 Entry (repeated, one per group field)
 /// Entry       none = Any · 1 Null (empty) · 2 integer range {1,2 sint} · 3 date range {1,2 double ms}
-///             4 SmallInteger code sint32 · 5 Integer code sint32 · 8 date code double (OLE days)
+///             4 SmallInteger code sint32 · 5 Integer code sint32 · 7 Double code double (D-484, 2026-12-10)
+///             8 date code double (OLE days)
 ///             10 text code: string-table index · 12 Double range {1,2 sint}, whole-number bounds only observed
 /// </code>
 /// <para>
@@ -32,7 +33,7 @@ namespace Graticula.Api.ArcGis.Pbf;
 /// false — except an entry's member, which is a one-of member and is written even when 0, as observed.
 /// </para>
 /// <para>
-/// <b>What was not observed is written as <c>Any</c></b> (ADR-314 §5.3, D-484): a code on a Double, Single or other
+/// <b>What was not observed is written as <c>Any</c></b> (ADR-314 §5.3, D-484): a code on a Single, BigInteger or other
 /// field, a range on a Single or text-typed field, and a Double range with a fractional bound. An entry with no member
 /// widens a client's list; a guessed field number could narrow it.
 /// </para>
@@ -234,6 +235,13 @@ public static class ContingentValuesPbf
 
             case "esriFieldTypeBigInteger" when file && IsInt64(number):
                 written.SInt(11, (long)number);
+                break;
+
+            // D-484, observed 2026-12-10 on public ArcGIS Online layers: a code on a Double field is field 7, a fixed64
+            // double, whole or fractional (0.4 and 1.1 on one layer, 10 and 5000 on another) — unlike a Double range,
+            // whose bounds are zigzag integers in field 12.
+            case "esriFieldTypeDouble":
+                written.Double(7, (double)number);
                 break;
         }
     }

@@ -92,6 +92,15 @@ internal sealed class BinRequest
     /// <summary>Whether bins start at the first value rather than a calendar boundary.</summary>
     public bool SnapToFirst { get; init; }
 
+    /// <summary>The field each bin is stacked by — <c>stackBy</c> (D-461), or null.</summary>
+    public FieldDescription? StackBy { get; init; }
+
+    /// <summary>The field the bins are split by into one series per value — <c>splitBy</c> (D-461), or null.</summary>
+    public FieldDescription? SplitBy { get; init; }
+
+    /// <summary>Whether bins end at the last value and run backward from it — <c>snapToData: last</c> (D-461).</summary>
+    public bool SnapToLast { get; init; }
+
     /// <summary>Whether the first and last bin keep the full interval rather than stopping at the data.</summary>
     public bool FullIntervalBin { get; init; }
 }
@@ -112,10 +121,10 @@ internal sealed class BinRequest
 /// <para>
 /// <b>What is read, from the reference at developers.arcgis.com (Query Bins).</b> <c>bin</c> with <c>dateBin</c>,
 /// <c>fixedIntervalBin</c>, <c>autoIntervalBin</c> and <c>fixedBoundariesBin</c>, <c>binOrder</c>, <c>hideUpperBound</c>,
-/// <c>firstDayOfWeek</c>, <c>snapToData: first</c>, <c>returnFullIntervalBin</c>, the two boundary aliases, <c>where</c>,
+/// <c>firstDayOfWeek</c>, <c>snapToData</c> (<c>last</c> since 2026-12-10, D-461), <c>returnFullIntervalBin</c>, the two boundary aliases, <c>where</c>,
 /// <c>geometry</c> and <c>outStatistics</c> (default: a <c>frequency</c> count). <b>Refused by name, not ignored:</b>
 /// <c>lodBin</c>, <c>classificationBin</c>, <c>stackBy</c>, <c>splitBy</c>, <c>transformation</c>, normalization,
-/// <c>snapToData: last</c>, <c>async</c>, <c>returnCentroid</c> and the spatial-aggregate statistics.
+/// <c>async</c>, <c>returnCentroid</c> and the spatial-aggregate statistics.
 /// </para>
 /// </remarks>
 internal static class QueryBins
@@ -284,10 +293,10 @@ internal static class QueryBins
 
         foreach (JsonProperty property in root.EnumerateObject())
         {
-            if (property.Name is not ("type" or "onField" or "parameters" or "hideUpperBound" or "firstDayOfWeek"))
+            if (property.Name is not ("type" or "onField" or "parameters" or "hideUpperBound" or "firstDayOfWeek" or "stackBy" or "splitBy"))
             {
                 throw new BinRefusedException(
-                    $"'bin.{property.Name}' is not supported by queryBins here (stackBy, splitBy, transformation, onExpression and "
+                    $"'bin.{property.Name}' is not supported by queryBins here (transformation, onExpression and "
                     + "normalization are not answered), and it is refused rather than ignored: it changes what the bins are.");
             }
         }
@@ -369,7 +378,15 @@ internal static class QueryBins
             LowerName = lowerName,
             UpperName = upperName,
             FirstDayOfWeek = firstDay,
+            StackBy = Category(root, "stackBy", fields),
+            SplitBy = Category(root, "splitBy", fields),
         };
+
+        if (request.StackBy is { } stackField && request.SplitBy is { } splitField
+            && string.Equals(stackField.Name, splitField.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BinRefusedException("'stackBy' and 'splitBy' name the same field; they are two different groupings.");
+        }
 
         switch (kind)
         {
@@ -468,18 +485,34 @@ internal static class QueryBins
             ? snapElement.GetString()!
             : string.Empty;
 
-        if (snap.Length > 0 && snap is not "first")
+        if (snap.Length > 0 && snap is not ("first" or "last"))
         {
-            throw new BinRefusedException(
-                snap == "last"
-                    ? "'snapToData' of 'last' is not supported by queryBins here: only 'first' is."
-                    : "'snapToData' is 'first' here.");
+            throw new BinRefusedException("'snapToData' is 'first' or 'last'.");
+        }
+
+        // D-461: "when snapped to the last data point, binning begins from the most recent date and moves backward" (the
+        // queryBins reference). Done for the fixed units; a month, quarter or year is a calendar span with no backward
+        // origin, and a stated start or end would be a second anchor, so those are refused by name (INFERRED both).
+        if (snap == "last")
+        {
+            if (!FixedUnits.ContainsKey(unit))
+            {
+                throw new BinRefusedException(
+                    "'snapToData' of 'last' is supported here for week, day, hour, minute and second bins, not for a calendar "
+                    + "month, quarter or year.");
+            }
+
+            if (parameters.TryGetProperty("start", out _) || parameters.TryGetProperty("end", out _))
+            {
+                throw new BinRefusedException(
+                    "'snapToData' of 'last' anchors the bins at the last value, so 'start' and 'end' are not taken with it here.");
+            }
         }
 
         bool full = parameters.TryGetProperty("returnFullIntervalBin", out JsonElement fullElement) && fullElement.ValueKind == JsonValueKind.True;
 
         return Copy(request, start: Opt(parameters, "start"), end: Opt(parameters, "end"), unit: unit, number: (int)number,
-            offset: offset, snapToFirst: snap == "first", full: full);
+            offset: offset, snapToFirst: snap == "first", full: full, snapToLast: snap == "last");
     }
 
     private static BinRequest Copy(
@@ -493,7 +526,8 @@ internal static class QueryBins
         int number = 1,
         long offset = 0,
         bool snapToFirst = false,
-        bool full = false)
+        bool full = false,
+        bool snapToLast = false)
     {
         if (start is { } s && end is { } e && e < s)
         {
@@ -510,6 +544,8 @@ internal static class QueryBins
             LowerName = from.LowerName,
             UpperName = from.UpperName,
             FirstDayOfWeek = from.FirstDayOfWeek,
+            StackBy = from.StackBy,
+            SplitBy = from.SplitBy,
             Start = start,
             End = end,
             Interval = interval,
@@ -519,8 +555,56 @@ internal static class QueryBins
             Number = number,
             OffsetMilliseconds = offset,
             SnapToFirst = snapToFirst,
+            SnapToLast = snapToLast,
             FullIntervalBin = full,
         };
+    }
+
+    /// <summary>
+    /// <c>stackBy</c> or <c>splitBy</c>: <c>{"value": "&lt;field&gt;", "type": "field"}</c> over a text or whole-number field
+    /// of the layer (D-461; the reference's syntax). A SQL expression as the value is refused by name, and so is a field of
+    /// another type (INFERRED: a category is a text or a whole number; the reference's examples are a text field and
+    /// observation used a small-integer one).
+    /// </summary>
+    private static FieldDescription? Category(JsonElement root, string name, IReadOnlyList<FieldDescription> fields)
+    {
+        if (!root.TryGetProperty(name, out JsonElement given) || given.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (given.ValueKind != JsonValueKind.Object)
+        {
+            throw new BinRefusedException($"'bin.{name}' is an object: {{\"value\": \"<field>\", \"type\": \"field\"}}.");
+        }
+
+        Only(given, "value", "type");
+        string type = given.TryGetProperty("type", out JsonElement typeElement) && typeElement.ValueKind == JsonValueKind.String
+            ? typeElement.GetString()!.Trim()
+            : "field";
+
+        if (!type.Equals("field", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BinRefusedException(
+                $"'bin.{name}.type' of '{type}' is not supported here: only a field is, not a SQL expression.");
+        }
+
+        string value = Str(given, "value");
+        FieldDescription? field = fields.Cast<FieldDescription?>()
+            .FirstOrDefault(f => string.Equals(f!.Value.Name, value, StringComparison.OrdinalIgnoreCase));
+
+        if (field is null)
+        {
+            throw new BinRefusedException($"'bin.{name}.value' names '{value}', which is not a field of this layer.");
+        }
+
+        if (field.Value.Type is not (FieldType.Text or FieldType.SmallInteger or FieldType.Integer))
+        {
+            throw new BinRefusedException(
+                $"'bin.{name}' groups by a category, and '{field.Value.Name}' is not a text or whole-number field.");
+        }
+
+        return field;
     }
 
     private static string Alias(string text, string fallback)
@@ -698,6 +782,12 @@ internal static class QueryBins
             }
         }
 
+        if (request.StackBy is not null || request.SplitBy is not null)
+        {
+            return await StackedAsync(request, query, summaries, cell, expression, lastIndex, minimum, maximum, cancellation)
+                .ConfigureAwait(false);
+        }
+
         IReadOnlyList<IReadOnlyDictionary<string, object?>> rows = await summaries.StatisticsAsync(
                 Derive(query, query.Statistics, [new GroupExpression("bin_index", expression)]),
                 cancellation)
@@ -805,6 +895,226 @@ internal static class QueryBins
         };
     }
 
+    /// <summary>
+    /// Bins stacked by a category, split into a series per category, or both — D-461, in the shapes a public ArcGIS Online
+    /// layer answered on 2026-12-10 (<c>OpenData_WaterInfrastructure/FeatureServer/20</c>, currentVersion 12).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>What was observed.</b> With either, each bin carries <c>bin</c>, its number from 1, before its boundaries, and the
+    /// fields list gains <c>bin</c> as an integer. <c>stackBy</c>: a bin's statistics move into <c>stackedAttributes</c>, one
+    /// entry per category the bin holds — categories with nothing in that bin are left out — in ascending order of the
+    /// category, and the answer says <c>stackFieldNames</c> (the category, then the statistics). <c>splitBy</c>: one series
+    /// per category present in the data, in ascending order, each with every bin from the first to the last, empty bins
+    /// with a count of 0; the category is the first attribute. Both: the split category first, and each bin stacked.
+    /// </para>
+    /// <para>
+    /// <b>INFERRED</b>: a null category is a category and sorts first; an empty stacked bin has an empty
+    /// <c>stackedAttributes</c>; <c>binOrder=DESC</c> reverses the bins within each series and keeps the series' order; the
+    /// category's field is written without its domain (Online wrote the domain).
+    /// </para>
+    /// </remarks>
+    private static async Task<object> StackedAsync(
+        BinRequest request, FeatureQuery query, IFeatureSummaries summaries, Func<long, Cell> cell, BoundExpression expression,
+        long? lastIndex, double? minimum, double? maximum, CancellationToken cancellation)
+    {
+        bool date = request.Kind == BinKind.Date;
+        string? split = request.SplitBy?.Name;
+        string? stack = request.StackBy?.Name;
+        List<string> groupBy = [];
+
+        if (split is not null)
+        {
+            groupBy.Add(split);
+        }
+
+        if (stack is not null)
+        {
+            groupBy.Add(stack);
+        }
+
+        IReadOnlyList<IReadOnlyDictionary<string, object?>> rows = await summaries.StatisticsAsync(
+                Derive(query, query.Statistics, [new GroupExpression("bin_index", expression)], groupBy),
+                cancellation)
+            .ConfigureAwait(false);
+
+        List<(object? Split, long Index, object? Stack, IReadOnlyDictionary<string, object?> Row)> cells = [];
+
+        foreach (IReadOnlyDictionary<string, object?> row in rows)
+        {
+            if (row["bin_index"] is { } index)
+            {
+                cells.Add((split is null ? null : Written(row[split]), Convert.ToInt64(index, CultureInfo.InvariantCulture),
+                    stack is null ? null : Written(row[stack]), row));
+            }
+        }
+
+        long last = lastIndex ?? (cells.Count > 0 ? cells.Max(c => c.Index) : -1);
+
+        if (last < 0)
+        {
+            return Empty(request, query);
+        }
+
+        if (last + 1 > MostBins)
+        {
+            throw new BinRefusedException(
+                $"These bins would number {last + 1}, and one answer holds at most {MostBins}: use a larger interval or a narrower start and end.");
+        }
+
+        double? clipLow = date && !request.FullIntervalBin ? request.Start is { } cs ? cs + request.OffsetMilliseconds : minimum : null;
+        double? clipHigh = date && !request.FullIntervalBin ? request.End ?? maximum : null;
+        bool whole = !date
+            && request.ColumnType is FieldType.SmallInteger or FieldType.Integer or FieldType.BigInteger
+            && Whole(request);
+
+        List<object?> series = split is null
+            ? [null]
+            : [.. cells.Select(c => c.Split).Distinct().Order(CategoryOrder.Instance)];
+
+        if (series.Count * (last + 1) > MostBins)
+        {
+            throw new BinRefusedException(
+                $"These bins would number {series.Count * (last + 1)} across {series.Count} series, and one answer holds at most "
+                + $"{MostBins}: use a larger interval or a narrower start and end.");
+        }
+
+        List<object> features = [];
+
+        foreach (object? category in series)
+        {
+            List<object> ofSeries = [];
+
+            for (long i = 0; i <= last; i++)
+            {
+                Cell c = cell(i);
+                double lower = clipLow is { } low ? Math.Max(c.Lower, low) : c.Lower;
+                double upper = clipHigh is { } high ? Math.Min(c.Upper, high) : c.Upper;
+                Dictionary<string, object?> attributes = [];
+
+                if (split is not null)
+                {
+                    attributes[split] = category;
+                }
+
+                attributes["bin"] = i + 1;
+                attributes[request.LowerName] = Boundary(lower, date, whole);
+
+                if (!request.HideUpperBound)
+                {
+                    attributes[request.UpperName] = Boundary(upper, date, whole);
+                }
+
+                IEnumerable<(object? Split, long Index, object? Stack, IReadOnlyDictionary<string, object?> Row)> here =
+                    cells.Where(x => x.Index == i && (split is null || Equals(x.Split, category)));
+
+                if (stack is null)
+                {
+                    IReadOnlyDictionary<string, object?>? row = here.Select(x => x.Row).FirstOrDefault();
+
+                    foreach (StatisticRequest statistic in query.Statistics)
+                    {
+                        attributes[statistic.OutName] = row is not null
+                            ? Written(row[statistic.OutName])
+                            : statistic.Kind == StatisticKind.Count ? 0L : null;
+                    }
+
+                    ofSeries.Add(new { attributes });
+                    continue;
+                }
+
+                List<Dictionary<string, object?>> stacked = [];
+
+                foreach ((_, _, object? stackValue, IReadOnlyDictionary<string, object?> row) in here.OrderBy(x => x.Stack, CategoryOrder.Instance))
+                {
+                    Dictionary<string, object?> entry = new() { [stack] = stackValue };
+
+                    foreach (StatisticRequest statistic in query.Statistics)
+                    {
+                        entry[statistic.OutName] = Written(row[statistic.OutName]);
+                    }
+
+                    stacked.Add(entry);
+                }
+
+                ofSeries.Add(new { attributes, stackedAttributes = stacked });
+            }
+
+            if (request.Descending)
+            {
+                ofSeries.Reverse();
+            }
+
+            features.AddRange(ofSeries);
+        }
+
+        List<object> fields = [];
+
+        if (request.SplitBy is { } splitField)
+        {
+            fields.Add(new { name = splitField.Name, type = FeatureServerMetadataWriter.TypeName(splitField.Type), alias = splitField.Name });
+        }
+
+        fields.Add(new { name = "bin", type = "esriFieldTypeInteger", alias = "bin" });
+        fields.Add(new { name = request.LowerName, type = BoundaryType(date, whole), alias = request.LowerName });
+
+        if (!request.HideUpperBound)
+        {
+            fields.Add(new { name = request.UpperName, type = BoundaryType(date, whole), alias = request.UpperName });
+        }
+
+        if (request.StackBy is { } stackField)
+        {
+            fields.Add(new { name = stackField.Name, type = FeatureServerMetadataWriter.TypeName(stackField.Type), alias = stackField.Name });
+        }
+
+        foreach (StatisticRequest statistic in query.Statistics)
+        {
+            object? sample = cells.Select(r => r.Row[statistic.OutName]).FirstOrDefault(v => v is not null);
+
+            fields.Add(new
+            {
+                name = statistic.OutName,
+                type = sample switch
+                {
+                    long or int or short => "esriFieldTypeInteger",
+                    double or float or decimal => "esriFieldTypeDouble",
+                    DateTime => "esriFieldTypeDate",
+                    null => statistic.Kind == StatisticKind.Count ? "esriFieldTypeInteger" : "esriFieldTypeDouble",
+                    _ => "esriFieldTypeString",
+                },
+                alias = statistic.OutName,
+            });
+        }
+
+        return stack is null
+            ? new { fields, features, exceededTransferLimit = false }
+            : new
+            {
+                fields,
+                stackFieldNames = (string[])[stack, .. query.Statistics.Select(st => st.OutName)],
+                features,
+                exceededTransferLimit = false,
+            };
+    }
+
+    /// <summary>Orders categories: a missing one first, numbers as numbers, text ordinally.</summary>
+    private sealed class CategoryOrder : IComparer<object?>
+    {
+        public static readonly CategoryOrder Instance = new();
+
+        public int Compare(object? x, object? y) => (x, y) switch
+        {
+            (null, null) => 0,
+            (null, _) => -1,
+            (_, null) => 1,
+            (string a, string b) => string.CompareOrdinal(a, b),
+            (string, _) => 1,
+            (_, string) => -1,
+            _ => Convert.ToDecimal(x, CultureInfo.InvariantCulture).CompareTo(Convert.ToDecimal(y, CultureInfo.InvariantCulture)),
+        };
+    }
+
     private static object Empty(BinRequest request, FeatureQuery query)
     {
         bool date = request.Kind == BinKind.Date;
@@ -854,7 +1164,9 @@ internal static class QueryBins
     };
 
     /// <summary>The query with other statistics and groups, the filters kept.</summary>
-    private static FeatureQuery Derive(FeatureQuery from, IReadOnlyList<StatisticRequest> statistics, IReadOnlyList<GroupExpression> groups) =>
+    private static FeatureQuery Derive(
+        FeatureQuery from, IReadOnlyList<StatisticRequest> statistics, IReadOnlyList<GroupExpression> groups,
+        IReadOnlyList<string>? groupBy = null) =>
         new(
             limit: FeatureQuery.MaximumLimit,
             boundingBox: from.BoundingBox,
@@ -862,6 +1174,7 @@ internal static class QueryBins
             spatial: from.Spatial,
             identities: from.Identities,
             statistics: statistics,
+            groupBy: groupBy,
             where: from.Where,
             filterSrid: from.FilterSrid)
         {
@@ -976,6 +1289,21 @@ internal static class QueryBins
         {
             double width = unitMs * (double)request.Number;
             double origin;
+
+            // D-461: snapped to the last value, the last bin ends at it and each bin holds its upper boundary and not its
+            // lower, so the last value is in the last bin and the first value is past the first bin's lower boundary
+            // (INFERRED: the reference says the binning moves backward and not which end of a bin is closed).
+            if (request.SnapToLast)
+            {
+                double count = Math.Floor((maximum!.Value - minimum!.Value) / width) + 1;
+                double lastValue = maximum.Value;
+                double from = lastValue - (count * width);
+                string f = Bind(from);
+                string wl = Bind(width);
+                string backward = $"case when {ms} > {f} and {ms} <= {Bind(lastValue)} then (ceil(({ms} - {f}) / {wl}) - 1)::bigint end";
+                return (i => new Cell(from + (i * width), from + ((i + 1) * width)),
+                    new BoundExpression("bin index", backward, parameters, ExpressionKind.Integer), (long)count - 1);
+            }
 
             if (request.Start is { } given)
             {
