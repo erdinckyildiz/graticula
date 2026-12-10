@@ -17,6 +17,7 @@ namespace Graticula.Conformance.Tests;
 /// The ArcGIS API for Python sends any 400–499 again without its token, so a member's refusal came back as the refusal
 /// of an anonymous request: <i>User does not exist</i> for an item update, <i>sign in</i> for an analysis.
 /// </remarks>
+[Collection("catalogue walk")]
 public sealed class ASignedInArcGisRefusalIsAnAnswerTests : ArcGisClient
 {
     private static readonly string NoItem = new('0', 32);
