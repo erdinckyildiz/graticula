@@ -144,8 +144,8 @@ filters and history reads as a replica download (`OfflineReplicaEndpoints`, a ne
 | `layers` | Layer and table ids, `0,1` or `[0,1]`. **Omitted: every layer and table** (`INFERRED` from ArcGIS's own `changesUrl`, which sends none). |
 | `serverGens` | One generation (changes since it, to now) or `[min, max]`. |
 | `layerServerGens` | `[{id, serverGen}]` per layer, `minServerGen` read and ignored. One of the two is required. |
-| `layerQueries` | `queryOption` (`useFilter`, `all`, `none`), `where`, `useGeometry`, read by the replica parser. A layer not named is every change in the geometry. `includeRelated: true` is **refused by name** (D-469). |
-| `geometry`, `geometryType`, `inSR` | An envelope (JSON or four numbers) or a polygon. A point, multipoint or polyline is **refused by name** (D-469). |
+| `layerQueries` | `queryOption` (`useFilter`, `all`, `none`), `where`, `useGeometry`, read by the replica parser. A layer not named is every change in the geometry. `includeRelated: true` is **refused by name with `queryOption: none`** (D-469), the one option the reference says honours it; with `useFilter` or `all` it is ignored, as the reference says (*"The value true is honored only for queryOption=none"*; amended 2026-12-10). |
+| `geometry`, `geometryType`, `inSR` | An envelope (JSON or four numbers), a polygon, and since 2026-12-10 a point (JSON or `x,y`), a multipoint or a polyline (D-469): the changed features that intersect it, as the reference says of every type. |
 | `outSR` | Any reference the datastore knows. |
 | `returnInserts`, `returnUpdates`, `returnDeletes` | Default true. |
 | `returnIdsOnly` | `objectIds: {adds, updates, deletes}` per layer. |
@@ -260,7 +260,7 @@ can follow `changesUrl` and get the change that fired it, in ArcGIS's shape. No 
 and `extractChanges` give one answer to one question.
 
 **Negative.** D-401's race reaches a polling client (§5.9, D-468). Each request reads the candidate features twice.
-`dataFormat=sqlite`, `includeRelated`, point and line filters and grid cells are refused (D-469). Studio has no switch
+`dataFormat=sqlite`, `includeRelated` with `queryOption: none` and grid cells are refused (D-469); point and line filters are served since 2026-12-10. Studio has no switch
 for it: an owner turns it on through `updateDefinition` or `createService` (D-470). One migration (145). *(Since 2026-12-10 Studio has one: Settings › Feature layer › Change tracking sends `updateDefinition` with the capabilities read back and `ChangeTracking` added or taken out — D-470 repaid. The administration document no longer says `Extract` for a service whose owner chose nothing, which that round trip had turned on.)*
 
 **State.** One column in the catalogue, `service.change_tracking` (migration 145), shared by every node. The history it
@@ -286,7 +286,7 @@ replica job is (ADR-288 §5.5): a status URL is answered by the node that ran it
 ## 9. Revisit triggers
 
 - D-401 is repaid or its fix changes what a generation is: this operation's windows change with it.
-- An ArcGIS client is seen sending `dataFormat=sqlite`, `includeRelated` or a point filter here.
+- An ArcGIS client is seen sending `dataFormat=sqlite`, `includeRelated` with `queryOption: none`, or a `changesExtentGridCell` here. (A point filter was served on 2026-12-10, D-469.)
 - A client misbehaves on a service that says both `Sync` and `ChangeTracking`.
 
 ## 10. Dissent

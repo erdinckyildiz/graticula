@@ -434,7 +434,7 @@ measurable question. The two device claims are, so they are conditions and not a
     - (j) **Attachment keywords are kept for hosted layers only.** A hosted layer's companion table gains a
       `keywords` column, added the first time an old table is written to (checked first, since `ADD COLUMN` locks the
       table even when the column exists); `addAttachment` and `updateAttachment` take `keywords` as a part sent before
-      the file or in the query, the attachment documents return it, and `queryAttachments` filters by it, which it
+      the file or in the query (*and since 2026-12-10 as a part after the file too — D-589*), the attachment documents return it, and `queryAttachments` filters by it, which it
       refused until now. A registered database's attachment table (MySQL, Oracle, SQL Server, ADR-207) has no such
       column, and keywords sent there are refused with a 400, not dropped. A form publishes hosted layers only, so
       every form attachment keeps its question.

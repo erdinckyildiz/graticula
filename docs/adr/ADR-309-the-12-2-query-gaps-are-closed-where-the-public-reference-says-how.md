@@ -115,8 +115,26 @@ reader of the Exif 2.32 layout for the listed tags only (`JpegExifReader`). `sup
 corrected, and the entry leaves the ignored table, so one helper (`FeatureServerQueryParameters.GdbVersionRefusal`) is the
 single statement of what the default is.
 
+> **Amended 2026-12-10 (D-463), the read faces only.** A non-default `gdbVersion` is now **ignored on a read** — the layer
+> query, `queryTopFeatures`, the faces that share the query parser and `queryRelatedRecords` — and answered from the one
+> version there is, as ArcGIS's reference says the parameter applies only where `isDataVersioned` is true and every layer
+> here says false. It is back in the ignored table with that reason. **Every edit operation still refuses it**, with
+> *Nothing was applied*: a read answered from the default loses nothing the layer holds, while a write aimed at another
+> version would land where its client did not mean. **This reverses I-2 on the read faces, which the owner confirmed on
+> 2026-11-22, and the trigger in §9.2 was not observed**: it was done on the lead's list of debts to close on 2026-12-10
+> (*"Yapabileceklerini kapat"*). **INFERRED, for the owner's confirmation**; restoring the refusal is the three lines
+> `FeatureServerQueryParameters` and `RelationshipEndpoints` lost. Tested by
+> `QueryAttachmentsBinsAndVersionsTests.A_version_other_than_the_default_is_ignored_on_a_read_and_refused_on_an_edit`
+> and `IgnoredParameterTests`, which now probes `gdbVersion=SDE.Working`.
+
 **3. `outDistance`** is accepted when empty and **refused by name** with a value; `lodBin` is refused by name inside `queryBins`.
 Neither is advertised. D-460 records what would reopen them.
+
+> **Re-read 2026-12-10 (D-460): still undefined.** The Query page names no `outDistance`, the Query Bins page names no
+> `lodBin`, and no reachable ArcGIS Enterprise 12.2 was found to observe. ArcGIS Online (version 12) refuses both itself:
+> `bin={"type":"lodBin"}` with *"Error converting value "lodBin" to type 'ESRI.ArcGIS.SDS.BinType'"*, and `outDistance=5`
+> with *"the value must be valid JSON"* — so `outDistance` takes a JSON object whose members are not public. Both stay
+> refused by name.
 
 **4. `queryBins`** is answered on hosted and registered PostGIS layers at `…/FeatureServer/<id>/queryBins`: the four bin types
 over a numeric (or, for `dateBin`, date) field, `binOrder`, `hideUpperBound`, `firstDayOfWeek`, `snapToData: first`,
@@ -131,7 +149,7 @@ statistics, and any parameter not listed. One answer holds at most 10,000 bins, 
 **INFERRED, for confirmation** (the public reference does not settle them): **Confirmed by the owner 2026-11-22, all as written** (*"Hepsi yazıldığı gibi"*), together with the release as v1.0.528.
 
 - **I-1.** `gdbVersion`'s default names: `sde.DEFAULT` and `DEFAULT`, case-insensitive. The reference gives `SDE.DEFAULT` as its example.
-- **I-2.** Refusing a non-default `gdbVersion` on a layer whose `isDataVersioned` is false, where ArcGIS ignores it (§3).
+- **I-2.** Refusing a non-default `gdbVersion` on a layer whose `isDataVersioned` is false, where ArcGIS ignores it (§3). *Since 2026-12-10, on edits only; reads ignore it (§5.2's amendment, D-463, INFERRED and awaiting confirmation).*
 - **I-3.** `size=min,max` is inclusive at both ends.
 - **I-4.** `resultOffset`/`resultRecordCount` page over attachments in (feature id, attachment id) order, and over features when `returnCountOnly` is set; the page ceiling is the server's `MaximumRecordCount`.
 - **I-5.** `attachmentsDefinitionExpression` accepts `ATTACHMENTID`, `ATT_NAME`, `CONTENT_TYPE`, `DATA_SIZE`, `KEYWORDS` and the property names `id`, `name`, `contentType`, `size`, `keywords`; comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `NOT`, `AND`, `OR`. `GLOBALID` and `REL_GLOBALID` are not accepted.
@@ -152,7 +170,7 @@ against a hosted or registered PostGIS layer. The change adds no table and no mi
 
 **Negative.** Eleven choices above are inferred and a client that reads an example differently gets a differently-bounded bin.
 `queryBins` ignores nothing, so a client that sends a parameter this server does not do (`stackBy`) gets a 400 where ArcGIS
-would stack. `gdbVersion` is stricter than ArcGIS (§3).
+would stack. `gdbVersion` is stricter than ArcGIS (§3) on edits, and since 2026-12-10 only there.
 
 **Ports created.** None.
 
@@ -179,7 +197,8 @@ Conditions, each to be marked `**DISCHARGED 2026-…**` in its own text when met
 1. **`lodBin` and `outDistance` are described in the public reference.** On the day either page defines the value, unit and
    output, implement it from that text (D-460). Until then both are refused by name.
 2. **A client observed sending a non-default `gdbVersion` to a layer that says `isDataVersioned: false` and expecting an
-   answer** reopens §5 I-2 (D-463).
+   answer** reopens §5 I-2 (D-463). *(Acted on 2026-12-10 without being observed — the read faces now ignore it, the
+   edits still refuse it; see the amendment under §5.2. The trigger itself is still unobserved.)*
 3. **`queryBins` asked of a layer on a non-PostGIS source by a client that matters** (D-461).
 4. **Dashboards, the Maps SDK or the ArcGIS API for Python is pointed at `queryBins` and reads a bin differently from §5 I-7 to
    I-10.** The pairings are the INFERRED ones; a measured difference against Esri's own answer replaces the inference.
