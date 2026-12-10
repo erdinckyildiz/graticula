@@ -185,6 +185,38 @@ see, which the Maps SDK treats the same way.
 - **(d)** `platformSelf`, `exchangeToken` and user resources stay unanswered (404) —
   [D-504](../architecture-debt.md). None is in a public reference page,
   and none stopped anything the conditions walk; each is recorded here with what the builder said when it failed.
+  *(Superseded 2026-12-10 by §5.7: one of the three is in a public reference page after all.)*
+
+### 5.7 The three requests D-504 left unanswered — 2026-12-10
+
+**User app resources are a documented resource, and are kept.** Esri's REST reference documents
+`community/users/{userName}/resources` ([*User App Resources*](https://developers.arcgis.com/rest/users-groups-and-items/user-app-resources/): `userResources` with `key`, `clientId`, `created`, `size` and
+`access`), `addResource` (`key`, `file` or `text`, answering `{"success": true}`) and `removeResource` (`key`)
+([add user resource](https://developers.arcgis.com/rest/users-groups-and-items/add-user-resource/),
+[remove user resource](https://developers.arcgis.com/rest/users-groups-and-items/remove-user-resource/)). They are a member's
+files in a table of their own (`user_resource`, migration 152), cascading with the member, behind the tenant floor; one file
+is read back at `resources/{key}`, as an item's is, and `resources/` with its slash — the builder's request — is the listing.
+`PortalEndpoints.UserResources.cs`.
+
+**`platformSelf` and `exchangeToken` are refused in ArcGIS's words.** Neither has a public reference page. Observed on ArcGIS
+Online the same day, anonymously: `platformSelf` without ArcGIS Online's own platform cookie answers HTTP 200,
+`{"error":{"code":403,"messageCode":"GWM_0003",…}}`, and `exchangeToken` without `client_id` answers HTTP 200, code 400
+*client_id not specified*, and with a bad token 498. This server sets no platform cookie, so `platformSelf` always answers the
+first; `exchangeToken` answers the second, and with a good token a code-400 refusal saying the session's own token serves every
+app — never 498, which would tell a client holding a good token to sign in again. The builder already falls back to the
+session's token (*"Using default token from user session"*); it now does so on a refusal it can read rather than a 404.
+
+**INFERRED, for the owner to confirm:**
+
+- **(e)** A member's app resources are read by that member, and by an administrator acting for them, alone: `userappprivate`
+  (the default) and `userprivateallapps` are kept and both read so, because this server does not know which app a token was
+  issued to; `public` and `allorgusersprivateapp` are refused by name. Another member, and an anonymous caller, are answered
+  ArcGIS Online's 403 `GWM_0003` with HTTP 200.
+- **(f)** 10 MB for one member's app resources together; the reference names a quota and no size.
+- **(g)** `exchangeToken` refused rather than answered with a second token, since its answer's shape is not public.
+
+Not done tonight: the Developer Edition itself was not run against this build; the operations are proved by
+`AMemberKeepsAppResourcesTests`.
 
 ## Conditions
 

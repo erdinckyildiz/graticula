@@ -226,7 +226,9 @@ already computes them; a second implementation would answer a saved slope differ
 14. **INFERRED** (2026-12-10, not settled by a document read; for the owner to confirm):
     k. HTTP 200 for a signed-in member's refused submission (§5.13). Esri's pages do not state a status; the client's
        `handle_401` resends every 4xx without its token, which is a design only a client written against servers that
-       answer a refused parameter with 200 can afford.
+       answer a refused parameter with 200 can afford. *(2026-12-10: measured — ArcGIS's portal and a public ArcGIS
+       Server answer their refusals with HTTP 200, anonymously; the rule is now every ArcGIS JSON face's for a caller
+       signed in by `X-Esri-Authorization`, [ADR-329](ADR-329-a-signed-in-arcgis-clients-refusal-is-an-http-200.md), D-563.)*
     l. Which roles `portals/self/roles` lists: `viewer`, `data_editor` and every role an administrator made, not `user`,
        `publisher` or `administrator`. Esri's page says the resource "lists the organization's custom roles" and its
        example names Viewer and Data Editor, which ArcGIS calls pre-built custom roles; its three built-in roles are

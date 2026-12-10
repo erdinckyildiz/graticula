@@ -741,6 +741,10 @@ public static class Program
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IItemResourceStore>(services =>
             new PostgresItemResourceStore(services.GetRequiredService<NpgsqlDataSource>()));
 
+        // ADR-321 §5.7, D-504: the files a member keeps for the apps they use, as Portal's user app resources.
+        builder.Services.AddSingleton<Graticula.Platform.Identity.IUserResourceStore>(services =>
+            new PostgresUserResourceStore(services.GetRequiredService<NpgsqlDataSource>()));
+
         // ADR-267: an item's metadata document and the comments members leave on it.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IItemMetadataStore>(services =>
             new PostgresItemMetadataStore(services.GetRequiredService<NpgsqlDataSource>()));
@@ -2161,6 +2165,10 @@ public static class Program
                 RestDirectory.SignedInAs(null);
             }
         });
+
+        // ADR-329, D-563: a signed-in ArcGIS client's refusal is HTTP 200 with the code in the body, as ArcGIS answers it,
+        // because the ArcGIS API for Python sends any 4xx again without its token. After authentication, which it reads.
+        app.Use((context, next) => SignedInRefusals.InvokeAsync(context, () => next(context)));
 
         // After authentication, so setup is the only surface an unconfigured
         // server exposes, and before the endpoints, so nothing is reachable
