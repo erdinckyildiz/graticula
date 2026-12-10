@@ -162,8 +162,9 @@ internal sealed record ExtractChangesRequest(
         string? queriesText = field("layerQueries");
         if (queriesText is not null && IncludesRelated(queriesText) is { } related)
         {
-            error = $"layerQueries: layer {related}'s includeRelated true is not offered: related rows are not followed here "
-                + "(ADR-311 §5.4, D-469). Send includeRelated false, or ask the related layer for its own changes.";
+            error = $"layerQueries: layer {related}'s includeRelated true with queryOption none is not offered: related rows "
+                + "are not followed here (ADR-311 §5.4, D-469). Send includeRelated false, or ask the related layer for its own "
+                + "changes.";
             return false;
         }
 
@@ -173,15 +174,26 @@ internal sealed record ExtractChangesRequest(
         }
 
         string? geometryType = field("geometryType")?.Trim();
-        if (geometryType is "esriGeometryPoint" or "esriGeometryMultipoint" or "esriGeometryPolyline")
-        {
-            error = $"geometryType '{geometryType}' is not offered: the changes are filtered by an envelope or a polygon "
-                + "(esriGeometryEnvelope, esriGeometryPolygon) (ADR-311 §5.4, D-469).";
-            return false;
-        }
+        Geometry? area;
+        int areaSrid;
 
-        if (!OfflineReplicaRequests.TryReadArea(field("geometry"), geometryType, field("inSR"), defaultSrid,
-                out Geometry? area, out _, out int areaSrid, out error))
+        // <b>A point, multipoint or polyline filters too — D-469, 2026-12-10.</b> The reference lists all five geometry
+        // types and says the changed features that intersect the geometry are returned; the filter is an intersection
+        // whatever its shape (SpatialFilter), so only the reading was missing. An envelope and a polygon keep the replica
+        // reader, which an offline area shares.
+        if (geometryType is { } shapeType
+            && (shapeType.Equals("esriGeometryPoint", StringComparison.OrdinalIgnoreCase)
+                || shapeType.Equals("esriGeometryMultipoint", StringComparison.OrdinalIgnoreCase)
+                || shapeType.Equals("esriGeometryPolyline", StringComparison.OrdinalIgnoreCase))
+            && field("geometry") is { Length: > 0 } shapeText)
+        {
+            if (!TryReadShape(shapeText, shapeType, field("inSR"), defaultSrid, out area, out areaSrid, out error))
+            {
+                return false;
+            }
+        }
+        else if (!OfflineReplicaRequests.TryReadArea(field("geometry"), geometryType, field("inSR"), defaultSrid,
+                out area, out _, out areaSrid, out error))
         {
             error = error!.Replace("an offline area", "an extractChanges filter", StringComparison.Ordinal);
             return false;
@@ -317,6 +329,79 @@ internal sealed record ExtractChangesRequest(
         return true;
     }
 
+    /// <summary>
+    /// A point, multipoint or polyline filter, as ArcGIS JSON or, for a point, <c>x,y</c> — D-469. Its reference is
+    /// <c>inSR</c>, else the geometry's own, else the layer's.
+    /// </summary>
+    private static bool TryReadShape(
+        string text, string type, string? inSr, int defaultSrid, out Geometry? shape, out int srid, out string? error)
+    {
+        shape = null;
+        srid = defaultSrid;
+        error = null;
+        string trimmed = text.Trim();
+
+        if (inSr is { Length: > 0 } && !OfflineReplicaRequests.TryReadWkid(inSr.Trim(), out srid))
+        {
+            error = $"inSR '{inSr}' is not a spatial reference id.";
+            return false;
+        }
+
+        if (trimmed[0] != '{' && type.Equals("esriGeometryPoint", StringComparison.OrdinalIgnoreCase))
+        {
+            string[] parts = trimmed.Split(',', StringSplitOptions.TrimEntries);
+
+            if (parts.Length == 2
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double y)
+                && double.IsFinite(x) && double.IsFinite(y))
+            {
+                trimmed = string.Create(CultureInfo.InvariantCulture, $"{{\"x\":{x:R},\"y\":{y:R}}}");
+            }
+        }
+
+        try
+        {
+            using JsonDocument parsed = JsonDocument.Parse(trimmed);
+            JsonElement root = parsed.RootElement;
+
+            if (inSr is not { Length: > 0 }
+                && root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("spatialReference", out JsonElement reference)
+                && OfflineReplicaRequests.TryReadWkid(reference.GetRawText(), out int declared))
+            {
+                srid = declared;
+            }
+
+            bool matches = type.ToLowerInvariant() switch
+            {
+                "esrigeometrypoint" => root.TryGetProperty("x", out _),
+                "esrigeometrymultipoint" => root.TryGetProperty("points", out _),
+                _ => root.TryGetProperty("paths", out _),
+            };
+
+            if (!matches)
+            {
+                error = $"geometry is not a {type}: a point is {{\"x\",\"y\"}}, a multipoint {{\"points\"}}, a polyline {{\"paths\"}}.";
+                return false;
+            }
+
+            if (!Graticula.Api.ArcGis.ArcGisGeometryReader.TryRead(root, srid, out shape, out string? why) || shape is null || shape.IsEmpty)
+            {
+                error = $"geometry could not be read as a {type}: {why}";
+                shape = null;
+                return false;
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            error = $"geometry must be a {type} as JSON (or, for a point, x,y).";
+            return false;
+        }
+    }
+
     private static string? IncludesRelated(string text)
     {
         try
@@ -327,9 +412,15 @@ internal sealed record ExtractChangesRequest(
             {
                 foreach (JsonProperty layer in parsed.RootElement.EnumerateObject())
                 {
+                    // <b>Only where it is honoured — D-469, 2026-12-10.</b> The reference: "The value true is honored
+                    // only for queryOption=none", and with useFilter "the value of includeRelated is ignored". So with
+                    // useFilter or all it is ignored here as there, and only none, which would add related rows, refuses.
                     if (layer.Value.ValueKind == JsonValueKind.Object
                         && layer.Value.TryGetProperty("includeRelated", out JsonElement related)
-                        && related.ValueKind == JsonValueKind.True)
+                        && related.ValueKind == JsonValueKind.True
+                        && layer.Value.TryGetProperty("queryOption", out JsonElement option)
+                        && option.ValueKind == JsonValueKind.String
+                        && string.Equals(option.GetString(), "none", StringComparison.OrdinalIgnoreCase))
                     {
                         return layer.Name;
                     }
