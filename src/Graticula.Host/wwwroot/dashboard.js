@@ -195,11 +195,24 @@
     if (!item || !item.url) throw new Error(`The data expression reads the item ${request.itemId}, which has no layer here.`);
     const url = layerUrl(item.url, request.layerId);
     const info = await layerInfoOf(url);
+    const where = request.where || "1=1";
+    // D-536: what the script asked the layer itself — a count, or one statistics query over every feature.
+    if (request.countOnly) {
+      const answer = await api(`${url}/query`, { f: "json", where, returnCountOnly: "true" });
+      return { fields: info.fields || [], features: [], count: Number(answer.count) || 0, truncated: false };
+    }
+    if (request.statistics) {
+      const outStatistics = request.statistics.outStatistics.map(s => ({ ...s, onStatisticField: s.onStatisticField || info.objectIdField || "objectid" }));
+      const answer = await api(`${url}/query`, { f: "json", where, returnGeometry: "false",
+        groupByFieldsForStatistics: request.statistics.groupBy.join(","), outStatistics: JSON.stringify(outStatistics) });
+      return { fields: [...(info.fields || []), ...((answer && answer.fields) || [])], features: (answer && answer.features) || [],
+        geometryType: null, truncated: false };
+    }
     const features = [];
     let truncated = false;
     const outFields = request.fields.includes("*") ? "*" : [...new Set([...request.fields, info.objectIdField].filter(Boolean))].join(",");
     for (let offset = 0; offset < FS.RECORD_CAP;) {
-      const page = await api(`${url}/query`, { f: "json", where: "1=1", outFields, returnGeometry: request.geometry ? "true" : "false",
+      const page = await api(`${url}/query`, { f: "json", where, outFields, returnGeometry: request.geometry ? "true" : "false",
         outSR: "4326", resultOffset: String(offset), resultRecordCount: String(Math.min(2000, FS.RECORD_CAP - offset)),
         orderByFields: info.objectIdField || "" });
       const got = page.features || [];
@@ -217,7 +230,7 @@
     if (held && Date.now() - held.at < 10000) return held.promise;
     const entry = state.model.arcadeItems.get(itemId);
     if (!entry || typeof entry.script !== "string") return Promise.reject(new Error("Its data expression is not in this dashboard."));
-    const promise = FS.runDataExpression(Arcade, entry.script, fetchFeatureSet);
+    const promise = FS.runDataExpression(Arcade, entry.script, fetchFeatureSet, { pushDown: true });
     expressionRuns.set(itemId, { at: Date.now(), promise });
     promise.catch(() => expressionRuns.delete(itemId));
     return promise;
