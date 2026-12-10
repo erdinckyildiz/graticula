@@ -103,12 +103,60 @@ function wmppMarkup(layer, k) {
   </fieldset>`;
 }
 
+/**
+ * Says `text` in the pop-up panel's own status line (popSays-<layer>), under its Apply button — not in the layer list's,
+ * which a phone hides and a desktop shows far from the panel (UX review of 2026-12-10). Written after the redraw, so the
+ * live region announces it.
+ */
+function wmppSay(layer, text, bad = false) {
+  const run = wmRuntime.get(layer);
+  if (run) run.popupSaid = text;
+  const says = document.getElementById(`popSays-${layer.id}`);
+  if (!says) return;
+  says.textContent = "";
+  says.textContent = text;
+  says.classList.toggle("bad", !!bad);
+}
+
+/**
+ * Where an expression is still named — by an element Map Viewer wrote, or by the panel's title — as the sentence that
+ * refuses its deletion, or "" when nothing names it.
+ */
+function wmppStillNamed(layer, entry) {
+  const name = String(entry.name).toLowerCase();
+  const label = entry.title || entry.name;
+  const PE = window.GraticulaPopupElements;
+  const mode = (document.querySelector(`input[name="popMode-${layer.id}"]:checked`) || {}).value;
+  if (PE && mode === "elements") {
+    const use = PE.expressionUses(layer.popupInfo || {}).find(u => u.name === name);
+    if (use) return `${label} is used by the ${use.element} element. Remove it there first.`;
+  }
+  const typed = [document.getElementById(`popTitle-${layer.id}`), mode === "text" ? document.getElementById(`popText-${layer.id}`) : null]
+    .map(n => (n && n.value) || "").join(" ");
+  for (const m of typed.matchAll(/\{\s*expression\/([^}]+)\}/gi)) {
+    if (m[1].trim().toLowerCase() === name) return `${label} is named in the pop-up's title or text. Remove it there first.`;
+  }
+  return "";
+}
+
 /** Redraws the panel and puts the focus on `focus` (a data-focus value) when it is given. */
 function wmppRedraw(focus = null) {
   wmDrawLayerList();
   if (focus) {
     const target = document.querySelector(`#layerTool [data-focus="${CSS.escape(focus)}"]`);
     if (target) target.focus();
+  }
+}
+
+/** Why an expression cannot be kept or tested — written in one place for both — or "" when it compiles. */
+function wmppCompileError(code) {
+  if (!code) return "Write the expression first.";
+  try {
+    window.GraticulaArcade.compile(code);
+    return "";
+  } catch (e) {
+    // The interpreter's message ends with "(line n)", which is kept: it says where to look.
+    return `It does not compile: ${e.message || e}`;
   }
 }
 
@@ -191,12 +239,14 @@ function wmppOnClick(event) {
     case "delete": {
       const e = draft.list[index];
       if (!e) break;
+      const named = wmppStillNamed(layer, e);
+      if (named) { wmppSay(layer, named, true); break; }
       draft.list.splice(index, 1);
       if (draft.editing === index) draft.editing = null;
       else if (typeof draft.editing === "number" && draft.editing > index) draft.editing--;
       const next = draft.list[Math.min(index, draft.list.length - 1)];
       wmppRedraw(next ? `ppDelete:${k}:${next.name}` : `ppNew:${k}`);
-      wmSayIn("layersStatus", `${e.title || e.name} was taken out of the panel. Apply to this map to remove it from the pop-up.`);
+      wmppSay(layer, `${e.title || e.name} was taken out of the panel. Apply to this map to remove it from the pop-up.`);
       break;
     }
     case "cancel": {
@@ -215,13 +265,8 @@ function wmppOnClick(event) {
         const says = document.getElementById(`ppSays-${k}`);
         if (says) { says.textContent = text; says.classList.add("bad"); }
       };
-      if (!code) { bad("Write the expression first."); break; }
-      try {
-        window.GraticulaArcade.compile(code);
-      } catch (e) {
-        bad(`It does not compile: ${e.message || e}`);
-        break;
-      }
+      const refused = wmppCompileError(code);
+      if (refused) { bad(refused); break; }
       const entry = typeof draft.editing === "number" ? draft.list[draft.editing] : { name: wmppNextName(draft.list) };
       entry.title = String(draft.title || "").trim() || entry.name;
       entry.expression = code;
@@ -230,11 +275,20 @@ function wmppOnClick(event) {
       draft.editing = null;
       draft.answer = "";
       wmppRedraw(`ppEdit:${k}:${entry.name}`);
-      wmSayIn("layersStatus", `${entry.title} is kept as {expression/${entry.name}}. Apply to this map to use it.`);
+      wmppSay(layer, `${entry.title} is kept as {expression/${entry.name}}. Apply to this map to use it.`);
       break;
     }
     case "test": {
       if (draft.busy) break;
+      // Compiled first, refused in Keep's own words — with the line the fault is on (UX review of 2026-12-10).
+      const refused = wmppCompileError(String(draft.expression || "").trim());
+      if (refused) {
+        draft.answer = refused;
+        draft.answerBad = true;
+        const says = document.getElementById(`ppSays-${k}`);
+        if (says) { says.textContent = refused; says.classList.add("bad"); }
+        break;
+      }
       draft.busy = true;
       button.setAttribute("aria-disabled", "true");
       const says = document.getElementById(`ppSays-${k}`);

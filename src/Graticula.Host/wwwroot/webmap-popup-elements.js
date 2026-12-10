@@ -179,7 +179,10 @@ async function wmpeSettle(card) {
       const node = [...card.querySelectorAll(".pbody[data-pbody]")].find(n => n.dataset.pbody === key);
       if (held && node) wmpeRedraw(node, held, key);
     }
-    wmpeSay(failed ? "Some of the pop-up's attachments or related records could not be read." : "The pop-up's attachments and related records are shown.");
+    if (typeof wmTitleOnce === "function") wmTitleOnce();
+    // Said only when something failed: what was read is in the card, and saying it on every click is noise (UX review
+    // of 2026-12-10).
+    if (failed) wmpeSay("Some of the pop-up's attachments or related records could not be read.");
   }
   await wmpeThumbs(card, turn);
 }

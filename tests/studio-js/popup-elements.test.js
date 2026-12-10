@@ -91,7 +91,7 @@ test("a fields element shows its own field infos, else the pop-up's, else every 
   assert.doesNotMatch(every, />objectid</);
 });
 
-test("a media element draws an image from a web address only, and a chart as a table of its values", () => {
+test("a media element draws an image from a web address only, and a chart in SVG with its values as a hidden table", () => {
   const html = PE.render({ popupElements: [{ type: "media", mediaInfos: [
     { type: "image", title: "Photo of {name}", value: { sourceURL: "{photo}", linkURL: "{site}" } },
     { type: "image", value: { sourceURL: "{site}" } },
@@ -102,8 +102,35 @@ test("a media element draws an image from a web address only, and a chart as a t
   assert.doesNotMatch(html, /javascript/);
   assert.match(html, /Population<\/th><td>.*30 \(75%\)/s);
   assert.match(html, /households<\/th><td>.*10 \(25%\)/s);
-  assert.match(html, /Column chart/);
-  assert.match(html, /<span class="pe-num">3<\/span>/);
+  assert.match(html, /<table class="pe-chart pe-sr"><caption>Column chart<\/caption>/);
+  assert.match(html, /Population<\/th><td>3<\/td>/);
+  // Drawn: a pie of two slices (75% is the large arc) with a legend, and one column.
+  assert.equal((html.match(/<path d="M 60 60/g) || []).length, 2);
+  assert.match(html, /A 54 54 0 1 1/);
+  assert.match(html, /<ul class="pe-legend" aria-hidden="true">/);
+  assert.equal((html.match(/<rect /g) || []).length, 1);
+  assert.doesNotMatch(html, /each value's share/);
+});
+
+test("bar and line charts are drawn, and a chart of one value is a whole pie", () => {
+  const html = PE.render({ popupElements: [{ type: "media", mediaInfos: [
+    { type: "barchart", value: { fields: ["pop", "households"] } },
+    { type: "linechart", value: { fields: ["pop", "households"] } },
+    { type: "piechart", value: { fields: ["pop"] } },
+  ] }] }, context());
+  assert.equal((html.match(/<rect /g) || []).length, 2);
+  assert.match(html, /<polyline points="/);
+  assert.match(html, /<circle cx="60" cy="60" r="54"/);
+});
+
+test("the expressions an element names are found in its strings and its fields' rows, not in an Arcade element's script", () => {
+  const uses = PE.expressionUses({ popupElements: [
+    { type: "text", text: "rated {expression/Expr0} and {name}" },
+    { type: "fields", fieldInfos: [{ fieldName: "expression/e1" }, { fieldName: "name" }] },
+    { type: "media", title: "{ expression/e2 }", mediaInfos: [] },
+    { type: "expression", expressionInfo: { expression: "return '{expression/zz}'" } },
+  ] });
+  assert.deepEqual(uses, [{ name: "expr0", element: "Text" }, { name: "e1", element: "Fields" }, { name: "e2", element: "Media: { expression/e2 }" }]);
 });
 
 test("an attachments element filters by exact keyword and by type, and lists images as thumbnails unless it is a list", () => {
@@ -121,7 +148,7 @@ test("an attachments element filters by exact keyword and by type, and lists ima
 
 test("a relationship element shows displayCount records by the related table's display field", () => {
   const html = PE.render({ popupElements: [{ type: "relationship", relationshipId: 0, displayCount: 2, title: "Inspections" }] }, context());
-  assert.match(html, /4 related records in Inspections, the first 2 shown/);
+  assert.match(html, /4 records in Inspections, the first 2 shown/);
   assert.match(html, /<li>May<\/li><li>June<\/li><\/ul>/);
   assert.deepEqual(PE.needs({ popupElements: [{ type: "relationship", relationshipId: 0 }, { type: "attachments" }] }), { attachments: true, relationships: [0] });
 });

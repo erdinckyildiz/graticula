@@ -1904,7 +1904,7 @@ function wmPopupPanel(layer, run, key, title) {
       <button class="tiny" data-act="popupApply" data-layer="${k}" data-focus="popupApply:${k}">Apply to this map</button>
       ${popup ? `<button class="tiny" data-act="popupReset" data-layer="${k}" data-focus="popupReset:${k}">Every field again</button>` : ""}
     </div>
-    <p class="lsnote" id="popSays-${k}">${wmEscape(run.popupSaid || "")}</p>
+    <p class="lsnote pp-popsays" id="popSays-${k}" role="status" aria-live="polite">${wmEscape(run.popupSaid || "")}</p>
   </div>`;
 }
 
@@ -1955,10 +1955,19 @@ function wmApplyPopup(layer, reset = false) {
   const unknown = [...(`${wm$(`popTitle-${k}`).value} ${text}`.matchAll(/\{([^}]+)\}/g))]
     .map(m => m[1].trim()).filter(n => !isKnown(n));
 
-  if (!reset && unknown.length) {
-    if (run) run.popupSaid = `${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field or an expression" : "are not fields or expressions"} of this layer; nothing was applied.`;
+  // D-569: with the Map Viewer elements kept, an expression an element names must still be one the panel holds — a
+  // deleted one would show as a dash in the pop-up (UX review of 2026-12-10).
+  const PE = window.GraticulaPopupElements;
+  const orphaned = elementsMode && PE ? PE.expressionUses(before).filter(u => !expressionNames.has(u.name)) : [];
+
+  if (!reset && (unknown.length || orphaned.length)) {
+    const sentences = [];
+    if (unknown.length) sentences.push(`${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field or an expression" : "are not fields or expressions"} of this layer.`);
+    for (const u of orphaned) sentences.push(`The ${u.element} element names {expression/${u.name}}, which is not an expression of this pop-up.`);
+    const said = `${sentences.join(" ")} Nothing was applied.`;
+    if (run) run.popupSaid = "";
     wmDrawLayerList();
-    wmSayIn("layersStatus", run ? run.popupSaid : "", true);
+    if (typeof wmppSay === "function") wmppSay(layer, said, true);
     return;
   }
 
@@ -2000,10 +2009,12 @@ function wmApplyPopup(layer, reset = false) {
   const said = reset
     ? `${layer.title} shows every field again. Save the map to keep it.`
     : `The pop-up of ${layer.title} is set in this map. Save the map to keep it.`;
-  if (run) run.popupSaid = said;
+  if (run) run.popupSaid = "";
   wmMarkDirty();
   wmDrawLayerList();
-  wmSayIn("layersStatus", said);
+  // Said under the panel's Apply button when the panel is open, where the reader is (UX review of 2026-12-10).
+  if (wm$(`popSays-${k}`) && typeof wmppSay === "function") wmppSay(layer, said);
+  else wmSayIn("layersStatus", said);
 }
 
 /** The colour ramps the classes panel offers, light to strong. */
@@ -3174,6 +3185,8 @@ async function wmIdentify(coordinate) {
   const heading = single ? wmFeatureTitle(single) : "What is here";
   card.innerHTML = `<div class="top"><b>${wmEscape(heading)}</b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>${sections}`;
+  card.dataset.one = single ? "1" : "";
+  wmTitleOnce();
   card.hidden = false;
   // D-552: a pop-up expression that reads a layer is drawn again once that layer has been read.
   if (typeof wmpaSettle === "function") wmpaSettle(card);
@@ -3185,6 +3198,21 @@ async function wmIdentify(coordinate) {
   wmSay(found
     ? `${found} here${failed ? `; ${failed} layer${failed === 1 ? "" : "s"} could not be asked` : ""}.`
     : `${failed} layer${failed === 1 ? "" : "s"} could not be asked.`);
+}
+
+/**
+ * With one feature in the card, its pop-up's title is the card's heading and is not said again under it (UX review of
+ * 2026-12-10). Called after the card is drawn and after a pop-up in it is drawn again (webmap-popup-arcade.js,
+ * webmap-popup-elements.js), since a title an expression fills changes when the expression is answered.
+ */
+function wmTitleOnce() {
+  const card = wm$("identify");
+  if (!card || card.dataset.one !== "1") return;
+  const title = card.querySelector(".pbody > h4.ptitle:first-child");
+  if (!title) return;
+  const heading = card.querySelector(".top > b");
+  if (heading && title.textContent.trim()) heading.textContent = title.textContent;
+  title.remove();
 }
 
 /**

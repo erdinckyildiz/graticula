@@ -160,6 +160,7 @@ async function wmpaSettle(card) {
       node.innerHTML = wmPopupMarkup(held.layer, held.feature.attributes, info, held.feature, key);
       node.setAttribute("aria-busy", wmpaWaiting.has(key) ? "true" : "false");
     }
+    if (typeof wmTitleOnce === "function") wmTitleOnce();
   }
   if (turn !== wmpaTurn) return;
   // Whatever still waits (an expression that names a new layer each round) is said as not calculated rather than
@@ -175,4 +176,5 @@ async function wmpaSettle(card) {
     node.innerHTML = wmPopupMarkup(held.layer, held.feature.attributes, (wmRuntime.get(held.layer) || {}).info, held.feature, key);
     node.setAttribute("aria-busy", "false");
   }
+  if (typeof wmTitleOnce === "function") wmTitleOnce();
 }

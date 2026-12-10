@@ -17,8 +17,9 @@
     (developers.arcgis.com/javascript/latest/supported-html/), `href` only to http, https or mailto and opened in a new
     tab, `img` only from http or https, every other attribute — `style` among them — dropped, and a `script`'s or a
     `style`'s content dropped; a field's value in it is escaped before it goes in;
-  - a chart (bar, column, line, pie) is drawn as a table of its fields with a bar for each value, and a pie as each
-    value's share of their sum, rather than as a drawn chart;
+  - a chart (bar, column, line, pie) is drawn in SVG as Map Viewer draws one — one colour a field, a pie's slices
+    named by a legend with each value's share of their sum — and its values are also a table only a screen reader
+    reads (UX review of 2026-12-10; until then the table was all there was);
   - a fields element with no field infos of its own and a pop-up with none shows every attribute but the system ones;
   - an attachments element shows images as thumbnails unless its `displayType` is `list`, and every file by name with
     Open; a relationship element shows `displayCount` records (three when it says none), each by the related table's
@@ -212,6 +213,94 @@
     return `${head(element, ctx.value)}<table class="feature">${rows || `<tr><td>No fields are shown here.</td></tr>`}</table>`;
   }
 
+  /** The colours a chart's series take, one per field, in the order the chart names them. */
+  const CHART_COLOURS = ["#1f5fa8", "#b8422e", "#2f7a55", "#92620d", "#6b3fa0", "#0b6157", "#a0306b", "#4f5d6b"];
+
+  /** A label short enough for an axis: `max` characters, the rest an ellipsis. */
+  const shortLabel = (text, max) => (String(text).length > max ? `${String(text).slice(0, max - 1)}…` : String(text));
+
+  /** Columns, or a line through the same points, over the fields' values from a zero baseline. */
+  function columnSvg(rows, line, shown) {
+    const W = 300, H = 170, left = 8, right = 292, top = 18, bottom = 136;
+    const values = rows.map(r => r.n || 0);
+    const hi = Math.max(0, ...values), lo = Math.min(0, ...values);
+    const span = hi - lo || 1;
+    const y = v => top + (hi - v) / span * (bottom - top);
+    const slot = (right - left) / rows.length;
+    const width = Math.min(48, slot * 0.6);
+    const max = Math.max(4, Math.floor(slot / 6));
+    let marks = "";
+    const points = [];
+    rows.forEach((r, i) => {
+      const cx = left + slot * (i + 0.5);
+      const v = r.n || 0;
+      if (line) points.push(`${cx.toFixed(1)},${y(v).toFixed(1)}`);
+      else if (r.n !== null) {
+        const y0 = y(Math.max(v, 0)), y1 = y(Math.min(v, 0));
+        marks += `<rect x="${(cx - width / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${width.toFixed(1)}" height="${Math.max(y1 - y0, v === 0 ? 0 : 1).toFixed(1)}" fill="${CHART_COLOURS[i % CHART_COLOURS.length]}"></rect>`;
+      }
+      const valueY = v >= 0 ? y(v) - 4 : y(v) + 12;
+      marks += `<text x="${cx.toFixed(1)}" y="${valueY.toFixed(1)}" text-anchor="middle" class="pe-cval">${esc(shown(r))}</text>`;
+      marks += `<text x="${cx.toFixed(1)}" y="${(bottom + 16).toFixed(1)}" text-anchor="middle" class="pe-clabel">${esc(shortLabel(r.label, max))}</text>`;
+    });
+    if (line) {
+      marks = `<polyline points="${points.join(" ")}" fill="none" stroke="${CHART_COLOURS[0]}" stroke-width="2"></polyline>`
+        + points.map(p => `<circle cx="${p.split(",")[0]}" cy="${p.split(",")[1]}" r="3.5" fill="${CHART_COLOURS[0]}"></circle>`).join("") + marks;
+    }
+    const axis = `<line x1="${left}" x2="${right}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="pe-caxis"></line>`;
+    return `<svg class="pe-csvg" viewBox="0 0 ${W} ${H}" role="presentation" aria-hidden="true" focusable="false">${axis}${marks}</svg>`;
+  }
+
+  /** Bars across, one row a field: its label, its bar from zero, its value. */
+  function barSvg(rows, shown) {
+    const rowH = 24, W = 300, labelW = 96, valueW = 52;
+    const H = rows.length * rowH + 6;
+    const values = rows.map(r => r.n || 0);
+    const hi = Math.max(0, ...values), lo = Math.min(0, ...values);
+    const span = hi - lo || 1;
+    const x0 = labelW + 4, x1 = W - valueW;
+    const x = v => x0 + (v - lo) / span * (x1 - x0);
+    let marks = "";
+    rows.forEach((r, i) => {
+      const top = 4 + i * rowH;
+      const v = r.n || 0;
+      marks += `<text x="${labelW}" y="${top + 15}" text-anchor="end" class="pe-clabel">${esc(shortLabel(r.label, 16))}</text>`;
+      if (r.n !== null) {
+        const a = x(Math.min(v, 0)), b = x(Math.max(v, 0));
+        marks += `<rect x="${a.toFixed(1)}" y="${top + 3}" width="${Math.max(b - a, v === 0 ? 0 : 1).toFixed(1)}" height="${rowH - 8}" fill="${CHART_COLOURS[i % CHART_COLOURS.length]}"></rect>`;
+      }
+      marks += `<text x="${(x(Math.max(v, 0)) + 4).toFixed(1)}" y="${top + 15}" class="pe-cval">${esc(shown(r))}</text>`;
+    });
+    const axis = `<line x1="${x(0).toFixed(1)}" x2="${x(0).toFixed(1)}" y1="2" y2="${H - 2}" class="pe-caxis"></line>`;
+    return `<svg class="pe-csvg" viewBox="0 0 ${W} ${H}" role="presentation" aria-hidden="true" focusable="false">${axis}${marks}</svg>`;
+  }
+
+  /** A pie of the fields' positive values, with a legend naming each slice by its colour. */
+  function pieMarkup(rows, sum, shown) {
+    const R = 54, C = 60;
+    let angle = -Math.PI / 2;
+    let slices = "";
+    rows.forEach((r, i) => {
+      const share = sum > 0 && r.n > 0 ? r.n / sum : 0;
+      if (!share) return;
+      const colour = CHART_COLOURS[i % CHART_COLOURS.length];
+      if (share >= 0.9999) { slices += `<circle cx="${C}" cy="${C}" r="${R}" fill="${colour}"></circle>`; return; }
+      const end = angle + share * 2 * Math.PI;
+      const p = a => `${(C + R * Math.cos(a)).toFixed(2)} ${(C + R * Math.sin(a)).toFixed(2)}`;
+      slices += `<path d="M ${C} ${C} L ${p(angle)} A ${R} ${R} 0 ${share > 0.5 ? 1 : 0} 1 ${p(end)} Z" fill="${colour}" stroke="#fff" stroke-width="1"></path>`;
+      angle = end;
+    });
+    if (!slices) slices = `<circle cx="${C}" cy="${C}" r="${R}" fill="none" class="pe-caxis"></circle>`;
+    const legend = rows.map((r, i) => `<li><span class="pe-swatch" style="background:${CHART_COLOURS[i % CHART_COLOURS.length]}"></span>
+      <span class="pe-lname">${esc(r.label)}</span> <span class="pe-num">${esc(shown(r))}</span></li>`).join("");
+    return `<div class="pe-pie"><svg class="pe-psvg" viewBox="0 0 120 120" role="presentation" aria-hidden="true" focusable="false">${slices}</svg>
+      <ul class="pe-legend" aria-hidden="true">${legend}</ul></div>`;
+  }
+
+  /**
+   * A chart as Map Viewer draws one — columns, bars, a line or a pie with its legend — in SVG, with the same values as a
+   * table that only a screen reader reads (UX review of 2026-12-10: a drawing is not read, a table is).
+   */
   function chartMarkup(media, ctx) {
     const value = media.value || {};
     const names = (Array.isArray(value.fields) ? value.fields : []).filter(n => typeof n === "string" && n);
@@ -225,16 +314,16 @@
     if (!rows.length) return `<p class="pe-desc">This chart names no fields.</p>`;
     const pie = media.type === "piechart";
     const sum = rows.reduce((s, r) => s + (r.n && r.n > 0 ? r.n : 0), 0);
-    const largest = Math.max(0, ...rows.map(r => Math.abs(r.n || 0)));
+    const share = r => (sum > 0 && r.n > 0 ? r.n / sum : 0);
+    const shown = r => (r.n === null ? "—" : pie ? `${ctx.formatNumber(r.n, r.name)} (${Math.round(share(r) * 1000) / 10}%)`
+      : ctx.formatNumber(r.n, r.name));
     const kind = { piechart: "Pie chart", barchart: "Bar chart", columnchart: "Column chart", linechart: "Line chart" }[media.type];
-    return `<table class="pe-chart"><caption class="pe-chartkind">${esc(kind)}${pie ? ", each value's share" : ""}</caption>
-      <tbody>${rows.map(r => {
-        const share = pie ? (sum > 0 && r.n > 0 ? r.n / sum : 0) : (largest > 0 && r.n !== null ? Math.abs(r.n) / largest : 0);
-        const shown = r.n === null ? "—" : pie ? `${ctx.formatNumber(r.n, r.name)} (${Math.round(share * 1000) / 10}%)`
-          : ctx.formatNumber(r.n, r.name);
-        return `<tr><th scope="row">${esc(r.label)}</th><td><span class="pe-bar" aria-hidden="true"><span style="width:${(share * 100).toFixed(1)}%"></span></span>
-          <span class="pe-num">${esc(shown)}</span></td></tr>`;
-      }).join("")}</tbody></table>`;
+    const drawn = pie ? pieMarkup(rows, sum, shown)
+      : media.type === "barchart" ? barSvg(rows, shown)
+        : columnSvg(rows, media.type === "linechart", shown);
+    const table = `<table class="pe-chart pe-sr"><caption>${esc(kind)}</caption>
+      <tbody>${rows.map(r => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(shown(r))}</td></tr>`).join("")}</tbody></table>`;
+    return `<div class="pe-chartbox">${drawn}${table}</div>`;
   }
 
   function mediaMarkup(element, popupInfo, ctx) {
@@ -311,7 +400,7 @@
       body = mine.length ? `<ul class="pe-files">${mine.map(a => {
         const image = thumbs && /^image\//i.test(String(a.contentType || ""));
         const name = a.name || `Attachment ${a.id}`;
-        return `<li>${image ? `<img class="pe-thumb" alt="${esc(name)}" data-pe-thumb="${esc(a.id)}" data-pe-key="${esc(ctx.key || "")}">` : ""}<div class="pe-frow">
+        return `<li>${image ? `<img class="pe-thumb" alt="" data-pe-thumb="${esc(a.id)}" data-pe-key="${esc(ctx.key || "")}">` : ""}<div class="pe-frow">
           <span class="pe-fname">${esc(name)}</span> <span class="lkind">${esc(sizeText(a.size))}</span>
           <button type="button" class="tiny" data-pe-open="${esc(a.id)}" data-pe-key="${esc(ctx.key || "")}" aria-label="Open ${esc(name)}">Open</button></div></li>`;
       }).join("")}</ul>` : `<p class="pe-desc">No attachments.</p>`;
@@ -334,7 +423,7 @@
         return value === null || value === undefined || value === "" ? "(no name)" : String(value);
       };
       body = records.length
-        ? `<p class="pe-desc">${records.length} related record${records.length === 1 ? "" : "s"}${said.table ? ` in ${esc(said.table)}` : ""}${
+        ? `<p class="pe-desc">${records.length} record${records.length === 1 ? "" : "s"}${said.table ? ` in ${esc(said.table)}` : ""}${
             records.length > shown.length ? `, the first ${shown.length} shown` : ""}.</p><ul class="pe-related">${shown.map(r => `<li>${esc(name(r))}</li>`).join("")}</ul>`
         : `<p class="pe-desc">No related records${said.table ? ` in ${esc(said.table)}` : ""}.</p>`;
     }
@@ -402,7 +491,30 @@
     return out;
   }
 
-  const api = { KINDS, KIND_NAMES, usesElements, elementsOf, describe, sanitize, fill, fillText, attachmentsFor, render, needs, sizeText };
+  /**
+   * The expressions the elements name, as `[{ name, element }]` — `name` lower-cased, `element` as `describe` says it:
+   * `{expression/name}` in any of an element's strings (text, titles, descriptions, media values), and a fields
+   * element's row whose `fieldName` is `expression/name`. An Arcade element's own script is not read: it names none.
+   */
+  function expressionUses(popup) {
+    const out = [];
+    for (const { element } of elementsOf(popup)) {
+      const seen = new Set();
+      const walk = (value, key) => {
+        if (key === "expressionInfo") return;
+        if (typeof value === "string") {
+          for (const m of value.matchAll(/\{\s*expression\/([^}]+)\}/gi)) seen.add(m[1].trim().toLowerCase());
+          if (key === "fieldName" && /^expression\//i.test(value)) seen.add(value.slice(11).trim().toLowerCase());
+        } else if (Array.isArray(value)) value.forEach(v => walk(v, key));
+        else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, k);
+      };
+      walk(element, "");
+      for (const name of seen) out.push({ name, element: describe(element) });
+    }
+    return out;
+  }
+
+  const api = { KINDS, KIND_NAMES, usesElements, elementsOf, describe, expressionUses, sanitize, fill, fillText, attachmentsFor, render, needs, sizeText };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaPopupElements = api;
