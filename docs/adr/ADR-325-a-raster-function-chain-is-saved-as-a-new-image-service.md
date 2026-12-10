@@ -229,6 +229,8 @@ narrowing D-524 and repaying D-531 and D-522: a job is finished as Cancelled onl
 documented step progressor, `{type: "step", message: "N% done", percent: N}`; an image whose no-data value is NaN or
 infinite leaves `noDataValue` out of its service document rather than failing it.
 
+**Confirmed by the owner 2026-12-10** (*"Hepsi yazıldığı gibi"*), §5.14 (k)–(m), asked with what each is: a signed-in member's refused GenerateRaster submission answered with HTTP 200 and the code in the body, a caller with no identity still 401; `portals/self/roles` listing only the custom roles, a role's id its name, `returnPrivileges` refused; an image service item's title refused rather than written, and `properties` passed over. The marking is kept as the record of how each was decided.
+
 ## Conditions
 
 1. **The chain's values checked by hand.** Unit tests over a small known raster: slope, aspect, hillshade, remap over
