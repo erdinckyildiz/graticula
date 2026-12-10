@@ -269,4 +269,37 @@ public sealed class AddressIndexTests
             Assert.Equal("P" + wanted, first.Key);
         }
     }
+    [Fact]
+    public void An_index_written_and_read_back_answers_as_the_one_built()
+    {
+        // D-525: what a node keeps on its disk is the index, not a description of it.
+        AddressIndex mixed = AddressIndex.Build([.. Points, new AddressPoint(99, 30.0, 40.0) { FullAddress = "Lale Sokak No:3 Merkez Mahallesi Bolu" }]);
+        using System.IO.MemoryStream file = new();
+        mixed.Write(file);
+        file.Position = 0;
+        AddressIndex read = AddressIndex.Read(file)!;
+
+        Assert.Equal((mixed.Count, mixed.StreetCount, mixed.LocalityCount, mixed.WordCount), (read.Count, read.StreetCount, read.LocalityCount, read.WordCount));
+
+        foreach (string asked in (string[])["Atatürk Blv 12 Çankaya", "tunali hilmi cad 88 daire 5", "1203 sk 7 karsiyaka", "221B Baker St", "Lale Sk No:3 Bolu", "Kızılay", "06420"])
+        {
+            Assert.Equal(
+                mixed.Search(new GeocodeSearch(asked, 5)).Select(p => (p.Key, p.Score, p.Name, p.Street, p.HouseNumber)),
+                read.Search(new GeocodeSearch(asked, 5)).Select(p => (p.Key, p.Score, p.Name, p.Street, p.HouseNumber)));
+        }
+
+        Assert.Equal(mixed.Reverse(32.8541, 39.9201, 100)?.Key, read.Reverse(32.8541, 39.9201, 100)?.Key);
+    }
+
+    [Fact]
+    public void A_file_that_is_not_whole_or_not_an_index_reads_as_nothing()
+    {
+        using System.IO.MemoryStream file = new();
+        Index.Write(file);
+        byte[] whole = file.ToArray();
+
+        Assert.Null(AddressIndex.Read(new System.IO.MemoryStream(whole[..(whole.Length / 2)])));
+        Assert.Null(AddressIndex.Read(new System.IO.MemoryStream(whole[..^4])));
+        Assert.Null(AddressIndex.Read(new System.IO.MemoryStream("not an index"u8.ToArray())));
+    }
 }

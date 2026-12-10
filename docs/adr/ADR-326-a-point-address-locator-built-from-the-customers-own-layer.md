@@ -170,7 +170,18 @@ in-memory index of the layer's points that this server builds, keeps and rebuild
   go by the next request for any locator, which looks at most once a minute; one being built is kept until its build
   ends. A deleted locator is never asked for again, so its index goes the same way. The next request builds it again,
   as after a restart: **measured on the fixture, 100,000 registered points built in 1.26–1.66 s** (four builds, the
-  server's own log; about 63 bytes a point, so about 6 MiB). Tested by `ALocatorIndexNobodyAsksForIsLetGoTests`.
+  server's own log; about 63 bytes a point, so about 6 MiB). Tested by `ALocatorIndexNobodyAsksForIsLetGoTests`. *(Amended 2026-12-10, D-525 repaid:)* **a built index is also kept on the node's disk**, `StatePath/locators/<id>.index`
+  (`Graticula:Locators:PersistIndexes`, default on, INFERRED), written whole beside the old one and renamed into place
+  after the request it answers; the first request after a start, or after an index was let go, reads it back instead of
+  building when it is still the layer's — the same stamp, and for a registered table the same version, or with no version
+  younger than the age limit. The file goes with its locator, with a day unasked, and, if nothing holds it, once it is
+  older than the idle limit (a locator deleted while the server was down). Measured with `benchmarks/locator-index`,
+  979,776 points: **56.2 MiB written in 48 ms and read back in 34–40 ms against a build of 5.4 s** (structured), **124.6 MiB
+  read back in 62–71 ms against 5.6 s** (full address only), each read-back index answering 500 of 500 queries as the
+  built one did — a read from the file cache, so a cold disk adds its own read time; on the fixture the 24-point locator
+  was read back after a restart in 9 ms (the server's log, event 2593). Each node still keeps its own copy, in its own
+  memory and its own StatePath, as §2 D chose. Tested by `ALocatorIndexIsKeptAcrossARestartTests` and
+  `AddressIndexTests.An_index_written_and_read_back_answers_as_the_one_built`.
 
 ### 5.4 Normalisation, Turkish and English
 
@@ -318,6 +329,10 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 14. `matchOutOfRange` and `locationType` accepted with any value (§5.6).
 15. *(Added 2026-12-10, D-525 — after the confirmation below, so not covered by it and open for confirmation.)* An idle
     index is let go after a day (`Graticula:Locators:IdleMinutes`, 1,440), looked for at most once a minute (§5.3).
+16. *(Added 2026-12-10, D-525 repaid — after every confirmation below, so open for confirmation.)* A built index kept on
+    the node's disk under StatePath by default (`Graticula:Locators:PersistIndexes`, true), its file holding the layer's
+    addresses as the layer does; read back only while its stamp and a registered table's version hold; removed with its
+    locator, with a day unasked, or once older than the idle limit with nothing holding it (§5.3).
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named an English street's number written before it, which changes Photon's labels too among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 

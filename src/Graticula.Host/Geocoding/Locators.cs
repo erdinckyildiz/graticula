@@ -112,7 +112,10 @@ internal sealed record LocatorDefinition(string? Folder, string Service, int Lay
 /// <param name="RegisteredMaxAge">How old a registered layer's index may be before a request rebuilds it.</param>
 /// <param name="MaxBatchSize">The most records one <c>geocodeAddresses</c> request geocodes.</param>
 /// <param name="Idle">How long an index nobody has asked is kept on a node before it is let go (D-525).</param>
-internal sealed record LocatorSettings(int MaximumPoints, TimeSpan RegisteredMaxAge, int MaxBatchSize, TimeSpan Idle = default)
+/// <param name="Persist">Whether a built index is also written to this node's disk and read back after a restart (D-525).</param>
+/// <param name="IndexDirectory">Where; null until the host names it, under its StatePath.</param>
+internal sealed record LocatorSettings(
+    int MaximumPoints, TimeSpan RegisteredMaxAge, int MaxBatchSize, TimeSpan Idle = default, bool Persist = true, string? IndexDirectory = null)
 {
     /// <summary>The configuration section.</summary>
     public const string Section = "Graticula:Locators";
@@ -150,7 +153,13 @@ internal sealed record LocatorSettings(int MaximumPoints, TimeSpan RegisteredMax
             Whole("MaximumPoints", Default.MaximumPoints, 1, 20_000_000),
             TimeSpan.FromMinutes(Whole("RegisteredMaxAgeMinutes", (int)Default.RegisteredMaxAge.TotalMinutes, 1, 7 * 24 * 60)),
             Whole("MaxBatchSize", Default.MaxBatchSize, 1, 10_000),
-            TimeSpan.FromMinutes(Whole("IdleMinutes", (int)Default.Idle.TotalMinutes, 1, 30 * 24 * 60)));
+            TimeSpan.FromMinutes(Whole("IdleMinutes", (int)Default.Idle.TotalMinutes, 1, 30 * 24 * 60)),
+            Switch("PersistIndexes", Default.Persist));
+
+        bool Switch(string key, bool fallback) =>
+            configuration[$"{Section}:{key}"] is not { Length: > 0 } raw ? fallback
+            : bool.TryParse(raw, out bool value) ? value
+            : throw new InvalidOperationException($"{Section}:{key} is '{raw}'; it must be true or false.");
     }
 }
 
@@ -205,6 +214,8 @@ internal sealed partial class LocatorIndexes(
         public object Gate { get; } = new();
 
         public DateTimeOffset LastAsked { get; set; }
+
+        public bool FromDisk { get; set; }
     }
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
@@ -325,12 +336,169 @@ internal sealed partial class LocatorIndexes(
                 if (gone && _entries.TryRemove(new KeyValuePair<string, Entry>(other, held)))
                 {
                     Evicted(logger, other, idle.TotalMinutes);
+                    Discard(other);
                 }
             }
+
+            SweepFiles(now, idle);
         }
 
         return entry;
     }
+
+    // ------------------------------------------------------------------ the index on this node's disk (D-525)
+
+    /// <summary>What a kept index's file is called: the locator's id, which is a document id of hex digits.</summary>
+    private string? FileOf(string id) =>
+        settings.Persist && settings.IndexDirectory is { } directory && id.Length > 0 && id.All(char.IsAsciiLetterOrDigit)
+            ? System.IO.Path.Combine(directory, id + ".index")
+            : null;
+
+    /// <summary>Removes a locator's kept index — let go, or the locator deleted.</summary>
+    private void Discard(string id)
+    {
+        if (FileOf(id) is { } file)
+        {
+            try
+            {
+                System.IO.File.Delete(file);
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+            {
+                // Read by a load at this moment, or not this server's to remove: the next sweep looks again.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes kept indexes nobody has read or written for longer than the idle limit and that no entry holds: a locator
+    /// deleted while the server was down, or one never asked for since it started.
+    /// </summary>
+    private void SweepFiles(DateTimeOffset now, TimeSpan idle)
+    {
+        if (!settings.Persist || settings.IndexDirectory is not { } directory || !System.IO.Directory.Exists(directory))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (string file in System.IO.Directory.EnumerateFiles(directory, "*.index"))
+            {
+                string id = System.IO.Path.GetFileNameWithoutExtension(file);
+
+                if (!_entries.ContainsKey(id) && now.UtcDateTime - System.IO.File.GetLastWriteTimeUtc(file) > idle)
+                {
+                    Discard(id);
+                }
+            }
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // The directory is the node's; a sweep that cannot list it tries again a minute later.
+        }
+    }
+
+    /// <summary>
+    /// The index this node kept before it last stopped, when it is still the layer's: the same stamp, and for a registered
+    /// table the same version — or, where its source has none, younger than the age limit (D-525). Null otherwise.
+    /// </summary>
+    internal (AddressIndex Index, DateTimeOffset BuiltAt, long Milliseconds)? Kept(string id, string stamp, string? version)
+    {
+        if (FileOf(id) is not { } file || !System.IO.File.Exists(file))
+        {
+            return null;
+        }
+
+        try
+        {
+            using System.IO.FileStream stream = new(file, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read, 1 << 16);
+            using System.IO.BinaryReader header = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+
+            if (header.ReadString() != KeptHeader)
+            {
+                return null;
+            }
+
+            string keptStamp = header.ReadString();
+            string keptVersion = header.ReadString();
+            DateTimeOffset builtAt = new(header.ReadInt64(), TimeSpan.Zero);
+            long milliseconds = header.ReadInt64();
+            bool registered = keptStamp.StartsWith("registered|", StringComparison.Ordinal);
+
+            if (!string.Equals(keptStamp, stamp, StringComparison.Ordinal)
+                || (registered && (version is not null
+                    ? !string.Equals(version, keptVersion, StringComparison.Ordinal)
+                    : time.GetUtcNow() - builtAt > settings.RegisteredMaxAge)))
+            {
+                return null;
+            }
+
+            if (AddressIndex.Read(new System.IO.BufferedStream(stream, 1 << 20)) is not { } index)
+            {
+                return null;
+            }
+
+            stream.Close();
+            System.IO.File.SetLastWriteTimeUtc(file, time.GetUtcNow().UtcDateTime);
+            return (index, builtAt, milliseconds);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.IO.EndOfStreamException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Writes a built index beside the others, whole or not at all: a file of its own, renamed into place.</summary>
+    internal void Keep(string id, AddressIndex index, string stamp, string? version, DateTimeOffset builtAt, long milliseconds)
+    {
+        if (FileOf(id) is not { } file)
+        {
+            return;
+        }
+
+        string writing = file + "." + Guid.NewGuid().ToString("N") + ".writing";
+
+        try
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+
+            using (System.IO.FileStream stream = new(writing, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write, System.IO.FileShare.None, 1 << 20))
+            {
+                using (System.IO.BinaryWriter header = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+                {
+                    header.Write(KeptHeader);
+                    header.Write(stamp);
+                    header.Write(version ?? string.Empty);
+                    header.Write(builtAt.UtcTicks);
+                    header.Write(milliseconds);
+                }
+
+                index.Write(stream);
+            }
+
+            System.IO.File.Move(writing, file, overwrite: true);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            KeepFailed(logger, id, e.Message);
+
+            try
+            {
+                System.IO.File.Delete(writing);
+            }
+            catch (Exception again) when (again is System.IO.IOException or UnauthorizedAccessException)
+            {
+                // Nothing more to do: a stray .writing file is no index anything reads.
+            }
+        }
+    }
+
+    /// <summary>The kept file's own first words, before the index's.</summary>
+    private const string KeptHeader = "graticula-locator-kept/1";
+
+    /// <summary>Whether the index a request reads was read from this node's disk rather than built — for the tests.</summary>
+    internal bool LoadedFromDisk(string id) => _entries.TryGetValue(id, out Entry? e) && e.FromDisk;
 
     /// <summary>How many locators have an index entry on this node — for the tests.</summary>
     internal int Held => _entries.Count;
@@ -341,7 +509,11 @@ internal sealed partial class LocatorIndexes(
 
     /// <summary>Forgets a locator's index — when its item is gone.</summary>
     /// <param name="id">The locator's id.</param>
-    public void Forget(string id) => _entries.TryRemove(id, out _);
+    public void Forget(string id)
+    {
+        _entries.TryRemove(id, out _);
+        Discard(id);
+    }
 
     /// <summary>The stamp an index is built against: what changes when the layer's rows or the definition change.</summary>
     internal static string StampOf(PublishedLayer layer, Document document) =>
@@ -381,6 +553,35 @@ internal sealed partial class LocatorIndexes(
             string? version = (await LayerAsync(definition, CancellationToken.None).ConfigureAwait(false)).Layer is { } layer
                 ? await RegisteredTableVersion.OfAsync(contexts, layer, CancellationToken.None).ConfigureAwait(false)
                 : null;
+
+            // D-525: the first index after a start, or after one was let go, is read from this node's disk when what was
+            // kept is still the layer's — its stamp, and a registered table's version.
+            bool empty;
+
+            lock (entry.Gate)
+            {
+                empty = entry.Index is null;
+            }
+
+            if (empty && Kept(id, stamp, version) is { } onDisk)
+            {
+                watch.Stop();
+
+                lock (entry.Gate)
+                {
+                    entry.Building = null;
+                    entry.Index = new IndexGeocoder(onDisk.Index);
+                    entry.Stamp = stamp;
+                    entry.TableVersion = version;
+                    entry.BuiltAt = onDisk.BuiltAt;
+                    entry.BuildMilliseconds = onDisk.Milliseconds;
+                    entry.Error = null;
+                    entry.FromDisk = true;
+                    ReadFromDisk(logger, id, onDisk.Index.Count, watch.ElapsedMilliseconds);
+                    return (entry.Index, 200, null);
+                }
+            }
+
             (AddressIndex? index, int status, string? why) = await ReadAsync(definition, CancellationToken.None).ConfigureAwait(false);
             watch.Stop();
 
@@ -400,9 +601,14 @@ internal sealed partial class LocatorIndexes(
                 entry.BuiltAt = time.GetUtcNow();
                 entry.BuildMilliseconds = watch.ElapsedMilliseconds;
                 entry.Error = null;
+                entry.FromDisk = false;
                 Built(logger, id, index.Count, watch.ElapsedMilliseconds);
-                return (entry.Index, 200, null);
             }
+
+            // Kept for the next start (D-525); the request this build answers does not wait for the write.
+            DateTimeOffset builtAt = entry.BuiltAt;
+            _ = Task.Run(() => Keep(id, index, stamp, version, builtAt, watch.ElapsedMilliseconds), CancellationToken.None);
+            return (entry.Index, 200, null);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -511,6 +717,14 @@ internal sealed partial class LocatorIndexes(
     [LoggerMessage(EventId = 2592, Level = LogLevel.Information,
         Message = "Locator {Id}: its index was let go, nobody having asked for it in {Minutes} minutes; the next request builds it again. D-525.")]
     private static partial void Evicted(ILogger logger, string id, double minutes);
+
+    [LoggerMessage(EventId = 2593, Level = LogLevel.Information,
+        Message = "Locator {Id}: index of {Points} points read from this node's disk in {Milliseconds} ms, its layer unchanged since it was built. D-525.")]
+    private static partial void ReadFromDisk(ILogger logger, string id, int points, long milliseconds);
+
+    [LoggerMessage(EventId = 2594, Level = LogLevel.Warning,
+        Message = "Locator {Id}: the index could not be kept on this node's disk: {Reason} The next start builds it again. D-525.")]
+    private static partial void KeepFailed(ILogger logger, string id, string reason);
 
     [LoggerMessage(EventId = 2591, Level = LogLevel.Warning,
         Message = "Locator {Id}: the index could not be built: {Reason} ADR-326.")]

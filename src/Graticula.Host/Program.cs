@@ -317,7 +317,10 @@ public static class Program
         }
 
         // ADR-326: each locator's index on this node, built from its layer.
-        builder.Services.AddSingleton(locators);
+        // D-525: each index is also kept on this node's disk, under StatePath, so a restart reads it instead of building it.
+        builder.Services.AddSingleton(locators.IndexDirectory is null && locators.Persist
+            ? locators with { IndexDirectory = System.IO.Path.Combine(settings.StatePath, "locators") }
+            : locators);
         builder.Services.AddSingleton<Graticula.Host.Geocoding.LocatorIndexes>();
         builder.Services.AddHostedService<BackupScheduler>();
 
