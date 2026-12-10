@@ -128,7 +128,9 @@ function wmppStillNamed(layer, entry) {
   const PE = window.GraticulaPopupElements;
   const mode = (document.querySelector(`input[name="popMode-${layer.id}"]:checked`) || {}).value;
   if (PE && mode === "elements") {
-    const use = PE.expressionUses(layer.popupInfo || {}).find(u => u.name === name);
+    // D-604: the elements as the panel holds them, which may differ from the map's until Apply.
+    const popup = typeof wmpdPopup === "function" ? wmpdPopup(layer) : (layer.popupInfo || {});
+    const use = PE.expressionUses(popup).find(u => u.name === name);
     if (use) return `${label} is used by the ${use.element} element. Remove it there first.`;
   }
   const typed = [document.getElementById(`popTitle-${layer.id}`), mode === "text" ? document.getElementById(`popText-${layer.id}`) : null]
@@ -173,13 +175,16 @@ async function wmppSample(layer) {
   return feature ? { layer, feature, oid: (feature.attributes || {})[info.objectIdField || "objectid"] } : null;
 }
 
-/** Runs the draft's expression against a feature, fetching the layers it reads, and answers the sentence to show. */
-async function wmppTest(layer, draft) {
+/**
+ * Evaluates `popup`'s expressions against a feature of the layer — the one clicked last, else its first — fetching the
+ * layers they read. Answers { held, result } or null when the layer has no feature. D-604: the Pop-up panel's Arcade
+ * elements are tested through it too (webmap-popup-designer.js).
+ */
+async function wmppEvaluate(layer, popup) {
   const PA = window.GraticulaPopupArcade;
   const held = await wmppSample(layer);
-  if (!held) return { text: "The layer has no feature to test on.", bad: true };
+  if (!held) return null;
   const info = (wmRuntime.get(layer) || {}).info || {};
-  const popup = { title: "{expression/test}", expressionInfos: [{ name: "test", expression: draft.expression, returnType: draft.returnType }] };
   const compiled = PA.compile(popup);
   const kept = new Map();
   const FS = window.GraticulaArcadeFeatureSets;
@@ -206,7 +211,22 @@ async function wmppTest(layer, draft) {
       }
     }));
   }
-  const name = typeof wmFeatureName === "function" ? wmFeatureName(held) : `feature ${held.oid}`;
+  return { held, result };
+}
+
+/** A feature's name in a test's answer. */
+function wmppFeatureName(held) {
+  return typeof wmFeatureName === "function" ? wmFeatureName(held) : `feature ${held.oid}`;
+}
+
+/** Runs the draft's expression against a feature, fetching the layers it reads, and answers the sentence to show. */
+async function wmppTest(layer, draft) {
+  const PA = window.GraticulaPopupArcade;
+  const popup = { title: "{expression/test}", expressionInfos: [{ name: "test", expression: draft.expression, returnType: draft.returnType }] };
+  const ran = await wmppEvaluate(layer, popup);
+  if (!ran) return { text: "The layer has no feature to test on.", bad: true };
+  const { held, result } = ran;
+  const name = wmppFeatureName(held);
   if (result.errors.has("test")) return { text: `On ${name}: ${PA.readerNote(result.errors.get("test").message, result.errors.get("test").failedLayer)}`, bad: true };
   if (result.pending.has("test")) return { text: `On ${name}: it reads more layers than a test reads.`, bad: true };
   const value = PA.display(result.values.get("test"));

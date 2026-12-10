@@ -1856,11 +1856,14 @@ function wmPopupPanel(layer, run, key, title) {
     <label class="lkind" for="popTitle-${k}">Title — a field in braces is its value, as {${wmEscape((fields[0] || {}).name || "name")}}</label>
     <input type="text" id="popTitle-${k}" value="${wmEscape((popup && popup.title) || "")}" placeholder="${wmEscape(title)}">
     <fieldset class="popcontent"><legend>Content</legend>
-      ${elementsMode ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements" checked> The Map Viewer elements</label>` : ""}
+      ${elementsMode ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements" checked> The Map Viewer elements</label>`
+        // D-604: elements can be authored here too (webmap-popup-designer.js), for a pop-up that has none yet.
+        : typeof wmpdMarkup === "function" ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements"> Elements — text, fields, media, attachments, related records, Arcade</label>` : ""}
       <label class="check"><input type="radio" name="popMode-${k}" value="fields"${elementsMode || textMode ? "" : " checked"}> A list of fields</label>
       <label class="check"><input type="radio" name="popMode-${k}" value="text"${textMode ? " checked" : ""}> Text</label>
     </fieldset>
-    ${elementsMode && typeof wmppElementsMarkup === "function" ? wmppElementsMarkup(popup, k) : ""}
+    ${typeof wmpdMarkup === "function" ? wmpdMarkup(layer, run, k)
+      : elementsMode && typeof wmppElementsMarkup === "function" ? wmppElementsMarkup(popup, k) : ""}
     <div class="poptextpart">
       <label class="lkind" for="popText-${k}">Text</label>
       <textarea id="popText-${k}" rows="4" data-pop-text="${k}"
@@ -1962,10 +1965,14 @@ function wmApplyPopup(layer, reset = false) {
   // D-569: with the Map Viewer elements kept, an expression an element names must still be one the panel holds — a
   // deleted one would show as a dash in the pop-up (UX review of 2026-12-10).
   const PE = window.GraticulaPopupElements;
-  const orphaned = elementsMode && PE ? PE.expressionUses(before).filter(u => !expressionNames.has(u.name)) : [];
+  // D-604: the elements as the panel holds them (webmap-popup-designer.js), checked before they are written.
+  const authored = elementsMode && typeof wmpdElements === "function";
+  const elementsPopup = authored ? wmpdPopup(layer) : before;
+  const orphaned = elementsMode && PE && !authored ? PE.expressionUses(elementsPopup).filter(u => !expressionNames.has(u.name)) : [];
+  const elementProblems = !reset && authored ? wmpdProblems(layer) : [];
 
-  if (!reset && (unknown.length || orphaned.length)) {
-    const sentences = [];
+  if (!reset && (unknown.length || orphaned.length || elementProblems.length)) {
+    const sentences = [...elementProblems];
     if (unknown.length) sentences.push(`${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field or an expression" : "are not fields or expressions"} of this layer.`);
     for (const u of orphaned) sentences.push(`The ${u.element} element names {expression/${u.name}}, which is not an expression of this pop-up.`);
     const said = `${sentences.join(" ")} Nothing was applied.`;
@@ -1987,6 +1994,7 @@ function wmApplyPopup(layer, reset = false) {
     layer.popupInfo = {
       ...kept,
       ...(heldExpressions.length ? { expressionInfos: heldExpressions.map(e => ({ ...e })) } : {}),
+      ...(authored ? { popupElements: wmpdElements(layer) } : {}),
       title: wm$(`popTitle-${k}`).value.trim() || undefined,
       // A pop-up that does not say so hides a feature's attachments in ArcGIS clients (Field Maps among them); the
       // map's pop-up chooses fields, not whether photos stay visible (ArcGIS review, 2026-10-01).
@@ -2010,6 +2018,7 @@ function wmApplyPopup(layer, reset = false) {
   }
 
   if (typeof wmppForget === "function") wmppForget(layer);
+  if (typeof wmpdForget === "function") wmpdForget(layer);
   const said = reset
     ? `${layer.title} shows every field again. Save the map to keep it.`
     : `The pop-up of ${layer.title} is set in this map. Save the map to keep it.`;
