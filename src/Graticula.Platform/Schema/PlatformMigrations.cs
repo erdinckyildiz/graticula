@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(149);
+    public static SchemaVersion ComponentSchemaVersion => new(152);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -177,6 +177,7 @@ public static class PlatformMigrations
         AMemberSignsInWithACertificateOrWindowsV147,
         TheStoreRemembersItsFailoversV148,
         ANetworkServiceIsAnItemV149,
+        AMemberKeepsAppResourcesV152,
     ]);
 
     /// <summary>
@@ -635,6 +636,51 @@ public static class PlatformMigrations
 
         """
         create policy tenant_floor on network_service
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
+    /// <summary>
+    /// A member keeps files for the apps they use, as Portal's user app resources — ADR-321 §5.7, D-504.
+    /// </summary>
+    /// <remarks>
+    /// <b>152</b>, the slot this branch was given; renumbered at merge if another took it. <b>Expand</b>: a table nothing
+    /// older reads. Keyed by the member and the resource's key, cascading with the member, behind the tenant floor from
+    /// its first day.
+    /// </remarks>
+    private static Migration AMemberKeepsAppResourcesV152 => Migration.Expand(
+        new SchemaVersion(152),
+        "A member keeps files for the apps they use, as Portal's user app resources (ADR-321).",
+
+        """
+        create table if not exists user_resource (
+            principal_id uuid        not null references principal (id) on delete cascade,
+            key          text        not null,
+            client_id    text        null,
+            access       text        not null default 'userappprivate',
+            media_type   text        not null,
+            size         bigint      not null,
+            content      bytea       not null,
+            created_at   timestamptz not null default now(),
+            modified_at  timestamptz not null default now(),
+            tenant_id    uuid        not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            constraint user_resource_pk primary key (principal_id, key),
+            constraint user_resource_size_matches check (size = octet_length(content)),
+            constraint user_resource_key_present check (length(btrim(key)) > 0),
+            constraint user_resource_access_known check (access in ('userappprivate', 'userprivateallapps'))
+        )
+        """,
+
+        "create index if not exists user_resource_tenant on user_resource (tenant_id)",
+
+        "alter table user_resource enable row level security",
+
+        "alter table user_resource force row level security",
+
+        "drop policy if exists tenant_floor on user_resource",
+
+        """
+        create policy tenant_floor on user_resource
             using (graticula_tenant() is null or tenant_id = graticula_tenant())
             with check (graticula_tenant() is null or tenant_id = graticula_tenant())
         """);

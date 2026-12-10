@@ -741,6 +741,10 @@ public static class Program
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IItemResourceStore>(services =>
             new PostgresItemResourceStore(services.GetRequiredService<NpgsqlDataSource>()));
 
+        // ADR-321 §5.7, D-504: the files a member keeps for the apps they use, as Portal's user app resources.
+        builder.Services.AddSingleton<Graticula.Platform.Identity.IUserResourceStore>(services =>
+            new PostgresUserResourceStore(services.GetRequiredService<NpgsqlDataSource>()));
+
         // ADR-267: an item's metadata document and the comments members leave on it.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IItemMetadataStore>(services =>
             new PostgresItemMetadataStore(services.GetRequiredService<NpgsqlDataSource>()));
