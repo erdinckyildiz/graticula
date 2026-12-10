@@ -651,6 +651,297 @@ public static class ContingentValuesDocument
         return true;
     }
 
+    /// <summary>
+    /// Reads <c>deleteFromDefinition</c>'s <c>contingentValuesDefinition</c> — ADR-312 §5.5, amended 2026-12-10. Each entry
+    /// of <c>fieldGroups</c> names a group; one that lists contingent values by <c>id</c> (under <c>subTypes</c> or in its
+    /// own <c>contingentValues</c>, the two places the resource puts them) deletes those values, and one that lists none
+    /// deletes the group with its values. <b>INFERRED</b>: the reference's page does not mention contingent values.
+    /// </summary>
+    /// <param name="element">The <c>contingentValuesDefinition</c> object.</param>
+    /// <param name="groups">The groups to delete.</param>
+    /// <param name="values">The values to delete, each with the group it is named under.</param>
+    /// <param name="error">Why not, when it returns false.</param>
+    /// <returns>Whether it could be read.</returns>
+    public static bool TryReadDeletion(
+        JsonElement element, out List<string> groups, out List<(string Group, int Id)> values, out string? error)
+    {
+        groups = [];
+        values = [];
+        error = null;
+
+        if (!GroupsOf(element, out JsonElement list, out error))
+        {
+            return false;
+        }
+
+        foreach (JsonElement group in list.EnumerateArray())
+        {
+            if (Text(group, "name") is not { } name)
+            {
+                error = "A field group has no name.";
+                return false;
+            }
+
+            List<JsonElement> listed = [.. ValuesOf(group).SelectMany(k => k.Held.EnumerateArray())];
+
+            if (listed.Count == 0)
+            {
+                groups.Add(name);
+                continue;
+            }
+
+            foreach (JsonElement value in listed)
+            {
+                if (IdOf(value) is not { } id)
+                {
+                    error = $"A contingent value of '{name}' to delete has no id. A value is deleted by its id.";
+                    return false;
+                }
+
+                values.Add((name, id));
+            }
+        }
+
+        if (groups.Count == 0 && values.Count == 0)
+        {
+            error = "'contingentValuesDefinition' names no field group and no contingent value to delete.";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Reads <c>updateDefinition</c>'s <c>contingentValuesDefinition</c> — ADR-312 §5.5, amended 2026-12-10. A group
+    /// changes its <c>restrictive</c> and its <c>fields</c> where they are given; a contingent value, named by <c>id</c>
+    /// where the resource puts it, changes its <c>types</c> and <c>values</c> (in the resource's encoding, decoded with
+    /// the request's <c>stringDicts</c>), its <c>retired</c> and, under <c>subTypes</c>, its subtype. <b>INFERRED</b>: the
+    /// reference's page does not mention contingent values.
+    /// </summary>
+    /// <param name="element">The <c>contingentValuesDefinition</c> object.</param>
+    /// <param name="description">The layer's columns as a client sees them.</param>
+    /// <param name="existing">The layer's definition now.</param>
+    /// <param name="groups">The changes to groups.</param>
+    /// <param name="values">The changes to values.</param>
+    /// <param name="error">Why not, when it returns false.</param>
+    /// <returns>Whether it could be read.</returns>
+    public static bool TryReadUpdate(
+        JsonElement element,
+        LayerDescription description,
+        ContingentValues existing,
+        out List<FieldGroupChange> groups,
+        out List<ContingentValueChange> values,
+        out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(existing);
+
+        groups = [];
+        values = [];
+        error = null;
+
+        if (!GroupsOf(element, out JsonElement list, out error))
+        {
+            return false;
+        }
+
+        Dictionary<string, string[]> strings = StringDictsOf(element);
+        LayerSubtypes? subtypes = description.Subtypes;
+
+        foreach (JsonElement group in list.EnumerateArray())
+        {
+            if (Text(group, "name") is not { } name)
+            {
+                error = "A field group has no name.";
+                return false;
+            }
+
+            if (existing.Group(name) is not { } held)
+            {
+                error = $"The field group '{name}' does not exist on this layer; addToDefinition adds one. Nothing was applied.";
+                return false;
+            }
+
+            List<string>? named = Names(group);
+
+            if (named is null && group.TryGetProperty("contingentValues", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
+            {
+                named = Names(inner);
+            }
+
+            if (named is { Count: 0 })
+            {
+                error = $"The field group '{name}' is given no fields. A group keeps at least one; deleteFromDefinition deletes one.";
+                return false;
+            }
+
+            bool? restrictive = group.TryGetProperty("restrictive", out JsonElement r)
+                ? r.ValueKind switch
+                {
+                    JsonValueKind.True => true,
+                    JsonValueKind.False => false,
+                    _ => null,
+                }
+                : null;
+
+            if (restrictive is null && named is null && !ValuesOf(group).Any())
+            {
+                error = $"The field group '{name}' is named with nothing to change: restrictive, fields or contingent values.";
+                return false;
+            }
+
+            if (restrictive is not null || named is not null)
+            {
+                groups.Add(new FieldGroupChange(held.Name, restrictive, named));
+            }
+
+            FieldGroup target = held with { Fields = named ?? held.Fields };
+
+            foreach ((long? code, bool underSubtype, JsonElement listed) in ValuesOf(group))
+            {
+                foreach (JsonElement value in listed.EnumerateArray())
+                {
+                    if (IdOf(value) is not { } id)
+                    {
+                        error = $"A contingent value of '{name}' has no id. updateDefinition changes a value by its id; "
+                            + "addToDefinition adds one.";
+                        return false;
+                    }
+
+                    bool moves = underSubtype && subtypes is not null;
+                    long? subtype = moves ? code : existing.Values.FirstOrDefault(v => v.Id == id)?.Subtype;
+
+                    if (moves && code is null)
+                    {
+                        error = $"Contingent value {id} of '{name}' is under a subTypes entry with no code.";
+                        return false;
+                    }
+
+                    bool? retired = value.TryGetProperty("retired", out JsonElement said)
+                        ? said.ValueKind switch
+                        {
+                            JsonValueKind.True => true,
+                            JsonValueKind.False => false,
+                            JsonValueKind.Number when said.TryGetInt32(out int flag) && flag is 0 or 1 => flag == 1,
+                            _ => null,
+                        }
+                        : null;
+
+                    if (value.TryGetProperty("retired", out _) && retired is null)
+                    {
+                        error = $"Contingent value {id} of '{name}': retired is true, false, 1 or 0.";
+                        return false;
+                    }
+
+                    List<ContingentEntry>? entries = null;
+
+                    if (value.TryGetProperty("types", out _))
+                    {
+                        entries = ReadValue(value, target, description, subtypes, subtype, strings, out string? wrong);
+
+                        if (entries is null)
+                        {
+                            error = $"Contingent value {id} of '{name}': {wrong}";
+                            return false;
+                        }
+                    }
+                    else if (value.TryGetProperty("values", out _))
+                    {
+                        error = $"Contingent value {id} of '{name}' gives values without types.";
+                        return false;
+                    }
+
+                    if (entries is null && retired is null && !moves)
+                    {
+                        error = $"Contingent value {id} of '{name}' is named with nothing to change: types and values, or retired.";
+                        return false;
+                    }
+
+                    values.Add(new ContingentValueChange(id, held.Name, moves, subtype, retired, entries));
+                }
+            }
+        }
+
+        if (groups.Count == 0 && values.Count == 0)
+        {
+            error = "'contingentValuesDefinition' changes nothing.";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The <c>fieldGroups</c> array of a <c>contingentValuesDefinition</c>, or the reason there is none.</summary>
+    private static bool GroupsOf(JsonElement element, out JsonElement list, out string? error)
+    {
+        list = default;
+        error = null;
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            error = "'contingentValuesDefinition' is a JSON object.";
+            return false;
+        }
+
+        if (!element.TryGetProperty("fieldGroups", out list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+        {
+            error = "'contingentValuesDefinition' carries no fieldGroups.";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The request's <c>stringDicts</c>, by domain.</summary>
+    private static Dictionary<string, string[]> StringDictsOf(JsonElement element)
+    {
+        Dictionary<string, string[]> strings = new(StringComparer.Ordinal);
+
+        if (element.TryGetProperty("stringDicts", out JsonElement dicts) && dicts.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement dict in dicts.EnumerateArray())
+            {
+                if (Text(dict, "domain") is { } domain
+                    && dict.TryGetProperty("entries", out JsonElement entries) && entries.ValueKind == JsonValueKind.Array)
+                {
+                    strings[domain] = [.. entries.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.String ? e.GetString()! : e.ToString())];
+                }
+            }
+        }
+
+        return strings;
+    }
+
+    /// <summary>
+    /// A group's lists of contingent values where the resource puts them: under each <c>subTypes</c> entry, with its code,
+    /// or in the group's own <c>contingentValues</c> array (a layer without subtypes, ADR-314 §5.5).
+    /// </summary>
+    private static IEnumerable<(long? Code, bool UnderSubtype, JsonElement Held)> ValuesOf(JsonElement group)
+    {
+        if (group.TryGetProperty("subTypes", out JsonElement listed) && listed.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement kind in listed.EnumerateArray())
+            {
+                if (kind.ValueKind == JsonValueKind.Object
+                    && kind.TryGetProperty("contingentValues", out JsonElement held) && held.ValueKind == JsonValueKind.Array)
+                {
+                    yield return (kind.TryGetProperty("code", out JsonElement c) && c.TryGetInt64(out long read) ? read : null, true, held);
+                }
+            }
+        }
+
+        if (group.TryGetProperty("contingentValues", out JsonElement flat) && flat.ValueKind == JsonValueKind.Array)
+        {
+            yield return (null, false, flat);
+        }
+    }
+
+    /// <summary>A value's <c>id</c>, or a bare number standing for one.</summary>
+    private static int? IdOf(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int bare) ? bare
+        : value.ValueKind == JsonValueKind.Object && value.TryGetProperty("id", out JsonElement id) && id.TryGetInt32(out int read) ? read
+        : null;
+
     private static List<ContingentEntry>? ReadValue(
         JsonElement value,
         FieldGroup group,

@@ -116,7 +116,8 @@ internal static class WebhookEvents
 
     /// <summary>
     /// The change types this server raises — every one ArcGIS lists but <c>LayerDefinitionChanged</c>, since ADR-266
-    /// condition 1: there is no layer-level <c>updateDefinition</c> here to change one.
+    /// condition 1: the only layer-level <c>updateDefinition</c> here changes contingent values (ADR-312 §5.5, amended
+    /// 2026-12-10), which no door raises an event for (D-599).
     /// </summary>
     internal static readonly string[] ChangeTypesRaised =
     [

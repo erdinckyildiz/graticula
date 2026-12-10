@@ -583,4 +583,175 @@ internal static class ContingentValueEndpoints
 
         await Results.Json(new { success = true, addedContingentValueIds = added }).ExecuteAsync(context).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// <c>deleteFromDefinition</c> with a <c>contingentValuesDefinition</c> — ADR-312 §5.5, amended 2026-12-10 (D-475):
+    /// groups, with their values, or values by id. The layer is resolved, hosted and managed by the caller already.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="layer">The layer.</param>
+    /// <param name="root">The <c>deleteFromDefinition</c> object.</param>
+    /// <param name="contexts">The shapes.</param>
+    /// <param name="catalog">The admin catalogue.</param>
+    /// <param name="audit">The audit log.</param>
+    /// <param name="cancellation">The caller's.</param>
+    /// <returns>A task.</returns>
+    public static async Task DeleteFromDefinitionAsync(
+        HttpContext context,
+        PublishedLayer layer,
+        JsonElement root,
+        ServiceContexts contexts,
+        IAdminCatalog catalog,
+        IAuditLog audit,
+        CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+
+        if (await AloneAndWritableAsync(context, layer, root, "deleteFromDefinition").ConfigureAwait(false))
+        {
+            return;
+        }
+
+        ContingentValues held = layer.ContingentValues ?? ContingentValues.Empty;
+
+        if (!ContingentValuesDocument.TryReadDeletion(
+                root.GetProperty("contingentValuesDefinition"), out List<string> groups, out List<(string Group, int Id)> values,
+                out string? unreadable))
+        {
+            await Refuse(context, 400, unreadable!).ConfigureAwait(false);
+            return;
+        }
+
+        if (held.Deleting(groups, values, out List<int> removed, out string? missing) is not { } wanted)
+        {
+            await Refuse(context, 400, missing!).ConfigureAwait(false);
+            return;
+        }
+
+        // Nothing is judged again: taking a group or a value out cannot make what is left wrong.
+        if (!await catalog.SetContingentValuesAsync(layer.Id, wanted.IsEmpty ? null : wanted, cancellation).ConfigureAwait(false))
+        {
+            await Refuse(context, 404, $"No layer '{layer.Definition.Name}'.").ConfigureAwait(false);
+            return;
+        }
+
+        contexts.Forget(layer);
+
+        await AdminEndpoints.AuditAsync(
+            context, audit, "layer.contingentValues", layer.Definition.Name,
+            AdminEndpoints.Detail(new { deletedGroups = groups, deletedValues = removed }),
+            succeeded: true, cancellation).ConfigureAwait(false);
+
+        // INFERRED: ArcGIS documents no answer key for what went; the ids are said beside success, as addToDefinition's are.
+        await Results.Json(new { success = true, deletedContingentValueIds = removed }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>updateDefinition</c> with a <c>contingentValuesDefinition</c> — ADR-312 §5.5, amended 2026-12-10 (D-475): a
+    /// group's restrictive and fields, a value's entries, subtype and retired. The layer is resolved, hosted and managed
+    /// by the caller already.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="layer">The layer.</param>
+    /// <param name="root">The <c>updateDefinition</c> object.</param>
+    /// <param name="contexts">The shapes.</param>
+    /// <param name="catalog">The admin catalogue.</param>
+    /// <param name="audit">The audit log.</param>
+    /// <param name="cancellation">The caller's.</param>
+    /// <returns>A task.</returns>
+    public static async Task UpdateDefinitionAsync(
+        HttpContext context,
+        PublishedLayer layer,
+        JsonElement root,
+        ServiceContexts contexts,
+        IAdminCatalog catalog,
+        IAuditLog audit,
+        CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+
+        if (await AloneAndWritableAsync(context, layer, root, "updateDefinition").ConfigureAwait(false))
+        {
+            return;
+        }
+
+        (_, LayerDescription described) = await contexts.GetAsync(layer, cancellation).ConfigureAwait(false);
+        ContingentValues held = layer.ContingentValues ?? ContingentValues.Empty;
+
+        if (!ContingentValuesDocument.TryReadUpdate(
+                root.GetProperty("contingentValuesDefinition"), described, held,
+                out List<FieldGroupChange> groups, out List<ContingentValueChange> values, out string? unreadable))
+        {
+            await Refuse(context, 400, unreadable!).ConfigureAwait(false);
+            return;
+        }
+
+        if (held.Updating(groups, values, out List<int> changed, out string? missing) is not { } wanted)
+        {
+            await Refuse(context, 400, missing!).ConfigureAwait(false);
+            return;
+        }
+
+        // The groups as they will be, and the values this request changes — with every value of a group whose fields it
+        // changed, which must give an entry for each new field (ADR-312 §5.3). A value left alone is not judged again.
+        HashSet<string> touched = new(groups.Select(g => g.Name), StringComparer.OrdinalIgnoreCase);
+        FieldGroup[] judged = [.. wanted.Groups.Where(g => touched.Contains(g.Name) || wanted.Values.Any(v => changed.Contains(v.Id)
+            && string.Equals(v.FieldGroup, g.Name, StringComparison.OrdinalIgnoreCase)))];
+
+        if (judged.FirstOrDefault(g => !g.Fields.All(f => described.Fields.Any(c => c.Name == f))) is { } unknown)
+        {
+            string absent = unknown.Fields.First(f => !described.Fields.Any(c => c.Name == f));
+            await Refuse(context, 400,
+                $"The field group '{unknown.Name}' names '{absent}', which is not a field of this layer.").ConfigureAwait(false);
+            return;
+        }
+
+        ContingentValues fresh = new(judged, [.. wanted.Values.Where(v => changed.Contains(v.Id))]);
+
+        if (fresh.Refusal(described.Fields, described.Subtypes, layer.Definition.IntegerIdentityColumn) is { } wrong)
+        {
+            await Refuse(context, 400, wrong).ConfigureAwait(false);
+            return;
+        }
+
+        if (!await catalog.SetContingentValuesAsync(layer.Id, wanted, cancellation).ConfigureAwait(false))
+        {
+            await Refuse(context, 404, $"No layer '{layer.Definition.Name}'.").ConfigureAwait(false);
+            return;
+        }
+
+        contexts.Forget(layer);
+
+        await AdminEndpoints.AuditAsync(
+            context, audit, "layer.contingentValues", layer.Definition.Name,
+            AdminEndpoints.Detail(new { updatedGroups = groups.Select(g => g.Name).ToArray(), updatedValues = values.Select(v => v.Id).ToArray() }),
+            succeeded: true, cancellation).ConfigureAwait(false);
+
+        await Results.Json(new { success = true }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Refuses, and says true, when a document carries other keys beside <c>contingentValuesDefinition</c> or the layer's
+    /// definition may not be written.
+    /// </summary>
+    private static async Task<bool> AloneAndWritableAsync(HttpContext context, PublishedLayer layer, JsonElement root, string operation)
+    {
+        string[] others = [.. root.EnumerateObject().Select(p => p.Name).Where(n => n != "contingentValuesDefinition")];
+
+        if (others.Length > 0)
+        {
+            await Refuse(context, 400,
+                $"'{operation}' carries contingentValuesDefinition with {string.Join(", ", others)}. Nothing was applied: "
+                + "send the contingent values on their own (ADR-312 §5.5).").ConfigureAwait(false);
+            return true;
+        }
+
+        if (WriteRefusal(layer) is { } refusal)
+        {
+            await Refuse(context, 400, refusal).ConfigureAwait(false);
+            return true;
+        }
+
+        return false;
+    }
 }

@@ -191,8 +191,27 @@ rewritten behind the owner's back.
   returns as `addedContingentValueIds`. A document with both `fields` and `contingentValuesDefinition` is refused, and the
   caller sends them one at a time (the existing door applies fields; adding columns and naming them in a group in one
   call would order two writes this server makes in two transactions).
-- **`deleteFromDefinition` and `updateDefinition` of contingent values** are not served (D-475): the reference pages for
-  them do not mention contingent values, and Studio replaces the whole definition.
+- ~~**`deleteFromDefinition` and `updateDefinition` of contingent values** are not served (D-475): the reference pages for
+  them do not mention contingent values, and Studio replaces the whole definition.~~ *Amended 2026-12-10 (D-475 repaid):*
+  **ArcGIS's `deleteFromDefinition` and a layer's `updateDefinition` take a `contingentValuesDefinition` too**, in the
+  resource's own shape, so that what a client read from `contingentValues` is what it can send back. The reference pages
+  for both still say nothing of contingent values (read 2026-12-10, Enterprise and Online), so **every point below is
+  INFERRED** (§5.9, items 15–20):
+  - **`deleteFromDefinition`**: each `fieldGroups` entry names a group. One that lists contingent values — by `id`, under
+    `subTypes[].contingentValues` or in its own `contingentValues`, objects or bare numbers — deletes those values; one
+    that lists none deletes the group **and its values**, as Pro's *Delete Field Group* says deleting a group does. A group
+    or a value the layer does not have, or a value named under a group it does not belong to, is refused by name and
+    nothing is applied. The answer is `success` with **`deletedContingentValueIds`**, every id that went.
+  - **`updateDefinition`** (a layer's — the first layer-level `updateDefinition` here): a group named in `fieldGroups`
+    changes its `restrictive` and its `fields` where they are given (fields replace, as Pro's *Alter Field Group* says
+    they do); a value named by `id` changes its `types` and `values` (decoded with the request's `stringDicts`, as
+    `addToDefinition`'s are), its `retired` (`true`/`false`/`1`/`0`; absent keeps it, because the compact answer says
+    nothing of a live value) and, under `subTypes`, its subtype. Nothing is added — a group or a value the layer does
+    not have is refused, and `addToDefinition` adds — and the changed values, with every value of a group whose fields
+    changed, are judged again by §5.3. A group whose fields change must have its values given anew in the same request.
+  - Every other key of a layer's `updateDefinition` is **refused by name** (a layer's fields, domains, subtypes and
+    drawing are changed on its Studio pages); before this a layer's `updateDefinition` answered 404.
+  - None of the three doors raises a webhook event (D-599).
 - **Pro's publish** does not carry them (D-473, §5.8).
 
 ### 5.6 Studio
@@ -283,6 +302,15 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
 13. A group whose other fields hold a combination no value lists does not narrow a field's list (§5.6, 2026-11-23).
 14. A field another field leaves empty is not narrowed by that field (§5.6, 2026-11-23): an empty field has chosen
     nothing to narrow by. Not read from Esri's documentation; Pro's behaviour was not measured here.
+15. `deleteFromDefinition` and a layer's `updateDefinition` take `contingentValuesDefinition` in the resource's shape
+    (§5.5, 2026-12-10). Neither reference page mentions contingent values.
+16. A `deleteFromDefinition` group entry that lists no values deletes the group with its values; one that lists values
+    by `id` deletes only those (§5.5).
+17. `deleteFromDefinition` answers `deletedContingentValueIds` beside `success`, as `addToDefinition` answers
+    `addedContingentValueIds` (§5.5).
+18. `updateDefinition` changes in place and never adds; a missing group or value is a refusal, not an add (§5.5).
+19. An absent `retired` keeps a value's retirement; `0` or `false` un-retires it (§5.5).
+20. A layer's `updateDefinition` refuses every key but `contingentValuesDefinition` rather than ignoring it (§5.5).
 
 ## 6. Consequences
 
@@ -291,8 +319,9 @@ addresses those clients read; an owner writes them in Studio or with the ArcGIS 
 the model is the one grapy already speaks.
 
 **Negative.** Seven encoding readings rest on examples (§5.9). The offline replica and Pro's publish do not carry them
-(D-472, D-473). A protobuf reader is refused (D-474). A definition can only grow through ArcGIS's door and be replaced
-whole through Studio's (D-475). Data that breaks the definition is written by any client that ignores it — by decision.
+(D-472, D-473). A protobuf reader is refused (D-474). ~~A definition can only grow through ArcGIS's door and be replaced
+whole through Studio's (D-475).~~ *(2026-12-10: ArcGIS's doors now also change and shrink one, in a shape inferred from the
+resource's — §5.5.)* Data that breaks the definition is written by any client that ignores it — by decision.
 
 **State.** One nullable `jsonb` column on `layer` (migration 146), shared by every node because it is the catalogue; it
 travels in backups with the rest of the row. Nothing is held at runtime beyond the catalogue reads every layer already
@@ -321,7 +350,9 @@ makes. The Map Viewer keeps a layer's fetched definition for the life of the pag
   not allow, or refuses ones it does: §5.4's encoding is then measured against what the client expects.
 - Esri publishes the encoding of a text code, a range, `NULL`, or the mobile geodatabase's `ContingentValues` blob: §5.9
   and D-472 are revised.
-- A client asks for `f=pbf` (D-474) or sends `deleteFromDefinition` with contingent values (D-475). *Field Maps asked
+- A client asks for `f=pbf` (D-474) or sends `deleteFromDefinition` with contingent values (D-475) — *since 2026-12-10
+  answered in an inferred shape (§5.5); a client that sends another shape, or Esri documenting one, revises items 15–20
+  of §5.9.* *Field Maps asked
   for `f=pbf` on 2026-11-23; the service document now says JSON (§5.4), and D-474 records it.*
 - The owner wants the server to refuse an invalid combination: Alternative B is reopened.
 
