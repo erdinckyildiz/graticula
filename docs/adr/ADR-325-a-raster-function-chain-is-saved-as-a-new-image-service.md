@@ -104,6 +104,8 @@ already computes them; a second implementation would answer a saved slope differ
 | The job resources and status words | as ADR-222 read them | [docs/research/gp-research.md](../research/gp-research.md) |
 | Peak memory and time on a 10 000 × 10 000 DEM | **Measured 2026-12-08** on the development machine (Windows 11, Debug build, the fixture's PostgreSQL on the same disk) over a generated Float32 DEM in EPSG:3857, 10 m cells, uncompressed and tiled 512 × 512 (419 MB), uploaded through `/admin/coverages/upload` (19 s). Each figure is the whole job — submit to `esriJobSucceeded`, so it includes the overviews and the registration — with the server's working set sampled every 100 ms: **Slope 92.1 s, working set 191 → 263 MB (+72 MB), private bytes +83 MB**; Hillshade 70.4 s, +18 MB; RasterCalculator `a * 2 - 100` 53.3 s, +49 MB. The slope at three cells matched the analytic slope of the generating surface to four decimals (1.8758°, 3.2651°, 2.1292°). The result file is 388 MB with a 91 MB overview file: deflate does little for a float slope. Memory is bounded by the block, as §5.5 intends; time is about 1 µs a cell. | scratchpad `bench.py`, `ident.py`; the DEM is `D:\temp\g4r-bench\dem10k.tif` (`makedem.py`) |
 | The ArcGIS API for Python's `generate_raster` asks the portal's `createService` with `outputType=imageService` first, reads and titles the item it is answered, passes its id as `outputName.itemProperties.itemId`, and after the job updates that item's `properties` and deletes its placeholder | Observed 2026-12-08 against the fixture, every request logged by patching `requests` in the client (no source read): `arcgis` in `D:\temp\arcgis-env` | §5.12, D-523 |
+| **Why the Python API's bookkeeping arrived without a token (D-523)**: it did not leave without one. Its `EsriBuiltInAuth` — the handler a password sign-in to a portal installs (`gis/_impl/_con/_connection.py` 614) — adds `X-Esri-Authorization` to every request (`auth/_auth/_token.py` 856–858), and its response hook `handle_401` (883–917) answers **any HTTP status from 400 to 499** by sending the same request again with the header removed and the address remembered in `_no_go_token`. The tokenless `update`, `portals/self/roles`, `items/{id}/data` and layer-form `submitJob` seen on 2026-12-08 were each that resend, after this server had refused the signed-in request with a 4xx status: `update` 400 *Item does not exist* (an image service's item was not one the portal update could reach), `roles` 404 (no route), `data` 400 (a promised id unknown to it), `submitJob` 400 (the function refused). Nothing this server advertised made the client drop the token | Observed 2026-12-10 with every request logged at `HTTPAdapter.send`, both attempts visible: each refused signed-in request is followed by the same request with no token; the client source read in `D:\temp\arcgis-env` (`arcgis` 2.4.3) | §5.13, D-523 |
+| After §5.13, the dictionary form (`generate_raster({...}, function_arguments={"Raster": {"url": …}})`) and the layer form `remap(slope(layer)).save(name)` both run end to end and return the image service's `Item`, with **no request leaving without the token** after sign-in. `generate_raster(layer)` with a layer rather than a function is not a layer form: the client sends `str(layer)` under the task's `GPString` and then reads `resp["jobId"]` without looking for an error (`geoprocessing/_tool.py` 826–831), so any refused submission raises `KeyError: 'jobId'` there, from ArcGIS as from here | Observed 2026-12-10 against the fixture | §5.13, condition 4 |
 | The Maps SDK for JavaScript's `ImageryLayer` draws a result | Observed 2026-12-08, SDK 4.31 in headless Chrome (swiftshader): the layer loaded (`pixelType` f32, wkid 3857), asked `/`, `keyProperties`, `histograms`, `rasterFunctionInfos`, `exportImage` (LERC) and `identify`; its pixel block was 700 × 700 valid cells from 0.0155 to 3.435 degrees, and `identify` at cell (5000, 5000) answered 1.875761866569519 — the analytic 1.8758 | scratchpad `sdkimagery.py`, `D:\temp\g4r-bench\sdk-slope.png` |
 | A server stopped mid-run fails the job | Observed 2026-12-08: a 10k slope submitted, the fixture stopped 12 s in while `esriJobExecuting`, started again; the job read `esriJobFailed` 61 s later, the lease's reclaim. Its half-written 129 MB file stayed among the tool outputs under a finished file's name — repaired (§5.6) | scratchpad `restart.py` |
 
@@ -198,6 +200,27 @@ already computes them; a second implementation would answer a saved slope differ
     promised id then reads as its item. The promise is held in memory (INFERRED h): nothing is written to the database
     for a thing that may never exist.
 
+13. **What the Python API reads and writes around a run is answered to the signed-in member** *(added 2026-12-10, D-523 —
+    §4)*. An image service's item is reachable by the portal's item `update` as its service's: its summary, description,
+    tags, credits, terms and categories are written as a feature service's are, `properties` is passed over as every item
+    update here passes it over, and a title other than its name is refused by name, because the item is titled with its
+    name and a title kept on the service would never be read back. `items/{id}/data` of a promised id is an image service
+    item's, `{}`. `portals/{id}/roles` lists the organisation's roles. A refusal of a signed-in member's `submitJob` is the
+    GP error shape with HTTP 200; one with no identity keeps 401. `functionArguments` sent as JSON `null` is no arguments,
+    and a layer printed as text is refused naming `save()`. **No write is accepted without an identity**: every change is
+    the client's own signed-in request, answered.
+14. **INFERRED** (2026-12-10, not settled by a document read; for the owner to confirm):
+    k. HTTP 200 for a signed-in member's refused submission (§5.13). Esri's pages do not state a status; the client's
+       `handle_401` resends every 4xx without its token, which is a design only a client written against servers that
+       answer a refused parameter with 200 can afford.
+    l. Which roles `portals/self/roles` lists: `viewer`, `data_editor` and every role an administrator made, not `user`,
+       `publisher` or `administrator`. Esri's page says the resource "lists the organization's custom roles" and its
+       example names Viewer and Data Editor, which ArcGIS calls pre-built custom roles; its three built-in roles are
+       read as `org_user`, `org_publisher` and `org_admin`, as this server reports its own three. A role's id is its name,
+       `created` and `modified` are left out because no role keeps them, `returnPrivileges=true` is refused by name, and
+       a caller with no identity is refused.
+    m. An image service item's title refused rather than written (§5.13), and `properties` passed over, not kept.
+
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the content:publishFeatures privilege, one run at a time on the server and at most two unfinished runs per member among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
 **Confirmed by the owner 2026-12-09** (*"Hepsi yazıldığı gibi"*), the night's further INFERRED choices, made while
@@ -205,6 +228,8 @@ narrowing D-524 and repaying D-531 and D-522: a job is finished as Cancelled onl
 `tool.run`, so a seed or an export sent that state is left unchanged; a GenerateRaster job reports its percent as the
 documented step progressor, `{type: "step", message: "N% done", percent: N}`; an image whose no-data value is NaN or
 infinite leaves `noDataValue` out of its service document rather than failing it.
+
+**Confirmed by the owner 2026-12-10** (*"Hepsi yazıldığı gibi"*), §5.14 (k)–(m), asked with what each is: a signed-in member's refused GenerateRaster submission answered with HTTP 200 and the code in the body, a caller with no identity still 401; `portals/self/roles` listing only the custom roles, a role's id its name, `returnPrivileges` refused; an image service item's title refused rather than written, and `properties` passed over. The marking is kept as the record of how each was decided.
 
 ## Conditions
 
@@ -225,10 +250,16 @@ infinite leaves `noDataValue` out of its service document rather than failing it
 3. **Measured.** Peak working set and elapsed time for a slope over a generated 10 000 × 10 000 Float32 DEM, written
    into §4. **DISCHARGED 2026-12-08** — 92.1 s, +72 MB working set (§4).
 4. **A real client: the ArcGIS API for Python.** `arcgis.raster.analytics.generate_raster` against a fixture makes the
-   new imagery layer. **PARTLY DISCHARGED 2026-12-08** — with the dictionary form of the function the API's request
+   new imagery layer. ~~**PARTLY DISCHARGED 2026-12-08** — with the dictionary form of the function the API's request
    sequence runs here end to end (§5.12): the job succeeds and the image service is made, in the caller's content.
    The client then sends its own `item.update(properties=…)` with no token and raises when it is refused, and the
-   layer form `generate_raster(remap(slope(layer)))` is sent as `str(layer)`: [D-523](../architecture-debt.md).
+   layer form `generate_raster(remap(slope(layer)))` is sent as `str(layer)`: [D-523](../architecture-debt.md).~~
+   **DISCHARGED 2026-12-10** — `arcgis` 2.4.3's `generate_raster` with the dictionary form, and the layer form
+   `remap(slope(layer)).save(name)`, each make the image service and return its `Item` (type *Image Service*) without
+   raising, every request after sign-in carrying the token. The "unauthenticated" requests were the client's own resend
+   of a request this server had refused with a 4xx status (§4, §5.13); each refusal is now an answer.
+   `GenerateRasterConformanceTests` asserts what the client sends afterwards: the `properties` update under the promised
+   id, its tags read back, a title refused, `data`, `roles`, and refusals answered 200 with their code.
 5. **A real client: the Maps SDK.** An `ImageryLayer` on the result draws in a headless browser. **DISCHARGED
    2026-12-08** — SDK 4.31, the 10k slope drawn and identified (§4).
 6. **The Studio screen** at phone (390 px) and desktop width, reviewed by the ux-designer agent. **DISCHARGED
@@ -260,4 +291,5 @@ ADR-009, ADR-136, ADR-139, ADR-151, ADR-156, ADR-170, ADR-222, ADR-281, D-324, D
 
 - Raster jobs seen waiting behind feature analyses, or the reverse: Alternative C, a kind of its own.
 - A client sending `itemId`/`url` output or `.rft.xml` functions in practice.
+- Evidence of the HTTP status ArcGIS gives a refused `submitJob` (§5.14 k), from a real ArcGIS Enterprise.
 - An owner decision on a raster analysis privilege of its own.

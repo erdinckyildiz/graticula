@@ -220,7 +220,11 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
             {
                 form["f"] = "json";
                 (int refused, JsonElement why) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/submitJob", form);
-                Assert.Equal(400, refused);
+
+                // D-523: HTTP 200 with the code in the body, as a GP service answers a refused parameter. The ArcGIS API for
+                // Python resends any 4xx without its token, and the member then read "sign in" instead of this.
+                Assert.Equal(200, refused);
+                Assert.Equal(400, why.GetProperty("error").GetProperty("code").GetInt32());
                 Assert.Contains(named, why.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
             }
 
@@ -318,7 +322,8 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
                     ["outputName"] = Json(new { serviceProperties = new { name = $"zz_other_{stamp}" }, itemProperties = new { itemId } }),
                     ["f"] = "json",
                 });
-            Assert.Equal(400, unpromised);
+            Assert.Equal(200, unpromised);
+            Assert.Equal(400, notPromised.GetProperty("error").GetProperty("code").GetInt32());
             Assert.Contains("promised", notPromised.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
 
             JsonElement kept = await RunAsync(http, root, token, new Dictionary<string, string>
@@ -334,6 +339,42 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
             Assert.Equal("Image Service", written.GetProperty("type").GetString());
             Assert.EndsWith($"/rest/services/hosted/{promised}/ImageServer", written.GetProperty("url").GetString(), StringComparison.Ordinal);
             Assert.Equal("Slope of a plane", written.GetProperty("snippet").GetString());
+
+            // D-523: what the Python API sends after the run, signed in, is answered — the image service's item is its
+            // service's to update, under the promised id; its data is an image service item's, nothing; and the roles it
+            // reads to name a member's role are listed.
+            (int dataStatus, JsonElement data) = await SendAsync(http, token, HttpMethod.Get, $"{root}/sharing/rest/content/items/{itemId}/data?f=json");
+            Assert.True(dataStatus == 200 && data.ValueKind == JsonValueKind.Object && !data.TryGetProperty("error", out _), data.ToString());
+
+            (int bookkept, JsonElement bookkeeping) = await SendAsync(http, token, HttpMethod.Post, $"{root}/sharing/rest/content/users/ci/items/{itemId}/update",
+                new Dictionary<string, string>
+                {
+                    ["properties"] = Json(new { jobUrl = $"{root}{Service}/GenerateRaster/jobs/x", jobType = "GPServer", jobId = "x", jobStatus = "completed" }),
+                    ["f"] = "json",
+                });
+            Assert.True(bookkept == 200 && bookkeeping.GetProperty("success").GetBoolean(), bookkeeping.ToString());
+            Assert.Equal(itemId, bookkeeping.GetProperty("id").GetString());
+
+            (_, JsonElement retagged) = await SendAsync(http, token, HttpMethod.Post, $"{root}/sharing/rest/content/users/ci/items/{itemId}/update",
+                new Dictionary<string, string> { ["tags"] = "slope,d523", ["f"] = "json" });
+            Assert.False(retagged.TryGetProperty("error", out _), retagged.ToString());
+            (_, JsonElement tagged) = await SendAsync(http, token, HttpMethod.Get, $"{root}/sharing/rest/content/items/{itemId}?f=json");
+            Assert.Contains("d523", tagged.GetProperty("tags").EnumerateArray().Select(t => t.GetString()));
+
+            // Its title is its name, which an update does not change; said by name rather than kept and never shown.
+            (_, JsonElement retitled) = await SendAsync(http, token, HttpMethod.Post, $"{root}/sharing/rest/content/users/ci/items/{itemId}/update",
+                new Dictionary<string, string> { ["title"] = "Another title", ["f"] = "json" });
+            Assert.Contains("its name", retitled.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+
+            (int rolesStatus, JsonElement roles) = await SendAsync(http, token, HttpMethod.Post, $"{root}/sharing/rest/portals/self/roles",
+                new Dictionary<string, string> { ["start"] = "1", ["num"] = "100", ["f"] = "json" });
+            Assert.True(rolesStatus == 200 && roles.TryGetProperty("roles", out _), roles.ToString());
+            string?[] roleIds = [.. roles.GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("id").GetString())];
+            Assert.Contains("viewer", roleIds);
+            Assert.DoesNotContain("administrator", roleIds);
+            Assert.Equal(-1, roles.GetProperty("nextStart").GetInt32());
+            (int anonymousRoles, JsonElement unseen) = await SendAsync(http, null, HttpMethod.Get, $"{root}/sharing/rest/portals/self/roles?f=json");
+            Assert.True(unseen.TryGetProperty("error", out _), $"{anonymousRoles} {unseen}");
         }
         finally
         {

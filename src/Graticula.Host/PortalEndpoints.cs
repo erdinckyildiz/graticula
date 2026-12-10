@@ -248,6 +248,11 @@ internal static partial class PortalEndpoints
         Discoverable(app, $"{Path}/portals/regions", RegionsAsync)
             .Governed(SharingGovernedExtensions.ByFiltering);
 
+        // <b>The organisation's roles — D-523, 2026-12-10.</b> The ArcGIS API for Python asks portals/self/roles to name a
+        // member's role whenever it reads a user, and was answered 404.
+        Discoverable(app, $"{Path}/portals/{{id}}/roles", RolesAsync)
+            .Governed(SharingGovernedExtensions.ByFiltering);
+
         // POST as well as GET, because a portal search is a search: Pro sends `q`
         // in a form body when it is long enough to be worth one.
         app.MapMethods($"{Path}/community/groups", ["GET", "HEAD", "POST"], GroupsAsync)
@@ -1190,6 +1195,75 @@ internal static partial class PortalEndpoints
                 orgCapabilities = Array.Empty<string>(),
             })
             : Unknown("Organization");
+
+    /// <summary>The organisation's roles, as the portal's <c>Roles</c> resource lists them — D-523.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The roles ArcGIS lists here, which are not all of them.</b> Esri's reference says the resource "lists the
+    /// organization's custom roles", and its example names Viewer and Data Editor beside custom ones: an ArcGIS portal's
+    /// pre-built custom roles. Administrator, Publisher and User are its three built-in roles, which a member reads as
+    /// <c>org_admin</c>, <c>org_publisher</c> and <c>org_user</c> (<see cref="RoleOf"/>) and which the list leaves out. This
+    /// server's five (ADR-018 §3c) are read the same way: <c>viewer</c> and <c>data_editor</c> are listed with every role an
+    /// administrator made, and <c>user</c>, <c>publisher</c> and <c>administrator</c> are not. INFERRED, from the reference's
+    /// sentence and its example.
+    /// </para>
+    /// <para>
+    /// <b>The role's name is its id</b>, since this server keys a role by its name. <c>created</c> and <c>modified</c> are
+    /// left out rather than invented, because no role here keeps either. <c>returnPrivileges=true</c> is refused by name:
+    /// a role's privileges are this server's (ADR-018), and a list in ArcGIS's words is per member, not per role
+    /// (<see cref="PrivilegesOf"/>). INFERRED, both.
+    /// </para>
+    /// <para>
+    /// <b>To members only.</b> Who may read the list is not stated on Esri's page; a portal keeps its organisation to its
+    /// members, and so does this one. A refusal is a JSON error with HTTP 200, as ArcGIS answers it.
+    /// </para>
+    /// </remarks>
+    private static async Task<IResult> RolesAsync(HttpContext context, string id, IRoleDirectory roles, CancellationToken cancellation)
+    {
+        RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
+
+        if (!IsThisPortal(context, id))
+        {
+            return PortalError(400, "Organization does not exist or is inaccessible.");
+        }
+
+        if (current.Principal.IsAnonymous)
+        {
+            return PortalError(403, "You do not have permissions to access this resource or perform this operation.");
+        }
+
+        IFormCollection form = context.Request.HasFormContentType
+            ? await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false)
+            : FormCollection.Empty;
+
+        string Sent(string key) => form.TryGetValue(key, out Microsoft.Extensions.Primitives.StringValues posted) && posted.Count > 0
+            ? posted.ToString()
+            : context.Request.Query[key].ToString();
+
+        if (string.Equals(Sent("returnPrivileges").Trim(), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return PortalError(400, "'returnPrivileges' is not offered: a role's privileges are listed in Server › Roles, and "
+                + "portals/self names the ones the caller holds.");
+        }
+
+        int start = int.TryParse(Sent("start"), out int s) && s >= 1 ? s : 1;
+        int num = int.TryParse(Sent("num"), out int n) && n >= 0 ? Math.Min(n, 100) : 10;
+
+        RoleGrant[] listed = [.. (await roles.ListAsync(cancellation).ConfigureAwait(false))
+            .Where(r => r.Name is not (Roles.User or Roles.Publisher or Roles.Administrator))];
+
+        RoleGrant[] page = [.. listed.Skip(start - 1).Take(num)];
+        int next = start - 1 + page.Length;
+
+        return Results.Ok(new
+        {
+            total = listed.Length,
+            start,
+            num = page.Length,
+            nextStart = next < listed.Length ? next + 1 : -1,
+            roles = page.Select(r => new { id = r.Name, name = r.Name, description = r.Description }),
+        });
+    }
 
     /// <summary>The regions this portal can be set to: the world, which is the only one it has.</summary>
     /// <remarks>An array rather than an object, as Portal answers it.</remarks>
@@ -2521,6 +2595,15 @@ internal static partial class PortalEndpoints
         }
 
         if (images.Any(coverage => string.Equals(CoverageItemId(coverage), id, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Results.Ok(new { });
+        }
+
+        // ADR-325 §5.12, D-523: an image service promised to this caller for GenerateRaster has an image service item's data,
+        // nothing, before it is written and after. The Python API reads it before and after the run, and was answered
+        // "does not exist" for the item it had just been given.
+        if (context.Features.Get<RequestPrincipal>() is { Principal.IsAnonymous: false } caller
+            && context.RequestServices.GetService<RasterOutputReservations>()?.Find(id, caller.Principal.Id) is not null)
         {
             return Results.Ok(new { });
         }

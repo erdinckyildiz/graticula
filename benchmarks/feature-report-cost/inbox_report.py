@@ -2,7 +2,9 @@
 member, reported by that member through the form's Inbox — time, the server's peak working set while it answers, and
 the answer's size; then a 25-submission separate PDF report. Prints numbers only; no tokens or passwords.
 
-usage: python inbox_report.py <root> <admin name> <admin password file> <server pid> [records]"""
+usage: python inbox_report.py <root> <admin name> <admin password file> <server pid> [records]
+needs: psutil, requests, pillow, numpy. What it makes is removed when it ends, a failed run included."""
+import atexit
 import io
 import json
 import os
@@ -40,6 +42,22 @@ def call(method, path, token, **kw):
 
 
 admin = login(admin_name, admin_password)
+
+
+def clean_up():
+    # Registered before anything is made, so a run that fails part-way leaves nothing behind on the server it measured
+    # (2026-12-10: a missing numpy left a member, a form and three services on the showcase).
+    name = f"zz_measure_{run}"
+    headers = {"Authorization": f"Bearer {admin}"}
+    for suffix in ("_inbox", "_submit", ""):
+        s.delete(f"{root}/admin/featureservices/{name}{suffix}?folder=hosted&drop=true", headers=headers)
+    if "item" in globals():
+        s.delete(f"{root}/content/documents/{item}", headers=headers)
+    s.delete(f"{root}/admin/members/{name}?deleteOwned=true", headers=headers)
+    print("cleaned up")
+
+
+atexit.register(clean_up)
 
 # ---- a member
 member = f"zz_measure_{run}"
@@ -148,9 +166,4 @@ measured("25 records, separate PDF (zip), as the member through the Inbox",
 measured(f"{count} records, merged PDF, as the member through the Inbox",
          {"template": "measure.docx", "objectIds": object_ids, "mode": "merged", "name": "All", "format": "pdf"})
 
-# ---- clean up what this made
-for suffix in ("_inbox", "_submit", ""):
-    s.delete(f"{root}/admin/featureservices/{form_id}{suffix}?folder=hosted&drop=true", headers={"Authorization": f"Bearer {admin}"})
-s.delete(f"{root}/content/documents/{item}", headers={"Authorization": f"Bearer {admin}"})
-s.delete(f"{root}/admin/members/{member}?deleteOwned=true", headers={"Authorization": f"Bearer {admin}"})
-print("cleaned up")
+# ---- what this made is removed by clean_up, at exit

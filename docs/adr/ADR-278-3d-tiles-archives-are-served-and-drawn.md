@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-10; `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `MEDIUM` |
 | **Decided** | 2026-11-07. **3D Tiles, `.3tz` and Gaussian splat are in scope by the owner's decision** ([ADR-272](ADR-272-owner-decisions-on-3d-scope.md) §5.5). This is the first step, the archive. The address, the item type and the reading are this ADR's. |
 | **Supersedes** | v1-scope's *"3D Tiles stays out"*, as far as archives go (ADR-272 amended the row). |
@@ -141,6 +141,7 @@ ADR-269, ADR-272 §5.5, ADR-273, ADR-274.
      upgraded archive drawn on 2026-12-09 is already its partial evidence. A tileset added by an address elsewhere is
      not looked inside (the viewer cannot read another origin's tiles without its CORS), and a tileset of mixed content
      is judged by its first tile (`INFERRED`).
+   **DISCHARGED 2026-12-10 — by the owner's decision** that the Lyon archive is enough (*"Lyon yeterli, kapat"*), asked with what it is: a city's photogrammetry, published openly as 3D Tiles, upgraded and packed into a `.3tz` by an open tool (3d-tiles-tools) rather than written as `.3tz` by a photogrammetry tool, which no public archive is (searched 2026-11-20). An archive from a customer or a vendor's trial is still the better test the day one arrives.
 2. **3D Tiles 1.0 content** (b3dm): measured whether the SDK draws it, and the answer said where a 1.0 archive is
    added. *(Discharged 2026-11-07: an archive of the same box as b3dm in a 1.0 tileset was kept, served and loaded, and
    SDK 4.34 created no layer view for it. 1.0 content is not drawn, and adding one now says so. Drawing it is a

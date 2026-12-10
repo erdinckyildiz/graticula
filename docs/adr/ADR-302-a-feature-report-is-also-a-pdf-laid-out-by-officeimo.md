@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-10; `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `MEDIUM` — thirteen public Survey123 templates, filled and laid out on Windows and on the showcase's own image on arm64, compared page by page with the PDF Microsoft Word 16 exported of the same documents (§4); two of the thirteen were refused by the engine until 2026-11-20, when both were worked around (condition 1), and none of the documents is a customer's |
 | **Decided** | 2026-11-17, evening, by the owner: *"bence pdf'i de ekleyelim"*, reversing the morning's *"Yalnız Word kalsın"* ([ADR-301](ADR-301-a-feature-report-is-a-word-template-filled-per-record.md) §5.14). The engine was chosen with the owner in three steps the same evening: LibreOffice was set aside as too heavy (*"kullanabileceğimiz daha lightweight bir şey yok mu?"*), MigraDoc chosen and then dropped when its licence was read (§2 B), and *"başka bir şey bak. githubta falan yok mu?"* found OfficeIMO, measured before it was adopted (*"başla"*). |
 | **Supersedes** | [ADR-301](ADR-301-a-feature-report-is-a-word-template-filled-per-record.md) §5.7 and §5.9 (p), which said no PDF |
@@ -173,6 +173,7 @@ the PDF Microsoft Word 16 exported of the same document. Prototype in the sessio
    - **Left: both on the showcase's image**, arm64 with the four font packages, where §4 measured the prototype slower
      (0.5–14.3 s); the scripts are in
      [benchmarks/feature-report-cost/](../../benchmarks/feature-report-cost/) (`engine_templates.py`, `inbox_report.py`).
+   **DISCHARGED 2026-12-10 — on the showcase's image** (v1.0.537, arm64, with the four font packages; the owner's permission of the same day). **The thirteen templates**, the same merged three-record documents, through `dotnet /app/reportpdf/Graticula.Report.Pdf.dll` inside the running server's container, started as `ReportPdf` starts it (1 GiB heap limit, workstation GC, `HOME` at the report fonts), its resident set read from the host's `/proc` every 20 ms ([engine_templates_container.py](../../benchmarks/feature-report-cost/engine_templates_container.py)): **all thirteen laid out, 3.2–22.0 s each, peak 134–275 MB** — the slowest (`91eee278`) at 37 % of §5.2's minute, the largest (`bc592744`, 275 MB; `9c7598e4`, 273 MB) under a fifth of the 1.5 GB bound. Linux's resident set is not Windows' working set, so the two runs' memory is not one series; the 800 MB that three templates passed on Windows did not appear here. **The 25-submission separate PDF report with photographs**, through the server by a member reading through the Inbox: **42.5 s, 12.3 MB zipped, the engine's child 107 MB at its peak**, the server's resident set unmoved (+1 MB) — slower than Windows' 22.7 s, as §4 measured the prototype slower on arm64, and inside a request's patience. A merged PDF of 100 such records: 10.3 s, 49.2 MB, the child 491 MB.
 
 ## 8. Dependencies
 

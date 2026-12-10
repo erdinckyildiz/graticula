@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Status** | `ACCEPTED` — every condition discharged by 2026-12-10; `ACCEPTED WITH CONDITIONS` until then |
 | **Confidence** | `MEDIUM` — the syntax is Survey123's public documentation and every part of it built is tested on documents written in the tests; thirteen public templates written by Survey123 users and by Esri were filled on a fixture and opened in Microsoft Word (§5.12) and, on 2026-12-09, in LibreOffice (condition 1); every choice the public pages do not settle is this session's (§5.9–§5.12, [Q-237](../open-questions.md)) |
 | **Decided** | 2026-11-17, overnight, on the owner's instruction *"gece, gerçek formlarla ve henüz olmayan her şeyi tamamla. yavaştan survey123'yi de bitirelim"* — finish what is not built yet, and finish Survey123. [ADR-287](ADR-287-a-form-is-an-xlsform-filled-online-or-off.md) §5.9 (h), confirmed by the owner 2026-11-09, left the feature report to *"a later ADR"*; this is it. Nothing here was put to the owner: every choice the public pages leave open is **INFERRED** in §5.9 and listed as [Q-237](../open-questions.md). |
 | **Supersedes** | — |
@@ -341,6 +341,7 @@ the requests a report makes, not a port to a library.
    two reports at once per node multiplies — two such reports would add about 0.5 GB. **Left: the same run on the showcase**
    (arm64, its own memory and disk), which tonight's brief does not let this session touch; the script is
    [benchmarks/feature-report-cost/inbox_report.py](../../benchmarks/feature-report-cost/inbox_report.py) and takes the server's address, an administrator and the server's process id.
+   **DISCHARGED 2026-12-10 — on the showcase** (v1.0.537, arm64, 6 cores, 7.9 GB; the owner's permission of the same day), by the same script run on the host against `https://demo.graticula.com`, with the server's own process watched: 100 records with a photograph each (49.2 MB) submitted in 34.8 s; **the separate `.docx` report of the 100 through the Inbox, 5.38 s, 45.5 MB zipped, the server's resident set 1,269 → 1,510 MB (+242)**; the merged `.docx`, 4.72 s, 45.3 MB, +171 MB. Against §5.9 (e): a request's patience is kept with room, and the rise is what Windows measured (+240 MB for the same 49 MB of pictures, about five times their size), so two reports at once per node still add about 0.5 GB — on a 7.9 GB host whose server rests at 1.25 GB. The run's member, form and services were removed after it.
 
 ## 8. Dependencies
 

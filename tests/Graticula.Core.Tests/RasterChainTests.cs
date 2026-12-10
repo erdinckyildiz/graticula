@@ -223,6 +223,7 @@ public sealed class RasterChainTests
 
     [Theory]
     [InlineData("<RasterFunctionTemplate/>", null, ".rft.xml")]
+    [InlineData("<ImageryLayer url:\"https://h/rest/services/hosted/dem/ImageServer\">", null, "save(")]
     [InlineData("Slope", "{\"Raster\":{\"uri\":\"s3://x\"}}", "uri")]
     [InlineData("{\"rasterFunction\":\"Slope\",\"outputPixelType\":\"U8\",\"rasterFunctionArguments\":{\"Raster\":\"$$\"}}", "{\"Raster\":" + Url + "}", "outputPixelType U8")]
     [InlineData("{\"rasterFunction\":\"Slope\",\"rasterFunctionArguments\":{}}", "{\"Raster\":" + Url + ",\"ZFactor\":2}", "'ZFactor'")]
@@ -235,6 +236,17 @@ public sealed class RasterChainTests
     {
         Assert.False(RasterChain.TryParse(rasterFunction, functionArguments, out _, out string? error));
         Assert.Contains(named, error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// D-523: the ArcGIS API for Python's <c>ImageryLayer.save()</c> sends its chain with the inputs inside it and
+    /// <c>functionArguments=null</c> — <c>json.dumps(None)</c> — which is no arguments, not a refusal.
+    /// </summary>
+    [Fact]
+    public void Functionarguments_sent_as_json_null_are_no_arguments()
+    {
+        RasterChain chain = Parse("{\"rasterFunction\":\"Slope\",\"rasterFunctionArguments\":{\"Raster\":" + Url + "}}", "null");
+        Assert.Single(chain.Inputs);
     }
 
     [Fact]
