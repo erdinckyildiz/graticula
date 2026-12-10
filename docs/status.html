@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>802c32d8</code> · 2026-12-09 22:27</p>
+<p class="stamp">Generated from commit <code>1b72aea7</code> · 2026-12-10 02:42</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">311</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">824/866</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">31 live · 11 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">825/866</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">30 live · 11 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
-<div class="kpi warn"><div class="kpi-v">50</div><div class="kpi-l">open debts</div><div class="kpi-n">387 repaid · 23 waiting on a trigger · 2 partly</div></div>
+<div class="kpi warn"><div class="kpi-v">50</div><div class="kpi-l">open debts</div><div class="kpi-n">388 repaid · 23 waiting on a trigger · 2 partly</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">7825</div><div class="kpi-l">tests</div><div class="kpi-n">820 source files, 365,892 lines</div></div>
+<div class="kpi good"><div class="kpi-v">7827</div><div class="kpi-l">tests</div><div class="kpi-n">820 source files, 366,040 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">85 items</span></div><p><b>31 ADR conditions</b> outstanding across 26 decisions — the largest commitment on this page.</p><p><b>50 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">84 items</span></div><p><b>30 ADR conditions</b> outstanding across 25 decisions — the largest commitment on this page.</p><p><b>50 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -156,7 +156,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-315 · A member signs in with a client ce</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-316 · A member signs in with Windows (IW</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-317 · A backup is validated and restored</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
-<div class="bar"><div class="bar-l">ADR-325 · A raster function chain is saved a</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>Review gates (§66)</h2>
@@ -484,7 +483,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">322</td><td>A network analysis service over a line layer, solved by our own code</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the graph, the solver and the wire shapes are ours and tested; the REST surface…</td><td class="num">7/7</td></tr>
 <tr><td class="id">323</td><td>An optional Valhalla adapter behind NAServer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW until condition 3 is measured — the choice of engine rests on its public API…</td><td class="num">4/4</td></tr>
 <tr><td class="id">324</td><td>A stream service is fed over HTTP and pushed over WebSockets</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the service document, the subscribe parameters, the filter messages and the…</td><td class="num">7/7</td></tr>
-<tr><td class="id">325</td><td>A raster function chain is saved as a new image service</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the REST door is Esri&#x27;s documented GenerateRaster and the arithmetic is the…</td><td class="num">6/7</td></tr>
+<tr><td class="id">325</td><td>A raster function chain is saved as a new image service</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the REST door is Esri&#x27;s documented GenerateRaster and the arithmetic is the…</td><td class="num">7/7</td></tr>
 <tr><td class="id">326</td><td>A point-address locator built from the customer&#x27;s own layer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the wire format is ADR-258&#x27;s, already read by the Maps SDK and the ArcGIS API…</td><td class="num">5/5</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
@@ -558,7 +557,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-504</td><td>Three requests Experience Builder Developer Edition makes are answered 404.</td><td class="muted-t">A widget or flow of the Developer Edition (or another Esri web app) is seen to fail on one of them; or a public…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-509</td><td>What the first design review of the dashboard screens left.</td><td class="muted-t">The second design review, or a user who meets one</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-521</td><td>Every input of a GenerateRaster run is in one spatial reference, sampled nearest-neighbour onto the first&#x27;s grid.</td><td class="muted-t">A run refused for its SRID, or a calculation whose nearest-neighbour sampling of a coarser input shows as blocks</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-523</td><td>The ArcGIS API for Python&#x27;s generateraster runs, and then fails on its own unauthenticated request.</td><td class="muted-t">Observing the same API against an ArcGIS Enterprise to learn what makes its update carry a token (the session&#x27;s…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-524</td><td>GenerateRaster shares one queue with the Spatial Analysis Service, one run at a time per server.</td><td class="muted-t">A spatial analysis job measurably delayed by a raster run, or a deployment that wants raster analysis on its own server</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-525</td><td>A locator&#x27;s index lives in each node&#x27;s memory, is built again after every restart and is never evicted.</td><td class="muted-t">A deployment whose locators together pass a gigabyte, or a complaint about the first search after a restart</td><td><span class="pill cond">PARTLY</span></td></tr>
 <tr class=""><td class="id">D-527</td><td>A layer that has only a full-address field costs nine times the memory and has a slow tail.</td><td class="muted-t">A customer whose address layer has one text field, or a measured query past a second</td><td><span class="pill warn">OPEN</span></td></tr>
@@ -568,8 +566,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-552</td><td>Studio&#x27;s pop-ups evaluate no Arcade expression.</td><td class="muted-t">A map whose pop-up uses an expression is opened in Studio, or a reader reports a dash where Map Viewer shows a value.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-557</td><td>A user toolbox&#x27;s raster parameter refuses a mosaic.</td><td class="muted-t">The first member who gives a mosaic to a tool, or the next change to ToolRunner&#x27;s raster input</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-562</td><td>A 3D scene layer made from a registered layer does not rebuild itself when the table is edited outside this server.</td><td class="muted-t">A scene layer over a registered layer reported stale, or the next change to SceneRebuilds</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-563</td><td>A refusal this server answers with an HTTP 4xx status reaches the ArcGIS API for Python as a second, tokenless request, and the member is shown that one&#x27;s answer.</td><td class="muted-t">Evidence of the status ArcGIS Enterprise gives these refusals on the wire, or the next Python API report of a…</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
-<p class="sub">387 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
+<p class="sub">388 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
 </section>
 <section><h2>Assumptions</h2>
 <p class="sub">Invalidating one triggers a review of every ADR that rests on it. The unvalidated majority is the honest state of the project, not an oversight.</p>
@@ -672,7 +671,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">2899</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:41.4%"></div></div><div class="bar-n">1199</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:41.4%"></div></div><div class="bar-n">1201</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:36.2%"></div></div><div class="bar-n">1048</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:22.7%"></div></div><div class="bar-n">658</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:21.1%"></div></div><div class="bar-n">612</div></div>
@@ -734,20 +733,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
-<li><code>802c32d8</code><time>2026-12-09</time><span>A replica test waits for both attachment changes, not only for the first sync that has any (D-498&#x27;s race, partial window)</span></li>
-<li><code>538a5a72</code><time>2026-12-09</time><span>The OAuth page&#x27;s provider is Sign in&#x27;s height, its fields Studio&#x27;s white, and Sign in shows its hover; ADR-316 condition 5 discharged by the second render</span></li>
-<li><code>0914b662</code><time>2026-12-09</time><span>Status pages after the night of 2026-12-10&#x27;s four branches</span></li>
-<li><code>de255c21</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-svc&#x27; into night-1210</span></li>
-<li><code>15c15538</code><time>2026-12-09</time><span>A 3D scene file uploads by the obvious route, and a glTF 1.0 archive says so once, in the warning colour, with the fix (D-546 UX review)</span></li>
-<li><code>eccdbb11</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-studio&#x27; into night-1210</span></li>
-<li><code>1f328d03</code><time>2026-12-09</time><span>Change tracking, Share and the sign-in pages after their UX review (D-470, D-532, ADR-316)</span></li>
-<li><code>463236a3</code><time>2026-12-09</time><span>The map viewer&#x27;s form and table after their UX review (D-476, D-477, D-478)</span></li>
-<li><code>dedc9b4c</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-stream&#x27; into night-1210</span></li>
-<li><code>4a81690a</code><time>2026-12-09</time><span>Merge branch &#x27;n1210-ha&#x27; into night-1210</span></li>
-<li><code>7bf5e326</code><time>2026-12-09</time><span>ADR-319 condition 7 discharged; listeners are epoch-checked; a node that never ran reads the site&#x27;s timeline (D-494, D-495 repaid; D-496, D-497 narrowed)</span></li>
-<li><code>7079e2fe</code><time>2026-12-09</time><span>A stream&#x27;s admission is said in its first batch&#x27;s statement, not a second connection (D-517)</span></li>
-<li><code>8b9f5d2d</code><time>2026-12-09</time><span>The EXIF reader&#x27;s tag tables are named as fixed lookups in the bounded-cache rule</span></li>
-<li><code>1306e6e3</code><time>2026-12-09</time><span>ADR-316 condition 5: the Windows sign-in button seen on a fixture, review still owed</span></li>
+<li><code>1b72aea7</code><time>2026-12-10</time><span>README: stream services are listed in the directory, and the ingest limit and missed observations are site-wide (v1.0.537)</span></li>
+<li><code>46cd38a7</code><time>2026-12-10</time><span>v1.0.537: the night&#x27;s leftovers — failover proven in Docker, stream services across nodes, edits made outside the server noticed, and Studio&#x27;s forms, change tracking and Windows sign-in reviewed</span></li>
+<li><code>7c5b7171</code><time>2026-12-09</time><span>v1.0.536: the README says what v1.0.535 brought — dashboards open both ways with ArcGIS, data expressions run, locators are ordered, edited and warned about</span></li>
+<li><code>5d5893d1</code><time>2026-12-09</time><span>v1.0.535: what group 4 left — locator order and editing, cancel that no longer stops the server, dashboards both ways with ArcGIS, and real files for 3D and forms</span></li>
+<li><code>259173cd</code><time>2026-12-08</time><span>v1.0.534: analysis services — routing over your own streets, stream services fed over HTTP, raster analysis written as a new image service, and a locator from your own addresses</span></li>
+<li><code>25c52e86</code><time>2026-12-08</time><span>v1.0.533: the README and the overview page say what v1.0.532 made true — Studio designs dashboards, and Experience Builder signs in here</span></li>
+<li><code>00a24ec7</code><time>2026-12-08</time><span>v1.0.532: apps — Studio runs and designs ArcGIS Dashboards items, Experience Builder Developer Edition signs in here, and a command with a bad setting exits again</span></li>
+<li><code>eb8eae90</code><time>2026-11-24</time><span>v1.0.531: the README says what v1.0.530 made true — certificate and Windows sign-in, restore from the console, and a standby</span></li>
+<li><code>2a48770b</code><time>2026-11-23</time><span>v1.0.530: enterprise operations — certificate and Windows sign-in, restore through the API, a standby the store fails over to, and a refusing server that stays up</span></li>
+<li><code>ae8e76c7</code><time>2026-11-23</time><span>v1.0.529: field work and editing — offline out of prototype, extractChanges, contingent values Field Maps narrows by, and Studio&#x27;s own forms and Arcade</span></li>
+<li><code>0bd8450a</code><time>2026-11-22</time><span>v1.0.528: what ArcGIS Enterprise 12.2 clients send — counts, versions, bins and appends answered or refused by name</span></li>
+<li><code>2ad90825</code><time>2026-11-21</time><span>v1.0.527: Pro opens a web scene authored in Studio as it was authored, and Studio&#x27;s scene viewer draws a layer stored in 4326 (ADR-270 c2, ADR-214 c2, ADR-073 amended)</span></li>
+<li><code>2708fbea</code><time>2026-11-20</time><span>v1.0.526: the night of 2026-11-20 — fourteen conditions and six debts closed, and what ArcGIS clients found on the way</span></li>
+<li><code>c4bc8b60</code><time>2026-11-18</time><span>The report PDF engine&#x27;s fonts stay out of /usr/share/fonts, which killed the server&#x27;s map drawing on arm64 (D-428, ADR-302)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

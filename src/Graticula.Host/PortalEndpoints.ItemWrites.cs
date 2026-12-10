@@ -91,7 +91,11 @@ internal static partial class PortalEndpoints
     }
 
     /// <summary>What an item id names, as this portal can change it: a service, a web map or a document (ADR-214 condition 3).</summary>
-    private sealed record WritableItem(PublishedService? Service, WebMap? Map, Document? Document = null)
+    /// <remarks>
+    /// <see cref="Image"/> is the image service a coverage's service publishes, set only by <c>update</c>'s lookup (D-523):
+    /// every other door here — delete, reassign, protect, export — still answers an image service's item as it did.
+    /// </remarks>
+    private sealed record WritableItem(PublishedService? Service, WebMap? Map, Document? Document = null, PublishedCoverage? Image = null)
     {
         public Guid ItemGuid => Service?.Id ?? Guid.Parse(Map?.Id ?? Document!.Id);
 
@@ -103,8 +107,16 @@ internal static partial class PortalEndpoints
     }
 
     /// <summary>The service — by any of its faces' item ids — or the web map an id names; null when it names neither.</summary>
+    /// <param name="context">The request.</param>
+    /// <param name="id">The item id.</param>
+    /// <param name="cancellation">Cancellation.</param>
+    /// <param name="images">
+    /// Whether an image service's item is found too, as the service that publishes it — <c>update</c> only (D-523). Not
+    /// the default, because the other callers act on a service through the feature-service door, which an image service's
+    /// delete or reassignment must never go through.
+    /// </param>
     private static async Task<WritableItem?> WritableItemAsync(
-        HttpContext context, string id, CancellationToken cancellation)
+        HttpContext context, string id, CancellationToken cancellation, bool images = false)
     {
         PostgresLayerCatalog published = context.RequestServices.GetRequiredService<PostgresLayerCatalog>();
 
@@ -117,6 +129,18 @@ internal static partial class PortalEndpoints
             {
                 return new WritableItem(service, null);
             }
+        }
+
+        // D-523: an image service's item is its service's, and its description, tags and credits are the service's own,
+        // as ApplyDetailsAsync writes them for a GenerateRaster output. Its listing (ListEveryKindAsync) is the one that
+        // keeps image services in.
+        if (images
+            && (await context.RequestServices.GetRequiredService<ICoverageCatalog>().ListAsync(cancellation).ConfigureAwait(false))
+                .FirstOrDefault(c => string.Equals(CoverageItemId(c), id, StringComparison.OrdinalIgnoreCase)) is { } image
+            && (await published.ListEveryKindAsync(cancellation).ConfigureAwait(false))
+                .FirstOrDefault(s => s.Id == image.ServiceId) is { } imageService)
+        {
+            return new WritableItem(imageService, null, null, image);
         }
 
         IWebMapStore maps = context.RequestServices.GetRequiredService<IWebMapStore>();
@@ -191,6 +215,8 @@ internal static partial class PortalEndpoints
             return promised;
         }
 
+        // The id the caller named is the one answered: a promised id stands for the image service written for it (§5.12).
+        string asked = id;
         id = await PromisedAsWrittenAsync(context, id, cancellation).ConfigureAwait(false);
 
         if (await ActingForAsync(context, username, cancellation).ConfigureAwait(false) is not { Caller: var current })
@@ -198,7 +224,7 @@ internal static partial class PortalEndpoints
             return Unknown("User");
         }
 
-        if (await WritableItemAsync(context, id, cancellation).ConfigureAwait(false) is not { } item)
+        if (await WritableItemAsync(context, id, cancellation, images: true).ConfigureAwait(false) is not { } item)
         {
             return Unknown("Item");
         }
@@ -334,6 +360,19 @@ internal static partial class PortalEndpoints
             // item details with no way to say what a person calls a service.
             string? newTitle = Given("title") is { Length: > 0 } title && !string.Equals(title, service.Title, StringComparison.Ordinal)
                 ? title : null;
+
+            // D-523: an image service's item is titled with its name (CoverageItem), so a title written to its service
+            // would be kept and never read back — the silent success this door refuses. Its own name, sent back, is an echo.
+            if (item.Image is { } image)
+            {
+                if (Given("title") is { Length: > 0 } imageTitle && !string.Equals(imageTitle, image.ServiceName, StringComparison.Ordinal))
+                {
+                    return PortalError(400, $"'{image.ServiceName}' was not changed: an image service's title is its name here, "
+                        + "and a name is not changed by an item update.");
+                }
+
+                newTitle = null;
+            }
 
             if (newTitle is { Length: > WebMaps.MaximumTitleLength })
             {
@@ -488,7 +527,7 @@ internal static partial class PortalEndpoints
             AdminEndpoints.Detail(new { from = "portal", fields = sent.Keys.Where(kept.Contains).Order(StringComparer.Ordinal) }),
             succeeded: true, cancellation).ConfigureAwait(false);
 
-        return Results.Ok(new { success = true, id });
+        return Results.Ok(new { success = true, id = asked });
     }
 
     /// <summary>
