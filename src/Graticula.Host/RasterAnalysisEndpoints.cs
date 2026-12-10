@@ -312,11 +312,12 @@ internal static class RasterAnalysisEndpoints
 
         CoverageInfo first = inputs[0].Info;
 
-        // ADR-325 §5.4, D-521: the calculator's other inputs on the first one's reference; no reprojection between them.
-        if (inputs.FirstOrDefault(c => c.Info.Srid != first.Srid) is { } other)
+        // ADR-325 §5.4, D-521: an input in another reference than the first's is carried onto the first one's grid as it is
+        // read (WarpedGridSource); one with no reference cannot be.
+        if (inputs.FirstOrDefault(c => c.Info.Srid != first.Srid && (c.Info.Srid <= 0 || first.Srid <= 0)) is { } other)
         {
             return (null, $"'{other.QualifiedName}' is in EPSG:{other.Info.Srid} and '{inputs[0].QualifiedName}', whose grid the result "
-                + $"takes, in EPSG:{first.Srid}. GenerateRaster here reads inputs in one reference (D-521).");
+                + $"takes, in EPSG:{first.Srid}; an image with no spatial reference can be combined only with images on its own grid.");
         }
 
         (int x0, int y0, int x1, int y1, string? contextWhy) = Window(asked("context"), first);

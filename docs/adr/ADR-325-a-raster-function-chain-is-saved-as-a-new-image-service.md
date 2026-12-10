@@ -140,9 +140,15 @@ already computes them; a second implementation would answer a saved slope differ
    time. A chain nests through `Raster`; the calculator's `Rasters` may themselves be chains. Clipping by extent is
    `context.extent`; by polygon is `Clip`.
 4. **The output grid** is the first input's own, at full resolution, trimmed by `context.extent` when given. Every
-   other calculator input must be in the same reference (refused by name otherwise, D-521) and is sampled at each output
+   other calculator input ~~must be in the same reference (refused by name otherwise, D-521) and~~ is sampled at each output
    cell's centre, nearest neighbour; outside it the cell has no value. `ExtentType`/`CellsizeType` other than `0`
-   (`FirstOf`) are refused by name.
+   (`FirstOf`) are refused by name. *(Amended 2026-12-10, D-521 narrowed: an input in another reference is no longer
+   refused. Each block's cell centres are carried into that input's reference through a control grid of about one point
+   per 64 cells, projected by `IProjector` in one batch per block and interpolated between — `CoverageWarp`, whose error
+   ADR-043 condition 2 measured — and sampled there, nearest neighbour (`WarpedGridSource`). An image with no reference is
+   still refused beside one with a reference. Nearest neighbour is kept for the reason `CoverageWarp` gives: the file
+   does not say whether a surface is continuous or classified (INFERRED). `outSR`, an extent in another reference,
+   bilinear or cubic resampling, `cellSize` and `snapRaster` remain D-521.)*
 5. **Running.** A submission is checked at once (inputs readable, the chain parsed and fitted to each input's bands,
    the name free, the size within the limit) and written as a run of task `GenerateRaster` in job kind
    `analysis.run`; the Spatial Analysis runner hands it to the raster runner. *(Amended 2026-12-10, D-524 repaid: the

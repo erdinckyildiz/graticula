@@ -30,6 +30,8 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
     private static readonly int[] Ranges = [0, 30, 30, 90];
     private static readonly int[] Classes = [1, 2];
     private static readonly string[] Names = ["dem"];
+    private static readonly string[] TwoNames = ["dem", "g"];
+    private static readonly int[] WebMercator = [3857, 102100];
 
     private static HttpClient Unverified() => new(new HttpClientHandler
     {
@@ -761,6 +763,132 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
                 }
             }
 
+            foreach (string name in made)
+            {
+                using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
+                remove.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage _ = await http.SendAsync(remove);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A geographic image (EPSG:4326) of 8 × 8 cells of 0.01°, its north-west corner at (29.6, 40.95), each cell
+    /// <c>10 × column + row</c> — over the plane's ground, which lies in its column 4, row 3 (D-521).
+    /// </summary>
+    private static byte[] Geographic()
+    {
+        const int Cells = 8;
+        using MemoryStream file = new();
+        using BinaryWriter w = new(file);
+        float[] values = new float[Cells * Cells];
+
+        for (int row = 0; row < Cells; row++)
+        {
+            for (int column = 0; column < Cells; column++)
+            {
+                values[(row * Cells) + column] = (10 * column) + row;
+            }
+        }
+
+        byte[] image = new byte[values.Length * 4];
+        Buffer.BlockCopy(values, 0, image, 0, image.Length);
+        int imageAt = 8, scaleAt = imageAt + image.Length, tieAt = scaleAt + 24, geoAt = tieAt + 48, ifdAt = geoAt + 32;
+
+        w.Write("II"u8.ToArray());
+        w.Write((ushort)42);
+        w.Write(ifdAt);
+        w.Write(image);
+        foreach (double d in new[] { 0.01, 0.01, 0.0 }) w.Write(d);
+        foreach (double d in new[] { 0.0, 0.0, 0.0, 29.6, 40.95, 0.0 }) w.Write(d);
+        foreach (ushort k in new ushort[] { 1, 1, 0, 3, 1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326 }) w.Write(k);
+
+        (ushort Tag, ushort Type, int Count, int Value)[] tags =
+        [
+            (256, 3, 1, Cells), (257, 3, 1, Cells), (258, 3, 1, 32), (259, 3, 1, 1), (262, 3, 1, 1), (273, 4, 1, imageAt),
+            (277, 3, 1, 1), (278, 3, 1, Cells), (279, 4, 1, image.Length), (284, 3, 1, 1), (339, 3, 1, 3),
+            (33550, 12, 3, scaleAt), (33922, 12, 6, tieAt), (34735, 3, 16, geoAt),
+        ];
+
+        w.Write((ushort)tags.Length);
+        foreach ((ushort tag, ushort type, int count, int value) in tags)
+        {
+            w.Write(tag);
+            w.Write(type);
+            w.Write(count);
+
+            if (type == 3 && count == 1)
+            {
+                w.Write((ushort)value);
+                w.Write((ushort)0);
+            }
+            else
+            {
+                w.Write(value);
+            }
+        }
+
+        w.Write(0);
+        return file.ToArray();
+    }
+
+    /// <summary>
+    /// D-521: an input in another reference is carried onto the first input's grid. The plane is in EPSG:3857; added to it
+    /// is a geographic image whose cell over the plane's ground (29.644°E, 40.916°N: column 4, row 3) holds 43, so each
+    /// cell of the result is the plane's value and 43. Until D-521 the run was refused for its two references.
+    /// </summary>
+    [Fact]
+    public async Task An_input_in_another_reference_is_read_onto_the_first_inputs_grid()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        using HttpClient http = Unverified();
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string plane = $"zz_pl_{stamp}", geographic = $"zz_geo_{stamp}", sum = $"zz_sum_{stamp}";
+        List<string> made = [];
+
+        foreach ((string name, byte[] content) in new[] { (plane, Plane()), (geographic, Geographic()) })
+        {
+            using MultipartFormDataContent form = new();
+            form.Add(new ByteArrayContent(content), "file", name + ".tif");
+            form.Add(new StringContent(name), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, $"{root}/admin/coverages/upload") { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage uploaded = await http.SendAsync(upload);
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+            made.Add(name);
+        }
+
+        try
+        {
+            made.Add(sum);
+            JsonElement result = await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Json(new
+                {
+                    rasterFunction = "RasterCalculator",
+                    rasterFunctionArguments = new
+                    {
+                        InputNames = TwoNames,
+                        Expression = "dem + g",
+                        Rasters = new object[]
+                        {
+                            new { url = $"{root}/rest/services/hosted/{plane}/ImageServer" },
+                            new { url = $"{root}/rest/services/hosted/{geographic}/ImageServer" },
+                        },
+                    },
+                }),
+                ["outputName"] = Json(new { serviceProperties = new { name = sum } }),
+            });
+            string url = result.GetProperty("url").GetString()!;
+
+            (_, JsonElement described) = await SendAsync(http, token, HttpMethod.Get, $"{url}?f=json");
+            Assert.Contains(described.GetProperty("extent").GetProperty("spatialReference").GetProperty("wkid").GetInt32(), WebMercator);
+            Assert.Equal("143", await IdentifyAsync(http, token, url, At(0, 0)));
+            Assert.Equal("293", await IdentifyAsync(http, token, url, At(15, 15)));
+        }
+        finally
+        {
             foreach (string name in made)
             {
                 using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
