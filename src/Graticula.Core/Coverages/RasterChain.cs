@@ -175,6 +175,15 @@ public sealed class RasterChain
             return false;
         }
 
+        // D-523: the ArcGIS API for Python's generate_raster(layer) sends the layer printed as text (str(layer)), since the
+        // parameter is a GPString; its save() is the call that sends the layer's function as JSON.
+        if (text.StartsWith("<ImageryLayer", StringComparison.Ordinal) || text.StartsWith("<Raster url", StringComparison.Ordinal))
+        {
+            error = $"rasterFunction is a layer printed as text ({(text.Length > 60 ? text[..60] + "…" : text)}), not a raster "
+                + "function. With the ArcGIS API for Python, call the layer's save(\"<name>\"), which sends its functions as JSON.";
+            return false;
+        }
+
         if (text.StartsWith('<'))
         {
             error = "rasterFunction is the contents of a raster function template (.rft.xml), which this server does not read. "
@@ -186,7 +195,9 @@ public sealed class RasterChain
 
         try
         {
-            variables = string.IsNullOrWhiteSpace(functionArguments)
+            // D-523: JSON null is no arguments. The ArcGIS API for Python sends `null` for an ImageryLayer's save(), whose
+            // function carries its inputs inside it (json.dumps(None)), and was refused for it.
+            variables = string.IsNullOrWhiteSpace(functionArguments) || functionArguments.Trim() == "null"
                 ? []
                 : JsonNode.Parse(functionArguments) as JsonObject
                     ?? throw new JsonException();

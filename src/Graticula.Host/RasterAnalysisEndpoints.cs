@@ -162,6 +162,21 @@ internal static class RasterAnalysisEndpoints
 
     // ------------------------------------------------------------------ submitting
 
+    /// <summary>
+    /// A refusal of a signed-in member's submission: the GP error shape, with the code in the body and HTTP 200 — D-523.
+    /// </summary>
+    /// <remarks>
+    /// <b>Because the ArcGIS API for Python resends any 4xx without its token.</b> Its <c>EsriBuiltInAuth.handle_401</c>
+    /// (<c>arcgis/auth/_auth/_token.py</c>, 2.4.3) answers every HTTP status from 400 to 499 by sending the same request
+    /// again with no <c>X-Esri-Authorization</c>, and remembers the address as one that takes no token. A submission refused
+    /// 400 for its function was sent again signed out, answered 401 <i>sign in</i>, and the client raised <c>KeyError
+    /// 'jobId'</c>: the member never saw why. HTTP 200 with the error in the body, as ArcGIS's GP services answer a refused
+    /// parameter, keeps the reason in front of them (INFERRED: a client written so is written against servers that answer
+    /// so). A submission with no identity keeps its 401, which nothing resends.
+    /// </remarks>
+    private static Task RefuseSignedInAsync(HttpContext context, int code, string message) =>
+        Results.Json(new { error = new { code, message, details = new[] { message } } }).ExecuteAsync(context);
+
     private static async Task SubmitAsync(
         HttpContext context,
         string task,
@@ -187,7 +202,7 @@ internal static class RasterAnalysisEndpoints
         // ADR-325 §5.9 (INFERRED): its result is a hosted image service, so it takes what uploading one takes.
         if (!current.Authorization.Allows(Privilege.ContentPublishFeatures))
         {
-            await AnalysisEndpoints.RefuseAsync(context, 403, "Generating a raster makes a hosted image service, and your role may not publish one.").ConfigureAwait(false);
+            await RefuseSignedInAsync(context, 403, "Generating a raster makes a hosted image service, and your role may not publish one.").ConfigureAwait(false);
             return;
         }
 
@@ -197,7 +212,7 @@ internal static class RasterAnalysisEndpoints
 
         if (unfinished >= UnfinishedLimit)
         {
-            await AnalysisEndpoints.RefuseAsync(context, 429,
+            await RefuseSignedInAsync(context, 429,
                 $"You have {unfinished} GenerateRaster jobs waiting or running, and {UnfinishedLimit} is the most at once. Wait for one "
                 + "to finish, or cancel one.").ConfigureAwait(false);
             return;
@@ -208,7 +223,7 @@ internal static class RasterAnalysisEndpoints
 
         if (plan is null)
         {
-            await AnalysisEndpoints.RefuseAsync(context, 400, refusal!).ConfigureAwait(false);
+            await RefuseSignedInAsync(context, 400, refusal!).ConfigureAwait(false);
             return;
         }
 
