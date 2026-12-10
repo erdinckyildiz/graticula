@@ -77,9 +77,8 @@ internal static class FeatureServerQueryParameters
         // day; these five cannot be implemented without something the product
         // does not have.
         //
-        //   gdbVersion            — there is no version tree. Not in this list: a name here is refused
-        //                           whatever its value, and the default version is the one this server has,
-        //                           so it is checked by `TryGdbVersion` instead (ADR-309 §2).
+        //   gdbVersion            — there is no version tree. Not in this list: ignored on a read since
+        //                           2026-12-10 (D-463, IgnoredParameters), refused on an edit (GdbVersionRefusal).
         //   historicMoment        — answered on a layer that keeps its history since
         //                           2026-09-19 (ADR-078), refused on one that does not.
         //   fullText              — needs a tsvector column and an index nobody
@@ -136,6 +135,14 @@ internal static class FeatureServerQueryParameters
         // Read by the f=pbf path, where coordinates are integers on a grid and this names the grid
         // (ADR-073). A json answer has no grid to apply it to and is written at full precision.
         ["quantizationParameters"] = "honoured for f=pbf; a json answer is written at full precision",
+
+        // <b>Ignored on a read, as ArcGIS ignores it here — D-463, 2026-12-10.</b> The reference says the parameter applies
+        // only to a layer whose isDataVersioned is true, and every layer here says false, so the one version there is
+        // answers whatever name is sent. ADR-309 §2 refused a name other than the default until then; a map authored
+        // against a versioned service and republished here sends its version on every request. An edit still refuses
+        // one (Program.EditParameterRefusal): a read answered from the default loses nothing the layer has, a write
+        // aimed elsewhere would land somewhere its client did not mean. INFERRED, ADR-309 §5.2.
+        ["gdbVersion"] = "this layer is not versioned (isDataVersioned is false), so the default version is read whatever version is named",
 
         ["returnExceededLimitFeatures"] = "the transfer limit is reported either way",
 
@@ -677,21 +684,6 @@ internal static class FeatureServerQueryParameters
 
         foreach (string name in parameters.Keys)
         {
-            // <b>Refused when it names a version other than the default — ADR-309 §2.</b> It sat on the ignored list with
-            // the reason *there is no version tree*, and an ignored value is only harmless if it names the one version
-            // there is: a client asking for `gdbVersion=Edits` and answered from the default was handed a different
-            // question's answer, which is what this class's header forbids.
-            if (string.Equals(name, "gdbVersion", StringComparison.OrdinalIgnoreCase))
-            {
-                if (GdbVersionRefusal(parameters[name].ToString()) is { } versionRefusal)
-                {
-                    error = versionRefusal;
-                    return false;
-                }
-
-                continue;
-            }
-
             // <b>Names in any case — N3.</b> ArcGIS reads `Where` as `where`, and so does every value read here (the query
             // collection is case-insensitive); only this list compared them exactly, so `Where=1=1` was refused.
             if (Known.Contains(name)
@@ -2635,15 +2627,22 @@ internal static class FeatureServerQueryParameters
     }
 
     /// <summary>
-    /// Why a <c>gdbVersion</c> is refused, or null when it names the one version this server has — ADR-309 §2.
+    /// Why a <c>gdbVersion</c> is refused on an edit, or null when it names the one version this server has — ADR-309 §2.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// <b>Edits only since 2026-12-10 (D-463).</b> The read faces ignore it, as ArcGIS does on a layer that is not
+    /// versioned; see the <c>gdbVersion</c> entry of the ignored parameters. What follows is the reasoning that still
+    /// holds for a write.
+    /// </para>
+    /// <para>
     /// <b>Empty, <c>sde.DEFAULT</c> and <c>DEFAULT</c>, in any case, name the default version</b>: ArcGIS's reference gives
     /// <c>SDE.DEFAULT</c> as the example and says the published map's version applies when none is named. A server has no
     /// other version, so the answer for any other name would silently be the default's. The reference says the parameter
     /// applies only where a layer's <c>isDataVersioned</c> is true, and ours is false everywhere, so ArcGIS itself would ignore
     /// it here; refusing is the stricter reading, taken because ignoring a name that is not the default hides a client's
     /// mistake about where its edits or its reads land (INFERRED, ADR-309 §2). One helper so the read and edit faces agree.
+    /// </para>
     /// </remarks>
     /// <param name="value">What the caller sent.</param>
     /// <returns>The refusal, or null.</returns>
