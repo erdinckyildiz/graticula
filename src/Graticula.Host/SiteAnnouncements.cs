@@ -59,6 +59,13 @@ internal sealed partial class SiteAnnouncements : BackgroundService
     /// <summary>An administrator set a machine's state: the detail is its name, and that machine takes it up now.</summary>
     public const string Machine = "machine";
 
+    /// <summary>
+    /// A node is stopping on purpose: the detail is its name, and every other node stops counting it a witness of the store's
+    /// failover at once, without reading the store (D-497, ADR-319 §5.4). Sent in the same statement as
+    /// <see cref="Machine"/>, so a node of an older version, which does not know this kind, still hears that.
+    /// </summary>
+    public const string Left = "left";
+
     /// <summary>A webhook was made, changed or removed: every node forgets which services have one (ADR-266).</summary>
     public const string Webhooks = "webhooks";
 

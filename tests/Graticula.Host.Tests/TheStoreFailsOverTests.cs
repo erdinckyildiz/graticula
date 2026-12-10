@@ -409,6 +409,87 @@ public sealed class TheStoreFailsOverTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// D-564: a node that served on timeline 1, was stopped, and slept through a failover to timeline 2 that another node
+    /// made, starts while the new primary is unreachable and the old one has come back read-write — restarted — with no
+    /// other node running to fence it. It remembers timeline 1, so the timeline alone would let it write to the old
+    /// primary; it finds that primary restarted since it last wrote there while a named host does not answer, refuses,
+    /// writes nothing to it, and serves on the new primary once that returns. Before, it served on the old primary.
+    /// </summary>
+    [Fact]
+    public async Task A_node_that_slept_through_a_failover_does_not_write_to_the_returned_old_primary()
+    {
+        await using StandbyStore store = await StandbyStore.StartAsync();
+        TwoNodeSite site = new(build: null, migrate: true, database: store.Hosts());
+        string stop = Path.Combine(Path.GetTempPath(), site.Schema + "-stop-ha-sleeper");
+        string remembered = Path.Combine(Path.GetTempPath(), site.Schema, "ha-sleeper", "state", "store-primary.json");
+
+        try
+        {
+            await site.InitializeAsync();
+            TwoNodeSite.Node sleeper = await site.StartAsync(
+                "ha-sleeper", new Dictionary<string, string>(TwoNodes) { ["GRATICULA_TEST_STOP_FILE"] = stop });
+            TwoNodeSite.Node waker = await site.StartAsync("ha-waker", TwoNodes);
+            string token = await waker.SignInAsync();
+            await WriteAsync(waker, token, "before", 0);
+            await StreamedAsync(store, site.Schema, "before", 1);
+            await TwoNodeSite.Node.UntilAsync(() => Task.FromResult(File.Exists(remembered)), kept => kept,
+                TimeSpan.FromSeconds(10), "The sleeper keeping the start of the primary it writes to");
+
+            // The sleeper stops on purpose, so it does not hold the failover (D-497); the primary is killed; the waker and
+            // the standby agree, and the standby is promoted to timeline 2 while the sleeper is down.
+            await File.WriteAllTextAsync(stop, "stop");
+            Assert.True(await sleeper.WaitExitAsync(TimeSpan.FromSeconds(30)), "the sleeper did not stop:\n" + sleeper.Log);
+            await store.KillAsync(store.PrimaryData);
+            try
+            {
+                await TwoNodeSite.Node.UntilAsync(() => TryWriteAsync(waker, token, "promoted", 0), done => done,
+                    TimeSpan.FromSeconds(90), "A write after the failover");
+            }
+            catch (Exception failed) when (failed is not OutOfMemoryException)
+            {
+                throw new InvalidOperationException(failed.Message + "\nThe waker's log:\n" + waker.Log, failed);
+            }
+
+            Assert.Equal(2, await StandbyStore.ScalarAsync<int>(store.StandbyPort, $"select timeline from {site.Schema}.store_failover"));
+
+            // Everything that knows timeline 2 goes: the waker, and the new primary. The old primary returns as it was.
+            waker.Kill();
+            await store.StopAsync(store.StandbyData);
+            await store.StartAsync(store.PrimaryData);
+            Assert.False(await StandbyStore.ScalarAsync<bool>(store.PrimaryPort, "select pg_is_in_recovery()", "postgres"));
+            DateTime lastSeen = await LastSeenAsync(store.PrimaryPort, site.Schema, "ha-sleeper");
+
+            TwoNodeSite.Node again = site.Launched("ha-sleeper");
+            string? refused = await again.WaitRefusingAsync(TimeSpan.FromSeconds(90));
+            Assert.True(refused == "store-unreachable", $"The sleeper answered '{refused}' rather than refusing.\n{again.Log}");
+            Assert.Contains("has restarted since this node last wrote to it", again.Log, StringComparison.Ordinal);
+
+            // Refusing for longer than a round of probes or a re-check, and its row on the old primary untouched.
+            await Task.Delay(TimeSpan.FromSeconds(12));
+            Assert.Equal(lastSeen, await LastSeenAsync(store.PrimaryPort, site.Schema, "ha-sleeper"));
+
+            // The new primary returns: the sleeper reaches both, fences the old and serves on the new.
+            await store.StartAsync(store.StandbyData);
+            await TwoNodeSite.Node.UntilAsync(
+                () => again.SendAsync(HttpMethod.Get, "/healthz/ready", null), r => r.Status == 200,
+                TimeSpan.FromSeconds(60), "The sleeper serving once the new primary is back");
+            Assert.Equal("on", await StandbyStore.ScalarAsync<string>(store.PrimaryPort, "show default_transaction_read_only", "postgres"));
+            string againToken = await again.SignInAsync();
+            await WriteAsync(again, againToken, "awake", 0);
+            Assert.Equal(1L, await CountAsync(store, store.StandbyPort, site.Schema, "ha-awake-%"));
+            Assert.Equal(0L, await CountAsync(store, store.PrimaryPort, site.Schema, "ha-awake-%"));
+        }
+        finally
+        {
+            File.Delete(stop);
+            await DisposeQuietlyAsync(site);
+        }
+    }
+
+    private static Task<DateTime> LastSeenAsync(int port, string schema, string node) =>
+        StandbyStore.ScalarAsync<DateTime>(port, $"select last_seen from {schema}.site_node where name = '{node}'");
+
+    /// <summary>
     /// D-497's bounded half: a node stopped on purpose shortly before the primary is lost does not hold the failover. It
     /// marks itself down and announces it as it stops, the other node reads its witnesses again within a round, and
     /// promotes with the standby's vote and its own. Before, the stopped node stayed on the list read while the primary
@@ -441,6 +522,51 @@ public sealed class TheStoreFailsOverTests(ITestOutputHelper output)
             await TwoNodeSite.Node.UntilAsync(() => TryWriteAsync(a, ta, "after-stop", 0), done => done,
                 TimeSpan.FromSeconds(60), "A write after the failover, with node b stopped");
             Assert.DoesNotContain("node 'ha-b' did not answer", a.Log, StringComparison.Ordinal);
+            Assert.Equal("automatic", await StandbyStore.ScalarAsync<string>(store.StandbyPort, $"select how from {site.Schema}.store_failover"));
+        }
+        finally
+        {
+            File.Delete(stop);
+            await DisposeQuietlyAsync(site);
+        }
+    }
+
+    /// <summary>
+    /// D-497's sub-second residue: the primary is killed the moment the stopping node has said it is leaving — before the
+    /// other's next round could read the store again, and so before it ever can. The announcement itself takes the
+    /// stopped node off the witnesses (<c>SiteAnnouncements.Left</c>), so the failover is not held by its silence. Before,
+    /// the witness list kept it, the store was gone, and the failover was held until an administrator promoted.
+    /// </summary>
+    [Fact]
+    public async Task A_node_stopped_the_moment_before_the_primary_is_lost_does_not_hold_the_failover()
+    {
+        await using StandbyStore store = await StandbyStore.StartAsync();
+        TwoNodeSite site = new(build: null, migrate: true, database: store.Hosts());
+        string stop = Path.Combine(Path.GetTempPath(), site.Schema + "-stop-ha-d");
+
+        try
+        {
+            await site.InitializeAsync();
+            TwoNodeSite.Node c = await site.StartAsync("ha-c", TwoNodes);
+            TwoNodeSite.Node d = await site.StartAsync("ha-d", new Dictionary<string, string>(TwoNodes) { ["GRATICULA_TEST_STOP_FILE"] = stop });
+            string tc = await c.SignInAsync();
+
+            // Each has read the other as a witness while the primary answered.
+            await Task.Delay(TimeSpan.FromSeconds(12));
+
+            await File.WriteAllTextAsync(stop, "stop");
+            Stopwatch leaving = Stopwatch.StartNew();
+            while (!d.Log.Contains("is stopping and has told the site so", StringComparison.Ordinal))
+            {
+                Assert.True(leaving.Elapsed < TimeSpan.FromSeconds(30), "node d did not say it was leaving:\n" + d.Log);
+                await Task.Delay(10);
+            }
+
+            await store.KillAsync(store.PrimaryData);
+
+            await TwoNodeSite.Node.UntilAsync(() => TryWriteAsync(c, tc, "after-leave", 0), done => done,
+                TimeSpan.FromSeconds(60), "A write after the failover, with node d gone");
+            Assert.DoesNotContain("node 'ha-d' did not answer", c.Log, StringComparison.Ordinal);
             Assert.Equal("automatic", await StandbyStore.ScalarAsync<string>(store.StandbyPort, $"select how from {site.Schema}.store_failover"));
         }
         finally

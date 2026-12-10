@@ -205,6 +205,24 @@ its own count. *INFERRED (§5.12 item 4).*
   file, never pays it. Commands (`migrate`, `store promote`) are not held, since `store promote` is run exactly when a
   host is out of reach. *INFERRED (§5.12 item 15).*
 
+**Amended 2026-12-11 — a node that slept through a failover** ([D-564](../architecture-debt.md), narrowed). A node that
+served on timeline 1, was stopped, and slept through a promotion to timeline 2 remembers 1, so timeline alone lets it
+write to an old primary that came back while the new one is out of reach. A returned old primary that *crashed* has one
+mark a node can read without the store's other host: it **restarted**. Every round of probes now reads
+`pg_postmaster_start_time()` too, and a node keeps the start of the primary it writes to — newest timeline, unfenced —
+in `store-primary.json` beside `store-epoch.json` in its own state path (`StoreEpoch.SeenPrimary`). After its first
+round, once per process, a node that finds that primary on the remembered timeline **restarted since it last saw it,
+while some host the store names does not answer**, writes to no primary until a round reaches every host — D-496's
+wait, entered for this reason (`StoreEpoch.RequireWitnessForRestart`, event 2571, the refusal saying *restarted since
+this node last wrote to it*). The start is not updated during that wait, so a node restarted again before it resolves
+still sees it. `A_node_that_slept_through_a_failover_does_not_write_to_the_returned_old_primary`: of two nodes, one
+stopped on purpose, the other promoted the standby, then it and the new primary went and the old primary came back
+read-write; the sleeper refused, left its row on the old primary untouched for twelve seconds, and served on the new
+primary — the old one fenced — once it returned. Without the rule it served on the old primary. **The price**: the
+same wait when the primary restarted while the node was down and the standby is out of reach (a whole-site power cut
+whose standby comes up last waits for the standby). **What is left**: an old primary that was cut off rather than
+stopped has not restarted, and is still left to a running node's fence. *INFERRED (§5.12 item 17).*
+
 ### 5.4 Who decides to promote: the standby and every node, unanimously
 
 Each node runs `StoreFailover` when the store names more than one host. Every second it probes each host on a
@@ -238,6 +256,15 @@ failover is recorded *automatic*. Without the stop's write and announcement the 
 whole minute. **Not changed**: a node that is running and does not answer still holds it (§2 A's witness, or a
 majority rule, is a decision and not a repair), and a stop less than a round before the loss can still be missed.
 *INFERRED (§5.12 item 16).*
+
+**Amended 2026-12-11 — the second before the next round** ([D-497](../architecture-debt.md)'s sub-second residue). A stop
+now announces a second kind beside the machine's change, `left`, in the same statement, and a node that hears it takes
+the stopped node off its witnesses **at once** (`StoreFailover.Departed`), not at its next round's read of the store —
+which never comes if the primary is lost in between. `A_node_stopped_the_moment_before_the_primary_is_lost_does_not_hold_the_failover`:
+the primary killed the moment the stopping node logged that it had told the site; the other promoted, automatically, with
+no word of it. A node of an older version ignores the kind it does not know and still hears the machine's change. **What
+is left** is only the round trip between the stop's row and its announcement, and the half of the row this does not
+touch: a node that is running and does not answer. *INFERRED (§5.12 item 18).*
 
 Then the node calls `pg_promote(true, 60)` on the standby, clears any fence the standby inherited (§5.6), writes a
 row to `store_failover` (migration 148, given 149 and renumbered at the merge) on the new primary — when, from where to where, the timeline, which node
@@ -370,6 +397,11 @@ standby is configured and links deployment.md §1.6.
     a first start that waits for a down standby (§5.3 amendment, D-496).
 16. A node **stopped on purpose** marks itself down by writing its row as last seen 30 s ago, and announces it; its
     peers re-read their witnesses at their next one-second round (§5.4 amendment, D-497).
+17. A node that remembers a timeline and finds the primary on it **restarted since it last saw it**, while a host does
+    not answer, waits as item 15's node does; the start it saw is kept in **`store-primary.json`** in its own state path,
+    not in the shared directories (§5.3 amendment of 2026-12-11, D-564).
+18. A node stopping on purpose also announces **`left`**, and its peers drop it from their witnesses on hearing it,
+    without reading the store (§5.4 amendment of 2026-12-11, D-497).
 
 **Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.12 items 12–14 — the 30-second re-check, the timeline in `store-epoch.json`, no reclone by itself when `pg_rewind` fails. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
 

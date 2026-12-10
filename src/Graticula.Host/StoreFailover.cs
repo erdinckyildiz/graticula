@@ -63,7 +63,8 @@ internal sealed partial class StoreFailover : BackgroundService
         + "else ('x' || substr(pg_walfile_name(pg_current_wal_lsn()), 1, 8))::bit(32)::int end, "
         + "current_setting('default_transaction_read_only') = 'on', "
         + "(select status from pg_stat_wal_receiver limit 1), "
-        + "coalesce((select rolsuper from pg_roles where rolname = current_user), false) or pg_has_role('pg_monitor', 'member')";
+        + "coalesce((select rolsuper from pg_roles where rolname = current_user), false) or pg_has_role('pg_monitor', 'member'), "
+        + "pg_postmaster_start_time()";
 
     private const string LagSql =
         "select coalesce(max(pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn)), 0)::bigint, "
@@ -76,11 +77,12 @@ internal sealed partial class StoreFailover : BackgroundService
     private readonly byte[] _proofKey;
     private readonly ConcurrentDictionary<string, HostView> _views = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _promoting = new(1, 1);
-    private IReadOnlyList<(string Name, string Address)> _peers = [];
+    private volatile IReadOnlyList<(string Name, string Address)> _peers = [];
     private DateTimeOffset _peersRead = DateTimeOffset.MinValue;
     private volatile bool _peersStale;
     private string? _primary;
     private DateTimeOffset? _lostSince;
+    private bool _startJudged; // D-564: the first round's primary has been compared with the one this node remembers
     private volatile string? _held;
     private Failover? _lastFailover;
 
@@ -161,7 +163,8 @@ internal sealed partial class StoreFailover : BackgroundService
         int Standbys,
         int Misses,
         DateTimeOffset At,
-        string? Error);
+        string? Error,
+        DateTimeOffset? Started = null);
 
     /// <summary>A promotion, as <c>store_failover</c> keeps it.</summary>
     internal sealed record Failover(DateTimeOffset At, string From, string To, int Timeline, string DecidedBy, string How, int? UnreachableMs);
@@ -222,6 +225,54 @@ internal sealed partial class StoreFailover : BackgroundService
         if (Active)
         {
             await RoundAsync(decide: false, cancellation).ConfigureAwait(false);
+            WriteOnlyOnceEveryHostIsSeenIfThePrimaryRestartedUnseen();
+        }
+    }
+
+    /// <summary>
+    /// D-564, once per process, after its first round of probes: a node that remembers a timeline and finds the primary on
+    /// it restarted since it last wrote there, while a host the store names does not answer, writes to no primary until a
+    /// round reaches every host — the primary may be an old one that came back after a failover this node slept through.
+    /// </summary>
+    /// <remarks>
+    /// <b>Narrower than D-496's wait on purpose.</b> Holding every start until every host answers would make each restart of
+    /// a node whose standby is down refuse to serve. This waits only when the primary itself restarted while the node was
+    /// away — the one thing a returned old primary must have done unless it was cut off rather than stopped. *INFERRED*
+    /// (ADR-319 §5.12 item 17).
+    /// </remarks>
+    private void WriteOnlyOnceEveryHostIsSeenIfThePrimaryRestartedUnseen()
+    {
+        if (_startJudged)
+        {
+            return;
+        }
+
+        HostView[] views = [.. Views];
+        HostView[] writable = [.. views.Where(v => v is { Reachable: true, Recovering: false, Fenced: false, Started: not null })];
+
+        // Judged at the first handshake that finds a primary, or every host: one that finds neither refuses as
+        // store-unreachable, and the next, ten seconds later, judges again.
+        if (writable.Length == 0 && !views.All(v => v.Reachable))
+        {
+            return;
+        }
+
+        _startJudged = true;
+
+        if (views.All(v => v.Reachable))
+        {
+            return;
+        }
+
+        foreach (HostView primary in writable)
+        {
+            if (StoreEpoch.RestartedUnseen(primary.System, primary.Timeline, primary.Started!.Value)
+                && StoreEpoch.RequireWitnessForRestart())
+            {
+                string unreachable = string.Join(", ", views.Where(v => !v.Reachable).Select(v => v.Address));
+                RestartedUnseen(_log, primary.Address, primary.Timeline, unreachable);
+                return;
+            }
         }
     }
 
@@ -291,6 +342,16 @@ internal sealed partial class StoreFailover : BackgroundService
         {
             string reached = string.Join(", ", seen.Select(v => v.Address));
             WitnessedAll(_log, reached);
+        }
+
+        // D-564: the start of the primary written to, kept so that a restart of it while this node is down is seen at its
+        // next start — and only once that start has been judged, so the first round compares with what was there before.
+        if (_startJudged)
+        {
+            foreach (HostView writable in seen.Where(v => v is { Reachable: true, Recovering: false, Fenced: false, Started: not null }))
+            {
+                StoreEpoch.SeenPrimary(writable.System, writable.Timeline, writable.Started!.Value);
+            }
         }
 
         // §5.6: a read-write host below its system's newest timeline is an old primary come back. Fence it.
@@ -612,6 +673,23 @@ internal sealed partial class StoreFailover : BackgroundService
     /// </summary>
     internal void ReadPeersSoon() => _peersStale = true;
 
+    /// <summary>
+    /// A node announced that it is stopping on purpose (<see cref="SiteAnnouncements.Left"/>): it is taken off the
+    /// witnesses now, not at the next round's read of the store — which, if the primary is lost in that second, never
+    /// comes, and the stopped node's silence would hold the failover (D-497).
+    /// </summary>
+    /// <param name="name">The node's name.</param>
+    /// <remarks>
+    /// <b>Safe to believe</b>: only a node's own stop sends it, after it has written its row down, and a node that is
+    /// gone writes to no primary. A node of that name that starts again joins as any node does, and is read at the next
+    /// round while the primary answers.
+    /// </remarks>
+    internal void Departed(string name)
+    {
+        _peers = [.. _peers.Where(p => !string.Equals(p.Name, name, StringComparison.Ordinal))];
+        _peersStale = true;
+    }
+
     private async Task ReadPeersAsync(CancellationToken cancellation)
     {
         _peersStale = false;
@@ -726,6 +804,7 @@ internal sealed partial class StoreFailover : BackgroundService
             bool fenced;
             string? receiver;
             bool privileged;
+            DateTimeOffset started;
 
             await using (NpgsqlCommand ask = new(ProbeSql, connection))
             await using (NpgsqlDataReader row = await ask.ExecuteReaderAsync(cancellation).ConfigureAwait(false))
@@ -737,6 +816,7 @@ internal sealed partial class StoreFailover : BackgroundService
                 fenced = row.GetBoolean(3);
                 receiver = row.IsDBNull(4) ? null : row.GetString(4);
                 privileged = row.GetBoolean(5);
+                started = new DateTimeOffset(DateTime.SpecifyKind(row.GetDateTime(6), DateTimeKind.Utc));
             }
 
             long? lagBytes = null;
@@ -754,7 +834,7 @@ internal sealed partial class StoreFailover : BackgroundService
             }
 
             return new HostView(address, true, recovering, system, timeline, fenced, receiver, privileged, lagBytes, replayLag,
-                standbys, 0, DateTimeOffset.UtcNow, null);
+                standbys, 0, DateTimeOffset.UtcNow, null, started);
         }
         catch (Exception e) when (StoreOutage.Is(e) || e is InvalidOperationException)
         {
@@ -826,6 +906,12 @@ internal sealed partial class StoreFailover : BackgroundService
     [LoggerMessage(EventId = 2570, Level = LogLevel.Information,
         Message = "This node has reached every host of the platform store ({Hosts}) and writes to the primary (ADR-319, D-496).")]
     private static partial void WitnessedAll(ILogger logger, string hosts);
+
+    [LoggerMessage(EventId = 2571, Level = LogLevel.Warning,
+        Message = "The platform store's primary {Primary} on timeline {Timeline} has restarted since this node last wrote to it, "
+            + "and {Unreachable} does not answer: a failover may have happened while this node was down, so it writes to no "
+            + "primary until it has reached every host (ADR-319 §5.3, D-564).")]
+    private static partial void RestartedUnseen(ILogger logger, string primary, int timeline, string unreachable);
 
     [LoggerMessage(EventId = 2568, Level = LogLevel.Warning,
         Message = "A round of the platform store's failover watch failed ({Reason}); the next is a second away (ADR-319).")]

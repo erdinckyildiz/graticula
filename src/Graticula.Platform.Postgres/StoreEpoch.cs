@@ -46,6 +46,9 @@ public static class StoreEpoch
     private static string? _shared;
 
     private static int _witness; // 0: not asked; 1: waiting for every named host to answer; 2: they have
+    private static bool _witnessForRestart; // D-564: the wait began because the primary restarted unseen, not for amnesia
+    private static Dictionary<long, (int Timeline, DateTimeOffset Started)> _primaries = [];
+    private static string? _primariesFile;
 
     /// <summary>
     /// D-496, a site without shared server directories: a serving node that remembers no timeline at all cannot tell a
@@ -65,6 +68,71 @@ public static class StoreEpoch
 
             _witness = 1;
             return true;
+        }
+    }
+
+    /// <summary>
+    /// D-564: a node that remembers a timeline, and finds the primary on it restarted since this node last saw it while some
+    /// host the store names is out of reach, cannot tell whether a failover happened while it was away — the primary may be
+    /// an old one that crashed, was replaced, and came back read-write. From this call until <see cref="Witnessed"/>,
+    /// every primary is refused, as for a node that remembers nothing (<see cref="RequireWitness"/>).
+    /// </summary>
+    /// <returns>True when this call began the wait.</returns>
+    public static bool RequireWitnessForRestart()
+    {
+        lock (Gate)
+        {
+            if (_witness != 0)
+            {
+                return false;
+            }
+
+            _witness = 1;
+            _witnessForRestart = true;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Whether the primary of <paramref name="system"/> on <paramref name="timeline"/> started at another moment than the
+    /// one this node remembers seeing — it restarted while this node was not watching (D-564). False when this node
+    /// remembers no start for that system and timeline: a node that ran before the start was kept, or a newer timeline.
+    /// </summary>
+    /// <param name="system">The system identifier.</param>
+    /// <param name="timeline">The primary's timeline.</param>
+    /// <param name="started">Its <c>pg_postmaster_start_time()</c>.</param>
+    /// <returns>True when it restarted unseen.</returns>
+    public static bool RestartedUnseen(long system, int timeline, DateTimeOffset started)
+    {
+        lock (Gate)
+        {
+            return _primaries.TryGetValue(system, out (int Timeline, DateTimeOffset Started) seen)
+                && seen.Timeline == timeline
+                && seen.Started != started;
+        }
+    }
+
+    /// <summary>
+    /// Remembers the start of the primary a node writes to — the newest timeline's, unfenced — so that a restart of it
+    /// while the node is down is seen when the node starts (<see cref="RestartedUnseen"/>). Not while waiting for a
+    /// witness: a node restarted again during that wait must still see the restart it has not resolved.
+    /// </summary>
+    /// <param name="system">The system identifier.</param>
+    /// <param name="timeline">The primary's timeline.</param>
+    /// <param name="started">Its <c>pg_postmaster_start_time()</c>.</param>
+    public static void SeenPrimary(long system, int timeline, DateTimeOffset started)
+    {
+        lock (Gate)
+        {
+            if (_witness == 1 || timeline != _newest.GetValueOrDefault(system)
+                || (_primaries.TryGetValue(system, out (int Timeline, DateTimeOffset Started) seen)
+                    && seen.Timeline == timeline && seen.Started == started))
+            {
+                return;
+            }
+
+            _primaries[system] = (timeline, started);
+            WritePrimaries();
         }
     }
 
@@ -94,8 +162,60 @@ public static class StoreEpoch
         {
             _file = path;
             Merge(Read(path));
+
+            // D-564: beside it, and only in the node's own state — the start a node saw is its own observation.
+            _primariesFile = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, PrimariesFileName);
+            _primaries = ReadPrimaries(_primariesFile);
         }
     }
+
+    /// <summary>The file, beside <see cref="Load"/>'s, that keeps the start of the primary this node last wrote to.</summary>
+    public const string PrimariesFileName = "store-primary.json";
+
+    private static Dictionary<long, (int Timeline, DateTimeOffset Started)> ReadPrimaries(string path)
+    {
+        Dictionary<long, (int, DateTimeOffset)> read = [];
+
+        try
+        {
+            if (File.Exists(path)
+                && JsonSerializer.Deserialize<Dictionary<string, PrimarySeen>>(File.ReadAllText(path)) is { } stored)
+            {
+                foreach ((string system, PrimarySeen seen) in stored)
+                {
+                    read[long.Parse(system, CultureInfo.InvariantCulture)] = (seen.Timeline, seen.Started);
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or FormatException or OverflowException
+                                      or UnauthorizedAccessException)
+        {
+            // Unreadable, it remembers no start, which is how every node was before D-564.
+        }
+
+        return read;
+    }
+
+    private static void WritePrimaries()
+    {
+        if (_primariesFile is null)
+        {
+            return;
+        }
+
+        Dictionary<string, PrimarySeen> written = [];
+        foreach ((long system, (int timeline, DateTimeOffset started)) in _primaries)
+        {
+            written[system.ToString(CultureInfo.InvariantCulture)] = new PrimarySeen(timeline, started);
+        }
+
+        WriteAtomically(_primariesFile, JsonSerializer.Serialize(written));
+    }
+
+    /// <summary>A primary's timeline and the moment its server started, as a node last saw them.</summary>
+    /// <param name="Timeline">The timeline.</param>
+    /// <param name="Started">Its <c>pg_postmaster_start_time()</c>.</param>
+    private sealed record PrimarySeen(int Timeline, DateTimeOffset Started);
 
     /// <summary>
     /// Reads the site's remembered timelines from <paramref name="path"/>, in the shared server directories, and writes
@@ -267,9 +387,15 @@ public static class StoreEpoch
         if (AwaitingWitness)
         {
             string said = "The platform store at " + StoreHosts.Address(connection.Host ?? "localhost", connection.Port)
-                + " is a primary, and this node remembers no timeline of the store and has not yet reached every host it "
-                + "names: it cannot tell the current primary from an old one that has come back, so it writes to neither "
-                + "until it reaches them all (ADR-319 §5.3, D-496). Start the standby, or name only the primary in "
+                + (Volatile.Read(ref _witnessForRestart)
+                    ? " is a primary that has restarted since this node last wrote to it, and this node has not yet reached "
+                        + "every host the store names: a failover may have happened while it was down, so it cannot tell the "
+                        + "current primary from an old one that has come back, and writes to neither until it reaches them all "
+                        + "(ADR-319 §5.3, D-564). "
+                    : " is a primary, and this node remembers no timeline of the store and has not yet reached every host it "
+                        + "names: it cannot tell the current primary from an old one that has come back, so it writes to neither "
+                        + "until it reaches them all (ADR-319 §5.3, D-496). ")
+                + "Start the standby, or name only the primary in "
                 + "Graticula:PlatformStore while the standby does not exist.";
             Refused?.Invoke(said);
             throw new StalePrimaryException(said);
@@ -311,14 +437,19 @@ public static class StoreEpoch
 
     private static void Write(string file)
     {
+        Dictionary<string, int> written = [];
+        foreach ((long system, int timeline) in _newest)
+        {
+            written[system.ToString(CultureInfo.InvariantCulture)] = timeline;
+        }
+
+        WriteAtomically(file, JsonSerializer.Serialize(written));
+    }
+
+    private static void WriteAtomically(string file, string json)
+    {
         try
         {
-            Dictionary<string, int> written = [];
-            foreach ((long system, int timeline) in _newest)
-            {
-                written[system.ToString(CultureInfo.InvariantCulture)] = timeline;
-            }
-
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
 
             // A name of this process's own: on the shared directories another node may be writing beside it.
@@ -326,7 +457,7 @@ public static class StoreEpoch
                 CultureInfo.InvariantCulture, $"{file}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp");
             try
             {
-                File.WriteAllText(temporary, JsonSerializer.Serialize(written));
+                File.WriteAllText(temporary, json);
                 File.Move(temporary, file, overwrite: true);
             }
             finally
