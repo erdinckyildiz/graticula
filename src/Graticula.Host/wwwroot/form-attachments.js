@@ -12,10 +12,12 @@
   - `useOriginalFilename: false` names a new file after the keyword and the time, as the specification says of a form
     without `filenameExpression`;
   - the element's `editableExpression` (evaluated by form-info.js) makes it read-only: listed and opened, not changed.
-  INFERRED (ADR-313 §7 (v)): a feature not created yet takes no files — the card says to create it first; a
-  `filenameExpression` is not evaluated, and the keyword-and-time name is used for it too; `maxImageSize` is not
-  applied (the file is sent as chosen); a signature input is named and not drawn; the card keeps no queue, so each
-  add and delete is sent at once and is not undone by Cancel, as the attachment endpoints are separate from applyEdits.
+  INFERRED (ADR-313 §7 (v), (x)): a feature not created yet takes no files — the card says to create it first; with
+  `useOriginalFilename: false` a `filenameExpression` names the file (run against the card's values now, its
+  extension added when it has none, and the keyword-and-time name when it fails, which is said); an image is scaled
+  so its longest side is at most its input's `maxImageSize`, in its own type, before it is sent (2026-12-10); a
+  signature input is named and not drawn; the card keeps no queue, so each add and delete is sent at once and is not
+  undone by Cancel, as the attachment endpoints are separate from applyEdits.
 
   The logic is GraticulaFormAttachments (tested in Node, tests/studio-js/form-attachments.test.js); the card's glue
   below it runs only in a page, and every name in it starts with `wmat`: Studio's classic scripts share one namespace.
@@ -72,10 +74,14 @@
   }
 
   /** A new file's name: as chosen, or — `useOriginalFilename: false` — the keyword and the time, keeping its extension. */
-  function fileName(element, original, now = new Date()) {
+  function fileName(element, original, now = new Date(), named = null) {
     if (!element || element.useOriginalFilename !== false) return original;
     const dot = String(original).lastIndexOf(".");
     const extension = dot > 0 ? String(original).slice(dot) : "";
+    // D-477: the name the element's filenameExpression answered, without a path, the file's extension added when it
+    // has none of its own (INFERRED, ADR-313 §7 (x)).
+    const own = named === null || named === undefined ? "" : String(named).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").trim();
+    if (own) return /\.[A-Za-z0-9]{1,8}$/.test(own) ? own : `${own}${extension}`;
     const pad = n => String(n).padStart(2, "0");
     const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
     const base = String(element.attachmentKeyword || "attachment").replace(/[^A-Za-z0-9_-]+/g, "_") || "attachment";
@@ -91,7 +97,29 @@
     return `${(n / 1024 / 1024).toFixed(1)} MB`;
   }
 
-  const api = { inputOf, answering, canAdd, tooFew, fileName, sizeText };
+  /**
+   * The longest side an image may be sent with: the element's image input's `maxImageSize` (the formAttachmentElement
+   * page's example puts it on an `image` inputType), or that of the image among a formAttachmentInput's `inputTypes`;
+   * null when none is set (D-477).
+   */
+  function imageLimit(element) {
+    const input = (element && element.inputType) || {};
+    const kinds = input.type === "attachment" && Array.isArray(input.inputTypes) ? input.inputTypes : [input];
+    for (const kind of kinds) {
+      const n = Number(kind && kind.maxImageSize);
+      if (kind && (kind.type === "image" || kind === input) && Number.isFinite(n) && n > 0) return Math.trunc(n);
+    }
+    return null;
+  }
+
+  /** An image's size scaled so its longest side is at most `limit`, or null when it already is. */
+  function scaled(width, height, limit) {
+    if (!limit || !(width > 0) || !(height > 0) || Math.max(width, height) <= limit) return null;
+    const k = limit / Math.max(width, height);
+    return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
+  }
+
+  const api = { inputOf, answering, canAdd, tooFew, fileName, sizeText, imageLimit, scaled };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaFormAttachments = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -226,7 +254,10 @@ async function wmatAdd(form, uid, file) {
   const node = form.querySelector(`[data-wmat="${CSS.escape(uid)}"]`);
   if (!state || !held || !node || !file) return;
   const said = node.querySelector(".wmat-says");
-  const name = FA.fileName(state.element, file.name);
+  // D-477: a new file's name from the element's filenameExpression, and an image no larger than its maxImageSize.
+  const named = wmatNamed(form, held, state.element);
+  const name = FA.fileName(state.element, file.name, new Date(), named.value);
+  file = await wmatShrink(file, FA.imageLimit(state.element));
   const body = new FormData();
   // The keyword goes before the file: the server writes the file's bytes as they arrive, so a part after them is not
   // read (AttachmentEndpoints, ADR-287 §5.2), and the file would answer no question.
@@ -242,12 +273,52 @@ async function wmatAdd(form, uid, file) {
     if (!result || result.success === false) throw new Error((result && result.error && result.error.description) || "the layer did not add it");
     const list = await wmFetch(`${wmatBase(held)}/attachments?f=json`);
     state.infos = list.attachmentInfos || [];
-    said.textContent = `${name} was added.`;
+    said.textContent = `${name} was added.${named.error ? ` Its name expression failed (${named.error}), so it was named after the keyword and the time.` : ""}`;
   } catch (e) {
     said.textContent = `${name} was not added: ${e.message || e}`;
   } finally {
     state.busy = false;
     wmatDraw(form, uid);
+  }
+}
+
+/** The element's filenameExpression answered against the card's values now: { value } | { error } | {}. */
+function wmatNamed(form, held, element) {
+  if (!element || element.useOriginalFilename !== false || typeof element.filenameExpression !== "string") return {};
+  const found = wmfEditing.compiled && wmfEditing.compiled.byName.get(element.filenameExpression);
+  if (!found) return { error: `the form has no expression named '${element.filenameExpression}'` };
+  if (found.error) return { error: found.error };
+  try {
+    const info = wmfInfo(held.layer);
+    const values = wmfReadValues(form, held);
+    const dict = new WMF_A.ArcDict();
+    for (const f of info.fields || []) dict.set(f.name, WMF_F.toArcade(values[f.name], f, "local"));
+    const $feature = new WMF_A.ArcFeature(dict, null, true, { fields: info.fields || [] });
+    const value = WMF_A.run(found.program, { $feature, $originalFeature: $feature,
+      $editContext: new WMF_A.ArcDict({ editType: held.isNew ? "INSERT" : "UPDATE", editTag: "" }, true) }, { zone: "local" }).value;
+    return { value: value === null || value === undefined ? null : WMF_A.toText(value) };
+  } catch (e) {
+    return { error: String(e.message || e).replace(/ \(line \d+\)$/, "") };
+  }
+}
+
+/** An image scaled down so its longest side is at most `limit`, in its own type; any other file, or a failure, as given. */
+async function wmatShrink(file, limit) {
+  const FA = window.GraticulaFormAttachments;
+  if (!limit || !/^image\/(jpeg|png|webp)$/i.test(file.type) || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const size = FA.scaled(bitmap.width, bitmap.height, limit);
+    if (!size) { bitmap.close?.(); return file; }
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, size.width, size.height);
+    bitmap.close?.();
+    const blob = await new Promise(done => canvas.toBlob(done, file.type, 0.9));
+    return blob ? new File([blob], file.name, { type: file.type }) : file;
+  } catch {
+    return file;
   }
 }
 

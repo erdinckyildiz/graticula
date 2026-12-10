@@ -178,6 +178,7 @@ function wmfPanel(layer, run, key) {
         <button type="button" class="tiny" data-wmf-act="addGroup" data-focus="wmf-addGroup-${k}">Add group</button>
         <button type="button" class="tiny" data-wmf-act="addText" data-focus="wmf-addText-${k}">Add text</button>
         ${wmfInfo(layer).hasAttachments ? `<button type="button" class="tiny" data-wmf-act="addAttachment" data-focus="wmf-addAttachment-${k}">Add attachments</button>` : ""}
+        ${(wmfInfo(layer).relationships || []).length ? `<button type="button" class="tiny" data-wmf-act="addRelationship" data-focus="wmf-addRelationship-${k}">Add related records</button>` : ""}
       </div>
     </div>
   </section>`;
@@ -419,7 +420,29 @@ function wmfEditorMarkup(form, element, key, fields, k, draft) {
       <div class="wmf-pairs">${
         wmfPair(`<label class="lkind" for="wmf-minc-${uid}">At least</label>`, `<input type="number" min="0" id="wmf-minc-${uid}" data-focus="wmf-minc-${uid}" data-wmf-el="minAttachmentCount" value="${element.minAttachmentCount ?? ""}">`)}${
         wmfPair(`<label class="lkind" for="wmf-maxc-${uid}">At most</label>`, `<input type="number" min="1" id="wmf-maxc-${uid}" data-focus="wmf-maxc-${uid}" data-wmf-el="maxAttachmentCount" value="${element.maxAttachmentCount ?? ""}">`)}</div>
-      <p class="hint">Field Maps takes the files. Studio's editing card does not (D-477).</p>
+      <p class="hint">Studio's editing card and Field Maps both take the files.</p>
+      ${visible}
+    </div>`;
+  }
+
+  if (element.type === "relationship") {
+    const owner = [...wmfDrafts].find(([, d]) => d === draft);
+    const relations = (owner ? wmfInfo(wmLayerById(owner[0])) : {}).relationships || [];
+    const known = relations.some(r => String(r.id) === String(element.relationshipId));
+    return `${open}
+      <label class="lkind" for="wmf-label-${uid}">Label</label>
+      <input type="text" id="wmf-label-${uid}" data-focus="wmf-label-${uid}" data-wmf-el="label" value="${wmEscape(element.label || "")}">
+      <label class="lkind" for="wmf-rel-${uid}">Relationship</label>
+      <select id="wmf-rel-${uid}" data-focus="wmf-rel-${uid}" data-wmf-el="relationshipId">
+        ${relations.map(r => `<option value="${wmEscape(String(r.id))}"${String(r.id) === String(element.relationshipId) ? " selected" : ""}>${wmEscape(`${r.name || `Relationship ${r.id}`} → ${r.relatedTableName || `table ${r.relatedTableId}`}`)}</option>`).join("")}
+        ${known ? "" : `<option value="${wmEscape(String(element.relationshipId ?? ""))}" selected>${wmEscape(`Relationship ${element.relationshipId} (the layer has none such)`)}</option>`}
+      </select>
+      <label class="lkind" for="wmf-eldesc-${uid}">Description</label>
+      <input type="text" id="wmf-eldesc-${uid}" data-focus="wmf-eldesc-${uid}" data-wmf-el="description" value="${wmEscape(element.description || "")}">
+      <label class="lkind" for="wmf-count-${uid}">Records shown</label>
+      <input type="number" min="1" id="wmf-count-${uid}" data-focus="wmf-count-${uid}" data-wmf-el="displayCount" value="${element.displayCount ?? ""}">
+      <p class="hint">Studio's editing card lists the related records; Field Maps also adds and edits them.</p>
+      ${wmfExpressionMarkup(form, element, "editableExpression", k, uid, [["none", "Yes"], ["false", "No, read-only"], ["expression", "When an expression is true"]])}
       ${visible}
     </div>`;
   }
@@ -539,6 +562,15 @@ function wmfReadPanel(panel, layer, draft) {
     const prop = control.dataset.wmfEl;
     if (prop === "collapsed") { element.initialState = control.checked ? "collapsed" : "expanded"; continue; }
     if (prop === "markdown") { element.textFormat = control.checked ? "markdown" : "plain-text"; continue; }
+    if (prop === "relationshipId") {
+      const n = Number(control.value);
+      element.relationshipId = control.value !== "" && Number.isInteger(n) ? n : control.value;
+      continue;
+    }
+    if (prop === "displayCount") {
+      if (control.value === "") delete element.displayCount; else element.displayCount = Math.max(1, Math.trunc(Number(control.value)) || 1);
+      continue;
+    }
     if (prop === "minAttachmentCount" || prop === "maxAttachmentCount") {
       if (control.value === "") delete element[prop]; else element[prop] = Math.max(0, Math.trunc(Number(control.value)));
       continue;
@@ -759,6 +791,16 @@ function wmfOnClick(event) {
       form.formElements.push(element);
       draft.chosen = String(form.formElements.length - 1);
       wmfRedraw(layer, `${element.label} was added at the end.`, false, `wmf-pick-${wmfUid(element)}`);
+      return;
+    }
+    case "addRelationship": {
+      // D-477: the layer's first relationship, chosen again in the element's properties.
+      const relation = (wmfInfo(layer).relationships || [])[0];
+      if (!relation) return;
+      const element = { type: "relationship", label: relation.name || "Related records", relationshipId: relation.id, displayCount: 3, displayType: "list" };
+      form.formElements.push(element);
+      draft.chosen = String(form.formElements.length - 1);
+      wmfRedraw(layer, `${wmfKindName.relationship} added at the end.`, false, `wmf-pick-${wmfUid(element)}`);
       return;
     }
     case "addGroup":
@@ -1038,6 +1080,8 @@ function wmfControlMarkup(element, field, value, input, describedBy = `edit-${fi
     const drawn = wmmcMarkup(element, field, value, input, described, id);
     if (drawn) return drawn;
   }
+  // D-477: a dynamic-choice input is a select whose options its choice expression answers (form-related.js).
+  if (type === "dynamic-choice" && typeof wmdcMarkup === "function") return wmdcMarkup(element, field, value, input, described, id);
   if (type === "combo-box" && coded.length) {
     const noValue = field.nullable !== false && input.showNoValueOption !== false;
     return `<select id="${wmEscape(id)}" data-field="${name}" aria-describedby="${described}">
@@ -1093,7 +1137,8 @@ function wmfElementMarkup(state, values) {
       : input.type === "switch" ? `wmf-s-${field.name}` : `wmf-d-${field.name}`;
     const labelTag = forId ? `<label class="field" id="${wmEscape(id)}-label" for="${wmEscape(forId)}">` : `<span class="field" id="${wmEscape(id)}-label">`;
     return `<div class="editfield wmf-el" data-wmf-uid="${uid}" data-wmf-field="${wmEscape(field.name)}">
-      ${labelTag}${wmEscape(element.label || field.alias || field.name)}<span class="wmf-req" aria-hidden="true" hidden> *</span><span class="wmf-ro lkind" hidden> read-only</span><span class="wmf-calc lkind" hidden> calculated</span>${forId ? "</label>" : "</span>"}
+      ${labelTag}${wmEscape(element.label || field.alias || field.name)}<span class="wmf-req" aria-hidden="true" hidden> *</span><span class="wmf-calc lkind" hidden> calculated</span>${forId ? "</label>" : "</span>"}
+      <span class="wmf-ro hint" hidden>Read-only</span>
       ${element.description ? `<p class="hint wmf-desc" id="${wmEscape(id)}-desc">${wmEscape(element.description)}</p>` : ""}
       ${wmfControlMarkup(element, field, values[field.name], input, element.description ? `${id}-desc ${id}-says` : `${id}-says`)}
       <p class="fieldsays" id="${wmEscape(id)}-says"></p>
@@ -1109,6 +1154,8 @@ function wmfElementMarkup(state, values) {
     return `<p class="hint wmf-el" data-wmf-uid="${uid}">${wmEscape(element.label || "Attachments")}: photos and files are added in Field Maps; this form does not take them.</p>`;
   }
   if (element.type === "relationship") {
+    // D-477: the feature's related records, listed (form-related.js).
+    if (typeof wmrlMarkup === "function") return wmrlMarkup(state, uid);
     return `<p class="hint wmf-el" data-wmf-uid="${uid}">${wmEscape(element.label || "Related records")}: related records are not edited in this form.</p>`;
   }
   return "";
@@ -1331,6 +1378,7 @@ function wmfShowResult(form, result, { preview = false } = {}) {
     }
   }
   if (typeof wmmcFollow === "function") wmmcFollow(form);
+  if (typeof wmdcFollow === "function") wmdcFollow(form, result);
   if (typeof wmatFollow === "function") wmatFollow(form, result, preview);
   const note = form.querySelector(".wmf-reqnote");
   if (note) note.hidden = !result.elements.some(s => s.type === "field" && s.required && s.visible);
@@ -1388,6 +1436,8 @@ function wmfOpenEdit(key) {
   wmfApplyResult(form, held, false);
   // D-477: the feature's files, for its attachment questions.
   if (typeof wmatLoad === "function") wmatLoad(form, held);
+  // D-477: the feature's related records, for its relationship elements.
+  if (typeof wmrlLoad === "function") wmrlLoad(form, held);
   const first = [...form.querySelectorAll("input:not([type=hidden]), select, textarea")]
     .find(c => !c.disabled && !c.readOnly && !c.closest("[hidden]") && c.getClientRects().length);
   // Nothing to type: the form's title, so Enter does not save a form the reader has not read (M13).

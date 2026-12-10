@@ -163,3 +163,14 @@
 .wmat .wmat-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .wmat button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 @media (max-width: 760px) { .wmat button.tiny { min-height: 44px; } }
+
+/* D-477: a question's read-only is said on its own line, as the attachment question says it (UX review of 2026-12-10). */
+.editfield > .wmf-ro { display: block; margin: 0 0 4px; }
+.editfield > .wmf-ro[hidden] { display: none; }
+/* D-477: a relationship element's related records (form-related.js). */
+.wmrl-list { list-style: none; margin: 2px 0 4px; padding: 0; }
+.wmrl-list li { padding: 3px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.wmrl-list li.hint { border-bottom: 0; }
+.wmrl-says { margin: 2px 0; }
+.wmrl-says:empty { display: none; }
+.wmrl-says.bad { color: var(--alert); }
