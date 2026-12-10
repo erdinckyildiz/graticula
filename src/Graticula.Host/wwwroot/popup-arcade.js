@@ -1,0 +1,174 @@
+/*
+  A web map pop-up's Arcade expressions — D-552, 2026-12-10, under ADR-110 and ADR-313. A layer's
+  `popupInfo.expressionInfos` (developers.arcgis.com/web-map-specification/objects/popupExpressionInfo/) are named
+  scripts; a pop-up's title, its description and its field list name one as `{expression/<name>}` or as a field info
+  whose `fieldName` is `expression/<name>`. This file compiles them and evaluates the ones a pop-up names against one
+  feature, with Studio's Arcade (arcade.js), apart from any page: the map viewer (webmap-popup-arcade.js) calls it, and
+  tests/studio-js runs it in Node.
+
+  The pop-up profile (developers.arcgis.com/arcade/profiles/popup/) gives `$feature`, `$layer`, `$map`, `$datastore`,
+  `$userInput` (where the reader clicked) and `$view` (the map's scale and time extent), and returns Text or a Number.
+  `$layer`, `$map` and `$datastore` are FeatureSets that the caller lends (arcade-featureset.js's `formProfile`, as the
+  editing card does for a form, D-476): an expression that reads one not fetched yet is *pending* — the caller shows it
+  as being calculated, fetches what `needed` names and evaluates again. `$graph` (a knowledge graph) is refused by name.
+
+  INFERRED (ADR-313 §7 (t)): an expression that fails shows as an empty value, as a value the feature does not have,
+  and its error is answered beside it so the page can say which expression failed and why; only the expressions the
+  pop-up names are evaluated, each once per feature; an expression's name is matched without regard to case.
+
+  One global, GraticulaPopupArcade, because Studio's classic scripts share one namespace.
+*/
+(function (root) {
+  "use strict";
+
+  const inNode = typeof module === "object" && module.exports;
+  const Arcade = inNode ? require("./arcade.js") : root.GraticulaArcade;
+  // Read when evaluating, not when loading: the page may load these after this file.
+  const fsLibrary = () => (inNode ? require("./arcade-featureset.js") : root.GraticulaArcadeFeatureSets);
+  const formLibrary = () => (inNode ? require("./form-info.js") : root.GraticulaFormInfo);
+
+  const PREFIX = "expression/";
+
+  /** The variables the pop-up profile has and Studio does not give, with the reason. */
+  const POPUP_REFUSED_VARIABLES = {
+    $graph: "a knowledge graph is not served by this server",
+    $featureset: "it belongs to other profiles, not to a pop-up",
+  };
+
+  /** The expression name a `{…}` or a `fieldName` holds, lower-cased, or null when it names a field. */
+  function expressionName(text) {
+    const t = String(text || "").trim();
+    return t.toLowerCase().startsWith(PREFIX) ? t.slice(PREFIX.length).trim().toLowerCase() : null;
+  }
+
+  /** The names of the expressions a pop-up shows: in its title, its description and its visible field infos. */
+  function referenced(popupInfo) {
+    const out = new Set();
+    if (!popupInfo) return out;
+    for (const text of [popupInfo.title, popupInfo.description]) {
+      for (const m of String(text || "").matchAll(/\{([^}]+)\}/g)) {
+        const name = expressionName(m[1]);
+        if (name) out.add(name);
+      }
+    }
+    // The description replaces the field list when there is one (ADR-122), so its fields are not evaluated then.
+    if (!popupInfo.description) {
+      for (const f of popupInfo.fieldInfos || []) {
+        if (!f || f.visible === false) continue;
+        const name = expressionName(f.fieldName);
+        if (name) out.add(name);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Compiles a pop-up's expressions once. Answers { byName: Map(lower name → {name, title, returnType, program | error}),
+   * referenced: Set(lower name) }. A syntax error is kept as that expression's error.
+   */
+  function compile(popupInfo) {
+    const byName = new Map();
+    for (const info of (popupInfo && popupInfo.expressionInfos) || []) {
+      if (!info || typeof info.name !== "string") continue;
+      const entry = { name: info.name, title: info.title || info.name, returnType: info.returnType || "string" };
+      try {
+        entry.program = Arcade.compile(String(info.expression || ""));
+      } catch (e) {
+        entry.error = e.message || String(e);
+      }
+      byName.set(info.name.toLowerCase(), entry);
+    }
+    return { byName, referenced: referenced(popupInfo) };
+  }
+
+  /** `$view`: the map's scale and its time extent, as the profile describes them. */
+  function viewOf(context, zone) {
+    const time = context.time || {};
+    const at = ms => (Number.isFinite(ms) ? new Arcade.ArcDate(ms, zone) : null);
+    return new Arcade.ArcDict({
+      scale: Number.isFinite(context.scale) ? context.scale : null,
+      timeProperties: new Arcade.ArcDict({
+        currentStart: at(time.start), currentEnd: at(time.end),
+        startIncluded: time.startIncluded !== false, endIncluded: time.endIncluded !== false,
+      }, true),
+    }, true);
+  }
+
+  /**
+   * Evaluates the expressions a pop-up names against one feature. `context`:
+   * - `attributes`, `geometry` (ArcGIS JSON) — the feature; `fields` and `layer` ({objectIdField, globalIdField,
+   *   geometryType}) — its layer's description;
+   * - `featureSets` — `request => {fields, features, geometryType, truncated} | {error} | null`, what the caller has
+   *   fetched for `$layer`, `$map` and `$datastore`; without it those variables are refused by name;
+   * - `userInput` — the clicked point (ArcGIS JSON); `scale`; `time` ({start, end} epoch ms); `zone`; `locale`.
+   * Answers { values: Map, errors: Map(name → {message, failedLayer}), pending: Set, needed: [request] }.
+   */
+  function evaluate(compiled, context = {}) {
+    const zone = context.zone || "local";
+    const fields = context.fields || [];
+    const FI = formLibrary();
+    const toArcade = FI && FI.toArcade ? FI.toArcade : v => v;
+    const known = new Set(fields.map(f => String(f.name).toLowerCase()));
+    const dict = new Arcade.ArcDict();
+    for (const f of fields) dict.set(f.name, toArcade((context.attributes || {})[f.name], f, zone));
+    for (const [k, v] of Object.entries(context.attributes || {})) if (!known.has(k.toLowerCase())) dict.set(k, v);
+    const layer = context.layer || {};
+    const schema = { fields, objectIdField: layer.objectIdField, globalIdField: layer.globalIdField, geometryType: layer.geometryType };
+    const $feature = new Arcade.ArcFeature(dict, context.geometry ? new Arcade.ArcGeometry(context.geometry) : null, true, schema);
+
+    const source = typeof context.featureSets === "function" ? context.featureSets : null;
+    const FS = source ? fsLibrary() : null;
+    const lent = FS && FS.formProfile ? FS.formProfile(source, Arcade.zoneOf(zone)) : {};
+    const profile = {
+      ...lent,
+      $feature,
+      $userInput: context.userInput ? new Arcade.ArcGeometry(context.userInput) : null,
+      $view: viewOf(context, Arcade.zoneOf(zone)),
+    };
+    const refusedVariables = { ...POPUP_REFUSED_VARIABLES };
+    if (!source) {
+      const why = "the layers of the map are not lent to the pop-up here";
+      Object.assign(refusedVariables, { $layer: why, $map: why, $datastore: why });
+    }
+
+    const values = new Map();
+    const errors = new Map();
+    const pending = new Set();
+    const needed = new Map();
+    for (const name of compiled.referenced) {
+      const entry = compiled.byName.get(name);
+      if (!entry) {
+        errors.set(name, { message: `The pop-up has no expression named '${name}'.` });
+        continue;
+      }
+      if (entry.error) {
+        errors.set(name, { message: entry.error });
+        continue;
+      }
+      try {
+        const value = Arcade.run(entry.program, profile, { zone, featureSets: source, refusedVariables, locale: context.locale }).value;
+        values.set(name, value);
+      } catch (error) {
+        if (error && error.name === "FeatureSetNeeded" && error.request) {
+          pending.add(name);
+          needed.set(FS.formRequestKey(error.request), error.request);
+        } else {
+          errors.set(name, { message: error.message || String(error), failedLayer: error.failedLayer || null });
+        }
+      }
+    }
+    return { values, errors, pending, needed: [...needed.values()] };
+  }
+
+  /** An expression's value as the pop-up writes it: null as empty, a number as a number, the rest as Arcade's text. */
+  function display(value) {
+    if (value === null || value === undefined) return null;
+    if (typeof value === "number") return value;
+    return Arcade.toText(value);
+  }
+
+  const api = { PREFIX, POPUP_REFUSED_VARIABLES, expressionName, referenced, compile, evaluate, display };
+
+  if (inNode) module.exports = api;
+  else root.GraticulaPopupArcade = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

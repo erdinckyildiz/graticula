@@ -1918,6 +1918,11 @@ function wmPopupPanel(layer, run, key, title) {
   const enabled = layer.popupEnabled !== false;
 
   const textMode = !!(popup && popup.description);
+  // D-552: the map's Arcade expressions (written in Map Viewer; Studio runs them, D-569 for writing them here) are
+  // listed beside the fields — shown or not, labelled, a number one formatted — and can be put in the text.
+  const expressions = ((popup && popup.expressionInfos) || []).filter(e => e && typeof e.name === "string")
+    .map(e => ({ name: `expression/${e.name}`, title: e.title || e.name,
+      type: e.returnType === "number" ? "esriFieldTypeDouble" : "esriFieldTypeString" }));
 
   return `<div class="lstyle ${textMode ? "popmode-text" : "popmode-fields"}" id="pop-${k}">
     <p class="lsnote">${popup ? "Customized for this map." : "Showing every field (the default)."}</p>
@@ -1934,6 +1939,8 @@ function wmPopupPanel(layer, run, key, title) {
         placeholder="${wmEscape(`{${(fields[0] || {}).name || "field"}}: {${(fields[1] || fields[0] || {}).name || "field"}}`)}&#10;Written here, with a field in braces filled in.">${wmEscape((popup && popup.description) || "")}</textarea>
       <p class="lkind popinsert">Insert a field: ${fields.map(f => `<button type="button" class="tiny" data-act="popInsert"
         data-layer="${k}" data-field="${wmEscape(f.name)}">{${wmEscape(f.name)}}</button>`).join(" ")}</p>
+      ${expressions.length ? `<p class="lkind popinsert">Insert an expression: ${expressions.map(e => `<button type="button" class="tiny" data-act="popInsert"
+        data-layer="${k}" data-field="${wmEscape(e.name)}" aria-label="Insert the expression ${wmEscape(e.title)}">{${wmEscape(e.name)}}</button>`).join(" ")}</p>` : ""}
     </div>
     <label class="lkind" for="popImage-${k}">Image — a field holding its web address (https://…)</label>
     <select id="popImage-${k}">
@@ -1951,6 +1958,17 @@ function wmPopupPanel(layer, run, key, title) {
           <td><input type="text" data-pop-label="${wmEscape(f.name)}" value="${wmEscape((at && at.label) || f.alias || f.name)}"
             aria-label="Label of ${wmEscape(f.name)}">${(() => {
               const control = wmFormatControl(f, at && at.format);
+              return control ? `<div class="popfmt">${control}</div>` : "";
+            })()}</td></tr>`;
+      }).join("")}
+      ${expressions.map(e => {
+        const at = shown.get(e.name);
+        const visible = !!(at && at.visible !== false);
+        return `<tr><td><input type="checkbox" data-pop-field="${wmEscape(e.name)}"${visible ? " checked" : ""}
+            aria-label="Show the expression ${wmEscape(e.title)}"></td><td>${wmEscape(e.title)}<br><span class="lkind">Arcade expression</span></td>
+          <td><input type="text" data-pop-label="${wmEscape(e.name)}" value="${wmEscape((at && at.label) || e.title)}"
+            aria-label="Label of the expression ${wmEscape(e.title)}">${(() => {
+              const control = wmFormatControl(e, at && at.format);
               return control ? `<div class="popfmt">${control}</div>` : "";
             })()}</td></tr>`;
       }).join("")}
@@ -1996,13 +2014,18 @@ function wmApplyPopup(layer, reset = false) {
 
   const run = wmRuntime.get(layer);
   const known = new Set(wmUserFields(run && run.info).map(f => f.name));
+  // D-552: an expression of the map's pop-up is named as {expression/name}, its name read without regard to case.
+  const before = layer.popupInfo || {};
+  const expressionNames = new Set((before.expressionInfos || []).filter(e => e && typeof e.name === "string")
+    .map(e => e.name.toLowerCase()));
+  const isKnown = n => known.has(n) || (/^expression\//i.test(n) && expressionNames.has(n.slice(11).trim().toLowerCase()));
   const textMode = (panel.querySelector(`input[name="popMode-${k}"]:checked`) || {}).value === "text";
   const text = textMode ? (wm$(`popText-${k}`).value || "").trim() : "";
   const unknown = [...(`${wm$(`popTitle-${k}`).value} ${text}`.matchAll(/\{([^}]+)\}/g))]
-    .map(m => m[1].trim()).filter(n => !known.has(n));
+    .map(m => m[1].trim()).filter(n => !isKnown(n));
 
   if (!reset && unknown.length) {
-    if (run) run.popupSaid = `${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field" : "are not fields"} of this layer; nothing was applied.`;
+    if (run) run.popupSaid = `${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field or an expression" : "are not fields or expressions"} of this layer; nothing was applied.`;
     wmDrawLayerList();
     wmSayIn("layersStatus", run ? run.popupSaid : "", true);
     return;
@@ -2012,6 +2035,8 @@ function wmApplyPopup(layer, reset = false) {
     delete layer.popupInfo;
   } else {
     layer.popupInfo = {
+      // D-552: what the panel does not write — the expressions above all — is kept as the map had it.
+      ...(before.expressionInfos ? { expressionInfos: before.expressionInfos } : {}),
       title: wm$(`popTitle-${k}`).value.trim() || undefined,
       // A pop-up that does not say so hides a feature's attachments in ArcGIS clients (Field Maps among them); the
       // map's pop-up chooses fields, not whether photos stay visible (ArcGIS review, 2026-10-01).
@@ -3002,7 +3027,7 @@ function wmCodedName(info, name, value, attributes = null) {
  * One feature's pop-up: the map's own for the layer when it has one — ADR-110, the Web Map's `popupInfo`, a title
  * written with `{field}` and the fields shown, in order, under their labels — otherwise every attribute, as before.
  */
-function wmPopupMarkup(layer, attributes, info) {
+function wmPopupMarkup(layer, attributes, info, feature = null, key = null) {
   const popup = layer.popupInfo;
 
   if (!popup || !Array.isArray(popup.fieldInfos)) {
@@ -3013,7 +3038,15 @@ function wmPopupMarkup(layer, attributes, info) {
   // ADR-118: a field's value in the format the map's pop-up gives it.
   const formats = new Map(popup.fieldInfos.filter(f => f && f.format).map(f => [f.fieldName, f.format]));
   const types = new Map(((info && info.fields) || []).map(f => [f.name, f.type]));
+  // D-552: `{expression/name}` and an `expression/name` field are the pop-up's Arcade (webmap-popup-arcade.js).
+  const expressions = typeof wmpaEvaluate === "function" ? wmpaEvaluate(layer, attributes, info, feature, key) : null;
   const value = name => {
+    const said = expressions ? expressions.get(name) : undefined;
+    if (said) {
+      if (said.pending) return "…";
+      if (said.error || said.value === null || said.value === undefined) return "—";
+      return typeof said.value === "number" ? wmFormatValue(said.value, formats.get(name), "esriFieldTypeDouble") : String(said.value);
+    }
     const v = (attributes || {})[name];
     if (v === null || v === undefined) return "—";
     const named = wmCodedName(info, name, v, attributes);
@@ -3021,7 +3054,7 @@ function wmPopupMarkup(layer, attributes, info) {
   };
   const title = popup.title ? String(popup.title).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())) : "";
   const rows = popup.fieldInfos.filter(f => f && f.visible !== false && f.fieldName)
-    .map(f => `<tr><th scope="row">${wmEscape(f.label || f.fieldName)}</th><td>${wmEscape(value(f.fieldName))}</td></tr>`).join("");
+    .map(f => `<tr><th scope="row">${wmEscape(f.label || (expressions && expressions.title(f.fieldName)) || f.fieldName)}</th><td>${wmEscape(value(f.fieldName))}</td></tr>`).join("");
 
   // ADR-122: text with its fields filled in — drawn as text, whatever markup it holds — and an image from a field.
   const body = popup.description
@@ -3034,7 +3067,7 @@ function wmPopupMarkup(layer, attributes, info) {
     ? `<img class="pimage" src="${wmEscape(source)}" alt="${wmEscape(title || "Image")}" loading="lazy" referrerpolicy="no-referrer">`
     : "";
 
-  return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${image}`;
+  return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${image}${expressions ? expressions.notes() : ""}`;
 }
 
 function wmAttributeRows(attributes, info) {
@@ -3163,7 +3196,9 @@ async function wmIdentify(coordinate) {
         // Each record is headed by its name when the map's pop-up gives it no title of its own (UX sweep round 2, m3).
         const named = count > 1 && !(layer.popupInfo && layer.popupInfo.title)
           ? `<h4 class="ptitle">${wmEscape(wmFeatureTitle(wmIdentified.get(key)))}</h4>` : "";
-        return `<div class="feat" data-feat="${wmEscape(key)}">${named}${wmPopupMarkup(layer, f.attributes, info)}${wmEditable(layer)
+        const body = wmPopupMarkup(layer, f.attributes, info, f, key);
+        const waits = typeof wmpaWaiting !== "undefined" && wmpaWaiting.has(key);
+        return `<div class="feat" data-feat="${wmEscape(key)}">${named}<div class="pbody" data-pbody="${wmEscape(key)}" aria-busy="${waits}">${body}</div>${wmEditable(layer)
           ? `<div class="row featacts"><button type="button" class="tiny" data-edit="${wmEscape(key)}"
               aria-label="Edit ${wmEscape(wmFeatureName(wmIdentified.get(key)))}">Edit</button>${wmEditable(layer, "Delete")
               ? `<button type="button" class="tiny danger" data-delete="${wmEscape(key)}"
@@ -3196,6 +3231,8 @@ async function wmIdentify(coordinate) {
   card.innerHTML = `<div class="top"><b>${wmEscape(heading)}</b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>${sections}`;
   card.hidden = false;
+  // D-552: a pop-up expression that reads a layer is drawn again once that layer has been read.
+  if (typeof wmpaSettle === "function") wmpaSettle(card);
 
   const found = [count ? `${count} feature${count === 1 ? "" : "s"}` : "", valued ? `${valued} pixel value${valued === 1 ? "" : "s"}` : ""]
     .filter(Boolean).join(" and ");
