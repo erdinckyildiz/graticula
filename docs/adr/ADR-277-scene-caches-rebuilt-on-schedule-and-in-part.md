@@ -103,6 +103,14 @@ always made whole; it is one small node set per level, and nobody has measured a
    takes a principal.
 2. Partial updates for 3D object layers by the package's own fingerprints (§4b), with the full rebuild as the fallback. *(Amended 2026-11-07 from "once hosted layers record which rows changed".)*
 3. Until then, Studio's *behind* notice and *Rebuild* stand.
+4. *(Added 2026-12-10, D-562 repaid.)* **A scene layer over a registered layer is also made again when its table is
+   edited outside this server.** `DataChangedAt` moves only on writes through this server, so the package's source now
+   keeps the table's version as the build read it (`RegisteredTableVersion`, read before the rows, as D-526 and D-510
+   read it), and the sweep makes the package again when the table's version is no longer that one. A package built
+   before versions were kept has none and is made again once to be stamped (INFERRED: a needless rebuild rather than a
+   package that may be stale). A hosted layer, and a source that cannot say (a view, a standby, another provider), keep
+   the time rule. `ARegisteredTableEditedOutsideIsNoticedTests.A_scene_layer_over_a_registered_table_is_made_again_from_a_point_inserted_by_SQL`;
+   with the version comparison answering no (the control, run by hand), the point was still missing after 60 s.
 
 ## 6. Consequences
 
