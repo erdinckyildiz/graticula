@@ -235,4 +235,38 @@ public sealed class AddressIndexTests
         GeocodePlace first = full.Search(new GeocodeSearch("Menekse Sk No:8 Bolu", 5))[0];
         Assert.Equal("P2", first.Key);
     }
+    [Fact]
+    public void A_full_address_is_answered_with_its_own_words_and_every_point_it_names()
+    {
+        // D-527: a full address is held as word ids alone; its text is said from the vocabulary, a repeated word kept.
+        AddressIndex full = AddressIndex.Build(
+        [
+            new AddressPoint(1, 30.0, 40.0) { FullAddress = "Bolu Sokak No:3 Merkez Mahallesi Bolu" },
+            new AddressPoint(2, 30.0001, 40.0001) { FullAddress = "Bolu Sokak No:3 Merkez Mahallesi Bolu" },
+            new AddressPoint(3, 30.1, 40.1) { FullAddress = "Menekşe Sokak No:8 Merkez Mahallesi Bolu" },
+        ]);
+
+        IReadOnlyList<GeocodePlace> found = full.Search(new GeocodeSearch("Bolu Sokak No:3 Bolu", 5));
+
+        Assert.Equal(["P1", "P2"], found.Take(2).Select(p => p.Key).Order());
+        Assert.Equal(
+            string.Join(' ', AddressText.NameWords("Bolu Sokak No:3 Merkez Mahallesi Bolu").Select(w => w.Text)),
+            found[0].Name);
+        Assert.Equal(found[0].Score, found[1].Score);
+    }
+
+    [Fact]
+    public void Past_two_thousand_full_addresses_on_one_word_the_rest_of_the_request_chooses_which_are_scored()
+    {
+        // D-527: every address shares every word but its number, so the rarest word still names 2,500; those the rest of
+        // the request agrees with — here the house number — are the 2,000 scored, not an arbitrary 2,000.
+        AddressIndex full = AddressIndex.Build(Enumerable.Range(1, 2500).Select(i =>
+            new AddressPoint(i, 30.0 + (i * 1e-5), 40.0) { FullAddress = $"Lale Sokak No:{i} Merkez Mahallesi Bolu" }));
+
+        foreach (int wanted in (int[])[7, 1999, 2400, 2500])
+        {
+            GeocodePlace first = full.Search(new GeocodeSearch($"Lale Sk No:{wanted} Merkez Bolu", 1))[0];
+            Assert.Equal("P" + wanted, first.Key);
+        }
+    }
 }

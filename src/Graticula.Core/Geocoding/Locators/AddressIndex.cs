@@ -105,8 +105,14 @@ public sealed partial class AddressIndex
 
     private readonly int[][] _streetNamesOfWord;  // word id → street name ids
     private readonly int[][] _localityNamesOfWord; // word id → locality name ids
-    private readonly int[][] _fullNamesOfWord;    // word id → full-address name ids
-    private readonly int[][] _pointsOfFull;       // full-address name id → points
+    private readonly int[][] _fullNamesOfWord;    // word id → full-address ids
+
+    // ------------------------------------------------------------------ full addresses, flat (D-527)
+
+    private readonly int[] _fullStart;            // full-address id → first of its words in _fullWords; one more entry
+    private readonly int[] _fullWords;            // word id × 2, + 1 for a street-type word
+    private readonly int[] _fullPointStart;       // full-address id → first of its points in _fullPoints; one more entry
+    private readonly int[] _fullPoints;           // points, by full address
     private readonly HashSet<string> _postalCodes;
 
     private readonly long[] _cellKeys;            // sorted
@@ -295,7 +301,6 @@ public sealed partial class AddressIndex
         // Postings, from each name's words.
         List<int>[] streetNamesOfWord = NewLists(words.Length);
         List<int>[] localityNamesOfWord = NewLists(words.Length);
-        List<int>[] fullNamesOfWord = NewLists(words.Length);
 
         for (int name = 0; name < b.NameWords.Count; name++)
         {
@@ -313,28 +318,88 @@ public sealed partial class AddressIndex
                     localityNamesOfWord[word].Add(name);
                 }
 
-                if (role.HasFlag(Builder.NameRole.Full))
-                {
-                    fullNamesOfWord[word].Add(name);
-                }
             }
         }
 
         _streetNamesOfWord = [.. streetNamesOfWord.Select(l => l.ToArray())];
         _localityNamesOfWord = [.. localityNamesOfWord.Select(l => l.ToArray())];
-        _fullNamesOfWord = [.. fullNamesOfWord.Select(l => l.ToArray())];
 
-        List<int>[] pointsOfFull = NewLists(b.NameWords.Count);
+        // Full addresses (D-527): their words renumbered into the sorted vocabulary, flat; their postings counted first
+        // and filled second, so no list per word or per address is ever made.
+        int fulls = b.FullStart.Count;
+        _fullStart = new int[fulls + 1];
+        _fullWords = new int[b.FullWords.Count];
+        int[] postings = new int[words.Length];
+
+        for (int f = 0; f < fulls; f++)
+        {
+            _fullStart[f] = b.FullStart[f];
+        }
+
+        _fullStart[fulls] = b.FullWords.Count;
+
+        for (int k = 0; k < _fullWords.Length; k++)
+        {
+            int coded = b.FullWords[k];
+            _fullWords[k] = (remap[coded >> 1] << 1) | (coded & 1);
+        }
+
+        for (int f = 0; f < fulls; f++)
+        {
+            for (int k = _fullStart[f]; k < _fullStart[f + 1]; k++)
+            {
+                if (!Repeats(_fullWords, _fullStart[f], k))
+                {
+                    postings[_fullWords[k] >> 1]++;
+                }
+            }
+        }
+
+        _fullNamesOfWord = new int[words.Length][];
+
+        for (int w = 0; w < words.Length; w++)
+        {
+            _fullNamesOfWord[w] = postings[w] == 0 ? [] : new int[postings[w]];
+            postings[w] = 0;
+        }
+
+        for (int f = 0; f < fulls; f++)
+        {
+            for (int k = _fullStart[f]; k < _fullStart[f + 1]; k++)
+            {
+                if (!Repeats(_fullWords, _fullStart[f], k))
+                {
+                    int w = _fullWords[k] >> 1;
+                    _fullNamesOfWord[w][postings[w]++] = f;
+                }
+            }
+        }
+
+        _fullPointStart = new int[fulls + 1];
 
         for (int i = 0; i < n; i++)
         {
             if (_full[i] >= 0)
             {
-                pointsOfFull[_full[i]].Add(i);
+                _fullPointStart[_full[i] + 1]++;
             }
         }
 
-        _pointsOfFull = [.. pointsOfFull.Select(l => l.ToArray())];
+        for (int f = 0; f < fulls; f++)
+        {
+            _fullPointStart[f + 1] += _fullPointStart[f];
+        }
+
+        _fullPoints = new int[_fullPointStart[fulls]];
+        int[] filled = new int[fulls];
+
+        for (int i = 0; i < n; i++)
+        {
+            if (_full[i] >= 0)
+            {
+                _fullPoints[_fullPointStart[_full[i]] + filled[_full[i]]++] = i;
+            }
+        }
         _postalCodes = new HashSet<string>(b.PostalCodes, StringComparer.Ordinal);
 
         // The grid: points sorted by cell.
@@ -365,6 +430,20 @@ public sealed partial class AddressIndex
         _cellKeys = [.. cellKeys];
         _cellStart = [.. cellStart];
         _cellPoints = byCell;
+    }
+
+    /// <summary>Whether the word at <paramref name="k"/> came earlier in the same full address.</summary>
+    private static bool Repeats(int[] coded, int start, int k)
+    {
+        for (int j = start; j < k; j++)
+        {
+            if (coded[j] >> 1 == coded[k] >> 1)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static List<int>[] NewLists(int count)

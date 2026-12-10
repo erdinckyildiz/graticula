@@ -17,7 +17,6 @@ public sealed partial class AddressIndex
             None = 0,
             Street = 1,
             Locality = 2,
-            Full = 4,
         }
 
         internal sealed record Row(
@@ -77,6 +76,19 @@ public sealed partial class AddressIndex
 
         public HashSet<string> PostalCodes { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>
+        /// Full addresses, each held as its words alone — D-527: a full address is nearly always one point's own, so the
+        /// word records, arrays and strings a street name carries cost a full-address layer nine times the memory.
+        /// <see cref="FullStart"/>[f] is where full address f's words begin in <see cref="FullWords"/>; each is a
+        /// builder word id times two, plus one for a street-type word.
+        /// </summary>
+        public List<int> FullStart { get; } = [];
+
+        /// <summary>The words of every full address, one after another (<see cref="FullStart"/>).</summary>
+        public List<int> FullWords { get; } = [];
+
+        private readonly Dictionary<string, int> _fullIds = new(StringComparer.Ordinal);
+
         private readonly Dictionary<string, int> _stringIds = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _nameIds = new(StringComparer.Ordinal);
         private readonly Dictionary<(int, int, int, int), int> _groupIds = [];
@@ -127,6 +139,39 @@ public sealed partial class AddressIndex
             }
 
             NameRoles[id] |= role;
+            return id;
+        }
+
+        /// <summary>The full-address id of a text, -1 for a text with no words (D-527).</summary>
+        private int Full(string text)
+        {
+            IReadOnlyList<AddressWord> words = AddressText.NameWords(text);
+
+            if (words.Count == 0)
+            {
+                return -1;
+            }
+
+            string key = string.Join(' ', words.Select(w => w.Text));
+
+            if (!_fullIds.TryGetValue(key, out int id))
+            {
+                id = FullStart.Count;
+                FullStart.Add(FullWords.Count);
+                _fullIds[key] = id;
+
+                foreach (AddressWord word in words)
+                {
+                    if (!WordIds.TryGetValue(word.Text, out int wordId))
+                    {
+                        wordId = WordIds.Count;
+                        WordIds[word.Text] = wordId;
+                    }
+
+                    FullWords.Add((wordId * 2) + (word.Kind == AddressWordKind.Type ? 1 : 0));
+                }
+            }
+
             return id;
         }
 
@@ -197,7 +242,7 @@ public sealed partial class AddressIndex
             // The full address is the way in for a point whose street is not filled; where the street is, the parts say
             // the same thing, and indexing every full address cost nine times the memory and a tail of slow requests
             // for no point the parts did not already find (benchmarks/locator-index, 2026-12-08).
-            int full = street >= 0 || string.IsNullOrWhiteSpace(point.FullAddress) ? -1 : Name(point.FullAddress, NameRole.Full);
+            int full = street >= 0 || string.IsNullOrWhiteSpace(point.FullAddress) ? -1 : Full(point.FullAddress!);
 
             Points.Add(new Row(
                 point.Id,
