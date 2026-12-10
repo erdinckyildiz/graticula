@@ -415,6 +415,9 @@
               }
             }
           }
+        } else if (element.type === "attachment") {
+          // D-477: an attachment element's files can be changed unless its editableExpression says not.
+          state.editable = condition(element, "editableExpression", true, state);
         } else if (element.type === "text") {
           state.text = substitute(String(element.text || ""), name => {
             if (compiled.byName.has(name)) {

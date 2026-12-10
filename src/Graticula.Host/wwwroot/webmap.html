@@ -288,6 +288,11 @@
   .popcontent { border: 0; padding: 0; margin: 6px 0; display: flex; gap: 12px; flex-wrap: wrap; }
   .popcontent legend { padding: 0; font-size: 12px; color: var(--muted); }
   .ptext { margin: 4px 0 8px; line-height: 1.45; }
+  /* D-552: which of a pop-up's expressions were not calculated, and why. */
+  .pnote { margin: 6px 12px 8px; font-size: 12px; color: var(--muted); }
+  .pnote p { margin: 0 0 2px; }
+  .pnote ul { margin: 0; padding-left: 18px; }
+  .pnote li { overflow-wrap: anywhere; }
   .pimage { display: block; max-width: 100%; max-height: 220px; margin-top: 6px; border-radius: 4px; }
   .popmode-fields .poptextpart, .popmode-fields .poptexthead { display: none; }
   .popmode-text .popfieldshead, .popmode-text .popshow,
@@ -968,11 +973,15 @@
 <script src="arcade-featureset.js" defer></script>
 <script src="form-info.js" defer></script>
 <script src="webmap.js" defer></script>
+<script src="studio-menu.js" defer></script>
 <script src="contingent.js" defer></script>
 <script src="contingent-editor.js" defer></script>
 <script src="form-multichoice.js" defer></script>
+<script src="form-attachments.js" defer></script>
 <script src="webmap-form.js" defer></script>
 <script src="webmap-form-featuresets.js" defer></script>
+<script src="popup-arcade.js" defer></script>
+<script src="webmap-popup-arcade.js" defer></script>
 <script src="webmap-table-form.js" defer></script>
 </body>
 </html>

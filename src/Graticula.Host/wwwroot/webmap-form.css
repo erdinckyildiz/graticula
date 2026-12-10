@@ -146,3 +146,20 @@
 /* A column the form sets in every row carries its tag in the header (M7). */
 #tableGrid th .wmtf-tag { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--muted);
   border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
+
+/* D-477: an attachment question's files, in the card and the designer's preview. */
+.wmf-form .wmat, .wmf-preview .wmat { margin: 0 0 12px; }
+.wmat .wmat-list { list-style: none; margin: 4px 0 6px; padding: 0; }
+.wmat .wmat-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.wmat .wmat-list li.hint { border-bottom: 0; }
+.wmat .wmat-name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+/* Size, Open and Delete travel together, so at 320 px Delete never wraps onto a line of its own. */
+.wmat .wmat-acts { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+/* The question's label reads as every other input's label does (label.field), and read-only is its own line. */
+.wmat span.field { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 3px; }
+.wmat .wmat-ro { display: block; margin: 0 0 4px; }
+.wmat .wmat-ro[hidden] { display: none; }
+#identify .wmat .wmat-now, .wmat .wmat-now { margin: 4px 0 0; }
+.wmat .wmat-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.wmat button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+@media (max-width: 760px) { .wmat button.tiny { min-height: 44px; } }

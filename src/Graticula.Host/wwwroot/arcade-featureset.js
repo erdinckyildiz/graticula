@@ -496,8 +496,13 @@
     // from the caller's `featureSets`; when the caller has not fetched it yet, `FeatureSetNeeded` says which, the caller
     // fetches it (the editing card, webmap-form-featuresets.js) and evaluates the form again.
 
-    /** `$map`: the web map's layers, which FeatureSetByName and FeatureSetById read from. */
+    /**
+     * `$map` (kind "map"): the web map's layers, which FeatureSetByName and FeatureSetById read from. `$datastore`
+     * (kind "datastore", 2026-12-10): the layers and tables of the feature service `$feature` comes from, by their names
+     * and ids in the service (developers.arcgis.com/arcade/profiles/form-calculation and /popup).
+     */
     class ArcFeatureSetCollection {
+      constructor(kind = "map") { this.kind = kind; }
       get arcadeType() { return "FeatureSetCollection"; }
     }
 
@@ -545,14 +550,14 @@
     builtin("FeatureSetByName", (interpreter, args) => {
       arity("FeatureSetByName", args, 2, 4);
       const source = needsSource(interpreter, "FeatureSetByName");
-      return new ArcLazyFeatureSet({ kind: "map", title: toText(args[1]), fields: fieldList(args[2]), geometry: args.length > 3 ? args[3] === true : true },
+      return new ArcLazyFeatureSet({ kind: args[0].kind || "map", title: toText(args[1]), fields: fieldList(args[2]), geometry: args.length > 3 ? args[3] === true : true },
         source, interpreter.zone);
     }, args => args[0] instanceof ArcFeatureSetCollection);
 
     builtin("FeatureSetById", (interpreter, args) => {
       arity("FeatureSetById", args, 2, 4);
       const source = needsSource(interpreter, "FeatureSetById");
-      return new ArcLazyFeatureSet({ kind: "map", id: toText(args[1]), fields: fieldList(args[2]), geometry: args.length > 3 ? args[3] === true : true },
+      return new ArcLazyFeatureSet({ kind: args[0].kind || "map", id: toText(args[1]), fields: fieldList(args[2]), geometry: args.length > 3 ? args[3] === true : true },
         source, interpreter.zone);
     }, args => args[0] instanceof ArcFeatureSetCollection);
 
@@ -594,9 +599,14 @@
         [...(r.fields || ["*"])].map(f => String(f).toLowerCase()).sort(), r.geometry !== false]);
     }
 
-    /** The form profiles' `$map` and `$layer` for a caller that lends FeatureSets (form-info.js). */
+    /**
+     * The form and pop-up profiles' `$map`, `$datastore` and `$layer` for a caller that lends FeatureSets (form-info.js,
+     * popup-arcade.js). A `$datastore` request is `{kind: "datastore", title | id}`: the caller reads the layer of that
+     * name or id in the service of the feature's own layer.
+     */
     function formProfile(source, zone) {
-      return { $map: new ArcFeatureSetCollection(), $layer: new ArcLazyFeatureSet({ kind: "layer", fields: ["*"], geometry: true }, source, zone) };
+      return { $map: new ArcFeatureSetCollection("map"), $datastore: new ArcFeatureSetCollection("datastore"),
+        $layer: new ArcLazyFeatureSet({ kind: "layer", fields: ["*"], geometry: true }, source, zone) };
     }
 
     A.ArcFeatureSetCollection = ArcFeatureSetCollection;

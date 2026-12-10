@@ -274,7 +274,7 @@
   const itemContext = () => D.itemContext(state.item, LOCALE, (state.raw && state.raw.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   /** A field's value as the reader reads it: dates as dates, numbers grouped, coded values by their names. */
-  function displayValue(info, name, value, format = null) {
+  function displayValue(info, name, value, format = null, label = null) {
     if (value === null || value === undefined) return "";
     const f = fieldOf(info, name);
     const coded = f && f.domain && f.domain.type === "codedValue" ? (f.domain.codedValues || []).find(c => c.code === value) : null;
@@ -283,8 +283,32 @@
       const d = new Date(Number(value));
       return f.type === "esriFieldTypeDateOnly" ? d.toLocaleDateString(LOCALE) : d.toLocaleString(LOCALE);
     }
-    if (typeof value === "number") return D.formatNumber(value, format || { maximumFractionDigits: 3 }, state.model.prefixes, LOCALE);
+    if (typeof value === "number") {
+      // A whole number in a year field is written 1970, not 1,970 (D.isYearField says which fields).
+      if (Number.isInteger(value) && D.isYearField({ ...(f || {}), name, label })) return D.formatNumber(value, { ...(format || {}), useGrouping: false }, state.model.prefixes, LOCALE);
+      return D.formatNumber(value, format || { maximumFractionDigits: 3 }, state.model.prefixes, LOCALE);
+    }
     return String(value);
+  }
+
+  /**
+   * A chart mark's accessible name: the category field's alias and the category, then the value with what it counts —
+   * "Floors 2, 1 feature", "Use Office, Area 1,200" — not "2: 1", which says neither (UX review of 2026-12-10). A count
+   * says features, since the layer's own noun for one of its features is not known; another statistic is named by the
+   * field it is taken of.
+   */
+  function markNamer(widget, info, spec, fmt) {
+    const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+    const statistics = (main && main.statistics) || [];
+    const stat = statistics.find(st => st.outStatisticFieldName === spec.valueField) || statistics[0] || null;
+    const alias = name => { const f = fieldOf(info, name); return (f && f.alias) || name || ""; };
+    const category = spec.categoryField ? alias(spec.categoryField) : "";
+    const counted = !!stat && /^count$/i.test(stat.statisticType || "");
+    const measured = !counted && stat && stat.onStatisticField ? alias(stat.onStatisticField) : !stat && spec.valueField ? alias(spec.valueField) : "";
+    return (label, value, extra = "") => {
+      const what = counted ? `${fmt(value)} ${value === 1 ? "feature" : "features"}` : measured ? `${measured} ${fmt(value)}` : fmt(value);
+      return `${category ? `${category} ` : ""}${label}${extra}, ${what}`;
+    };
   }
 
   // --------------------------------------------------------------------------------------------- saying things
@@ -439,6 +463,8 @@
     header.innerHTML = "";
     const headerIds = [...(m.header ? m.header.selectors : []), ...(m.side ? m.side.selectors : [])];
     for (const id of headerIds) header.appendChild(frameFor(m.widgets.get(id), true));
+    state.headerIds = headerIds;
+    $("dbFiltersToggle").hidden = !headerIds.length;
 
     const host = $("dbLayout");
     host.innerHTML = "";
@@ -662,8 +688,43 @@
     const filters = widget.selector ? [] : filtersOn(widget);
     const within = filters.filter(f => f.by === "geometry").map(f => `Within ${f.text} (selected in ${f.source})`);
     const by = filters.filter(f => f.by !== "geometry");
-    note.textContent = [by.length ? `Filtered by ${by.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "", ...within].filter(Boolean).join(" · ");
+    const said = [by.length ? `Filtered by ${by.map(f => `${f.source}: ${f.text}`).join(" · ")}` : "", ...within].filter(Boolean).join(" · ");
+    // D-509: the widget's own Clear, for the selections that filter it alone (Clear selections in the header clears all).
+    const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
+    const hadFocus = note.contains(document.activeElement);
+    note.innerHTML = filters.length
+      ? `<span>${h(said)}</span> <button type="button" class="dbFilterClear" data-clear-filters="${h(widget.id)}"
+          aria-label="Clear the selections that filter ${h(label)}">Clear</button>` : "";
     note.hidden = !filters.length;
+    if (hadFocus) (note.querySelector("button") || held.frame).focus({ preventScroll: true });
+  }
+
+  /**
+   * Clears the selections that filter one widget (D-509): each source back to its default, its own widget and every
+   * widget it filters drawn again. Focus stays on the widget: its Clear if it is still filtered, else its frame.
+   */
+  async function clearFiltersOf(widgetId) {
+    const widget = state.model.widgets.get(widgetId);
+    if (!widget) return;
+    const sources = [...new Set(filtersOn(widget).map(f => f.sourceId))];
+    const defaults = state.defaults || {};
+    for (const id of sources) {
+      if (defaults[id]) state.selections[id] = JSON.parse(JSON.stringify(defaults[id]));
+      else delete state.selections[id];
+    }
+    updateClear();
+    const frame = state.drawn.get(widgetId) && state.drawn.get(widgetId).frame;
+    if (frame) { frame.tabIndex = -1; frame.focus({ preventScroll: true }); }
+    for (const id of sources) {
+      const held = state.drawn.get(id);
+      if (held) await drawWidget(held.widget);
+      await redrawTargets(id);
+    }
+    const names = sources.map(id => { const w = state.model.widgets.get(id); return w ? (D.stripTags(w.caption) || w.name || D.typeName(w.type)) : id; });
+    say(`${names.length === 1 ? `The selection in ${names[0]} was` : `The selections in ${names.join(", ")} were`} cleared${
+      sources.some(id => defaults[id]) ? " back to their defaults" : ""}.`);
+    const again = frame && frame.querySelector(".dbFilterNote:not([hidden]) button");
+    if (again) again.focus({ preventScroll: true });
   }
 
   /**
@@ -812,6 +873,8 @@
 
   document.addEventListener("click", e => {
     if (e.target.closest?.("[data-clear-all]")) $("dbClear").click();
+    const own = e.target.closest?.("[data-clear-filters]");
+    if (own) clearFiltersOf(own.dataset.clearFilters);
     for (const drop of document.querySelectorAll("details.dbDrop[open], #dbNavMenu[open]")) if (!drop.contains(e.target)) drop.open = false;
   });
 
@@ -957,6 +1020,7 @@
     const series = spec.splitField ? [...new Set(points.map(p => valueKey(p.series)))] : ["\u0000one"];
     const colourOf = (i, cat) => spec.colours.get(cat === null ? null : String(cat)) || (spec.splitField ? PALETTE[i % PALETTE.length] : safeColour(spec.seriesColour || "var(--c1)"));
     const fmt = v => D.formatNumber(v, spec.valueFormat, state.model.prefixes, LOCALE);
+    const named = markNamer(widget, info, spec, fmt);
     const selected = selectedValues(widget);
 
     sized(body, (W, H) => {
@@ -998,7 +1062,7 @@
           const hh = flat ? inner : len;
           const pressed = selected.has(valueKey(c.category));
           const dim = selected.size && !pressed;
-          const label = `${c.label}${spec.splitField ? ` (${s === "\u0000null" ? "null" : s})` : ""}: ${fmt(p.value)}`;
+          const label = named(c.label, p.value, spec.splitField ? ` (${s === "\u0000null" ? "null" : s})` : "");
           const value = fmt(p.value);
           const fits = flat ? inner >= 14 && W - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y > 14;
           const valueMark = !fits ? "" : flat
@@ -1043,6 +1107,7 @@
     const colour = (p, i) => spec.colours.get(p.category === null ? null : String(p.category)) || PALETTE[i % PALETTE.length];
     const fmt = v => D.formatNumber(v, spec.valueFormat, state.model.prefixes, LOCALE);
     const pct = v => D.formatNumber(v, spec.percentageFormat, state.model.prefixes, LOCALE);
+    const named = markNamer(widget, info, spec, fmt);
     let angle = -Math.PI / 2;
     const R = 90, r0 = R * Math.max(0, Math.min(0.9, spec.innerRadius / 100));
     const slices = points.map((p, i) => {
@@ -1055,7 +1120,7 @@
         ? `M${P(R, a0)} A${R},${R} 0 ${big} 1 ${P(R, a1)} L${P(r0, a1)} A${r0},${r0} 0 ${big} 0 ${P(r0, a0)} Z`
         : `M100,100 L${P(R, a0)} A${R},${R} 0 ${big} 1 ${P(R, a1)} Z`;
       const pressed = selected.has(valueKey(p.category));
-      const label = `${p.label}: ${fmt(p.value)} (${pct(p.value / total)})`;
+      const label = `${named(p.label, p.value)} (${pct(p.value / total)})`;
       return { p, i, d, pressed, label, dim: selected.size && !pressed };
     });
     fill(body, `<div class="dbChart">
@@ -1142,6 +1207,14 @@
     }
   };
 
+  /** Shows a table's "scroll sideways" line while the table is wider than the widget's body (D-509). */
+  function markWide(body) {
+    const hint = body.querySelector(".dbWideHint");
+    const table = body.querySelector("table.dbTable");
+    if (hint) hint.hidden = !(table && table.scrollWidth > body.clientWidth + 1);
+  }
+  const wideWatch = new ResizeObserver(entries => { for (const entry of entries) markWide(entry.target); });
+
   DRAW.tableWidget = async (widget, body, plan) => {
     const got = await answers(widget, plan, { geometry: needsGeometry(widget) });
     const main = got.main || Object.values(got)[0];
@@ -1176,16 +1249,19 @@
       const id = String(valueOf(row, result.idField));
       const on = pickable && chosen.has(id);
       return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
-        const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format));
+        const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format, c.label));
         const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" tabindex="${i === stopAt ? 0 : -1}" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
         return `<td${numeric(c.name) ? ' class="num"' : ""}>${cell}</td>`;
       }).join("")}</tr>`;
     }).join("");
     const count = result.rows.length;
     // The count above the table, where it is seen without scrolling (second design review).
-    fill(body, `<p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}</p>
+    fill(body, `<p class="dbCount">${count === 1 ? "1 row" : `${count.toLocaleString(LOCALE)} rows`}<span class="dbWideHint" hidden> · scroll sideways for all ${columns.length} columns</span></p>
       <table class="dbTable"><caption class="vh">${h(D.stripTags(widget.caption) || widget.name || "Table")}${pickable ? "; the button in a row's first cell selects it" : ""}</caption>
       <thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`);
+    // D-509: a table wider than its widget says so, beside the count, while it is (a phone's 390 px among them).
+    if (!held.wideWatched) { wideWatch.observe(body); held.wideWatched = true; }
+    markWide(body);
     const sortBy = e => {
       const button = e.target.closest("[data-sort]");
       if (!button) return false;
@@ -1716,6 +1792,12 @@
    * either way (visibility, not display), so the header does not shift when it comes and goes (UX review, 2026-12-09).
    */
   function updateClear() {
+    // D-509: the phone's Filters button says how many of the header's selectors have a value.
+    const toggle = $("dbFiltersToggle");
+    if (toggle) {
+      const set = (state.headerIds || []).filter(id => D.selectionText(state.selections[id])).length;
+      toggle.textContent = set ? `Filters (${set} set)` : "Filters";
+    }
     const button = $("dbClear");
     if (!button) return;
     button.hidden = false;
@@ -1726,6 +1808,11 @@
     button.setAttribute("aria-hidden", extra ? "false" : "true");
     button.tabIndex = extra ? 0 : -1;
   }
+
+  $("dbFiltersToggle").addEventListener("click", () => {
+    const toggle = $("dbFiltersToggle");
+    toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+  });
 
   $("dbClear").addEventListener("click", async () => {
     const sources = new Set([...Object.keys(state.selections), ...Object.keys(state.defaults || {})]);
