@@ -312,6 +312,10 @@ Three consequences, all of which change the checklist:
 3. **The install must accept an internal CA.** Air-gapped enterprises run their
    own certificate authority, and the trust store must be populated from the
    admin API without network access.
+   *(2026-12-10, D-486: for client certificates (ADR-315) it is —
+   `/admin/security/client-certificates/authorities` adds and removes authorities
+   with no network and no restart, kept in the platform store for every node;
+   ADR-315 §5.9's amendment. The data-source trust anchors of §5 are not this.)*
 
 ---
 

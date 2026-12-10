@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
 using Graticula.Host.Pki;
@@ -95,6 +96,73 @@ public sealed class ACertificateIsReadByItsFieldTests
         Assert.Null(said);
     }
 
+    /// <summary>
+    /// D-486: an authority set from the admin API is believed as soon as the node uses it, beside the file's, and is not
+    /// once it is taken away; the file's stays throughout.
+    /// </summary>
+    [Fact]
+    public void An_authority_set_from_the_admin_api_is_believed_beside_the_files_and_until_it_is_removed()
+    {
+        using TestPki file = new("File CA");
+        using TestPki added = new("Added CA");
+        using X509Certificate2 fromFile = file.Issue("Ada Lovelace");
+        using X509Certificate2 fromAdded = added.Issue("Grace Hopper");
+
+        ClientCertificates reader = new(
+            new ClientCertificateSettings(ClientCertificateMode.Off, [file.Authority], "X-Client-Cert", RevocationPolicy.Off, null),
+            CallerAddress.Trusted("127.0.0.1"),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ClientCertificates>.Instance);
+
+        Assert.Null(reader.Refusal(fromFile));
+        Assert.Contains("not an authority this server trusts", reader.Refusal(fromAdded), StringComparison.Ordinal);
+
+        Assert.Null(ClientCertificateAuthorities.Read(added.Pem, out IReadOnlyList<X509Certificate2> read));
+        reader.UseStored(read);
+        Assert.Null(reader.Refusal(fromAdded));
+        Assert.Null(reader.Refusal(fromFile));
+        Assert.Equal(2, reader.Authorities.Count);
+
+        // The file's authority sent again is counted once.
+        reader.UseStored([.. read, file.Authority]);
+        Assert.Equal(2, reader.Authorities.Count);
+
+        reader.UseStored([]);
+        Assert.Contains("not an authority this server trusts", reader.Refusal(fromAdded), StringComparison.Ordinal);
+        Assert.Null(reader.Refusal(fromFile));
+
+        // With no file and nothing set, nobody is believed.
+        ClientCertificates bare = new(
+            new ClientCertificateSettings(ClientCertificateMode.Off, [], "X-Client-Cert", RevocationPolicy.Off, null),
+            CallerAddress.Trusted("127.0.0.1"),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ClientCertificates>.Instance);
+        Assert.Contains("not configured with any certificate authority", bare.Refusal(fromAdded), StringComparison.Ordinal);
+        bare.UseStored(read);
+        Assert.Null(bare.Refusal(fromAdded));
+    }
+
+    /// <summary>D-486: what the admin API refuses to add, each with its reason; and the stored bundle reads back.</summary>
+    [Fact]
+    public void The_admin_api_takes_certificate_authorities_and_nothing_else()
+    {
+        using TestPki pki = new("Bundle CA");
+        using TestPki other = new("Other CA");
+        using X509Certificate2 leaf = pki.Issue("Not An Authority");
+
+        Assert.Contains("required", ClientCertificateAuthorities.Read("  ", out _), StringComparison.Ordinal);
+        Assert.Contains("no certificate", ClientCertificateAuthorities.Read("hello", out _), StringComparison.Ordinal);
+        Assert.Contains("private key", ClientCertificateAuthorities.Read(
+            pki.Pem + "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n", out _), StringComparison.Ordinal);
+        Assert.Contains("is not a certificate authority", ClientCertificateAuthorities.Read(leaf.ExportCertificatePem(), out _), StringComparison.Ordinal);
+
+        Assert.Null(ClientCertificateAuthorities.Read(pki.Pem + "\n" + other.Pem, out IReadOnlyList<X509Certificate2> two));
+        Assert.Equal(2, two.Count);
+
+        IReadOnlyList<X509Certificate2> back = ClientCertificateAuthorities.Parse(ClientCertificateAuthorities.Bundle(two));
+        Assert.Equal(two.Select(c => c.Thumbprint), back.Select(c => c.Thumbprint));
+        Assert.Empty(ClientCertificateAuthorities.Parse(null));
+        Assert.Empty(ClientCertificateAuthorities.Parse("not pem"));
+    }
+
     [Fact]
     public void Off_is_the_default_and_reads_no_authorities()
     {
@@ -112,7 +180,15 @@ public sealed class ACertificateIsReadByItsFieldTests
 
         try
         {
-            Refused("is not set", new() { ["Graticula:ClientCertificates:Mode"] = "Allow" }, requireHttps: true, proxies: false);
+            // D-486: without the file the server starts, trusting only what the admin API adds (none yet).
+            ClientCertificateSettings noFile = Read(new() { ["Graticula:ClientCertificates:Mode"] = "Allow" }, requireHttps: true, proxies: false);
+            Assert.True(noFile.Enabled);
+            Assert.Empty(noFile.Authorities);
+            Assert.Equal(30, noFile.RefreshSeconds);
+            Refused("RefreshSeconds", new()
+            {
+                ["Graticula:ClientCertificates:Mode"] = "Allow", ["Graticula:ClientCertificates:RefreshSeconds"] = "0",
+            }, requireHttps: true, proxies: false);
             Refused("RequireHttps is false", new()
             {
                 ["Graticula:ClientCertificates:Mode"] = "Require", ["Graticula:ClientCertificates:Authorities"] = authorities,

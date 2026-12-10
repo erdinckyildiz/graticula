@@ -948,12 +948,27 @@ server's own messages name the same setting `Graticula:ClientCertificates:Mode`,
 | Setting | Default | |
 |---|---|---|
 | `Graticula__ClientCertificates__Mode` | `Off` | `Allow`: the server asks every connection for a certificate, and one without still connects. `Require`: a connection without a certificate the authorities vouch for is refused at the handshake. Needs the server to end TLS itself (`RequireHttps` true) |
-| `Graticula__ClientCertificates__Authorities` | unset | A PEM file of the certificate authorities — roots and intermediates — a client certificate must chain to. The machine's own trust store is **not** used. Read at start: adding a CA is a restart (D-486) |
+| `Graticula__ClientCertificates__Authorities` | unset | A PEM file of the certificate authorities — roots and intermediates — a client certificate must chain to. The machine's own trust store is **not** used. Read at start; authorities can also be added from the admin API without a restart (below, D-486), and with neither nobody is believed |
+| `Graticula__ClientCertificates__RefreshSeconds` | `30` | How often each node reads the authorities added from the admin API, 1 to 3600 |
 | `Graticula__ClientCertificates__Header` | unset | Behind a proxy that ends TLS: the header the proxy forwards the certificate in. Read **only** from an address in `Graticula__TrustedProxies` |
 | `Graticula__ClientCertificates__Revocation` | `SoftFail` | `SoftFail`: a revoked certificate is refused, one whose CRL or OCSP cannot be reached is accepted and logged — the default because an air-gapped site cannot reach either (ADR-014 §7). `HardFail` refuses that one too. `Off` checks nothing |
 
 A setting that cannot work keeps the server from serving, with the key named in every 503 it answers ([ADR-318](adr/ADR-318-a-refusing-server-stays-up-and-says-why.md)): a mode or a header without readable
-authorities; a header with `TrustedProxies` empty; a mode with `RequireHttps=false`.
+authorities that could not be read; a header with `TrustedProxies` empty; a mode with `RequireHttps=false`.
+
+**Adding a certificate authority without a restart** (D-486, ADR-014 §7 item 3). The system administrator can add
+authorities beside the file's, with no file and no network, for an air-gapped site or a CA rollover:
+
+```sh
+GET    /admin/security/client-certificates/authorities                # every authority, each "source": "file" or "admin"
+POST   /admin/security/client-certificates/authorities  {"pem": "-----BEGIN CERTIFICATE-----…"}
+DELETE /admin/security/client-certificates/authorities/{thumbprint}  # SHA-1 thumbprint, as GET lists it
+```
+
+They are kept in the platform store, so every node of a site trusts the same list: the node that took the change at
+once, the others within `RefreshSeconds`. Only certificates are taken — a PEM holding a private key is refused, and so is
+a certificate whose basic constraints say it is not an authority. An authority from the file is removed by editing the
+file and restarting, and the API says so rather than removing it.
 
 Then, in **Studio › Organization › Settings › Security › Sign-in**, *Add a provider*, *Their certificate*. Choose what names the account: the common name
 (CN, the default, as ArcGIS's *Subject*), the e-mail address in the certificate, or the user principal name a CAC or PIV

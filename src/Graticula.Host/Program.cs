@@ -284,6 +284,13 @@ public static class Program
             clientCertificates, settings.TrustedProxies,
             services.GetRequiredService<ILogger<Graticula.Host.Pki.ClientCertificates>>()));
 
+        // D-486: the authorities set from the admin API, read at start and every RefreshSeconds, so each node follows a
+        // change without a restart.
+        builder.Services.AddHostedService(services => new ClientCertificateAuthorityRefresh(
+            services.GetRequiredService<Graticula.Host.Pki.ClientCertificates>(), services,
+            TimeSpan.FromSeconds(clientCertificates.RefreshSeconds),
+            services.GetRequiredService<ILogger<ClientCertificateAuthorityRefresh>>()));
+
         // <b>Registered so a handler can be given it rather than reaching for
         // configuration again.</b> Added with Q-113's response ceiling: the query
         // handler needs one number from here, and re-reading `IConfiguration` inside

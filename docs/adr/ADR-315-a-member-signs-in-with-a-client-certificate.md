@@ -177,8 +177,19 @@ connection from a certificate nobody vouches for never reaches a route — `Requ
 validation would consult the machine's store, which is not this deployment's list.
 
 5.9 **Not done here.** A service principal by certificate
-(ADR-015 §2's row; API keys serve that). The authorities from the admin API (ADR-014 §7 item 3): they are a file, as the
-serving certificate is, read at start — D-486. Groups: a certificate carries none, so ADR-089's mappings do not apply;
+(ADR-015 §2's row; API keys serve that). ~~The authorities from the admin API (ADR-014 §7 item 3): they are a file, as the
+serving certificate is, read at start — D-486.~~ *(Amended 2026-12-10, D-486 repaid: **the authorities can be added from the
+admin API**, beside the file — `GET`, `POST {pem}` and `DELETE /{thumbprint}` at `/admin/security/client-certificates/authorities`,
+the system administrator's (`AdminManageServer`, and `TenantRouting.SystemOnly`), audited. They are one PEM bundle in the
+platform store's `server_setting` table, so every node of a site reads the same list: the node that took the change uses it at
+once, and each node reads the bundle every `Graticula:ClientCertificates:RefreshSeconds` (30 by default), so §5.8's handshake
+reads an in-memory set and never waits on the store. Only certificates are taken: a PEM with a private key is refused, and so is
+a certificate whose basic constraints say it is not an authority. A file authority is not removed through the API (409, the file
+named). The file becomes optional: with neither, the server starts and believes nobody, and logs so. `INFERRED`, for
+confirmation: a poll rather than a notification; a missing file no longer refusing to start; a certificate with no basic
+constraints taken as an authority, as the file always took it. Tested by `AnAuthorityIsAddedWithoutARestartTests` — two real
+nodes over one store, an authority added on one believed on the other and removed from both — and
+`ACertificateIsReadByItsFieldTests`.)* Groups: a certificate carries none, so ADR-089's mappings do not apply;
 the provider's default role does.
 
 5.10 **`INFERRED`, for confirmation:** at most one PKI provider per organisation (§5.1); the account name's spaces as
@@ -194,7 +205,7 @@ in the same session, role and audit trail as everybody else.
 **Negative.** `Allow` shows a certificate picker on every browser that holds a certificate — and a headless Chrome
 stalls at it: the console suite timed out on every page against a fixture in `Allow` on a machine whose user holds
 certificates, and passed with `Mode=Off` (measured 2026-11-23; the guide says to keep such jobs off an `Allow` address). The authorities are read at
-start, so adding a CA is a restart (D-486). A proxy misconfigured to pass the client's header through is a way in for
+start, so adding a CA ~~is a restart (D-486)~~ *by the file is a restart; through the admin API it is not (D-486, 2026-12-10)*. A proxy misconfigured to pass the client's header through is a way in for
 anybody holding a copy of a member's certificate, which the documentation can warn about and the server cannot detect.
 
 **Ports created.** None: `System.Security.Cryptography.X509Certificates` is the platform's.

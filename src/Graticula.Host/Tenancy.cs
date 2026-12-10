@@ -208,6 +208,8 @@ internal static class TenantRouting
         "/admin/settings/style-origins", "/admin/settings/geometry-service", "/admin/settings/ground",
         // ADR-322 §5.8: the routing service the portal names, kept as a server setting beside the geometry service.
         "/admin/settings/network-service",
+        // D-486: the authorities a client certificate chains to belong to the transport, which is the machine's.
+        "/admin/security/client-certificates",
     ];
 
     /// <summary>

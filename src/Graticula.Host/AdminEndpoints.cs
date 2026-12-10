@@ -643,6 +643,7 @@ internal static partial class AdminEndpoints
         MapSharedDomains(app);   // ADR-087 — AdminEndpoints.Domains.cs
         MapMemberProfiles(app);  // profiles, photos, member categories — AdminEndpoints.MemberProfiles.cs
         MapIdentityProviders(app); // ADR-088 — AdminEndpoints.IdentityProviders.cs
+        MapClientCertificateAuthorities(app); // D-486 — AdminEndpoints.ClientCertificateAuthorities.cs
         MapThumbnails(app);      // ADR-071 — AdminEndpoints.Thumbnails.cs
         MapHistory(app);         // ADR-078 — AdminEndpoints.History.cs
         MapAttachments(app);     // ADR-207 — AdminEndpoints.Attachments.cs
