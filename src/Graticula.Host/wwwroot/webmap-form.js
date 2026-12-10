@@ -1104,6 +1104,8 @@ function wmfElementMarkup(state, values) {
     return `<div class="wmf-el wmf-text" data-wmf-uid="${uid}"></div>`;
   }
   if (element.type === "attachment") {
+    // D-477: the feature's files, listed, added and deleted (form-attachments.js).
+    if (typeof wmatMarkup === "function" && window.GraticulaFormAttachments) return wmatMarkup(state, uid);
     return `<p class="hint wmf-el" data-wmf-uid="${uid}">${wmEscape(element.label || "Attachments")}: photos and files are added in Field Maps; this form does not take them.</p>`;
   }
   if (element.type === "relationship") {
@@ -1329,6 +1331,7 @@ function wmfShowResult(form, result, { preview = false } = {}) {
     }
   }
   if (typeof wmmcFollow === "function") wmmcFollow(form);
+  if (typeof wmatFollow === "function") wmatFollow(form, result, preview);
   const note = form.querySelector(".wmf-reqnote");
   if (note) note.hidden = !result.elements.some(s => s.type === "field" && s.required && s.visible);
   if (preview) {
@@ -1383,6 +1386,8 @@ function wmfOpenEdit(key) {
   card.scrollTop = 0;
   const form = card.querySelector("form.wmf-form");
   wmfApplyResult(form, held, false);
+  // D-477: the feature's files, for its attachment questions.
+  if (typeof wmatLoad === "function") wmatLoad(form, held);
   const first = [...form.querySelectorAll("input:not([type=hidden]), select, textarea")]
     .find(c => !c.disabled && !c.readOnly && !c.closest("[hidden]") && c.getClientRects().length);
   // Nothing to type: the form's title, so Enter does not save a form the reader has not read (M13).
