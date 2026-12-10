@@ -307,18 +307,27 @@ internal static class SiteNodes
     /// The nodes the connection budget is sized for: the larger of <c>Graticula:Nodes</c> and the nodes up now, this
     /// one included — so a site that has grown past its setting is still told whether it fits (ADR-012 item 3).
     /// </summary>
-    public static async Task<int> CountForBudgetAsync(NpgsqlDataSource store, IConfiguration configuration, CancellationToken cancellation)
+    /// <param name="store">The platform store.</param>
+    /// <param name="configuration">Where <c>Graticula:Nodes</c> is read.</param>
+    /// <param name="cancellation">The start's.</param>
+    /// <param name="self">
+    /// This node's name, whose own row is never counted among the others: a node restarted within thirty seconds finds the
+    /// row its previous run wrote, and counted itself twice (D-548). Null counts every row, as before.
+    /// </param>
+    public static async Task<int> CountForBudgetAsync(
+        NpgsqlDataSource store, IConfiguration configuration, CancellationToken cancellation, string? self = null)
     {
         int configured = Configured(configuration);
 
         try
         {
             await using NpgsqlCommand count = store.CreateCommand(
-                "select count(*) from site_node where last_seen > now() - @silence");
+                "select count(*) from site_node where last_seen > now() - @silence and name is distinct from @self");
             count.Parameters.AddWithValue("silence", SiteNode.Silence);
+            count.Parameters.Add(new NpgsqlParameter("self", NpgsqlTypes.NpgsqlDbType.Text) { Value = (object?)self ?? DBNull.Value });
             int up = Convert.ToInt32(await count.ExecuteScalarAsync(cancellation).ConfigureAwait(false), CultureInfo.InvariantCulture);
 
-            // This node has not written itself yet when the budget is compared, so it is one more than the rows say.
+            // The other nodes up, and this one, which may not have written itself yet when the budget is compared.
             return Math.Max(configured, up + 1);
         }
         catch (PostgresException missing) when (missing.SqlState == "42P01")

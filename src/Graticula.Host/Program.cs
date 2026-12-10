@@ -1098,7 +1098,8 @@ public static class Program
             builder.Configuration,
             services.GetRequiredService<ILogger<SiteNode>>(),
             services.GetRequiredService<PinnedServices>(),
-            services.GetRequiredService<ServerLogBuffer>()));
+            services.GetRequiredService<ServerLogBuffer>(),
+            services.GetRequiredService<IHostApplicationLifetime>()));
         builder.Services.AddHostedService(services => services.GetRequiredService<SiteNode>());
 
         // ADR-319: the platform store's primary and standby, watched; inactive where the store names one host.
@@ -1246,7 +1247,15 @@ public static class Program
             NpgsqlDataSource datastorePool = app.Services.GetRequiredKeyedService<NpgsqlDataSource>(DatastorePool);
             LayerConnections layerPools = app.Services.GetRequiredService<LayerConnections>();
             restores.ClearOtherPools = () => { datastorePool.Clear(); layerPools.ClearPools(); };
-            site.On(RestoreGate.Announcement, detail => { restores.Heard(detail); return Task.CompletedTask; });
+            // D-490's test makes one node deaf to the announcement, as a node whose listening session is down is; its
+            // heartbeat must close it all the same.
+            if (!string.Equals(Environment.GetEnvironmentVariable("GRATICULA_TEST_DEAF_TO_RESTORE"), "1", StringComparison.Ordinal))
+            {
+                site.On(RestoreGate.Announcement, detail => { restores.Heard(detail); return Task.CompletedTask; });
+            }
+
+            // D-490: and the marker, read by every heartbeat, closes a node that did not hear.
+            app.Services.GetRequiredService<SiteNode>().RestoreSeen = restores.Heard;
 
             if (app.Services.GetRequiredService<ITileCache>() is FileSystemTileCache tileCache)
             {
@@ -1263,9 +1272,21 @@ public static class Program
             }
 
             SiteNode thisNode = app.Services.GetRequiredService<SiteNode>();
-            site.On(SiteAnnouncements.Machine, named => named == thisNode.Name
-                ? thisNode.RefreshStateAsync(CancellationToken.None)
-                : Task.CompletedTask);
+            StoreFailover failoverWatch = app.Services.GetRequiredService<StoreFailover>();
+            site.On(SiteAnnouncements.Machine, named =>
+            {
+                if (named == thisNode.Name)
+                {
+                    return thisNode.RefreshStateAsync(CancellationToken.None);
+                }
+
+                // D-497: another machine changed -- stopped, say -- so the failover's witnesses are read again at once.
+                failoverWatch.ReadPeersSoon();
+                return Task.CompletedTask;
+            });
+
+            // D-497: a node stopped on purpose tells the others, which then stop counting it a witness.
+            thisNode.AnnounceMachine = () => site.AnnounceAsync(SiteAnnouncements.Machine, thisNode.Name, 1000);
         }
 
         // <b>Every request as it arrived, while Pro's publishing calls are recorded</b> (dev only, ADR-191 condition 2):
@@ -2498,6 +2519,22 @@ public static class Program
             settings.ListenAddress,
             settings.Port);
 
+        // D-497's test: a stop on purpose, as SIGTERM or Ctrl+C is, which the harness cannot send to a child process on
+        // Windows -- it can only kill one. The file's appearance stops the host the way the platform's signal would.
+        if (Environment.GetEnvironmentVariable("GRATICULA_TEST_STOP_FILE") is { Length: > 0 } stopFile)
+        {
+            IHostApplicationLifetime lifetime = app.Lifetime;
+            _ = Task.Run(async () =>
+            {
+                while (!File.Exists(stopFile) && !lifetime.ApplicationStopping.IsCancellationRequested)
+                {
+                    await Task.Delay(200).ConfigureAwait(false);
+                }
+
+                lifetime.StopApplication();
+            });
+        }
+
         await app.RunAsync().ConfigureAwait(false);
         return 0;
     }
@@ -2863,7 +2900,10 @@ public static class Program
     {
         // ADR-319 §5.6: one round of the store's watch before anything is read, so an old primary that has come back
         // beside a newer one is fenced before this node could be sent to it.
-        await services.GetRequiredService<StoreFailover>().ObserveAsync(CancellationToken.None).ConfigureAwait(false);
+        // D-496: a node that remembers no timeline writes to no primary until that round, or a later one, reaches every host.
+        StoreFailover storeWatch = services.GetRequiredService<StoreFailover>();
+        storeWatch.WriteOnlyOnceEveryHostIsSeen();
+        await storeWatch.ObserveAsync(CancellationToken.None).ConfigureAwait(false);
 
         NpgsqlDataSource dataSource = services.GetRequiredService<NpgsqlDataSource>();
         PostgresPlatformSchemaStore store = new(dataSource);
@@ -2930,7 +2970,9 @@ public static class Program
         // nodes an operator says the site has (Graticula:Nodes), or the nodes seen in the last thirty seconds where
         // more are running than that says. And each node keeps one connection open per data source that serves a
         // pinned service (ADR-218), which the ceiling above does not count.
-        int nodes = await SiteNodes.CountForBudgetAsync(dataSource, services.GetRequiredService<IConfiguration>(), CancellationToken.None)
+        int nodes = await SiteNodes.CountForBudgetAsync(
+                dataSource, services.GetRequiredService<IConfiguration>(), CancellationToken.None,
+                services.GetRequiredService<SiteNode>().Name)
             .ConfigureAwait(false);
         int pinnedSources = await SiteNodes.PinnedSourcesAsync(dataSource, CancellationToken.None).ConfigureAwait(false);
 

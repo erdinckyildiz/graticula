@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -72,6 +73,28 @@ internal sealed partial class RestoreGate(ILogger<RestoreGate> log)
 
     /// <summary>The readiness state, beside ADR-318's refusals.</summary>
     public const string State = "restoring";
+
+    /// <summary>
+    /// The restore marker's value — <c>operation|node</c> since D-490 — while the node that runs it is alive, else null: a
+    /// scalar subquery, read by every heartbeat and by a closed node's watch. A marker whose node has been silent for
+    /// <see cref="SiteNode.Silence"/> was left by a restore that died with its process, and closes nothing; one written by
+    /// a build before D-490 names no node and counts as live, as it always did.
+    /// </summary>
+    public static readonly string LiveMarkerSql = string.Create(CultureInfo.InvariantCulture,
+        $"(select s.value from server_setting s where s.name = '{Marker}' and (split_part(s.value, '|', 2) = '' "
+        + $"or exists (select 1 from site_node n where n.name = split_part(s.value, '|', 2) "
+        + $"and n.last_seen > now() - interval '{(int)SiteNode.Silence.TotalSeconds} seconds')))");
+
+    /// <summary>The marker's value for an operation run by a node.</summary>
+    public static string MarkerValue(string operation, string? node) => node is null ? operation : operation + "|" + node;
+
+    /// <summary>The operation and the node a marker's value names; the node is null for a marker before D-490.</summary>
+    public static (string Operation, string? Node) OfMarker(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        int bar = value.IndexOf('|', StringComparison.Ordinal);
+        return bar < 0 ? (value, null) : (value[..bar], value[(bar + 1)..]);
+    }
 
     private string? _operation;
     private int _inside;
@@ -177,6 +200,9 @@ internal sealed partial class BackupOperations
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly TimeSpan DrainLimit = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a restore waits for every node to be seen closed: a heartbeat and a margin (D-490).</summary>
+    private static readonly TimeSpan ClosedLimit = SiteNode.Beat + TimeSpan.FromSeconds(5);
 
     private readonly Backups _backups;
     private readonly NpgsqlDataSource _store;
@@ -464,8 +490,15 @@ internal sealed partial class BackupOperations
             + "on conflict (name) do update set value = excluded.value, changed_at = now()"))
         {
             marker.Parameters.AddWithValue("name", RestoreGate.Marker);
-            marker.Parameters.AddWithValue("value", operation.Id);
+            marker.Parameters.AddWithValue("value", RestoreGate.MarkerValue(operation.Id, _node?.Name));
             await marker.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+
+        // D-490: the store's clock once the marker is committed. A heartbeat stamped later than this read the marker.
+        DateTime marked;
+        await using (NpgsqlCommand now = _store.CreateCommand("select now()"))
+        {
+            marked = (DateTime)(await now.ExecuteScalarAsync().ConfigureAwait(false))!;
         }
 
         try
@@ -490,6 +523,18 @@ internal sealed partial class BackupOperations
             }
 
             Note(operation, "nodes", states.Select(s => s.Name).ToArray());
+
+            // D-490: the announcement may be lost — a node whose listening session is down never hears it. Every node's
+            // heartbeat reads the marker too, so the restore waits until each node up has written its row since the
+            // marker: then it has closed, whether it heard or not. A node that heard says so at once; one that did not,
+            // within a heartbeat. One that writes nothing in that time is down, or cut from the store, and is named.
+            IReadOnlyList<string> unclosed = await UntilClosedAsync(marked, ClosedLimit).ConfigureAwait(false);
+            Note(operation, "nodesNotSeenClosed", unclosed.ToArray());
+
+            if (unclosed.Count > 0)
+            {
+                NotSeenClosed(_log, string.Join(", ", unclosed));
+            }
 
             // ---- 3. drain ----
             Save(operation, "drain", "Waiting for the requests and queries already running to finish.");
@@ -644,7 +689,21 @@ internal sealed partial class BackupOperations
             return; // this node runs it
         }
 
-        _gate.Close(detail);
+        (string operationId, string? by) = RestoreGate.OfMarker(detail);
+
+        if (_node is not null && string.Equals(by, _node.Name, StringComparison.Ordinal))
+        {
+            return; // a marker this node wrote and no longer runs: what put it back failed, and it closes nothing here
+        }
+
+        bool closing = _gate.Operation is null;
+        _gate.Close(operationId);
+
+        if (closing && _node is not null)
+        {
+            // D-490: said at once, so the restore need not wait a heartbeat for a node that heard it.
+            _ = _node.AcknowledgeAsync();
+        }
 
         if (Interlocked.CompareExchange(ref _watching, 1, 0) != 0)
         {
@@ -661,10 +720,10 @@ internal sealed partial class BackupOperations
 
                     try
                     {
-                        await using NpgsqlCommand read = _store.CreateCommand("select value from server_setting where name = @name");
-                        read.Parameters.AddWithValue("name", RestoreGate.Marker);
+                        // No marker, or one whose node has gone silent: a restore that died with its process.
+                        await using NpgsqlCommand read = _store.CreateCommand("select " + RestoreGate.LiveMarkerSql);
 
-                        if (await read.ExecuteScalarAsync().ConfigureAwait(false) is null)
+                        if (await read.ExecuteScalarAsync().ConfigureAwait(false) is null or DBNull)
                         {
                             break;
                         }
@@ -752,6 +811,56 @@ internal sealed partial class BackupOperations
 
         return active;
     }
+
+    /// <summary>
+    /// D-490: waits until every other node up has written its row after <paramref name="marked"/> — so it has read the
+    /// marker, and closed — and answers the ones that have not within <paramref name="within"/>.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> UntilClosedAsync(DateTime marked, TimeSpan within)
+    {
+        DateTimeOffset until = DateTimeOffset.UtcNow + within;
+        List<string> open = [];
+
+        do
+        {
+            open.Clear();
+
+            try
+            {
+                await using NpgsqlCommand read = _store.CreateCommand(
+                    "select name from site_node where name is distinct from @self and last_seen > now() - @silence "
+                    + "and last_seen <= @marked order by name");
+                read.Parameters.Add(new NpgsqlParameter("self", NpgsqlTypes.NpgsqlDbType.Text) { Value = (object?)_node?.Name ?? DBNull.Value });
+                read.Parameters.AddWithValue("silence", SiteNode.Silence);
+                read.Parameters.AddWithValue("marked", marked);
+                await using NpgsqlDataReader row = await read.ExecuteReaderAsync().ConfigureAwait(false);
+
+                while (await row.ReadAsync().ConfigureAwait(false))
+                {
+                    open.Add(row.GetString(0));
+                }
+            }
+            catch (PostgresException missing) when (missing.SqlState == "42P01")
+            {
+                return []; // a store before migration 119: no site
+            }
+
+            if (open.Count == 0)
+            {
+                return [];
+            }
+
+            await Task.Delay(200).ConfigureAwait(false);
+        }
+        while (DateTimeOffset.UtcNow < until);
+
+        return open;
+    }
+
+    [LoggerMessage(EventId = 2789, Level = LogLevel.Warning,
+        Message = "A restore goes on without seeing these nodes close: {Nodes}. They wrote no heartbeat since it began, so they "
+            + "are down or cannot reach the platform store; a request sent straight to one is not refused by name (ADR-317, D-490).")]
+    private static partial void NotSeenClosed(ILogger logger, string nodes);
 
     [LoggerMessage(EventId = 2786, Level = LogLevel.Error, Message = "A backup {Kind} of '{Backup}' failed: {Reason}")]
     private static partial void Failed(ILogger logger, string kind, string backup, string reason);

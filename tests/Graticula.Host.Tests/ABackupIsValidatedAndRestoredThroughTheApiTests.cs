@@ -131,6 +131,30 @@ public sealed class ABackupIsValidatedAndRestoredThroughTheApiTests
         Assert.True(services == 200, body);
     }
 
+    /// <summary>
+    /// D-490: a node that never hears the restore's announcement — as one whose listening session is down does not — closes
+    /// all the same, at its next heartbeat, which reads the marker; and the restore waits for that before it goes on, so
+    /// it answers 503 'restoring' rather than serving until the switch ends its connections. Before, it served throughout.
+    /// </summary>
+    [Fact]
+    public async Task A_node_that_missed_the_restore_announcement_closes_at_its_heartbeat()
+    {
+        await using Deployment deployment = await Deployment.StartAsync(
+            failAt: null, nodes: 2, second: new Dictionary<string, string> { ["GRATICULA_TEST_DEAF_TO_RESTORE"] = "1" });
+        string backup = await deployment.BackUpAsync();
+
+        JsonElement done = await deployment.RunAsync($"/admin/backups/{backup}/restore", new { confirm = backup });
+        Assert.True(done.GetProperty("state").GetString() == "succeeded", done.ToString());
+        deployment.Keep(done.GetProperty("result").GetProperty("keptDatabase").GetString()!);
+        Assert.True(deployment.SecondSawRestoring, "the node that missed the announcement never answered 503 'restoring'");
+        Assert.Equal(0, done.GetProperty("result").GetProperty("nodesNotSeenClosed").GetArrayLength());
+
+        await deployment.WaitReadyAsync();
+        await deployment.WaitReadyAsync(deployment.Second);
+        (int services, string body) = await deployment.Second!.SendAsync(HttpMethod.Get, "/rest/services?f=json", null);
+        Assert.True(services == 200, body);
+    }
+
     /// <summary>A server over a database of its own, signed in.</summary>
     private sealed class Deployment : IAsyncDisposable
     {
@@ -165,7 +189,7 @@ public sealed class ABackupIsValidatedAndRestoredThroughTheApiTests
         /// <summary>Whether readiness was seen answering 503 'restoring' while an operation ran.</summary>
         public bool SawRestoring { get; private set; }
 
-        public static async Task<Deployment> StartAsync(string? failAt, int nodes = 1)
+        public static async Task<Deployment> StartAsync(string? failAt, int nodes = 1, IReadOnlyDictionary<string, string>? second = null)
         {
             string shared = Environment.GetEnvironmentVariable("GRATICULA_TEST_PG") is { Length: > 0 } pg
                 ? pg
@@ -213,7 +237,13 @@ public sealed class ABackupIsValidatedAndRestoredThroughTheApiTests
             deployment.Node = await site.StartAsync("dr-a", settings);
             if (nodes > 1)
             {
-                deployment.Second = await site.StartAsync("dr-b", settings);
+                Dictionary<string, string> secondSettings = new(settings);
+                foreach ((string key, string value) in second ?? new Dictionary<string, string>())
+                {
+                    secondSettings[key] = value;
+                }
+
+                deployment.Second = await site.StartAsync("dr-b", secondSettings);
             }
             deployment.Token = await deployment.Node.SignInAsync();
             return deployment;
