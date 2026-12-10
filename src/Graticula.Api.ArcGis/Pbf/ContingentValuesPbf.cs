@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Graticula.Catalog;
 
 namespace Graticula.Api.ArcGis.Pbf;
@@ -236,6 +237,231 @@ public static class ContingentValuesPbf
                 break;
         }
     }
+
+    /// <summary>
+    /// A geodatabase's own contingent values — the message <see cref="WriteDefinition"/> writes and ArcGIS Pro keeps in
+    /// <c>GDB_Items.ContingentValues</c> — read back into values (ADR-312 §5.8, D-473).
+    /// </summary>
+    /// <param name="blob">The message's bytes.</param>
+    /// <param name="groups">The table's field groups, already keyed by the columns the values are for.</param>
+    /// <param name="fieldTypeOf">Each column's ArcGIS field type, which says how a range and a code are read.</param>
+    /// <param name="hasSubtypes">Whether the layer has subtypes, so an absent code is subtype 0 and not none.</param>
+    /// <returns>The values, in the order the message holds them.</returns>
+    /// <exception cref="FormatException">The bytes are not such a message, or name a group the table does not have.</exception>
+    /// <remarks>
+    /// <b>Every member <c>docs/research/mobile-geodatabase-format.md</c> §7 observed is read</b>, and also the REST answer's
+    /// Double range (12), so a message this server or ArcGIS Online wrote reads the same. A member that is none of them is
+    /// refused rather than read as Any: a value read wider than its archive held is a value that lets an editor enter what
+    /// its owner ruled out.
+    /// </remarks>
+    public static IReadOnlyList<ContingentValue> ReadDefinition(
+        ReadOnlySpan<byte> blob, IReadOnlyList<FieldGroup> groups, Func<string, string?> fieldTypeOf, bool hasSubtypes)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(fieldTypeOf);
+
+        List<string> table = [];
+        List<byte[]> fieldGroups = [];
+        ProtoReader definition = new(blob);
+
+        while (!definition.AtEnd)
+        {
+            (int field, int wire) = definition.Tag();
+
+            if (field == 1 && wire == 2)
+            {
+                fieldGroups.Add(definition.Bytes().ToArray());
+            }
+            else if (field == 2 && wire == 2)
+            {
+                table.Add(System.Text.Encoding.UTF8.GetString(definition.Bytes()));
+            }
+            else
+            {
+                definition.Skip(wire);
+            }
+        }
+
+        List<ContingentValue> read = [];
+
+        foreach (byte[] bytes in fieldGroups)
+        {
+            ProtoReader fieldGroup = new(bytes);
+            string? name = null;
+            List<byte[]> values = [];
+
+            while (!fieldGroup.AtEnd)
+            {
+                (int field, int wire) = fieldGroup.Tag();
+
+                if (field == 1 && wire == 2)
+                {
+                    name = System.Text.Encoding.UTF8.GetString(fieldGroup.Bytes());
+                }
+                else if (field == 2 && wire == 2)
+                {
+                    ProtoReader list = new(fieldGroup.Bytes());
+
+                    while (!list.AtEnd)
+                    {
+                        (int member, int memberWire) = list.Tag();
+
+                        if (member == 1 && memberWire == 2)
+                        {
+                            values.Add(list.Bytes().ToArray());
+                        }
+                        else
+                        {
+                            list.Skip(memberWire);
+                        }
+                    }
+                }
+                else
+                {
+                    fieldGroup.Skip(wire);
+                }
+            }
+
+            FieldGroup group = groups.FirstOrDefault(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new FormatException($"values for the field group '{name}', which the table does not declare.");
+
+            foreach (byte[] value in values)
+            {
+                read.Add(ReadValue(value, group, table, fieldTypeOf, hasSubtypes));
+            }
+        }
+
+        return read;
+    }
+
+    private static ContingentValue ReadValue(
+        byte[] bytes, FieldGroup group, List<string> table, Func<string, string?> fieldTypeOf, bool hasSubtypes)
+    {
+        ProtoReader value = new(bytes);
+        int id = 0;
+        long? subtype = null;
+        bool retired = false;
+        List<ContingentEntry> entries = [];
+
+        while (!value.AtEnd)
+        {
+            (int field, int wire) = value.Tag();
+
+            switch (field, wire)
+            {
+                case (1, 0):
+                    id = checked((int)value.Varint());
+                    break;
+
+                case (2, 0):
+                    subtype = value.SInt();
+                    break;
+
+                case (3, 0):
+                    retired = value.Varint() != 0;
+                    break;
+
+                case (4, 2):
+                    if (entries.Count >= group.Fields.Count)
+                    {
+                        throw new FormatException($"a value of '{group.Name}' has more entries than the group has fields.");
+                    }
+
+                    string column = group.Fields[entries.Count];
+                    entries.Add(ReadEntry(value.Bytes(), column, fieldTypeOf(column), table));
+                    break;
+
+                default:
+                    value.Skip(wire);
+                    break;
+            }
+        }
+
+        return new ContingentValue(id, group.Name, subtype ?? (hasSubtypes ? 0 : null), retired, entries);
+    }
+
+    private static ContingentEntry ReadEntry(ReadOnlySpan<byte> bytes, string column, string? fieldType, List<string> table)
+    {
+        ProtoReader entry = new(bytes);
+        ContingentEntry read = new(column, ContingentKind.Any);
+        bool date = fieldType == "esriFieldTypeDate";
+
+        while (!entry.AtEnd)
+        {
+            (int field, int wire) = entry.Tag();
+
+            read = (field, wire) switch
+            {
+                (1, 2) => Skipped(ref entry, wire, read with { Kind = ContingentKind.Null }),
+                (2, 2) or (12, 2) => ReadRange(entry.Bytes(), read, date, whole: true),
+                (3, 2) => ReadRange(entry.Bytes(), read, date, whole: false),
+                (4, 0) or (5, 0) or (11, 0) => read with { Kind = ContingentKind.CodedValue, Code = DomainValue.Of(entry.SInt()) },
+                (6, 5) => read with { Kind = ContingentKind.CodedValue, Code = DomainValue.Of((decimal)entry.Float()) },
+                (7, 1) => read with { Kind = ContingentKind.CodedValue, Code = DomainValue.Of((decimal)entry.Double()) },
+                (8, 1) => read with { Kind = ContingentKind.CodedValue, Code = DomainValue.Of(Milliseconds(entry.Double())) },
+                (10, 0) => read with { Kind = ContingentKind.CodedValue, Code = DomainValue.Of(Text(table, entry.Varint())) },
+                _ => throw new FormatException($"an entry for '{column}' with the member {field}, which this reader does not know."),
+            };
+        }
+
+        return read;
+    }
+
+    private static ContingentEntry Skipped(ref ProtoReader entry, int wire, ContingentEntry read)
+    {
+        entry.Skip(wire);
+        return read;
+    }
+
+    private static ContingentEntry ReadRange(ReadOnlySpan<byte> bytes, ContingentEntry read, bool date, bool whole)
+    {
+        ProtoReader bounds = new(bytes);
+        double min = 0;
+        double max = 0;
+
+        while (!bounds.AtEnd)
+        {
+            (int field, int wire) = bounds.Tag();
+
+            switch (field, wire, whole)
+            {
+                case (1, 0, true):
+                    min = bounds.SInt();
+                    break;
+
+                case (2, 0, true):
+                    max = bounds.SInt();
+                    break;
+
+                case (1, 1, false):
+                    min = bounds.Double();
+                    break;
+
+                case (2, 1, false):
+                    max = bounds.Double();
+                    break;
+
+                default:
+                    bounds.Skip(wire);
+                    break;
+            }
+        }
+
+        return read with
+        {
+            Kind = ContingentKind.Range,
+            Min = DomainValue.Of(date ? Milliseconds(min) : (decimal)min),
+            Max = DomainValue.Of(date ? Milliseconds(max) : (decimal)max),
+        };
+    }
+
+    /// <summary>OLE Automation days as epoch milliseconds, to the millisecond.</summary>
+    private static decimal Milliseconds(double days) => Math.Round((decimal)((days - OleEpochDays) * MillisecondsPerDay), 0);
+
+    private static string Text(List<string> table, ulong index) =>
+        index < (ulong)table.Count
+            ? table[(int)index]
+            : throw new FormatException($"a text code at {index} of a string table of {table.Count}.");
 
     private static double OleDays(decimal milliseconds) => ((double)milliseconds / MillisecondsPerDay) + OleEpochDays;
 

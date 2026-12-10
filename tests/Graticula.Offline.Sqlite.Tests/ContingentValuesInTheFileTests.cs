@@ -169,6 +169,58 @@ public sealed class ContingentValuesInTheFileTests
         Assert.Equal("Any", answer.Groups[0].Values.Single(v => v.Id == 5).Entries[1].ToString());
     }
 
+    /// <summary>
+    /// D-473: what the file holds is read back into the values it was written from — every member, a retired value, and
+    /// dates back from OLE days — which is what an archive published from ArcGIS Pro goes through on import.
+    /// </summary>
+    [Fact]
+    public void The_file_encoding_reads_back_into_the_values_it_was_written_from()
+    {
+        ContingentValues written = Definition();
+        Dictionary<string, string> types = Served().Groups.SelectMany(g => g.Fields).DistinctBy(f => f.Name)
+            .ToDictionary(f => f.Name, f => f.FieldType, StringComparer.Ordinal);
+
+        IReadOnlyList<ContingentValue> read = Graticula.Api.ArcGis.Pbf.ContingentValuesPbf.ReadDefinition(
+            Graticula.Api.ArcGis.Pbf.ContingentValuesPbf.WriteDefinition(Served()), written.Groups,
+            column => types.GetValueOrDefault(column), hasSubtypes: false);
+
+        Assert.Equal(written.Values.Count, read.Count);
+
+        foreach (ContingentValue value in written.Values)
+        {
+            ContingentValue back = read.Single(v => v.Id == value.Id);
+            Assert.Equal(value with { Entries = [] }, back with { Entries = [] });
+            Assert.Equal(value.Entries, back.Entries);
+        }
+    }
+
+    /// <summary>D-473: bytes that are not such a message are refused, never read as a wider value.</summary>
+    [Theory]
+    [InlineData("0A050A01", "runs past the end")]
+    [InlineData("0A0B0A016712060A0422027000", "member 14")]
+    [InlineData("0A0B0A017A12060A0422022000", "'z', which the table does not declare")]
+    [InlineData("0A0B0A016712060A0422025005", "a string table of 0")]
+    public void Bytes_that_are_not_contingent_values_are_refused(string hex, string why)
+    {
+        FormatException refused = Assert.Throws<FormatException>(() => Graticula.Api.ArcGis.Pbf.ContingentValuesPbf.ReadDefinition(
+            Convert.FromHexString(hex), [new FieldGroup("g", true, ["kind"])], _ => "esriFieldTypeSmallInteger", hasSubtypes: false));
+
+        Assert.Contains(why, refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>D-473: on a layer with subtypes a value that names none is subtype 0, as proto3 leaves a 0 unwritten.</summary>
+    [Fact]
+    public void An_unwritten_subtype_is_subtype_zero_on_a_layer_with_subtypes()
+    {
+        byte[] blob = Convert.FromHexString("0A170A016712120A08080110042202200A0A06080222022002");
+
+        IReadOnlyList<ContingentValue> read = Graticula.Api.ArcGis.Pbf.ContingentValuesPbf.ReadDefinition(
+            blob, [new FieldGroup("g", true, ["kind"])], _ => "esriFieldTypeSmallInteger", hasSubtypes: true);
+
+        Assert.Equal(2L, read.Single(v => v.Id == 1).Subtype);
+        Assert.Equal(0L, read.Single(v => v.Id == 2).Subtype);
+    }
+
     [Fact]
     public async Task A_layer_without_a_definition_is_written_as_before()
     {

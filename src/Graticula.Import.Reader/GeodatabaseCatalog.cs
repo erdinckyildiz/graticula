@@ -39,17 +39,21 @@ internal sealed record GeodatabaseCatalog
 
     private readonly Dictionary<string, XElement> _domains;
     private readonly Dictionary<string, XElement> _tables;
+    private readonly Dictionary<string, string> _contingentValues;
 
-    private GeodatabaseCatalog(Dictionary<string, XElement> domains, Dictionary<string, XElement> tables)
+    private GeodatabaseCatalog(
+        Dictionary<string, XElement> domains, Dictionary<string, XElement> tables, Dictionary<string, string> contingentValues)
     {
         _domains = domains;
         _tables = tables;
+        _contingentValues = contingentValues;
     }
 
     /// <summary>An archive with nothing in its catalogue this reader can use.</summary>
     public static GeodatabaseCatalog Empty { get; } =
         new(new Dictionary<string, XElement>(StringComparer.OrdinalIgnoreCase),
-            new Dictionary<string, XElement>(StringComparer.OrdinalIgnoreCase));
+            new Dictionary<string, XElement>(StringComparer.OrdinalIgnoreCase),
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
 
     /// <summary>What went wrong reading the catalogue, when something did.</summary>
     public string? Unread { get; private init; }
@@ -82,6 +86,12 @@ internal sealed record GeodatabaseCatalog
 
             Dictionary<string, XElement> domains = new(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, XElement> tables = new(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> contingentValues = new(StringComparer.OrdinalIgnoreCase);
+
+            // <b>ADR-312 §5.8: a table's contingent values sit in their own column of the same item</b>
+            // — <c>ContingentValues</c>, a binary column GDAL hands over as hexadecimal text. An
+            // archive written before contingent values existed has no such column, and nothing is read.
+            int contingentAt = items.GetLayerDefn().GetFieldIndex("ContingentValues");
 
             items.ResetReading();
 
@@ -122,6 +132,13 @@ internal sealed record GeodatabaseCatalog
                             if (Text(root, "Name") is { Length: > 0 } table)
                             {
                                 tables[table] = root;
+
+                                if (contingentAt >= 0
+                                    && item.IsFieldSetAndNotNull(contingentAt)
+                                    && item.GetFieldAsString(contingentAt) is { Length: > 0 } hex)
+                                {
+                                    contingentValues[table] = hex;
+                                }
                             }
 
                             break;
@@ -132,7 +149,7 @@ internal sealed record GeodatabaseCatalog
                 }
             }
 
-            return new GeodatabaseCatalog(domains, tables);
+            return new GeodatabaseCatalog(domains, tables, contingentValues);
         }
         catch (Exception e) when (e is ApplicationException or InvalidOperationException or ArgumentException)
         {
@@ -262,6 +279,69 @@ internal sealed record GeodatabaseCatalog
                 ? first
                 : types[0]["code"],
             ["types"] = types,
+        };
+    }
+
+    /// <summary>
+    /// A table's field groups and contingent values as the geodatabase keeps them — ADR-312 §5.8, D-473 —
+    /// or null when it has none.
+    /// </summary>
+    /// <param name="table">The table's name, as GDAL names its layer.</param>
+    /// <returns>
+    /// <c>{fieldGroups: [{name, restrictive, fields}], definition}</c>: each group from the
+    /// <c>FieldGroups</c> element of the table's definition, with the archive's own field names, and the
+    /// values as the protobuf message the geodatabase stores, base64. The importer decodes and judges
+    /// them; this reader does not interpret the message.
+    /// </returns>
+    public Dictionary<string, object?>? ContingentValues(string table)
+    {
+        if (!_tables.TryGetValue(table, out XElement? root) || Child(root, "FieldGroups") is not { } declared)
+        {
+            return null;
+        }
+
+        List<Dictionary<string, object?>> groups = [];
+
+        foreach (XElement group in declared.Elements().Where(e => e.Name.LocalName == "FieldGroup"))
+        {
+            if (Text(group, "Name") is not { Length: > 0 } name)
+            {
+                continue;
+            }
+
+            groups.Add(new Dictionary<string, object?>
+            {
+                ["name"] = name,
+                ["restrictive"] = string.Equals(Text(group, "IsEditingRestrictive"), "true", StringComparison.OrdinalIgnoreCase),
+                ["fields"] = Child(group, "Fields")?.Elements().Where(e => e.Name.LocalName == "Name")
+                    .Select(e => e.Value.Trim()).Where(n => n.Length > 0).ToList() ?? [],
+            });
+        }
+
+        if (groups.Count == 0)
+        {
+            return null;
+        }
+
+        string? definition = null;
+
+        if (_contingentValues.TryGetValue(table, out string? hex))
+        {
+            try
+            {
+                definition = Convert.ToBase64String(Convert.FromHexString(hex));
+            }
+            catch (FormatException)
+            {
+                // A column GDAL did not hand over as hexadecimal is a column this reader cannot read;
+                // the groups still travel, and the importer reports the values as not carried.
+            }
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["fieldGroups"] = groups,
+            ["definition"] = definition,
         };
     }
 

@@ -80,8 +80,9 @@ its catalogue. Neither can read the other's. What they can share is the **model*
   condition 5 waits for a real client.
 - **An unenforced rule is easy to mistake for an enforced one.** Studio's Fields page says *enforced* about Values
   (ADR-065), and a reader may assume the same of contingent values. The page says the opposite in words (§5.6).
-- **Pro's publish does not carry them yet** (D-473). An owner who authors them in Pro and publishes will find them absent
-  and has to write them again in Studio.
+- ~~**Pro's publish does not carry them yet** (D-473). An owner who authors them in Pro and publishes will find them absent
+  and has to write them again in Studio.~~ *(2026-12-11: it carries them — §5.8 — whole or not at all; a definition this
+  server's rules refuse is named in the publish report and the owner writes it again in Studio.)*
 
 ## 4. Evidence
 
@@ -212,7 +213,7 @@ rewritten behind the owner's back.
   - Every other key of a layer's `updateDefinition` is **refused by name** (a layer's fields, domains, subtypes and
     drawing are changed on its Studio pages); before this a layer's `updateDefinition` answered 404.
   - None of the three doors raises a webhook event (D-599).
-- **Pro's publish** does not carry them (D-473, §5.8).
+- ~~**Pro's publish** does not carry them (D-473, §5.8).~~ *(2026-12-11: it does — §5.8.)*
 
 ### 5.6 Studio
 
@@ -291,8 +292,24 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
   dataset no subtypes for the values to name. **INFERRED:** the rule between the two range encodings (§7, eleven
   observations), and leaving the dataset's `RequiredGeodatabaseClientVersion` at 10.2 where Pro's files say 12.3 or
   13.2 — Pro reads it; Field Maps was not driven.
-- **Pro's publish** (ADR-191). The file geodatabase inside a service definition keeps contingent values in a form neither
-  Esri's published XML workspace schema (which predates them) nor GDAL's OpenFileGDB driver reads. **Not read** (D-473).
+- ~~**Pro's publish** (ADR-191). The file geodatabase inside a service definition keeps contingent values in a form neither
+  Esri's published XML workspace schema (which predates them) nor GDAL's OpenFileGDB driver reads. **Not read** (D-473).~~
+  *Amended 2026-12-11 (D-473 repaid):* **a geodatabase import — Pro's publish (ADR-191) and Studio's upload alike —
+  carries the archive's field groups and contingent values.** The premise was wrong: a file geodatabase ArcGIS Pro 3.7
+  wrote keeps them exactly as a mobile one does (research note §7) — `<FieldGroups>` in the table's item definition and
+  the same message in `GDB_Items.ContingentValues` — and GDAL's OpenFileGDB driver hands that column over as binary
+  (measured with GDAL 3.12 and 3.13). The reader passes both on with the archive's field names; the importer maps them
+  to the columns it made, decodes the message with every member §7 observed (dates from OLE days, text through the
+  string table, the REST answer's Double range too), and judges the whole definition by §5.3 against the columns,
+  domains and subtypes the import stored. **All or nothing:** a definition that does not fit — a member the reader does
+  not know, a group naming a column the import did not make, `NULL` offered on a column the import made `not null`
+  (D-601) — is left off whole and named in the report's `notCarried`, and the layer is published either way; the
+  report's `contingentValues` counts what came. **INFERRED:** all or nothing rather than the values that fit (storing
+  some would allow combinations the archive's owner ruled out); refusing an unknown member rather than reading it as
+  `Any`; and the report key. A layer with subtypes is carried (the hosted layer has them, unlike the replica of D-600):
+  a value Pro wrote without a subtype code is subtype 0, as proto3 leaves a 0 unwritten — **INFERRED**, not observed
+  in a Pro file with subtypes. Pro's *Overwrite Web Layer* replaces rows only (ADR-191 §5.6) and leaves the layer's stored
+  definition as it is, as it leaves its domains.
 
 ### 5.9 INFERRED, for confirmation
 
@@ -322,6 +339,9 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
 18. `updateDefinition` changes in place and never adds; a missing group or value is a refusal, not an add (§5.5).
 19. An absent `retired` keeps a value's retirement; `0` or `false` un-retires it (§5.5).
 20. A layer's `updateDefinition` refuses every key but `contingentValuesDefinition` rather than ignoring it (§5.5).
+21. A geodatabase import carries the archive's definition whole or not at all, and refuses a member it does not know
+    (§5.8, D-473).
+22. On a layer with subtypes, a value the file gives no subtype code is subtype 0 (§5.8, D-473).
 
 ## 6. Consequences
 
@@ -329,8 +349,9 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
 addresses those clients read; an owner writes them in Studio or with the ArcGIS API for Python's `add_to_definition`; and
 the model is the one grapy already speaks.
 
-**Negative.** Seven encoding readings rest on examples (§5.9). The offline replica and Pro's publish do not carry them
-(D-472, D-473). A protobuf reader is refused (D-474). ~~A definition can only grow through ArcGIS's door and be replaced
+**Negative.** Seven encoding readings rest on examples (§5.9). ~~The offline replica and Pro's publish do not carry them
+(D-472, D-473).~~ *(2026-12-10/11: both carry them, the replica without a layer's subtypes (D-600) and the import whole
+or not at all (D-601) — §5.8.)* A protobuf reader is refused (D-474). ~~A definition can only grow through ArcGIS's door and be replaced
 whole through Studio's (D-475).~~ *(2026-12-10: ArcGIS's doors now also change and shrink one, in a shape inferred from the
 resource's — §5.5.)* Data that breaks the definition is written by any client that ignores it — by decision.
 
@@ -421,4 +442,14 @@ None recorded. Alternative B is the owner's refusal, not a disagreement.
    fixture) downloads a replica and reads both; `ContingentValuesInTheFileTests` (Offline.Sqlite.Tests) checks each entry
    member against Pro's; `arcpy.da.ListContingentValues` read the writer's file back with every value as written
    (by hand, 2026-12-10). Open: a layer with subtypes (D-600), and Field Maps on a device reading it offline.
-8. **Pro's publish carries the definition** (D-473). Open: the file geodatabase's storage is not public.
+8. **Pro's publish carries the definition** (D-473). ~~Open: the file geodatabase's storage is not public.~~
+   **PARTLY DISCHARGED 2026-12-11** (branch e-cv): the storage is not public but is observed, and is the mobile geodatabase's
+   (§5.8; research note §7). The geodatabase reader passes a table's field groups and `ContingentValues` blob to the
+   importer, which stores them when §5.3 accepts the whole definition and names them in `notCarried` when it does not.
+   `GeodatabaseReadsCorrectlyTests` (conformance, local fixture) imports a geodatabase whose `places` carries two groups
+   and five values — members 1, 2, 3, 5, 7, 8 and 10 and Any, a retired value, a date range and code — and reads each back from
+   the layer's `contingentValues`; `arcpy.da.ListContingentValues` read the same fixture with every value as written
+   (by hand, 2026-12-11), so the fixture is in the form Pro reads. `ContingentValuesInTheFileTests` (Offline.Sqlite.Tests)
+   reads the writer's file encoding back value for value and refuses malformed bytes. Open: a service definition ArcGIS Pro
+   staged was not opened to see that its geodatabase keeps the column (Pro's desktop is not driven; the import path is
+   the one a staged geodatabase takes, ADR-191), and a Pro-written file with subtypes and contingent values was not read.

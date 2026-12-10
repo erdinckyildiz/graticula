@@ -348,5 +348,13 @@ the same values read from Pro's own file print identically. The dataset's `Requi
 at this writer's 10.2 (the sample says 12.3, Pro 3.7 13.2) and Pro read it; **whether Field Maps needs it raised is not
 known** — no device was driven.
 
+**Read in (D-473, 2026-12-11).** The geodatabase reader takes both from a file geodatabase's catalogue: the
+`FieldGroups` element of the table's definition, and `GDB_Items.ContingentValues`, which GDAL's C# binding (3.13) has no
+binary getter for and hands over as hexadecimal text through `GetFieldAsString`. **GDAL's own writer makes `GDB_Items`
+without the column** (measured, 3.12): the reader's test fixture adds it, appends `<FieldGroups>` to a table's
+definition and writes a message by this table's rules, and `arcpy.da.ListContingentValues` read that fixture with every
+value as written — five values over members 1, 2, 3, 5, 7, 8 and 10 and Any, a retired one, a date range and a date code
+in OLE days.
+
 **What is not known.** How Field Maps on a device takes it (no device here); a layer with subtypes, because this
 writer gives the file's dataset no subtypes for its values to name (D-600); a code on a GUID or date-only field.
