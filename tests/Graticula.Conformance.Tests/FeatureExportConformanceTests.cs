@@ -756,8 +756,8 @@ public sealed class FeatureExportConformanceTests : ArcGisClient
             (int again, _, _) = await FetchAsync(download, admin);
             Assert.Equal(200, again);
 
-            // <b>A member who exported can still be removed</b>, their export with them: `job.owner_principal_id` has
-            // no cascade, and until 2026-09-30 this answered 409 on `job_owner_principal_id_fkey`, so every reader who
+            // <b>A member who exported can still be removed</b>, their export with them: until 2026-09-30, when
+            // exports were deleted with their owner, and before migration 150 made every job cascade (D-579), this answered 409 on `job_owner_principal_id_fkey`, so every reader who
             // ever exported became undeletable. The reader's export is left in place on purpose.
             (int removed, string said, _) = await SendAsync(HttpMethod.Delete, $"/admin/members/{Reader}", admin);
             Assert.True(removed is 200 or 204, $"Removing a member who exported answered {removed}: {said}");

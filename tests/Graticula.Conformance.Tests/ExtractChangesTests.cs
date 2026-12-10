@@ -162,6 +162,20 @@ public sealed class ExtractChangesTests : ArcGisClient
                 $"serverGens={g0}&returnIdsOnly=true&geometry=1.5,1.5,2.5,2.5&geometryType=esriGeometryEnvelope&inSR=4326");
             Assert.Equal(ids[1], Assert.Single(box.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
 
+            // D-469, 2026-12-10: a point and a polyline filter too — each touches one feature exactly, at a vertex.
+            JsonElement point = await ExtractAsync(layer,
+                $"serverGens={g0}&returnIdsOnly=true&geometry=2,2&geometryType=esriGeometryPoint&inSR=4326");
+            Assert.Equal(ids[1], Assert.Single(point.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
+            string line = Uri.EscapeDataString("{\"paths\":[[[0.5,0.5],[1,1],[1.5,0.5]]],\"spatialReference\":{\"wkid\":4326}}");
+            JsonElement crossed = await ExtractAsync(layer,
+                $"serverGens={g0}&returnIdsOnly=true&geometry={line}&geometryType=esriGeometryPolyline");
+            Assert.Equal(ids[0], Assert.Single(crossed.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
+
+            // includeRelated with useFilter is ignored, as the reference says, and the filter still applies.
+            string related = Uri.EscapeDataString("{\"0\":{\"queryOption\":\"useFilter\",\"where\":\"label = 'keep'\",\"useGeometry\":false,\"includeRelated\":true}}");
+            JsonElement ignored = await ExtractAsync(layer, $"layers=0&serverGens={g0}&returnIdsOnly=true&layerQueries={related}");
+            Assert.Equal(ids[0], Assert.Single(ignored.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
+
             (HttpStatusCode bad, string badBody) = await SendAsync(HttpMethod.Get,
                 $"{layer.Service}/extractChanges?serverGens={g0}&layerQueries={Uri.EscapeDataString("{\"0\":{\"where\":\"nosuchfield = 1\"}}")}&f=json");
             Assert.Equal(HttpStatusCode.BadRequest, bad);
@@ -225,8 +239,8 @@ public sealed class ExtractChangesTests : ArcGisClient
             {
                 ($"serverGens={g0}&dataFormat=sqlite", "dataFormat"),
                 ($"serverGens={g0}&changesExtentGridCell=medium", "changesExtentGridCell"),
-                ($"serverGens={g0}&geometry={Uri.EscapeDataString("{\"x\":1,\"y\":1}")}&geometryType=esriGeometryPoint", "geometryType"),
-                ($"serverGens={g0}&layerQueries={Uri.EscapeDataString("{\"0\":{\"includeRelated\":true}}")}", "includeRelated"),
+                // D-469, 2026-12-10: refused only with queryOption none, where the reference says it is honoured.
+                ($"serverGens={g0}&layerQueries={Uri.EscapeDataString("{\"0\":{\"queryOption\":\"none\",\"includeRelated\":true}}")}", "includeRelated"),
                 ($"serverGens={g0}&returnHasGeometryUpdates=true&returnUpdates=false", "returnHasGeometryUpdates"),
                 ($"serverGens=[{g0 + 10},{g0}]", "serverGens"),
                 ("returnIdsOnly=true", "serverGens"),

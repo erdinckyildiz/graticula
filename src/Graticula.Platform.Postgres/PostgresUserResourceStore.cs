@@ -7,7 +7,7 @@ using Npgsql;
 
 namespace Graticula.Platform.Postgres;
 
-/// <summary>A member's app resources in the platform store — ADR-321 §5.7, migration 152's <c>user_resource</c>.</summary>
+/// <summary>A member's app resources in the platform store — ADR-321 §5.7, migration 151's <c>user_resource</c>.</summary>
 /// <remarks><b>The bytes are read only by <see cref="FindAsync"/></b>: a listing moves names and sizes.</remarks>
 public sealed class PostgresUserResourceStore : IUserResourceStore
 {

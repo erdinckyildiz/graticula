@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(152);
+    public static SchemaVersion ComponentSchemaVersion => new(151);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -177,7 +177,8 @@ public static class PlatformMigrations
         AMemberSignsInWithACertificateOrWindowsV147,
         TheStoreRemembersItsFailoversV148,
         ANetworkServiceIsAnItemV149,
-        AMemberKeepsAppResourcesV152,
+        AMembersJobsGoWithThemV150,
+        AMemberKeepsAppResourcesV151,
     ]);
 
     /// <summary>
@@ -582,6 +583,53 @@ public static class PlatformMigrations
         """);
 
     /// <summary>
+    /// A member's jobs go with them — D-579, 2026-12-10: <c>job.owner_principal_id</c> cascades.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> Migration 28 wrote the reference with no rule, which was harmless while only administrators started
+    /// jobs. A member who ran a Spatial Analysis task or a toolbox tool (ADR-222, ADR-223) then could not be deleted: the
+    /// delete answered 409 on <c>job_owner_principal_id_fkey</c>. ADR-106 had already repaired the same fault for exports
+    /// alone, in the delete path; the foreign key repairs it for every kind and for every path that deletes a principal
+    /// (an API key's service principal included).
+    /// </para>
+    /// <para>
+    /// <b>What ArcGIS does, as far as its public pages say.</b> <i>Delete User</i> asks only that the member's items and
+    /// groups be transferred or deleted first (the caller here already does that); it says nothing of jobs, and a
+    /// geoprocessing job's record is the server's, removed by its own cleanup rather than kept for the account. So the job
+    /// rows — status, messages, and the parameters and results their kind tables hold, which cascade from <c>job</c> —
+    /// go with the member. <b>INFERRED.</b> The layers a job made are items, and are transferred or deleted with the
+    /// member's other content. A running job loses its row and stops at its next renewal.
+    /// </para>
+    /// <para><b>Expand</b>: a node older than this deletes members as before and the cascade only lets it succeed.</para>
+    /// </remarks>
+    private static Migration AMembersJobsGoWithThemV150 => Migration.Expand(
+        new SchemaVersion(150),
+        "A member's jobs are deleted with the member, so one who ran a job can be removed (D-579).",
+
+        // Every foreign key from job to principal, by catalogue rather than by the name PostgreSQL gave the first one,
+        // so a store whose constraint was named otherwise does not end with two, one of them still restricting.
+        """
+        do $$
+        declare c record;
+        begin
+            for c in select con.conname
+                       from pg_constraint con
+                      where con.conrelid = 'job'::regclass
+                        and con.confrelid = 'principal'::regclass
+                        and con.contype = 'f'
+            loop
+                execute format('alter table job drop constraint %I', c.conname);
+            end loop;
+        end $$
+        """,
+
+        """
+        alter table job add constraint job_owner_principal_id_fkey
+            foreign key (owner_principal_id) references principal (id) on delete cascade
+        """);
+
+    /// <summary>
     /// A network analysis service is a document item, its name, line layer and field mapping beside it — ADR-322 §5.3.
     /// </summary>
     /// <remarks>
@@ -644,12 +692,12 @@ public static class PlatformMigrations
     /// A member keeps files for the apps they use, as Portal's user app resources — ADR-321 §5.7, D-504.
     /// </summary>
     /// <remarks>
-    /// <b>152</b>, the slot this branch was given; renumbered at merge if another took it. <b>Expand</b>: a table nothing
+    /// <b>151</b>: given 152 on its branch, renumbered at merge to follow 150 (D-579). <b>Expand</b>: a table nothing
     /// older reads. Keyed by the member and the resource's key, cascading with the member, behind the tenant floor from
     /// its first day.
     /// </remarks>
-    private static Migration AMemberKeepsAppResourcesV152 => Migration.Expand(
-        new SchemaVersion(152),
+    private static Migration AMemberKeepsAppResourcesV151 => Migration.Expand(
+        new SchemaVersion(151),
         "A member keeps files for the apps they use, as Portal's user app resources (ADR-321).",
 
         """

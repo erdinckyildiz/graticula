@@ -194,7 +194,7 @@ see, which the Maps SDK treats the same way.
 `access`), `addResource` (`key`, `file` or `text`, answering `{"success": true}`) and `removeResource` (`key`)
 ([add user resource](https://developers.arcgis.com/rest/users-groups-and-items/add-user-resource/),
 [remove user resource](https://developers.arcgis.com/rest/users-groups-and-items/remove-user-resource/)). They are a member's
-files in a table of their own (`user_resource`, migration 152), cascading with the member, behind the tenant floor; one file
+files in a table of their own (`user_resource`, migration 151 — 152 on its branch, renumbered at merge), cascading with the member, behind the tenant floor; one file
 is read back at `resources/{key}`, as an item's is, and `resources/` with its slash — the builder's request — is the listing.
 `PortalEndpoints.UserResources.cs`.
 
