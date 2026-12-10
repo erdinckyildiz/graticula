@@ -809,56 +809,17 @@ function wmProbeUrl(layer) {
 
 // ----------------------------------------------------------------------------- symbols
 
+// D-502: the symbols and the class renderers are esri-symbols.js's, which the dashboard's map draws with too.
 function wmColour(rgba, fallback) {
-  if (!Array.isArray(rgba) || rgba.length < 3) return fallback;
-  const alpha = rgba.length > 3 ? rgba[3] / 255 : 1;
-  return `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${alpha})`;
+  return GraticulaEsriSymbols.colour(rgba, fallback);
 }
 
 /** Points to pixels, as ArcGIS symbol sizes are points. */
-const wmPx = pt => (Number(pt) || 0) * 1.333;
+const wmPx = pt => GraticulaEsriSymbols.px(pt);
 
 /** One ArcGIS symbol as an OpenLayers style, or null when it names nothing drawable. */
 function wmSymbolStyle(symbol, fallback) {
-  if (!symbol) return null;
-
-  switch (symbol.type) {
-    case "esriSFS": {
-      const outline = symbol.outline || {};
-      return new ol.style.Style({
-        fill: new ol.style.Fill({ color: wmColour(symbol.color, "rgba(0,0,0,0)") }),
-        stroke: outline.color === null || symbol.outline === null
-          ? undefined
-          : new ol.style.Stroke({ color: wmColour(outline.color, fallback), width: Math.max(wmPx(outline.width ?? 0.75), 0.5) }),
-      });
-    }
-    case "esriSLS":
-      return new ol.style.Style({
-        stroke: new ol.style.Stroke({ color: wmColour(symbol.color, fallback), width: Math.max(wmPx(symbol.width ?? 1), 0.5) }),
-      });
-    case "esriSMS": {
-      const outline = symbol.outline || {};
-      return new ol.style.Style({
-        image: new ol.style.Circle({
-          radius: Math.max(wmPx(symbol.size ?? 6) / 2, 2),
-          fill: new ol.style.Fill({ color: wmColour(symbol.color, fallback) }),
-          stroke: new ol.style.Stroke({ color: wmColour(outline.color, "#fff"), width: Math.max(wmPx(outline.width ?? 0.75), 0.5) }),
-        }),
-      });
-    }
-    case "esriPMS":
-      return symbol.imageData
-        ? new ol.style.Style({
-          image: new ol.style.Icon({
-            src: `data:${symbol.contentType || "image/png"};base64,${symbol.imageData}`,
-            width: wmPx(symbol.width || 16),
-            height: wmPx(symbol.height || 16),
-          }),
-        })
-        : null;
-    default:
-      return null;
-  }
+  return GraticulaEsriSymbols.symbolStyle(ol, symbol, fallback);
 }
 
 /** A plain style in one colour, for a layer whose renderer this page cannot read. */
@@ -1092,15 +1053,7 @@ function wmGlStyle(style) {
 }
 
 function wmPlainStyle(colour) {
-  return new ol.style.Style({
-    fill: new ol.style.Fill({ color: colour + "44" }),
-    stroke: new ol.style.Stroke({ color: colour, width: 2 }),
-    image: new ol.style.Circle({
-      radius: 5,
-      fill: new ol.style.Fill({ color: colour }),
-      stroke: new ol.style.Stroke({ color: "#fff", width: 1.3 }),
-    }),
-  });
+  return GraticulaEsriSymbols.plainStyle(ol, colour);
 }
 
 /**
@@ -1149,45 +1102,9 @@ function wmRendererStyle(info, colour) {
     return { style: plain, fields: renderer.field ? [renderer.field] : [], own: true, heat: renderer };
   }
 
-  const fallbackStyle = wmSymbolStyle(renderer.defaultSymbol, colour);
-
-  if (renderer.type === "uniqueValue" && renderer.field1) {
-    const byValue = new Map();
-    for (const entry of renderer.uniqueValueInfos || []) {
-      const style = wmSymbolStyle(entry.symbol, colour);
-      if (style) byValue.set(String(entry.value), style);
-    }
-    // <b>A missing value is matched as the server matches it — 2026-10-10.</b> `String(null)` is "null", which no
-    // class holds, so every building without a subtype went undrawn here while the server's own picture drew them in
-    // the "" class; a tile leaves the tag out altogether, which is `undefined`. ArcGIS's "<Null>" class first, then "".
-    const missing = byValue.get("<Null>") || byValue.get("");
-    return {
-      style: feature => {
-        const value = feature.get(renderer.field1);
-        return (value === null || value === undefined ? missing : byValue.get(String(value))) || fallbackStyle || null;
-      },
-      fields: [renderer.field1],
-      own: true,
-    };
-  }
-
-  if (renderer.type === "classBreaks" && renderer.field) {
-    const breaks = (renderer.classBreakInfos || []).map(entry => ({
-      max: Number(entry.classMaxValue),
-      style: wmSymbolStyle(entry.symbol, colour),
-    })).sort((a, b) => a.max - b.max);
-    const minimum = Number(renderer.minValue ?? -Infinity);
-    return {
-      style: feature => {
-        const value = Number(feature.get(renderer.field));
-        if (!Number.isFinite(value) || value < minimum) return fallbackStyle || null;
-        const hit = breaks.find(b => value <= b.max);
-        return (hit && hit.style) || fallbackStyle || null;
-      },
-      fields: [renderer.field],
-      own: true,
-    };
-  }
+  // D-502: unique value and class breaks, matched as the dashboard's map matches them (esri-symbols.js).
+  const classes = GraticulaEsriSymbols.classStyle(ol, renderer, colour);
+  if (classes) return { style: classes.style, fields: classes.fields, own: true };
 
   return { style: plain, fields: [], own: false };
 }

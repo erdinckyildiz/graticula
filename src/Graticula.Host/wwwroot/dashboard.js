@@ -1574,45 +1574,30 @@
   /** An Esri colour array as CSS. */
   const css = (rgba, fallback) => D.colourOf(rgba) || fallback;
 
-  /**
-   * A small reading of an Esri symbol as an OpenLayers style: simple marker, line and fill. The map viewer draws more;
-   * this is its own smaller copy because the viewer's page script cannot be loaded beside a dashboard (D-502).
-   */
-  function symbolStyle(symbol, fallback) {
-    const colour = css(symbol && symbol.color, fallback);
-    if (!symbol || symbol.type === "esriSMS" || symbol.type === "esriPMS") {
-      const size = Math.max(4, Math.min(30, Number(symbol && symbol.size) || 8)) * 1.33 / 2;
-      const outline = symbol && symbol.outline ? css(symbol.outline.color, "#ffffff") : "#ffffff";
-      return new ol.style.Style({ image: new ol.style.Circle({ radius: size, fill: new ol.style.Fill({ color: colour }), stroke: new ol.style.Stroke({ color: outline, width: 1 }) }) });
-    }
-    if (symbol.type === "esriSLS") return new ol.style.Style({ stroke: new ol.style.Stroke({ color: colour, width: Math.max(1, (Number(symbol.width) || 1) * 1.33) }) });
-    const outline = symbol.outline || {};
-    return new ol.style.Style({
-      fill: new ol.style.Fill({ color: css(symbol.color, "rgba(0,0,0,0)") }),
-      stroke: new ol.style.Stroke({ color: css(outline.color, fallback), width: Math.max(0.5, (Number(outline.width) || 1) * 1.33) }),
-    });
-  }
+  const SYM = window.GraticulaEsriSymbols;
 
-  /** A layer's renderer as a style function and legend rows: simple, unique value, class breaks (D-502). */
+  /** The layer's one colour, for a layer with no renderer or a symbol nothing draws — points, lines and polygons. */
+  const plainStyle = fallback => SYM.plainStyle(ol, fallback);
+
+  /**
+   * A layer's renderer as a style function and legend rows: simple, unique value, class breaks — drawn by the map
+   * viewer's own code (esri-symbols.js), which this page had a smaller copy of until 2026-12-10 (D-502).
+   */
   function rendererStyle(drawingInfo, fallback) {
     const renderer = drawingInfo && drawingInfo.renderer;
-    if (!renderer) { const s = symbolStyle(null, fallback); return { style: s, legend: [{ label: "", colour: fallback }] }; }
-    if (renderer.type === "uniqueValue" && renderer.field1) {
-      const by = new Map((renderer.uniqueValueInfos || []).map(u => [String(u.value), symbolStyle(u.symbol, fallback)]));
-      const other = renderer.defaultSymbol ? symbolStyle(renderer.defaultSymbol, fallback) : null;
-      return {
-        style: f => by.get(String(f.get(renderer.field1))) || other,
-        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback) })),
-      };
+    const plain = plainStyle(fallback);
+    if (!renderer) return { style: plain, legend: [{ label: "", colour: fallback }] };
+    const classes = SYM.classStyle(ol, renderer, fallback);
+    if (classes && renderer.type === "uniqueValue") {
+      return { style: classes.style,
+        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback) })) };
     }
-    if (renderer.type === "classBreaks" && renderer.field) {
-      const breaks = (renderer.classBreakInfos || []).map(b => ({ max: Number(b.classMaxValue), style: symbolStyle(b.symbol, fallback), b })).sort((a, b) => a.max - b.max);
-      return {
-        style: f => { const v = Number(f.get(renderer.field)); const hit = breaks.find(b => v <= b.max); return hit ? hit.style : null; },
-        legend: breaks.map(b => ({ label: b.b.label || `≤ ${b.max}`, colour: css(b.b.symbol && b.b.symbol.color, fallback) })),
-      };
+    if (classes && renderer.type === "classBreaks") {
+      const breaks = [...(renderer.classBreakInfos || [])].sort((a, b) => Number(a.classMaxValue) - Number(b.classMaxValue));
+      return { style: classes.style,
+        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: css(b.symbol && b.symbol.color, fallback) })) };
     }
-    return { style: symbolStyle(renderer.symbol, fallback), legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback) }] };
+    return { style: SYM.symbolStyle(ol, renderer.symbol, fallback) || plain, legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback) }] };
   }
 
   DRAW.mapWidget = async (widget, body) => {

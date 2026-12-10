@@ -136,7 +136,8 @@ server endpoint is added beyond one redirect; every request a widget makes is on
 
 **Negative.** An undocumented format to track (§3). Data expressions are not run (D-499). Four widget shapes are
 inferred, not observed (D-500). The map widget draws simple, unique-value and class-break renderers itself — a second,
-smaller copy of what `webmap.js` draws (D-502).
+smaller copy of what `webmap.js` draws (D-502). *(Repaid 2026-12-10: both now draw through one file,
+`esri-symbols.js`, and the dashboard's copy — which had drifted — is gone.)*
 
 **Ports created.** None. No dependency: the charts are SVG drawn by the page, and the map is the vendored OpenLayers
 the other map pages use.
