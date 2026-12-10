@@ -335,6 +335,47 @@ public sealed class ExtractChangesTests : ArcGisClient
         await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{layer.Name}?folder={layer.Folder}&drop=true", (await TokenAsync(root))!, json: null);
     }
 
+    /// <summary>
+    /// 2026-12-10, CI run 48642274662: a write held open elsewhere in the database pulls the closed generation back (D-401),
+    /// and a layer whose history began after that write was given a <c>serverGen</c> below its own <c>minServerGen</c>, which
+    /// extractChanges then refused. The service document never gives less than <c>minServerGen</c>, and an extract from it
+    /// is answered — whatever else in the database is still writing.
+    /// </summary>
+    [Fact]
+    public async Task A_write_held_open_elsewhere_never_gives_a_young_layer_a_generation_its_extract_refuses()
+    {
+        string? pg = Environment.GetEnvironmentVariable("GRATICULA_TEST_PG");
+        Assert.False(string.IsNullOrEmpty(pg),
+            "GRATICULA_TEST_PG is not set, so this FAILS rather than skips: it holds a write open in the server's database.");
+
+        await using Npgsql.NpgsqlConnection elsewhere = new(pg);
+        await elsewhere.OpenAsync();
+        await using Npgsql.NpgsqlTransaction open = await elsewhere.BeginTransactionAsync();
+        await using (Npgsql.NpgsqlCommand write = new("create temporary table zz_xc_held (x int)", elsewhere, open))
+        {
+            // A temporary table takes a transaction id, which is what makes a transaction a write to pg_stat_activity.
+            await write.ExecuteNonQueryAsync();
+        }
+
+        await Task.Delay(50);
+        Tracked layer = await DefineAsync();
+
+        try
+        {
+            JsonElement gens = (await GetJsonAsync(layer.Service)).GetProperty("changeTrackingInfo").GetProperty("layerServerGens")[0];
+            long given = gens.GetProperty("serverGen").GetInt64();
+            Assert.True(given >= gens.GetProperty("minServerGen").GetInt64(), gens.GetRawText());
+
+            JsonElement extracted = await ExtractAsync(layer, $"serverGens={given}");
+            Assert.True(extracted.TryGetProperty("layerServerGens", out _), extracted.GetRawText());
+        }
+        finally
+        {
+            await open.RollbackAsync();
+            await DropAsync(layer);
+        }
+    }
+
     private async Task<long> GenerationAsync(Tracked layer)
     {
         long gen = (await GetJsonAsync(layer.Service)).GetProperty("changeTrackingInfo").GetProperty("layerServerGens")[0]

@@ -176,11 +176,17 @@ internal static class ChangeTrackingFlags
 
         foreach ((PublishedLayer layer, LayerDescription about) in described.OrderBy(d => d.Layer.LayerIndex))
         {
+            long min = about.ArchivedSince?.ToUnixTimeMilliseconds() ?? 0;
             gens.Add(new JsonObject
             {
                 ["id"] = layer.LayerIndex,
-                ["minServerGen"] = about.ArchivedSince?.ToUnixTimeMilliseconds() ?? 0,
-                ["serverGen"] = serverGen,
+                ["minServerGen"] = min,
+
+                // Never below minServerGen (2026-12-10, CI run 48642274662): a long transaction elsewhere in the database
+                // pulls the closed generation back (D-401), and on a layer whose history began after that transaction
+                // did, it fell below the layer's own minServerGen, so extractChanges refused the generation this
+                // document had just given. Nothing before minServerGen is in the history, so starting there loses nothing.
+                ["serverGen"] = Math.Max(serverGen, min),
             });
         }
 
