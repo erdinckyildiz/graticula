@@ -212,7 +212,13 @@ rewritten behind the owner's back.
     changed, are judged again by §5.3. A group whose fields change must have its values given anew in the same request.
   - Every other key of a layer's `updateDefinition` is **refused by name** (a layer's fields, domains, subtypes and
     drawing are changed on its Studio pages); before this a layer's `updateDefinition` answered 404.
-  - None of the three doors raises a webhook event (D-599).
+  - ~~None of the three doors raises a webhook event (D-599).~~ *Amended 2026-12-11 (D-599 repaid):* **every door that
+    changes a layer's contingent values — these three and Studio's `PUT /admin/layers/{name}/contingent-values` — raises
+    the feature service's `LayerDefinitionChanged` for that layer**, after the change is stored, with
+    `keys: ["contingentValuesDefinition"]` in the payload as `FeatureServiceDefinitionChanged` names the keys of a
+    service's change (ADR-266 §5.2). A webhook may now name `LayerDefinitionChanged`; until today it was refused as a
+    type this server never raised. **INFERRED** (§5.9 item 23): that a contingent-values change is a layer-definition
+    change, and that the layer's other definition changes need not raise it yet (D-614).
 - ~~**Pro's publish** does not carry them (D-473, §5.8).~~ *(2026-12-11: it does — §5.8.)*
 
 ### 5.6 Studio
@@ -288,8 +294,16 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
   with the file's own range encoding (dates in OLE days; whole 32-bit bounds as zigzag varints, anything else as doubles)
   and three codes the REST answer was never seen with (Single, Double, BigInteger). The served definition is written —
   drift left out, retired values kept and marked. ArcGIS Pro's `arcpy.da.ListContingentValues` read a file this server
-  wrote with every value as written. **A layer with subtypes is written without them** (D-600): the file gives its
-  dataset no subtypes for the values to name. **INFERRED:** the rule between the two range encodings (§7, eleven
+  wrote with every value as written. ~~**A layer with subtypes is written without them** (D-600): the file gives its
+  dataset no subtypes for the values to name.~~ *Amended 2026-12-11 (D-600 repaid):* **a layer with subtypes is written
+  with them, and with its values.** The dataset's definition names them as ArcGIS Pro 3.7 writes them through `arcpy`
+  (research note §7): `<SubtypeFieldName>`, `<DefaultSubtypeCode>` and `<Subtypes>` between `ExtensionProperties` and
+  `ControllerMemberships`, each subtype with a `SubtypeFieldInfo` for every field it gives a domain (its own, or the
+  field's when inherited) or a default — typed `xs:short`, `xs:int`, `xs:long`, `xs:float`, `xs:double`, `xs:string` or
+  `xs:dateTime` by the field's type — and a subtype's own domain is an item of the file related to the dataset as the
+  field's are. Each value keeps its subtype code in the blob (member 2), as Pro wrote it. `arcpy.da.ListSubtypes` and
+  `arcpy.da.ListContingentValues` read this server's file with every subtype, default, domain and value as written. A
+  definition naming subtypes whose layer document carries none is still left out of the file. **INFERRED:** the rule between the two range encodings (§7, eleven
   observations), and leaving the dataset's `RequiredGeodatabaseClientVersion` at 10.2 where Pro's files say 12.3 or
   13.2 — Pro reads it; Field Maps was not driven.
 - ~~**Pro's publish** (ADR-191). The file geodatabase inside a service definition keeps contingent values in a form neither
@@ -302,11 +316,18 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
   to the columns it made, decodes the message with every member §7 observed (dates from OLE days, text through the
   string table, the REST answer's Double range too), and judges the whole definition by §5.3 against the columns,
   domains and subtypes the import stored. **All or nothing:** a definition that does not fit — a member the reader does
-  not know, a group naming a column the import did not make, `NULL` offered on a column the import made `not null`
-  (D-601) — is left off whole and named in the report's `notCarried`, and the layer is published either way; the
+  not know, a group naming a column the import did not make, ~~`NULL` offered on a column the import made `not null`
+  (D-601)~~ — is left off whole and named in the report's `notCarried`, and the layer is published either way; the
   report's `contingentValues` counts what came. **INFERRED:** all or nothing rather than the values that fit (storing
   some would allow combinations the archive's owner ruled out); refusing an unknown member rather than reading it as
-  `Any`; and the report key. A layer with subtypes is carried (the hosted layer has them, unlike the replica of D-600):
+  `Any`; and the report key. *Amended 2026-12-11 (D-601 repaid):* `NULL` on a column every row filled is no longer a
+  refusal, and that premise was half wrong. The table an import makes has **no** `not null` column
+  (`PostGisImporter.CreateTable` writes none, and the served layer says `nullable: true`); only the description the
+  import judged the definition against said `not null` of a column no row left empty. That description now says what
+  the table is — nullable — so a value offering `NULL` there is judged as the served layer would judge it. **INFERRED**
+  (§5.9 item 24): describing the made columns as the table is, rather than tightening the table or trimming the value.
+  A layer with subtypes is carried (the hosted layer has them; ~~unlike the replica of D-600~~ the replica does too since
+  2026-12-11):
   a value Pro wrote without a subtype code is subtype 0, as proto3 leaves a 0 unwritten — **INFERRED**, not observed
   in a Pro file with subtypes. Pro's *Overwrite Web Layer* replaces rows only (ADR-191 §5.6) and leaves the layer's stored
   definition as it is, as it leaves its domains.
@@ -342,6 +363,13 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
 21. A geodatabase import carries the archive's definition whole or not at all, and refuses a member it does not know
     (§5.8, D-473).
 22. On a layer with subtypes, a value the file gives no subtype code is subtype 0 (§5.8, D-473).
+23. A change to a layer's contingent values, from any door, is the feature service's `LayerDefinitionChanged` for that
+    layer, with `keys: ["contingentValuesDefinition"]`; the layer's other definition changes (title, visible range,
+    time field, drawing, a view's definition) do not raise it yet (§5.5, D-599, D-614, 2026-12-11). ArcGIS's
+    reference lists the change type without saying which changes raise it.
+24. A geodatabase import judges an archive's contingent values against the columns as the table it made has them —
+    nullable — and not against "no row left it empty"; the table is not tightened and no value is trimmed (§5.8, D-601,
+    2026-12-11).
 
 ## 6. Consequences
 
@@ -351,7 +379,8 @@ the model is the one grapy already speaks.
 
 **Negative.** Seven encoding readings rest on examples (§5.9). ~~The offline replica and Pro's publish do not carry them
 (D-472, D-473).~~ *(2026-12-10/11: both carry them, the replica without a layer's subtypes (D-600) and the import whole
-or not at all (D-601) — §5.8.)* A protobuf reader is refused (D-474). ~~A definition can only grow through ArcGIS's door and be replaced
+or not at all (D-601) — §5.8. 2026-12-11: the replica carries a layer's subtypes too, and the import no longer refuses
+a value offering `NULL` on a column every row filled — D-600, D-601 repaid.)* A protobuf reader is refused (D-474). ~~A definition can only grow through ArcGIS's door and be replaced
 whole through Studio's (D-475).~~ *(2026-12-10: ArcGIS's doors now also change and shrink one, in a shape inferred from the
 resource's — §5.5.)* Data that breaks the definition is written by any client that ignores it — by decision.
 
@@ -441,7 +470,12 @@ None recorded. Alternative B is the owner's refusal, not a disagreement.
    file and in files ArcGIS Pro 3.7 wrote (§5.8; research note §7). `ContingentValuesOfflineTests` (conformance, local
    fixture) downloads a replica and reads both; `ContingentValuesInTheFileTests` (Offline.Sqlite.Tests) checks each entry
    member against Pro's; `arcpy.da.ListContingentValues` read the writer's file back with every value as written
-   (by hand, 2026-12-10). Open: a layer with subtypes (D-600), and Field Maps on a device reading it offline.
+   (by hand, 2026-12-10). Open: ~~a layer with subtypes (D-600), and~~ Field Maps on a device reading it offline.
+   *2026-12-11 (branch f-cv, D-600 repaid):* a layer with subtypes is carried with them —
+   `ContingentValuesOfflineTests.A_replica_of_a_layer_with_subtypes_carries_them_and_its_values` (conformance, local
+   fixture) and `ContingentValuesInTheFileTests.A_layer_with_subtypes_carries_them_and_its_values_name_them`
+   (Offline.Sqlite.Tests); `arcpy.da.ListSubtypes` and `arcpy.da.ListContingentValues` (Pro 3.7) read the writer's file
+   with both subtypes, their defaults and domains, and all seven values under the subtypes they name (by hand).
 8. **Pro's publish carries the definition** (D-473). ~~Open: the file geodatabase's storage is not public.~~
    **PARTLY DISCHARGED 2026-12-11** (branch e-cv): the storage is not public but is observed, and is the mobile geodatabase's
    (§5.8; research note §7). The geodatabase reader passes a table's field groups and `ContingentValues` blob to the
