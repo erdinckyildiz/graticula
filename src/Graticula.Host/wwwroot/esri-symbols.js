@@ -126,7 +126,29 @@
     return null;
   }
 
-  const api = { colour, px, plainStyle, symbolStyle, classStyle };
+  /**
+   * A legend's swatch for one symbol, as HTML: a picture marker's own picture, a marker's circle, a line's stroke and a
+   * fill's square with its outline. Every value in it is a number or a checked base64 picture, so it is safe to insert.
+   * Without a symbol, a square of `fallback` (a CSS colour the caller already trusts).
+   */
+  function swatchHtml(symbol, fallback) {
+    const box = (style, extra = "") => `<span class="esw${extra}" aria-hidden="true" style="${style}"></span>`;
+    const safe = c => (/^(transparent|#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\)|var\(--[\w-]+\))$/i.test(String(c || "")) ? c : "#888");
+    if (!symbol) return box(`background:${safe(fallback)}`);
+    if (symbol.type === "esriPMS" && /^[A-Za-z0-9+/=]+$/.test(String(symbol.imageData || ""))
+      && /^image\/(png|jpeg|gif|webp)$/.test(String(symbol.contentType || "image/png"))) {
+      return `<img class="esw esw-pic" alt="" src="data:${symbol.contentType || "image/png"};base64,${symbol.imageData}">`;
+    }
+    const fill = colour(symbol.color, fallback);
+    const outline = symbol.outline || {};
+    const edge = outline && outline.color !== null && symbol.outline !== null ? colour(outline.color, "transparent") : "transparent";
+    if (symbol.type === "esriSMS") return box(`background:${safe(fill)};border:1px solid ${safe(edge)};border-radius:50%`);
+    if (symbol.type === "esriSLS") return box(`background:none;border-top:${Math.max(1, Math.round(px(symbol.width ?? 1)))}px solid ${safe(fill)};height:0;align-self:center`, " esw-line");
+    if (symbol.type === "esriSFS") return box(`background:${safe(colour(symbol.color, "rgba(0,0,0,0)"))};border:1px solid ${safe(edge)}`);
+    return box(`background:${safe(fallback)}`);
+  }
+
+  const api = { colour, px, plainStyle, symbolStyle, classStyle, swatchHtml };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaEsriSymbols = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

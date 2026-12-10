@@ -74,3 +74,13 @@ test("a class-break renderer sends values under minValue and over the last break
   assert.equal(drawn.style(feature({ n: null })).fill.color, "rgba(0, 0, 0, 1)");
   assert.equal(S.classStyle(ol, { type: "simple", symbol: fill([1, 1, 1]) }, "#000"), null);
 });
+
+test("a legend swatch is the symbol's own: a picture marker's picture, a circle, and nothing unchecked goes in", () => {
+  assert.equal(S.swatchHtml({ type: "esriPMS", imageData: "AAAA", contentType: "image/png" }, "#000"),
+    '<img class="esw esw-pic" alt="" src="data:image/png;base64,AAAA">');
+  assert.match(S.swatchHtml({ type: "esriSMS", color: [1, 2, 3, 255] }, "#000"), /border-radius:50%/);
+  assert.match(S.swatchHtml(fill([1, 2, 3], null), "#000"), /border:1px solid transparent/);
+  const hostile = S.swatchHtml({ type: "esriPMS", imageData: 'AA"><script>', contentType: "image/png" }, '"><b>');
+  assert.doesNotMatch(hostile, /script|<b>/);
+  assert.match(hostile, /background:#888/);
+});

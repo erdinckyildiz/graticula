@@ -241,6 +241,13 @@ None recorded.
    field still groups, since its formatter is not told the field.~~ *(Repaired 2026-12-10, branch e-studio: the
    *Filtered by* line's formatter is told the field the selection filters, as the target's `fieldMap` names it, and
    writes 1970 – 2000 on a year field; Node-tested, not driven in a page, since no fixture layer has a year field.)*)*
+   *(UX review of e-studio, 2026-12-10, repaired the same day:)* the map widget draws the legend tool the designer writes
+   (`mapTools: [{ type: "legendTool" }]`) — a *Legend* button on the map opening the legend over it, closed by the
+   button or Escape — and its legend rows and the legend widget's draw each class's own symbol
+   (`GraticulaEsriSymbols.swatchHtml`), so a picture class shows its picture; the header's selectors are a `role="group"`;
+   a dashboard of one widget gives it the phone's screen below the header; and the map draws the web map's own
+   basemap as the map viewer reads it — none when `baseMapLayers` is empty, OpenStreetMap otherwise; a vector-tile
+   basemap is still drawn as OpenStreetMap there (D-605).
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew

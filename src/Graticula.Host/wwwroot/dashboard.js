@@ -489,6 +489,15 @@
       for (const id of m.unplaced) rest.appendChild(cell(frameFor(m.widgets.get(id)), 1, null));
       host.appendChild(rest);
     }
+    // One widget alone fills the phone's screen below the header (UX review of 2026-12-10); --db-top is where it starts.
+    const fixedCells = host.querySelectorAll(".dbCell.fixed");
+    if (fixedCells.length === 1) {
+      const only = fixedCells[0];
+      only.classList.add("dbOnly");
+      const place = () => only.style.setProperty("--db-top", `${Math.max(0, only.getBoundingClientRect().top + window.scrollY)}px`);
+      requestAnimationFrame(place);
+      if (!state.onlyResize) { state.onlyResize = true; window.addEventListener("resize", () => { const o = $("dbLayout").querySelector(".dbOnly"); if (o) o.style.setProperty("--db-top", `${Math.max(0, o.getBoundingClientRect().top + window.scrollY)}px`); }); }
+    }
     // A new dashboard's layout is an empty stack, so emptiness is no widget at all (second design review D12).
     if (!m.widgets.size) {
       host.innerHTML = state.designing
@@ -1592,14 +1601,15 @@
     const classes = SYM.classStyle(ol, renderer, fallback);
     if (classes && renderer.type === "uniqueValue") {
       return { style: classes.style,
-        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback) })) };
+        legend: (renderer.uniqueValueInfos || []).map(u => ({ label: u.label || String(u.value), colour: css(u.symbol && u.symbol.color, fallback), symbol: u.symbol }))
+          .concat(renderer.defaultSymbol ? [{ label: renderer.defaultLabel || "Others", colour: css(renderer.defaultSymbol.color, fallback), symbol: renderer.defaultSymbol }] : []) };
     }
     if (classes && renderer.type === "classBreaks") {
       const breaks = [...(renderer.classBreakInfos || [])].sort((a, b) => Number(a.classMaxValue) - Number(b.classMaxValue));
       return { style: classes.style,
-        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: css(b.symbol && b.symbol.color, fallback) })) };
+        legend: breaks.map(b => ({ label: b.label || `≤ ${b.classMaxValue}`, colour: css(b.symbol && b.symbol.color, fallback), symbol: b.symbol })) };
     }
-    return { style: SYM.symbolStyle(ol, renderer.symbol, fallback) || plain, legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback) }] };
+    return { style: SYM.symbolStyle(ol, renderer.symbol, fallback) || plain, legend: [{ label: "", colour: css(renderer.symbol && renderer.symbol.color, fallback), symbol: renderer.symbol }] };
   }
 
   DRAW.mapWidget = async (widget, body) => {
@@ -1609,8 +1619,12 @@
       // Drawn hidden under the loading line until it is framed, so the reader never sees the world before the place (R4).
       fill(body, `<p class="dbState dbMapLoading">Loading the map…</p><div class="dbMap" role="region" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Map")}" style="visibility:hidden"></div>`);
       const target = body.querySelector(".dbMap");
-      const base = new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) });
-      const map = new ol.Map({ target, layers: [base], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
+      // The web map's own basemap, read as the map viewer reads it (webmap.js wmShowBaseMap): none when it has no
+      // layers, OpenStreetMap when it names it. A vector-tile basemap is drawn as OpenStreetMap here still (D-605).
+      const baseLayers = (webmap.baseMap && Array.isArray(webmap.baseMap.baseMapLayers)) ? webmap.baseMap.baseMapLayers : null;
+      const noBase = !!baseLayers && baseLayers.length === 0;
+      const base = noBase ? null : new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) });
+      const map = new ol.Map({ target, layers: base ? [base] : [], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
       // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
         for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
@@ -1698,6 +1712,7 @@
       map.updateSize();
       const viewport = target.querySelector(".ol-viewport");
       if (viewport) { viewport.tabIndex = 0; viewport.setAttribute("aria-label", "Map; use the zoom buttons to zoom"); }
+      if ((widget.raw.mapTools || []).some(t => t && t.type === "legendTool")) legendTool(ctx, target);
 
       if (widget.raw.showPopup !== false) {
         map.on("singleclick", e => {
@@ -1732,13 +1747,52 @@
     await made;
   };
 
+  /**
+   * A map's legend as list items: a layer of one symbol on one line with its swatch, a layer of classes as its title and
+   * a line a class. The swatch is the symbol's own (esri-symbols.js), so a picture class shows its picture.
+   */
+  function legendRows(ctx) {
+    const sw = r => SYM.swatchHtml(r.symbol, r.colour);
+    return [...ctx.layers.values()].filter(l => l.legend).map(l => l.legend.length === 1 && !l.legend[0].label
+      ? `<li class="dbLegRow">${sw(l.legend[0])} <b>${h(l.op.title || l.info.name || "")}</b></li>`
+      : `<li><b>${h(l.op.title || l.info.name || "")}</b>
+      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li class="dbLegRow">${sw(r)} ${h(r.label || l.op.title || "")}</li>`).join("")}</ul></li>`);
+  }
+
+  /**
+   * A map widget's legend tool (`mapTools: [{ type: "legendTool" }]`, which the designer writes): a Legend button on
+   * the map that opens the legend over it, closed again by the button or Escape (UX review of 2026-12-10).
+   */
+  function legendTool(ctx, target) {
+    const rows = legendRows(ctx);
+    if (!rows.length) return;
+    const id = `dbLegTool-${Math.random().toString(36).slice(2, 8)}`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "dbMapTool";
+    button.textContent = "Legend";
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", id);
+    const panel = document.createElement("div");
+    panel.className = "dbLegPanel";
+    panel.id = id;
+    panel.hidden = true;
+    panel.tabIndex = 0;
+    panel.setAttribute("role", "region");
+    panel.setAttribute("aria-label", "Legend");
+    panel.innerHTML = `<ul class="dbList">${rows.join("")}</ul>`;
+    const toggle = open => { panel.hidden = !open; button.setAttribute("aria-expanded", String(open)); };
+    button.addEventListener("click", () => toggle(panel.hidden));
+    panel.addEventListener("keydown", e => { if (e.key === "Escape") { toggle(false); button.focus(); } });
+    button.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) toggle(false); });
+    target.appendChild(button);
+    target.appendChild(panel);
+  }
+
   DRAW.legendWidget = async (widget, body) => {
     const ctx = await state.maps.get(widget.raw.mapWidgetId);
     if (!ctx) { fill(body, stateLine("This legend's map is not on the dashboard or could not be drawn.")); return; }
-    const rows = [...ctx.layers.values()].filter(l => l.legend).map(l => l.legend.length === 1 && !l.legend[0].label
-      ? `<li><span class="dbSwatch" style="background:${safeColour(l.legend[0].colour)}"></span> <b>${h(l.op.title || l.info.name || "")}</b></li>`
-      : `<li><b>${h(l.op.title || l.info.name || "")}</b>
-      <ul class="dbLegend" style="flex-direction:column">${l.legend.map(r => `<li><span class="dbSwatch" style="background:${safeColour(r.colour)}"></span> ${h(r.label || l.op.title || "")}</li>`).join("")}</ul></li>`);
+    const rows = legendRows(ctx);
     fill(body, rows.length ? `<ul class="dbList">${rows.join("")}</ul>` : stateLine("Its map has no layers with a legend."));
     // A legend longer than its box scrolls, and a keyboard has to be able to scroll it (UX review R14).
     if (body.scrollHeight > body.clientHeight + 2) {
