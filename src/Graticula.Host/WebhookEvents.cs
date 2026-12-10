@@ -115,14 +115,14 @@ internal static class WebhookEvents
     ];
 
     /// <summary>
-    /// The change types this server raises — every one ArcGIS lists but <c>LayerDefinitionChanged</c>, since ADR-266
-    /// condition 1: the only layer-level <c>updateDefinition</c> here changes contingent values (ADR-312 §5.5, amended
-    /// 2026-12-10), which no door raises an event for (D-599).
+    /// The change types this server raises — every one ArcGIS lists. <c>LayerDefinitionChanged</c> since 2026-12-11 (D-599):
+    /// a change to a layer's contingent values raises it, from every door that makes one (ADR-312 §5.5); a layer's other
+    /// definition changes do not yet (D-614).
     /// </summary>
     internal static readonly string[] ChangeTypesRaised =
     [
         "FeaturesCreated", "FeaturesUpdated", "FeaturesDeleted", "FeaturesEdited", "AttachmentsCreated", "AttachmentsUpdated",
-        "AttachmentsDeleted", "LayerSchemaChanged", "FeatureServiceDefinitionChanged",
+        "AttachmentsDeleted", "LayerSchemaChanged", "LayerDefinitionChanged", "FeatureServiceDefinitionChanged",
     ];
 
     /// <summary>The most object ids of each kind one feature-service event carries.</summary>

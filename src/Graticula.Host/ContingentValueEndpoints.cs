@@ -498,6 +498,7 @@ internal static class ContingentValueEndpoints
         }
 
         contexts.Forget(layer);
+        await RaiseDefinitionChangedAsync(context, layer, cancellation).ConfigureAwait(false);
 
         await AdminEndpoints.AuditAsync(
             context, audit, "layer.contingentValues", name,
@@ -588,6 +589,7 @@ internal static class ContingentValueEndpoints
         }
 
         contexts.Forget(layer);
+        await RaiseDefinitionChangedAsync(context, layer, cancellation).ConfigureAwait(false);
 
         await AdminEndpoints.AuditAsync(
             context, audit, "layer.contingentValues", layer.Definition.Name,
@@ -649,6 +651,7 @@ internal static class ContingentValueEndpoints
         }
 
         contexts.Forget(layer);
+        await RaiseDefinitionChangedAsync(context, layer, cancellation).ConfigureAwait(false);
 
         await AdminEndpoints.AuditAsync(
             context, audit, "layer.contingentValues", layer.Definition.Name,
@@ -734,6 +737,7 @@ internal static class ContingentValueEndpoints
         }
 
         contexts.Forget(layer);
+        await RaiseDefinitionChangedAsync(context, layer, cancellation).ConfigureAwait(false);
 
         await AdminEndpoints.AuditAsync(
             context, audit, "layer.contingentValues", layer.Definition.Name,
@@ -742,6 +746,20 @@ internal static class ContingentValueEndpoints
 
         await Results.Json(new { success = true }).ExecuteAsync(context).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// D-599: a change to a layer's contingent values is the feature service's <c>LayerDefinitionChanged</c> for that
+    /// layer, from whichever door it came — Studio's admin route, <c>addToDefinition</c>, <c>deleteFromDefinition</c> or the
+    /// layer's <c>updateDefinition</c>. The payload names the key that changed, as <c>FeatureServiceDefinitionChanged</c>'s
+    /// does (ADR-266 §5.2). Never the reason the change fails.
+    /// </summary>
+    private static Task RaiseDefinitionChangedAsync(HttpContext context, PublishedLayer layer, CancellationToken cancellation) =>
+        context.RequestServices.GetService<WebhookRaiser>() is { } raiser
+            ? raiser.RaiseChangeAsync(
+                layer.ServiceId, layer.ServiceName, layer.Folder, layer.LayerIndex, "LayerDefinitionChanged",
+                new JsonObject { ["keys"] = new JsonArray(JsonValue.Create("contingentValuesDefinition")) },
+                cancellation)
+            : Task.CompletedTask;
 
     /// <summary>
     /// Refuses, and says true, when a document carries other keys beside <c>contingentValuesDefinition</c> or the layer's

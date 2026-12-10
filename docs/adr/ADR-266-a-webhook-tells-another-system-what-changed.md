@@ -137,9 +137,15 @@ owner (`on delete cascade`) and with the service.
   `attachments: {parentObjectId, attachmentIds}`), LayerSchemaChanged (wherever a layer's fields change — the admin API,
   Studio, an overwrite, editor tracking — from the one place every such change passes) and
   FeatureServiceDefinitionChanged (the service's `updateDefinition` and `addToDefinition`, with `layerId` null and the
-  service's address). **Not raised:** LayerDefinitionChanged — this server has no layer-level `updateDefinition` *(since 2026-12-10 it has one
+  service's address). ~~**Not raised:** LayerDefinitionChanged — this server has no layer-level `updateDefinition` *(since 2026-12-10 it has one
   for contingent values only, ADR-312 §5.5, which raises nothing yet — D-599)* — and a
-  webhook naming only it is refused at creation; a webhook's document lists `changeTypesRaised`.
+  webhook naming only it is refused at creation;~~ *Amended 2026-12-11 (D-599 repaid):* **LayerDefinitionChanged is
+  raised when a layer's contingent values change**, from every door that changes them (Studio's admin route,
+  `addToDefinition`, `deleteFromDefinition`, the layer's `updateDefinition`), with the layer's id and
+  `keys: ["contingentValuesDefinition"]`; so every change type ArcGIS lists is now raised and none is refused at a
+  webhook's creation. **INFERRED** (ADR-312 §5.9 item 23): the layer's other definition changes — its title, visible
+  range, time field, drawing, a view's definition — do not raise it yet (D-614). A webhook's document lists
+  `changeTypesRaised`.
 
 ### 5.3 What a feature-service payload carries ~~instead of~~ beside `changesUrl`
 

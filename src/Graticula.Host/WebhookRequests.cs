@@ -209,9 +209,8 @@ internal static partial class WebhookRequests
         // ADR-266 condition 1: only change types this server never raises would make a webhook that is never called.
         if (read.Count > 0 && read.All(type => type != "*" && !WebhookEvents.ChangeTypesRaised.Contains(type, StringComparer.Ordinal)))
         {
-            error = $"This server never raises {string.Join(", ", read)}: a layer's definition is changed here only through "
-                + "its fields (LayerSchemaChanged) or the service's (FeatureServiceDefinitionChanged), so a webhook on only "
-                + "that would never be called (ADR-266).";
+            error = $"This server never raises {string.Join(", ", read)}, so a webhook on only that would never be called "
+                + "(ADR-266).";
             return false;
         }
 
