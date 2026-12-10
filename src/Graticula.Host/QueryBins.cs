@@ -92,6 +92,9 @@ internal sealed class BinRequest
     /// <summary>Whether bins start at the first value rather than a calendar boundary.</summary>
     public bool SnapToFirst { get; init; }
 
+    /// <summary>Whether bins end at the last value and run backward from it — <c>snapToData: last</c> (D-461).</summary>
+    public bool SnapToLast { get; init; }
+
     /// <summary>Whether the first and last bin keep the full interval rather than stopping at the data.</summary>
     public bool FullIntervalBin { get; init; }
 }
@@ -112,10 +115,10 @@ internal sealed class BinRequest
 /// <para>
 /// <b>What is read, from the reference at developers.arcgis.com (Query Bins).</b> <c>bin</c> with <c>dateBin</c>,
 /// <c>fixedIntervalBin</c>, <c>autoIntervalBin</c> and <c>fixedBoundariesBin</c>, <c>binOrder</c>, <c>hideUpperBound</c>,
-/// <c>firstDayOfWeek</c>, <c>snapToData: first</c>, <c>returnFullIntervalBin</c>, the two boundary aliases, <c>where</c>,
+/// <c>firstDayOfWeek</c>, <c>snapToData</c> (<c>last</c> since 2026-12-10, D-461), <c>returnFullIntervalBin</c>, the two boundary aliases, <c>where</c>,
 /// <c>geometry</c> and <c>outStatistics</c> (default: a <c>frequency</c> count). <b>Refused by name, not ignored:</b>
 /// <c>lodBin</c>, <c>classificationBin</c>, <c>stackBy</c>, <c>splitBy</c>, <c>transformation</c>, normalization,
-/// <c>snapToData: last</c>, <c>async</c>, <c>returnCentroid</c> and the spatial-aggregate statistics.
+/// <c>async</c>, <c>returnCentroid</c> and the spatial-aggregate statistics.
 /// </para>
 /// </remarks>
 internal static class QueryBins
@@ -468,18 +471,34 @@ internal static class QueryBins
             ? snapElement.GetString()!
             : string.Empty;
 
-        if (snap.Length > 0 && snap is not "first")
+        if (snap.Length > 0 && snap is not ("first" or "last"))
         {
-            throw new BinRefusedException(
-                snap == "last"
-                    ? "'snapToData' of 'last' is not supported by queryBins here: only 'first' is."
-                    : "'snapToData' is 'first' here.");
+            throw new BinRefusedException("'snapToData' is 'first' or 'last'.");
+        }
+
+        // D-461: "when snapped to the last data point, binning begins from the most recent date and moves backward" (the
+        // queryBins reference). Done for the fixed units; a month, quarter or year is a calendar span with no backward
+        // origin, and a stated start or end would be a second anchor, so those are refused by name (INFERRED both).
+        if (snap == "last")
+        {
+            if (!FixedUnits.ContainsKey(unit))
+            {
+                throw new BinRefusedException(
+                    "'snapToData' of 'last' is supported here for week, day, hour, minute and second bins, not for a calendar "
+                    + "month, quarter or year.");
+            }
+
+            if (parameters.TryGetProperty("start", out _) || parameters.TryGetProperty("end", out _))
+            {
+                throw new BinRefusedException(
+                    "'snapToData' of 'last' anchors the bins at the last value, so 'start' and 'end' are not taken with it here.");
+            }
         }
 
         bool full = parameters.TryGetProperty("returnFullIntervalBin", out JsonElement fullElement) && fullElement.ValueKind == JsonValueKind.True;
 
         return Copy(request, start: Opt(parameters, "start"), end: Opt(parameters, "end"), unit: unit, number: (int)number,
-            offset: offset, snapToFirst: snap == "first", full: full);
+            offset: offset, snapToFirst: snap == "first", full: full, snapToLast: snap == "last");
     }
 
     private static BinRequest Copy(
@@ -493,7 +512,8 @@ internal static class QueryBins
         int number = 1,
         long offset = 0,
         bool snapToFirst = false,
-        bool full = false)
+        bool full = false,
+        bool snapToLast = false)
     {
         if (start is { } s && end is { } e && e < s)
         {
@@ -519,6 +539,7 @@ internal static class QueryBins
             Number = number,
             OffsetMilliseconds = offset,
             SnapToFirst = snapToFirst,
+            SnapToLast = snapToLast,
             FullIntervalBin = full,
         };
     }
@@ -976,6 +997,21 @@ internal static class QueryBins
         {
             double width = unitMs * (double)request.Number;
             double origin;
+
+            // D-461: snapped to the last value, the last bin ends at it and each bin holds its upper boundary and not its
+            // lower, so the last value is in the last bin and the first value is past the first bin's lower boundary
+            // (INFERRED: the reference says the binning moves backward and not which end of a bin is closed).
+            if (request.SnapToLast)
+            {
+                double count = Math.Floor((maximum!.Value - minimum!.Value) / width) + 1;
+                double lastValue = maximum.Value;
+                double from = lastValue - (count * width);
+                string f = Bind(from);
+                string wl = Bind(width);
+                string backward = $"case when {ms} > {f} and {ms} <= {Bind(lastValue)} then (ceil(({ms} - {f}) / {wl}) - 1)::bigint end";
+                return (i => new Cell(from + (i * width), from + ((i + 1) * width)),
+                    new BoundExpression("bin index", backward, parameters, ExpressionKind.Integer), (long)count - 1);
+            }
 
             if (request.Start is { } given)
             {

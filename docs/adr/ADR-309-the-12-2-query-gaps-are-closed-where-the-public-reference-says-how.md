@@ -162,6 +162,14 @@ Refused by name, not ignored: `classificationBin`, `stackBy`, `splitBy`, `transf
 statistics, and any parameter not listed. One answer holds at most 10,000 bins, empty ones included. The layer document says
 `queryBinsCapabilities` with a flag per thing done and false per thing refused, on PostGIS layers only.
 
+*(Amended 2026-12-10, D-461: **`snapToData: last` is read** for week, day, hour, minute and second bins. The reference says only
+that *"when snapped to the last data point, binning begins from the most recent date and moves backward"*
+(<https://developers.arcgis.com/rest/services-reference/enterprise/query-bins/>), so the last bin ends at the last value, the
+bins are whole intervals back from it until the first value is inside one, and each bin holds its upper boundary and not its
+lower — the mirror of `first`. `INFERRED`, awaiting confirmation: which end of a bin is closed; `last` refused for a calendar
+month, quarter or year, which has no backward origin; and `last` refused with a `start` or an `end`, which would be a second
+anchor. `returnFullIntervalBin` false clips the first bin at the first value, as it clips the last for `first`.)*
+
 **INFERRED, for confirmation** (the public reference does not settle them): **Confirmed by the owner 2026-11-22, all as written** (*"Hepsi yazıldığı gibi"*), together with the release as v1.0.528.
 
 - **I-1.** `gdbVersion`'s default names: `sde.DEFAULT` and `DEFAULT`, case-insensitive. The reference gives `SDE.DEFAULT` as its example.

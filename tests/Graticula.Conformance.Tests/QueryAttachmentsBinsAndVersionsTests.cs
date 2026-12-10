@@ -664,6 +664,16 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
             Assert.Equal(10, month.GetProperty("frequency").GetInt64());
             Assert.Equal(origin, month.GetProperty("lowerBoundary").GetInt64());
 
+            // D-461: snapped to the last value, the bins run backward from it — the last bin ends at the last day and holds
+            // it, and the first holds what is left: one day, then three, three, three.
+            (HttpStatusCode lastStatus, JsonElement backward) = await AskAsync(root, token,
+                $"{feature}/queryBins?{Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"day\",\"number\":3,\"snapToData\":\"last\",\"returnFullIntervalBin\":true}}")}&f=json");
+            Assert.True(lastStatus == HttpStatusCode.OK, backward.ToString());
+            JsonElement[] back = [.. backward.GetProperty("features").EnumerateArray().Select(f => f.GetProperty("attributes"))];
+            Assert.Equal([1, 3, 3, 3], back.Select(a => a.GetProperty("frequency").GetInt64()));
+            Assert.Equal(origin + (9 * day), back[3].GetProperty("upperBoundary").GetInt64());
+            Assert.Equal(origin - (3 * day), back[0].GetProperty("lowerBoundary").GetInt64());
+
             // Weeks follow firstDayOfWeek (1 Monday .. 7 Sunday): 2025-01-01 is a Wednesday.
             (_, JsonElement weeks) = await AskAsync(root, token,
                 $"{feature}/queryBins?{Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"week\"},\"firstDayOfWeek\":1}")}&f=json");
@@ -688,7 +698,7 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":5},\"stackBy\":[\"g\"]}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":5},\"splitBy\":\"g\"}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":5},\"transformation\":\"naturalLog\"}"),
-                Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"day\",\"snapToData\":\"last\"}}"),
+                Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"month\",\"snapToData\":\"last\"}}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"d\",\"parameters\":{\"interval\":5}}"),
                 Bin("{\"type\":\"dateBin\",\"onField\":\"v\",\"parameters\":{\"unit\":\"day\"}}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"nosuch\",\"parameters\":{\"interval\":5}}"),
