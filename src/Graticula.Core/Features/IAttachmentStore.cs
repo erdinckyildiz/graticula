@@ -146,6 +146,24 @@ public interface IAttachmentStore
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The usage.</returns>
     Task<AttachmentUsage> UsageAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets the keywords of an attachment already stored, keeping its bytes — for a <c>keywords</c> part that arrives
+    /// after the file it describes (2026-12-10, D-589).
+    /// </summary>
+    /// <param name="featureId">The feature it must belong to.</param>
+    /// <param name="attachmentId">Which one.</param>
+    /// <param name="keywords">The keywords, already trimmed and bounded.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>False when the feature has no such attachment.</returns>
+    /// <remarks>
+    /// <b>The default refuses</b>, as <see cref="AddAsync"/> does for a store with nowhere to keep keywords: such a store
+    /// throws <see cref="AttachmentKeywordsNotKeptException"/> rather than dropping them, and only a store that keeps
+    /// them overrides this.
+    /// </remarks>
+    Task<bool> SetKeywordsAsync(long featureId, int attachmentId, string keywords, CancellationToken cancellationToken) =>
+        Task.FromException<bool>(new AttachmentKeywordsNotKeptException(
+            "Attachment keywords are kept for hosted layers; this layer's database keeps its attachments in a table with no place for them."));
 }
 
 /// <summary>A layer's attachment quota would have been exceeded.</summary>

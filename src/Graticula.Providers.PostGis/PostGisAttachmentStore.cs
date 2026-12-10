@@ -540,6 +540,28 @@ public sealed partial class PostGisAttachmentStore : IAttachmentStore, IAttachme
     }
 
     /// <inheritdoc/>
+    public async Task<bool> SetKeywordsAsync(
+        long featureId, int attachmentId, string keywords, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keywords);
+
+        await EnsureTableAsync(cancellationToken).ConfigureAwait(false);
+
+        await using NpgsqlConnection connection =
+            await _dataSource.OpenReaderConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+        // The feature is part of the key, as for a replacement: an attachment id is a guessable integer.
+        await using NpgsqlCommand set = new(
+            $"update {Qualified} set keywords = @keywords where attachmentid = @id and rel_objectid = @feature",
+            connection);
+        set.Parameters.AddWithValue("keywords", keywords);
+        set.Parameters.AddWithValue("id", attachmentId);
+        set.Parameters.AddWithValue("feature", featureId);
+
+        return await set.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    /// <inheritdoc/>
     public async Task<bool> UpdateAsync(
         long featureId,
         int attachmentId,
