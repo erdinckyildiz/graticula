@@ -351,6 +351,106 @@ public sealed class TheStoreFailsOverTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// D-496 where the site shares no server directories: a node that has never run starts while the new primary is
+    /// unreachable and the old one has returned read-write on timeline 1, with no other node running. It remembers no
+    /// timeline and has nowhere to read one from, so it writes to no primary until it has reached every host the store
+    /// names — it refuses rather than take the old primary for the current one — and serves on the new primary, fencing
+    /// the old, once the new one returns. Before, it took the old primary for the primary and wrote to it.
+    /// </summary>
+    [Fact]
+    public async Task A_node_that_remembers_nothing_writes_to_no_primary_until_it_has_reached_every_host()
+    {
+        await using StandbyStore store = await StandbyStore.StartAsync();
+        TwoNodeSite site = new(build: null, migrate: true, database: store.Hosts());
+
+        try
+        {
+            await site.InitializeAsync();
+            TwoNodeSite.Node first = await site.StartAsync("ha-first");
+            string token = await first.SignInAsync();
+            await WriteAsync(first, token, "first", 0);
+            await StreamedAsync(store, site.Schema, "first", 1);
+
+            await store.KillAsync(store.PrimaryData);
+            await TwoNodeSite.Node.UntilAsync(() => TryWriteAsync(first, token, "promoted", 0), done => done,
+                TimeSpan.FromSeconds(90), "A write after the failover");
+
+            // Everything that knows timeline 2 goes: the node, and the new primary. The old primary returns as it was.
+            first.Kill();
+            await store.StopAsync(store.StandbyData);
+            await store.StartAsync(store.PrimaryData);
+            Assert.False(await StandbyStore.ScalarAsync<bool>(store.PrimaryPort, "select pg_is_in_recovery()", "postgres"));
+
+            TwoNodeSite.Node fresh = site.Launched("ha-amnesiac");
+            string? refused = await fresh.WaitRefusingAsync(TimeSpan.FromSeconds(90));
+            Assert.True(refused == "store-unreachable", $"The new node answered '{refused}' rather than refusing.\n{fresh.Log}");
+            Assert.Contains("remembers no timeline", fresh.Log, StringComparison.Ordinal);
+
+            // Refusing for longer than a round of probes or a re-check, and still nothing written to the old primary.
+            await Task.Delay(TimeSpan.FromSeconds(12));
+            Assert.Equal(0L, await StandbyStore.ScalarAsync<long>(
+                store.PrimaryPort, $"select count(*) from {site.Schema}.site_node where name = 'ha-amnesiac'"));
+
+            // The new primary returns: the node reaches both, fences the old and serves on the new.
+            await store.StartAsync(store.StandbyData);
+            await TwoNodeSite.Node.UntilAsync(
+                () => fresh.SendAsync(HttpMethod.Get, "/healthz/ready", null), r => r.Status == 200,
+                TimeSpan.FromSeconds(60), "The new node serving once the new primary is back");
+            Assert.Equal("on", await StandbyStore.ScalarAsync<string>(store.PrimaryPort, "show default_transaction_read_only", "postgres"));
+            string freshToken = await fresh.SignInAsync();
+            await WriteAsync(fresh, freshToken, "amnesiac", 0);
+            Assert.Equal(1L, await CountAsync(store, store.StandbyPort, site.Schema, "ha-amnesiac-%"));
+            Assert.Equal(0L, await CountAsync(store, store.PrimaryPort, site.Schema, "ha-amnesiac-%"));
+        }
+        finally
+        {
+            await DisposeQuietlyAsync(site);
+        }
+    }
+
+    /// <summary>
+    /// D-497's bounded half: a node stopped on purpose shortly before the primary is lost does not hold the failover. It
+    /// marks itself down and announces it as it stops, the other node reads its witnesses again within a round, and
+    /// promotes with the standby's vote and its own. Before, the stopped node stayed on the list read while the primary
+    /// answered — up to forty seconds — and its silence held the failover until an administrator promoted.
+    /// </summary>
+    [Fact]
+    public async Task A_node_stopped_on_purpose_before_the_primary_is_lost_does_not_hold_the_failover()
+    {
+        await using StandbyStore store = await StandbyStore.StartAsync();
+        TwoNodeSite site = new(build: null, migrate: true, database: store.Hosts());
+        string stop = Path.Combine(Path.GetTempPath(), site.Schema + "-stop-ha-b");
+
+        try
+        {
+            await site.InitializeAsync();
+            TwoNodeSite.Node a = await site.StartAsync("ha-a", TwoNodes);
+            TwoNodeSite.Node b = await site.StartAsync("ha-b", new Dictionary<string, string>(TwoNodes) { ["GRATICULA_TEST_STOP_FILE"] = stop });
+            string ta = await a.SignInAsync();
+
+            // Each has read the other as a witness while the primary answered.
+            await Task.Delay(TimeSpan.FromSeconds(12));
+
+            await File.WriteAllTextAsync(stop, "stop");
+            Assert.True(await b.WaitExitAsync(TimeSpan.FromSeconds(30)), "node b did not stop:\n" + b.Log);
+
+            // A second and a half later — well inside the ten seconds between two ordinary reads of the witnesses.
+            await Task.Delay(TimeSpan.FromSeconds(1.5));
+            await store.KillAsync(store.PrimaryData);
+
+            await TwoNodeSite.Node.UntilAsync(() => TryWriteAsync(a, ta, "after-stop", 0), done => done,
+                TimeSpan.FromSeconds(60), "A write after the failover, with node b stopped");
+            Assert.DoesNotContain("node 'ha-b' did not answer", a.Log, StringComparison.Ordinal);
+            Assert.Equal("automatic", await StandbyStore.ScalarAsync<string>(store.StandbyPort, $"select how from {site.Schema}.store_failover"));
+        }
+        finally
+        {
+            File.Delete(stop);
+            await DisposeQuietlyAsync(site);
+        }
+    }
+
+    /// <summary>
     /// §5.7: with <c>Graticula:StoreFailover=manual</c> a lost primary is not replaced until an administrator promotes
     /// the standby with <c>graticula store promote</c> — refused while the primary answers, done once it is gone, and
     /// recorded as manual. <b>A command, because this test found the admin route could never work</b>: it answered 401,

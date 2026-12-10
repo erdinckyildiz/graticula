@@ -480,7 +480,13 @@ server's own writes only: someone writing to the old primary with `psql` while i
 it is rewound. A node set up from scratch while the old primary is back and the new one unreachable, with no other
 node running, reads the newest timeline from the site's shared server directories (`Graticula:ServerDirectories`) and
 fences the old primary rather than writing to it; on a site without shared directories it has nothing to read it from,
-and that is the one case the fence may not reach in time (D-496).
+so it writes to no primary until it has reached every host the store names (D-496). **That has a price**: a node
+started for the first time while the standby is down waits, refusing as `store-unreachable`, until the standby is back
+— its log says so. Start the standby, or name only the primary in `Graticula:PlatformStore` until there is one. A node
+that remembers an older timeline — it was stopped through a failover — is not held this way, and on a site without
+shared directories is the one case the fence may not reach in time (D-564). A node stopped on purpose (`docker stop`,
+SIGTERM) tells the site so as it stops, and no longer holds an automatic failover that follows it by more than a
+second (D-497); one that is running and does not answer still does.
 
 ---
 

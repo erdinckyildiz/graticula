@@ -78,6 +78,7 @@ internal sealed partial class StoreFailover : BackgroundService
     private readonly SemaphoreSlim _promoting = new(1, 1);
     private IReadOnlyList<(string Name, string Address)> _peers = [];
     private DateTimeOffset _peersRead = DateTimeOffset.MinValue;
+    private volatile bool _peersStale;
     private string? _primary;
     private DateTimeOffset? _lostSince;
     private volatile string? _held;
@@ -224,6 +225,20 @@ internal sealed partial class StoreFailover : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Before a node serves for the first time: if it remembers no timeline of the store, it writes to no primary until
+    /// one round of probes has reached every host (D-496). Not called by a command run beside the site — <c>store
+    /// promote</c> is run exactly when a host is out of reach.
+    /// </summary>
+    public void WriteOnlyOnceEveryHostIsSeen()
+    {
+        if (Active && StoreEpoch.RequireWitness())
+        {
+            string named = string.Join(", ", _hosts.Select(h => h.Address));
+            AwaitingWitness(_log, named);
+        }
+    }
+
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -271,6 +286,13 @@ internal sealed partial class StoreFailover : BackgroundService
             }
         }
 
+        // D-496: a node that remembered no timeline writes nowhere until every host has answered once, by now observed.
+        if (seen.All(v => v.Reachable) && StoreEpoch.Witnessed())
+        {
+            string reached = string.Join(", ", seen.Select(v => v.Address));
+            WitnessedAll(_log, reached);
+        }
+
         // §5.6: a read-write host below its system's newest timeline is an old primary come back. Fence it.
         foreach (HostView stale in seen.Where(v => v.Reachable && !v.Recovering && !v.Fenced && v.Timeline < StoreEpoch.Newest(v.System)))
         {
@@ -288,7 +310,7 @@ internal sealed partial class StoreFailover : BackgroundService
             _lostSince = null;
             _held = null;
 
-            if (decide && DateTimeOffset.UtcNow - _peersRead > SiteNode.Beat)
+            if (decide && (_peersStale || DateTimeOffset.UtcNow - _peersRead > SiteNode.Beat))
             {
                 await ReadPeersAsync(cancellation).ConfigureAwait(false);
             }
@@ -583,8 +605,17 @@ internal sealed partial class StoreFailover : BackgroundService
         }
     }
 
+    /// <summary>
+    /// The site's machines changed — another node stopped on purpose, say: its witnesses are read again at the next round
+    /// (a second) rather than at the next heartbeat, while the primary still answers (D-497). Once the primary is gone the
+    /// list is kept as it was, by design.
+    /// </summary>
+    internal void ReadPeersSoon() => _peersStale = true;
+
     private async Task ReadPeersAsync(CancellationToken cancellation)
     {
+        _peersStale = false;
+
         try
         {
             List<(string, string)> peers = [];
@@ -786,6 +817,15 @@ internal sealed partial class StoreFailover : BackgroundService
     [LoggerMessage(EventId = 2567, Level = LogLevel.Information,
         Message = "The platform store's primary is {Primary} (ADR-319).")]
     private static partial void PrimaryIs(ILogger logger, string primary);
+
+    [LoggerMessage(EventId = 2569, Level = LogLevel.Warning,
+        Message = "This node remembers no timeline of the platform store ({Hosts}); it writes to no primary until it has "
+            + "reached every one of them, so a returned old primary is never taken for the current one (ADR-319 §5.3, D-496).")]
+    private static partial void AwaitingWitness(ILogger logger, string hosts);
+
+    [LoggerMessage(EventId = 2570, Level = LogLevel.Information,
+        Message = "This node has reached every host of the platform store ({Hosts}) and writes to the primary (ADR-319, D-496).")]
+    private static partial void WitnessedAll(ILogger logger, string hosts);
 
     [LoggerMessage(EventId = 2568, Level = LogLevel.Warning,
         Message = "A round of the platform store's failover watch failed ({Reason}); the next is a second away (ADR-319).")]
