@@ -225,6 +225,12 @@ None recorded.
    the open drop-down is hit at 390 px; focus stays on the chosen option; Save sits at 782 px of an 844 px phone screen;
    choice rows are 32 px. `tests/studio-js/dashboard-core.test.js` counts the click handlers after repeated drawings.
    The third render, 2026-11-25, gave SHIP.)*
+   *(2026-12-10, D-509, branch `d-studio`: three of the minor findings left are repaired — a widget filtered by
+   another has its own **Clear** beside *Filtered by …*, which clears only the selections that filter it, back to
+   their defaults, focus kept on the widget; a table wider than its widget says *scroll sideways for all N columns*
+   beside its count while it is; and on a phone the header's selectors open from a **Filters** button that says how
+   many are set (`aria-expanded`, `aria-controls`). Measured on the d-studio fixture at 390 and 1440 px. The
+   designer's native selects remain D-509.)*
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew
