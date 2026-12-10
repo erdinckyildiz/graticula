@@ -137,6 +137,79 @@ public sealed class ARemovedMemberLeavesNothingOwnerlessTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// D-579, 2026-12-10: a member who ran an analysis can be removed, and the job goes with them. Until migration 150
+    /// <c>job.owner_principal_id</c> had no rule, and the delete answered 409 on its foreign key.
+    /// </summary>
+    /// <remarks>
+    /// The input is a feature collection and the result is returned unsaved, so the member owns no item and the only
+    /// thing standing between them and removal is the job.
+    /// </remarks>
+    [Fact]
+    public async Task A_member_who_ran_an_analysis_is_removed_and_the_job_with_them()
+    {
+        const string Analyst = "zz_leaver_job";
+        const string Service = "/rest/services/System/SpatialAnalysisTools/GPServer/CreateBuffers";
+        string root = await RequireServerAsync();
+        string? admin = await TokenAsync(root);
+        Assert.False(admin is null, "No administrator credential; set the suite's user and password.");
+
+        try
+        {
+            string member = await MakeMemberAsync(Analyst, "a-long-enough-test-password-579");
+
+            string collection = JsonSerializer.Serialize(new
+            {
+                layerDefinition = new { geometryType = "esriGeometryPoint", fields = new object[] { new { name = "Label", type = "esriFieldTypeString" } } },
+                featureSet = new
+                {
+                    geometryType = "esriGeometryPoint",
+                    spatialReference = new { wkid = 4326 },
+                    features = new object[] { new { attributes = new { Label = "a" }, geometry = new { x = 28.97, y = 41.01 } } },
+                },
+            });
+
+            using FormUrlEncodedContent form = new(new System.Collections.Generic.Dictionary<string, string>
+            {
+                ["inputLayer"] = collection,
+                ["distances"] = "[100]",
+                ["f"] = "json",
+            });
+            using HttpRequestMessage submit = new(HttpMethod.Post, $"{root}{Service}/submitJob") { Content = form };
+            submit.Headers.Authorization = new AuthenticationHeaderValue("Bearer", member);
+            using HttpResponseMessage submitted = await Http.SendAsync(submit);
+            string submittedBody = await submitted.Content.ReadAsStringAsync();
+            Assert.True(submitted.IsSuccessStatusCode, $"the member's submitJob: {(int)submitted.StatusCode} {submittedBody}");
+            string job = JsonDocument.Parse(submittedBody).RootElement.GetProperty("jobId").GetString()!;
+
+            string state = "";
+
+            for (int i = 0; i < 120 && state is not ("esriJobSucceeded" or "esriJobFailed" or "esriJobCancelled"); i++)
+            {
+                (HttpStatusCode _, string read) = await RequestAsync(HttpMethod.Get, $"{root}{Service}/jobs/{job}?f=json", member, null);
+                state = JsonDocument.Parse(read).RootElement.GetProperty("jobStatus").GetString() ?? "";
+
+                if (state is not ("esriJobSucceeded" or "esriJobFailed" or "esriJobCancelled"))
+                {
+                    await Task.Delay(500);
+                }
+            }
+
+            Assert.Equal("esriJobSucceeded", state);
+
+            (int removed, string removedBody) = await AdminAsync(HttpMethod.Delete, $"/admin/members/{Analyst}");
+            Assert.True(removed == 200, $"removing a member who ran an analysis: {removed} {removedBody}");
+
+            // The job went with them: the administrator is answered as for a job that never was.
+            (HttpStatusCode after, string afterBody) = await RequestAsync(HttpMethod.Get, $"{root}{Service}/jobs/{job}?f=json", admin!, null);
+            Assert.True(after == HttpStatusCode.BadRequest, $"the removed member's job is still read: {after} {afterBody}");
+        }
+        finally
+        {
+            await AdminAsync(HttpMethod.Delete, $"/admin/members/{Analyst}?deleteOwned=true");
+        }
+    }
+
     /// <summary>Makes a member, removing a leftover of the same name first; their token when a password is given.</summary>
     private async Task<string> MakeMemberAsync(string name, string? password = null)
     {

@@ -843,24 +843,11 @@ public sealed class PostgresMemberDirectory : IMemberDirectory
         string name,
         CancellationToken cancellationToken)
     {
-        // <b>Their data exports go with them</b> (ADR-106, 2026-09-30). `job.owner_principal_id` has no cascade, which
-        // was harmless while only administrators started jobs; a reader who exported a layer then made the member
-        // undeletable, answered 409 on `job_owner_principal_id_fkey`. An export is the member's own download, kept a
-        // day at most, and nobody else may fetch it, so it has no one left to serve; its row takes `feature_export`
-        // with it, and the exporter's stray sweep takes the file. A running one loses its row and stops at its next
-        // checkpoint. Every other kind of job stays as it was: only administrators start them.
-        await using (NpgsqlCommand exports = connection.CreateCommand())
-        {
-            exports.Transaction = transaction;
-            exports.CommandText = """
-                delete from job
-                 where kind = 'feature.export'
-                   and owner_principal_id in (select id from principal where id = graticula_principal_named(@name))
-                """;
-            exports.Parameters.AddWithValue("name", name);
-
-            await exports.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
+        // <b>Their jobs go with them</b>, every kind (D-579, migration 150): `job.owner_principal_id`
+        // cascades, so the delete below takes them, and each kind's table cascades from `job`. Until 2026-12-10 only
+        // exports were deleted here (ADR-106, 2026-09-30), and a member who had run a Spatial Analysis task or a toolbox
+        // tool was answered 409 on `job_owner_principal_id_fkey`. An export's row takes `feature_export` with it and the
+        // exporter's stray sweep takes the file; a running job loses its row and stops at its next renewal.
 
         // <b>Their web maps go with them, as they always did</b> (ADR-079): a map's row cascaded on its owner's delete
         // until migration 87 moved the owner to the item, which is `on delete set null` as a service's always was. The
