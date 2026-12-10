@@ -96,7 +96,7 @@ public sealed class ContingentValuesTests : ArcGisClient
                  "contingentValues": [
                    {"id": 1, "fieldGroup": "make_model", "entries": [["make", "CODED_VALUE", "AIR"], ["model", "CODED_VALUE", 320], ["size", "RANGE", [1.5, 4]]]},
                    {"id": 2, "fieldGroup": "make_model", "entries": [["make", "CODED_VALUE", "BOE"], ["model", "ANY", null], ["size", "NULL", null]]},
-                   {"id": 3, "fieldGroup": "make_model", "retired": true, "entries": [["make", "CODED_VALUE", "BOE"], ["model", "CODED_VALUE", 707], ["size", "ANY", null]]},
+                   {"id": 3, "fieldGroup": "make_model", "retired": true, "entries": [["make", "CODED_VALUE", "BOE"], ["model", "CODED_VALUE", 707], ["size", "CODED_VALUE", 2.5]]},
                    {"id": 4, "fieldGroup": "loose", "entries": [["rating", "CODED_VALUE", "Good"]]}]}
                 """;
 
@@ -170,13 +170,14 @@ public sealed class ContingentValuesTests : ArcGisClient
             ContingentValuesPbfReader.Layer fromJson = ContingentValuesPbfReader.FromJson(resource).Single();
             Assert.Equal(fromJson.Groups.Select(g => g.Name), fromPbf.Groups.Select(g => g.Name));
             Assert.Equal(
-                ["1/0/live: Code AIR, Code 320, Range 1.5..4", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Any", "4/0/live: Code Good"],
+                ["1/0/live: Code AIR, Code 320, Range 1.5..4", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Code 2.5", "4/0/live: Code Good"],
                 fromJson.Groups.SelectMany(g => g.Values).Select(v => v.ToString()));
 
             // The same, except value 1's Double range: its bound 1.5 is fractional, a case no observed answer showed, so a
-            // protobuf reader is sent Any for it (ADR-314 §5.3, D-484).
+            // protobuf reader is sent Any for it (ADR-314 §5.3, D-484). Value 3's Double code 2.5 is written, in field 7, as
+            // observed on 2026-12-10.
             Assert.Equal(
-                ["1/0/live: Code AIR, Code 320, Any", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Any", "4/0/live: Code Good"],
+                ["1/0/live: Code AIR, Code 320, Any", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Code 2.5", "4/0/live: Code Good"],
                 fromPbf.Groups.SelectMany(g => g.Values).Select(v => v.ToString()));
 
             (HttpStatusCode queryPbfStatus, _, byte[] queryPbf) = await GetBytesAsync(root, token!, $"{serviceRoot}/queryContingentValues?f=pbf&layers=0");
