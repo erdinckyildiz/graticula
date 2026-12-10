@@ -577,45 +577,38 @@ function wmDrawBaseMapChoices() {
  */
 const wmBaseDrawn = new WeakMap();
 
-/** A vector tile basemap layer's service address. */
+/** A vector tile basemap layer's service address (vector-tiles.js, shared with a dashboard's map since D-605). */
 function wmBaseService(entry) {
-  return entry.styleUrl
-    ? entry.styleUrl.slice(0, entry.styleUrl.indexOf("/VectorTileServer") + "/VectorTileServer".length)
-    : `${location.origin}/rest/services/${entry.id}/VectorTileServer`;
+  return GraticulaVectorTiles.serviceOf(entry, location.origin);
 }
 
-/** Builds the ground layers named by a basemap once, from each service's own style. */
+/** Builds the ground layers named by a basemap once, from each service's own style (vector-tiles.js, D-605). */
 function wmDrawGround(baseMapLayers) {
   const drawn = wmGround.getLayers();
   drawn.clear();
 
-  for (const entry of baseMapLayers.filter(l => l.layerType === "VectorTileLayer")) {
-    const service = wmBaseService(entry);
-
-    const tiles = new ol.layer.VectorTile({
-      declutter: true,
-      visible: entry.visibility !== false,
-      source: new ol.source.VectorTile({ format: new ol.format.MVT(), url: `${service}/tile/{z}/{y}/{x}.pbf`, maxZoom: 22 }),
-      style: wmPlainStyle("#b8c2cc"),
-    });
-    const held = { layer: tiles, service, swatches: [], failed: null, loaded: 0 };
-    wmBaseDrawn.set(entry, held);
-    wmWatchBaseTiles(held, tiles.getSource(), service);
-
-    const styleUrl = entry.styleUrl || `${service}/resources/styles/root.json`;
-    wmFetch(styleUrl)
-      .then(style => {
-        if (!style || !Array.isArray(style.layers)) return;
-        tiles.setStyle(wmGlStyle(style));
-        // The legend swatch: the first plain colours the style paints with, as an operational layer's renderer gives its own.
-        const paints = style.layers.map(l => (l.paint || {})[`${l.type}-color`]).filter(c => typeof c === "string");
-        held.swatches = [...new Set(paints)].slice(0, 3);
-        wmDrawBaseList();
-      })
+  const built = GraticulaVectorTiles.basemapLayers(ol, baseMapLayers, {
+    fetchJson: wmFetch,
+    plainStyle: wmPlainStyle("#b8c2cc"),
+    origin: location.origin,
+    onLayer: (made, style, error) => {
+      const held = wmBaseDrawn.get(made.entry);
+      if (!held) return;
       // A style that cannot be read is said on the layer's row, and the layer is not counted as drawn (UX sweep N1).
-      .catch(e => wmBaseFailed(held, styleUrl, e, true));
+      if (error) { wmBaseFailed(held, made.styleUrl, error, true); return; }
+      if (!style || !Array.isArray(style.layers)) return;
+      // The legend swatch: the first plain colours the style paints with, as an operational layer's renderer gives its own.
+      const paints = style.layers.map(l => (l.paint || {})[`${l.type}-color`]).filter(c => typeof c === "string");
+      held.swatches = [...new Set(paints)].slice(0, 3);
+      wmDrawBaseList();
+    },
+  });
 
-    drawn.push(tiles);
+  for (const made of built) {
+    const held = { layer: made.layer, service: made.service, swatches: [], failed: null, loaded: 0 };
+    wmBaseDrawn.set(made.entry, held);
+    wmWatchBaseTiles(held, made.layer.getSource(), made.service);
+    drawn.push(made.layer);
   }
 }
 
@@ -822,236 +815,15 @@ function wmSymbolStyle(symbol, fallback) {
   return GraticulaEsriSymbols.symbolStyle(ol, symbol, fallback);
 }
 
-/** A plain style in one colour, for a layer whose renderer this page cannot read. */
 /**
- * Draws vector tiles the way the service's own style says — the style ArcGIS Pro and the ArcGIS Maps SDK
- * read from `resources/styles/root.json`.
- *
- * <b>2026-09-30, from the design review.</b> A vector tile layer on a web map was drawn in one flat
- * palette colour: this viewer never read the style, so a layer classified orange and blue on its item
- * page was blue here, and the same service looked different in the two places a publisher checks it.
- *
- * <b>The part of the style language this server writes, and nothing more.</b> `VectorTileServerMetadataWriter`
- * emits fill, line and circle layers, each with a `source-layer`, legacy filters (`==`, `!=`, `in`,
- * `!in`, `all`, `any`, comparisons) and paint values that are constants, `stops`, or the expressions
- * `wmGlEval` reads. Symbol layers — labels and icons — are not drawn here, and a filter this does not understand
- * lets the feature through rather than hiding it, so the failure is *drawn without its class* rather
- * than *missing*. A full interpreter is ADR territory (the design review proposed MapLibre); this is
- * the repair that makes today's viewer honest.
+ * Draws vector tiles the way the service's own style says (vector-tiles.js since D-605, where a dashboard's map reads
+ * it too; the history of the style language this page reads is kept there).
  */
-function wmGlFilter(filter, feature) {
-  if (!Array.isArray(filter) || filter.length === 0) return true;
-
-  const [op, ...args] = filter;
-  const value = key => key === "$type"
-    ? ({ Point: "Point", MultiPoint: "Point", LineString: "LineString", MultiLineString: "LineString",
-         Polygon: "Polygon", MultiPolygon: "Polygon" })[feature.getType ? feature.getType() : ""]
-    : feature.get(key);
-
-  switch (op) {
-    case "all": return args.every(f => wmGlFilter(f, feature));
-    case "any": return args.some(f => wmGlFilter(f, feature));
-    case "none": return !args.some(f => wmGlFilter(f, feature));
-    case "has": return value(args[0]) !== undefined;
-    case "!has": return value(args[0]) === undefined;
-    // eslint-disable-next-line eqeqeq
-    case "==": return value(args[0]) == args[1];
-    // eslint-disable-next-line eqeqeq
-    case "!=": return value(args[0]) != args[1];
-    case "in": { const v = value(args[0]); return args.slice(1).some(x => x == v); } // eslint-disable-line eqeqeq
-    case "!in": { const v = value(args[0]); return !args.slice(1).some(x => x == v); } // eslint-disable-line eqeqeq
-    case "<": return value(args[0]) < args[1];
-    case "<=": return value(args[0]) <= args[1];
-    case ">": return value(args[0]) > args[1];
-    case ">=": return value(args[0]) >= args[1];
-    default: return true;
-  }
-}
-
-/**
- * A style expression's value for one feature at a zoom.
- *
- * <b>2026-10-15, from the owner's screenshot of the showcase.</b> A renderer of many classes is written
- * as one `match` — over a field, or over two or three joined with `concat` and `to-string` (ADR-052
- * §3.17) — and a graduated one as `step` or `interpolate`. This viewer read only constants and `stops`,
- * so every such value fell to its default, black: the ground's districts and places were drawn black
- * where the Maps SDK drew them in their classes. The operators are the ones this server writes, read
- * as the style specification defines them: `match` compares strictly, and `to-string` of nothing is "".
- */
-function wmGlEval(expr, feature, zoom) {
-  // A constant array — a dash pattern — is a value, not an expression.
-  if (!Array.isArray(expr) || typeof expr[0] !== "string") return expr;
-
-  const [op, ...args] = expr;
-  const ev = e => wmGlEval(e, feature, zoom);
-  const text = v => v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-
-  switch (op) {
-    case "literal": return args[0];
-    case "zoom": return zoom;
-    case "get": { const v = feature ? feature.get(ev(args[0])) : undefined; return v === undefined ? null : v; }
-    case "has": return feature ? feature.get(ev(args[0])) !== undefined : false;
-    case "to-string": return text(ev(args[0]));
-    case "to-number": {
-      for (const a of args) { const n = Number(ev(a)); if (Number.isFinite(n)) return n; }
-      return 0;
-    }
-    case "concat": return args.map(a => text(ev(a))).join("");
-    case "coalesce": {
-      for (const a of args) { const v = ev(a); if (v !== null && v !== undefined) return v; }
-      return null;
-    }
-    case "case": {
-      for (let i = 0; i + 1 < args.length; i += 2) if (ev(args[i])) return ev(args[i + 1]);
-      return ev(args[args.length - 1]);
-    }
-    case "match": {
-      const input = ev(args[0]);
-      for (let i = 1; i + 1 < args.length; i += 2) {
-        const labels = Array.isArray(args[i]) ? args[i] : [args[i]];
-        if (labels.some(l => l === input)) return ev(args[i + 1]);
-      }
-      return ev(args[args.length - 1]);
-    }
-    case "step": {
-      const input = ev(args[0]);
-      let chosen = ev(args[1]);
-      for (let i = 2; i + 1 < args.length; i += 2) {
-        if (typeof input === "number" && input >= args[i]) chosen = ev(args[i + 1]);
-        else break;
-      }
-      return chosen;
-    }
-    case "interpolate": {
-      const [how, inputExpr, ...stops] = args;
-      const input = ev(inputExpr);
-      if (stops.length < 2) return null;
-      if (typeof input !== "number" || input <= stops[0]) return ev(stops[1]);
-      for (let i = 2; i + 1 < stops.length; i += 2) {
-        if (input > stops[i]) continue;
-        const [x0, x1] = [stops[i - 2], stops[i]];
-        const base = Array.isArray(how) && how[0] === "exponential" ? Number(how[1]) || 1 : 1;
-        const t = base === 1 ? (input - x0) / (x1 - x0) : (base ** (input - x0) - 1) / (base ** (x1 - x0) - 1);
-        return wmGlBetween(ev(stops[i - 1]), ev(stops[i + 1]), t);
-      }
-      return ev(stops[stops.length - 1]);
-    }
-    case "==": return ev(args[0]) === ev(args[1]);
-    case "!=": return ev(args[0]) !== ev(args[1]);
-    case "<": return ev(args[0]) < ev(args[1]);
-    case "<=": return ev(args[0]) <= ev(args[1]);
-    case ">": return ev(args[0]) > ev(args[1]);
-    case ">=": return ev(args[0]) >= ev(args[1]);
-    case "!": return !ev(args[0]);
-    case "all": return args.every(a => ev(a));
-    case "any": return args.some(a => ev(a));
-    default: return null;
-  }
-}
-
-/** A number or a colour a fraction of the way from one to another. */
-function wmGlBetween(from, to, t) {
-  if (typeof from === "number" && typeof to === "number") return from + (to - from) * t;
-  try {
-    const [a, b] = [ol.color.asArray(from), ol.color.asArray(to)];
-    return a.map((v, i) => i < 3 ? Math.round(v + (b[i] - v) * t) : v + (b[i] - v) * t);
-  } catch {
-    return t < 0.5 ? from : to;
-  }
-}
-
-/** A paint value for a feature at a zoom: a constant, an expression, or the last `stops` entry at or below the zoom. */
-function wmGlValue(value, zoom, fallback, feature) {
-  if (value === undefined || value === null) return fallback;
-  if (Array.isArray(value)) {
-    const v = wmGlEval(value, feature, zoom);
-    return v === null || v === undefined ? fallback : v;
-  }
-  if (typeof value !== "object") return value;
-  const stops = Array.isArray(value.stops) ? value.stops : [];
-  let chosen = stops.length ? stops[0][1] : fallback;
-  for (const [z, v] of stops) if (zoom >= z) chosen = v;
-  return chosen;
-}
-
-/** A colour with an opacity folded in. */
-function wmGlColour(colour, opacity) {
-  try {
-    const [r, g, b, a] = ol.color.asArray(colour || "#000");
-    return [r, g, b, (a ?? 1) * (Number.isFinite(opacity) ? opacity : 1)];
-  } catch {
-    return [0, 0, 0, Number.isFinite(opacity) ? opacity : 1];
-  }
-}
-
-/** An OpenLayers style function for a style document's fill, line and circle layers. */
 function wmGlStyle(style) {
-  const layers = (style.layers || []).filter(l => ["fill", "line", "circle"].includes(l.type));
-  const cache = new Map();
-
-  return (feature, resolution) => {
-    const zoom = Math.log2(156543.03392804097 / resolution);
-    const sourceLayer = feature.get("layer");
-    const out = [];
-
-    for (const l of layers) {
-      if (l["source-layer"] && l["source-layer"] !== sourceLayer) continue;
-      if (Number.isFinite(l.minzoom) && zoom < l.minzoom) continue;
-      if (Number.isFinite(l.maxzoom) && zoom >= l.maxzoom) continue;
-      if (!wmGlFilter(l.filter, feature)) continue;
-
-      // <b>Read for this feature, and cached by what was read</b>: a `match` gives each class its own
-      // colour, so a style per layer and zoom drew every feature in the first one's.
-      const paint = l.paint || {};
-      const read = (name, fallback) => wmGlValue(paint[name], zoom, fallback, feature);
-      const v = l.type === "fill"
-        ? [read("fill-color", "#000"), read("fill-opacity", 1), read("fill-outline-color", null)]
-        : l.type === "line"
-          ? [read("line-color", "#000"), read("line-opacity", 1), read("line-width", 1), read("line-dasharray", null)]
-          : [read("circle-color", "#000"), read("circle-opacity", 1), read("circle-radius", 5),
-            read("circle-stroke-width", 0), read("circle-stroke-color", "#fff")];
-      const key = `${l.id}|${JSON.stringify(v)}`;
-      let drawn = cache.get(key);
-
-      if (!drawn) {
-        if (l.type === "fill") {
-          const [colour, opacity, outline] = v;
-          drawn = new ol.style.Style({
-            fill: new ol.style.Fill({ color: wmGlColour(colour, opacity) }),
-            stroke: outline ? new ol.style.Stroke({ color: wmGlColour(outline, opacity), width: 1 }) : undefined,
-          });
-        } else if (l.type === "line") {
-          const [colour, opacity, width, dash] = v;
-          drawn = new ol.style.Style({
-            stroke: new ol.style.Stroke({
-              color: wmGlColour(colour, opacity),
-              width,
-              lineDash: Array.isArray(dash) ? dash.map(d => d * width) : undefined,
-            }),
-          });
-        } else {
-          const [colour, opacity, radius, edge, edgeColour] = v;
-          drawn = new ol.style.Style({
-            image: new ol.style.Circle({
-              radius,
-              fill: new ol.style.Fill({ color: wmGlColour(colour, opacity) }),
-              stroke: edge > 0 ? new ol.style.Stroke({ color: wmGlColour(edgeColour, opacity), width: edge }) : undefined,
-            }),
-          });
-        }
-
-        // A zoom-driven width is a new key at every frame of a zoom; the cache is a cache, not a record.
-        if (cache.size > 4096) cache.clear();
-        cache.set(key, drawn);
-      }
-
-      out.push(drawn);
-    }
-
-    return out;
-  };
+  return GraticulaVectorTiles.glStyle(ol, style);
 }
 
+/** A plain style in one colour, for a layer whose renderer this page cannot read. */
 function wmPlainStyle(colour) {
   return GraticulaEsriSymbols.plainStyle(ol, colour);
 }
