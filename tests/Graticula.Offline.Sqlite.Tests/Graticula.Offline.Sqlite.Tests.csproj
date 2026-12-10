@@ -11,6 +11,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- D-472: the second reader of the contingent-values message, which reads the research note's field map and nothing in /src. -->
+    <Compile Include="..\shared\PbfReader.cs" Link="PbfReader.cs" />
+    <Compile Include="..\shared\ContingentValuesPbfReader.cs" Link="ContingentValuesPbfReader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Graticula.Offline.Sqlite\Graticula.Offline.Sqlite.csproj" />
     <ProjectReference Include="..\..\src\Graticula.Api.ArcGis\Graticula.Api.ArcGis.csproj" />
     <ProjectReference Include="..\..\src\Graticula.Core\Graticula.Core.csproj" />

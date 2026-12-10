@@ -76,6 +76,19 @@ internal static class ContingentValueEndpoints
         return served.IsEmpty ? null : served;
     }
 
+    /// <summary>
+    /// The definition as the resource serves it, for a writer that needs the served shape — an offline replica (D-472) —
+    /// or null when the layer serves none.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="described">Its columns as a client sees them.</param>
+    /// <returns>The served definition, or null.</returns>
+    public static ContingentValuesDocument.ServedDefinition? ServedFor(PublishedLayer layer, LayerDescription described) =>
+        Served(layer, described) is { } served
+            ? ContingentValuesDocument.Serve(
+                layer.Definition, layer.LayerIndex, layer.DisplayName, GeometryTypeOf(layer), described, served)
+            : null;
+
     /// <summary>A layer document with <c>hasContingentValuesDefinition</c>, or the document unchanged.</summary>
     /// <param name="context">The request, for the response's serializer options.</param>
     /// <param name="document">The document.</param>

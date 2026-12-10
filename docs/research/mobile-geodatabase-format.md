@@ -296,3 +296,57 @@ and through `arcpy.da.Editor` inserted, updated and deleted in the registered on
 opened a new one, the delete closed its row, the insert took its object id from the generator the writer set. The
 same writer's reader read a download delta ArcGIS Server wrote back into its rows, attachment and table insert.
 *(measured)*
+
+## 7. Contingent values in a mobile and a file geodatabase *(measured 2026-12-10, D-472 and D-473)*
+
+**Sources**, added to §0's table by the same rules — structure and bytes read, **nothing kept in the repository**; the
+files stay in `D:\temp\ecv-evidence\`:
+
+| Source | What it gave | Whose data |
+|---|---|---|
+| Esri's public sample data *Contingent Values Bird Nests* (ArcGIS Online item `e12b54ea799f4606a2712157cf9f6e41`, owner `ArcGISRuntimeSDK`, the data of the Maps SDK samples *Add features with contingent values*), a mobile geodatabase written by 10.9.1-era software | Where the definition is kept: two coded text fields, one integer range, three plus three values | Esri's — **read, no content kept** |
+| ArcGIS Pro 3.7's geoprocessing tools through `arcpy` (`CreateMobileGDB`, `CreateFileGDB`, `CreateFieldGroup`, `AddContingentValue`), on definitions **we chose**: every entry kind on SmallInteger, Integer, BigInteger, Single, Double, Text and Date fields, whole and fractional ranges, a retired value | The bytes Pro writes for each kind | Ours |
+| ArcGIS Pro 3.7's `arcpy.da.ListContingentValues`, reading files this server's writer wrote | Whether Pro's geodatabase engine reads them | Ours |
+| GDAL 3.12's OpenFileGDB driver (as bundled with Pro 3.7), `LIST_ALL_TABLES=YES`, on the file geodatabase Pro wrote | Whether a file geodatabase's catalogue hands the same two things to a reader that is not Esri's | Ours |
+
+**Where.** A dataset's **field groups** are in its item's `Definition` XML, between `FilteredFieldNames` and
+`ReplicaTracked`:
+`<FieldGroups xsi:type='typens:ArrayOfFieldGroup'><FieldGroup xsi:type='typens:FieldGroup'><Name>…</Name><Fields xsi:type='typens:Names'><Name>…</Name>…</Fields><IsEditingRestrictive>true|false</IsEditingRestrictive></FieldGroup>…</FieldGroups>`.
+Its **values** are in the same item's `GDB_Items.ContingentValues` blob, the column every file already declares and
+this writer left null. Nothing else in the file names them — no relationship, no item type. *(measured: the sample, three
+files Pro wrote, and a file geodatabase, whose `GDB_Items` has the same `ContingentValues` column and GDAL reads it as a
+Binary field)*
+
+**What the blob is.** The `Definition` message of the `contingentValues?f=pbf` answer
+([contingent-values-pbf.md](contingent-values-pbf.md) §2): groups (1: name, 2: values), each value (1 id, 2 subtype
+zigzag, 3 retired = 1, 4 one entry per group field), and the string table (2). **The entries differ from ArcGIS
+Online's answer for ranges, and add three codes the answer was never seen with:**
+
+| Entry member | In the file Pro writes | In ArcGIS Online's answer |
+|---|---|---|
+| *(none)* | Any | Any |
+| 1, empty | Null | Null |
+| 2 `{1 min, 2 max}` zigzag | a range whose bounds are **both whole and within 32 bits**, on any number or date field (a date in **OLE Automation days**) | a range on a SmallInteger or Integer field |
+| 3 `{1 min, 2 max}` doubles | **any other range** — fractional bounds, or whole ones past 32 bits — dates in OLE days | a date range, in **milliseconds** |
+| 4 / 5 zigzag | SmallInteger / Integer code | the same |
+| 6 float | **Single** code | not observed |
+| 7 double | **Double** code, whole or not | not observed |
+| 8 double | Date code, OLE days | the same |
+| 10 varint | Text code, an index into the string table | the same |
+| 11 zigzag | **BigInteger** code | not observed |
+| 12 `{1, 2}` zigzag | **not written**; a file this server wrote with it was read back by Pro as two denormal numbers | a whole Double range |
+
+The rule for 2 against 3 is **INFERRED** from eleven ranges: `100..500`, `-7..0`, `-3..10` and `-5..70000` on Double,
+Integer and BigInteger fields and two whole-day date ranges went to 2; `1.5..4.25`, `0.5..1`, `-0.25..0`, a half-day
+date range and `0..1e12` went to 3. A bound of 0 is left out of either message, as proto3 leaves a default out. The
+string table's order differs between the sample (sorted) and Pro 3.7 (first use); both are read by index, so the
+order is not significant.
+
+**Read back.** A four-layer file this server wrote with two groups and seven values — every member above but 6 and 11
+— was read by `arcpy.da.ListContingentValues` with every value, entry, range bound, code and retirement as written;
+the same values read from Pro's own file print identically. The dataset's `RequiredGeodatabaseClientVersion` was left
+at this writer's 10.2 (the sample says 12.3, Pro 3.7 13.2) and Pro read it; **whether Field Maps needs it raised is not
+known** — no device was driven.
+
+**What is not known.** How Field Maps on a device takes it (no device here); a layer with subtypes, because this
+writer gives the file's dataset no subtypes for its values to name (D-600); a code on a GUID or date-only field.

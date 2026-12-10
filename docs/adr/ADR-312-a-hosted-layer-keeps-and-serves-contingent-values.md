@@ -277,9 +277,20 @@ test runner both load, and the Map Viewer's glue is its own file (`contingent-ed
 
 ### 5.8 What does not carry them yet
 
-- **The offline replica** (ADR-288). The mobile geodatabase's `GDB_Items` has a `ContingentValues` column, a blob, and
+- ~~**The offline replica** (ADR-288). The mobile geodatabase's `GDB_Items` has a `ContingentValues` column, a blob, and
   [mobile-geodatabase-format.md](../research/mobile-geodatabase-format.md) records nothing of its encoding. Writing bytes
-  Field Maps would read as a definition needs that encoding, and none is public. **Not written** (D-472).
+  Field Maps would read as a definition needs that encoding, and none is public. **Not written** (D-472).~~
+  *Amended 2026-12-10 (D-472 repaid):* **the offline replica carries the definition the layer serves.** Still not
+  public; **observed** ([mobile-geodatabase-format.md](../research/mobile-geodatabase-format.md) §7): in a sample mobile
+  geodatabase Esri publishes and in files ArcGIS Pro 3.7 wrote, a dataset's field groups are `<FieldGroups>` in its
+  item's definition XML and its values are the protobuf answer's `Definition` message in `GDB_Items.ContingentValues`,
+  with the file's own range encoding (dates in OLE days; whole 32-bit bounds as zigzag varints, anything else as doubles)
+  and three codes the REST answer was never seen with (Single, Double, BigInteger). The served definition is written —
+  drift left out, retired values kept and marked. ArcGIS Pro's `arcpy.da.ListContingentValues` read a file this server
+  wrote with every value as written. **A layer with subtypes is written without them** (D-600): the file gives its
+  dataset no subtypes for the values to name. **INFERRED:** the rule between the two range encodings (§7, eleven
+  observations), and leaving the dataset's `RequiredGeodatabaseClientVersion` at 10.2 where Pro's files say 12.3 or
+  13.2 — Pro reads it; Field Maps was not driven.
 - **Pro's publish** (ADR-191). The file geodatabase inside a service definition keeps contingent values in a form neither
   Esri's published XML workspace schema (which predates them) nor GDAL's OpenFileGDB driver reads. **Not read** (D-473).
 
@@ -403,5 +414,11 @@ None recorded. Alternative B is the owner's refusal, not a disagreement.
    click at the next field's top edge lands at every width, every decimal form the screen suggests is accepted, axe and
    the state, target and overflow gates clean on the reviewed sections; its two layout and wording minors (P1, P3) were
    repaired by the lead the same day, and P2 (the table keeps a superseded reason until blur) and P4 are left as minors.
-7. **The offline replica carries the definition** (D-472). Open: the blob's encoding is not public.
+7. **The offline replica carries the definition** (D-472). ~~Open: the blob's encoding is not public.~~
+   **PARTLY DISCHARGED 2026-12-10** (branch e-cv): `createReplica`'s mobile geodatabase carries the served field groups
+   in the dataset's definition and the values in `GDB_Items.ContingentValues`, in the encoding observed in Esri's sample
+   file and in files ArcGIS Pro 3.7 wrote (§5.8; research note §7). `ContingentValuesOfflineTests` (conformance, local
+   fixture) downloads a replica and reads both; `ContingentValuesInTheFileTests` (Offline.Sqlite.Tests) checks each entry
+   member against Pro's; `arcpy.da.ListContingentValues` read the writer's file back with every value as written
+   (by hand, 2026-12-10). Open: a layer with subtypes (D-600), and Field Maps on a device reading it offline.
 8. **Pro's publish carries the definition** (D-473). Open: the file geodatabase's storage is not public.

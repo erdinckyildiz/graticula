@@ -69,6 +69,10 @@ public sealed record OfflineCopy(
 /// <param name="Extent">The layer's extent, or null when it has no features.</param>
 /// <param name="Rows">The rows to write, read when the writer reaches this layer.</param>
 /// <param name="Attachments">The attachments to write, read when the writer reaches this layer.</param>
+/// <param name="ContingentValues">
+/// The layer's contingent values as it serves them, or null for none: the file keeps its field groups in the dataset's
+/// definition and its values in <c>GDB_Items.ContingentValues</c> (D-472).
+/// </param>
 public sealed record OfflineLayer(
     int Id,
     string Name,
@@ -84,7 +88,8 @@ public sealed record OfflineLayer(
     bool HasAttachments,
     Envelope? Extent,
     Func<CancellationToken, IAsyncEnumerable<OfflineRow>> Rows,
-    Func<CancellationToken, IAsyncEnumerable<OfflineAttachment>> Attachments);
+    Func<CancellationToken, IAsyncEnumerable<OfflineAttachment>> Attachments,
+    ContingentValuesDocument.ServedDefinition? ContingentValues = null);
 
 /// <summary>A field of an offline layer.</summary>
 /// <param name="Name">The column name.</param>

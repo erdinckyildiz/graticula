@@ -68,14 +68,29 @@ public static class ContingentValuesPbf
                 layer.UInt(1, (ulong)definition.LayerId);
             }
 
-            layer.Message(2, Definition(definition));
+            layer.Message(2, Definition(definition, file: false));
             answer.Message(1, layer);
         }
 
         return answer.Span.ToArray();
     }
 
-    private static ProtoBuffer Definition(ContingentValuesDocument.ServedDefinition definition)
+    /// <summary>
+    /// One layer's <c>Definition</c> message alone, as a mobile geodatabase keeps it in its dataset item's
+    /// <c>GDB_Items.ContingentValues</c> — D-472, research note <c>mobile-geodatabase-format.md</c> §7: the message of the
+    /// protobuf answer, read off a sample file Esri publishes and files ArcGIS Pro 3.7 wrote, with the file's own ranges
+    /// (<see cref="FileRange"/>) and three codes the answer was never seen with (field 6 a Single's as a float, 7 a
+    /// Double's as a double, 11 a BigInteger's as a zigzag varint). Read back by <c>arcpy.da.ListContingentValues</c>.
+    /// </summary>
+    /// <param name="definition">What the layer serves.</param>
+    /// <returns>The bytes, or null when the layer has no field group.</returns>
+    public static byte[]? WriteDefinition(ContingentValuesDocument.ServedDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.Groups.Count == 0 ? null : Definition(definition, file: true).Span.ToArray();
+    }
+
+    private static ProtoBuffer Definition(ContingentValuesDocument.ServedDefinition definition, bool file)
     {
         ProtoBuffer written = new();
         List<string> table = [];
@@ -89,7 +104,7 @@ public static class ContingentValuesPbf
             {
                 foreach (ContingentValuesDocument.ServedValue value in kind.Values)
                 {
-                    values.Message(1, Value(value, group, table, indexes));
+                    values.Message(1, Value(value, group, table, indexes, file));
                 }
             }
 
@@ -112,7 +127,8 @@ public static class ContingentValuesPbf
         ContingentValuesDocument.ServedValue value,
         ContingentValuesDocument.ServedGroup group,
         List<string> table,
-        Dictionary<string, int> indexes)
+        Dictionary<string, int> indexes,
+        bool file)
     {
         ProtoBuffer written = new();
         written.UInt(1, (ulong)value.Id);
@@ -129,14 +145,14 @@ public static class ContingentValuesPbf
 
         for (int i = 0; i < group.Fields.Count; i++)
         {
-            written.Message(4, Entry(value.Entries[i], group.Fields[i], table, indexes));
+            written.Message(4, Entry(value.Entries[i], group.Fields[i], table, indexes, file));
         }
 
         return written;
     }
 
     private static ProtoBuffer Entry(
-        ContingentEntry entry, ContingentValuesDocument.ServedField field, List<string> table, Dictionary<string, int> indexes)
+        ContingentEntry entry, ContingentValuesDocument.ServedField field, List<string> table, Dictionary<string, int> indexes, bool file)
     {
         ProtoBuffer written = new();
 
@@ -147,11 +163,19 @@ public static class ContingentValuesPbf
                 break;
 
             case ContingentKind.CodedValue when entry.Code is { } code:
-                Code(written, code, field, table, indexes);
+                Code(written, code, field, table, indexes, file);
                 break;
 
             case ContingentKind.Range when entry.Min is { Number: { } min } && entry.Max is { Number: { } max }:
-                Range(written, min, max, field);
+                if (file)
+                {
+                    FileRange(written, min, max, field);
+                }
+                else
+                {
+                    Range(written, min, max, field);
+                }
+
                 break;
         }
 
@@ -160,7 +184,8 @@ public static class ContingentValuesPbf
     }
 
     private static void Code(
-        ProtoBuffer written, DomainValue code, ContingentValuesDocument.ServedField field, List<string> table, Dictionary<string, int> indexes)
+        ProtoBuffer written, DomainValue code, ContingentValuesDocument.ServedField field, List<string> table, Dictionary<string, int> indexes,
+        bool file)
     {
         if (ContingentValuesDocument.IsText(field))
         {
@@ -193,9 +218,67 @@ public static class ContingentValuesPbf
                 break;
 
             case "esriFieldTypeDate":
-                written.Double(8, ((double)number / MillisecondsPerDay) + OleEpochDays);
+                written.Double(8, OleDays(number));
+                break;
+
+            // D-472: observed only in a mobile geodatabase ArcGIS Pro 3.7 wrote; ArcGIS Online's answer was never seen with
+            // them, so the REST answer keeps writing them as Any (ADR-314 §5.3, D-484).
+            case "esriFieldTypeSingle" when file:
+                written.Float(6, (float)number);
+                break;
+
+            case "esriFieldTypeDouble" when file:
+                written.Double(7, (double)number);
+                break;
+
+            case "esriFieldTypeBigInteger" when file && IsInt64(number):
+                written.SInt(11, (long)number);
                 break;
         }
+    }
+
+    private static double OleDays(decimal milliseconds) => ((double)milliseconds / MillisecondsPerDay) + OleEpochDays;
+
+    /// <summary>
+    /// A range as a mobile geodatabase keeps it — D-472, observed in files ArcGIS Pro 3.7 wrote: a date in OLE Automation
+    /// days, not milliseconds; bounds that are both whole and within 32 bits as field 2's zigzag varints, on any number or
+    /// date field; anything else as field 3's two doubles. Field 12, which ArcGIS Online's answer uses for a Double range,
+    /// Pro does not read as a range (a file this server wrote with it was read back as two denormal numbers).
+    /// </summary>
+    private static void FileRange(ProtoBuffer written, decimal min, decimal max, ContingentValuesDocument.ServedField field)
+    {
+        if (field.FieldType is not ("esriFieldTypeSmallInteger" or "esriFieldTypeInteger" or "esriFieldTypeBigInteger"
+            or "esriFieldTypeSingle" or "esriFieldTypeDouble" or "esriFieldTypeDate"))
+        {
+            return;
+        }
+
+        (double low, double high) = field.FieldType == "esriFieldTypeDate"
+            ? (OleDays(min), OleDays(max))
+            : ((double)min, (double)max);
+        ProtoBuffer bounds = new();
+
+        // INFERRED from eleven observed ranges: 100..500, -7..0, -3..10, -5..70000 and whole-day dates went to field 2;
+        // 1.5..4.25, 0.5..1, -0.25..0, half a day, and 0..1e12 (whole, past 32 bits) went to field 3.
+        if (low == Math.Truncate(low) && high == Math.Truncate(high)
+            && low is >= int.MinValue and <= int.MaxValue && high is >= int.MinValue and <= int.MaxValue)
+        {
+            Whole(bounds, (decimal)low, (decimal)high);
+            written.Message(2, bounds);
+            return;
+        }
+
+        if (low != 0)
+        {
+            bounds.Double(1, low);
+        }
+
+        if (high != 0)
+        {
+            bounds.Double(2, high);
+        }
+
+        written.Message(3, bounds);
     }
 
     private static void Range(ProtoBuffer written, decimal min, decimal max, ContingentValuesDocument.ServedField field)

@@ -106,27 +106,46 @@ internal static class ItemXml
     private static string Head(string kind, string datasetType, string name, int dsid, string clientVersion, bool canVersion, string objectId) =>
         $"<{kind} xsi:type='typens:{kind}' {Namespaces}><CatalogPath>\\{FileValues.Xml(name)}</CatalogPath><Name>{FileValues.Xml(name)}</Name><ChildrenExpanded>false</ChildrenExpanded><DatasetType>{datasetType}</DatasetType><DSID>{dsid}</DSID><Versioned>false</Versioned><CanVersion>{(canVersion ? "true" : "false")}</CanVersion><ConfigurationKeyword></ConfigurationKeyword><RequiredGeodatabaseClientVersion>{clientVersion}</RequiredGeodatabaseClientVersion><HasOID>{(objectId.Length > 0 ? "true" : "false")}</HasOID><OIDFieldName>{FileValues.Xml(objectId)}</OIDFieldName>";
 
-    private static string ChangeTracked(bool tracked) =>
-        $"<ChangeTracked>{(tracked ? "true" : "false")}</ChangeTracked><FieldFilteringEnabled>false</FieldFilteringEnabled><FilteredFieldNames xsi:type='typens:Names'></FilteredFieldNames><ReplicaTracked>false</ReplicaTracked>";
+    private static string ChangeTracked(bool tracked, string fieldGroups = "") =>
+        $"<ChangeTracked>{(tracked ? "true" : "false")}</ChangeTracked><FieldFilteringEnabled>false</FieldFilteringEnabled><FilteredFieldNames xsi:type='typens:Names'></FilteredFieldNames>{fieldGroups}<ReplicaTracked>false</ReplicaTracked>";
+
+    /// <summary>
+    /// A dataset's field groups, which sit between <c>FilteredFieldNames</c> and <c>ReplicaTracked</c> — D-472, read off a
+    /// mobile geodatabase Esri publishes as sample data (research note §7). Empty when there are none, so a dataset
+    /// without them is written exactly as before.
+    /// </summary>
+    /// <param name="groups">Each group's name, whether it is restrictive, and its fields in order.</param>
+    /// <returns>The XML.</returns>
+    public static string FieldGroups(IEnumerable<(string Name, bool Restrictive, IReadOnlyList<string> Fields)> groups)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        string written = string.Concat(groups.Select(g =>
+            $"<FieldGroup xsi:type='typens:FieldGroup'><Name>{FileValues.Xml(g.Name)}</Name><Fields xsi:type='typens:Names'>"
+            + string.Concat(g.Fields.Select(f => $"<Name>{FileValues.Xml(f)}</Name>"))
+            + $"</Fields><IsEditingRestrictive>{(g.Restrictive ? "true" : "false")}</IsEditingRestrictive></FieldGroup>"));
+        return written.Length == 0 ? string.Empty : $"<FieldGroups xsi:type='typens:ArrayOfFieldGroup'>{written}</FieldGroups>";
+    }
 
     /// <summary>A table's definition.</summary>
-    public static string Table(string name, int dsid, string objectId, string fields, string? globalId, bool changeTracked, string clientVersion) =>
+    public static string Table(
+        string name, int dsid, string objectId, string fields, string? globalId, bool changeTracked, string clientVersion,
+        string fieldGroups = "") =>
         Head("DETableInfo", "esriDTTable", name, dsid, clientVersion, false, objectId)
         + $"<GPFieldInfoExs xsi:type='typens:ArrayOfGPFieldInfoEx'>{fields}</GPFieldInfoExs>"
         + Tail(TableClsid, globalId)
-        + ChangeTracked(changeTracked)
+        + ChangeTracked(changeTracked, fieldGroups)
         + "</DETableInfo>";
 
     /// <summary>A feature class's definition.</summary>
     public static string FeatureClass(
         string name, int dsid, string objectId, string fields, string? globalId, bool changeTracked, string clientVersion,
-        string geometryType, string shape, bool hasZ, bool hasM, string extent, string spatialReference) =>
+        string geometryType, string shape, bool hasZ, bool hasM, string extent, string spatialReference, string fieldGroups = "") =>
         Head("DEFeatureClassInfo", "esriDTFeatureClass", name, dsid, clientVersion, false, objectId)
         + $"<GPFieldInfoExs xsi:type='typens:ArrayOfGPFieldInfoEx'>{fields}</GPFieldInfoExs>"
         + Tail(FeatureClassClsid, globalId)
         + $"<FeatureType>esriFTSimple</FeatureType><ShapeType>{geometryType}</ShapeType><ShapeFieldName>{shape}</ShapeFieldName><HasM>{(hasM ? "true" : "false")}</HasM><HasZ>{(hasZ ? "true" : "false")}</HasZ><HasSpatialIndex>false</HasSpatialIndex><AreaFieldName></AreaFieldName><LengthFieldName></LengthFieldName>"
         + extent + spatialReference
-        + ChangeTracked(changeTracked)
+        + ChangeTracked(changeTracked, fieldGroups)
         + "</DEFeatureClassInfo>";
 
     /// <summary>A layer extent, with its Z range when it has one.</summary>
