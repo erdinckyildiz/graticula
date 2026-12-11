@@ -527,6 +527,7 @@ internal static partial class AdminEndpoints
         }
 
         await catalog.SetViewDefinitionAsync(layer.Id, written, cancellation).ConfigureAwait(false);
+        await RaiseLayerDefinitionChangedAsync(context, layer, cancellation, "viewDefinitionQuery").ConfigureAwait(false);
 
         contexts.Forget(layer);
         tiles.Purge(layer.Id);

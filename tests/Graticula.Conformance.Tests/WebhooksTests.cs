@@ -648,6 +648,67 @@ public sealed class WebhooksTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// D-614: a change Studio makes to a layer's own definition — here its title and its visible range — is that layer's
+    /// <c>LayerDefinitionChanged</c>, and the payload names the keys of the layer's document that changed.
+    /// </summary>
+    [Fact]
+    public async Task A_layers_title_and_visible_range_are_layer_definition_changes()
+    {
+        string root = await RequireServerAsync();
+        string token = await TokenAsync(root) ?? throw new InvalidOperationException("No token: this test signs in.");
+        string layer = "zz_d614_" + Guid.NewGuid().ToString("N")[..8];
+
+        (HttpStatusCode defined, string design) = await RequestAsync(
+            HttpMethod.Post, $"{root}/admin/hosted/define", token,
+            JsonSerializer.Serialize(new
+            {
+                name = layer,
+                geometryType = "Point",
+                fields = new object[] { new { name = "label", type = "text", nullable = true } },
+            }));
+        Assert.True(defined == HttpStatusCode.Created, $"Defining a layer answered {(int)defined}: {design}");
+
+        string feature = JsonDocument.Parse(design).RootElement.GetProperty("services").GetProperty("feature").GetString()!;
+        string[] parts = feature.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string admin = $"/rest/admin/services/{parts[2]}/{parts[3]}/FeatureServer";
+        using Receiver receiver = new(HttpStatusCode.OK);
+
+        static bool Names(Delivery d, string key) =>
+            d.Json.ValueKind == JsonValueKind.Array
+            && d.Json[0].GetProperty("events").EnumerateArray().Any(e => e.GetString() == "LayerDefinitionChanged")
+            && d.Json[0].TryGetProperty("keys", out JsonElement keys)
+            && keys.EnumerateArray().Any(k => k.GetString() == key);
+
+        try
+        {
+            (JsonElement made, string raw) = await PortalAsync($"{admin}/webhooks/create", new()
+            {
+                ["name"] = "zz layer definition", ["hookUrl"] = receiver.Url, ["changeTypes"] = """["LayerDefinitionChanged"]""",
+                ["active"] = "true",
+            });
+            Assert.True(made.TryGetProperty("id", out _), raw);
+
+            (HttpStatusCode titled, string titleRaw) = await RequestAsync(
+                HttpMethod.Put, $"{root}/admin/layers/{layer}/title", token, """{"title": "Survey points"}""");
+            Assert.True(titled == HttpStatusCode.OK, $"Setting the title answered {(int)titled}: {titleRaw}");
+
+            Delivery title = await receiver.WaitForAsync(d => Names(d, "name"), Patience);
+            Assert.Equal(0, title.Json[0].GetProperty("layerId").GetInt32());
+
+            (HttpStatusCode ranged, string rangeRaw) = await RequestAsync(
+                HttpMethod.Put, $"{root}/admin/layers/{layer}/visible-range", token, """{"minScale": 500000, "maxScale": 0}""");
+            Assert.True(ranged == HttpStatusCode.OK, $"Setting the visible range answered {(int)ranged}: {rangeRaw}");
+
+            Delivery range = await receiver.WaitForAsync(d => Names(d, "minScale"), Patience);
+            Assert.Contains("maxScale", range.Json[0].GetProperty("keys").EnumerateArray().Select(k => k.GetString()));
+        }
+        finally
+        {
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token, json: null);
+        }
+    }
+
     private async Task<string> SignInAsync(string root, string name, string password)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, $"{root}/rest/auth/login")
