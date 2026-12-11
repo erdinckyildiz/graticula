@@ -248,6 +248,9 @@ None recorded.
    a dashboard of one widget gives it the phone's screen below the header; and the map draws the web map's own
    basemap as the map viewer reads it — none when `baseMapLayers` is empty, OpenStreetMap otherwise; a vector-tile
    basemap is still drawn as OpenStreetMap there (D-605).
+   *(2026-12-11, D-605 repaid:)* a vector-tile basemap is drawn by its own style, through `wwwroot/vector-tiles.js` — the
+   viewer's style reader moved out of webmap.js so that both pages load it — and OpenStreetMap only when the basemap
+   names it (or names neither kind, as before).
 6. **A viewer who may read the dashboard but not one of its layers** sees that widget refuse in its frame and the
    others draw, measured against a running server. **DISCHARGED 2026-11-24** on the local fixture (port 18651): a public
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew

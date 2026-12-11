@@ -195,8 +195,8 @@
     const raw = name => own.get(String(name).toLowerCase());
     return {
       ...ctx,
-      value: name => (has(name) ? (raw(name) === null || raw(name) === undefined ? "—"
-        : typeof raw(name) === "number" ? ctx.formatNumber(raw(name), name) : String(raw(name))) : ctx.value(name)),
+      value: (name, format = null) => (has(name) ? (raw(name) === null || raw(name) === undefined ? "—"
+        : typeof raw(name) === "number" ? ctx.formatNumber(raw(name), name) : String(raw(name))) : ctx.value(name, format)),
       number: name => (has(name) ? (typeof raw(name) === "number" ? raw(name) : Number(raw(name))) : ctx.number(name)),
       attributes: { ...(ctx.attributes || {}), ...attributes },
     };
@@ -209,7 +209,7 @@
         .map(name => ({ fieldName: name, visible: true }));
     }
     const rows = infos.filter(f => f && f.fieldName && f.visible !== false)
-      .map(f => `<tr><th scope="row">${esc(f.label || ctx.label(f.fieldName))}</th><td>${esc(ctx.value(f.fieldName))}</td></tr>`).join("");
+      .map(f => `<tr><th scope="row">${esc(f.label || ctx.label(f.fieldName))}</th><td>${esc(ctx.value(f.fieldName, f.format || null))}</td></tr>`).join("");
     return `${head(element, ctx.value)}<table class="feature">${rows || `<tr><td>No fields are shown here.</td></tr>`}</table>`;
   }
 
@@ -498,7 +498,7 @@
    */
   function expressionUses(popup) {
     const out = [];
-    for (const { element } of elementsOf(popup)) {
+    for (const { element, index } of elementsOf(popup)) {
       const seen = new Set();
       const walk = (value, key) => {
         if (key === "expressionInfo") return;
@@ -509,7 +509,8 @@
         else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, k);
       };
       walk(element, "");
-      for (const name of seen) out.push({ name, element: describe(element) });
+      // `index` and `kind` since D-604's review: the guard names the element by its number, as the panel lists it.
+      for (const name of seen) out.push({ name, element: describe(element), index, kind: KIND_NAMES[element.type] || element.type });
     }
     return out;
   }

@@ -1620,11 +1620,18 @@
       fill(body, `<p class="dbState dbMapLoading">Loading the map…</p><div class="dbMap" role="region" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Map")}" style="visibility:hidden"></div>`);
       const target = body.querySelector(".dbMap");
       // The web map's own basemap, read as the map viewer reads it (webmap.js wmShowBaseMap): none when it has no
-      // layers, OpenStreetMap when it names it. A vector-tile basemap is drawn as OpenStreetMap here still (D-605).
+      // layers, OpenStreetMap when it names it, and — since D-605 — its vector tile layers drawn by their own style
+      // through vector-tiles.js, the viewer's code. A basemap of another kind only is drawn as OpenStreetMap, as before.
       const baseLayers = (webmap.baseMap && Array.isArray(webmap.baseMap.baseMapLayers)) ? webmap.baseMap.baseMapLayers : null;
-      const noBase = !!baseLayers && baseLayers.length === 0;
-      const base = noBase ? null : new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) });
-      const map = new ol.Map({ target, layers: base ? [base] : [], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
+      const VT = window.GraticulaVectorTiles;
+      const vectorBase = baseLayers && VT ? VT.basemapLayers(ol, baseLayers, {
+        fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin,
+      }).map(made => made.layer) : [];
+      const osmNamed = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap");
+      const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
+      const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
+      const base = osm ? new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) }) : null;
+      const map = new ol.Map({ target, layers: [...(base ? [base] : []), ...vectorBase], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
       // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
         for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
