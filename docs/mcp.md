@@ -133,6 +133,19 @@ claude mcp add --transport http graticula https://gis.example.org/mcp
 and then `/mcp` in a session, *Authenticate*. A token lasts thirty minutes and is renewed by the client; a connector is cut
 off by removing its app (*Organization › Apps*) or by switching sign-in off.
 
+## 4b. Several people, several organisations
+
+- **Each person connects their own client and signs in as themselves.** In one organisation, every member adds the same
+  address (`https://<your organisation>/mcp`) to their own client, and each gets their own token. The model then acts as
+  that person, with that person's role and sharing, and nobody else's. On claude.ai's Team and Enterprise plans an
+  administrator can add the connector once for the whole team, but each person still signs in.
+- **On a deployment that holds several organisations** (each at its own host name), each organisation's `/mcp` is at its
+  own host and answers its own switch, its own content and its own members. A member of one organisation is an outsider
+  at another's host. The switch is set by each organisation's own administrator.
+- **The same client can sign in at every organisation.** Each organisation keeps its own record of a client that
+  registers with it, so one client id can be in use at several organisations at once (ADR-344 §5.4). Built-in apps such as ArcGIS Pro and Field Maps stay one
+  record that every organisation reads.
+
 ## 5. The stdio bridge, `graticula-mcp`
 
 `src/Graticula.Mcp.Stdio` is a small program that an MCP client starts. It reads JSON-RPC lines on stdin, sends each

@@ -71,8 +71,8 @@ without code, and catalogs. The server already has every one of those operations
 - In-process calls carry the outer request's `Host`, so a tool's REST call is routed to the caller's own organisation
   (`InProcessRest`, the header list). This was never tested in a deployment of several organisations; condition 4 tests
   it.
-- `/admin/settings/mcp` is on the tenant administrator's allowlist (`Tenancy.cs`), and `server_setting` carries the
-  tenant floor (ADR-204 §5b). Each organisation therefore has its own switch.
+- ~~`/admin/settings/mcp` is on the tenant administrator's allowlist (`Tenancy.cs`), and `server_setting` carries the
+  tenant floor (ADR-204 §5b). Each organisation therefore has its own switch.~~ Wrong: the floor does not reach a setting the store keeps under one name for the deployment. See §5.4.1.
 - `oauth_app.client_id` is the table's primary key, and `oauth_code` and the refresh table reference it. With metadata
   documents, claude.ai's client id is the same URL in every organisation. The first organisation to see it owns the row,
   and in any other organisation the row is hidden by the floor while its key is still taken. A second organisation's
@@ -117,8 +117,8 @@ without code, and catalogs. The server already has every one of those operations
 
 ### 5.4 Step 4: several organisations
 
-1. Each organisation has its own switch (already true), its own catalogs and its own `mcp`-tagged toolboxes (both are
-   items, so the floor keeps them apart).
+1. Each organisation has its own switch, its own catalogs and its own `mcp`-tagged toolboxes (both are
+   items, so the floor keeps them apart). **"Its own switch" was written here as already true, and it was not:** `/admin/settings/mcp` was on the tenant administrator's allowlist while `PostgresServerSettingStore` kept `mcp` once for the deployment, so one organisation turning the edit tier off turned it off for all. The two-organisation test found it; `locator_order` had the same fault. Both are now organisational, and `AnOrganisationsSettingIsKeptPerOrganisationTests` holds the allowlist and the store's list together. The claim had been read off the allowlist without looking at where the value is stored ([D-46](../architecture-debt.md) instance 24).
 2. A tool call is answered in the caller's own organisation, because it is routed by the same host as the request that
    made it. A member of another organisation is an outsider there, as at every other endpoint.
 3. **D-642 is repaired — owner decision 2026-12-11**, asked because it reverses ADR-342 §5.10 (e), which they had confirmed that morning: *"Evet, her kuruluş bağlansın"*. Asked first how members connect their own clients, they were told that inside one organisation every member already signs in as themselves, and that this is about a deployment of several: `client_id` becomes unique per organisation, so claude.ai's metadata URL can be a client in
@@ -139,6 +139,12 @@ new tool and to every catalog endpoint.
 - **(d)** `solve_route` uses the first network service the caller can see when none is named.
 - **(e)** At most 50 `mcp`-tagged toolbox tools per listing.
 - **(f)** A catalog lists tools by name, and a name that no longer exists is ignored, not refused.
+- **(h)** `export_map` takes `width` and `height` (800×600 by default, 16–2048), `bboxSR` 4326 by default, `layers` as `"0,2"`, opaque by default. A picture over the in-process ceiling of 4 MiB is refused with a sentence.
+- **(i)** A geoprocessing result over 20,000 characters is replaced by a preview and its length; a job shows its last 30 messages.
+- **(j)** `find_address` returns address, location, score and a fixed subset of attributes; `maxLocations` 5 by default, at most 50.
+- **(k)** Migration 153 is an *expand* step. An older node still signs in, finds and deletes apps, but cannot register one until it is upgraded, the same shape as [D-644](../architecture-debt.md).
+- **(l)** The limits on self-made clients (ADR-342 §5.3, (h)) now count per organisation, because the count runs under the floor.
+- **(m)** An organisation other than the default that had set the `mcp` switch reads the default (read tier) after the upgrade until it sets its own; the default organisation keeps its value.
 - ~~**(g)** Step 4's repair of D-642 reverses ADR-342 §5.10 (e), which the owner confirmed on 2026-12-11. It is asked, not assumed, and step 4 waits for the answer.~~ **Answered the same day: repair it** (§5.4.3).
 
 ## 6. Consequences
@@ -188,13 +194,13 @@ None recorded.
 
 1. **Step 1 driven end to end.** A conformance test calls each tool of §5.1 against a fixture: a map comes back as an
    image, an address is found and reversed, a route is solved, and a toolbox task is described, run and its job read.
-   **OPEN.**
+   **PARTLY DISCHARGED 2026-12-11**: `McpGisToolsThroughTheServerTests` (four tests) pass against the local fixture. A map comes back as image content whose PNG is the one REST draws. An address is found and reversed through a locator built from a point layer (the fixture has no default geocoder). A route is solved on a published network service, with the total REST gives. `System/SpatialAnalysisTools` `CreateBuffers` is described, submitted and followed to its results, and a synchronous print task runs. **Not covered: a member's toolbox task**, which needs Linux's fence (ADR-223) and was not added to a test.
 2. **Step 2 driven end to end.** Tagging a toolbox `mcp` lists its tasks as tools for a member who can see it and not
    for one who cannot. Calling one runs it, and removing the tag removes it. **OPEN.**
 3. **Step 3 driven end to end, and Studio reviewed.** A catalog made in Studio offers only its tools at `/mcp/{id}`. It
    answers 404 to a member who cannot see it, and never offers a tier the organisation turned off. Studio's new-item
    form is reviewed by the ux-designer agent at 390, 320 and desktop widths. **OPEN.**
 4. **Two organisations.** On the multi-organisation fixture, `/mcp` at each organisation's host offers that
-   organisation's switch, catalogs and toolboxes, and a query answers that organisation's data only. **OPEN.**
+   organisation's switch, catalogs and toolboxes, and a query answers that organisation's data only. **DISCHARGED 2026-12-11**: `AnMcpConnectorIsEveryOrganisationsOwnTests` on a two-organisation fixture served as a bound role. Each host's `/mcp` answers its own switch (one organisation off answers 404 while the other answers). The same service name holds one feature in one organisation and two in the other, and `query_features` counts each. A layer of one organisation is not found from the other, and `search_items` finds it only at home. CI's conformance job runs as the bound role `graticula_ci`, so the test runs there too and does not return early.
 5. **D-642 repaired, with the built-in apps still everyone's.** One metadata client id signs a member in at two
-   organisations. Pro's `arcgisprodesktop` still authorizes at a second organisation's host. **OPEN.**
+   organisations. Pro's `arcgisprodesktop` still authorizes at a second organisation's host. **DISCHARGED 2026-12-11**: migration 153 keys `oauth_app` by `(tenant_id, client_id)`. Codes and refresh tokens name the organisation of the app they were issued through (`app_tenant_id`, filled by a trigger), so a built-in app's grants in a second organisation still point at its one row, and a second trigger keeps a built-in's id unique. The conformance test signs a member in with one metadata client id at both hosts (authorize, PKCE, resource, code, `whoami` over `/mcp`, refresh), and `arcgisprodesktop` completes an out-of-band sign-in at the second organisation and at the first. `AClientIdIsAnOrganisationsOwnTests` (Platform.Postgres, three tests) covers the store, a built-in app used from a second organisation, and an upgrade from 152 with rows in it.
