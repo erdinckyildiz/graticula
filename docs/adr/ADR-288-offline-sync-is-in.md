@@ -326,6 +326,23 @@ serves the same shape. None was stated by the owner.
    its packages belong to. The task takes no schedule or scale: those are set on the area afterwards (`PUT .../settings`).
    The tasks run before `submitJob` answers, as the print service does; the caller is the map's owner or an administrator.
 
+11. **A generation waits only for its own layers' writers, and for young ones elsewhere** *(2026-12-11, [D-498](../architecture-debt.md); `INFERRED`, none stated by the owner)*.
+   D-401 closed a generation at the oldest transaction still writing **anywhere in the database**, so an hour-long import
+   into another table, or a session left idle in a transaction, widened every replica's next window back to its start.
+   Now, for each layer of the replica (and for `extractChanges`, which closes its *now* the same way), a transaction
+   counts when it holds a lock stronger than `AccessShareLock` on the layer's table or its history (`pg_locks`, written
+   or not), or when it has written anywhere and began less than **a minute** ago — it may still reach the layer, and its
+   rows would be stamped with its start (`PostGisFeatureHistory.OldestOpenWriteSql`, `OfflineReplicaEndpoints.OtherWritersFor`).
+   This server's own edits across several layers take `ROW EXCLUSIVE` on every table they will write as their first
+   statement (`LayerConnections.LockEveryTableAsync`), so each of those layers counts them from their start.
+   **INFERRED:** the minute, and that it is a constant rather than a setting. **What it gives up, said rather than
+   hidden:** a transaction from outside this server that writes elsewhere for longer than a minute and only then writes
+   a replica's layer stamps rows before a generation already handed out, and no window carries them — the same kind of
+   gap D-401 always left for a transaction of another role, which `pg_stat_activity` does not show. Measured on the
+   local PostgreSQL 16 (26 sessions, 60 locks): the scoped query runs in 0.66 ms against the old one's 0.92 ms.
+   `Only_this_layers_writers_and_young_ones_elsewhere_close_its_generation`,
+   `A_transaction_across_layers_closes_each_of_their_generations_from_its_first_statement`.
+
 ## 12. Conditions
 
 1. **Field Maps takes an on-demand offline area of a Graticula map on the emulator**, collects offline with the network

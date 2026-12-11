@@ -247,7 +247,9 @@ what landed.
    is as before. *INFERRED (§5 item 6 amendment):* the stop is said by back-dating `last_seen` rather than by a column of
    its own, so no migration is needed and every query that asks *up?* already reads it; the price is that a stopped
    node's *last seen* reads thirty seconds earlier than its stop.
-   `ANodeStartsAndStopsTests.A_node_stopped_on_purpose_is_down_to_the_site_at_once`.
+   `ANodeStartsAndStopsTests.A_node_stopped_on_purpose_is_down_to_the_site_at_once`. *Since 2026-12-11* the stop also
+   announces `left` in the same statement, and ADR-319's failover drops the node from its witnesses on hearing it,
+   without reading the store (ADR-319 §5.4, D-497).
 
 **Phase 1 — server directories** (our code; no library adopted)
 

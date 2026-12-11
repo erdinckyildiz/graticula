@@ -27,9 +27,13 @@ public interface IFeatureHistory
     Task<HistoryKept?> KeptAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// When the oldest transaction still open in this layer's database that has written began, or null when none is —
-    /// D-401.
+    /// When the oldest transaction still open in this layer's database that may yet stamp rows into this layer's history
+    /// began, or null when none is — D-401, scoped to the layer by D-498.
     /// </summary>
+    /// <param name="othersFor">
+    /// How long a transaction that has written elsewhere, and holds nothing of this layer, is still counted: it may yet
+    /// write here. Older, it is not (D-498).
+    /// </param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The start of the oldest open writing transaction, or null.</returns>
     /// <remarks>
@@ -38,7 +42,8 @@ public interface IFeatureHistory
     /// gap (<c>OfflineReplicaEndpoints.ClosedGenerationAsync</c>). <b>Null by default</b>: only PostgreSQL keeps replicas
     /// (D-420), and an engine that cannot say keeps the generation it had before.
     /// </remarks>
-    Task<DateTimeOffset?> OldestOpenWriteAsync(CancellationToken cancellationToken) => Task.FromResult<DateTimeOffset?>(null);
+    Task<DateTimeOffset?> OldestOpenWriteAsync(TimeSpan othersFor, CancellationToken cancellationToken) =>
+        Task.FromResult<DateTimeOffset?>(null);
 
     /// <summary>
     /// This layer's database's own clock, now — D-471 — or null when the engine does not say.

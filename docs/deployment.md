@@ -483,10 +483,14 @@ fences the old primary rather than writing to it; on a site without shared direc
 so it writes to no primary until it has reached every host the store names (D-496). **That has a price**: a node
 started for the first time while the standby is down waits, refusing as `store-unreachable`, until the standby is back
 — its log says so. Start the standby, or name only the primary in `Graticula:PlatformStore` until there is one. A node
-that remembers an older timeline — it was stopped through a failover — is not held this way, and on a site without
-shared directories is the one case the fence may not reach in time (D-564). A node stopped on purpose (`docker stop`,
-SIGTERM) tells the site so as it stops, and no longer holds an automatic failover that follows it by more than a
-second (D-497); one that is running and does not answer still does.
+that remembers an older timeline — it was stopped through a failover — and finds the primary it last wrote to
+*restarted* while a host the store names does not answer waits the same way (D-564): the primary may be an old one
+that crashed, was replaced, and came back. **Its price** is the same wait after a restart of the primary while the node
+was down and the standby is out of reach; a restart of the node alone, or of the primary while the node ran, costs
+nothing. An old primary that was cut off rather than stopped has not restarted, and that one case is still left to the
+fence of a node that is running (D-564). A node stopped on purpose (`docker stop`, SIGTERM) tells the site so as it
+stops, and the others take it off their witnesses as they hear it, so it no longer holds an automatic failover that
+follows it (D-497); one that is running and does not answer still does.
 
 ---
 

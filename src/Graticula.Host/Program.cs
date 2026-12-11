@@ -1299,8 +1299,18 @@ public static class Program
                 return Task.CompletedTask;
             });
 
-            // D-497: a node stopped on purpose tells the others, which then stop counting it a witness.
-            thisNode.AnnounceMachine = () => site.AnnounceAsync(SiteAnnouncements.Machine, thisNode.Name, 1000);
+            // D-497: a node stopped on purpose tells the others, which then stop counting it a witness -- at once, from the
+            // announcement itself, so a primary lost in the second before their next round does not find it still listed.
+            site.OnInline(SiteAnnouncements.Left, named =>
+            {
+                if (named != thisNode.Name)
+                {
+                    failoverWatch.Departed(named);
+                }
+            });
+
+            thisNode.AnnounceMachine = () => site.AnnounceAsync(
+                SiteAnnouncements.Machine, thisNode.Name, 1000, SiteAnnouncements.Left, thisNode.Name);
         }
 
         // <b>Every request as it arrived, while Pro's publishing calls are recorded</b> (dev only, ADR-191 condition 2):

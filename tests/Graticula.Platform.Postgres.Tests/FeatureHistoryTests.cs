@@ -385,6 +385,66 @@ public sealed class FeatureHistoryTests : PostgresFixture
         Assert.DoesNotContain(await PostGisFeatureHistory.PruneAsync(DataSource, CancellationToken.None), p => p.Table.Contains(layer.Name, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// D-498: the oldest open writer a layer's sync waits for is one of the layer's own — a transaction holding a writer's
+    /// lock on its table, written or not — or one that wrote elsewhere less than the given time ago. A writer elsewhere
+    /// that has been open longer, the hour-long import or the session left idle in a transaction, no longer holds it.
+    /// </summary>
+    /// <remarks>
+    /// <b>Every assertion is about this test's own transaction</b>, never "nothing is open": the database is shared with
+    /// the other classes. A counted writer makes the answer no later than its start; one not counted, with a window short
+    /// enough that nothing else open can be both older than it and inside the window, leaves the answer later or null.
+    /// </remarks>
+    [Fact]
+    public async Task Only_this_layers_writers_and_young_ones_elsewhere_close_its_generation()
+    {
+        await using Layer layer = await LayerAsync();
+        await layer.History.EnableAsync(CancellationToken.None);
+        await using Layer other = await LayerAsync();
+
+        await using NpgsqlConnection elsewhere = await DataSource.OpenConnectionAsync();
+        await using NpgsqlTransaction open = await elsewhere.BeginTransactionAsync();
+        await RunAsync(elsewhere, open, $"insert into {other.Table} (label) values ('elsewhere')");
+        DateTimeOffset began = await StartOfAsync(elsewhere, open);
+
+        // Written elsewhere and young: counted, since it may yet reach this layer.
+        DateTimeOffset? young = await layer.History.OldestOpenWriteAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
+        Assert.True(young is { } y && y <= began, $"A young writer elsewhere ({began:O}) was not counted: {young:O}.");
+
+        // The same writer, older than the window: not counted any more.
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        DateTimeOffset? old = await layer.History.OldestOpenWriteAsync(TimeSpan.FromSeconds(1), CancellationToken.None);
+        Assert.True(old is null || old > began, $"A writer elsewhere open for longer than the window held the layer at {old:O}.");
+
+        // It takes this layer's table, writing no row yet: counted at any age, because what it writes will be stamped with
+        // its start.
+        await RunAsync(elsewhere, open, $"lock table {layer.Table} in row exclusive mode");
+        DateTimeOffset? holding = await layer.History.OldestOpenWriteAsync(TimeSpan.Zero, CancellationToken.None);
+        Assert.True(holding is { } h && h <= began, $"A writer holding the layer's table ({began:O}) was not counted: {holding:O}.");
+
+        // Reading the table is not writing it: a reader's lock alone, in a transaction that has written nothing, is not counted.
+        await open.RollbackAsync();
+        await using NpgsqlTransaction reading = await elsewhere.BeginTransactionAsync();
+        await RunAsync(elsewhere, reading, $"select count(*) from {layer.Table}");
+        DateTimeOffset readBegan = await StartOfAsync(elsewhere, reading);
+        await Task.Delay(TimeSpan.FromSeconds(0.5));
+        DateTimeOffset? reader = await layer.History.OldestOpenWriteAsync(TimeSpan.FromSeconds(0.2), CancellationToken.None);
+        Assert.True(reader is null || reader > readBegan, $"A reader of the layer held its generation at {reader:O}.");
+        await reading.RollbackAsync();
+    }
+
+    private static async Task RunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql)
+    {
+        await using NpgsqlCommand command = new(sql, connection, transaction);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<DateTimeOffset> StartOfAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+    {
+        await using NpgsqlCommand command = new("select now()", connection, transaction);
+        return new DateTimeOffset(DateTime.SpecifyKind((DateTime)(await command.ExecuteScalarAsync())!, DateTimeKind.Utc));
+    }
+
     /// <summary>ADR-207: a registered table keeps its history as a hosted one does, beside it in its own schema.</summary>
     [Fact]
     public async Task A_table_outside_the_hosted_schema_keeps_its_history_too()
