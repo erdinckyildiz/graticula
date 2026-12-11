@@ -180,18 +180,18 @@ token are each refused, a browsing session still exchanges.
 - **(a)** The three switches default off, and `signIn` is separate from the existing "MCP on" switch.
 - **(b)** A connector gets the read and edit tiers but never administration (§5.5), not administration through an
   OAuth session.
-- **(c)** The limits of §5.3: 500 self-made clients per kind, 60 registrations per address per hour, a day's life for an unused
-  one, one hour for a document, 100 characters for a name.
+- **(c)** The limits of §5.3: 500 self-made clients per kind, 60 registrations per address per hour, ~~a day's life for an unused
+  one~~ an hour's life for an unused one (since the review, (h)), one hour for a document, 100 characters for a name.
 - **(d)** Token lifetimes: 30 minutes and 14 days, as the existing server has them, and `offline_access` is what asks for a
   refresh token.
 - **(e)** A metadata client belongs to the organisation that first read it, because `oauth_app.client_id` is globally unique
   ([D-642](../architecture-debt.md)).
 - **(f)** `resource` is *required*, not merely honoured: a client that omits it is refused (the specification says a client
   MUST send it; a lenient server would issue a token with no audience).
-- **(h)** Review limits: 20 live self-made clients per address, one hour for an unused one, five minutes of memory for a failed
-  document, ten seconds of grace for a rotated refresh token, and revoking the whole sign-in on a replay after it.
 - **(g)** A token a user is handed by hand has no audience and keeps working as ADR-341 has it
   ([D-643](../architecture-debt.md)).
+- **(h)** Review limits: 20 live self-made clients per address, one hour for an unused one, five minutes of memory for a failed
+  document, ten seconds of grace for a rotated refresh token, and revoking the whole sign-in on a replay after it.
 
 ## 6. Consequences
 
@@ -248,6 +248,6 @@ making an exception for a client whose behaviour a member cannot see; it is a ch
 3. **Registered apps still work as before.** The existing ArcGIS OAuth tests pass unchanged. **DISCHARGED 2026-12-11**: the
    Host and Platform.Postgres suites pass but for failures that were environmental (`53300 too many clients`, no previous
    host, no PostgreSQL binaries), named in the branch's report.
-4. **Studio's switches reviewed** by the ux-designer agent at 390, 320 and desktop widths. **OPEN.**
+4. **Studio's switches reviewed** by the ux-designer agent at 390, 320 and desktop widths. **DISCHARGED 2026-12-11**: the first review's findings regrouped and reworded the AI clients card (commit 56583433, [D-645](../architecture-debt.md)); the re-check passed it as shippable with two minor fixes, both applied (the Copy button's minimum width, and spacing and type size below 600px). Measured after them: the return-address field shows the whole address at desktop width and is clipped at 390 (286 of 297 px) and 320; accepted, since Copy copies the whole address and the page does not scroll sideways.
 5. **The 2026-07-28 revision** — [D-634](../architecture-debt.md). **OPEN**, not begun.
 6. **The administration tier through a connector** — [D-641](../architecture-debt.md). **OPEN**, if the owner wants it.

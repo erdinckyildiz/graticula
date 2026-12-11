@@ -8299,8 +8299,11 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #mcpSetCard .mcpset-label { font-size: 13.5px; }
 #mcpSetCard .copyrow + .hint { margin-top: var(--gap-2); }
 #mcpSetCard .copyrow + .hint > a { display: inline-block; padding-block: 3px; }
-#mcpSetCopy { min-width: 5.5em; }
+#mcpSetCard .copyrow > button { min-width: 5.5em; }
 @media (max-width: 600px) {
   #mcpSetCard .copyrow { flex-wrap: wrap; }
   #mcpSetCard .copyrow > input { flex-basis: 100%; }
+  /* Two indents leave the return address too little room at phone widths (ux re-check, 2026-12-11). */
+  #mcpSetSign { margin-inline-start: var(--gap-3); }
+  #mcpSetReturn { font-size: 13px; }
 }
