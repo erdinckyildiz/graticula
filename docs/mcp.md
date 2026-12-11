@@ -81,8 +81,7 @@ Claude Desktop starts local programs, so it uses the stdio bridge. Add this to `
 {
   "mcpServers": {
     "graticula": {
-      "command": "dotnet",
-      "args": ["C:\\Tools\\graticula-mcp\\Graticula.Mcp.Stdio.dll"],
+      "command": "C:\\Tools\\graticula-mcp\\graticula-mcp.exe",
       "env": {
         "GRATICULA_URL": "https://gis.example.org",
         "GRATICULA_TOKEN_FILE": "C:\\Users\\alice\\.graticula\\token"
@@ -92,6 +91,9 @@ Claude Desktop starts local programs, so it uses the stdio bridge. Add this to `
 }
 ```
 
+`graticula-mcp.exe` is the release download (§5). If you built the bridge yourself, use `"command": "dotnet"` and
+`"args": ["C:\\Tools\\graticula-mcp\\Graticula.Mcp.Stdio.dll"]` instead.
+
 Restart Claude Desktop after you change the file.
 
 ## 5. The stdio bridge, `graticula-mcp`
@@ -100,13 +102,18 @@ Restart Claude Desktop after you change the file.
 one to `<GRATICULA_URL>/mcp` with your token, and writes each answer on stdout. It has no tools of its own, so both
 transports always offer the same tools.
 
-Build it with the .NET 9 SDK:
+From v2.0.1, every release on GitHub carries it for Windows, Linux and macOS (x64 and Arm64), as
+`graticula-mcp-<version>-<platform>.zip` or `.tar.gz`. It is self-contained: unpack it and run `graticula-mcp`
+(`graticula-mcp.exe` on Windows); no .NET is needed. On macOS, a file downloaded through a browser may need
+`xattr -d com.apple.quarantine graticula-mcp` before it will start.
+
+Or build it with the .NET 9 SDK:
 
 ```sh
 dotnet publish src/Graticula.Mcp.Stdio -c Release -o /opt/graticula-mcp
 ```
 
-It is not yet in the release downloads or the server image ([D-636](architecture-debt.md)).
+It is not in the server image ([D-636](architecture-debt.md)).
 
 | Setting | Meaning |
 |---|---|

@@ -8287,3 +8287,13 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #mcpSetCard input[aria-disabled="true"], #mcpSetCard label:has(> input[aria-disabled="true"]) { opacity: .55; cursor: progress; }
 #mcpSetCard .mcpset-label { display: block; margin-top: var(--gap-3); font-weight: 600; }
 #mcpSetCard .copyrow { margin-top: var(--gap-2); }
+/* The ux re-check of 2026-12-11: the label no larger than the card's heading, the guide link a target of its own, the
+   Copy button not widening when it says Copied, and the address on a line of its own where the row is too narrow. */
+#mcpSetCard .mcpset-label { font-size: 13.5px; }
+#mcpSetCard .copyrow + .hint { margin-top: var(--gap-2); }
+#mcpSetCard .copyrow + .hint > a { display: inline-block; padding-block: 3px; }
+#mcpSetCopy { min-width: 5.5em; }
+@media (max-width: 600px) {
+  #mcpSetCard .copyrow { flex-wrap: wrap; }
+  #mcpSetCard .copyrow > input { flex-basis: 100%; }
+}

@@ -317,4 +317,8 @@ free win.
 4. **The 2026-07-28 revision** (dual-era: `server/discover`, per-request `_meta`) — [D-634](../architecture-debt.md).
 5. **MCP authorization** (OAuth 2.0 protected-resource metadata, so a remote connector can sign in) —
    [D-635](../architecture-debt.md).
-6. **Studio's setting reviewed** by the ux-designer agent at 390, 320 and desktop widths.
+6. **Studio's setting reviewed** by the ux-designer agent at 390, 320 and desktop widths. **DISCHARGED 2026-12-11**: a first review
+   found eight items and seven were fixed on the branch; a re-check the same day, rendered in Chrome at 1366, 390 and 320
+   in light and dark, said *ship* — keyboard order and focus, the save announced and persisted across a reload, a
+   blocked save reported and reverted, the copy row — with four minor items (the address clipped at 320, the guide
+   link's target size, the label larger than the heading, the Copy button widening), all four applied in CSS.
