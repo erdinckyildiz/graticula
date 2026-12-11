@@ -7,6 +7,7 @@
 | **Decided** | 2026-12-11 |
 | **Supersedes** | — (narrows [ADR-341](ADR-341-an-ai-client-reaches-graticula-over-mcp.md) §6 "No OAuth" and its conditions 4–5) |
 | **Superseded by** | — |
+| **Extended by** | [ADR-344](ADR-344-mcp-catalogs-and-the-gis-tools-behind-them.md), 2026-12-11: a catalog's endpoint is a protected resource of its own, and reverses §5.10 (e) by owner decision the same day: a client id is unique per organisation (D-642) |
 
 ---
 
@@ -186,8 +187,8 @@ token are each refused, a browsing session still exchanges.
   one~~ an hour's life for an unused one (since the review, (h)), one hour for a document, 100 characters for a name.
 - **(d)** Token lifetimes: 30 minutes and 14 days, as the existing server has them, and `offline_access` is what asks for a
   refresh token.
-- **(e)** A metadata client belongs to the organisation that first read it, because `oauth_app.client_id` is globally unique
-  ([D-642](../architecture-debt.md)).
+- **(e)** *(Reversed 2026-12-11 by owner decision, [ADR-344](ADR-344-mcp-catalogs-and-the-gis-tools-behind-them.md) §5.4: a client id is unique per organisation, so each organisation's members connect their own claude.ai.)* ~~A metadata client belongs to the organisation that first read it, because `oauth_app.client_id` is globally unique
+  ([D-642](../architecture-debt.md)).~~
 - **(f)** `resource` is *required*, not merely honoured: a client that omits it is refused (the specification says a client
   MUST send it; a lenient server would issue a token with no audience).
 - **(g)** A token a user is handed by hand has no audience and keeps working as ADR-341 has it
@@ -251,5 +252,5 @@ making an exception for a client whose behaviour a member cannot see; it is a ch
    Host and Platform.Postgres suites pass but for failures that were environmental (`53300 too many clients`, no previous
    host, no PostgreSQL binaries), named in the branch's report.
 4. **Studio's switches reviewed** by the ux-designer agent at 390, 320 and desktop widths. **DISCHARGED 2026-12-11**: the first review's findings regrouped and reworded the AI clients card (commit 56583433, [D-645](../architecture-debt.md)); the re-check passed it as shippable with two minor fixes, both applied (the Copy button's minimum width, and spacing and type size below 600px). Measured after them: the return-address field shows the whole address at desktop width and is clipped at 390 (286 of 297 px) and 320; accepted, since Copy copies the whole address and the page does not scroll sideways.
-5. **The 2026-07-28 revision** — [D-634](../architecture-debt.md). **OPEN**, not begun.
+5. **The 2026-07-28 revision** — [D-634](../architecture-debt.md). **DISCHARGED 2026-12-11** with ADR-341 condition 4, which records how. A connector's sign-in is the same in both eras: the protected-resource metadata and the challenge do not depend on the revision.
 6. **The administration tier through a connector** — [D-641](../architecture-debt.md). *(Deferred with its decision 2026-12-11: the owner decided a connector never administers, so there is nothing to build.)*

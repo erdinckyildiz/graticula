@@ -29394,6 +29394,11 @@ function drawItemKinds() {
         <span><b>Python toolbox</b>
           <span>Publish tools written against grapy as a geoprocessing service your organization can run.</span></span>
       </button>` : ""}
+      <button type="button" class="newtile" id="kindMcpCatalog">
+        <span class="glyph">${icon("analysis")}</span>
+        <span><b>MCP catalog</b>
+          <span>Offer AI assistants a chosen set of tools at an address of its own, for one task or one team.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindNetwork">
         <span class="glyph">${icon("analysis")}</span>
         <span><b>Network analysis service</b>
@@ -35922,6 +35927,8 @@ const DOCUMENT_TYPES = new Set(["PDF", "Microsoft Word", "Microsoft Excel", "Mic
   "Web Scene", "Scene Service",
   // ADR-322 (D-511): a network analysis service is a document whose content is its definition; its page is network-studio.js's.
   "Network Analysis Service",
+  // ADR-344 §5.3: an MCP catalog is a document whose content is its tool names; its page is mcp-catalog-studio.js's.
+  "MCP Catalog",
   // ADR-326: a locator built from a point layer is kept as an item and opens its page, with its source and a try box.
   "Geocoding Service",
   // ADR-324: a stream service is a document whose content is its definition; its page opens the live feed.
@@ -35955,10 +35962,11 @@ const DOC_KINDS = {
   webscene: "Web scene", slpk: "Scene layer", "3tz": "3D tiles layer", locator: "Locator",
   streamservice: "Stream service",
   networkservice: "Network analysis service",
+  mcpcatalog: "MCP catalog",
 };
 
 /** A document whose content is a service's definition rather than a file: no file to replace, no size (ADR-324, ADR-326). */
-const DEFINITION_DOC_KINDS = new Set(["locator", "streamservice", "networkservice"]);
+const DEFINITION_DOC_KINDS = new Set(["locator", "streamservice", "networkservice", "mcpcatalog"]);
 
 /** Whether a document is a network analysis service, for what is said about it alone (ADR-322). */
 const docIsNet = d => d.kind === "networkservice";
@@ -35974,7 +35982,7 @@ const docWords = d => definitionDoc(d)
 
 /** The few letters a document's tile carries, so a PDF and a workbook differ at a glance. */
 const docBadge = d => d.link ? "LINK" : d.kind === "locator" ? "LOC" : d.kind === "webscene" || d.kind === "slpk" ? "3D" : d.kind === "form" ? "FORM" : d.kind === "streamservice" ? "LIVE" : d.app ? "APP"
-  : docIsNet(d) ? "NET"
+  : docIsNet(d) ? "NET" : d.kind === "mcpcatalog" ? "MCP"
   : ({ jpeg: "JPG", docx: "DOC", xlsx: "XLS", pptx: "PPT" })[d.kind] || String(d.kind || "file").toUpperCase();
 
 /** Where a link points, as its host — what a reader needs to tell two links apart (ADR-264). */
@@ -36153,6 +36161,8 @@ async function showDocumentItem(id) {
   if (!again) drawDocScene(doc);
   // ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild — network-studio.js draws them.
   if (typeof netItem === "function") netItem(doc, $("docNetwork"));
+  // ADR-344 §5.3: an MCP catalog's address and tools, and Edit tools — mcp-catalog-studio.js draws them.
+  globalThis.GraticulaMcpStudio?.mcItem?.(doc, $("docMcp"));
   // ADR-326: a locator's source, its fields, its index and a try box — locator-studio.js draws them.
   if (!again) globalThis.GraticulaLocatorStudio?.lcItem?.(doc, $("docLocator"));
   // D-529: drawn again after a share, its warning follows the sharing saved; the try box keeps what it found.
@@ -43765,7 +43775,17 @@ async function showToolbox(name) {
       <button type="button" id="tbShare">Save sharing</button>
       <span class="fill"></span>
       <button type="button" class="danger" id="tbDelete">Delete…</button>
-    </div>` : ""}
+    </div>
+    <section class="tbmcp" aria-labelledby="tbMcpHead">
+      <h4 id="tbMcpHead">AI clients</h4>
+      <div class="tbmcprow">
+        <input type="checkbox" id="tbMcp" aria-describedby="tbMcpHint"${(t.tags || []).some(x => x.toLowerCase() === "mcp") ? " checked" : ""}>
+        <label for="tbMcp">Offer its tools to AI clients</label>
+        <p class="hint" id="tbMcpHint">AI assistants connected to this server (MCP clients) can run these tools for the person who
+          connected them, with that person's permissions. Requires <a href="#/general">Organization › General › AI clients</a> › Offer edit tools.</p>
+      </div>
+      <p id="tbMcpSays" role="status" aria-live="polite"></p>
+    </section>` : ""}
     ${t.tools.map(tool => `
       <section class="tbtool" aria-labelledby="tbh_${h(tool.name)}">
         <h3 id="tbh_${h(tool.name)}">${h(tool.label || tool.name)}</h3>
@@ -43779,6 +43799,39 @@ async function showToolbox(name) {
       </section>`).join("")}`;
   $("tbTitle").focus({ preventScroll: true });
 }
+
+// ADR-344 §5.2: the tag `mcp` offers a toolbox's tools to AI clients; saved as it is ticked, and said where it was ticked.
+document.addEventListener("change", async event => {
+  const box = event.target;
+  if (!(box instanceof HTMLInputElement) || box.id !== "tbMcp") return;
+  const toolbox = (toolboxAnswer.toolboxes || []).find(x => x.name === toolboxShown);
+  const says = $("tbMcpSays");
+  if (!toolbox || !says) return;
+  const offered = box.checked;
+  const tags = (toolbox.tags || []).filter(x => x.toLowerCase() !== "mcp").concat(offered ? ["mcp"] : []);
+  says.classList.remove("bad-inline");
+  says.textContent = "Saving…";
+  box.disabled = true;
+  try {
+    const saved = await api(`/content/toolboxes/${encodeURIComponent(toolbox.name)}/tags`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tags }),
+    });
+    toolbox.tags = saved.tags || tags;
+    // Said with its reach, which is the toolbox's sharing: offering a private toolbox reaches its owner's clients only.
+    const reach = { private: "only you", group: "its groups", organization: "your organization", allorganizations: "every organization", public: "everyone" }[toolbox.sharing] || toolbox.sharing;
+    const what = toolbox.tools.length === 1 ? "Its tool is" : `Its ${toolbox.tools.length} tools are`;
+    says.textContent = offered
+      ? `${what} offered to the AI clients of whoever can run it (now: ${reach}).`
+      : `${what} no longer offered to AI clients.`;
+  } catch (e) {
+    box.checked = !offered;
+    says.textContent = `Not saved: ${e.message}`;
+    says.classList.add("bad-inline");
+  } finally {
+    box.disabled = false;
+    box.focus({ preventScroll: true });
+  }
+});
 
 document.addEventListener("click", async event => {
   const t = event.target instanceof Element ? event.target.closest("[data-tb-run], [data-tb-stop], #tbShare, #tbDelete") : null;

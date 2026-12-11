@@ -106,6 +106,13 @@ public static class Documents
     private static readonly DocumentKind Form = new("form", "application/json", "Form", ".json");
     private static readonly DocumentKind StoryMap = new("storymap", "application/json", "StoryMap", ".json");
 
+    // ADR-344 §5.3: a set of MCP tools offered at an address of its own, /mcp/{id}. Its content is { "tools": [names] }.
+    // Graticula's own type: ArcGIS 12.2's MCP catalogs are server items whose type its public documentation does not name.
+    private static readonly DocumentKind McpCatalog = new("mcpcatalog", "application/json", McpCatalogType, ".json");
+
+    /// <summary>The item type of an MCP catalog — ADR-344 §5.3.</summary>
+    public const string McpCatalogType = "MCP Catalog";
+
     // ADR-269: a scene layer package — a zip of I3S resources, Pro's or this server's own — kept as a file and served as
     // a SceneServer from it. Listed as the scene service it serves; Pro adds it as a "Scene Package" (ScenePackageType).
     private static readonly DocumentKind ScenePackage = new("slpk", "application/octet-stream", "Scene Service", ".slpk");
@@ -249,7 +256,7 @@ public static class Documents
     /// </summary>
     public static IReadOnlyList<DocumentKind> Apps { get; } =
         [Dashboard, WebExperience, WebMappingApplication, Form, StoryMap, WebScene, FeatureServiceLink, MapServiceLink,
-         VectorTileServiceLink, ImageServiceLink, DocumentLink];
+         VectorTileServiceLink, ImageServiceLink, DocumentLink, McpCatalog];
 
     /// <summary>The app or link kind an ArcGIS item type names, or null for one that is not (ADR-264).</summary>
     /// <param name="arcGisType">The item type as a portal client sends it.</param>

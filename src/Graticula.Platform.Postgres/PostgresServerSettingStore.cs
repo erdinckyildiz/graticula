@@ -9,7 +9,7 @@ using Npgsql;
 namespace Graticula.Platform.Postgres;
 
 /// <summary>
-/// Server settings in the platform store's <c>server_setting</c> table — migration 54, ADR-084.
+/// Server settings in the platform store's <c>server_setting</c> table â€” migration 54, ADR-084.
 /// </summary>
 public sealed class PostgresServerSettingStore : IServerSettingStore
 {
@@ -28,13 +28,27 @@ public sealed class PostgresServerSettingStore : IServerSettingStore
     }
 
     /// <summary>
-    /// The settings an organisation makes for itself rather than the system for the machine — ADR-204 §5d: kept per
+    /// The settings an organisation makes for itself rather than the system for the machine â€” ADR-204 Â§5d: kept per
     /// tenant, under a name that carries the tenant, for every tenant but the default, whose rows keep the names they
     /// always had. The rest are the system's and are one per deployment.
     /// </summary>
+    /// <remarks>
+    /// <b><c>mcp</c> joined on 2026-12-11 (ADR-344 Â§5.4.1).</b> The switch for AI clients â€” which tiers <c>/mcp</c> offers and which
+    /// ways of signing in a connector may use â€” is an organisation's decision, and ADR-344 called it per organisation "already".
+    /// It was not: it was missing from this list, so one organisation's administrator turning the edit tier on or <c>/mcp</c> off
+    /// did so for every organisation of the deployment. Found by the two-organisation conformance test that sets different
+    /// switches at two hosts. A non-default organisation that had written it reads the default again (read tier) until it
+    /// sets its own; the default organisation's row keeps its name.
+    /// <para>
+    /// <b><c>locator_order</c> joined the same day, for the same reason</b>: <c>/admin/settings/locators</c> is on the tenant
+    /// administrator's allowlist (<c>TenantRouting.OrganisationOwn</c>), so each organisation's administrator orders its
+    /// own geocoders, and the order was stored once for the deployment. Found by asking, after <c>mcp</c>, which other
+    /// allowlisted setting was missing here (D-46).
+    /// </para>
+    /// </remarks>
     private static readonly HashSet<string> Organisational = new(StringComparer.Ordinal)
     {
-        "basemap_gallery", "default_basemap", "secondFactor.required", "item_comments",
+        "basemap_gallery", "default_basemap", "secondFactor.required", "item_comments", "mcp", "locator_order",
     };
 
     /// <summary>The name a setting is stored under for the tenant of the work in progress.</summary>

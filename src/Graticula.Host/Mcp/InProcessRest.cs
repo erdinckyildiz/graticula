@@ -125,7 +125,10 @@ internal sealed class InProcessRest : IRestDispatcher
             Method = request.Method,
             Scheme = _outer.Request.Scheme,
             PathBase = string.Empty,
-            Path = request.Path,
+            // Kestrel hands the pipeline the decoded path and keeps the raw one in RawTarget; a task or service whose name has a
+            // space reaches here escaped segment by segment, and left escaped it would be looked for with a literal "%20".
+            // Decoded per segment, and an escaped slash stays "%2F" as Kestrel leaves it, so a segment never becomes two.
+            Path = Decoded(request.Path),
             QueryString = Query(request.Query).Value ?? string.Empty,
             RawTarget = request.Path + Query(request.Query).Value,
             Headers = headers,
@@ -191,6 +194,12 @@ internal sealed class InProcessRest : IRestDispatcher
     private static RestAnswer Refusal(int status, string message) =>
         new(status, "application/json", Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(
             new { error = new { code = status, message, details = Array.Empty<string>() } })));
+
+    /// <summary>A path decoded the way Kestrel decodes a request line: every escape but the slash's.</summary>
+    /// <param name="path">The path as the tool escaped it.</param>
+    /// <returns>The decoded path.</returns>
+    internal static string Decoded(string path) =>
+        string.Join('/', path.Split('/').Select(segment => Uri.UnescapeDataString(segment).Replace("/", "%2F", StringComparison.Ordinal)));
 
     private static QueryString Query(IReadOnlyDictionary<string, string>? query) =>
         query is null || query.Count == 0

@@ -29,7 +29,7 @@ internal static partial class McpCatalog
     public const int MostAttachmentBytes = 512 * 1024;
 
     /// <summary>The catalogue.</summary>
-    public static IReadOnlyList<McpTool> Tools { get; } = [.. Build(), .. BuildAdmin()];
+    public static IReadOnlyList<McpTool> Tools { get; } = [.. Build(), .. BuildGis(), .. BuildAdmin()];
 
     private static List<McpTool> Build() =>
     [

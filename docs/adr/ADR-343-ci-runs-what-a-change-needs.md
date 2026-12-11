@@ -94,5 +94,5 @@ None recorded.
 
 ## Conditions
 
-1. **The first runs do what §5 says.** A dispatch of a documentation-only change runs `what changed` and `registers` and skips the rest. A Host-only change skips the four provider jobs. **OPEN.**
+1. **The first runs do what §5 says.** A dispatch of a documentation-only change runs `what changed` and `registers` and skips the rest. A Host-only change skips the four provider jobs. **DISCHARGED 2026-12-11**: run 48817761603 (`since` = the commit itself, an empty change) ran `what changed` and `registers` and skipped the rest, green in 49 seconds; run 48821835831 (Host and test changes since 051f0135) skipped the four provider jobs and ran the rest, green; run 48824449313, measured from `main`, ran everything and was the release candidate's.
 2. **The closure is checked against a provider failure.** Condition 2 stays open until either a skipped provider job has been followed by a full run that passed, or the trigger in §9 fires. **OPEN.**

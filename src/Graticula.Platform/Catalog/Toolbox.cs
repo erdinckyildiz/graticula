@@ -20,6 +20,7 @@ namespace Graticula.Platform.Catalog;
 /// <param name="Tools">Its tools and their parameters as the fenced describe run read them, a JSON array.</param>
 /// <param name="Created">When.</param>
 /// <param name="SharedWith">The groups it is shared with.</param>
+/// <param name="Tags">Its item's tags; <c>mcp</c> offers its tools to AI clients (ADR-344 §5.2).</param>
 public sealed record Toolbox(
     string Id,
     string Name,
@@ -30,7 +31,8 @@ public sealed record Toolbox(
     string FileName,
     string Tools,
     DateTimeOffset Created,
-    IReadOnlyList<Guid>? SharedWith = null);
+    IReadOnlyList<Guid>? SharedWith = null,
+    IReadOnlyList<string>? Tags = null);
 
 /// <summary>Published toolboxes — ADR-223.</summary>
 public interface IToolboxStore
@@ -70,4 +72,11 @@ public interface IToolboxStore
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>Whether it was found.</returns>
     Task<bool> ShareAsync(string id, SharingScope sharing, CancellationToken cancellationToken);
+
+    /// <summary>Replaces its item's tags.</summary>
+    /// <param name="id">The item id.</param>
+    /// <param name="tags">The tags, already cleaned.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>Whether it was found.</returns>
+    Task<bool> TagAsync(string id, IReadOnlyList<string> tags, CancellationToken cancellationToken);
 }

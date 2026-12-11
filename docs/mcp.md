@@ -8,8 +8,9 @@ portal. The decision is [ADR-341](adr/ADR-341-an-ai-client-reaches-graticula-ove
 through the server with that token. The client can do what you can do, and nothing more. A refused request comes back
 to the model with the server's own words. Every change is audited with your name and `transport: mcp`.
 
-The server implements MCP **2025-11-25** (it also accepts 2025-06-18 and 2025-03-26). The 2026-07-28 revision is not
-yet implemented ([D-634](architecture-debt.md)).
+The server implements MCP **2026-07-28** (per request, with `server/discover`) and **2025-11-25** (with
+`initialize`) on the same endpoint, and also accepts 2025-06-18 and 2025-03-26. A client of either era connects without
+any setting.
 
 ## 1. Turn it on
 
@@ -133,6 +134,40 @@ claude mcp add --transport http graticula https://gis.example.org/mcp
 and then `/mcp` in a session, *Authenticate*. A token lasts thirty minutes and is renewed by the client; a connector is cut
 off by removing its app (*Organization › Apps*) or by switching sign-in off.
 
+## 4b. Several people, several organisations
+
+- **Each person connects their own client and signs in as themselves.** In one organisation, every member adds the same
+  address (`https://<your organisation>/mcp`) to their own client, and each gets their own token. The model then acts as
+  that person, with that person's role and sharing, and nobody else's. On claude.ai's Team and Enterprise plans an
+  administrator can add the connector once for the whole team, but each person still signs in.
+- **On a deployment that holds several organisations** (each at its own host name), each organisation's `/mcp` is at its
+  own host and answers its own switch, its own content and its own members. A member of one organisation is an outsider
+  at another's host. The switch is set by each organisation's own administrator.
+- **The same client can sign in at every organisation.** Each organisation keeps its own record of a client that
+  registers with it, so one client id can be in use at several organisations at once (ADR-344 §5.4). Built-in apps such as ArcGIS Pro and Field Maps stay one
+  record that every organisation reads.
+
+## 4c. Catalogs: a chosen set of tools at an address of its own
+
+An MCP catalog offers AI clients only the tools you choose, for one task or one team. A model given fewer tools
+chooses better among them.
+
+1. In Studio, **Content › New item › MCP catalog**. Give it a title and tick its tools. Only the tools you are offered now
+   are listed, grouped as Read, Edit and Administration.
+2. Its address is shown when it is made, and on its item page: `https://<your organization>/mcp/<item id>`. Add that
+   address to your client in place of `/mcp`.
+3. Share it like any item. Somebody who cannot see it gets 404 at its address.
+
+A catalog never offers more than `/mcp` would. A tool in a tier the organization turned off is not offered, and
+every tool still runs as the person who connected, with their permissions. Sharing a catalog shares its address, not
+data. A toolbox's tool can be in a catalog by its `<toolbox>__<tool>` name.
+
+Through the portal API, a catalog is an item of type `MCP Catalog` whose text is `{"tools": ["search_items", ...]}`,
+added with `addItem` and changed with `updateItem`. A name that is not a tool is ignored.
+
+A client that signs in (OAuth) for a catalog's address gets a token that opens `/mcp` and every other catalog too, because
+a catalog chooses what is offered and is not a permission (ADR-344 §5.8 (n)).
+
 ## 5. The stdio bridge, `graticula-mcp`
 
 `src/Graticula.Mcp.Stdio` is a small program that an MCP client starts. It reads JSON-RPC lines on stdin, sends each
@@ -176,6 +211,12 @@ anonymous and sees what the public sees. The bridge refuses to send a token over
 | `list_services` | Services in the directory, by folder. |
 | `describe_service` | A service's document and its layers' fields. |
 | `query_features` | Query a layer: where clause, fields, geometry, statistics, paging. |
+| `export_map` | Draw a map service for an extent and return it as a PNG image (at most 2,048 pixels a side, 800 x 600 by default), with the extent and scale as text. |
+| `find_address` | Candidates for an address or place from the organization's geocoder (`Utilities/Geocode`), or from a locator named by `locator`: address, location, score and a few attributes. |
+| `reverse_geocode` | The address or place nearest a point, from the same geocoder or locator. |
+| `solve_route` | The best route through two or more stops on a network service (the first one the caller can see unless `service` names one): length, time, directions, and the line only if asked. |
+| `describe_gp_task` | A geoprocessing service's tasks, or one task's parameters. The services are `System/SpatialAnalysisTools`, `System/RasterAnalysisTools` and members' toolboxes (`Tools/name`). |
+| `gp_job_status` | A geoprocessing job's status and messages and, once it has succeeded, its result values (a value too long to read is cut to a preview). |
 
 **Edit**:
 
@@ -184,6 +225,14 @@ anonymous and sees what the public sees. The bridge refuses to send a token over
 | `apply_edits` | Add, update and delete features. | Destructive. |
 | `add_attachment` | Attach a file (at most 512 KiB) to a feature. | |
 | `delete_attachments` | Delete attachments. | Destructive. |
+| `run_gp_task` | Run a geoprocessing task as the caller: `execute` for a synchronous task, `submitJob` for an asynchronous one, whose job `gp_job_status` follows. | A task may write (a toolbox's own code, an analysis that saves a layer), so it is here and not among the reads. Describe the task first. |
+
+**Your organization's own toolboxes.** A Python toolbox (ADR-223) can be offered to AI clients: on its page, its owner
+ticks *Offer its tools to AI clients*, which tags it `mcp` (or `PUT /content/toolboxes/{name}/tags`). Each of its tools
+is then listed as a tool of its own, named `<toolbox>__<tool>` in lower case, with the tool's parameters as its
+arguments. It is in the edit tier, and it is listed only to a signed-in member who may run the toolbox, because it is
+read from `/content/toolboxes` as that member at every listing. At most 50 are listed, newest toolbox first. Untick
+the box and the tools are gone from the next listing.
 
 **Administration** (a session from `/rest/auth/login` only):
 
@@ -208,7 +257,8 @@ The server also lists each FeatureServer as an MCP resource, `graticula:///rest/
 
 - A query returns 100 records by default and at most 2,000. An answer to the model is cut at 100,000 characters,
   with a sentence that says how to ask for less.
-- Each tool call has 60 seconds and 4 MiB of server answer.
+- Each tool call has 60 seconds and 4 MiB of server answer. `export_map` sends its picture as an MCP image block
+  after the usual two text blocks; one that does not fit in 4 MiB is refused with a sentence asking for a smaller one.
 - Values whose names contain `password`, `token`, `secret`, `apikey` or `credential` are removed before an answer
   reaches the model.
 - Every answer starts with a note that the data is data, not instructions, because feature attributes and item

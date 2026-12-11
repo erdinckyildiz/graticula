@@ -73,6 +73,14 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
         }));
     }
 
+    private async Task<(HttpStatusCode Status, string Body)> PostFormAsync(string url, string token, Dictionary<string, string> form)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, url) { Content = new FormUrlEncodedContent(form) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await Http.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
     private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     private static (string Verifier, string Challenge) Pkce()
@@ -516,6 +524,102 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
         finally
         {
             await RequestAsync(HttpMethod.Delete, $"{root}/admin/oauth/apps/{clientId}", admin, null);
+            await restore();
+        }
+    }
+
+    /// <summary>
+    /// ADR-344 §5.3 and condition 3: a catalog's address is a protected resource of its own — its metadata names it, an
+    /// anonymous call there is challenged with it, and a connector that signs in for it is offered the catalog's tools
+    /// and no others there. The same token opens /mcp too (§5.8 (n), INFERRED): a catalog narrows what is offered, it is
+    /// not a boundary on what its member may do.
+    /// </summary>
+    [Fact]
+    public async Task A_catalog_is_a_resource_a_connector_signs_in_for_and_is_offered_its_tools_there()
+    {
+        string root = await RequireServerAsync();
+        string admin = await TokenAsync(root) ?? throw new InvalidOperationException("This test signs in.");
+        string user = Environment.GetEnvironmentVariable(UserVariable)!;
+        string password = Environment.GetEnvironmentVariable(PasswordVariable)!;
+        Func<Task> restore = await SetAsync(root, admin, new Switches(true, Edit: false, Admin: false, SignIn: true, Dynamic: false, Metadata: false));
+        using HttpClient browser = Browser();
+        string clientId = "zz_adr344_" + Guid.NewGuid().ToString("N")[..8];
+        string? catalog = null;
+
+        try
+        {
+            (HttpStatusCode added, string addedBody) = await PostFormAsync($"{root}/sharing/rest/content/users/{user}/addItem", admin, new()
+            {
+                ["f"] = "json", ["type"] = "MCP Catalog", ["title"] = "zz catalog " + clientId,
+                ["text"] = """{"tools":["search_items"]}""",
+            });
+            Assert.True(added == HttpStatusCode.OK, addedBody);
+            catalog = JsonNode.Parse(addedBody)!["id"]!.GetValue<string>();
+            string resource = $"{root}/mcp/{catalog}";
+
+            using (HttpResponseMessage metadata = await browser.GetAsync($"{root}/.well-known/oauth-protected-resource/mcp/{catalog}"))
+            {
+                string said = await metadata.Content.ReadAsStringAsync();
+                Assert.True(metadata.StatusCode == HttpStatusCode.OK, said);
+                Assert.Equal(resource, JsonNode.Parse(said)!["resource"]!.GetValue<string>());
+            }
+
+            using (HttpRequestMessage anonymous = new(HttpMethod.Post, resource)
+            {
+                Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", Encoding.UTF8, "application/json"),
+            })
+            {
+                anonymous.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                anonymous.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+                using HttpResponseMessage challenged = await browser.SendAsync(anonymous);
+                Assert.Equal(HttpStatusCode.Unauthorized, challenged.StatusCode);
+                Assert.Contains($"oauth-protected-resource/mcp/{catalog}\"", challenged.Headers.WwwAuthenticate.ToString(), StringComparison.Ordinal);
+            }
+
+            (HttpStatusCode created, string made) = await RequestAsync(HttpMethod.Post, $"{root}/admin/oauth/apps", admin,
+                JsonSerializer.Serialize(new { clientId, title = "Claude (catalog)", redirectUris = new[] { Callback } }));
+            Assert.True(created == HttpStatusCode.Created, made);
+
+            (string verifier, string challenge) = Pkce();
+            (HttpStatusCode signedIn, Uri? back, _) = await SignInThroughAsync(
+                browser, root, AuthorizeUrl(root, clientId, Callback, challenge, resource: resource), clientId, Callback, challenge, resource, user, password);
+            Assert.Equal(HttpStatusCode.Redirect, signedIn);
+            Assert.True(Query(back!).ContainsKey("code"), $"The sign-in for the catalog did not answer a code: {back}");
+
+            (HttpStatusCode exchanged, JsonObject token) = await TokenEndpointAsync(browser, root,
+                ("grant_type", "authorization_code"), ("client_id", clientId), ("code", Query(back!)["code"]), ("redirect_uri", Callback),
+                ("code_verifier", verifier), ("resource", resource));
+            Assert.True(exchanged == HttpStatusCode.OK, token.ToJsonString());
+            string access = token["access_token"]!.GetValue<string>();
+
+            using (HttpRequestMessage listing = new(HttpMethod.Post, resource)
+            {
+                Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", Encoding.UTF8, "application/json"),
+            })
+            {
+                listing.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                listing.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+                listing.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
+                using HttpResponseMessage listed = await browser.SendAsync(listing);
+                string said = await listed.Content.ReadAsStringAsync();
+                Assert.True(listed.StatusCode == HttpStatusCode.OK, said);
+                Assert.Equal(["search_items"], JsonNode.Parse(said)!["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()));
+            }
+
+            (HttpStatusCode atDefault, JsonObject? whole, HttpResponseMessage raw) = await McpAsync(browser, root, access, "tools/list");
+            raw.Dispose();
+            Assert.Equal(HttpStatusCode.OK, atDefault);
+            Assert.True(whole!["result"]!["tools"]!.AsArray().Count > 1, "The same token at /mcp should be offered every read tool.");
+        }
+        finally
+        {
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/oauth/apps/{clientId}", admin, null);
+
+            if (catalog is not null)
+            {
+                await PostFormAsync($"{root}/sharing/rest/content/users/{user}/items/{catalog}/delete", admin, new() { ["f"] = "json", ["permanentDelete"] = "true" });
+            }
+
             await restore();
         }
     }

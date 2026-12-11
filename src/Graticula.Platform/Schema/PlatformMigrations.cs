@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(152);
+    public static SchemaVersion ComponentSchemaVersion => new(153);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -180,6 +180,7 @@ public static class PlatformMigrations
         AMembersJobsGoWithThemV150,
         AMemberKeepsAppResourcesV151,
         ARemoteAiClientSignsInV152,
+        AClientIdIsAnOrganisationsOwnV153,
     ]);
 
     /// <summary>
@@ -740,6 +741,153 @@ public static class PlatformMigrations
         "alter table oauth_app add column if not exists registered_from text null",
 
         "create index if not exists oauth_app_kind on oauth_app (kind) where kind <> 'registered'");
+
+    /// <summary>
+    /// A client id is unique within an organisation, not across the deployment — D-642, ADR-344 §5.4.3.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The defect.</b> <c>oauth_app.client_id</c> was the table's primary key, and <c>oauth_code</c> and
+    /// <c>oauth_refresh</c> referenced it by that column alone. Since migration 100 the table is floored by organisation, so in a
+    /// deployment of several the first organisation to see a client id owned its row and every other organisation had the id
+    /// <i>taken but hidden</i>: claude.ai's client id is the same https address everywhere (ADR-342's metadata documents), so
+    /// only the first organisation's members could ever sign in with it.
+    /// </para>
+    /// <para>
+    /// <b>The key.</b> <c>(tenant_id, client_id)</c>: one client id may exist once per organisation (a), and the foreign keys
+    /// of codes and refresh tokens become composite, <c>(app_tenant_id, client_id)</c>, with <c>on delete cascade</c>, so deleting
+    /// an app still removes what was issued through it (c) — and so does purging the organisation that owns it.
+    /// </para>
+    /// <para>
+    /// <b>Why <c>app_tenant_id</c> and not the organisation the code is written in.</b> A built-in app (ArcGIS Pro, the Python API,
+    /// Field Maps) is a row of the default organisation that every organisation reads (migration 115), and its codes and
+    /// refresh tokens are written in <i>whichever</i> organisation the member signs in at. A foreign key on the writing
+    /// organisation would therefore fail for every built-in app outside the first organisation. The column names the organisation
+    /// that owns the <i>app row</i>, which for a built-in app is the default organisation wherever the code is written.
+    /// A <c>before insert</c> trigger fills it from the one app row the writer can see (its own, or a built-in), so no caller
+    /// supplies it — a build before this one inserts codes as it always did, and an app the writer cannot see is refused with
+    /// <c>foreign_key_violation</c> exactly as before.
+    /// </para>
+    /// <para>
+    /// <b>A built-in id stays unique across the deployment (b).</b> A second trigger refuses an app whose id is already a
+    /// built-in app's in another organisation, and a built-in app whose id another organisation already uses, with
+    /// <c>unique_violation</c> — so no organisation can register <c>arcgisprodesktop</c> and shadow Pro's, and the one row every
+    /// organisation reads stays the only one. A trigger rather than an exclusion constraint, which would need the
+    /// <c>btree_gist</c> extension and the right to create it.
+    /// </para>
+    /// <para>
+    /// <b>Expand.</b> Columns that are filled for every writer, a trigger an older build never notices, and a key whose old
+    /// shape nothing an older build <i>reads</i> depends on: an older node still lists, finds, signs in through and deletes an app.
+    /// <b>What it cannot do is register one</b>: its <c>on conflict (client_id)</c> names an index that no longer exists, so an
+    /// older node's <i>Register an app</i> in Studio and a self-registration or metadata client (ADR-342) answer an error until
+    /// that node is upgraded. Both are administrator-initiated or switched off by default, and the window is the length of an
+    /// upgrade (D-644 is the same shape). Not a contract: a contract raises the minimum reader and closes the rollback door, and
+    /// a node that must be rolled back to is still able to serve every sign-in.
+    /// </para>
+    /// <para>
+    /// <b>Existing rows.</b> Each code and refresh token is given the organisation of the one app it named, which was unique
+    /// until this migration. Every statement can run twice: the key swap runs only while the key is still the old one.
+    /// </para>
+    /// </remarks>
+    private static Migration AClientIdIsAnOrganisationsOwnV153 => Migration.Expand(
+        new SchemaVersion(153),
+        "A client id is unique within an organisation, and a built-in app's id across the deployment (D-642, ADR-344).",
+
+        "alter table oauth_code add column if not exists app_tenant_id uuid null",
+
+        "alter table oauth_refresh add column if not exists app_tenant_id uuid null",
+
+        // Until the key moves, a client id names one app, so the organisation to give each existing grant is unambiguous.
+        "update oauth_code c set app_tenant_id = a.tenant_id from oauth_app a where a.client_id = c.client_id and c.app_tenant_id is null",
+
+        "update oauth_refresh r set app_tenant_id = a.tenant_id from oauth_app a where a.client_id = r.client_id and r.app_tenant_id is null",
+
+        """
+        create or replace function oauth_grant_names_its_app() returns trigger language plpgsql as $$
+        begin
+            if new.app_tenant_id is null then
+                -- The app row the writer can see: its own organisation's, or a built-in app (the floor and the select policy of
+                -- migration 115 decide which). An organisation cannot hold an id a built-in app has, so there is at most one.
+                select a.tenant_id into new.app_tenant_id
+                from oauth_app a
+                where a.client_id = new.client_id
+                order by (a.tenant_id = graticula_tenant()) desc nulls last, a.builtin desc, a.tenant_id
+                limit 1;
+
+                if new.app_tenant_id is null then
+                    raise foreign_key_violation using message = 'The client ' || new.client_id || ' is not an app of this organisation.';
+                end if;
+            end if;
+
+            return new;
+        end $$
+        """,
+
+        "drop trigger if exists oauth_code_names_its_app on oauth_code",
+
+        "create trigger oauth_code_names_its_app before insert on oauth_code for each row execute function oauth_grant_names_its_app()",
+
+        "drop trigger if exists oauth_refresh_names_its_app on oauth_refresh",
+
+        "create trigger oauth_refresh_names_its_app before insert on oauth_refresh for each row execute function oauth_grant_names_its_app()",
+
+        "alter table oauth_code alter column app_tenant_id set not null",
+
+        "alter table oauth_refresh alter column app_tenant_id set not null",
+
+        // The key swap, only while the key is still client_id alone. The old foreign keys depend on it and go first.
+        """
+        do $$
+        declare pk text;
+        begin
+            select c.conname into pk
+            from pg_constraint c
+            where c.conrelid = 'oauth_app'::regclass and c.contype = 'p'
+              and c.conkey = array[(select attnum from pg_attribute where attrelid = 'oauth_app'::regclass and attname = 'client_id')];
+
+            if pk is not null then
+                alter table oauth_code drop constraint if exists oauth_code_client_id_fkey;
+                alter table oauth_refresh drop constraint if exists oauth_refresh_client_id_fkey;
+                execute format('alter table oauth_app drop constraint %I', pk);
+                alter table oauth_app add constraint oauth_app_pkey primary key (tenant_id, client_id);
+            end if;
+        end $$
+        """,
+
+        "alter table oauth_code drop constraint if exists oauth_code_app_fkey",
+
+        """
+        alter table oauth_code add constraint oauth_code_app_fkey
+            foreign key (app_tenant_id, client_id) references oauth_app (tenant_id, client_id) on delete cascade
+        """,
+
+        "alter table oauth_refresh drop constraint if exists oauth_refresh_app_fkey",
+
+        """
+        alter table oauth_refresh add constraint oauth_refresh_app_fkey
+            foreign key (app_tenant_id, client_id) references oauth_app (tenant_id, client_id) on delete cascade
+        """,
+
+        "create index if not exists oauth_code_app on oauth_code (app_tenant_id, client_id)",
+
+        "create index if not exists oauth_refresh_app on oauth_refresh (app_tenant_id, client_id)",
+
+        """
+        create or replace function oauth_app_id_is_a_built_ins() returns trigger language plpgsql as $$
+        begin
+            if exists (
+                select 1 from oauth_app o
+                where o.client_id = new.client_id and o.tenant_id <> new.tenant_id and (o.builtin or new.builtin)) then
+                raise unique_violation using message = 'The client id ' || new.client_id || ' belongs to a built-in app.';
+            end if;
+
+            return new;
+        end $$
+        """,
+
+        "drop trigger if exists oauth_app_id_is_a_built_ins on oauth_app",
+
+        "create trigger oauth_app_id_is_a_built_ins before insert on oauth_app for each row execute function oauth_app_id_is_a_built_ins()");
 
     /// <summary>
     /// A member keeps files for the apps they use, as Portal's user app resources — ADR-321 §5.7, D-504.

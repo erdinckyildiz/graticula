@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Platform.Catalog;
@@ -17,7 +18,7 @@ public sealed class PostgresToolboxStore : IToolboxStore
 {
     private const string Columns =
         "replace(i.id::text, '-', ''), t.name, i.title, i.owner_principal_id, p.name, i.sharing, t.file_name, t.tools::text, "
-        + "t.created_at, coalesce((select array_agg(gm.group_id) from item_group gm where gm.item_id = i.id), '{}'::uuid[])";
+        + "t.created_at, coalesce((select array_agg(gm.group_id) from item_group gm where gm.item_id = i.id), '{}'::uuid[]), i.tags";
 
     private const string From =
         "from item i join toolbox t on t.item_id = i.id join principal p on p.id = i.owner_principal_id where i.kind = 'toolbox'";
@@ -114,6 +115,23 @@ public sealed class PostgresToolboxStore : IToolboxStore
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
+    /// <inheritdoc/>
+    public async Task<bool> TagAsync(string id, IReadOnlyList<string> tags, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+
+        if (!WebMaps.IsId(id))
+        {
+            return false;
+        }
+
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            "update item set tags = @tags where id = @id::uuid and kind = 'toolbox'");
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("tags", NpgsqlDbType.Array | NpgsqlDbType.Text, tags.ToArray());
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
     private static Toolbox Read(NpgsqlDataReader reader) => new(
         reader.GetString(0),
         reader.GetString(1),
@@ -124,5 +142,6 @@ public sealed class PostgresToolboxStore : IToolboxStore
         reader.GetString(6),
         reader.GetString(7),
         reader.GetFieldValue<DateTimeOffset>(8),
-        reader.GetFieldValue<Guid[]>(9));
+        reader.GetFieldValue<Guid[]>(9),
+        reader.GetFieldValue<string[]>(10));
 }

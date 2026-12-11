@@ -16,10 +16,10 @@ internal enum McpTiers
     /// <summary>MCP is off.</summary>
     None = 0,
 
-    /// <summary>Search, describe, query and read.</summary>
+    /// <summary>Search, describe, query, draw a map, find a place, solve a route, and read a geoprocessing job.</summary>
     Read = 1,
 
-    /// <summary>Feature edits and attachments.</summary>
+    /// <summary>Feature edits and attachments, and running a geoprocessing task.</summary>
     Edit = 2,
 
     /// <summary>Services, sharing, members and groups.</summary>
@@ -70,7 +70,8 @@ internal sealed record McpAnnotations(bool ReadOnly, bool Destructive, bool Idem
 /// <param name="IsError">Whether the call failed — REST refused, or an argument was wrong.</param>
 /// <param name="Resource">What was acted on, for the audit row, or null.</param>
 /// <param name="Status">REST's status, for the audit row, or null when no REST call was made.</param>
-internal sealed record McpToolResult(JsonNode Value, bool IsError, string? Resource = null, int? Status = null)
+/// <param name="Image">A picture sent beside the answer as MCP image content, or null (ADR-344 §5.1, <c>export_map</c>).</param>
+internal sealed record McpToolResult(JsonNode Value, bool IsError, string? Resource = null, int? Status = null, McpImage? Image = null)
 {
     /// <summary>A wrong argument, said so the model can correct it.</summary>
     /// <param name="message">What is wrong.</param>
@@ -109,8 +110,22 @@ internal sealed record McpToolResult(JsonNode Value, bool IsError, string? Resou
     /// <returns>The result.</returns>
     public static McpToolResult Ok(JsonNode value, string? resource = null, int status = 200) => new(value, false, resource, status);
 
+    /// <summary>A success that carries a picture beside its text.</summary>
+    /// <param name="value">The answer, which describes the picture.</param>
+    /// <param name="image">The picture.</param>
+    /// <param name="resource">What was acted on.</param>
+    /// <param name="status">REST's status.</param>
+    /// <returns>The result.</returns>
+    public static McpToolResult WithImage(JsonNode value, McpImage image, string? resource = null, int status = 200) =>
+        new(value, false, resource, status, image);
+
     private static string Clip(string text, int most) => text.Length <= most ? text : text[..most] + "…";
 }
+
+/// <summary>A picture a tool answers with: MCP image content, <c>{type:"image", data:base64, mimeType}</c>.</summary>
+/// <param name="Bytes">The encoded picture.</param>
+/// <param name="MimeType">Its media type, e.g. <c>image/png</c>.</param>
+internal sealed record McpImage(byte[] Bytes, string MimeType);
 
 /// <summary>What a tool runs with.</summary>
 /// <param name="Caller">Who is calling.</param>

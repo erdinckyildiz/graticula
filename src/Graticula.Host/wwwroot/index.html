@@ -1276,8 +1276,8 @@
       <div id="mcpSetTiers" hidden>
         <label class="check"><input type="checkbox" id="mcpSetEdit" aria-describedby="mcpSetEditHint"> Offer edit
           tools</label>
-        <p class="hint" id="mcpSetEditHint">Add, change and delete features and attachments
-          (<span id="mcpSetEditCount"></span>).</p>
+        <p class="hint" id="mcpSetEditHint">Add, change and delete features and attachments, and run
+          geoprocessing tasks (<span id="mcpSetEditCount"></span>).</p>
         <label class="check"><input type="checkbox" id="mcpSetAdmin" aria-describedby="mcpSetAdminHint"> Offer
           administration tools</label>
         <p class="hint" id="mcpSetAdminHint">Publish, start and stop services, share and delete items, manage members
@@ -2162,6 +2162,7 @@
         <div class="panel formpanel" id="docFormResults" hidden></div>
         <!-- ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild, drawn by netItem. -->
         <div class="panel pad" id="docNetwork" hidden></div>
+        <div class="panel pad" id="docMcp" hidden></div>
         <div class="panel" id="docAbout"></div>
         <!-- ADR-267: the item's metadata and the comments members leave on it, drawn by imcLoad. -->
         <div class="panel imcpanel" id="docImc" data-imc></div>
@@ -3105,7 +3106,7 @@
   </section>
 
   <section class="view" id="view-service">
-    <div id="editHead">
+    <div class="edithead">
       <div class="crumbs" id="serviceCrumb"></div>
       <div class="right">
         <!--
@@ -3494,7 +3495,7 @@
 </section>
 
   <section class="view" id="view-layer">
-    <div id="editHead">
+    <div class="edithead">
       <div class="crumbs" id="editCrumb"></div>
       <div class="right">
         <!--
@@ -4091,6 +4092,7 @@
 <script src="stream-studio.js" defer></script>
 <script src="change-tracking-studio.js" defer></script>
 <script src="mcp-settings.js" defer></script>
+<script src="mcp-catalog-studio.js" defer></script>
 </body>
 </html>
 

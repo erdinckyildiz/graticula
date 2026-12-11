@@ -93,6 +93,25 @@ public sealed class McpInProcessRestTests
     }
 
     [Fact]
+    public async Task A_name_with_a_space_reaches_the_pipeline_decoded_as_kestrel_hands_it_over()
+    {
+        InProcessRest rest = new(Outer("Bearer abc.def"), EchoAsync);
+
+        RestAnswer answer = await rest.SendAsync(
+            new RestRequest("GET", "/rest/services/Utilities/PrintingTools/GPServer/Get%20Layout%20Templates%20Info%20Task"), CancellationToken.None);
+
+        Assert.Equal("/rest/services/Utilities/PrintingTools/GPServer/Get Layout Templates Info Task", answer.Json!["path"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void An_escaped_slash_stays_escaped_so_one_segment_does_not_become_two()
+    {
+        Assert.Equal("/rest/services/a%2Fb/FeatureServer", InProcessRest.Decoded("/rest/services/a%2Fb/FeatureServer"));
+        Assert.Equal("/rest/services/a%2Fb/FeatureServer", InProcessRest.Decoded("/rest/services/a%2fb/FeatureServer"));
+        Assert.Equal("/x/a b/c", InProcessRest.Decoded("/x/a%20b/c"));
+    }
+
+    [Fact]
     public async Task Only_a_bearer_header_is_carried()
     {
         InProcessRest rest = new(Outer("Basic dXNlcjpwYXNz"), EchoAsync);
