@@ -104,6 +104,14 @@ public sealed class McpInProcessRestTests
     }
 
     [Fact]
+    public void An_escaped_slash_stays_escaped_so_one_segment_does_not_become_two()
+    {
+        Assert.Equal("/rest/services/a%2Fb/FeatureServer", InProcessRest.Decoded("/rest/services/a%2Fb/FeatureServer"));
+        Assert.Equal("/rest/services/a%2Fb/FeatureServer", InProcessRest.Decoded("/rest/services/a%2fb/FeatureServer"));
+        Assert.Equal("/x/a b/c", InProcessRest.Decoded("/x/a%20b/c"));
+    }
+
+    [Fact]
     public async Task Only_a_bearer_header_is_carried()
     {
         InProcessRest rest = new(Outer("Basic dXNlcjpwYXNz"), EchoAsync);
