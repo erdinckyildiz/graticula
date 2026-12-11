@@ -2162,6 +2162,7 @@
         <div class="panel formpanel" id="docFormResults" hidden></div>
         <!-- ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild, drawn by netItem. -->
         <div class="panel pad" id="docNetwork" hidden></div>
+        <div class="panel pad" id="docMcp" hidden></div>
         <div class="panel" id="docAbout"></div>
         <!-- ADR-267: the item's metadata and the comments members leave on it, drawn by imcLoad. -->
         <div class="panel imcpanel" id="docImc" data-imc></div>
@@ -3105,7 +3106,7 @@
   </section>
 
   <section class="view" id="view-service">
-    <div id="editHead">
+    <div class="edithead">
       <div class="crumbs" id="serviceCrumb"></div>
       <div class="right">
         <!--
@@ -3494,7 +3495,7 @@
 </section>
 
   <section class="view" id="view-layer">
-    <div id="editHead">
+    <div class="edithead">
       <div class="crumbs" id="editCrumb"></div>
       <div class="right">
         <!--
@@ -4091,6 +4092,7 @@
 <script src="stream-studio.js" defer></script>
 <script src="change-tracking-studio.js" defer></script>
 <script src="mcp-settings.js" defer></script>
+<script src="mcp-catalog-studio.js" defer></script>
 </body>
 </html>
 

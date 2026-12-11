@@ -35,6 +35,9 @@ internal static class McpEndpoints
     /// <summary>The endpoint's path.</summary>
     public const string Path = "/mcp";
 
+    /// <summary>2026-07-28's <c>MissingRequiredClientCapabilityError</c>.</summary>
+    private const int MissingCapability = -32021;
+
     /// <summary>The setting's name in the server settings store.</summary>
     public const string Setting = "mcp";
 
@@ -54,8 +57,15 @@ internal static class McpEndpoints
     /// <param name="app">The application.</param>
     public static void Map(WebApplication app)
     {
-        app.MapPost(Path, McpAsync).DisableAntiforgery();
+        app.MapPost(Path, (HttpContext context, IServerSettingStore settings, McpPipeline pipeline, IAuditLog audit) =>
+            McpAsync(context, settings, pipeline, audit, null)).DisableAntiforgery();
         app.MapMethods(Path, ["GET", "DELETE"], NoStream);
+
+        // ADR-344 §5.3: a catalog's own address, which offers its tools and no others.
+        app.MapPost(Path + "/{catalog}", (HttpContext context, string catalog, IServerSettingStore settings, McpPipeline pipeline, IAuditLog audit) =>
+            McpAsync(context, settings, pipeline, audit, catalog)).DisableAntiforgery();
+        app.MapMethods(Path + "/{catalog}", ["GET", "DELETE"], NoStream);
+        app.MapGet("/content/mcp/tools", ToolsAsync);
         app.MapGet("/admin/settings/mcp", SettingAsync);
         app.MapPut("/admin/settings/mcp", SetSettingAsync);
         McpAuth.Map(app);
@@ -105,7 +115,71 @@ internal static class McpEndpoints
             McpServer.Error(null, -32000, "This server opens no stream and keeps no session: send each message as a POST."),
             statusCode: StatusCodes.Status405MethodNotAllowed);
 
-    private static async Task McpAsync(HttpContext context, IServerSettingStore settings, McpPipeline pipeline, IAuditLog audit)
+    /// <summary>Whether a path segment is an item id as an MCP catalog's address carries it: 32 hex digits.</summary>
+    /// <param name="value">The segment.</param>
+    /// <returns>Whether it could be one.</returns>
+    public static bool IsCatalogId(string? value) =>
+        value is { Length: 32 } && value.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f') or (>= 'A' and <= 'F'));
+
+    /// <summary>
+    /// The tool names a catalog offers, read as the caller through the portal's own item routes — so a catalog the caller
+    /// cannot see is not found, as any item is (ADR-344 §5.3) — or null when there is none to offer.
+    /// </summary>
+    private static async Task<IReadOnlySet<string>?> CatalogAsync(InProcessRest rest, string id, CancellationToken cancellation)
+    {
+        Dictionary<string, string> f = new(StringComparer.Ordinal) { ["f"] = "json" };
+        RestAnswer item = await rest.SendAsync(new RestRequest("GET", $"/sharing/rest/content/items/{id}", f), cancellation).ConfigureAwait(false);
+
+        if (item.Refused || item.Json?["error"] is not null
+            || !string.Equals(item.Json?["type"]?.ToString(), Graticula.Platform.Catalog.Documents.McpCatalogType, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        RestAnswer data = await rest.SendAsync(new RestRequest("GET", $"/sharing/rest/content/items/{id}/data", f), cancellation).ConfigureAwait(false);
+
+        // A catalog whose content is unreadable offers nothing rather than everything.
+        return new HashSet<string>(
+            (data.Refused ? null : data.Json?["tools"] as JsonArray ?? [])
+                ?.Select(t => t is JsonValue v && v.TryGetValue(out string? name) ? name : null).OfType<string>() ?? [],
+            StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>GET /content/mcp/tools</c> — the tools this member would be offered at <c>/mcp</c> now, for Studio's catalog form
+    /// (ADR-344 §5.3): what is on, and each tool's name, title, tier and description.
+    /// </summary>
+    private static async Task ToolsAsync(HttpContext context, IServerSettingStore settings, McpPipeline pipeline)
+    {
+        RequestPrincipal? principal = context.Features.Get<RequestPrincipal>();
+
+        if (principal is null or { Principal.IsAnonymous: true })
+        {
+            await Results.Json(new { error = new { code = 401, message = "Sign in to see the tools AI clients are offered.", details = Array.Empty<string>() } }, statusCode: 401)
+                .ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
+
+        (McpTiers offered, _) = await McpAuth.ReadAsync(settings, context.RequestAborted).ConfigureAwait(false);
+        IReadOnlyList<McpTool> tools = [];
+
+        if (offered != McpTiers.None && pipeline.Pipeline is { } composed)
+        {
+            McpScope scope = new(McpCaller.Of(principal), offered, new InProcessRest(context, composed), (_, _) => Task.CompletedTask);
+            tools = await Server.ListedAsync(scope, context.RequestAborted).ConfigureAwait(false);
+        }
+
+        await Results.Json(new
+        {
+            enabled = offered != McpTiers.None,
+            edit = (offered & McpTiers.Edit) != 0,
+            admin = (offered & McpTiers.Admin) != 0,
+            endpoint = McpAuth.ResourceOf(context.Request),
+            tools = tools.Select(t => new { name = t.Name, title = t.Title, tier = t.Tier.ToString().ToLowerInvariant(), description = t.Description }),
+        }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    private static async Task McpAsync(HttpContext context, IServerSettingStore settings, McpPipeline pipeline, IAuditLog audit, string? catalog)
     {
         HttpRequest request = context.Request;
         CancellationToken cancellation = context.RequestAborted;
@@ -166,14 +240,6 @@ internal static class McpEndpoints
             return;
         }
 
-        if (request.Headers["MCP-Protocol-Version"].ToString() is { Length: > 0 } revision && !McpServer.Revisions.Contains(revision))
-        {
-            await RefuseAsync(context, 400, -32000,
-                $"Protocol revision '{revision}' is not spoken here. This server speaks {string.Join(", ", McpServer.Revisions)}; send initialize.")
-                .ConfigureAwait(false);
-            return;
-        }
-
         if (request.ContentLength > MostRequestBytes)
         {
             await RefuseAsync(context, 413, -32600, $"A message may be at most {MostRequestBytes:N0} bytes.").ConfigureAwait(false);
@@ -197,16 +263,65 @@ internal static class McpEndpoints
             message = null;
         }
 
+        string header = request.Headers["MCP-Protocol-Version"].ToString();
+        string? modern = McpServer.ModernRevisionOf(message);
+
+        if (modern is null)
+        {
+            // A handshake-era message. An unknown revision in its header is refused without a modern error body, which is
+            // what tells a client of either era to start again at initialize.
+            if (McpServer.ModernRevisions.Contains(header))
+            {
+                // The header names a per-request revision and the message carries none: the two disagree.
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                context.Response.ContentType = "application/json; charset=utf-8";
+                await context.Response.WriteAsync(McpServer.Error(message?["id"]?.DeepClone(), McpServer.HeaderMismatch,
+                    $"The MCP-Protocol-Version header names {header}, and the message carries no _meta[\"{McpServer.ProtocolVersionKey}\"].")
+                    .ToJsonString(McpServer.Wire), cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            if (header.Length > 0 && !McpServer.Revisions.Contains(header))
+            {
+                await RefuseAsync(context, 400, -32000,
+                    $"Protocol revision '{header}' is not spoken here. This server speaks {string.Join(", ", McpServer.ModernRevisions.Concat(McpServer.Revisions))}; send initialize.")
+                    .ConfigureAwait(false);
+                return;
+            }
+        }
+        else if (ModernRefusal(request, message!, modern, header) is { } refusal)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = "application/json; charset=utf-8";
+            await context.Response.WriteAsync(refusal.ToJsonString(McpServer.Wire), cancellation).ConfigureAwait(false);
+            return;
+        }
+
         if (pipeline.Pipeline is not { } composed)
         {
             await RefuseAsync(context, 503, -32603, "The server is still starting.").ConfigureAwait(false);
             return;
         }
 
+        InProcessRest rest = new(context, composed);
+        IReadOnlySet<string>? carried = null;
+
+        if (catalog is not null)
+        {
+            carried = IsCatalogId(catalog) ? await CatalogAsync(rest, catalog.ToLowerInvariant(), cancellation).ConfigureAwait(false) : null;
+
+            if (carried is null)
+            {
+                // Not found, whatever the reason — absent, not a catalog, or not shared with this caller — as any item is.
+                await RefuseAsync(context, 404, -32000, $"There is no MCP catalog '{catalog}' that you can see.").ConfigureAwait(false);
+                return;
+            }
+        }
+
         McpScope scope = new(
             McpCaller.Of(principal),
             offered,
-            new InProcessRest(context, composed),
+            rest,
             (record, token) => AdminEndpoints.AuditAsync(
                 context, audit, "mcp.call", record.Resource ?? record.Tool,
                 AdminEndpoints.Detail(new
@@ -215,8 +330,10 @@ internal static class McpEndpoints
                     tool = record.Tool,
                     tier = record.Tier.ToString().ToLowerInvariant(),
                     status = record.Status,
+                    catalog,
                 }),
-                record.Succeeded, token));
+                record.Succeeded, token),
+            carried);
 
         JsonObject? answer = await Server.HandleAsync(message, scope, cancellation).ConfigureAwait(false);
 
@@ -226,15 +343,62 @@ internal static class McpEndpoints
             return;
         }
 
-        // A message that is not JSON, or not JSON-RPC, is the client's error at the HTTP level too.
-        int status = message is null || (answer["error"] is JsonObject e && e["code"]?.GetValue<int>() is -32700 or -32600)
-            ? StatusCodes.Status400BadRequest
+        // A message that is not JSON, or not JSON-RPC, is the client's error at the HTTP level too; and a per-request message
+        // for a method there is not is a 404, as 2026-07-28's transport says.
+        int? code = answer["error"] is JsonObject e ? e["code"]?.GetValue<int>() : null;
+        int status = message is null || code is -32700 or -32600 ? StatusCodes.Status400BadRequest
+            : modern is not null && code == -32601 ? StatusCodes.Status404NotFound
+            : modern is not null && (code == McpServer.UnsupportedProtocolVersion || code == McpServer.HeaderMismatch || code == MissingCapability) ? StatusCodes.Status400BadRequest
             : StatusCodes.Status200OK;
 
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
         await context.Response.WriteAsync(answer.ToJsonString(McpServer.Wire), cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// What a per-request message (2026-07-28) is refused with before it is answered, or null: a revision this server does
+    /// not speak, its headers disagreeing with the message they carry (<c>MCP-Protocol-Version</c>, <c>Mcp-Method</c>,
+    /// <c>Mcp-Name</c>), or no client capabilities — D-634.
+    /// </summary>
+    private static JsonObject? ModernRefusal(HttpRequest request, JsonNode message, string revision, string header)
+    {
+        JsonNode? id = message["id"]?.DeepClone();
+
+        if (!McpServer.ModernRevisions.Contains(revision))
+        {
+            return McpServer.Unsupported(id, revision);
+        }
+
+        string method = message["method"] is JsonValue m && m.TryGetValue(out string? named) ? named : string.Empty;
+
+        if (!string.Equals(header, revision, StringComparison.Ordinal))
+        {
+            return McpServer.Error(id, McpServer.HeaderMismatch,
+                $"The MCP-Protocol-Version header ('{header}') must be the revision the message names ('{revision}').");
+        }
+
+        if (!string.Equals(request.Headers["Mcp-Method"].ToString(), method, StringComparison.Ordinal))
+        {
+            return McpServer.Error(id, McpServer.HeaderMismatch, $"The Mcp-Method header must be the message's method, '{method}'.");
+        }
+
+        string? name = method switch
+        {
+            "tools/call" or "prompts/get" => message["params"]?["name"]?.ToString(),
+            "resources/read" => message["params"]?["uri"]?.ToString(),
+            _ => null,
+        };
+
+        if (name is not null && !string.Equals(request.Headers["Mcp-Name"].ToString(), name, StringComparison.Ordinal))
+        {
+            return McpServer.Error(id, McpServer.HeaderMismatch, $"The Mcp-Name header must be the message's {(method == "resources/read" ? "uri" : "name")}, '{name}'.");
+        }
+
+        return message["params"]?["_meta"]?[McpServer.ClientCapabilitiesKey] is JsonObject
+            ? null
+            : McpServer.Error(id, -32602, $"A request of revision {revision} carries _meta[\"{McpServer.ClientCapabilitiesKey}\"], an object (empty if it has none).");
     }
 
     private static async Task<byte[]> ReadAsync(Stream body, int most, CancellationToken cancellation)

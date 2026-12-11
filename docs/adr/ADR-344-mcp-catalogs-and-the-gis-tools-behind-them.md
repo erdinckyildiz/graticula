@@ -123,7 +123,16 @@ The listing is read only when the edit tier is on and the caller is signed in, b
 - Sharing a catalog grants nothing behind it. Every tool is still a REST call made as the caller.
 - `/mcp` stays what it is: the default catalog, which is every tool in the tiers turned on.
 - OAuth's protected-resource metadata (ADR-342) is answered for `/mcp/{id}` as for `/mcp`. The resource is the
-  catalog's own URL, and a token bound to one catalog's URL does not open another.
+  catalog's own URL. ~~A token bound to one catalog's URL does not open another.~~ *(Amended 2026-12-11, (n) below: a
+  token asked for `/mcp` or for any catalog opens all of them.)*
+
+**How it was built (2026-12-11).** The type is a fourth kind of ADR-264's app items, `mcpcatalog`, so `addItem`,
+`updateItem`, search, sharing, the recycle bin and the item page take it as they take a dashboard. `POST /mcp/{id}` reads
+the item and its data through the portal's own routes as the caller, so a catalog that is absent, not a catalog, or not
+shared with the caller is one 404 with one sentence. Its names narrow `tools/list` and `tools/call`; a toolbox's tool is
+carried by its `<toolbox>__<task>` name, and the toolboxes are read only when the catalog names one. Studio's form is
+New item › *MCP catalog*: a title and the tools this member is offered now (`GET /content/mcp/tools`), by tier; the item
+page shows the address with Copy and the tools with *Edit tools*. Names the editor is not offered are kept on save.
 
 ### 5.4 Step 4: several organisations
 
@@ -155,6 +164,11 @@ new tool and to every catalog endpoint.
 - **(k)** Migration 153 is an *expand* step. An older node still signs in, finds and deletes apps, but cannot register one until it is upgraded, the same shape as [D-644](../architecture-debt.md).
 - **(l)** The limits on self-made clients (ADR-342 §5.3, (h)) now count per organisation, because the count runs under the floor.
 - **(m)** An organisation other than the default that had set the `mcp` switch reads the default (read tier) after the upgrade until it sets its own; the default organisation keeps its value.
+- **(n)** A token asked for `/mcp` or for `/mcp/{id}` opens both and every other catalog of the organisation. The
+  audience stays `mcp`. Binding a token to one catalog would need a new audience value per catalog, and a node one
+  version older reads an audience it does not know as no audience, so during a rolling upgrade such a token would open
+  everything an ArcGIS token opens. And nothing is gained: a catalog narrows what a model is offered, not what its member
+  may do, and the same member can sign in at `/mcp` for every tool the tiers offer. §5.3's last sentence is amended.
 - ~~**(g)** Step 4's repair of D-642 reverses ADR-342 §5.10 (e), which the owner confirmed on 2026-12-11. It is asked, not assumed, and step 4 waits for the answer.~~ **Answered the same day: repair it** (§5.4.3).
 
 ## 6. Consequences
@@ -209,7 +223,19 @@ None recorded.
    for one who cannot. Calling one runs it, and removing the tag removes it. **DISCHARGED 2026-12-11**: `AToolboxTaggedMcpIsAToolTests` against the local fixture. Untagged, nobody is offered the tool. Tagged and private, its owner is offered it and a member of the user role is not, and that member's call is answered as an unknown tool. Shared with the organization, the member is offered it with `n` as an integer in its schema, and a call with 21 answers 42. With the tag taken off, neither is offered it, and the member may not set the toolbox's tags (403). Five unit tests (`McpToolboxToolsTests`) hold the name, the schema, the tier, the audit row and the cap of 50.
 3. **Step 3 driven end to end, and Studio reviewed.** A catalog made in Studio offers only its tools at `/mcp/{id}`. It
    answers 404 to a member who cannot see it, and never offers a tier the organisation turned off. Studio's new-item
-   form is reviewed by the ux-designer agent at 390, 320 and desktop widths. **OPEN.**
+   form is reviewed by the ux-designer agent at 390, 320 and desktop widths. **DISCHARGED 2026-12-11** — the design
+   review took five rounds at 1280, 390 and 320 px on the local fixture, with no DOM patching. The first round found
+   that a catalog could not be made from Studio at all, because two of the form's ids were the Machines screen's. That
+   is why `EveryConsoleIdIsUniqueTests` now fails on any id written twice in the console page; it found a second one,
+   `editHead`, which is a class now. Later rounds fixed the Edit dialog's title, a Select all whose spoken name said
+   the opposite of its text, a status that stayed after it stopped being true, the footer at 320 px, and a tier
+   header that covered its own description. Round 5 found nothing. The server's half is measured:
+   `AnMcpCatalogOffersItsToolsTests` adds a catalog of two tools and a name that is not one, and `/mcp/{id}` lists the
+   two; a tool it does not carry is unknown there; an app item's id and a malformed id answer 404; a member of the user
+   role is answered 404 while it is private and is offered its tools once it is shared with the organization; an
+   `updateItem` of its text changes the next listing, and an administration tool it names is not offered because the
+   tier is off. `A_catalog_is_a_resource_a_connector_signs_in_for_and_is_offered_its_tools_there` shows its metadata, its
+   401 challenge, a sign-in for its URL, and the same token opening `/mcp`.
 4. **Two organisations.** On the multi-organisation fixture, `/mcp` at each organisation's host offers that
    organisation's switch, catalogs and toolboxes, and a query answers that organisation's data only. **DISCHARGED 2026-12-11**: `AnMcpConnectorIsEveryOrganisationsOwnTests` on a two-organisation fixture served as a bound role. Each host's `/mcp` answers its own switch (one organisation off answers 404 while the other answers). The same service name holds one feature in one organisation and two in the other, and `query_features` counts each. A layer of one organisation is not found from the other, and `search_items` finds it only at home. CI's conformance job runs as the bound role `graticula_ci`, so the test runs there too and does not return early.
 5. **D-642 repaired, with the built-in apps still everyone's.** One metadata client id signs a member in at two

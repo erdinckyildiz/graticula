@@ -127,7 +127,7 @@ public sealed class McpToolsThroughTheServerTests : ArcGisClient
             Assert.Null(body);
             raw.Dispose();
 
-            // A revision this server does not speak is a 400, which is what lets a 2026-07-28 client fall back.
+            // A header naming 2026-07-28 on a message without that revision's _meta is a 400 (D-634: the two disagree).
             (status, _, raw) = await PostAsync(root, token, """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""",
                 r => r.Headers.Add("MCP-Protocol-Version", "2026-07-28"));
             Assert.Equal(400, status);

@@ -152,11 +152,43 @@ internal static class McpAuth
     public static string ResourceOf(HttpRequest request) =>
         Origin(request) + request.PathBase.Value?.TrimEnd('/') + McpEndpoints.Path;
 
-    /// <summary>Where the protected-resource metadata for this endpoint is — RFC 9728 §3.1, the path inserted after the well-known prefix.</summary>
-    /// <param name="request">The request.</param>
+    /// <summary>
+    /// Where the protected-resource metadata for the MCP endpoint this request reached is — RFC 9728 §3.1, the path inserted
+    /// after the well-known prefix: <c>/mcp</c>'s, or a catalog's at <c>/mcp/{id}</c> (ADR-344 §5.3).
+    /// </summary>
+    /// <param name="request">A request to <c>/mcp</c> or to a catalog.</param>
     /// <returns>The URL.</returns>
-    public static string MetadataUrlOf(HttpRequest request) =>
-        Origin(request) + "/.well-known/oauth-protected-resource" + request.PathBase.Value?.TrimEnd('/') + McpEndpoints.Path;
+    public static string MetadataUrlOf(HttpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        string path = request.Path.StartsWithSegments(McpEndpoints.Path) ? request.Path.Value!.TrimEnd('/') : McpEndpoints.Path;
+        return Origin(request) + "/.well-known/oauth-protected-resource" + request.PathBase.Value?.TrimEnd('/') + path;
+    }
+
+    /// <summary>
+    /// Whether a <c>resource</c> names this server's MCP endpoint or one of its catalogs, <c>/mcp/{id}</c> — ADR-344 §5.3. A
+    /// token asked for either opens both: a catalog narrows what a model is offered, not what its member may do, so it is
+    /// not a boundary a token needs to be held to (ADR-344 §5.8 (n), INFERRED).
+    /// </summary>
+    /// <param name="asked">The parameter.</param>
+    /// <param name="canonical">The endpoint's canonical URI (<see cref="ResourceOf"/>).</param>
+    /// <returns>Whether it is the endpoint or a catalog of it.</returns>
+    public static bool IsMcpResource(string? asked, string canonical)
+    {
+        if (IsThisResource(asked, canonical))
+        {
+            return true;
+        }
+
+        if (asked is null || !Uri.TryCreate(asked, UriKind.Absolute, out Uri? want))
+        {
+            return false;
+        }
+
+        string last = want.AbsolutePath.TrimEnd('/').Split('/')[^1];
+        return McpEndpoints.IsCatalogId(last) && IsThisResource(asked, canonical + "/" + last);
+    }
 
     /// <summary>The <c>WWW-Authenticate</c> value for a request that needs a token — RFC 9728 §5.1, RFC 6750 §3.</summary>
     /// <param name="request">The request.</param>
@@ -227,9 +259,20 @@ internal static class McpAuth
 
         // The path-suffixed form (RFC 9728 §3.1) for the endpoint, and the root form; and the endpoint under the two path
         // bases the portal answers at (/studio, /portal), which a client given that address derives its own from.
+        // A catalog's own, /mcp/{id} (ADR-344 §5.3), under either base too. Whether the catalog exists, or whom it is shared
+        // with, is not said here: the document names only where tokens come from, the same for every catalog.
+        string? catalog = null;
+
+        if (rest.Split('/') is [.. var head, "mcp", var id] && McpEndpoints.IsCatalogId(id))
+        {
+            catalog = id;
+            rest = string.Join('/', [.. head, "mcp"]);
+        }
+
         string? pathBase = rest switch
         {
-            "" or "mcp" => string.Empty,
+            "" when catalog is null => string.Empty,
+            "mcp" => string.Empty,
             "studio/mcp" => "/studio",
             "portal/mcp" => "/portal",
             _ => null,
@@ -245,7 +288,7 @@ internal static class McpAuth
 
         await DocumentAsync(context, new Dictionary<string, object?>
         {
-            ["resource"] = origin + pathBase + McpEndpoints.Path,
+            ["resource"] = origin + pathBase + McpEndpoints.Path + (catalog is null ? "" : "/" + catalog),
             ["authorization_servers"] = new[] { origin },
             ["scopes_supported"] = ScopeOnly,
             ["bearer_methods_supported"] = Header,

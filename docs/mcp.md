@@ -8,8 +8,9 @@ portal. The decision is [ADR-341](adr/ADR-341-an-ai-client-reaches-graticula-ove
 through the server with that token. The client can do what you can do, and nothing more. A refused request comes back
 to the model with the server's own words. Every change is audited with your name and `transport: mcp`.
 
-The server implements MCP **2025-11-25** (it also accepts 2025-06-18 and 2025-03-26). The 2026-07-28 revision is not
-yet implemented ([D-634](architecture-debt.md)).
+The server implements MCP **2026-07-28** (per request, with `server/discover`) and **2025-11-25** (with
+`initialize`) on the same endpoint, and also accepts 2025-06-18 and 2025-03-26. A client of either era connects without
+any setting.
 
 ## 1. Turn it on
 
@@ -145,6 +146,27 @@ off by removing its app (*Organization › Apps*) or by switching sign-in off.
 - **The same client can sign in at every organisation.** Each organisation keeps its own record of a client that
   registers with it, so one client id can be in use at several organisations at once (ADR-344 §5.4). Built-in apps such as ArcGIS Pro and Field Maps stay one
   record that every organisation reads.
+
+## 4c. Catalogs: a chosen set of tools at an address of its own
+
+An MCP catalog offers AI clients only the tools you choose, for one task or one team. A model given fewer tools
+chooses better among them.
+
+1. In Studio, **Content › New item › MCP catalog**. Give it a title and tick its tools. Only the tools you are offered now
+   are listed, grouped as Read, Edit and Administration.
+2. Its address is shown when it is made, and on its item page: `https://<your organization>/mcp/<item id>`. Add that
+   address to your client in place of `/mcp`.
+3. Share it like any item. Somebody who cannot see it gets 404 at its address.
+
+A catalog never offers more than `/mcp` would. A tool in a tier the organization turned off is not offered, and
+every tool still runs as the person who connected, with their permissions. Sharing a catalog shares its address, not
+data. A toolbox's tool can be in a catalog by its `<toolbox>__<tool>` name.
+
+Through the portal API, a catalog is an item of type `MCP Catalog` whose text is `{"tools": ["search_items", ...]}`,
+added with `addItem` and changed with `updateItem`. A name that is not a tool is ignored.
+
+A client that signs in (OAuth) for a catalog's address gets a token that opens `/mcp` and every other catalog too, because
+a catalog chooses what is offered and is not a permission (ADR-344 §5.8 (n)).
 
 ## 5. The stdio bridge, `graticula-mcp`
 

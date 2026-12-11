@@ -246,12 +246,13 @@ internal sealed class Authentication
             // privilege its account has.
             // <b>And a token a remote connector signed in for is for the MCP endpoint alone — ADR-342, MCP authorization
             // 2025-11-25 §Token Handling: "MCP servers MUST only accept tokens that are valid for use with their own
-            // resources", and RFC 8707's audience read the other way.</b> It is honoured on `/mcp` and on the requests a tool
+            // resources", and RFC 8707's audience read the other way.</b> It is honoured on `/mcp`, on its catalogs at
+            // `/mcp/{id}` (ADR-344 §5.3), and on the requests a tool
             // runs in process for it (`McpPipeline.InnerKey`, set by the dispatcher and by nothing a client sends), and
             // anywhere else it is a token this server does not recognise — a 498 on the ArcGIS faces, anonymous elsewhere.
             // Inside a tool it still does not open `/admin`, which is the same scope rule as above.
             bool wrongAudience = session is { Audience: SessionScopes.McpAudience }
-                && !(context.Request.Path.Equals(Mcp.McpEndpoints.Path, StringComparison.OrdinalIgnoreCase)
+                && !(context.Request.Path.StartsWithSegments(Mcp.McpEndpoints.Path, StringComparison.OrdinalIgnoreCase)
                      || context.Items.ContainsKey(Mcp.McpPipeline.InnerKey));
 
             bool outsideScope = !wrongAudience

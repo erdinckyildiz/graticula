@@ -168,10 +168,10 @@ internal static partial class OAuthEndpoints
 
         // RFC 8707 §2 and MCP authorization §Resource Parameter Implementation: the audience is the MCP endpoint, in the
         // canonical form this request reaches it by. Anything else is `invalid_target` (RFC 8707 §2) — not silently reduced.
-        if (!McpAuth.IsThisResource(request.Resource, McpAuth.ResourceOf(context.Request)))
+        if (!McpAuth.IsMcpResource(request.Resource, McpAuth.ResourceOf(context.Request)))
         {
             Redirect(context, request, ("error", "invalid_target"),
-                ("error_description", $"resource must be this server's MCP endpoint, {McpAuth.ResourceOf(context.Request)}."));
+                ("error_description", $"resource must be this server's MCP endpoint, {McpAuth.ResourceOf(context.Request)}, or one of its catalogs."));
             return false;
         }
 
@@ -297,6 +297,6 @@ internal static partial class OAuthEndpoints
 
     /// <summary>The canonical resource when the request's resource is this endpoint or absent; null when it names another.</summary>
     private static bool McpResourceAgrees(HttpContext context, string? asked, string stored) =>
-        McpAuth.IsThisResource(stored, McpAuth.ResourceOf(context.Request))
+        McpAuth.IsMcpResource(stored, McpAuth.ResourceOf(context.Request))
         && (asked is null || McpAuth.IsThisResource(asked, stored));
 }
