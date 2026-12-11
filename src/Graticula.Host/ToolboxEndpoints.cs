@@ -46,6 +46,7 @@ internal static partial class ToolboxEndpoints
         app.MapPost("/content/toolboxes", PublishAsync).DisableAntiforgery();
         app.MapGet("/content/toolboxes", ListAsync);
         app.MapPut("/content/toolboxes/{name}/sharing", ShareAsync);
+        app.MapPut("/content/toolboxes/{name}/tags", TagAsync);
         app.MapDelete("/content/toolboxes/{name}", DeleteAsync);
 
         const string root = "/rest/services/" + Folder + "/{name}/GPServer";
@@ -245,6 +246,56 @@ internal static partial class ToolboxEndpoints
         await AdminEndpoints.AuditAsync(context, audit, "toolbox.share", name, AdminEndpoints.Detail(new { sharing = sent!["sharing"]!.ToString() }),
             succeeded: true, cancellation).ConfigureAwait(false);
         await Results.Json(new { name, sharing = sent!["sharing"]!.ToString() }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>Most tags a toolbox carries, and most characters in one, as an item's (ADR-344 §5.2).</summary>
+    internal const int MostTags = 50;
+
+    private const int LongestTag = 128;
+
+    /// <summary>
+    /// Replaces a toolbox's tags — ADR-344 §5.2: the tag <c>mcp</c> offers its tools to AI clients. Its owner's or an
+    /// administrator's, as sharing is.
+    /// </summary>
+    private static async Task TagAsync(
+        HttpContext context, string name, IToolboxStore toolboxes, IAuditLog audit, CancellationToken cancellation)
+    {
+        if (await ManagedAsync(context, name, toolboxes, cancellation).ConfigureAwait(false) is not { } toolbox)
+        {
+            return;
+        }
+
+        JsonNode? sent;
+
+        try
+        {
+            sent = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: cancellation).ConfigureAwait(false);
+        }
+        catch (JsonException)
+        {
+            sent = null;
+        }
+
+        if (sent?["tags"] is not JsonArray given || given.Any(t => t is not JsonValue v || !v.TryGetValue(out string? _)))
+        {
+            await AnalysisEndpoints.RefuseAsync(context, 400, "Send { \"tags\": [ ... ] }, an array of text.").ConfigureAwait(false);
+            return;
+        }
+
+        List<string> tags = [.. given.Select(t => t!.GetValue<string>().Trim()).Where(t => t.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
+
+        if (tags.Count > MostTags || tags.Any(t => t.Length > LongestTag))
+        {
+            await AnalysisEndpoints.RefuseAsync(context, 400,
+                $"A toolbox carries at most {MostTags} tags of at most {LongestTag} characters each.").ConfigureAwait(false);
+            return;
+        }
+
+        await toolboxes.TagAsync(toolbox.Id, tags, cancellation).ConfigureAwait(false);
+        await AdminEndpoints.AuditAsync(context, audit, "toolbox.tags", name, AdminEndpoints.Detail(new { tags }),
+            succeeded: true, cancellation).ConfigureAwait(false);
+        await Results.Json(new { name, tags }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -728,6 +779,7 @@ internal static partial class ToolboxEndpoints
         sharing = toolbox.Sharing.ToString().ToLowerInvariant(),
         fileName = toolbox.FileName,
         created = toolbox.Created,
+        tags = toolbox.Tags ?? [],
         url = $"{TileFaces.Origin(context)}/rest/services/{Folder}/{toolbox.Name}/GPServer",
         tools = ToolsOf(toolbox).Select(t => new
         {

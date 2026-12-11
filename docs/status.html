@@ -110,29 +110,28 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>bc4d016d</code> · 2026-12-11 21:19</p>
+<p class="stamp">Generated from commit <code>0bf3144f</code> · 2026-12-11 21:22</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">316</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">841/888</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">35 live · 12 deferred with their decision</div></div>
+<div class="kpi good"><div class="kpi-v">843/888</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">33 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">35</div><div class="kpi-l">open debts</div><div class="kpi-n">424 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8107</div><div class="kpi-l">tests</div><div class="kpi-n">843 source files, 377,633 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8113</div><div class="kpi-l">tests</div><div class="kpi-n">844 source files, 377,948 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">74 items</span></div><p><b>35 ADR conditions</b> outstanding across 26 decisions — the largest commitment on this page.</p><p><b>35 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">72 items</span></div><p><b>33 ADR conditions</b> outstanding across 26 decisions — the largest commitment on this page.</p><p><b>35 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
-<div class="bar"><div class="bar-l">ADR-344 · MCP grows maps, places, routes and</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
@@ -157,6 +156,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-317 · A backup is validated and restored</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-329 · A signed-in ArcGIS client&#x27;s refusa</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-343 · CI runs what a change needs, measu</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
+<div class="bar"><div class="bar-l">ADR-344 · MCP grows maps, places, routes and</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 </div>
 </section>
 <section><h2>Review gates (§66)</h2>
@@ -490,7 +490,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">341</td><td>An AI client reaches Graticula over the Model Context Protocol, as the caller and through the REST surface</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a tool which is a REST call cannot exceed the REST call&#x27;s authority · MEDIUM…</td><td class="num">4/6</td></tr>
 <tr><td class="id">342</td><td>A remote MCP connector signs a member in through OAuth, on the server&#x27;s one authorization server</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the flow follows the specification it cites · MEDIUM for the defaults and…</td><td class="num">3/6</td></tr>
 <tr><td class="id">343</td><td>CI runs what a change needs, measured from the diff</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a documentation-only change needs no build · MEDIUM that a provider&#x27;s project…</td><td class="num">1/2</td></tr>
-<tr><td class="id">344</td><td>MCP grows maps, places, routes and geoprocessing, offered through catalogs, in every organisation</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each new tool is an existing REST call made as the caller · MEDIUM for the…</td><td class="num">2/5</td></tr>
+<tr><td class="id">344</td><td>MCP grows maps, places, routes and geoprocessing, offered through catalogs, in every organisation</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each new tool is an existing REST call made as the caller · MEDIUM for the…</td><td class="num">4/5</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -657,9 +657,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>What is verified</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3086</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3091</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:39.3%"></div></div><div class="bar-n">1214</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:35.1%"></div></div><div class="bar-n">1084</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:35.1%"></div></div><div class="bar-n">1085</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:21.3%"></div></div><div class="bar-n">658</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:20.3%"></div></div><div class="bar-n">626</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:16.0%"></div></div><div class="bar-n">495</div></div>
@@ -720,6 +720,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>0bf3144f</code><time>2026-12-11</time><span>Every organisation connects its own AI clients: registers and the MCP guide (ADR-344 §5.4, D-642)</span></li>
 <li><code>bc4d016d</code><time>2026-12-11</time><span>Merge branch &#x27;mcp-tenant&#x27; into mcp-catalogs</span></li>
 <li><code>d7af098c</code><time>2026-12-11</time><span>An in-process path is decoded per segment, and an escaped slash stays escaped as Kestrel leaves it (ADR-344 step 1)</span></li>
 <li><code>bdcdbca0</code><time>2026-12-11</time><span>The geocoder order is an organisation&#x27;s own too, and a test holds the allowlist and the organisational settings together (ADR-344 step 4, D-46)</span></li>
@@ -733,7 +734,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>d6c58fbd</code><time>2026-12-11</time><span>D-636 closed: v2.0.1 attaches graticula-mcp for six platforms, and the downloaded Windows build relayed to the showcase</span></li>
 <li><code>1fdb6f95</code><time>2026-12-11</time><span>Replica tests wait as long as the server holds a window back, not thirty seconds (D-46 instance 23, D-498)</span></li>
 <li><code>7141897a</code><time>2026-12-11</time><span>Owner decisions of 2026-12-11: ADR-342&#x27;s defaults confirmed, a connector never administers (D-641 closed, condition 6 deferred); README at 2.0.1</span></li>
-<li><code>997b874a</code><time>2026-12-11</time><span>AI clients card: the ux re-check&#x27;s two minor fixes; ADR-342 condition 4 discharged, (c) gives the hour&#x27;s lifetime</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

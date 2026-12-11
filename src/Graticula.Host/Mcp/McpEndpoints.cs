@@ -48,7 +48,7 @@ internal static class McpEndpoints
         typeof(McpEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0]
         ?? "0";
 
-    private static readonly McpServer Server = new(McpCatalog.Tools, Version);
+    private static readonly McpServer Server = new(McpCatalog.Tools, Version, McpCatalog.ToolboxToolsAsync);
 
     /// <summary>Maps the endpoint and the switch.</summary>
     /// <param name="app">The application.</param>

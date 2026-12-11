@@ -43765,7 +43765,17 @@ async function showToolbox(name) {
       <button type="button" id="tbShare">Save sharing</button>
       <span class="fill"></span>
       <button type="button" class="danger" id="tbDelete">Delete…</button>
-    </div>` : ""}
+    </div>
+    <section class="tbmcp" aria-labelledby="tbMcpHead">
+      <h4 id="tbMcpHead">AI clients</h4>
+      <div class="tbmcprow">
+        <input type="checkbox" id="tbMcp" aria-describedby="tbMcpHint"${(t.tags || []).some(x => x.toLowerCase() === "mcp") ? " checked" : ""}>
+        <label for="tbMcp">Offer its tools to AI clients</label>
+        <p class="hint" id="tbMcpHint">AI assistants connected to this server (MCP clients) can run these tools for the person who
+          connected them, with that person's permissions. Requires <a href="#/general">Organization › General › AI clients</a> › Offer edit tools.</p>
+      </div>
+      <p id="tbMcpSays" role="status" aria-live="polite"></p>
+    </section>` : ""}
     ${t.tools.map(tool => `
       <section class="tbtool" aria-labelledby="tbh_${h(tool.name)}">
         <h3 id="tbh_${h(tool.name)}">${h(tool.label || tool.name)}</h3>
@@ -43779,6 +43789,39 @@ async function showToolbox(name) {
       </section>`).join("")}`;
   $("tbTitle").focus({ preventScroll: true });
 }
+
+// ADR-344 §5.2: the tag `mcp` offers a toolbox's tools to AI clients; saved as it is ticked, and said where it was ticked.
+document.addEventListener("change", async event => {
+  const box = event.target;
+  if (!(box instanceof HTMLInputElement) || box.id !== "tbMcp") return;
+  const toolbox = (toolboxAnswer.toolboxes || []).find(x => x.name === toolboxShown);
+  const says = $("tbMcpSays");
+  if (!toolbox || !says) return;
+  const offered = box.checked;
+  const tags = (toolbox.tags || []).filter(x => x.toLowerCase() !== "mcp").concat(offered ? ["mcp"] : []);
+  says.classList.remove("bad-inline");
+  says.textContent = "Saving…";
+  box.disabled = true;
+  try {
+    const saved = await api(`/content/toolboxes/${encodeURIComponent(toolbox.name)}/tags`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tags }),
+    });
+    toolbox.tags = saved.tags || tags;
+    // Said with its reach, which is the toolbox's sharing: offering a private toolbox reaches its owner's clients only.
+    const reach = { private: "only you", group: "its groups", organization: "your organization", allorganizations: "every organization", public: "everyone" }[toolbox.sharing] || toolbox.sharing;
+    const what = toolbox.tools.length === 1 ? "Its tool is" : `Its ${toolbox.tools.length} tools are`;
+    says.textContent = offered
+      ? `${what} offered to the AI clients of whoever can run it (now: ${reach}).`
+      : `${what} no longer offered to AI clients.`;
+  } catch (e) {
+    box.checked = !offered;
+    says.textContent = `Not saved: ${e.message}`;
+    says.classList.add("bad-inline");
+  } finally {
+    box.disabled = false;
+    box.focus({ preventScroll: true });
+  }
+});
 
 document.addEventListener("click", async event => {
   const t = event.target instanceof Element ? event.target.closest("[data-tb-run], [data-tb-stop], #tbShare, #tbDelete") : null;

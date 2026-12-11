@@ -64,16 +64,45 @@ internal sealed class McpServer
 
     private readonly IReadOnlyList<McpTool> _tools;
     private readonly string _version;
+    private readonly Func<McpCaller, IRestDispatcher, CancellationToken, Task<IReadOnlyList<McpTool>>>? _more;
 
     /// <summary>Creates the server.</summary>
     /// <param name="tools">The catalogue.</param>
     /// <param name="version">This server's version, for <c>serverInfo</c>.</param>
-    public McpServer(IReadOnlyList<McpTool> tools, string version)
+    /// <param name="more">
+    /// Edit-tier tools read as the caller when they are asked for — the toolboxes tagged <c>mcp</c> (ADR-344 §5.2) — or
+    /// null for none.
+    /// </param>
+    public McpServer(
+        IReadOnlyList<McpTool> tools,
+        string version,
+        Func<McpCaller, IRestDispatcher, CancellationToken, Task<IReadOnlyList<McpTool>>>? more = null)
     {
         ArgumentNullException.ThrowIfNull(tools);
 
         _tools = tools;
         _version = version;
+        _more = more;
+    }
+
+    /// <summary>
+    /// The tools this caller is offered, with the ones read as the caller when the edit tier is on — ADR-344 §5.2.
+    /// </summary>
+    /// <param name="scope">The caller and the tiers on.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The tools.</returns>
+    public async Task<IReadOnlyList<McpTool>> ListedAsync(McpScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        List<McpTool> listed = [.. Listed(scope.Caller, scope.Offered)];
+
+        if (_more is not null && (scope.Offered & McpTiers.Edit) != 0)
+        {
+            listed.AddRange(await _more(scope.Caller, scope.Rest, cancellationToken).ConfigureAwait(false));
+        }
+
+        return listed;
     }
 
     /// <summary>The tools this caller is offered, given the tiers on.</summary>
@@ -145,7 +174,7 @@ internal sealed class McpServer
                 "ping" => Result(id, []),
                 "tools/list" => Result(id, new JsonObject
                 {
-                    ["tools"] = new JsonArray([.. Listed(scope.Caller, scope.Offered).Select(t => (JsonNode)t.Describe())]),
+                    ["tools"] = new JsonArray([.. (await ListedAsync(scope, cancellationToken).ConfigureAwait(false)).Select(t => (JsonNode)t.Describe())]),
                 }),
                 "tools/call" => await CallAsync(id, parameters, scope, cancellationToken).ConfigureAwait(false),
                 "resources/list" => Result(id, await McpResources.ListAsync(scope, parameters, cancellationToken).ConfigureAwait(false)),
@@ -197,8 +226,19 @@ internal sealed class McpServer
 
         // Only what the listing could offer is callable: a tier turned off is unknown, as the switch says (ADR-341 §5.7). A
         // tool the listing hides from this caller's role is still called, and REST refuses it in its own words (§3).
-        McpTool tool = _tools.FirstOrDefault(t => t.Name == name && (scope.Offered & t.Tier) != 0)
-            ?? throw new McpArgumentException($"There is no tool '{name}' on this server.");
+        McpTool? tool = _tools.FirstOrDefault(t => t.Name == name && (scope.Offered & t.Tier) != 0);
+
+        // A toolbox's task is looked up as the listing found it, as the caller, so a tool the caller cannot see now is
+        // as unknown as one that never existed (ADR-344 §5.2).
+        if (tool is null && _more is not null && (scope.Offered & McpTiers.Edit) != 0)
+        {
+            tool = (await _more(scope.Caller, scope.Rest, cancellationToken).ConfigureAwait(false)).FirstOrDefault(t => t.Name == name);
+        }
+
+        if (tool is null)
+        {
+            throw new McpArgumentException($"There is no tool '{name}' on this server.");
+        }
 
         JsonObject arguments = parameters["arguments"] switch
         {

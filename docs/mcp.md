@@ -205,6 +205,13 @@ anonymous and sees what the public sees. The bridge refuses to send a token over
 | `delete_attachments` | Delete attachments. | Destructive. |
 | `run_gp_task` | Run a geoprocessing task as the caller: `execute` for a synchronous task, `submitJob` for an asynchronous one, whose job `gp_job_status` follows. | A task may write (a toolbox's own code, an analysis that saves a layer), so it is here and not among the reads. Describe the task first. |
 
+**Your organization's own toolboxes.** A Python toolbox (ADR-223) can be offered to AI clients: on its page, its owner
+ticks *Offer its tools to AI clients*, which tags it `mcp` (or `PUT /content/toolboxes/{name}/tags`). Each of its tools
+is then listed as a tool of its own, named `<toolbox>__<tool>` in lower case, with the tool's parameters as its
+arguments. It is in the edit tier, and it is listed only to a signed-in member who may run the toolbox, because it is
+read from `/content/toolboxes` as that member at every listing. At most 50 are listed, newest toolbox first. Untick
+the box and the tools are gone from the next listing.
+
 **Administration** (a session from `/rest/auth/login` only):
 
 | Tool | What it does | Notes |

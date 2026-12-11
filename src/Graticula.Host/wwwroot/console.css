@@ -4800,6 +4800,17 @@ h4.spaced { margin-top: 24px; }
 .toolboxcard .tbtool { border-top: 1px solid var(--rule); padding-top: var(--gap-4); margin-top: var(--gap-4); }
 .toolboxcard .tbtool h3 { margin: 0 0 var(--gap-2); }
 .toolboxcard .tbmanage { align-items: flex-end; gap: var(--gap-3); flex-wrap: wrap; }
+.toolboxcard .tbmcp { margin-top: var(--gap-4); padding-top: var(--gap-4); border-top: 1px solid var(--rule); }
+.toolboxcard .tbmcp h4 { margin: 0 0 var(--gap-2); }
+/* The box in column 1, its label and hint in column 2, so the hint lines up with the label at every width. */
+.toolboxcard .tbmcprow { display: grid; grid-template-columns: auto 1fr; column-gap: var(--gap-2); align-items: center; }
+.toolboxcard .tbmcprow > label { font-weight: 600; padding: 4px 0; }
+.toolboxcard .tbmcprow > .hint { grid-column: 2; margin: 2px 0 0; }
+.toolboxcard .tbmcp #tbMcpSays { min-height: 1.5em; margin: var(--gap-2) 0 0; }
+/* A link in grey text is told apart by more than its colour (WCAG 1.4.1). */
+.toolboxcard .tbmcprow > .hint a { text-decoration: underline; text-underline-offset: 2px; }
+/* Two lines at phone width, so saving does not move the tools below. */
+@media (max-width: 420px) { .toolboxcard .tbmcp #tbMcpSays { min-height: 3em; } }
 .toolboxcard .tbresults { margin: var(--gap-2) 0; padding-left: 1.2em; }
 .toolboxcard .tbmessages { margin-top: var(--gap-2); font-size: var(--t-small); }
 .rowmeta.rangeflag a { color: var(--warn); text-decoration: underline; }

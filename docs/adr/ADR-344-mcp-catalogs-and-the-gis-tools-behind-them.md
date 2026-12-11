@@ -100,9 +100,19 @@ without code, and catalogs. The server already has every one of those operations
 - Each task of a toolbox item that the caller can see and that carries the tag `mcp` is listed as its own tool, named
   `<toolbox>__<task>`, lower-cased, with anything outside `[a-z0-9_]` turned into `_`.
 - Its input schema comes from the task's own parameter list. It is in the edit tier.
-- At most 50 are listed per caller, most recently modified first, as Esri caps its own list.
-- Removing the tag removes the tool on the next listing. There is no cache to wait for, because the listing is a search
-  made as the caller.
+- At most 50 are listed per caller, most recently published first, as Esri caps its own list. *(Amended 2026-12-11: this
+  said "modified"; an item here keeps no modification time, so the order is by publication.)*
+- Removing the tag removes the tool on the next listing. There is no cache to wait for, because the listing is read as
+  the caller.
+
+**How it was built (2026-12-11).** A toolbox is not a portal-search item here: it has its own page and its own
+`/content/toolboxes` routes (ADR-223). So the tag is set there: `PUT /content/toolboxes/{name}/tags`, its owner's or an
+administrator's as sharing is, writes the item's `tags`, and the toolbox page has an *Offer its tools to AI clients* box
+that sets or clears `mcp`. `tools/list` reads `GET /content/toolboxes` as the caller, the same call the toolbox page
+makes, which answers only the toolboxes the caller may run. A toolbox tool is `run_gp_task` against `Tools/{toolbox}`
+with the tool's arguments as the task's parameters, so it is refused, fenced, audited and filed as that tool is. A
+call names the tool, and the tool is looked up again as the caller, so a tool the caller can no longer see is unknown.
+The listing is read only when the edit tier is on and the caller is signed in, because neither can run one otherwise.
 
 ### 5.3 Step 3: catalogs
 
@@ -194,9 +204,9 @@ None recorded.
 
 1. **Step 1 driven end to end.** A conformance test calls each tool of §5.1 against a fixture: a map comes back as an
    image, an address is found and reversed, a route is solved, and a toolbox task is described, run and its job read.
-   **PARTLY DISCHARGED 2026-12-11**: `McpGisToolsThroughTheServerTests` (four tests) pass against the local fixture. A map comes back as image content whose PNG is the one REST draws. An address is found and reversed through a locator built from a point layer (the fixture has no default geocoder). A route is solved on a published network service, with the total REST gives. `System/SpatialAnalysisTools` `CreateBuffers` is described, submitted and followed to its results, and a synchronous print task runs. **Not covered: a member's toolbox task**, which needs Linux's fence (ADR-223) and was not added to a test.
+   First leg, 2026-12-11: `McpGisToolsThroughTheServerTests` (four tests) pass against the local fixture. A map comes back as image content whose PNG is the one REST draws. An address is found and reversed through a locator built from a point layer (the fixture has no default geocoder). A route is solved on a published network service, with the total REST gives. `System/SpatialAnalysisTools` `CreateBuffers` is described, submitted and followed to its results, and a synchronous print task runs. **Not covered: a member's toolbox task**, which needs Linux's fence (ADR-223) and was not added to a test. **DISCHARGED 2026-12-11** with that leg: `AToolboxTaggedMcpIsAToolTests` publishes a toolbox, describes its task with `describe_gp_task`, runs it and reads its job with `gp_job_status`, against the local fixture. *The reason given above was wrong*: a Windows fixture runs a toolbox unfenced (`Graticula:Tools:UnsafeUnfenced`), as `AToolboxIsPublishedAndRunTests` already said. What the local fixture lacked was the interpreter with grapy's packages; with one (`Graticula:Tools:Python`), the eight toolbox tests that had been put down to the environment pass too.
 2. **Step 2 driven end to end.** Tagging a toolbox `mcp` lists its tasks as tools for a member who can see it and not
-   for one who cannot. Calling one runs it, and removing the tag removes it. **OPEN.**
+   for one who cannot. Calling one runs it, and removing the tag removes it. **DISCHARGED 2026-12-11**: `AToolboxTaggedMcpIsAToolTests` against the local fixture. Untagged, nobody is offered the tool. Tagged and private, its owner is offered it and a member of the user role is not, and that member's call is answered as an unknown tool. Shared with the organization, the member is offered it with `n` as an integer in its schema, and a call with 21 answers 42. With the tag taken off, neither is offered it, and the member may not set the toolbox's tags (403). Five unit tests (`McpToolboxToolsTests`) hold the name, the schema, the tier, the audit row and the cap of 50.
 3. **Step 3 driven end to end, and Studio reviewed.** A catalog made in Studio offers only its tools at `/mcp/{id}`. It
    answers 404 to a member who cannot see it, and never offers a tier the organisation turned off. Studio's new-item
    form is reviewed by the ux-designer agent at 390, 320 and desktop widths. **OPEN.**
