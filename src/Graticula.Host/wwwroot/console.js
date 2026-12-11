@@ -4545,7 +4545,10 @@ function openScreen(surface, screen, folder) {
   }
   if (screen === "settings") section("settings", loadSettings);
   if (screen === "organizations") section("organizations", loadTenants, "tnRows");
-  if (screen === "general") { section("organization", loadOrganizationProfile); loadOrgComments(); }
+  if (screen === "general") {
+    section("organization", loadOrganizationProfile); loadOrgComments();
+    if (typeof mcpSetLoad === "function") mcpSetLoad(may("admin:manageServer"));
+  }
   if (screen === "orgsettings") section("settings", loadOrgSettings);
   if (screen === "orggeocoding" && typeof loLoad === "function") section("geocoding", loLoad);
   if (screen === "utilities") {

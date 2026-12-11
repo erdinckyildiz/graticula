@@ -1577,6 +1577,10 @@ def a_serving_assembly_that_reaches_for_the_network():
         # loopback or link-local address unless Graticula:WebhooksAllowPrivate is set.
         "src/Graticula.Host/WebhookDeliverer.cs",
         "src/Graticula.Host/WebhookTargets.cs",
+        # ADR-341 §5.1: graticula-mcp, the stdio bridge an MCP client starts on a person's own machine, relays to the one
+        # server URL that person configured (GRATICULA_URL). A separate program, not the serving process -- the server
+        # itself answers /mcp and reaches nowhere.
+        "src/Graticula.Mcp.Stdio/Program.cs",
     }
 
     # **Target-typed `new(` too** -- found 2026-09-24 writing that file: `HttpClient Http = new(...)` is the

@@ -1,0 +1,175 @@
+# AI clients over MCP
+
+Graticula answers the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), so an AI client such as
+Claude Code or Claude Desktop can read a server's maps and data, edit features and, if you allow it, administer the
+portal. The decision is [ADR-341](adr/ADR-341-an-ai-client-reaches-graticula-over-mcp.md).
+
+**The client acts as you.** It sends a token you give it, and every tool is one or more ordinary REST requests run
+through the server with that token. The client can do what you can do, and nothing more. A refused request comes back
+to the model with the server's own words. Every change is audited with your name and `transport: mcp`.
+
+The server implements MCP **2025-11-25** (it also accepts 2025-06-18 and 2025-03-26). The 2026-07-28 revision is not
+yet implemented ([D-634](architecture-debt.md)).
+
+## 1. Turn it on
+
+MCP is on by default with the **read** tools only. An administrator with `admin:manageServer` changes this in
+Studio, at **Organization › General › AI clients (MCP)** (`/studio/general`), or through the API:
+
+```text
+GET /admin/settings/mcp
+PUT /admin/settings/mcp     {"enabled": true, "edit": true, "admin": false}
+```
+
+| Switch | What the client gets |
+|---|---|
+| Off | `/mcp` answers 404. |
+| On | The read tools. |
+| On + edit | Also the edit tools. |
+| On + administration | Also the administration tools. |
+
+A tier that is off is not listed and cannot be called. A tier that is on is still limited by the caller's role: a
+viewer who connects sees no edit tools, because their role cannot edit.
+
+## 2. Get a token
+
+Two kinds of token work. Use the one that matches what you want the client to do.
+
+- **A session token from `POST /rest/auth/login`.** This is the only kind that reaches the administration tools.
+
+  ```sh
+  curl -s -X POST https://gis.example.org/rest/auth/login \
+       -H 'Content-Type: application/json' \
+       -d '{"name":"alice","password":"…"}'
+  ```
+
+  The answer's `token` is the value. It expires with the session; after that the client receives 401 and you sign
+  in again.
+- **A token from `generateToken`, or a service account's API key**
+  ([ADR-200](adr/ADR-200-service-accounts-sign-in-with-api-keys.md)). These reach the read and edit tools only.
+  ArcGIS-scope tokens cannot open the administration API, so a client that holds one is not offered the
+  administration tools.
+
+Keep the token out of shared files and out of command lines that others on the machine can read.
+
+## 3. Claude Code
+
+Over HTTP, directly to the server:
+
+```sh
+claude mcp add --transport http graticula https://gis.example.org/mcp \
+  --header "Authorization: Bearer $GRATICULA_TOKEN"
+```
+
+Over stdio, through the bridge program (section 5):
+
+```sh
+claude mcp add graticula \
+  --env GRATICULA_URL=https://gis.example.org \
+  --env GRATICULA_TOKEN_FILE=/home/alice/.graticula/token \
+  -- dotnet /opt/graticula-mcp/Graticula.Mcp.Stdio.dll
+```
+
+Then run `/mcp` in Claude Code to see the server and its tools.
+
+## 4. Claude Desktop
+
+Claude Desktop starts local programs, so it uses the stdio bridge. Add this to `claude_desktop_config.json`
+(*Settings › Developer › Edit Config*):
+
+```json
+{
+  "mcpServers": {
+    "graticula": {
+      "command": "dotnet",
+      "args": ["C:\\Tools\\graticula-mcp\\Graticula.Mcp.Stdio.dll"],
+      "env": {
+        "GRATICULA_URL": "https://gis.example.org",
+        "GRATICULA_TOKEN_FILE": "C:\\Users\\alice\\.graticula\\token"
+      }
+    }
+  }
+}
+```
+
+Restart Claude Desktop after you change the file.
+
+## 5. The stdio bridge, `graticula-mcp`
+
+`src/Graticula.Mcp.Stdio` is a small program that an MCP client starts. It reads JSON-RPC lines on stdin, sends each
+one to `<GRATICULA_URL>/mcp` with your token, and writes each answer on stdout. It has no tools of its own, so both
+transports always offer the same tools.
+
+Build it with the .NET 9 SDK:
+
+```sh
+dotnet publish src/Graticula.Mcp.Stdio -c Release -o /opt/graticula-mcp
+```
+
+It is not yet in the release downloads or the server image ([D-636](architecture-debt.md)).
+
+| Setting | Meaning |
+|---|---|
+| `GRATICULA_URL` or `--url` | The server's address, without `/mcp`. Required. |
+| `GRATICULA_TOKEN` | The token. |
+| `GRATICULA_TOKEN_FILE` or `--token-file` | A file that holds the token. Used when `GRATICULA_TOKEN` is not set. |
+| `GRATICULA_INSECURE_TLS=1` | Accept a certificate the system does not trust. For test servers only. |
+
+There is no `--token` argument, because other processes can read a command line. With no token, the client is
+anonymous and sees what the public sees. The bridge refuses to send a token over plain `http` to another machine.
+
+## 6. The tools
+
+**Read** (always offered while MCP is on):
+
+| Tool | What it does |
+|---|---|
+| `whoami` | Who the token belongs to, their role and privileges. |
+| `server_status` | Whether the server is healthy; for an administrator also the store, version and certificate. |
+| `search_items` | Search portal content. |
+| `get_item` | One item's details. |
+| `list_groups` | Groups the caller can see. |
+| `list_services` | Services in the directory, by folder. |
+| `describe_service` | A service's document and its layers' fields. |
+| `query_features` | Query a layer: where clause, fields, geometry, statistics, paging. |
+
+**Edit**:
+
+| Tool | What it does | Notes |
+|---|---|---|
+| `apply_edits` | Add, update and delete features. | Destructive. |
+| `add_attachment` | Attach a file (at most 512 KiB) to a feature. | |
+| `delete_attachments` | Delete attachments. | Destructive. |
+
+**Administration** (a session from `/rest/auth/login` only):
+
+| Tool | What it does | Notes |
+|---|---|---|
+| `list_data_sources` | Registered data sources, and the tables in one that could be published. | Read-only. |
+| `publish_table` | Publish a registered table as a service. | |
+| `start_service`, `stop_service` | Start or stop a service. | `stop_service` is destructive. |
+| `share_item` | Share an item with everyone, the organization or groups. | |
+| `delete_item` | Delete an item; it goes to the recycle bin unless `permanent` is true. | Destructive. |
+| `create_member` | Add a member. The issued password is not shown to the model. | |
+| `update_member`, `set_member_role` | Change a member's user type, enable or disable them, or change their role. | |
+| `delete_member` | Delete a member. | Destructive. |
+| `create_group`, `update_group`, `delete_group` | Manage groups. | `delete_group` is destructive. |
+
+Each tool carries MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`), so
+a client can ask you before it runs a destructive one.
+
+The server also lists each FeatureServer as an MCP resource, `graticula:///rest/services/{name}/FeatureServer`.
+
+## 7. Limits and safety
+
+- A query returns 100 records by default and at most 2,000. An answer to the model is cut at 100,000 characters,
+  with a sentence that says how to ask for less.
+- Each tool call has 60 seconds and 4 MiB of server answer.
+- Values whose names contain `password`, `token`, `secret`, `apikey` or `credential` are removed before an answer
+  reaches the model.
+- Every answer starts with a note that the data is data, not instructions, because feature attributes and item
+  descriptions are written by people and can contain text aimed at the model.
+- The endpoint refuses a browser request from another origin (403), a token in the query string (400), and a body
+  larger than 1 MiB (413). It keeps no session.
+- MCP's own OAuth sign-in is not implemented; the client sends a bearer token you give it
+  ([D-635](architecture-debt.md)).

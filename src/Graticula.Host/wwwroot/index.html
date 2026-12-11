@@ -1265,6 +1265,37 @@
       <p class="hint" id="orgCommentsSays" role="status" aria-live="polite"></p>
     </div>
 
+    <div class="panel pad settingcard" id="mcpSetCard" hidden>
+      <h4>AI clients (MCP)</h4>
+      <label class="check"><input type="checkbox" id="mcpSetOn" aria-describedby="mcpSetHint mcpSetState"> Answer AI
+        clients at the MCP endpoint</label>
+      <p class="hint" id="mcpSetHint">MCP (Model Context Protocol) lets AI assistants such as Claude work with this
+        organization's content for a member. Each assistant acts as the member who signed it in, with exactly that
+        member's rights. The <span id="mcpSetReadCount"></span> for reading come with this switch. Changes save at once.
+        Turning this off also withdraws the edit and administration tools.</p>
+      <label class="mcpset-label" for="mcpSetEndpoint">MCP address</label>
+      <div class="copyrow">
+        <input id="mcpSetEndpoint" type="text" readonly spellcheck="false" autocomplete="off">
+        <button type="button" id="mcpSetCopy" data-copied="The MCP address is on the clipboard."
+          aria-label="Copy the MCP address">Copy</button>
+      </div>
+      <p class="hint"><a href="https://github.com/erdinckyildiz/graticula/blob/main/docs/mcp.md" target="_blank"
+        rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
+      <div id="mcpSetTiers" hidden>
+        <label class="check"><input type="checkbox" id="mcpSetEdit" aria-describedby="mcpSetEditHint"> Offer edit
+          tools</label>
+        <p class="hint" id="mcpSetEditHint">Add, change and delete features and attachments
+          (<span id="mcpSetEditCount"></span>).</p>
+        <label class="check"><input type="checkbox" id="mcpSetAdmin" aria-describedby="mcpSetAdminHint"> Offer
+          administration tools</label>
+        <p class="hint" id="mcpSetAdminHint">Publish, start and stop services, share and delete items, manage members
+          and groups (<span id="mcpSetAdminCount"></span>). Only a member signed in with their own password can use
+          them, not an API key.</p>
+      </div>
+      <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
+      <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
+    </div>
+
     <div class="panel pad settingcard" id="orgAddressCard">
       <h4>Where its people sign in</h4>
       <ul class="orghosts" id="orgHosts"></ul>
@@ -4029,6 +4060,7 @@
 <script src="stream-core.js" defer></script>
 <script src="stream-studio.js" defer></script>
 <script src="change-tracking-studio.js" defer></script>
+<script src="mcp-settings.js" defer></script>
 </body>
 </html>
 

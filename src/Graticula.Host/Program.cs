@@ -1007,9 +1007,11 @@ public static class Program
             services.GetRequiredService<TimeProvider>(),
             services.GetRequiredService<ILogger<WebhookDeliverer>>()));
 
-        builder.Services.AddSingleton<IAuditLog>(services => new WebhookAuditLog(
+        // ADR-341 §5.8: outermost, so a row written during an MCP tool call says so to the store and to the webhook alike.
+        builder.Services.AddSingleton<Graticula.Host.Mcp.McpPipeline>();
+        builder.Services.AddSingleton<IAuditLog>(services => new Graticula.Host.Mcp.McpAuditLog(new WebhookAuditLog(
             new PostgresAuditLog(services.GetRequiredService<NpgsqlDataSource>()),
-            services.GetRequiredService<WebhookRaiser>()));
+            services.GetRequiredService<WebhookRaiser>())));
 
         /*
           <b>The request log is a singleton because it owns a queue and a background
@@ -1221,6 +1223,10 @@ public static class Program
         // the host was disposed left the critical line in that queue. An operator would have seen the exit code and not
         // the reason. Disposing flushes every logger provider.
         await using WebApplication app = builder.Build();
+
+        // <b>ADR-341: the whole pipeline, captured before anything else is added to it</b>, so an MCP tool's request runs
+        // through exactly what the listener's requests run through. First, or a middleware registered before it is skipped.
+        app.Use(app.Services.GetRequiredService<Graticula.Host.Mcp.McpPipeline>().Capture);
 
         // ADR-012 phase 0 item 2: who reloads what when another node of the site announces a change.
         {
@@ -3612,6 +3618,7 @@ public static class Program
         Graticula.Host.Geocoding.GeocodeServerEndpoints.MapLocators(app);  // ADR-326: point-address locators, items made at run time
         HostedDataEndpoints.Map(app);
         OAuthEndpoints.Map(app);
+        Graticula.Host.Mcp.McpEndpoints.Map(app);  // ADR-341: AI clients over the Model Context Protocol
         ArcGisAdminEndpoints.Map(app);
         TenantEndpoints.Map(app);
         PartnershipEndpoints.Map(app);

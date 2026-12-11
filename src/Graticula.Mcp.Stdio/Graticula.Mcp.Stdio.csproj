@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ADR-341 §5.1: the stdio transport of MCP, as a relay. An MCP client (Claude Desktop, Claude Code) launches this
+    program and speaks JSON-RPC on its stdin and stdout; every message goes to a Graticula server's POST /mcp with the
+    user's token, and every answer comes back as one line. It holds no tools of its own, so the two transports cannot
+    drift apart. No package references: HttpClient and System.Text.Json are the runtime's.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Graticula.Mcp.Stdio</RootNamespace>
+    <AssemblyName>Graticula.Mcp.Stdio</AssemblyName>
+    <!-- A small process an editor launches per session: workstation GC, not the server's. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+</Project>

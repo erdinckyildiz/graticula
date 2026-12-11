@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Graticula.Platform.Identity;
+
+namespace Graticula.Host.Mcp;
+
+/// <summary>The three tiers of tools — ADR-341 §5.5, the owner's scope of 2026-12-11.</summary>
+[Flags]
+internal enum McpTiers
+{
+    /// <summary>MCP is off.</summary>
+    None = 0,
+
+    /// <summary>Search, describe, query and read.</summary>
+    Read = 1,
+
+    /// <summary>Feature edits and attachments.</summary>
+    Edit = 2,
+
+    /// <summary>Services, sharing, members and groups.</summary>
+    Admin = 4,
+}
+
+/// <summary>Who is calling, as the tool listing needs to know it — never as the authority for a call (ADR-341 §3).</summary>
+/// <param name="Anonymous">Whether no credential resolved.</param>
+/// <param name="Machine">Whether the caller is a service account (ADR-200).</param>
+/// <param name="Name">The caller's qualified name, or null.</param>
+/// <param name="Authorization">What the caller holds.</param>
+internal sealed record McpCaller(bool Anonymous, bool Machine, string? Name, Authorization Authorization)
+{
+    /// <summary>An anonymous caller holding nothing.</summary>
+    public static McpCaller Nobody { get; } = new(true, false, null, Authorization.Nothing);
+
+    /// <summary>From a request's principal.</summary>
+    /// <param name="principal">The principal.</param>
+    /// <returns>The caller.</returns>
+    public static McpCaller Of(RequestPrincipal? principal) =>
+        principal is null
+            ? Nobody
+            : new McpCaller(
+                principal.Principal.IsAnonymous,
+                principal.Principal.Kind == PrincipalKind.Service,
+                principal.Principal.IsAnonymous ? null : principal.QualifiedName,
+                principal.Authorization);
+
+    /// <summary>Whether the caller holds any of these.</summary>
+    /// <param name="privileges">The privileges.</param>
+    /// <returns>Whether.</returns>
+    public bool HoldsAny(params Privilege[] privileges) =>
+        !Anonymous && privileges.Any(Authorization.Allows);
+}
+
+/// <summary>MCP's tool annotations — hints a client uses to decide what to ask its user first.</summary>
+/// <param name="ReadOnly">The tool changes nothing.</param>
+/// <param name="Destructive">The tool may remove or stop something.</param>
+/// <param name="Idempotent">Calling it twice with the same arguments does no more than once.</param>
+internal sealed record McpAnnotations(bool ReadOnly, bool Destructive, bool Idempotent)
+{
+    /// <summary>A read.</summary>
+    public static McpAnnotations Reading { get; } = new(true, false, true);
+}
+
+/// <summary>What a tool answered.</summary>
+/// <param name="Value">The answer, as JSON for the model.</param>
+/// <param name="IsError">Whether the call failed — REST refused, or an argument was wrong.</param>
+/// <param name="Resource">What was acted on, for the audit row, or null.</param>
+/// <param name="Status">REST's status, for the audit row, or null when no REST call was made.</param>
+internal sealed record McpToolResult(JsonNode Value, bool IsError, string? Resource = null, int? Status = null)
+{
+    /// <summary>A wrong argument, said so the model can correct it.</summary>
+    /// <param name="message">What is wrong.</param>
+    /// <returns>The result.</returns>
+    public static McpToolResult Bad(string message) =>
+        new(new JsonObject { ["error"] = new JsonObject { ["code"] = 400, ["message"] = message } }, true);
+
+    /// <summary>REST's refusal, in REST's own words.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <param name="resource">What was acted on.</param>
+    /// <returns>The result.</returns>
+    public static McpToolResult Refused(RestAnswer answer, string? resource = null)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+
+        JsonNode value = answer.Json is JsonObject { } body && body["error"] is JsonObject
+            ? body
+            : new JsonObject
+            {
+                ["error"] = new JsonObject
+                {
+                    ["code"] = answer.Status,
+                    ["message"] = answer.Json?["message"]?.ToString()
+                        ?? answer.Json?["error"]?.ToString()
+                        ?? (answer.Body.Length == 0 ? $"The server answered {answer.Status}." : Clip(answer.Text, 500)),
+                },
+            };
+
+        return new McpToolResult(value, true, resource, answer.Status);
+    }
+
+    /// <summary>A success.</summary>
+    /// <param name="value">The answer.</param>
+    /// <param name="resource">What was acted on.</param>
+    /// <param name="status">REST's status.</param>
+    /// <returns>The result.</returns>
+    public static McpToolResult Ok(JsonNode value, string? resource = null, int status = 200) => new(value, false, resource, status);
+
+    private static string Clip(string text, int most) => text.Length <= most ? text : text[..most] + "…";
+}
+
+/// <summary>What a tool runs with.</summary>
+/// <param name="Caller">Who is calling.</param>
+/// <param name="Rest">This server's REST surface, as the caller.</param>
+/// <param name="Arguments">The arguments, an object (empty when none were sent).</param>
+internal sealed record McpToolContext(McpCaller Caller, IRestDispatcher Rest, JsonObject Arguments);
+
+/// <summary>One tool.</summary>
+/// <param name="Name">Its name.</param>
+/// <param name="Title">A title for a person.</param>
+/// <param name="Description">What it does, for the model.</param>
+/// <param name="Tier">Its tier.</param>
+/// <param name="Annotations">Its hints.</param>
+/// <param name="InputSchema">Its arguments, as JSON Schema.</param>
+/// <param name="Offered">Whether to list it to this caller — a courtesy, not a check (ADR-341 §3).</param>
+/// <param name="Run">What it does.</param>
+internal sealed record McpTool(
+    string Name,
+    string Title,
+    string Description,
+    McpTiers Tier,
+    McpAnnotations Annotations,
+    JsonObject InputSchema,
+    Func<McpCaller, bool> Offered,
+    Func<McpToolContext, CancellationToken, Task<McpToolResult>> Run)
+{
+    /// <summary>The tool as <c>tools/list</c> describes it.</summary>
+    /// <returns>The description.</returns>
+    public JsonObject Describe() => new()
+    {
+        ["name"] = Name,
+        ["title"] = Title,
+        ["description"] = Description,
+        ["inputSchema"] = InputSchema.DeepClone(),
+        ["annotations"] = new JsonObject
+        {
+            ["title"] = Title,
+            ["readOnlyHint"] = Annotations.ReadOnly,
+            ["destructiveHint"] = Annotations.Destructive,
+            ["idempotentHint"] = Annotations.Idempotent,
+            ["openWorldHint"] = false,
+        },
+    };
+}
+
+/// <summary>A JSON Schema built in a line per property.</summary>
+internal sealed class Schema
+{
+    private readonly JsonObject _properties = [];
+    private readonly JsonArray _required = [];
+
+    /// <summary>A string property.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <param name="required">Whether it must be sent.</param>
+    /// <param name="choices">The values it may take, or null for any.</param>
+    /// <returns>This.</returns>
+    public Schema Text(string name, string description, bool required = false, params string[] choices)
+    {
+        JsonObject property = new() { ["type"] = "string", ["description"] = description };
+
+        if (choices.Length > 0)
+        {
+            property["enum"] = new JsonArray([.. choices.Select(c => (JsonNode)c)]);
+        }
+
+        return Add(name, property, required);
+    }
+
+    /// <summary>An integer property.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <param name="required">Whether it must be sent.</param>
+    /// <returns>This.</returns>
+    public Schema Integer(string name, string description, bool required = false) =>
+        Add(name, new JsonObject { ["type"] = "integer", ["description"] = description }, required);
+
+    /// <summary>A boolean property.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <returns>This.</returns>
+    public Schema Flag(string name, string description) =>
+        Add(name, new JsonObject { ["type"] = "boolean", ["description"] = description }, false);
+
+    /// <summary>An array of strings.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <param name="required">Whether it must be sent.</param>
+    /// <returns>This.</returns>
+    public Schema Texts(string name, string description, bool required = false) =>
+        Add(name, new JsonObject
+        {
+            ["type"] = "array",
+            ["items"] = new JsonObject { ["type"] = "string" },
+            ["description"] = description,
+        }, required);
+
+    /// <summary>Any JSON value — an object or array passed on to REST as it is.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <param name="type">The JSON Schema type.</param>
+    /// <param name="required">Whether it must be sent.</param>
+    /// <returns>This.</returns>
+    public Schema Json(string name, string description, string type, bool required = false) =>
+        Add(name, new JsonObject { ["type"] = type, ["description"] = description }, required);
+
+    /// <summary>The schema.</summary>
+    /// <returns>The object.</returns>
+    public JsonObject Build()
+    {
+        JsonObject schema = new() { ["type"] = "object", ["properties"] = _properties.DeepClone() };
+
+        if (_required.Count > 0)
+        {
+            schema["required"] = _required.DeepClone();
+        }
+
+        schema["additionalProperties"] = false;
+
+        return schema;
+    }
+
+    private Schema Add(string name, JsonObject property, bool required)
+    {
+        _properties[name] = property;
+
+        if (required)
+        {
+            _required.Add(name);
+        }
+
+        return this;
+    }
+}
+
+/// <summary>Reading a tool's arguments, refusing a wrong one in a sentence the model can act on.</summary>
+internal static class Arguments
+{
+    /// <summary>A required string.</summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="McpArgumentException">Missing or not a string.</exception>
+    public static string Required(this JsonObject arguments, string name) =>
+        arguments.Optional(name) is { Length: > 0 } value
+            ? value
+            : throw new McpArgumentException($"'{name}' is required.");
+
+    /// <summary>An optional string.</summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The value, or null.</returns>
+    public static string? Optional(this JsonObject arguments, string name) =>
+        arguments[name] switch
+        {
+            null => null,
+            JsonValue v when v.TryGetValue(out string? s) => s,
+            JsonValue v when v.GetValueKind() is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => v.ToJsonString(),
+            _ => throw new McpArgumentException($"'{name}' must be a string."),
+        };
+
+    /// <summary>An optional integer.</summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The value, or null.</returns>
+    public static int? Integer(this JsonObject arguments, string name) =>
+        arguments[name] switch
+        {
+            null => null,
+            JsonValue v when v.TryGetValue(out int i) => i,
+            JsonValue v when v.TryGetValue(out double d) && d == Math.Floor(d) && d is >= int.MinValue and <= int.MaxValue => (int)d,
+            JsonValue v when v.TryGetValue(out string? s) && int.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out int p) => p,
+            _ => throw new McpArgumentException($"'{name}' must be an integer."),
+        };
+
+    /// <summary>An optional boolean.</summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The value, or null.</returns>
+    public static bool? Flag(this JsonObject arguments, string name) =>
+        arguments[name] switch
+        {
+            null => null,
+            JsonValue v when v.TryGetValue(out bool b) => b,
+            JsonValue v when v.TryGetValue(out string? s) && bool.TryParse(s, out bool p) => p,
+            _ => throw new McpArgumentException($"'{name}' must be true or false."),
+        };
+
+    /// <summary>An optional list of strings.</summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The values, or null.</returns>
+    public static IReadOnlyList<string>? Texts(this JsonObject arguments, string name) =>
+        arguments[name] switch
+        {
+            null => null,
+            JsonArray a when a.All(e => e is JsonValue v && v.TryGetValue(out string? _)) => [.. a.Select(e => e!.GetValue<string>())],
+            JsonValue v when v.TryGetValue(out string? s) => [.. s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+            _ => throw new McpArgumentException($"'{name}' must be a list of strings."),
+        };
+
+    /// <summary>An optional JSON value, as compact text for REST.</summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The JSON text, or null.</returns>
+    public static string? JsonText(this JsonObject arguments, string name) =>
+        arguments[name] switch
+        {
+            null => null,
+            JsonValue v when v.TryGetValue(out string? s) => s,
+            JsonNode n => n.ToJsonString(),
+        };
+}
+
+/// <summary>A tool argument that is missing or wrong — a tool execution error the model can correct (MCP 2025-11-25).</summary>
+/// <param name="message">What is wrong.</param>
+internal sealed class McpArgumentException(string message) : Exception(message);

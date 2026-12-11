@@ -85,6 +85,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Graticula.Offline.Reader", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Graticula.Report.Pdf", "src\Graticula.Report.Pdf\Graticula.Report.Pdf.csproj", "{669A52EE-F15F-4349-816F-7DEDEF66DCF5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Graticula.Mcp.Stdio", "src\Graticula.Mcp.Stdio\Graticula.Mcp.Stdio.csproj", "{7987B3FD-7960-4A4F-88AF-3C30526278F7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -563,6 +565,18 @@ Global
 		{669A52EE-F15F-4349-816F-7DEDEF66DCF5}.Release|x64.Build.0 = Release|Any CPU
 		{669A52EE-F15F-4349-816F-7DEDEF66DCF5}.Release|x86.ActiveCfg = Release|Any CPU
 		{669A52EE-F15F-4349-816F-7DEDEF66DCF5}.Release|x86.Build.0 = Release|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Debug|x64.Build.0 = Debug|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Debug|x86.Build.0 = Debug|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Release|x64.ActiveCfg = Release|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Release|x64.Build.0 = Release|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Release|x86.ActiveCfg = Release|Any CPU
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -607,5 +621,6 @@ Global
 		{A44BC6A3-C776-4833-8ACD-E9B8998689D8} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{BDD5CAA7-E919-4180-AEA6-11FBD7CDF638} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{669A52EE-F15F-4349-816F-7DEDEF66DCF5} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{7987B3FD-7960-4A4F-88AF-3C30526278F7} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal
