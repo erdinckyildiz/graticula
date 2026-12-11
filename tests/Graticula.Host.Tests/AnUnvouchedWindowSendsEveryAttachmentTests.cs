@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -60,9 +61,26 @@ public sealed class AnUnvouchedWindowSendsEveryAttachmentTests(OneStartedNode st
             OfflineLayer shape = await client.ShapeAsync(layer);
             SqliteOfflineDeltaReader reader = new();
 
-            JsonElement down = await client.DownloadSyncAsync(layer, replicaId, generation);
-            string file = await client.FetchAsync(down, directory, "delta-1.geodatabase");
-            OfflineLayerChanges changes = Assert.Single((await reader.ReadDeltaAsync(file, [shape], CancellationToken.None)).Layers);
+            // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on CI's
+            // shared database another test's open writer can end this window before the record's 'begin' above, and the
+            // window then reads as vouched for. Nothing is lost — the next sync sees it — so it is asked again from the same
+            // generation, for at most thirty seconds, as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does (D-498).
+            JsonElement down = default;
+            IReadOnlyList<OfflineLayerChanges> layers = [];
+
+            for (int attempt = 0; (layers.Count != 1 || layers[0].AttachmentUpdates.Count < 3) && attempt < 30; attempt++)
+            {
+                if (attempt > 0)
+                {
+                    await Task.Delay(1000);
+                }
+
+                down = await client.DownloadSyncAsync(layer, replicaId, generation);
+                string file = await client.FetchAsync(down, directory, $"delta-1-{attempt}.geodatabase");
+                layers = (await reader.ReadDeltaAsync(file, [shape], CancellationToken.None)).Layers;
+            }
+
+            OfflineLayerChanges changes = Assert.Single(layers);
 
             // Every attachment the features have, as updates; nothing as an insert or a delete (what was deleted before the record cannot be known).
             Assert.Equal(["a.png", "b.png", "c.png"], changes.AttachmentUpdates.Select(a => a.Name).Order());
