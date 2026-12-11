@@ -125,3 +125,24 @@
   body.pd-editing #side #pane-layer { flex: 1 1 auto; }
   body.pd-sheetdown #side > :not(.sidehead) { display: none; }
 }
+
+/* D-619: the text element's rich-text editor. */
+.pd-rte { border: 1px solid var(--rule); border-radius: 6px; min-width: 0; }
+.pd-rtebar { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-bottom: 1px solid var(--rule); }
+.pd-rtebar button[aria-pressed="true"] { background: var(--accent-soft); outline: 1px solid var(--accent, currentColor); }
+.pd-rtebar button:disabled { opacity: .45; }
+.pd-rtelink { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.pd-rtelink input[type="url"] { flex: 1 1 12rem; min-width: 0; }
+.pd-rtelink .lkind { margin: 0; }
+.pd-rtesays { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
+.pd-rtesays.bad { color: var(--alert); font-weight: 600; }
+.pd-rtelink input[aria-invalid="true"] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
+.pd-rtebar .wmrt-bold { font-weight: 700; }
+.pd-rtebar .wmrt-italic { font-style: italic; }
+.pd-rtebar .wmrt-underline { text-decoration: underline; }
+.pd-rich { min-height: 6em; max-height: 18em; overflow: auto; padding: 6px 8px; overflow-wrap: anywhere; outline: none; }
+.pd-rich:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, Highlight); }
+.pd-rich ul, .pd-rich ol { padding-left: 1.4em; margin: 4px 0; }
+.pd-rich a { color: var(--link, LinkText); text-decoration: underline; }
+.pd-rtehtml { padding: 4px 6px; }
+.pd-rtehtml textarea { width: 100%; box-sizing: border-box; }
