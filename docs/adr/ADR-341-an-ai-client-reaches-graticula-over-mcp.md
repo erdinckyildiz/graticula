@@ -7,6 +7,7 @@
 | **Decided** | 2026-12-11 |
 | **Supersedes** | — |
 | **Superseded by** | — |
+| **Extended by** | [ADR-344](ADR-344-mcp-catalogs-and-the-gis-tools-behind-them.md), 2026-12-11: maps, places, routes and geoprocessing tools, toolboxes tagged `mcp`, and catalogs at `/mcp/{item id}` (§5.5's catalogue grows) |
 
 ---
 

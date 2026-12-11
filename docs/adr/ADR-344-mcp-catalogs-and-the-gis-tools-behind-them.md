@@ -1,0 +1,200 @@
+# ADR-344 — MCP grows maps, places, routes and geoprocessing, offered through catalogs, in every organisation
+
+| | |
+|---|---|
+| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Confidence** | `HIGH` that each new tool is an existing REST call made as the caller · `MEDIUM` for the defaults of §5.8 (INFERRED) · `MEDIUM` for D-642's repair until it is measured with the built-in apps in a second organisation (condition 5) |
+| **Decided** | 2026-12-11 |
+| **Supersedes** | — (extends [ADR-341](ADR-341-an-ai-client-reaches-graticula-over-mcp.md) §5.5 and [ADR-342](ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md)) |
+| **Superseded by** | — |
+
+---
+
+## 1. Context
+
+The owner asked how ArcGIS Enterprise 12.2 offers MCP and whether Graticula can have a similar structure. Asked to
+choose, they answered *"Hepsi, sırayla"* (all of it, in order), and then added *"multi tenant bir yapıda nasıl
+kullanılır?"*, so this decision also covers how MCP behaves in a deployment of several organisations
+([ADR-204](ADR-204-one-deployment-holds-several-organisations.md)).
+
+What 12.2 has was read from Esri's public documentation, not recalled. The pages were *Introduction to MCP for ArcGIS
+Enterprise*, *Default MCP tools*, *MCP catalogs*, *Manage MCP catalogs*, *Select an authentication technique*,
+*Connect from MCP clients*, *Enable MCP*, *Extend*, *Expose a web tool as a custom MCP tool* and *Install*, all under
+<https://doc.esri.com/en/mcp-arcgis-enterprise/latest/>, together with the *ArcGIS Enterprise MCP API Reference*.
+Behaviour was read; no implementation was.
+
+- **Eleven built-in tools:** search content, describe an item, describe a layer, query, get a map image, find address
+  candidates, reverse geocode, solve a route, get a geoprocessing task's definition, and get a geoprocessing job's
+  status, plus one help tool for search syntax. There is no edit or administration tool.
+- **Catalogs.** An administrator makes an *MCP Catalog* item, chooses its tools, and shares it like any item. Each
+  catalog has its own endpoint (`…/mcp/<item id>`), and the default catalog is `…/mcp/default`. Sharing a catalog grants
+  no access to what its tools reach.
+- **Custom tools.** A geoprocessing web tool tagged `mcp` becomes a tool, with no code; the default catalog takes at
+  most 20 of these. A Java `IMCPTool` packaged as a `.mcp` file also becomes a tool, at most 50.
+- **Packaging and transport.** MCP is a separate component installed on every hosting-server machine. It speaks
+  Streamable HTTP only, at revision 2025-06-18, and is turned on by an *External AI client access* setting.
+- **Authentication.** An API key, a portal token, or OAuth configured by hand per client. Dynamic registration is not
+  supported.
+
+Graticula 2.0.2 already has search, item, service description, query, three edit tools and thirteen administration
+tools (ADR-341). It has OAuth sign-in for connectors, with dynamic registration and metadata documents (ADR-342), and
+a stdio bridge. What it lacks is maps, places, routes and geoprocessing through MCP, tools an administrator adds
+without code, and catalogs. The server already has every one of those operations as REST: `MapServer/export`,
+`Utilities/Geocode/GeocodeServer`, `Network/{name}/NAServer`, the analysis `GPServer`s ([ADR-222](ADR-222-geoprocessing-is-built-in-analysis-tools.md)) and members' toolboxes
+([ADR-223](ADR-223-user-tools-run-sandboxed-on-grapy.md)).
+
+## 2. Alternatives considered
+
+1. **Use Esri's tool names** (`query_data`, `get_map_image` …). Rejected. A client discovers tools by listing them, and
+   nothing calls an MCP tool by a name it was not told. Renaming the eight tools that already exist would break every
+   prompt and configuration written since v2.0.0.
+2. **A plug-in API for coded tools, like `IMCPTool`.** Rejected for now. Members' toolboxes already run their own code, in
+   Python, behind grapy's fence (ADR-223), and a toolbox tagged `mcp` becomes a tool. A second extension
+   mechanism, in-process and in .NET, would be a second place for somebody else's code to run inside the server, which
+   is exactly what ADR-223 fenced away.
+3. **Catalogs as a server setting**, a list of named tool sets. Rejected. An item is shared, searched, owned and deleted
+   the way everything else in the portal is. It is per organisation by construction (the row-level floor of ADR-204),
+   and it is what an ArcGIS administrator expects.
+4. **Chosen:** new tools over existing REST, a toolbox tagged `mcp` as a tool, and catalogs as items, each step built on
+   the one before it.
+
+## 3. Counterarguments to the preferred option
+
+- **A toolbox that runs as a tool is code run on a model's say-so.** It runs only as the member, with the member's
+  privileges, inside grapy's fence, and only where an administrator turned the edit tier on. It is also audited like
+  any other edit.
+- **More tools make a longer list for the model to choose from.** That is what catalogs are for: a catalog of five
+  tools for one task.
+
+## 4. Evidence
+
+- In-process calls carry the outer request's `Host`, so a tool's REST call is routed to the caller's own organisation
+  (`InProcessRest`, the header list). This was never tested in a deployment of several organisations; condition 4 tests
+  it.
+- `/admin/settings/mcp` is on the tenant administrator's allowlist (`Tenancy.cs`), and `server_setting` carries the
+  tenant floor (ADR-204 §5b). Each organisation therefore has its own switch.
+- `oauth_app.client_id` is the table's primary key, and `oauth_code` and the refresh table reference it. With metadata
+  documents, claude.ai's client id is the same URL in every organisation. The first organisation to see it owns the row,
+  and in any other organisation the row is hidden by the floor while its key is still taken. A second organisation's
+  members could therefore not sign in with claude.ai at all. This is [D-642](../architecture-debt.md), which had been
+  recorded as a curiosity and is in fact a defect for every multi-organisation deployment.
+
+## 5. Decision
+
+### 5.1 Step 1: new tools, each one REST call or a few
+
+| Tool | Tier | REST |
+|---|---|---|
+| `export_map` | read | `MapServer/export` of a map service. The PNG is returned as MCP image content, beside a text block giving the extent. |
+| `find_address` | read | `findAddressCandidates` on the organisation's geocoder (`Utilities/Geocode/GeocodeServer`), or on a named locator. |
+| `reverse_geocode` | read | `reverseGeocode` on the same geocoder. |
+| `solve_route` | read | `NAServer/Route/solve` of a network service, by stops. |
+| `describe_gp_task` | read | A geoprocessing task's parameters: the analysis services, or a member's toolbox. |
+| `run_gp_task` | edit | `execute` for a synchronous task, or `submitJob` for an asynchronous one. |
+| `gp_job_status` | read | `jobs/{id}`, with its results once it has finished. |
+
+`run_gp_task` is in the edit tier because a toolbox may write. A model that can only read cannot start one.
+
+### 5.2 Step 2: a toolbox tagged `mcp` is a tool
+
+- Each task of a toolbox item that the caller can see and that carries the tag `mcp` is listed as its own tool, named
+  `<toolbox>__<task>`, lower-cased, with anything outside `[a-z0-9_]` turned into `_`.
+- Its input schema comes from the task's own parameter list. It is in the edit tier.
+- At most 50 are listed per caller, most recently modified first, as Esri caps its own list.
+- Removing the tag removes the tool on the next listing. There is no cache to wait for, because the listing is a search
+  made as the caller.
+
+### 5.3 Step 3: catalogs
+
+- An item of type `MCP Catalog`. Its data is `{ "tools": [names…] }`. It is created and edited in Studio (Content › New
+  item) and through `addItem` and `updateItem`.
+- Its endpoint is `/mcp/{item id}`. A caller who cannot see the item gets 404, as for any item. The tools offered are
+  the catalog's tools within the tiers the organisation turned on, so a catalog never offers more than `/mcp` would.
+- Sharing a catalog grants nothing behind it. Every tool is still a REST call made as the caller.
+- `/mcp` stays what it is: the default catalog, which is every tool in the tiers turned on.
+- OAuth's protected-resource metadata (ADR-342) is answered for `/mcp/{id}` as for `/mcp`. The resource is the
+  catalog's own URL, and a token bound to one catalog's URL does not open another.
+
+### 5.4 Step 4: several organisations
+
+1. Each organisation has its own switch (already true), its own catalogs and its own `mcp`-tagged toolboxes (both are
+   items, so the floor keeps them apart).
+2. A tool call is answered in the caller's own organisation, because it is routed by the same host as the request that
+   made it. A member of another organisation is an outsider there, as at every other endpoint.
+3. **D-642 is repaired — owner decision 2026-12-11**, asked because it reverses ADR-342 §5.10 (e), which they had confirmed that morning: *"Evet, her kuruluş bağlansın"*. Asked first how members connect their own clients, they were told that inside one organisation every member already signs in as themselves, and that this is about a deployment of several: `client_id` becomes unique per organisation, so claude.ai's metadata URL can be a client in
+   each one. The built-in apps (Pro, the Python API, Field Maps), which every organisation reads through the policy of
+   migration 115, must keep working in every organisation; condition 5 measures that.
+
+### 5.5–5.7 Unchanged
+
+The audit (`transport: mcp`), the anonymous read tier, the no-session transport and the stdio bridge all apply to every
+new tool and to every catalog endpoint.
+
+### 5.8 INFERRED — for the owner to confirm
+
+- **(a)** Our own tool names, not Esri's (§2.1).
+- **(b)** `run_gp_task` and toolbox tools are in the edit tier. Maps, places, routes, task descriptions and job status
+  are in the read tier.
+- **(c)** `export_map` is at most 2048 pixels a side, 800×600 by default, and PNG only.
+- **(d)** `solve_route` uses the first network service the caller can see when none is named.
+- **(e)** At most 50 `mcp`-tagged toolbox tools per listing.
+- **(f)** A catalog lists tools by name, and a name that no longer exists is ignored, not refused.
+- ~~**(g)** Step 4's repair of D-642 reverses ADR-342 §5.10 (e), which the owner confirmed on 2026-12-11. It is asked, not assumed, and step 4 waits for the answer.~~ **Answered the same day: repair it** (§5.4.3).
+
+## 6. Consequences
+
+**Positive.**
+
+- A model can show a map, find a place, plan a route and run an analysis.
+- An administrator offers a task-sized set of tools without writing code.
+- Every organisation of a deployment gets all of this on its own.
+
+**Negative.**
+
+- `tools/list` makes a search as the caller when toolboxes may be tagged, so it costs one query more than before.
+- A catalog's endpoint answers 404 to a caller who cannot see its item. A connector configured with a catalog URL then
+  fails for members it was not shared with, which is right but may surprise.
+
+**State.**
+
+- Catalogs are items: an `item` row with its data, kept per organisation by the floor.
+- Toolbox tags are the item's tags.
+- No new setting is added.
+- Migration 153 changes `oauth_app`'s key (step 4). It is shared state in the platform store; no node holds any of this
+  in memory beyond a request.
+
+## 7. Assumptions this decision rests on
+
+- Every operation a tool needs is answered by an existing REST endpoint, as the caller. This was checked for each row
+  of §5.1 against the server's routes on 2026-12-11.
+
+## 8. Dependencies
+
+- [ADR-341](ADR-341-an-ai-client-reaches-graticula-over-mcp.md) and
+  [ADR-342](ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md): MCP and its sign-in.
+- [ADR-222](ADR-222-geoprocessing-is-built-in-analysis-tools.md) and [ADR-223](ADR-223-user-tools-run-sandboxed-on-grapy.md): analysis tools, and members' toolboxes behind their fence.
+- [ADR-204](ADR-204-one-deployment-holds-several-organisations.md): several organisations.
+
+## 9. Revisit triggers
+
+- A client that cannot use a catalog's URL as its server address.
+- A deployment that needs more than 50 toolbox tools in one listing.
+
+## 10. Dissent
+
+None recorded.
+
+## Conditions
+
+1. **Step 1 driven end to end.** A conformance test calls each tool of §5.1 against a fixture: a map comes back as an
+   image, an address is found and reversed, a route is solved, and a toolbox task is described, run and its job read.
+   **OPEN.**
+2. **Step 2 driven end to end.** Tagging a toolbox `mcp` lists its tasks as tools for a member who can see it and not
+   for one who cannot. Calling one runs it, and removing the tag removes it. **OPEN.**
+3. **Step 3 driven end to end, and Studio reviewed.** A catalog made in Studio offers only its tools at `/mcp/{id}`. It
+   answers 404 to a member who cannot see it, and never offers a tier the organisation turned off. Studio's new-item
+   form is reviewed by the ux-designer agent at 390, 320 and desktop widths. **OPEN.**
+4. **Two organisations.** On the multi-organisation fixture, `/mcp` at each organisation's host offers that
+   organisation's switch, catalogs and toolboxes, and a query answers that organisation's data only. **OPEN.**
+5. **D-642 repaired, with the built-in apps still everyone's.** One metadata client id signs a member in at two
+   organisations. Pro's `arcgisprodesktop` still authorizes at a second organisation's host. **OPEN.**
