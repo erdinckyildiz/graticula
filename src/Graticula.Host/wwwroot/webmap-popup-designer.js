@@ -16,7 +16,7 @@
   its *Apply to this map* model and says when there is something not applied (to be put to the owner).
 
   wmPopupPanel, wmApplyPopup, wmDrawSaved, wmOpenTool, wmCloseTool and wmSelectLayer (webmap.js) call `wmpdMarkup`,
-  `wmpdElements`, `wmpdProblems`, `wmpdRefuse`, `wmpdFocus`, `wmpdProblemsMarkup`, `wmpdDirtyText`, `wmpdPopup`,
+  `wmpdElements`, `wmpdProblems`, `wmpdRefuse`, `wmpdFocus`, `wmpdProblemsMarkup`, `wmpdDirtyText`, `wmpdDirtyLabel`, `wmpdPopup`,
   `wmpdForget`, `wmpdAnyDirty`, `wmpdMayLeave` and `wmpdLeft`; webmap-popup-panel.js calls `wmpdPopup` before it lets an
   expression be deleted. Every name here starts with `wmpd`: Studio's classic scripts share one namespace. It uses the
   map viewer's globals (wmRuntime, wmEscape, wmUserFields, WM_FILTER_TYPES, WM_NUMBER_TYPES, WM_DATE_FORMATS,
@@ -120,7 +120,15 @@ function wmpdAnyDirty() {
  */
 function wmpdDirtyText(layer) {
   wmpdRefreshDirty();
-  return wmpdIsDirty(layer, false) ? "Unapplied changes" : "";
+  return wmpdDirtyLabel(layer);
+}
+
+/**
+ * The marker's words, and nothing else: the refresh calls this, not wmpdDirtyText, which schedules a refresh and so
+ * would schedule one for ever. Counts the panel's controls too, as the header and the discard confirm do.
+ */
+function wmpdDirtyLabel(layer) {
+  return wmpdIsDirty(layer) ? "Unapplied changes" : "";
 }
 
 /** Says beside Apply and in the header whether the draft is applied — after the other handlers have run. */
@@ -129,7 +137,7 @@ function wmpdRefreshDirty() {
     if (!wmpdShownLayer) return;
     const layer = wmLayerById(wmpdShownLayer);
     const mark = document.getElementById(`popDirty-${wmpdShownLayer}`);
-    if (mark && layer) mark.textContent = wmpdDirtyText(layer);
+    if (mark && layer) mark.textContent = wmpdDirtyLabel(layer);
     if (typeof wmDrawSaved === "function") wmDrawSaved();
   }, 0);
 }

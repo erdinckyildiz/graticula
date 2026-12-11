@@ -1683,7 +1683,7 @@ function wmPopupPanel(layer, run, key, title) {
     ${typeof wmppMarkup === "function" ? wmppMarkup(layer, k) : ""}
     <div class="row">
       <button class="tiny" data-act="popupApply" data-layer="${k}" data-focus="popupApply:${k}">Apply to this map</button>
-      <span class="lkind pd-dirty" id="popDirty-${k}">${typeof wmpdDirtyText === "function" ? wmEscape(wmpdDirtyText(layer)) : ""}</span>
+      <span class="lkind pd-dirty" id="popDirty-${k}" role="status">${typeof wmpdDirtyText === "function" ? wmEscape(wmpdDirtyText(layer)) : ""}</span>
       ${popup ? `<button class="tiny" data-act="popupReset" data-layer="${k}" data-focus="popupReset:${k}">Every field again</button>` : ""}
     </div>
     <p class="lsnote pp-popsays" id="popSays-${k}" role="status" aria-live="polite">${wmEscape(run.popupSaid || "")}</p>
