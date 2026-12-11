@@ -110,13 +110,13 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>7141897a</code> · 2026-12-11 17:05</p>
+<p class="stamp">Şu commit’ten üretildi: <code>1fdb6f95</code> · 2026-12-11 18:03</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">314</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
 <div class="kpi good"><div class="kpi-v">838/881</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">31 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">245 yanıtlandı</div></div>
-<div class="kpi warn"><div class="kpi-v">36</div><div class="kpi-l">açık borç</div><div class="kpi-n">422 ödendi · 23 tetiğini bekliyor</div></div>
+<div class="kpi warn"><div class="kpi-v">35</div><div class="kpi-l">açık borç</div><div class="kpi-n">423 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
 <div class="kpi good"><div class="kpi-v">8082</div><div class="kpi-l">test</div><div class="kpi-n">842 kaynak dosya, 376,759 satır</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">71 madde</span></div><p><b>31 ADR conditions</b> outstanding across 24 decisions — the largest commitment on this page.</p><p><b>36 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">70 madde</span></div><p><b>31 ADR conditions</b> outstanding across 24 decisions — the largest commitment on this page.</p><p><b>35 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -550,13 +550,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-619</td><td>A text element in Studio&#x27;s Pop-up panel is written as HTML in a plain text box.</td><td class="muted-t">A user asks for formatting without HTML, or the form designer (ADR-313) needs rich text for its own text element and…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-624</td><td>An outside transaction that writes elsewhere for over a minute, then writes a synced layer, is missed by sync.</td><td class="muted-t">A deployment writes synced layers from outside the server in long multi-table transactions, or the loss is observed.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-634</td><td>/mcp speaks MCP 2025-11-25, not 2026-07-28.</td><td class="muted-t">A widely used MCP client that speaks 2026-07-28 only, or the owner asks for it.</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-636</td><td>graticula-mcp is built from source, not shipped.</td><td class="muted-t">A release that ships client programs, or the owner asks for Claude Desktop without a .NET SDK.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-642</td><td>oauthapp.clientid is unique across the database, not per organisation.</td><td class="muted-t">A multi-organisation deployment turns on metadata or dynamic clients.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-643</td><td>A token handed by hand has no audience.</td><td class="muted-t">The owner wants /mcp to refuse tokens not issued for it.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-644</td><td>A rolling upgrade reads a connector&#x27;s token as a plain ArcGIS session.</td><td class="muted-t">A deployment runs mixed versions with sign-in on.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-645</td><td>A replayed refresh token revokes the sign-in&#x27;s refresh tokens, not the access tokens already issued.</td><td class="muted-t">A report of a stolen refresh token that mattered inside thirty minutes.</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
-<p class="sub">422 ödendi — hepsi neye mal olduğuyla birlikte defterde duruyor, çünkü ödenmiş borç kanıttır ve bu sayfa yalnızca iştir</p>
+<p class="sub">423 ödendi — hepsi neye mal olduğuyla birlikte defterde duruyor, çünkü ödenmiş borç kanıttır ve bu sayfa yalnızca iştir</p>
 </section>
 <section><h2>Varsayımlar</h2>
 <p class="sub">Birinin çürütülmesi, üzerine kurulu her ADR’nin yeniden gözden geçirilmesini tetikler. Doğrulanmamış çoğunluk projenin dürüst hâli, bir ihmal değil.</p>
@@ -717,6 +716,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>1fdb6f95</code><time>2026-12-11</time><span>Replica tests wait as long as the server holds a window back, not thirty seconds (D-46 instance 23, D-498)</span></li>
 <li><code>7141897a</code><time>2026-12-11</time><span>Owner decisions of 2026-12-11: ADR-342&#x27;s defaults confirmed, a connector never administers (D-641 closed, condition 6 deferred); README at 2.0.1</span></li>
 <li><code>997b874a</code><time>2026-12-11</time><span>AI clients card: the ux re-check&#x27;s two minor fixes; ADR-342 condition 4 discharged, (c) gives the hour&#x27;s lifetime</span></li>
 <li><code>56583433</code><time>2026-12-11</time><span>Studio AI clients card regrouped and reworded after the ux review; ADR-342 and D-645 updated (ADR-342)</span></li>
@@ -730,7 +730,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>934d6964</code><time>2026-12-11</time><span>The MCP stdio bridge is a release download, and the MCP card passed its ux re-check (D-636, ADR-341 condition 6)</span></li>
 <li><code>c2841fa4</code><time>2026-12-11</time><span>The status page reads every ADR header shape, and each assumption once</span></li>
 <li><code>5dd65568</code><time>2026-12-11</time><span>v2.0.0: an AI client reaches Graticula over MCP, and four waves of debts repaid</span></li>
-<li><code>67ab2b66</code><time>2026-12-10</time><span>v1.0.540: Microsoft.Bcl.Cryptography 10.0.16, for a .NET denial-of-service advisory published this morning</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>
