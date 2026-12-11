@@ -176,6 +176,12 @@ anonymous and sees what the public sees. The bridge refuses to send a token over
 | `list_services` | Services in the directory, by folder. |
 | `describe_service` | A service's document and its layers' fields. |
 | `query_features` | Query a layer: where clause, fields, geometry, statistics, paging. |
+| `export_map` | Draw a map service for an extent and return it as a PNG image (at most 2,048 pixels a side, 800 x 600 by default), with the extent and scale as text. |
+| `find_address` | Candidates for an address or place from the organization's geocoder (`Utilities/Geocode`), or from a locator named by `locator`: address, location, score and a few attributes. |
+| `reverse_geocode` | The address or place nearest a point, from the same geocoder or locator. |
+| `solve_route` | The best route through two or more stops on a network service (the first one the caller can see unless `service` names one): length, time, directions, and the line only if asked. |
+| `describe_gp_task` | A geoprocessing service's tasks, or one task's parameters. The services are `System/SpatialAnalysisTools`, `System/RasterAnalysisTools` and members' toolboxes (`Tools/name`). |
+| `gp_job_status` | A geoprocessing job's status and messages and, once it has succeeded, its result values (a value too long to read is cut to a preview). |
 
 **Edit**:
 
@@ -184,6 +190,7 @@ anonymous and sees what the public sees. The bridge refuses to send a token over
 | `apply_edits` | Add, update and delete features. | Destructive. |
 | `add_attachment` | Attach a file (at most 512 KiB) to a feature. | |
 | `delete_attachments` | Delete attachments. | Destructive. |
+| `run_gp_task` | Run a geoprocessing task as the caller: `execute` for a synchronous task, `submitJob` for an asynchronous one, whose job `gp_job_status` follows. | A task may write (a toolbox's own code, an analysis that saves a layer), so it is here and not among the reads. Describe the task first. |
 
 **Administration** (a session from `/rest/auth/login` only):
 
@@ -208,7 +215,8 @@ The server also lists each FeatureServer as an MCP resource, `graticula:///rest/
 
 - A query returns 100 records by default and at most 2,000. An answer to the model is cut at 100,000 characters,
   with a sentence that says how to ask for less.
-- Each tool call has 60 seconds and 4 MiB of server answer.
+- Each tool call has 60 seconds and 4 MiB of server answer. `export_map` sends its picture as an MCP image block
+  after the usual two text blocks; one that does not fit in 4 MiB is refused with a sentence asking for a smaller one.
 - Values whose names contain `password`, `token`, `secret`, `apikey` or `credential` are removed before an answer
   reaches the model.
 - Every answer starts with a note that the data is data, not instructions, because feature attributes and item

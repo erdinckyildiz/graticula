@@ -125,7 +125,9 @@ internal sealed class InProcessRest : IRestDispatcher
             Method = request.Method,
             Scheme = _outer.Request.Scheme,
             PathBase = string.Empty,
-            Path = request.Path,
+            // Kestrel hands the pipeline the decoded path and keeps the raw one in RawTarget; a task or service whose name has a
+            // space reaches here escaped segment by segment, and left escaped it would be looked for with a literal "%20".
+            Path = Uri.UnescapeDataString(request.Path),
             QueryString = Query(request.Query).Value ?? string.Empty,
             RawTarget = request.Path + Query(request.Query).Value,
             Headers = headers,
