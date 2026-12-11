@@ -256,6 +256,8 @@ future REST check applies to it without a line here. The edit path is `applyEdit
   conformance tests).
 - No OAuth: a client is given a token by its user. Claude Desktop's *remote* connectors expect the MCP authorization
   flow, so Desktop uses the stdio program ([D-635](../architecture-debt.md)).
+- The stdio program is built from source by whoever wants it: the release workflow ships neither a download of it nor
+  a copy in the server image ([D-636](../architecture-debt.md)).
 
 **State.** One row in the server settings store (`mcp`: off, or the tiers offered), per organisation, shared by every node and read on each `/mcp` request. Nothing at runtime: no sessions, no cache.
 
