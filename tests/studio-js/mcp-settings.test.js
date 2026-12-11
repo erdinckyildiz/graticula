@@ -84,7 +84,7 @@ test("the registration pair is offered only under sign-in", () => {
 test("the state line says nothing of sign-in until it is on, then says how clients may arrive", () => {
   assert.equal(M.mcpSetSignInWords({ enabled: true, signIn: false }), "");
   assert.match(M.mcpSetSignInWords({ enabled: true, signIn: true }), /registered here/);
-  assert.match(M.mcpSetSignInWords({ enabled: true, signIn: true, registerDynamic: true, registerMetadata: true }), /register themselves and clients may be a web address/);
+  assert.match(M.mcpSetSignInWords({ enabled: true, signIn: true, registerDynamic: true, registerMetadata: true }), /register themselves and connectors may identify themselves by a web address/);
   assert.match(M.mcpSetStateWords({ enabled: true, edit: false, admin: false, signIn: true }), /Remote connectors can sign in/);
 });
 

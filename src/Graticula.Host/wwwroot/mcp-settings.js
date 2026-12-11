@@ -46,8 +46,8 @@
   function mcpSetSignInWords(answer) {
     if (!answer || !answer.enabled || !answer.signIn) return "";
     const how = [];
-    if (answer.registerDynamic) how.push("clients may register themselves");
-    if (answer.registerMetadata) how.push("clients may be a web address");
+    if (answer.registerDynamic) how.push("connectors may register themselves");
+    if (answer.registerMetadata) how.push("connectors may identify themselves by a web address");
     return how.length
       ? ` Remote connectors can sign in; ${how.join(" and ")}.`
       : " Remote connectors can sign in as apps registered here.";

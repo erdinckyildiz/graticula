@@ -111,10 +111,11 @@ switches it on.
    - register the connector as an app (*Organization › Apps*) with the return address
      `https://claude.ai/api/mcp/auth_callback`, and give claude.ai its client id; or
    - **Let a connector register itself**, which is what claude.ai does by default; or
-   - **Let a connector be a web address**, for a client that presents a metadata document as its id.
+   - **Let a connector identify itself by its web address**, for a client that names a web page describing it instead of being added.
 
-   The last two let anybody who can reach the server add a client; its name is shown to the member on the sign-in page, and
-   the member still has to sign in and agree. Turn on only what is needed.
+   The last two let anybody who can reach the server add a connector; its name is shown to the member on the sign-in page, and
+   the member still has to sign in and agree. Unused ones are removed after an hour, one address may hold at most twenty, and
+   turning sign-in off turns both off. Turn on only what is needed.
 
 **The URL to paste** into claude.ai (*Settings › Connectors › Add custom connector*) is the server's MCP address:
 

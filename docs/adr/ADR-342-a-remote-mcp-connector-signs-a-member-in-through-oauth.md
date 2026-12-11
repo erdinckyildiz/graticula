@@ -110,8 +110,14 @@ Three ways, in the specification's order of preference:
    webhook rules, requires `client_id` in the document to equal the URL, takes `client_name` and `redirect_uris`, keeps the
    result as a client of kind `metadata`, and reads it again after one hour (`DocumentLifetime`).
 3. **Dynamic registration** (`registerDynamic`): `POST /sharing/rest/oauth2/register` (RFC 7591), a public client with the
-   authorization code grant only; `https` or loopback redirects only. Capped at 500 self-made clients per kind, 60 per
-   address per hour, and unused ones are swept after a day. A client's name is stripped of control characters and cut to 100.
+   authorization code grant only; `https` or loopback redirects only.
+
+Both self-made kinds are held to the same limits, because a client id on an anonymous `authorize` request makes this server
+fetch an address and keep a row: 60 registrations or fetches per address per hour (one limiter), at most 20 live clients per
+address (`oauth_app.registered_from`) inside the 500 per kind and organisation, a document that could not be read is not asked for
+again for five minutes, and a client nobody is signed in through (no live refresh token, no recent code) is swept after one hour.
+A client's name is stripped of control characters and of format characters (bidirectional overrides, zero-width), and cut to 100;
+the sign-in page shows the redirect host in punycode beside its Unicode form when they differ.
 
 A self-made client never overwrites a registered app of the same id, and a registered app is never refreshed from a document.
 
@@ -136,7 +142,11 @@ administrator turned it on, edit tools work.
 PKCE `S256` required (plain and absent refused); redirect compared exactly, except a loopback host (`127.0.0.1`, `[::1]`,
 `localhost`) may vary its port (RFC 8252 §7.3); a code lasts five minutes and is single-use (a replay revokes what it
 produced); access tokens last thirty minutes; a refresh token lasts fourteen days and is **rotated on every use** for a public
-client (OAuth 2.1 §4.3.1), the rotation being one atomic statement so two racing refreshes cannot both win. Errors at the token
+client (OAuth 2.1 §4.3.1), the rotation being one atomic statement so two racing refreshes cannot both win. **A rotation does not
+extend the sign-in:** the new token ends when the first of the chain would have. **Reuse is detected:** presenting a refresh token
+that was rotated more than ten seconds before revokes every refresh token of the same sign-in (`from_code_hash`); inside ten
+seconds it is taken for a retry after a lost response and only refused. Access tokens already issued live out their thirty minutes.
+The sign-in form's POST re-runs the authorize checks (S256, `resource`, the switches), so a tampered form cannot drop them. Errors at the token
 endpoint for an MCP client are RFC 6749 §5.2's flat `{"error","error_description"}`, which MCP client libraries read; ArcGIS
 apps keep ArcGIS's nested body.
 
@@ -150,6 +160,16 @@ and never a token.
 Organization › General › *AI clients (MCP)* ([ADR-341](ADR-341-an-ai-client-reaches-graticula-over-mcp.md) §5.7) gains *Let
 remote connectors sign in* and, under it, *Let a connector register itself* and *Let a connector be a web address*, each
 saved on change with the card's existing busy guard and `aria-live` line, and the app list says where each app came from.
+
+### 5.11 The browsing-session exchange widens nothing (found in review, 2026-12-11)
+
+`POST /rest/auth/session` takes the `gis-session` cookie and mints a new, unscoped session; its gate is `Sec-Fetch-Site: same-origin`,
+which only a browser promises. A connector's `mcp`-audience token sent as that cookie therefore came back as a full native session
+that opens `/admin`, which would have defeated §5.5 and the consent text. The exchange now refuses (401) any session that has a
+scope or an audience; a session from the console's own sign-in has neither and exchanges as before.
+**The same escalation existed for ArcGIS-scoped tokens (`generateToken`, OAuth apps) in v2.0.0 and every earlier release** and is
+repaired by the same line ([ADR-015](ADR-015-authentication.md) §4). Conformance tests: a connector's token and a `generateToken`
+token are each refused, a browsing session still exchanges.
 
 ### 5.9 The 2026-07-28 revision
 
@@ -168,6 +188,8 @@ saved on change with the card's existing busy guard and `aria-live` line, and th
   ([D-642](../architecture-debt.md)).
 - **(f)** `resource` is *required*, not merely honoured: a client that omits it is refused (the specification says a client
   MUST send it; a lenient server would issue a token with no audience).
+- **(h)** Review limits: 20 live self-made clients per address, one hour for an unused one, five minutes of memory for a failed
+  document, ten seconds of grace for a rotated refresh token, and revoking the whole sign-in on a replay after it.
 - **(g)** A token a user is handed by hand has no audience and keeps working as ADR-341 has it
   ([D-643](../architecture-debt.md)).
 
@@ -184,8 +206,8 @@ password never reaches the client; a connector is revocable by removing the app;
 - During a rolling upgrade an older node reads an audience-`mcp` session as a plain ArcGIS session
   ([D-644](../architecture-debt.md)): it refuses `/admin`, but would answer an ArcGIS route. Turn sign-in on after every node
   is upgraded.
-- A rotated refresh token that is replayed is refused, but the family is not revoked
-  ([D-645](../architecture-debt.md)).
+- A replayed refresh token revokes the sign-in's refresh tokens, but not the access tokens already issued, which live out
+  thirty minutes ([D-645](../architecture-debt.md)).
 
 **State.** Migration 152 (`ARemoteAiClientSignsInV152`, an expand step): `oauth_app.kind` and `fetched_at`, a relaxed client-id
 shape for metadata clients, `session.audience`, and `resource` on codes and refresh tokens. No new runtime state beyond the
