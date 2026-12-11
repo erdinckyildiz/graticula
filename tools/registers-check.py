@@ -2074,13 +2074,9 @@ def a_completeness_row_that_disagrees_with_the_adr_it_names():
         header = io.open(
             os.path.join(conditions.ROOT, "docs", "adr", matches[0]), encoding="utf-8")
 
-        truth = None
-
-        for header_line in header:
-            if header_line.startswith("| **Status**"):
-                stated = token.search(header_line)
-                truth = stated.group(1) if stated else None
-                break
+        stated_field = conditions.header_field(header.read(1500), "Status")
+        stated = token.search(stated_field) if stated_field else None
+        truth = stated.group(1) if stated else None
 
         if truth is None or truth == said.group(1):
             continue

@@ -41,6 +41,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADRS = os.path.join(ROOT, "docs", "adr")
 
 
+# An ADR's header names its status and confidence in one of three shapes, because the template changed while the
+# register grew: a table row (`| **Status** | `ACCEPTED` |`), a list item (`- **Status:** `ACCEPTED``) and a bare
+# bold line (`**Status:** ACCEPTED`). Until 2026-12-11 the status page and registers-check each read only the
+# first, so ADR-035, 036, 038, 039 and 040 showed UNKNOWN on the page and escaped the completeness check. This is
+# the one reader both use.
+HEADER_FORMS = (
+    r"\|\s*\*\*{label}\*\*\s*\|\s*(.+?)\s*\|",
+    r"^\s*(?:-\s+)?\*\*{label}:?\*\*:?[ \t]*(\S.*)$",
+)
+
+
+def header_field(head, label):
+    """The value an ADR header gives `label` (Status, Confidence, ...), backticks dropped, or None."""
+    for form in HEADER_FORMS:
+        match = re.search(form.format(label=re.escape(label)), head, re.M)
+
+        if match:
+            return match.group(1).replace("`", "").strip()
+
+    return None
+
+
 def deferred(body):
     """Whether a condition is deferred with a decision nobody is implementing.
 

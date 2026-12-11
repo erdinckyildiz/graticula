@@ -351,10 +351,7 @@ def adrs():
 
 
 def field(head, label):
-    match = re.search(r"\|\s*\*\*" + label + r"\*\*\s*\|\s*(.+?)\s*\|", head)
-    if not match:
-        return None
-    return match.group(1).replace("`", "").strip()
+    return _conditions.header_field(head, label)
 
 
 # ---------------------------------------------------------------- tables
@@ -539,7 +536,15 @@ def debts():
 
 def assumptions():
     out = []
+    seen = set()
     for cells in rows(read("docs", "architecture-assumptions.md"), r"^A-\d+$"):
+        # <b>First occurrence wins</b>, as registers-check reads the same file. The Validated section further down
+        # repeats A-001, 004, 013 and 019 with a date in the third column, and until 2026-12-11 this page listed each
+        # of them twice and counted 93 assumptions where the register holds 89. A-009 lives only in the Invalidated
+        # table, so that table is still read; a repeat of an id already listed is not.
+        if cells[0] in seen:
+            continue
+        seen.add(cells[0])
         state = re.sub(r"[*`]", "", cells[2] if len(cells) > 2 else "").strip()
         out.append({
             "id": cells[0],

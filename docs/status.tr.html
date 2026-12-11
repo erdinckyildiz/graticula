@@ -110,7 +110,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>fb93e323</code> · 2026-12-11 13:03</p>
+<p class="stamp">Şu commit’ten üretildi: <code>5dd65568</code> · 2026-12-11 13:41</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">313</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
@@ -118,7 +118,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">245 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">33</div><div class="kpi-l">açık borç</div><div class="kpi-n">420 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
-<div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
+<div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
 <div class="kpi good"><div class="kpi-v">7976</div><div class="kpi-l">test</div><div class="kpi-n">840 kaynak dosya, 375,057 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
@@ -206,12 +206,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">032</td><td>The product is named Graticula</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num">3/4</td></tr>
 <tr><td class="id">033</td><td>Symbology: one canonical document per layer, and both protocol faces derive from it</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM-HIGH for the canonical model · MEDIUM for the derivation&#x27;s fidelity</td><td class="num">5/5</td></tr>
 <tr><td class="id">034</td><td>Two surfaces over one API: Server for the operator, Studio for the publisher</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH for the split · MEDIUM for where each screen lands</td><td class="num">5/5</td></tr>
-<tr><td class="id">035</td><td>Role privileges are editable, except the administrator&#x27;s</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">7/7</td></tr>
-<tr><td class="id">036</td><td>Groups, and the two axes an authorization answer now has</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">5/5</td></tr>
+<tr><td class="id">035</td><td>Role privileges are editable, except the administrator&#x27;s</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the decision is the owner&#x27;s and is not in doubt; the confidence is</td><td class="num">7/7</td></tr>
+<tr><td class="id">036</td><td>Groups, and the two axes an authorization answer now has</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the owner settled that groups exist and what a privilege is; the three</td><td class="num">5/5</td></tr>
 <tr><td class="id">037</td><td>Job workers come in two kinds</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">6/6</td></tr>
-<tr><td class="id">038</td><td>How a geodatabase becomes one service with many layers</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">6/6</td></tr>
-<tr><td class="id">039</td><td>WFS 2.0, read-only, is the first surface after v1</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">6/6</td></tr>
-<tr><td class="id">040</td><td>The portal surface is how ArcGIS Pro connects</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">4/4</td></tr>
+<tr><td class="id">038</td><td>How a geodatabase becomes one service with many layers</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">6/6</td></tr>
+<tr><td class="id">039</td><td>WFS 2.0, read-only, is the first surface after v1</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">6/6</td></tr>
+<tr><td class="id">040</td><td>The portal surface is how ArcGIS Pro connects</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH — the road was chosen on evidence and then measured: ArcGIS Pro connects,</td><td class="num">4/4</td></tr>
 <tr><td class="id">041</td><td>The map renderer, and the two faces that hang off it</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM-HIGH for the placement and the library · MEDIUM for labels · HIGH for throughput,…</td><td class="num">6/6</td></tr>
 <tr><td class="id">042</td><td>OGC API Features, and the inversion it unwinds</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH for the decision, which was already taken · MEDIUM for the conformance claim until…</td><td class="num">5/5</td></tr>
 <tr><td class="id">043</td><td>ImageServer, and where the raster Tier 1 line falls</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM for the decomposition and the Tier 1 line · LOW for the first cut&#x27;s completeness,…</td><td class="num">6/6</td></tr>
@@ -644,10 +644,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">A-087</td><td>A customer&#x27;s spatial tables in Oracle carry SDOGEOMETRY with spatial metadata and an index, or can be given them without moving data</td><td><span class="pill warn">UNVALIDATED</span></td></tr>
 <tr><td class="id">A-088</td><td>A field crew can install the form client to the home screen, or uses Android, so that the device keeps its queue of submissions</td><td><span class="pill warn">UNVALIDATED</span></td></tr>
 <tr><td class="id">A-089</td><td>Most forms an organization brings from Survey123 use the common XLSForm subset rather than Esri-only functions</td><td><span class="pill bad">INVALIDATED</span></td></tr>
-<tr><td class="id">A-019</td><td>In-process MVT encoding meets latency targets — on PostGIS only, which v1 made the whole of it: D-05 closed 2026-08-24 with the scope cut</td><td><span class="pill warn">2026-08-12</span></td></tr>
-<tr><td class="id">A-004</td><td>Hot-path geometry overhead justifies our own primitives</td><td><span class="pill warn">2026-08-12</span></td></tr>
-<tr><td class="id">A-001</td><td>The tile path is CPU-bound enough that language performance materially affects capacity</td><td><span class="pill warn">2026-08-12</span></td></tr>
-<tr><td class="id">A-013</td><td>GDAL, GEOS and PROJ permit a threaded worker model</td><td><span class="pill warn">2026-08-12</span></td></tr>
 <tr><td class="id">A-009</td><td>PostgreSQL/PostGIS is an acceptable hard dependency for the baseline deployment</td><td><span class="pill warn">REINSTATED</span></td></tr>
 </tbody></table></div></section>
 <section><h2>Neyin doğrulandığı</h2>
@@ -716,20 +712,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
-<li><code>fb93e323</code><time>2026-12-11</time><span>The JSON replica test waits for its edits as its geodatabase twin does (D-498)</span></li>
-<li><code>b8b225ce</code><time>2026-12-11</time><span>Owner decisions of 2026-12-11: GenerateRaster&#x27;s default cell is MAXOF, D-463 and MCP&#x27;s defaults stand, the version is 2.0.0</span></li>
-<li><code>e295f11f</code><time>2026-12-11</time><span>Status pages after the MCP merge</span></li>
-<li><code>c996f3a2</code><time>2026-12-11</time><span>Merge mcp: an AI client reaches Graticula over MCP (ADR-341)</span></li>
-<li><code>4620bebe</code><time>2026-12-11</time><span>Studio&#x27;s MCP card after the UX review: a failed save shows the last good answer, an offline failure says so, MCP explained, the address copied, the busy state visible</span></li>
-<li><code>4a128eee</code><time>2026-12-11</time><span>publish_table offers every sharing scope /admin/publish reads, group and allorganizations included (architecture test, D-74&#x27;s rule)</span></li>
-<li><code>d03792b1</code><time>2026-12-11</time><span>ADR-341 conditions 1, 2 and 3 discharged: the conformance tests over /mcp and through the stdio program, and Claude Code over each transport</span></li>
-<li><code>e5b4922f</code><time>2026-12-11</time><span>docs/mcp.md: connecting Claude Code and Claude Desktop to /mcp, the tools, the switch and the limits; a README row (ADR-341, D-636)</span></li>
-<li><code>3768037d</code><time>2026-12-11</time><span>Studio: Organization › General › AI clients (MCP), the switch for /mcp and its edit and administration tiers (ADR-341 §5.7)</span></li>
-<li><code>9bd3895a</code><time>2026-12-11</time><span>MCP end to end: conformance tests over /mcp and through the stdio program (ADR-341 conditions 1 and 2)</span></li>
-<li><code>bb2b3dfd</code><time>2026-12-11</time><span>graticula-mcp: the stdio transport, a relay to a server&#x27;s /mcp with the user&#x27;s token (ADR-341 §5.1)</span></li>
-<li><code>dc2d0ead</code><time>2026-12-11</time><span>MCP core: JSON-RPC 2.0, MCP 2025-11-25, three tiers of tools that are REST calls run through the server&#x27;s own pipeline (ADR-341)</span></li>
-<li><code>a2e375e8</code><time>2026-12-11</time><span>ADR-341: an AI client reaches Graticula over MCP, as the caller and through the REST surface (D-634, D-635)</span></li>
-<li><code>558445d3</code><time>2026-12-11</time><span>Status pages after wave 4</span></li>
+<li><code>5dd65568</code><time>2026-12-11</time><span>v2.0.0: an AI client reaches Graticula over MCP, and four waves of debts repaid</span></li>
+<li><code>67ab2b66</code><time>2026-12-10</time><span>v1.0.540: Microsoft.Bcl.Cryptography 10.0.16, for a .NET denial-of-service advisory published this morning</span></li>
+<li><code>6319a10d</code><time>2026-12-10</time><span>v1.0.539: the ArcGIS API for Python makes an imagery layer end to end, and the feature report measured on the showcase</span></li>
+<li><code>1b72aea7</code><time>2026-12-10</time><span>README: stream services are listed in the directory, and the ingest limit and missed observations are site-wide (v1.0.537)</span></li>
+<li><code>46cd38a7</code><time>2026-12-10</time><span>v1.0.537: the night&#x27;s leftovers — failover proven in Docker, stream services across nodes, edits made outside the server noticed, and Studio&#x27;s forms, change tracking and Windows sign-in reviewed</span></li>
+<li><code>7c5b7171</code><time>2026-12-09</time><span>v1.0.536: the README says what v1.0.535 brought — dashboards open both ways with ArcGIS, data expressions run, locators are ordered, edited and warned about</span></li>
+<li><code>5d5893d1</code><time>2026-12-09</time><span>v1.0.535: what group 4 left — locator order and editing, cancel that no longer stops the server, dashboards both ways with ArcGIS, and real files for 3D and forms</span></li>
+<li><code>259173cd</code><time>2026-12-08</time><span>v1.0.534: analysis services — routing over your own streets, stream services fed over HTTP, raster analysis written as a new image service, and a locator from your own addresses</span></li>
+<li><code>25c52e86</code><time>2026-12-08</time><span>v1.0.533: the README and the overview page say what v1.0.532 made true — Studio designs dashboards, and Experience Builder signs in here</span></li>
+<li><code>00a24ec7</code><time>2026-12-08</time><span>v1.0.532: apps — Studio runs and designs ArcGIS Dashboards items, Experience Builder Developer Edition signs in here, and a command with a bad setting exits again</span></li>
+<li><code>eb8eae90</code><time>2026-11-24</time><span>v1.0.531: the README says what v1.0.530 made true — certificate and Windows sign-in, restore from the console, and a standby</span></li>
+<li><code>2a48770b</code><time>2026-11-23</time><span>v1.0.530: enterprise operations — certificate and Windows sign-in, restore through the API, a standby the store fails over to, and a refusing server that stays up</span></li>
+<li><code>ae8e76c7</code><time>2026-11-23</time><span>v1.0.529: field work and editing — offline out of prototype, extractChanges, contingent values Field Maps narrows by, and Studio&#x27;s own forms and Arcade</span></li>
+<li><code>0bd8450a</code><time>2026-11-22</time><span>v1.0.528: what ArcGIS Enterprise 12.2 clients send — counts, versions, bins and appends answered or refused by name</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>
