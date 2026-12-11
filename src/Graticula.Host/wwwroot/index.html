@@ -1292,6 +1292,27 @@
           and groups (<span id="mcpSetAdminCount"></span>). Only a member signed in with their own password can use
           them, not an API key.</p>
       </div>
+      <div id="mcpSetSign" hidden>
+        <label class="check"><input type="checkbox" id="mcpSetSignIn" aria-describedby="mcpSetSignInHint"> Let remote
+          connectors sign in</label>
+        <p class="hint" id="mcpSetSignInHint">For claude.ai's custom connectors and other remote MCP clients: the member
+          signs in here with their own password and the connector acts as them. It reads, and edits where edit tools are
+          offered; it cannot use administration tools. Add the connector as an app first (Organization › Apps), with the
+          return address <code>https://claude.ai/api/mcp/auth_callback</code>, or allow registration below. While this
+          is on, a request to the MCP address without a token is asked to sign in instead of being answered as
+          anonymous.</p>
+        <div id="mcpSetRegister" hidden>
+          <label class="check"><input type="checkbox" id="mcpSetDynamic" aria-describedby="mcpSetDynamicHint"> Let a
+            connector register itself</label>
+          <p class="hint" id="mcpSetDynamicHint">Anyone who can reach this server can add a client, and its name is shown
+            to the member on the sign-in page. A member still has to sign in and agree. Unused clients are removed after
+            a day.</p>
+          <label class="check"><input type="checkbox" id="mcpSetMetadata" aria-describedby="mcpSetMetadataHint"> Let a
+            connector be a web address</label>
+          <p class="hint" id="mcpSetMetadataHint">The server reads the address a client gives as its id, as a web
+            browser would, never a private or local one. A member still has to sign in and agree.</p>
+        </div>
+      </div>
       <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
       <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
     </div>
