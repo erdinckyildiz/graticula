@@ -367,13 +367,50 @@
 
     const PLAIN_FIELD = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+    /**
+     * D-536: the SQL with each @variable written as the literal it holds, so a Filter that names variables can still become
+     * the layer query's where. A text is quoted with its quotes doubled, a finite number written as it is, null as NULL; a
+     * date, a boolean or a variable the script does not define answers null, and the Filter runs in the page as before
+     * (INFERRED: how the layer's SQL reads a date literal from Arcade is not said). An @ inside a quoted text or name is left.
+     */
+    const bindVariables = (where, interpreter) => {
+      const raw = new Map();
+      for (const frame of interpreter.frames) for (const [k, v] of frame.names) raw.set(k.toLowerCase(), v);
+      let out = "";
+      for (let i = 0; i < where.length;) {
+        const c = where[i];
+        if (c === "'" || c === '"') {
+          let j = i + 1;
+          for (; j < where.length; j++) {
+            if (where[j] === c) { if (where[j + 1] === c) { j++; continue; } break; }
+          }
+          out += where.slice(i, j + 1);
+          i = j + 1;
+          continue;
+        }
+        const named = c === "@" ? /^@([A-Za-z_][A-Za-z0-9_]*)/.exec(where.slice(i)) : null;
+        if (!named) { out += c; i++; continue; }
+        const key = named[1].toLowerCase();
+        if (!raw.has(key)) return null;
+        const v = raw.get(key);
+        if (v === null) out += "NULL";
+        else if (typeof v === "string") out += `'${v.replace(/'/g, "''")}'`;
+        else if (typeof v === "number" && Number.isFinite(v)) out += String(v);
+        else return null;
+        i += named[0].length;
+      }
+      return out;
+    };
+
     builtin("Filter", (interpreter, args) => {
       arity("Filter", args, 2);
       const fs = args[0];
       const where = toText(args[1]);
       // D-536: SQL naming no variable becomes the layer query's where, so the cap applies after it, not before.
-      if (plannable(fs, interpreter) && !where.includes("@")) {
-        const both = fs.request.where ? `(${fs.request.where}) AND (${where})` : where;
+      // And SQL naming variables of text or number, written as literals (D-536).
+      const bound = plannable(fs, interpreter) ? (where.includes("@") ? bindVariables(where, interpreter) : where) : null;
+      if (bound !== null) {
+        const both = fs.request.where ? `(${fs.request.where}) AND (${bound})` : bound;
         return new ArcLazyFeatureSet({ ...fs.request, where: both }, fs.source, fs.zone);
       }
       const vars = variablesOf(interpreter);
@@ -712,8 +749,12 @@
     lookup.pushDown = options.pushDown === true;
     for (let round = 0; round < 12; round++) {
       let value;
+      let features;
       try {
         value = Arcade.run(script, options.profile || {}, { featureSets: lookup, zone: options.zone }).value;
+        // A pushed-down FeatureSet returned as it is reads its layer only now; what it still needs is fetched like the
+        // rest, rather than escaping as an error (D-536: `return Filter(fs, …)` threw FeatureSetNeeded here).
+        if (value instanceof api.ArcFeatureSet) features = value.features;
       } catch (e) {
         if (e instanceof FeatureSetNeeded || (e && e.name === "FeatureSetNeeded" && e.request)) {
           fetched.set(keyOf(e.request), await fetch(e.request));
@@ -724,7 +765,7 @@
       if (!(value instanceof api.ArcFeatureSet)) {
         throw new Error(`A data expression returns a FeatureSet; this one returned a ${Arcade.typeOf(value)}.`);
       }
-      const rows = value.features.map(f => Object.fromEntries(f.attributes.items().map(([k, v]) => [k, v instanceof Arcade.ArcDate ? v.ms : v])));
+      const rows = features.map(f => Object.fromEntries(f.attributes.items().map(([k, v]) => [k, v instanceof Arcade.ArcDate ? v.ms : v])));
       return { fields: value.fields, rows, truncated: value.truncated || [...fetched.values()].some(g => g && g.truncated) };
     }
     throw new Error("This data expression asked for more layers than one run reads.");
