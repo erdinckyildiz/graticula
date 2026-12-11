@@ -146,7 +146,7 @@ produced); access tokens last thirty minutes; a refresh token lasts fourteen day
 client (OAuth 2.1 §4.3.1), the rotation being one atomic statement so two racing refreshes cannot both win. **A rotation does not
 extend the sign-in:** the new token ends when the first of the chain would have. **Reuse is detected:** presenting a refresh token
 that was rotated more than ten seconds before revokes every refresh token of the same sign-in (`from_code_hash`); inside ten
-seconds it is taken for a retry after a lost response and only refused. Access tokens already issued live out their thirty minutes.
+seconds it is taken for a retry after a lost response and only refused. ~~Access tokens already issued live out their thirty minutes.~~ *(Amended 2026-12-12, [D-645](../architecture-debt.md): since migration 154 an access token names the sign-in it came from (`session.oauth_code_hash`), so a replay revokes the sign-in's access tokens in the same statement as its refresh tokens, and a replayed authorization code does too. A token issued by a node older than 154 is not tied and still lives out its thirty minutes.)*
 The sign-in form's POST re-runs the authorize checks (S256, `resource`, the switches), so a tampered form cannot drop them. Errors at the token
 endpoint for an MCP client are RFC 6749 §5.2's flat `{"error","error_description"}`, which MCP client libraries read; ArcGIS
 apps keep ArcGIS's nested body.

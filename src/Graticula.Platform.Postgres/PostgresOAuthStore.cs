@@ -268,10 +268,15 @@ public sealed class PostgresOAuthStore : IOAuthStore
 
         await using NpgsqlCommand used = new(
             """
-            with was as (select 1 from oauth_code where code_hash = @hash and used_at is not null)
-            update oauth_refresh set revoked_at = coalesce(revoked_at, @now)
-            where from_code_hash = @hash and exists (select 1 from was)
-            returning 1
+            with was as (select 1 from oauth_code where code_hash = @hash and used_at is not null),
+            refreshes as (
+                update oauth_refresh set revoked_at = coalesce(revoked_at, @now)
+                where from_code_hash = @hash and exists (select 1 from was)
+                returning 1
+            )
+            -- And the access tokens the sign-in was given, which are sessions tied to the same code (D-645).
+            update session set revoked_at = coalesce(revoked_at, @now)
+            where oauth_code_hash = @hash and revoked_at is null and exists (select 1 from was)
             """,
             connection);
 
@@ -357,22 +362,50 @@ public sealed class PostgresOAuthStore : IOAuthStore
     {
         ArgumentNullException.ThrowIfNull(tokenHash);
 
+        // One statement: the sign-in is found once, and its refresh tokens and its access tokens go together (D-645).
         await using NpgsqlCommand command = _dataSource.CreateCommand(
             """
-            update oauth_refresh set revoked_at = @now
-            where revoked_at is null
-              and from_code_hash is not null
-              and from_code_hash = (
-                  select from_code_hash from oauth_refresh
-                  where token_hash = @hash and resource is not null and revoked_at is not null
-                    and revoked_at <= @before and expires_at > @now)
+            with family as (
+                select from_code_hash as code from oauth_refresh
+                where token_hash = @hash and resource is not null and revoked_at is not null
+                  and revoked_at <= @before and expires_at > @now and from_code_hash is not null
+            ),
+            refreshes as (
+                update oauth_refresh set revoked_at = @now
+                where revoked_at is null and from_code_hash = (select code from family)
+                returning 1
+            ),
+            sessions as (
+                update session set revoked_at = @now
+                where revoked_at is null and oauth_code_hash = (select code from family)
+                returning 1
+            )
+            select (select count(*) from refreshes) + (select count(*) from sessions)
             """);
 
         command.Parameters.AddWithValue("hash", NpgsqlDbType.Bytea, tokenHash);
         command.Parameters.AddWithValue("now", now);
         command.Parameters.AddWithValue("before", now - grace);
 
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long revoked && revoked > 0;
+    }
+
+    /// <inheritdoc/>
+    public async Task TieSessionToRefreshAsync(Guid sessionId, byte[] refreshHash, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(refreshHash);
+
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            """
+            update session set oauth_code_hash = r.from_code_hash
+            from oauth_refresh r
+            where session.id = @id and r.token_hash = @refresh and r.from_code_hash is not null
+            """);
+
+        command.Parameters.AddWithValue("id", sessionId);
+        command.Parameters.AddWithValue("refresh", NpgsqlDbType.Bytea, refreshHash);
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
