@@ -63,4 +63,11 @@
        types would let a test assert against a constant that the server also
        reads, and the two would agree while both being wrong. -->
 
+  <!-- <b>Built, not referenced — ADR-341.</b> The stdio MCP program is a client too: TheMcpBridgeRelaysASessionTests
+       launches it as a process, as Claude Desktop does, and reads its stdout. ReferenceOutputAssembly=false builds it
+       beside this suite without letting a test see one of its types. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Graticula.Mcp.Stdio\Graticula.Mcp.Stdio.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
 </Project>
