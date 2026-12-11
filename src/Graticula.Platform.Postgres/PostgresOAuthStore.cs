@@ -90,7 +90,9 @@ public sealed class PostgresOAuthStore : IOAuthStore
         IReadOnlyList<string> redirectUris,
         OAuthClientKind kind,
         int limit,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? address = null,
+        int perAddressLimit = 0)
     {
         ArgumentNullException.ThrowIfNull(clientId);
         ArgumentNullException.ThrowIfNull(title);
@@ -108,9 +110,9 @@ public sealed class PostgresOAuthStore : IOAuthStore
         await using (NpgsqlCommand sweep = new(
             """
             delete from oauth_app a
-            where a.kind = @kind and a.created_at < now() - interval '1 day'
-              and not exists (select 1 from oauth_code c where c.client_id = a.client_id)
-              and not exists (select 1 from oauth_refresh r where r.client_id = a.client_id)
+            where a.kind = @kind and a.created_at < now() - interval '1 hour'
+              and not exists (select 1 from oauth_code c where c.client_id = a.client_id and c.expires_at > now() - interval '1 day')
+              and not exists (select 1 from oauth_refresh r where r.client_id = a.client_id and r.revoked_at is null and r.expires_at > now())
             """,
             connection))
         {
@@ -120,9 +122,11 @@ public sealed class PostgresOAuthStore : IOAuthStore
 
         await using NpgsqlCommand command = new(
             """
-            insert into oauth_app (client_id, title, redirect_uris, kind, fetched_at)
-            select @id, @title, @uris, @kind, case when @kind = 'metadata' then now() end
-            where (select count(*) from oauth_app where kind = @kind) < @limit
+            insert into oauth_app (client_id, title, redirect_uris, kind, fetched_at, registered_from)
+            select @id, @title, @uris, @kind, case when @kind = 'metadata' then now() end, @address
+            where ((select count(*) from oauth_app where kind = @kind) < @limit
+                   and (@address is null or @perAddress <= 0
+                        or (select count(*) from oauth_app where kind = @kind and registered_from = @address) < @perAddress))
                or exists (select 1 from oauth_app where client_id = @id and kind = @kind)
             on conflict (client_id) do update
                set title = excluded.title, redirect_uris = excluded.redirect_uris, fetched_at = excluded.fetched_at
@@ -135,6 +139,8 @@ public sealed class PostgresOAuthStore : IOAuthStore
         command.Parameters.AddWithValue("uris", NpgsqlDbType.Array | NpgsqlDbType.Text, redirectUris);
         command.Parameters.AddWithValue("kind", name);
         command.Parameters.AddWithValue("limit", limit);
+        command.Parameters.Add(new NpgsqlParameter("address", NpgsqlDbType.Text) { Value = (object?)address ?? DBNull.Value });
+        command.Parameters.AddWithValue("perAddress", perAddressLimit);
 
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
@@ -321,6 +327,30 @@ public sealed class PostgresOAuthStore : IOAuthStore
                 isDisabled: false),
             reader.GetFieldValue<DateTimeOffset>(1),
             reader.IsDBNull(6) ? null : reader.GetString(6));
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> RevokeRefreshFamilyOnReuseAsync(
+        byte[] tokenHash, DateTimeOffset now, TimeSpan grace, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tokenHash);
+
+        await using NpgsqlCommand command = _dataSource.CreateCommand(
+            """
+            update oauth_refresh set revoked_at = @now
+            where revoked_at is null
+              and from_code_hash is not null
+              and from_code_hash = (
+                  select from_code_hash from oauth_refresh
+                  where token_hash = @hash and resource is not null and revoked_at is not null
+                    and revoked_at <= @before and expires_at > @now)
+            """);
+
+        command.Parameters.AddWithValue("hash", NpgsqlDbType.Bytea, tokenHash);
+        command.Parameters.AddWithValue("now", now);
+        command.Parameters.AddWithValue("before", now - grace);
+
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 
     /// <inheritdoc/>

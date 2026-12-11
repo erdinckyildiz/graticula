@@ -403,7 +403,11 @@ internal static class McpAuth
             return string.Empty;
         }
 
-        string cleaned = new([.. name.Where(c => !char.IsControl(c))]);
+        // Control characters, and the format characters (bidirectional overrides and isolates, zero-width joiners and spaces)
+        // and the line and paragraph separators with them: a name that reads one way on the page and another in the source
+        // is how a consent page is made to say what its client chose.
+        string cleaned = new([.. name.Where(c => !char.IsControl(c) && CharUnicodeInfo.GetUnicodeCategory(c) is not
+            (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator))]);
         cleaned = string.Join(' ', cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
         return cleaned.Length > 100 ? cleaned[..100] : cleaned;
@@ -413,6 +417,52 @@ internal static class McpAuth
 
     /// <summary>Most registrations one address may make in an hour — ADR-342 §5.3 (INFERRED).</summary>
     public const int MostPerAddressPerHour = 60;
+
+    /// <summary>
+    /// How long after a refresh token was rotated its presentation is still taken for a retry rather than a replay — a client
+    /// whose response was lost sends it again. ADR-342 §5.6 (INFERRED).
+    /// </summary>
+    public static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(10);
+
+    /// <summary>Most self-made clients one address may have at once, whatever the global limit — ADR-342 §5.3 (INFERRED).</summary>
+    public const int MostLivePerAddress = 20;
+
+    /// <summary>How long a self-made client that nobody signed in through is kept — ADR-342 §5.3 (INFERRED).</summary>
+    public static readonly TimeSpan UnusedClientLifetime = TimeSpan.FromHours(1);
+
+    private static readonly ConcurrentDictionary<string, (DateTimeOffset At, string Error)> FailedDocuments = new();
+
+    /// <summary>How long a document that could not be read is not asked for again — ADR-342 §5.3 (INFERRED).</summary>
+    public static readonly TimeSpan FailedDocumentMemory = TimeSpan.FromMinutes(5);
+
+    /// <summary>The reason a document's last read failed, while it is remembered.</summary>
+    /// <param name="url">The client id.</param>
+    /// <param name="now">The time.</param>
+    /// <returns>The reason, or null.</returns>
+    internal static string? RecentFailure(string url, DateTimeOffset now) =>
+        FailedDocuments.TryGetValue(url, out (DateTimeOffset At, string Error) held) && now - held.At < FailedDocumentMemory ? held.Error : null;
+
+    /// <summary>Remembers that a document could not be read, so the same address is not fetched again at once.</summary>
+    /// <param name="url">The client id.</param>
+    /// <param name="error">Why.</param>
+    /// <param name="now">The time.</param>
+    internal static void NoteFailure(string url, string error, DateTimeOffset now)
+    {
+        if (FailedDocuments.Count >= 1000)
+        {
+            foreach (string stale in FailedDocuments.Where(p => now - p.Value.At >= FailedDocumentMemory).Select(p => p.Key).ToList())
+            {
+                FailedDocuments.TryRemove(stale, out _);
+            }
+
+            if (FailedDocuments.Count >= 1000)
+            {
+                return;
+            }
+        }
+
+        FailedDocuments[url] = (now, error);
+    }
 
     /// <summary>Whether this address may register another client now, and counts it if so.</summary>
     /// <param name="address">The caller's address.</param>
@@ -503,7 +553,7 @@ internal static class McpAuth
 
         string clientId = "mcp_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
 
-        if (!await store.RegisterClientAsync(clientId, registration!.Name, registration.RedirectUris, OAuthClientKind.Dynamic, MostSelfMadeClients, cancellation)
+        if (!await store.RegisterClientAsync(clientId, registration!.Name, registration.RedirectUris, OAuthClientKind.Dynamic, MostSelfMadeClients, cancellation, address, MostLivePerAddress)
                 .ConfigureAwait(false))
         {
             await Results.Json(

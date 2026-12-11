@@ -98,16 +98,32 @@ internal static partial class OAuthEndpoints
             return (null, null);
         }
 
+        // A client id on an anonymous request makes this server fetch an address and keep a row: the address is held to
+        // the registration limiter, and an address that just failed is not fetched again for a few minutes.
+        string address = CallerAddress.Of(context)?.ToString() ?? "unknown";
+
+        if (McpAuth.RecentFailure(clientId, DateTimeOffset.UtcNow) is { } remembered)
+        {
+            return (null, remembered);
+        }
+
+        if (!McpAuth.MayRegister(address, DateTimeOffset.UtcNow))
+        {
+            return (null, "Too many clients have asked this server to read an address recently. Try again later.");
+        }
+
         HostSettings settings = context.RequestServices.GetRequiredService<HostSettings>();
         (ClientMetadataDocuments.Document? document, string? error) = await ClientMetadataDocuments
             .FetchAsync(clientId, settings.WebhooksAllowPrivate, cancellation).ConfigureAwait(false);
 
         if (document is null)
         {
+            McpAuth.NoteFailure(clientId, error ?? "The client's metadata document could not be read.", DateTimeOffset.UtcNow);
+
             return (null, error);
         }
 
-        if (!await store.RegisterClientAsync(clientId, document.Title, document.RedirectUris, OAuthClientKind.Metadata, McpAuth.MostSelfMadeClients, cancellation)
+        if (!await store.RegisterClientAsync(clientId, document.Title, document.RedirectUris, OAuthClientKind.Metadata, McpAuth.MostSelfMadeClients, cancellation, address, McpAuth.MostLivePerAddress)
                 .ConfigureAwait(false))
         {
             return (null, "This server cannot keep another client at the moment (the limit is reached, or this address is held by another organization on this server).");
@@ -182,7 +198,11 @@ internal static partial class OAuthEndpoints
             .ReadAsync(context.RequestServices.GetRequiredService<IServerSettingStore>(), context.RequestAborted).ConfigureAwait(false);
 
         Uri.TryCreate(request.RedirectUri, UriKind.Absolute, out Uri? back);
-        string host = back?.Authority ?? request.RedirectUri;
+        // The host as a person can tell it from another: the punycode form is shown beside the Unicode one when they differ, so a
+        // lookalike name is not read as the real one (MCP authorization §Open Redirection).
+        string host = back is null ? request.RedirectUri
+            : string.Equals(back.IdnHost, back.Host, StringComparison.OrdinalIgnoreCase) ? back.Authority
+            : $"{back.Authority} ({back.IdnHost}{(back.IsDefaultPort ? string.Empty : ':' + back.Port.ToString(CultureInfo.InvariantCulture))})";
         bool local = back is not null && OAuthRules.IsLoopbackHost(back.Host);
         bool editing = (tiers & McpTiers.Edit) != 0;
 
@@ -221,10 +241,16 @@ internal static partial class OAuthEndpoints
         byte[]? fromCode,
         byte[]? rotateFrom,
         DateTimeOffset now,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        DateTimeOffset? carriedExpiry = null)
     {
         string refresh = SessionToken.Generate();
-        DateTimeOffset refreshExpires = now + OAuthRules.DefaultRefreshLifetime;
+
+        // A rotation does not extend the sign-in: the new refresh token ends when the first one of the chain would have, so
+        // a stolen chain is not kept alive by being used, and a member signs in again at least every fourteen days.
+        DateTimeOffset refreshExpires = carriedExpiry is { } carried && carried < now + OAuthRules.DefaultRefreshLifetime
+            ? carried
+            : now + OAuthRules.DefaultRefreshLifetime;
 
         // The refresh token first, and for a refresh by taking the presented one in the same statement: a request that lost the
         // race for it is refused before a session is made, and a token presented twice is answered once.
@@ -261,7 +287,7 @@ internal static partial class OAuthEndpoints
             ["expires_in"] = (long)Math.Max(0, (session.ExpiresAt - now).TotalSeconds),
             ["scope"] = McpAuth.Scope,
             ["refresh_token"] = refresh,
-            ["refresh_token_expires_in"] = (long)OAuthRules.DefaultRefreshLifetime.TotalSeconds,
+            ["refresh_token_expires_in"] = (long)Math.Max(0, (refreshExpires - now).TotalSeconds),
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
 

@@ -284,16 +284,26 @@ public interface IOAuthStore
     /// <summary>
     /// Records a client that registered itself or was read from its metadata document — ADR-342 §5.3. A
     /// <see cref="OAuthClientKind.Metadata"/> client already held is refreshed; a <see cref="OAuthClientKind.Dynamic"/> one is new.
-    /// Clients of that kind that never signed anybody in and are older than a day are removed first.
+    /// Clients of that kind that nobody is signed in through and that are older than an hour are removed first.
     /// </summary>
-    /// <returns>False when <paramref name="limit"/> clients of the kind are held already, or the id is another kind's.</returns>
+    /// <param name="clientId">The client's id.</param>
+    /// <param name="title">The name the sign-in page shows.</param>
+    /// <param name="redirectUris">Where a code may be sent.</param>
+    /// <param name="kind">How the client came to be.</param>
+    /// <param name="limit">Most clients of the kind held at once.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <param name="address">Who asked, kept to hold one address to <paramref name="perAddressLimit"/> live clients.</param>
+    /// <param name="perAddressLimit">Most clients of the kind one address may have at once; 0 for no such limit.</param>
+    /// <returns>False when a limit is reached already, or the id is another kind's.</returns>
     Task<bool> RegisterClientAsync(
         string clientId,
         string title,
         IReadOnlyList<string> redirectUris,
         OAuthClientKind kind,
         int limit,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? address = null,
+        int perAddressLimit = 0);
 
     /// <summary>Removes an app, its codes and its refresh tokens; false when there was none.</summary>
     Task<bool> DeleteAppAsync(string clientId, CancellationToken cancellationToken);
@@ -333,6 +343,17 @@ public interface IOAuthStore
     /// </summary>
     Task<(string ClientId, Principal Principal, DateTimeOffset ExpiresAt, string? Resource)?> FindRefreshAsync(
         byte[] tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reuse detection — OAuth 2.1 §4.3.1: a refresh token of an MCP sign-in that was rotated more than <paramref name="grace"/>
+    /// ago is presented again, so everything the same sign-in (<c>from_code_hash</c>) still holds is revoked.
+    /// </summary>
+    /// <param name="tokenHash">The hash of the refresh token presented.</param>
+    /// <param name="now">The time.</param>
+    /// <param name="grace">How recent a rotation is taken for a retry.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>True when it was such a token and a live one was revoked.</returns>
+    Task<bool> RevokeRefreshFamilyOnReuseAsync(byte[] tokenHash, DateTimeOffset now, TimeSpan grace, CancellationToken cancellationToken);
 
     /// <summary>Revokes a refresh token. Idempotent.</summary>
     Task RevokeRefreshAsync(byte[] tokenHash, CancellationToken cancellationToken);

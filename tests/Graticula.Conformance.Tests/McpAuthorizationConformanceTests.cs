@@ -207,7 +207,75 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
         return (JsonNode.Parse(body) as JsonObject)!;
     }
 
+    /// <summary>POST /rest/auth/session as a page of this server would: the token as the browsing cookie, same-origin.</summary>
+    private static async Task<(HttpStatusCode Status, string Body)> ExchangeAsCookieAsync(HttpClient browser, string root, string token)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Post, $"{root}/rest/auth/session");
+        request.Headers.Add("Cookie", $"gis-session={token}");
+        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+        using HttpResponseMessage response = await browser.SendAsync(request);
+
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
     // ---------------------------------------------------------------- the flow
+
+    [Fact]
+    public async Task A_sign_in_form_with_its_pkce_challenge_taken_out_is_not_believed()
+    {
+        string root = await RequireServerAsync();
+        string admin = await TokenAsync(root) ?? throw new InvalidOperationException("This test signs in.");
+        string user = Environment.GetEnvironmentVariable(UserVariable)!;
+        string password = Environment.GetEnvironmentVariable(PasswordVariable)!;
+        Func<Task> restore = await SetAsync(root, admin, new Switches(true, Edit: false, Admin: false, SignIn: true, Dynamic: true, Metadata: false));
+        using HttpClient browser = Browser();
+
+        try
+        {
+            string clientId = (await RegisterAsync(browser, root, Callback))["client_id"]!.GetValue<string>();
+            (_, string challenge) = Pkce();
+
+            // The page is asked for properly; the form posted back has lost its challenge.
+            (HttpStatusCode status, Uri? back, _) = await SignInThroughAsync(
+                browser, root, AuthorizeUrl(root, clientId, Callback, challenge), clientId, Callback, null, root + "/mcp", user, password);
+
+            Assert.Equal(HttpStatusCode.Redirect, status);
+            Assert.Equal("invalid_request", Query(back!)["error"]);
+            Assert.False(Query(back!).ContainsKey("code"));
+        }
+        finally
+        {
+            await restore();
+        }
+    }
+
+    [Fact]
+    public async Task Only_a_browsing_session_is_exchanged_for_a_token()
+    {
+        string root = await RequireServerAsync();
+        string user = Environment.GetEnvironmentVariable(UserVariable)!;
+        string password = Environment.GetEnvironmentVariable(PasswordVariable)!;
+        using HttpClient browser = Browser();
+
+        // An ArcGIS token (generateToken) is scoped, and sent as the cookie it is refused rather than widened.
+        using HttpResponseMessage generated = await browser.PostAsync($"{root}/sharing/rest/generateToken", new FormUrlEncodedContent(
+        [
+            new KeyValuePair<string, string>("username", user), new("password", password), new("f", "json"), new("client", "requestip"),
+        ]));
+        string arcgisToken = (JsonNode.Parse(await generated.Content.ReadAsStringAsync()) as JsonObject)!["token"]!.GetValue<string>();
+        (HttpStatusCode scoped, string scopedBody) = await ExchangeAsCookieAsync(browser, root, arcgisToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, scoped);
+        Assert.DoesNotContain("\"token\"", scopedBody, StringComparison.Ordinal);
+
+        // A browsing session (the cookie the console's sign-in sets) still is.
+        using HttpResponseMessage login = await browser.PostAsync($"{root}/rest/auth/login", new StringContent(
+            JsonSerializer.Serialize(new { name = user, password }), Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        string cookie = login.Headers.GetValues("Set-Cookie").First(c => c.StartsWith("gis-session=", StringComparison.Ordinal)).Split(';')[0]["gis-session=".Length..];
+        (HttpStatusCode browsing, string browsingBody) = await ExchangeAsCookieAsync(browser, root, cookie);
+        Assert.True(browsing == HttpStatusCode.OK, browsingBody);
+        Assert.Contains("\"token\"", browsingBody, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task A_connector_finds_the_server_registers_signs_a_member_in_and_calls_a_tool()
@@ -292,6 +360,11 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
             string[] tools = [.. listed!["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>())];
             Assert.Contains("apply_edits", tools);
 
+            // ---- 7b. the connector's token, sent as the browsing cookie, is not exchanged for a wider session (ADR-342 §5.11)
+            (HttpStatusCode widened, string widenedBody) = await ExchangeAsCookieAsync(browser, root, access);
+            Assert.Equal(HttpStatusCode.Unauthorized, widened);
+            Assert.DoesNotContain("\"token\"", widenedBody, StringComparison.Ordinal);
+
             // ---- 8. the administration tier is on, and the connector's token still does not open /admin: a REST refusal, in REST's words
             (_, JsonObject? adminCall, HttpResponseMessage rawAdmin) = await McpAsync(browser, root, access, "tools/call",
                 new JsonObject { ["name"] = "list_data_sources", ["arguments"] = new JsonObject() });
@@ -325,6 +398,9 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
             Assert.NotEqual(refresh, renewed["refresh_token"]!.GetValue<string>());
             Assert.Equal("mcp", renewed["scope"]!.GetValue<string>());
 
+            // Rotation does not extend the sign-in: the chain ends when its first token would have.
+            Assert.True(renewed["refresh_token_expires_in"]!.GetValue<long>() <= token["refresh_token_expires_in"]!.GetValue<long>());
+
             (HttpStatusCode spent, JsonObject spentBody) = await TokenEndpointAsync(browser, root,
                 ("grant_type", "refresh_token"), ("client_id", clientId), ("refresh_token", refresh), ("resource", root + "/mcp"));
             Assert.Equal(HttpStatusCode.BadRequest, spent);
@@ -333,6 +409,16 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
             (_, JsonObject? again2, HttpResponseMessage rawAgain) = await McpAsync(browser, root, renewed["access_token"]!.GetValue<string>(), "tools/list");
             rawAgain.Dispose();
             Assert.NotNull(again2!["result"]);
+
+            // Reuse detection: after a few seconds' grace for a lost response, presenting the rotated token again means it was
+            // copied, and the sign-in's newest refresh token is revoked with it (OAuth 2.1 §4.3.1, ADR-342 §5.6).
+            await Task.Delay(TimeSpan.FromSeconds(11));
+            (HttpStatusCode reused, _) = await TokenEndpointAsync(browser, root,
+                ("grant_type", "refresh_token"), ("client_id", clientId), ("refresh_token", refresh), ("resource", root + "/mcp"));
+            Assert.Equal(HttpStatusCode.BadRequest, reused);
+            (HttpStatusCode familyGone, _) = await TokenEndpointAsync(browser, root,
+                ("grant_type", "refresh_token"), ("client_id", clientId), ("refresh_token", renewed["refresh_token"]!.GetValue<string>()), ("resource", root + "/mcp"));
+            Assert.Equal(HttpStatusCode.BadRequest, familyGone);
 
             // A code is spent by its first exchange (RFC 6749 §4.1.2), the answer is RFC 6749 §5.2's own shape — and a code
             // presented again means it has leaked, so what the sign-in has become (the rotated refresh token) is revoked too.

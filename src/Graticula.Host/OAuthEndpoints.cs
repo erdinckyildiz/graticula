@@ -328,6 +328,14 @@ internal static partial class OAuthEndpoints
             return;
         }
 
+        // And the MCP rules again: S256, the resource and the switches were enforced when the form was shown, but the form's
+        // fields are the browser's, and one dropped here would otherwise be believed.
+        if ((request.Resource is not null || app.Kind != OAuthClientKind.Registered)
+            && !await McpAuthorizeChecksAsync(context, request, cancellation).ConfigureAwait(false))
+        {
+            return;
+        }
+
         string name = form["username"].FirstOrDefault() ?? string.Empty;
         string password = form["password"].FirstOrDefault() ?? string.Empty;
 
@@ -729,10 +737,24 @@ internal static partial class OAuthEndpoints
 
                 bool exchange = grant == "exchange_refresh_token";
 
-                if (refresh.Length == 0
-                    || await store.FindRefreshAsync(refreshHash, now, cancellation).ConfigureAwait(false) is not { } found
-                    || !string.Equals(found.ClientId, app.ClientId, StringComparison.Ordinal))
+                (string ClientId, Principal Principal, DateTimeOffset ExpiresAt, string? Resource)? live = refresh.Length == 0
+                    ? null
+                    : await store.FindRefreshAsync(refreshHash, now, cancellation).ConfigureAwait(false);
+
+                if (live is not { } found || !string.Equals(found.ClientId, app.ClientId, StringComparison.Ordinal))
                 {
+                    // A refresh token of the MCP flow that was already rotated, presented again: it was copied, or it was
+                    // kept after the client had moved on. Whoever holds the descendant is not known, so none is trusted — the
+                    // sign-in's whole chain is revoked, except for a few seconds in which a retry after a lost response is
+                    // taken for what it most likely is (OAuth 2.1 §4.3.1, MCP authorization §Token Theft).
+                    if (refresh.Length > 0
+                        && await store.RevokeRefreshFamilyOnReuseAsync(refreshHash, now, McpAuth.RotationGrace, cancellation).ConfigureAwait(false))
+                    {
+                        context.Items[StandardErrors] = true;
+                        await RecordAsync(context, audit, Guid.Empty, "(client)", "oauth.refresh.reuse", app.ClientId, succeeded: false, cancellation)
+                            .ConfigureAwait(false);
+                    }
+
                     await TokenErrorAsync(context, "invalid_grant",
                         "The refresh token is unknown, expired, revoked, issued to another app, or its account is disabled.")
                         .ConfigureAwait(false);
@@ -754,7 +776,7 @@ internal static partial class OAuthEndpoints
                         return;
                     }
 
-                    await IssueMcpAsync(context, store, login, audit, app, found.Principal, held, "refresh_token", null, refreshHash, now, cancellation)
+                    await IssueMcpAsync(context, store, login, audit, app, found.Principal, held, "refresh_token", null, refreshHash, now, cancellation, found.ExpiresAt)
                         .ConfigureAwait(false);
                     return;
                 }

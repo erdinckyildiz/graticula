@@ -235,9 +235,9 @@ public sealed class OAuthStoreTests : PostgresFixture
         Assert.True(await store.RegisterClientAsync("https://app.example/client.json", "Doc", redirects, OAuthClientKind.Metadata, limit: 2, CancellationToken.None));
         Assert.Equal(OAuthClientKind.Registered, (await store.FindAppAsync("probe", CancellationToken.None))!.Kind);
 
-        // A client a day old that nobody signed in through is swept to make room; one somebody did is kept.
-        await store.IssueCodeAsync(Hash("used"), "mcp_two", principal, redirects[0], "c", "S256", Now.AddMinutes(5), CancellationToken.None, resource: "https://host.example/mcp");
-        await using (NpgsqlCommand age = DataSource.CreateCommand("update oauth_app set created_at = now() - interval '2 days' where client_id in ('mcp_one', 'mcp_two')"))
+        // A client an hour old that nobody is signed in through is swept to make room; one somebody is signed in through is kept.
+        await store.IssueRefreshAsync(Hash("used"), "mcp_two", principal, DateTimeOffset.UtcNow.AddDays(3), null, CancellationToken.None, resource: "https://host.example/mcp");
+        await using (NpgsqlCommand age = DataSource.CreateCommand("update oauth_app set created_at = now() - interval '2 hours' where client_id in ('mcp_one', 'mcp_two')"))
         {
             await age.ExecuteNonQueryAsync();
         }
@@ -245,6 +245,42 @@ public sealed class OAuthStoreTests : PostgresFixture
         Assert.True(await store.RegisterClientAsync("mcp_three", "Three", redirects, OAuthClientKind.Dynamic, limit: 2, CancellationToken.None));
         Assert.Null(await store.FindAppAsync("mcp_one", CancellationToken.None));
         Assert.NotNull(await store.FindAppAsync("mcp_two", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task One_address_cannot_fill_the_room_the_others_share()
+    {
+        (PostgresOAuthStore store, _) = await ReadyAsync();
+        string[] redirects = ["https://claude.ai/api/mcp/auth_callback"];
+
+        Assert.True(await store.RegisterClientAsync("mcp_a1", "A", redirects, OAuthClientKind.Dynamic, 10, CancellationToken.None, "203.0.113.1", 2));
+        Assert.True(await store.RegisterClientAsync("mcp_a2", "A", redirects, OAuthClientKind.Dynamic, 10, CancellationToken.None, "203.0.113.1", 2));
+        Assert.False(await store.RegisterClientAsync("mcp_a3", "A", redirects, OAuthClientKind.Dynamic, 10, CancellationToken.None, "203.0.113.1", 2));
+        Assert.True(await store.RegisterClientAsync("mcp_b1", "B", redirects, OAuthClientKind.Dynamic, 10, CancellationToken.None, "203.0.113.2", 2));
+    }
+
+    [Fact]
+    public async Task A_rotated_refresh_token_presented_again_revokes_the_whole_sign_in_after_a_short_grace()
+    {
+        (PostgresOAuthStore store, Guid principal) = await ReadyAsync();
+        byte[] code = Hash("code");
+
+        await store.IssueCodeAsync(code, "probe", principal, "https://app.example/cb", "challenge", "S256", Now.AddMinutes(5), CancellationToken.None, resource: "https://host.example/mcp");
+        await store.RedeemCodeAsync(code, Now, CancellationToken.None);
+        await store.IssueRefreshAsync(Hash("t1"), "probe", principal, Now.AddDays(14), code, CancellationToken.None, resource: "https://host.example/mcp");
+        Assert.True(await store.RotateRefreshAsync(Hash("t1"), Hash("t2"), Now.AddDays(14), Now, CancellationToken.None));
+        TimeSpan grace = TimeSpan.FromSeconds(10);
+
+        // A retry a moment later is a lost response, not a theft: refused, and the live token is left alone.
+        Assert.False(await store.RevokeRefreshFamilyOnReuseAsync(Hash("t1"), Now.AddSeconds(3), grace, CancellationToken.None));
+        Assert.NotNull(await store.FindRefreshAsync(Hash("t2"), Now.AddSeconds(3), CancellationToken.None));
+
+        // Later it is a replay: the descendant goes too.
+        Assert.True(await store.RevokeRefreshFamilyOnReuseAsync(Hash("t1"), Now.AddSeconds(60), grace, CancellationToken.None));
+        Assert.Null(await store.FindRefreshAsync(Hash("t2"), Now.AddSeconds(60), CancellationToken.None));
+
+        // A token nobody issued revokes nothing, and a token of an ArcGIS app (no resource) is not part of this.
+        Assert.False(await store.RevokeRefreshFamilyOnReuseAsync(Hash("nobody"), Now.AddSeconds(60), grace, CancellationToken.None));
     }
 
     [Fact]

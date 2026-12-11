@@ -736,6 +736,9 @@ public static class PlatformMigrations
 
         "alter table oauth_refresh add column if not exists resource text null",
 
+        // Who made a self-registered client, so one address cannot fill the room the others share.
+        "alter table oauth_app add column if not exists registered_from text null",
+
         "create index if not exists oauth_app_kind on oauth_app (kind) where kind <> 'registered'");
 
     /// <summary>
