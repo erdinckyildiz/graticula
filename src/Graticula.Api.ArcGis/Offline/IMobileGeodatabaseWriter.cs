@@ -73,6 +73,10 @@ public sealed record OfflineCopy(
 /// The layer's contingent values as it serves them, or null for none: the file keeps its field groups in the dataset's
 /// definition and its values in <c>GDB_Items.ContingentValues</c> (D-472).
 /// </param>
+/// <param name="Subtypes">
+/// The layer's subtypes, or null for none: the file names them in the dataset's definition, so a contingent value that
+/// names a subtype has one to name (D-600).
+/// </param>
 public sealed record OfflineLayer(
     int Id,
     string Name,
@@ -89,7 +93,26 @@ public sealed record OfflineLayer(
     Envelope? Extent,
     Func<CancellationToken, IAsyncEnumerable<OfflineRow>> Rows,
     Func<CancellationToken, IAsyncEnumerable<OfflineAttachment>> Attachments,
-    ContingentValuesDocument.ServedDefinition? ContingentValues = null);
+    ContingentValuesDocument.ServedDefinition? ContingentValues = null,
+    OfflineSubtypes? Subtypes = null);
+
+/// <summary>A layer's subtypes as an offline copy carries them — D-600.</summary>
+/// <param name="Field">The subtype field.</param>
+/// <param name="DefaultCode">The code a new feature takes.</param>
+/// <param name="Types">Each subtype.</param>
+public sealed record OfflineSubtypes(string Field, long DefaultCode, IReadOnlyList<OfflineSubtype> Types);
+
+/// <summary>One subtype: its code, its name, and what it says about each field it says anything about.</summary>
+/// <param name="Code">Its code.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Fields">The fields it gives a domain or a default.</param>
+public sealed record OfflineSubtype(long Code, string Name, IReadOnlyList<OfflineSubtypeField> Fields);
+
+/// <summary>A field's domain and default within one subtype.</summary>
+/// <param name="Field">The field's name.</param>
+/// <param name="Domain">Its domain under this subtype — its own, or the field's when inherited — or null.</param>
+/// <param name="Default">Its default under this subtype — a number, text or a UTC moment — or null.</param>
+public sealed record OfflineSubtypeField(string Field, OfflineDomain? Domain, object? Default);
 
 /// <summary>A field of an offline layer.</summary>
 /// <param name="Name">The column name.</param>

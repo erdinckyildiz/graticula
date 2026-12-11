@@ -160,13 +160,14 @@ public sealed class ContingentValuesInTheFileTests
     public void The_protobuf_answer_is_not_changed_by_the_file_encoding()
     {
         // ADR-314's answer keeps what ArcGIS Online was seen to write: a date range in milliseconds (3), a whole Double
-        // range in 12, and a Double code, which it was never seen with, as Any.
+        // range in 12, and — since eecc9e09 (D-484 narrowed), merged after this test was written — a Double code as
+        // observed, member 7, where it used to be Any.
         ContingentValuesPbfReader.Layer answer = ContingentValuesPbfReader.FromPbf(
             Graticula.Api.ArcGis.Pbf.ContingentValuesPbf.Write([Served()])).Single();
 
         Assert.Equal("Range 1546300800000..1577836800000", answer.Groups[1].Values.Single(v => v.Id == 6).Entries[2].ToString());
         Assert.Equal("Range 100..500", answer.Groups[0].Values.Single(v => v.Id == 3).Entries[1].ToString());
-        Assert.Equal("Any", answer.Groups[0].Values.Single(v => v.Id == 5).Entries[1].ToString());
+        Assert.Equal("Code 2.25", answer.Groups[0].Values.Single(v => v.Id == 5).Entries[1].ToString());
     }
 
     /// <summary>
@@ -234,18 +235,99 @@ public sealed class ContingentValuesInTheFileTests
         Assert.Equal(2L, OfflineFixture.Scalar(db, "select count(*) from GDB_Items where ContingentValues is not null"));
     }
 
+    private static readonly OfflineRangeDomain SmallSize = new(OfflineFixture.Service + "_SmallSize", 0, 100);
+
+    /// <summary>The points layer with subtypes on <c>count_</c> — one inheriting the field's domain, one with its own.</summary>
+    private static OfflineSubtypes Subtypes() => new(
+        "count_",
+        2,
+        [
+            new OfflineSubtype(1, "One", [new OfflineSubtypeField("name", null, "first"), new OfflineSubtypeField("size_mm", OfflineFixture.Size, 150L)]),
+            new OfflineSubtype(2, "Two", [new OfflineSubtypeField("size_mm", SmallSize, 7.5), new OfflineSubtypeField("seen", null, Jan2019)]),
+        ]);
+
+    /// <summary>D-600: the definition with each value naming a subtype.</summary>
+    private static ContingentValuesDocument.ServedDefinition ServedWithSubtypes() =>
+        ContingentValuesDocument.Serve(
+            new LayerDefinition("points", "public", "points", "shape", 3857, "objectid", "objectid", isHosted: true),
+            0, "points", "esriGeometryPoint", Described(),
+            Definition() with { Values = [.. Definition().Values.Select(v => v with { Subtype = v.Id % 2 == 0 ? 2 : 1 })] })
+        with { HasSubType = true };
+
     [Fact]
-    public async Task A_layer_with_subtypes_is_written_without_them()
+    public async Task A_layer_with_subtypes_carries_them_and_its_values_name_them()
     {
-        // D-600: each of its values names a subtype, and the file defines none for them to name.
-        OfflineCopy copy = new(OfflineFixture.Service, "{}", [OfflineFixture.PointsLayer with { ContingentValues = Served() with { HasSubType = true } }], null);
+        // D-600: the subtypes as ArcGIS Pro 3.7 writes them in a dataset's definition (research note §7), and the values,
+        // each naming one, in the blob.
+        OfflineCopy copy = new(OfflineFixture.Service, "{}",
+            [OfflineFixture.PointsLayer with { ContingentValues = ServedWithSubtypes(), Subtypes = Subtypes() }], null);
         string path = OfflineFixture.NewPath("cv-subtypes.geodatabase");
+        await new SqliteMobileGeodatabaseWriter().WriteAsync(copy, path, CancellationToken.None);
+        using SqliteConnection db = OfflineFixture.Open(path);
+
+        (string definition, byte[]? blob) = Item(db, "main.graticula_test_offline_points");
+        const string subtypes =
+            "</ExtensionProperties><SubtypeFieldName>count_</SubtypeFieldName><DefaultSubtypeCode>2</DefaultSubtypeCode>"
+            + "<Subtypes xsi:type='typens:ArrayOfSubtype'>"
+            + "<Subtype xsi:type='typens:Subtype'><SubtypeName>One</SubtypeName><SubtypeCode>1</SubtypeCode><FieldInfos xsi:type='typens:ArrayOfSubtypeFieldInfo'>"
+            + "<SubtypeFieldInfo xsi:type='typens:SubtypeFieldInfo'><FieldName>name</FieldName><DefaultValue xsi:type='xs:string'>first</DefaultValue></SubtypeFieldInfo>"
+            + "<SubtypeFieldInfo xsi:type='typens:SubtypeFieldInfo'><FieldName>size_mm</FieldName><DomainName>graticula_test_offline_SizeRange</DomainName><DefaultValue xsi:type='xs:double'>150</DefaultValue></SubtypeFieldInfo>"
+            + "</FieldInfos></Subtype>"
+            + "<Subtype xsi:type='typens:Subtype'><SubtypeName>Two</SubtypeName><SubtypeCode>2</SubtypeCode><FieldInfos xsi:type='typens:ArrayOfSubtypeFieldInfo'>"
+            + "<SubtypeFieldInfo xsi:type='typens:SubtypeFieldInfo'><FieldName>size_mm</FieldName><DomainName>graticula_test_offline_SmallSize</DomainName><DefaultValue xsi:type='xs:double'>7.5</DefaultValue></SubtypeFieldInfo>"
+            + "<SubtypeFieldInfo xsi:type='typens:SubtypeFieldInfo'><FieldName>seen</FieldName><DefaultValue xsi:type='xs:dateTime'>2019-01-01T00:00:00</DefaultValue></SubtypeFieldInfo>"
+            + "</FieldInfos></Subtype></Subtypes><ControllerMemberships";
+        Assert.Contains(subtypes, definition, StringComparison.Ordinal);
+        Assert.Contains("<FieldGroups xsi:type='typens:ArrayOfFieldGroup'>", definition, StringComparison.Ordinal);
+
+        // The subtype's own domain is an item of the file, related to the dataset as the field's domains are.
+        Assert.Equal(1L, OfflineFixture.Scalar(db, "select count(*) from GDB_Items where Name = 'graticula_test_offline_SmallSize'"));
+
+        // Each value names its subtype: member 2, zigzag, as Pro wrote them (research note §7).
+        Dictionary<int, long> named = PbfReader.Read(blob!).All(1)
+            .SelectMany(g => g.Message.One(2).Message.All(1))
+            .ToDictionary(v => (int)v.Message.One(1).Varint, v => (long)v.Message.One(2).Varint);
+        Assert.Equal(7, named.Count);
+        Assert.All(named, v => Assert.Equal(v.Key % 2 == 0 ? 4L : 2L, v.Value));
+    }
+
+    [Fact]
+    public async Task A_layer_whose_subtypes_did_not_come_is_written_without_its_values()
+    {
+        // D-600: a definition that names subtypes is not written into a file that names none for them.
+        OfflineCopy copy = new(OfflineFixture.Service, "{}", [OfflineFixture.PointsLayer with { ContingentValues = ServedWithSubtypes() }], null);
+        string path = OfflineFixture.NewPath("cv-subtypes-absent.geodatabase");
         await new SqliteMobileGeodatabaseWriter().WriteAsync(copy, path, CancellationToken.None);
         using SqliteConnection db = OfflineFixture.Open(path);
 
         (string definition, byte[]? blob) = Item(db, "main.graticula_test_offline_points");
         Assert.Null(blob);
         Assert.DoesNotContain("FieldGroup", definition, StringComparison.Ordinal);
+        Assert.DoesNotContain("<Subtypes", definition, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Writes a file with subtypes where ArcGIS Pro can read it, when <c>GRATICULA_OFFLINE_CHECK_DIR</c> names a folder — the
+    /// oracle check of D-600 is <c>arcpy.da.ListSubtypes</c> and <c>arcpy.da.ListContingentValues</c>, run by hand on it.
+    /// </summary>
+    [Fact]
+    public async Task OracleFileWithSubtypes()
+    {
+        string? folder = Environment.GetEnvironmentVariable("GRATICULA_OFFLINE_CHECK_DIR");
+        if (string.IsNullOrEmpty(folder))
+        {
+            return;
+        }
+
+        string path = System.IO.Path.Combine(folder, "contingent-subtypes.geodatabase");
+        if (System.IO.File.Exists(path))
+        {
+            System.IO.File.Delete(path);
+        }
+
+        OfflineCopy copy = new(OfflineFixture.Service, "{}",
+            [OfflineFixture.PointsLayer with { ContingentValues = ServedWithSubtypes(), Subtypes = Subtypes() }], null);
+        await new SqliteMobileGeodatabaseWriter().WriteAsync(copy, path, CancellationToken.None);
     }
 
     /// <summary>

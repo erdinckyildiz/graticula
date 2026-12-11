@@ -305,6 +305,13 @@ public sealed class GeodatabaseReadsCorrectlyTests : ArcGisClient
             Assert.Equal("places 1", Served(placeNames, 4).GetProperty("values")[0].GetString());
             Assert.Equal("places 2", Served(placeNames, 5).GetProperty("values")[0].GetString());
 
+            // D-601: every place has an area, and value 3 offers NULL on it — so the five above were judged against the
+            // column the table actually has, which takes null, and not against "no row left it empty".
+            (HttpStatusCode _, string placesShape) = await GetAsync(
+                $"{root}/rest/services/hosted/{Service}/FeatureServer/{IndexOf(layers, "places")}?f=json", token!);
+            Assert.True(JsonDocument.Parse(placesShape).RootElement.GetProperty("fields").EnumerateArray()
+                .Single(f => f.GetProperty("name").GetString() == "area").GetProperty("nullable").GetBoolean(), placesShape);
+
             // <b>And the features, which is the half a document cannot claim.</b> A service can
             // describe a layer it cannot read.
             (HttpStatusCode queried, string answer) = await GetAsync(

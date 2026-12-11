@@ -385,14 +385,8 @@ public sealed class WebhooksTests : ArcGisClient
 
         try
         {
-            // Refused: only what this server never raises.
-            (JsonElement never, string neverRaw) = await PortalAsync($"{admin}/webhooks/create", new()
-            {
-                ["name"] = "zz never", ["hookUrl"] = receiver.Url, ["changeTypes"] = """["LayerDefinitionChanged"]""", ["active"] = "true",
-            });
-            Assert.True(never.TryGetProperty("error", out JsonElement neverWhy), neverRaw);
-            Assert.Contains("never raises", neverWhy.GetProperty("message").GetString(), StringComparison.Ordinal);
-
+            // Refused: only what this server never raises. Every feature-service change type is raised since D-599
+            // (LayerDefinitionChanged, A_change_to_contingent_values_is_a_layer_definition_change), so the portal's are.
             (JsonElement signin, string signinRaw) = await PortalAsync("/sharing/rest/portals/self/webhooks/createWebhook", new()
             {
                 ["name"] = "zz sign-ins", ["url"] = receiver.Url, ["events"] = "/" + "users/signin,/" + "users/signout",
@@ -583,6 +577,74 @@ public sealed class WebhooksTests : ArcGisClient
         finally
         {
             await AdminAsync(HttpMethod.Delete, $"/admin/members/{Stranger}?deleteOwned=true");
+        }
+    }
+
+    /// <summary>
+    /// D-599: a change to a layer's contingent values is that layer's <c>LayerDefinitionChanged</c>, from Studio's route and
+    /// from ArcGIS's <c>deleteFromDefinition</c>, and a webhook may name it alone.
+    /// </summary>
+    [Fact]
+    public async Task A_change_to_contingent_values_is_a_layer_definition_change()
+    {
+        string root = await RequireServerAsync();
+        string token = await TokenAsync(root) ?? throw new InvalidOperationException("No token: this test signs in.");
+        string layer = "zz_d599_" + Guid.NewGuid().ToString("N")[..8];
+
+        (HttpStatusCode defined, string design) = await RequestAsync(
+            HttpMethod.Post, $"{root}/admin/hosted/define", token,
+            JsonSerializer.Serialize(new
+            {
+                name = layer,
+                geometryType = "Point",
+                fields = new object[] { new { name = "rating", type = "text", nullable = true } },
+            }));
+        Assert.True(defined == HttpStatusCode.Created, $"Defining a layer answered {(int)defined}: {design}");
+
+        string feature = JsonDocument.Parse(design).RootElement.GetProperty("services").GetProperty("feature").GetString()!;
+        string[] parts = feature.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string admin = $"/rest/admin/services/{parts[2]}/{parts[3]}/FeatureServer";
+        using Receiver receiver = new(HttpStatusCode.OK);
+
+        try
+        {
+            (JsonElement made, string raw) = await PortalAsync($"{admin}/webhooks/create", new()
+            {
+                ["name"] = "zz definition", ["hookUrl"] = receiver.Url, ["changeTypes"] = """["LayerDefinitionChanged"]""",
+                ["active"] = "true",
+            });
+            Assert.True(made.TryGetProperty("id", out _), raw);
+
+            (HttpStatusCode set, string stored) = await RequestAsync(
+                HttpMethod.Put, $"{root}/admin/layers/{layer}/contingent-values", token,
+                """
+                {"fieldGroups": [{"name": "loose", "restrictive": false, "fields": ["rating"]}],
+                 "contingentValues": [{"id": 1, "fieldGroup": "loose", "entries": [["rating", "CODED_VALUE", "Good"]]}]}
+                """);
+            Assert.True(set == HttpStatusCode.OK, $"Storing contingent values answered {(int)set}: {stored}");
+
+            Delivery studio = await receiver.WaitForAsync(
+                d => d.Json.ValueKind == JsonValueKind.Array
+                     && d.Json[0].GetProperty("events").EnumerateArray().Any(e => e.GetString() == "LayerDefinitionChanged"),
+                Patience);
+            Assert.Equal(0, studio.Json[0].GetProperty("layerId").GetInt32());
+            Assert.EndsWith("/FeatureServer/0", studio.Json[0].GetProperty("layerUrl").GetString(), StringComparison.Ordinal);
+            Assert.Equal("contingentValuesDefinition", studio.Json[0].GetProperty("keys")[0].GetString());
+
+            (JsonElement deleted, string deletedRaw) = await PortalAsync($"{admin}/0/deleteFromDefinition", new()
+            {
+                ["deleteFromDefinition"] = """{"contingentValuesDefinition":{"fieldGroups":[{"name":"loose"}]}}""",
+            });
+            Assert.True(deleted.TryGetProperty("success", out JsonElement ok) && ok.GetBoolean(), deletedRaw);
+
+            await receiver.WaitForAsync(
+                d => !ReferenceEquals(d, studio) && d.Json.ValueKind == JsonValueKind.Array
+                     && d.Json[0].GetProperty("events").EnumerateArray().Any(e => e.GetString() == "LayerDefinitionChanged"),
+                Patience);
+        }
+        finally
+        {
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token, json: null);
         }
     }
 

@@ -777,12 +777,10 @@ internal static class Program
 
             feature.SetField("name", $"{name} {i}");
             feature.SetField("count", i * 3);
-            // The fifth place has no area, so the import makes `area` a column that allows nulls, and the fixture's
-            // contingent value 3 can offer NULL on it (ADR-312 §5.8).
-            if (i < 5 || name != "places")
-            {
-                feature.SetField("area", i * 1.5);
-            }
+            // Every place has an area, though the fixture's contingent value 3 offers NULL on it: the import must leave
+            // `area` nullable rather than refuse the archive's definition (D-601). Until 2026-12-11 the fifth place had
+            // none, which is how the fixture stepped round that refusal.
+            feature.SetField("area", i * 1.5);
 
             feature.SetField("seen", 2026, 9, 3, 12, 0, 0, 0);
 

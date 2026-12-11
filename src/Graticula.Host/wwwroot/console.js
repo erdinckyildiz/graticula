@@ -42764,6 +42764,7 @@ const WEBHOOK_CHANGE_TYPES = [["FeaturesCreated", "Features created"], ["Feature
   ["FeaturesDeleted", "Features deleted"], ["FeaturesEdited", "Features edited (any of the three)"],
   ["AttachmentsCreated", "Attachments added"], ["AttachmentsUpdated", "Attachments replaced"],
   ["AttachmentsDeleted", "Attachments deleted"], ["LayerSchemaChanged", "A layer's fields changed"],
+  ["LayerDefinitionChanged", "A layer's contingent values changed"],
   ["FeatureServiceDefinitionChanged", "The service's definition changed"]];
 
 /**
