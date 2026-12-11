@@ -1,7 +1,9 @@
 /*
   Organization › General › AI clients (MCP) — ADR-341 §5.7. The administrator decides here whether the server answers
   MCP clients at /mcp, and which tiers of tools it offers them. The switch is the one GET/PUT /admin/settings/mcp
-  stores; nothing here is a second way to keep it.
+  stores; nothing here is a second way to keep it. ADR-342 adds three more to it: whether a remote connector (claude.ai's
+  custom connector) may sign a member in through OAuth, and, under that, whether a client may register itself or be a web
+  address whose document the server reads. All three are off until an administrator turns them on.
 
   Its own file, and every name in it starts with `mcpSet`: Studio's classic scripts share one namespace. Read tools
   come with the switch; edit and administration tools are offered only while it is on, which is why their two boxes
@@ -18,6 +20,48 @@
     return { enabled: on, edit: on && !!edit, admin: on && !!admin };
   }
 
+  /**
+   * What PUT sends for the sign-in switches. Registration is meaningless without sign-in, and everything is meaningless
+   * with the whole switch off, so a box left ticked under a closed one is not sent as wanted — as the server does.
+   */
+  function mcpSetSignInBody(enabled, signIn, dynamic, metadata) {
+    const on = !!enabled && !!signIn;
+    return { signIn: on, registerDynamic: on && !!dynamic, registerMetadata: on && !!metadata };
+  }
+
+  /** What the three sign-in boxes show for an answer, and whether the registration pair is offered. */
+  function mcpSetSignInView(answer) {
+    const on = !!answer?.enabled;
+    const signIn = on && !!answer.signIn;
+    return {
+      signInHidden: !on,
+      signIn,
+      registerHidden: !signIn,
+      dynamic: signIn && !!answer.registerDynamic,
+      metadata: signIn && !!answer.registerMetadata,
+    };
+  }
+
+  /** Where the sign-in words are said, for the state line: nothing when it is off. */
+  function mcpSetSignInWords(answer) {
+    if (!answer || !answer.enabled || !answer.signIn) return "";
+    const how = [];
+    if (answer.registerDynamic) how.push("connectors may register themselves");
+    if (answer.registerMetadata) how.push("connectors may identify themselves by a web address");
+    return how.length
+      ? ` Remote connectors can sign in; ${how.join(" and ")}.`
+      : " Remote connectors can sign in as apps registered here.";
+  }
+
+  /** How a row of the registered-apps list says where an app came from (kind: registered, dynamic or metadata). */
+  function mcpSetAppOrigin(app, dayWords) {
+    const day = typeof dayWords === "function" ? dayWords : x => String(x || "");
+    if (app && app.builtin) return "Came registered with this server";
+    if (app && app.kind === "dynamic") return `Registered itself ${day(app.createdAt)} — nobody here set it up`;
+    if (app && app.kind === "metadata") return `Identifies itself by its web address, read ${day(app.fetchedAt || app.createdAt)} — nobody here set it up`;
+    return `Registered ${day(app && app.createdAt)}`;
+  }
+
   /** What the page says the state is, from the answer GET or PUT gave. */
   function mcpSetStateWords(answer) {
     if (!answer || !answer.enabled) return "Off. AI clients are refused at the endpoint.";
@@ -26,7 +70,7 @@
     if (answer.admin) tiers.push("administration");
     const list = tiers.length === 1 ? tiers[0]
       : `${tiers.slice(0, -1).join(", ")} and ${tiers[tiers.length - 1]}`;
-    return `On, offering ${list} tools.`;
+    return `On, offering ${list} tools.${mcpSetSignInWords(answer)}`;
   }
 
   /** The sentence said after a change was saved. */
@@ -64,11 +108,12 @@
     return "Not saved. The server could not be reached; the switch is as it was. Try again.";
   }
 
-  const pure = { mcpSetBody, mcpSetStateWords, mcpSetSaved, mcpSetCounts, mcpSetToolsWord, mcpSetView, mcpSetAfterFailure, mcpSetFailure };
+  const pure = { mcpSetBody, mcpSetSignInBody, mcpSetSignInView, mcpSetSignInWords, mcpSetAppOrigin, mcpSetStateWords, mcpSetSaved, mcpSetCounts, mcpSetToolsWord, mcpSetView, mcpSetAfterFailure, mcpSetFailure };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
   const $ = id => document.getElementById(id);
-  const BOXES = ["mcpSetOn", "mcpSetEdit", "mcpSetAdmin"];
+  const BOXES = ["mcpSetOn", "mcpSetEdit", "mcpSetAdmin", "mcpSetSignIn", "mcpSetDynamic", "mcpSetMetadata"];
+  const BOX_SELECTOR = "#" + BOXES.join(", #");
   let mcpSetBusy = false;
   /** The last answer the server gave, GET or PUT: what is shown when a save fails and nothing can be read. */
   let mcpSetLast = null;
@@ -89,6 +134,12 @@
     $("mcpSetEdit").checked = view.edit;
     $("mcpSetAdmin").checked = view.admin;
     $("mcpSetTiers").hidden = view.tiersHidden;
+    const sign = mcpSetSignInView(answer);
+    $("mcpSetSign").hidden = sign.signInHidden;
+    $("mcpSetSignIn").checked = sign.signIn;
+    $("mcpSetRegister").hidden = sign.registerHidden;
+    $("mcpSetDynamic").checked = sign.dynamic;
+    $("mcpSetMetadata").checked = sign.metadata;
     $("mcpSetState").textContent = view.state;
   }
 
@@ -124,7 +175,10 @@
 
   /** Sends what the three boxes say now, then shows what the server kept. */
   async function mcpSetSave() {
-    const body = mcpSetBody($("mcpSetOn").checked, $("mcpSetEdit").checked, $("mcpSetAdmin").checked);
+    const body = {
+      ...mcpSetBody($("mcpSetOn").checked, $("mcpSetEdit").checked, $("mcpSetAdmin").checked),
+      ...mcpSetSignInBody($("mcpSetOn").checked, $("mcpSetSignIn").checked, $("mcpSetDynamic").checked, $("mcpSetMetadata").checked),
+    };
     mcpSetBusy = true;
     BOXES.forEach(id => $(id)?.setAttribute("aria-disabled", "true"));
     $("mcpSetCard")?.setAttribute("aria-busy", "true");
@@ -153,14 +207,15 @@
 
   // A click while a change is on its way is refused before the box changes: aria-disabled does not stop it by itself.
   document.addEventListener("click", event => {
-    const box = event.target instanceof Element ? event.target.closest("#mcpSetOn, #mcpSetEdit, #mcpSetAdmin") : null;
+    const box = event.target instanceof Element ? event.target.closest(BOX_SELECTOR) : null;
     if (box && mcpSetBusy) event.preventDefault();
   }, true);
 
   document.addEventListener("change", event => {
-    const box = event.target instanceof Element ? event.target.closest("#mcpSetOn, #mcpSetEdit, #mcpSetAdmin") : null;
+    const box = event.target instanceof Element ? event.target.closest(BOX_SELECTOR) : null;
     if (box && !mcpSetBusy) mcpSetSave();
   });
 
   root.mcpSetLoad = mcpSetLoad;
+  root.mcpSetAppOrigin = mcpSetAppOrigin;
 })(typeof globalThis !== "undefined" ? globalThis : this);

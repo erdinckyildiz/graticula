@@ -524,6 +524,21 @@ internal static partial class AuthEndpoints
             return;
         }
 
+        // Only a browsing session is exchanged. A token an ArcGIS client was given (scope) or a remote connector was given
+        // (audience) is narrowed on purpose, and a new session minted from it would carry neither: the exchange would
+        // widen it into a full native session that opens /admin. ADR-342 §5.11. The cookie is not cleared: it may be
+        // somebody's browsing session sent along by hand, and refusing is all this route owes it.
+        if (session.Scope is not null || session.Audience is not null)
+        {
+            await Refuse(
+                context, 401,
+                "This session was issued to an application with a narrower reach than a browsing session, and a "
+                + "narrower session is not exchanged for a wider one. Sign in with a name and password instead.")
+                .ConfigureAwait(false);
+
+            return;
+        }
+
         string token = SessionToken.Generate();
 
         await store

@@ -3080,7 +3080,7 @@ async function loadApps() {
     : apps.map(a => `
       <tr>
         <td class="name"><b>${h(a.title)}</b>
-          <div class="rowmeta">${a.builtin ? "Came registered with this server" : `Registered ${day(a.createdAt)}`}</div></td>
+          <div class="rowmeta">${typeof mcpSetAppOrigin === "function" ? h(mcpSetAppOrigin(a, day)) : (a.builtin ? "Came registered with this server" : `Registered ${day(a.createdAt)}`)}</div></td>
         <td class="val" data-l="App ID"><span><code>${h(a.clientId)}</code></span></td>
         <td class="val" data-l="Returns to"><span>${(a.redirectUris || []).map(u => `<div><code>${h(u)}</code></div>`).join("")}</span></td>
         <td class="act" style="text-align:right"><button class="danger tiny" data-app-remove="${h(a.clientId)}"

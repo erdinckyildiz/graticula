@@ -20,7 +20,11 @@ namespace Graticula.Host.Mcp;
 /// <param name="Enabled">Whether <c>/mcp</c> answers at all.</param>
 /// <param name="Edit">Whether the edit tier is offered.</param>
 /// <param name="Admin">Whether the administration tier is offered.</param>
-internal sealed record McpSettingRequest(bool Enabled, bool Edit, bool Admin);
+/// <param name="SignIn">Whether a remote connector may sign a member in through OAuth (ADR-342); null leaves it as it is.</param>
+/// <param name="RegisterDynamic">Whether a client may register itself (RFC 7591); null leaves it as it is.</param>
+/// <param name="RegisterMetadata">Whether a client may be a metadata document's URL; null leaves it as it is.</param>
+internal sealed record McpSettingRequest(
+    bool Enabled, bool Edit, bool Admin, bool? SignIn = null, bool? RegisterDynamic = null, bool? RegisterMetadata = null);
 
 /// <summary>
 /// <c>POST /mcp</c>, the Streamable HTTP transport of MCP 2025-11-25 (ADR-341 §5.3), and <c>/admin/settings/mcp</c>, its
@@ -54,6 +58,7 @@ internal static class McpEndpoints
         app.MapMethods(Path, ["GET", "DELETE"], NoStream);
         app.MapGet("/admin/settings/mcp", SettingAsync);
         app.MapPut("/admin/settings/mcp", SetSettingAsync);
+        McpAuth.Map(app);
     }
 
     /// <summary>The tiers a stored value names.</summary>
@@ -120,7 +125,7 @@ internal static class McpEndpoints
             return;
         }
 
-        McpTiers offered = Parse((await settings.ReadAsync(Setting, cancellation).ConfigureAwait(false))?.Value);
+        (McpTiers offered, McpSignIn signIn) = await McpAuth.ReadAsync(settings, cancellation).ConfigureAwait(false);
 
         if (offered == McpTiers.None)
         {
@@ -132,11 +137,31 @@ internal static class McpEndpoints
 
         RequestPrincipal? principal = context.Features.Get<RequestPrincipal>();
 
+        bool signingIn = (signIn & McpSignIn.SignIn) != 0;
+
         if (principal is { TokenWasRejected: true } or { TokenOutsideScope: true })
         {
-            context.Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
+            // MCP authorization 2025-11-25 §Token Handling: "Invalid or expired tokens MUST receive a HTTP 401 response", and
+            // §Protected Resource Metadata Discovery: the challenge carries where to find the authorization server, so a client
+            // that holds a dead token starts again at the sign-in rather than giving up (ADR-342 §5.2).
+            context.Response.Headers.WWWAuthenticate = signingIn
+                ? McpAuth.Challenge(request, "invalid_token", "The access token expired or is not valid for this server")
+                : "Bearer error=\"invalid_token\"";
             await RefuseAsync(context, 401, -32001,
                 "The token was not accepted: it has expired, was revoked, or is not this server's. Sign in again for a new one.")
+                .ConfigureAwait(false);
+            return;
+        }
+
+        // <b>With sign-in on, a request that brings no token is asked for one.</b> Claude starts its sign-in only on a 401 and
+        // "ignores a WWW-Authenticate header on a 200 response" — so a server that answered an anonymous caller would be used
+        // anonymously and never signed in to. That ends ADR-341 §5.4's anonymous read tier for as long as an administrator has
+        // sign-in on, which is the administrator's choice and said so on the switch (ADR-342 §5.2, INFERRED).
+        if (signingIn && principal is null or { Principal.IsAnonymous: true })
+        {
+            context.Response.Headers.WWWAuthenticate = McpAuth.Challenge(request);
+            await RefuseAsync(context, 401, -32001,
+                "Sign in to use this server's MCP tools: send 'Authorization: Bearer <token>', or let your client sign in (OAuth).")
                 .ConfigureAwait(false);
             return;
         }
@@ -249,17 +274,31 @@ internal static class McpEndpoints
         StoredSetting? stored = await store.ReadAsync(Setting, cancellation).ConfigureAwait(false);
         McpTiers tiers = Parse(stored?.Value);
 
-        await Results.Json(new
+        await Results.Json(View(context, stored, tiers, McpAuth.Parse(stored?.Value), withTools: true)).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    private static Dictionary<string, object?> View(HttpContext context, StoredSetting? stored, McpTiers tiers, McpSignIn signIn, bool withTools)
+    {
+        Dictionary<string, object?> view = new()
         {
-            enabled = tiers != McpTiers.None,
-            read = (tiers & McpTiers.Read) != 0,
-            edit = (tiers & McpTiers.Edit) != 0,
-            admin = (tiers & McpTiers.Admin) != 0,
-            isDefault = stored is null,
-            changedAt = stored?.ChangedAt,
-            endpoint = $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}{Path}",
-            tools = McpCatalog.Tools.Select(t => new { name = t.Name, tier = t.Tier.ToString().ToLowerInvariant() }),
-        }).ExecuteAsync(context).ConfigureAwait(false);
+            ["enabled"] = tiers != McpTiers.None,
+            ["read"] = (tiers & McpTiers.Read) != 0,
+            ["edit"] = (tiers & McpTiers.Edit) != 0,
+            ["admin"] = (tiers & McpTiers.Admin) != 0,
+            ["signIn"] = (signIn & McpSignIn.SignIn) != 0,
+            ["registerDynamic"] = (signIn & McpSignIn.Dynamic) != 0,
+            ["registerMetadata"] = (signIn & McpSignIn.Metadata) != 0,
+        };
+
+        if (withTools)
+        {
+            view["isDefault"] = stored is null;
+            view["changedAt"] = stored?.ChangedAt;
+            view["endpoint"] = McpAuth.ResourceOf(context.Request);
+            view["tools"] = McpCatalog.Tools.Select(t => new { name = t.Name, tier = t.Tier.ToString().ToLowerInvariant() });
+        }
+
+        return view;
     }
 
     private static async Task SetSettingAsync(
@@ -276,19 +315,33 @@ internal static class McpEndpoints
             ? McpTiers.None
             : McpTiers.Read | (request.Edit ? McpTiers.Edit : McpTiers.None) | (request.Admin ? McpTiers.Admin : McpTiers.None);
 
-        RequestPrincipal? current = context.Features.Get<RequestPrincipal>();
-        StoredSetting? before = await store.WriteAsync(Setting, Format(tiers), current?.Principal.Id, cancellation).ConfigureAwait(false);
+        // A switch left out of the request is left as it is, so a caller that knows only the three tier boxes (Studio before
+        // ADR-342, the conformance tests that put a setting back) cannot turn sign-in off by saying nothing about it.
+        StoredSetting? existing = await store.ReadAsync(Setting, cancellation).ConfigureAwait(false);
+        McpSignIn kept = McpAuth.Parse(existing?.Value);
+        McpSignIn signIn = McpSignIn.None;
 
-        await AdminEndpoints.AuditAsync(context, audit, "server.settings", Setting,
-            AdminEndpoints.Detail(new { from = Format(Parse(before?.Value)), to = Format(tiers) }), succeeded: true, cancellation)
+        bool signing = request.SignIn ?? (kept & McpSignIn.SignIn) != 0;
+
+        if (tiers != McpTiers.None && signing)
+        {
+            signIn = McpSignIn.SignIn
+                | ((request.RegisterDynamic ?? (kept & McpSignIn.Dynamic) != 0) ? McpSignIn.Dynamic : McpSignIn.None)
+                | ((request.RegisterMetadata ?? (kept & McpSignIn.Metadata) != 0) ? McpSignIn.Metadata : McpSignIn.None);
+        }
+
+        RequestPrincipal? current = context.Features.Get<RequestPrincipal>();
+        StoredSetting? before = await store.WriteAsync(Setting, McpAuth.Format(tiers, signIn), current?.Principal.Id, cancellation)
             .ConfigureAwait(false);
 
-        await Results.Json(new
-        {
-            enabled = tiers != McpTiers.None,
-            read = (tiers & McpTiers.Read) != 0,
-            edit = (tiers & McpTiers.Edit) != 0,
-            admin = (tiers & McpTiers.Admin) != 0,
-        }).ExecuteAsync(context).ConfigureAwait(false);
+        await AdminEndpoints.AuditAsync(context, audit, "server.settings", Setting,
+            AdminEndpoints.Detail(new
+            {
+                from = McpAuth.Format(Parse(before?.Value), McpAuth.Parse(before?.Value)),
+                to = McpAuth.Format(tiers, signIn),
+            }), succeeded: true, cancellation)
+            .ConfigureAwait(false);
+
+        await Results.Json(View(context, null, tiers, signIn, withTools: false)).ExecuteAsync(context).ConfigureAwait(false);
     }
 }

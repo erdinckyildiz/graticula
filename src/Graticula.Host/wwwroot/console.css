@@ -8283,7 +8283,27 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .settingcard .mcpset-now { margin-top: var(--gap-3); }
 /* UX review 2026-12-11: the tiers sit under the switch they depend on; a box refusing clicks while a save is on its way
    looks it (aria-disabled, not disabled, so the focus stays); the address on its own copy row. */
-#mcpSetTiers { margin-inline-start: var(--gap-5); }
+#mcpSetTiers, #mcpSetSign { margin-inline-start: var(--gap-5); }
+#mcpSetRegister { margin-inline-start: var(--gap-5); }
+/* Round 2 of the ux review (2026-12-11): the sign-in switches are a group of their own, not a fourth tool tier; the
+   checkboxes are a target of 24px; the return address is a field with Copy, not text that breaks mid-word. */
+#mcpSetCard .mcpset-sub { margin: var(--gap-4) 0 var(--gap-2); font-size: 13.5px; font-weight: 600; }
+#mcpSetCard label.check { min-block-size: 24px; display: flex; align-items: center; gap: var(--gap-2); }
+#mcpSetCard .mcpset-return { margin-bottom: var(--gap-3); }
+#mcpSetCard code { overflow-wrap: anywhere; }
 #mcpSetCard input[aria-disabled="true"], #mcpSetCard label:has(> input[aria-disabled="true"]) { opacity: .55; cursor: progress; }
 #mcpSetCard .mcpset-label { display: block; margin-top: var(--gap-3); font-weight: 600; }
 #mcpSetCard .copyrow { margin-top: var(--gap-2); }
+/* The ux re-check of 2026-12-11: the label no larger than the card's heading, the guide link a target of its own, the
+   Copy button not widening when it says Copied, and the address on a line of its own where the row is too narrow. */
+#mcpSetCard .mcpset-label { font-size: 13.5px; }
+#mcpSetCard .copyrow + .hint { margin-top: var(--gap-2); }
+#mcpSetCard .copyrow + .hint > a { display: inline-block; padding-block: 3px; }
+#mcpSetCard .copyrow > button { min-width: 5.5em; }
+@media (max-width: 600px) {
+  #mcpSetCard .copyrow { flex-wrap: wrap; }
+  #mcpSetCard .copyrow > input { flex-basis: 100%; }
+  /* Two indents leave the return address too little room at phone widths (ux re-check, 2026-12-11). */
+  #mcpSetSign { margin-inline-start: var(--gap-3); }
+  #mcpSetReturn { font-size: 13px; }
+}

@@ -536,6 +536,7 @@ public sealed class LoginService
     /// <param name="lifetime">The asked lifetime, or null for the deployment's.</param>
     /// <param name="boundTo">A binding, or null.</param>
     /// <param name="scope">A scope, or null for every surface.</param>
+    /// <param name="audience">The resource the token is for (<see cref="SessionScopes.McpAudience"/>), or null.</param>
     /// <returns>The token and its session.</returns>
     public async Task<(string Token, AuthenticatedSession Session)> IssueAsync(
         Principal principal,
@@ -543,7 +544,8 @@ public sealed class LoginService
         CancellationToken cancellationToken,
         TimeSpan? lifetime = null,
         string? boundTo = null,
-        string? scope = null)
+        string? scope = null,
+        string? audience = null)
     {
         ArgumentNullException.ThrowIfNull(principal);
 
@@ -563,10 +565,10 @@ public sealed class LoginService
         DateTimeOffset expiresAt = now + granted;
 
         Guid sessionId = await _store
-            .CreateSessionAsync(principal.Id, SessionToken.HashOf(token), expiresAt, address, cancellationToken, boundTo, scope)
+            .CreateSessionAsync(principal.Id, SessionToken.HashOf(token), expiresAt, address, cancellationToken, boundTo, scope, audience)
             .ConfigureAwait(false);
 
-        return (token, new AuthenticatedSession(sessionId, principal, expiresAt, BoundTo: boundTo, Scope: scope));
+        return (token, new AuthenticatedSession(sessionId, principal, expiresAt, BoundTo: boundTo, Scope: scope, Audience: audience));
     }
 
     /// <summary>

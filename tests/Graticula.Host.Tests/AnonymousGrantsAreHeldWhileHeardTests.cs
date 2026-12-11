@@ -280,7 +280,8 @@ public sealed class AnonymousGrantsAreHeldWhileHeardTests
             Guid principalId, byte[] tokenHash, DateTimeOffset expiresAt, IPAddress? address,
             CancellationToken cancellationToken,
             string? boundTo = null,
-        string? scope = null) => throw Not();
+        string? scope = null,
+        string? audience = null) => throw Not();
 
         public Task RevokeSessionAsync(Guid sessionId, CancellationToken cancellationToken) =>
             throw Not();

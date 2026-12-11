@@ -16,6 +16,18 @@ public static class SessionScopes
     public const string ArcGis = "arcgis";
 
     /// <summary>
+    /// The <i>audience</i> (RFC 8707) of a token issued by the OAuth sign-in of a remote MCP connector — ADR-342. A session
+    /// with this audience opens <c>/mcp</c> and the requests a tool runs in process on the caller's behalf, and nothing else:
+    /// not another route, and not the native administration API.
+    /// </summary>
+    /// <remarks>
+    /// <b>An audience beside a scope, not a scope of its own.</b> Such a session has scope <see cref="ArcGis"/> too, so a node
+    /// that does not know about audiences (a rolling upgrade's older one) still refuses it <c>/admin</c> instead of reading an
+    /// unknown scope as every surface.
+    /// </remarks>
+    public const string McpAudience = "mcp";
+
+    /// <summary>
     /// Whether a request path is the native administration API a scoped ArcGIS token does not open.
     /// </summary>
     /// <param name="path">The request path.</param>

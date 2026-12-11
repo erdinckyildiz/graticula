@@ -82,6 +82,8 @@ public sealed class EveryLongLivedCacheIsBoundedTests
         ["FormDefinition.plain"] = "one sheet: a Columns is built per sheet of one check, and holds that sheet's headers (ADR-287)",
         ["ContingentValuesDocument._used"] = "one request: a DomainDictionaries is built per contingentValues answer, and holds the domains its served groups name, at most the layers' domains (ADR-314 §5.5)",
         ["AdminEndpoints.WebMapTasks._members"] = "one request: an Access is built per tasks answer, and holds at most the organization's groups (ADR-286)",
+        ["McpAuthorization.FailedDocuments"] = "addresses whose metadata document failed to read in the last five minutes; at most 1,000 and swept when full (ADR-342)",
+        ["McpAuthorization.Registered"] = "client addresses seen in the last hour; swept when over 10,000 and each address is capped at 60 an hour (ADR-342)",
         ["LayerExportEndpoints.Formats"] = "fixed: the three export formats (ADR-107)",
         ["JpegExifReader.Ifd0Tags"] = "fixed: the EXIF IFD0 tags the reader names (D-462, ADR-309 §5.1)",
         ["JpegExifReader.ExifTags"] = "fixed: the EXIF SubIFD tags the reader names (D-462, ADR-309 §5.1)",

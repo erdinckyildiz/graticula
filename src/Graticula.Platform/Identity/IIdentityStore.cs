@@ -17,6 +17,10 @@ namespace Graticula.Platform.Identity;
 /// What the token is bound to (<see cref="TokenBinding"/>), or null. Read per request with the session,
 /// so a bound token presented from elsewhere is refused on that request.
 /// </param>
+/// <param name="Audience">
+/// The resource the token was issued for (<see cref="SessionScopes.McpAudience"/>), or null for a token not bound to one.
+/// A session with an audience is honoured at that resource and nowhere else — ADR-342.
+/// </param>
 /// <param name="MustChangePassword">
 /// Whether the credential this session was opened with is one its owner has to replace.
 /// <b>Read per request rather than stamped into the token</b>, which is the same rule sharing and
@@ -30,7 +34,8 @@ public readonly record struct AuthenticatedSession(
     DateTimeOffset ExpiresAt,
     bool MustChangePassword = false,
     string? BoundTo = null,
-    string? Scope = null);
+    string? Scope = null,
+    string? Audience = null);
 
 /// <summary>
 /// Everything the login and authentication paths read and write.
@@ -95,6 +100,7 @@ public interface IIdentityStore
     /// <param name="cancellationToken">Cancellation.</param>
     /// <param name="boundTo">What the token is bound to — <see cref="TokenBinding"/> — or null.</param>
     /// <param name="scope">What the session may be used for — <see cref="SessionScopes"/> — or null.</param>
+    /// <param name="audience">The resource it is issued for — <see cref="SessionScopes.McpAudience"/> — or null.</param>
     Task<Guid> CreateSessionAsync(
         Guid principalId,
         byte[] tokenHash,
@@ -102,7 +108,8 @@ public interface IIdentityStore
         IPAddress? address,
         CancellationToken cancellationToken,
         string? boundTo = null,
-        string? scope = null);
+        string? scope = null,
+        string? audience = null);
 
     /// <summary>Revokes a session. Idempotent.</summary>
     Task RevokeSessionAsync(Guid sessionId, CancellationToken cancellationToken);

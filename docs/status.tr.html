@@ -110,32 +110,33 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>fb93e323</code> · 2026-12-11 13:03</p>
+<p class="stamp">Şu commit’ten üretildi: <code>997b874a</code> · 2026-12-11 16:40</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">313</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">834/875</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">30 canlı · 11 kararıyla birlikte ertelendi</div></div>
+<div class="kpi "><div class="kpi-v">314</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
+<div class="kpi good"><div class="kpi-v">838/881</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">31 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">245 yanıtlandı</div></div>
-<div class="kpi warn"><div class="kpi-v">33</div><div class="kpi-l">açık borç</div><div class="kpi-n">420 ödendi · 23 tetiğini bekliyor</div></div>
+<div class="kpi warn"><div class="kpi-v">36</div><div class="kpi-l">açık borç</div><div class="kpi-n">422 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
-<div class="kpi warn"><div class="kpi-v">16/93</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">7976</div><div class="kpi-l">test</div><div class="kpi-n">840 kaynak dosya, 375,057 satır</div></div>
+<div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
+<div class="kpi good"><div class="kpi-v">8082</div><div class="kpi-l">test</div><div class="kpi-n">842 kaynak dosya, 376,759 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">67 madde</span></div><p><b>30 ADR conditions</b> outstanding across 23 decisions — the largest commitment on this page.</p><p><b>33 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">71 madde</span></div><p><b>31 ADR conditions</b> outstanding across 24 decisions — the largest commitment on this page.</p><p><b>36 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
-<div class="bar"><div class="bar-l">ADR-341 · An AI client reaches Graticula ove</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
+<div class="bar"><div class="bar-l">ADR-341 · An AI client reaches Graticula ove</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
+<div class="bar"><div class="bar-l">ADR-342 · A remote MCP connector signs a mem</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-079 · A web map is a saved document, and</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -206,12 +207,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">032</td><td>The product is named Graticula</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">HIGH</td><td class="num">3/4</td></tr>
 <tr><td class="id">033</td><td>Symbology: one canonical document per layer, and both protocol faces derive from it</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM-HIGH for the canonical model · MEDIUM for the derivation&#x27;s fidelity</td><td class="num">5/5</td></tr>
 <tr><td class="id">034</td><td>Two surfaces over one API: Server for the operator, Studio for the publisher</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH for the split · MEDIUM for where each screen lands</td><td class="num">5/5</td></tr>
-<tr><td class="id">035</td><td>Role privileges are editable, except the administrator&#x27;s</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">7/7</td></tr>
-<tr><td class="id">036</td><td>Groups, and the two axes an authorization answer now has</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">5/5</td></tr>
+<tr><td class="id">035</td><td>Role privileges are editable, except the administrator&#x27;s</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the decision is the owner&#x27;s and is not in doubt; the confidence is</td><td class="num">7/7</td></tr>
+<tr><td class="id">036</td><td>Groups, and the two axes an authorization answer now has</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the owner settled that groups exist and what a privilege is; the three</td><td class="num">5/5</td></tr>
 <tr><td class="id">037</td><td>Job workers come in two kinds</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">6/6</td></tr>
-<tr><td class="id">038</td><td>How a geodatabase becomes one service with many layers</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">6/6</td></tr>
-<tr><td class="id">039</td><td>WFS 2.0, read-only, is the first surface after v1</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">6/6</td></tr>
-<tr><td class="id">040</td><td>The portal surface is how ArcGIS Pro connects</td><td><span class="pill good">UNKNOWN</span></td><td class="muted-t">—</td><td class="num">4/4</td></tr>
+<tr><td class="id">038</td><td>How a geodatabase becomes one service with many layers</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">6/6</td></tr>
+<tr><td class="id">039</td><td>WFS 2.0, read-only, is the first surface after v1</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">6/6</td></tr>
+<tr><td class="id">040</td><td>The portal surface is how ArcGIS Pro connects</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH — the road was chosen on evidence and then measured: ArcGIS Pro connects,</td><td class="num">4/4</td></tr>
 <tr><td class="id">041</td><td>The map renderer, and the two faces that hang off it</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM-HIGH for the placement and the library · MEDIUM for labels · HIGH for throughput,…</td><td class="num">6/6</td></tr>
 <tr><td class="id">042</td><td>OGC API Features, and the inversion it unwinds</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH for the decision, which was already taken · MEDIUM for the conformance claim until…</td><td class="num">5/5</td></tr>
 <tr><td class="id">043</td><td>ImageServer, and where the raster Tier 1 line falls</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM for the decomposition and the Tier 1 line · LOW for the first cut&#x27;s completeness,…</td><td class="num">6/6</td></tr>
@@ -484,7 +485,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">325</td><td>A raster function chain is saved as a new image service</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the REST door is Esri&#x27;s documented GenerateRaster and the arithmetic is the…</td><td class="num">7/7</td></tr>
 <tr><td class="id">326</td><td>A point-address locator built from the customer&#x27;s own layer</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the wire format is ADR-258&#x27;s, already read by the Maps SDK and the ArcGIS API…</td><td class="num">5/5</td></tr>
 <tr><td class="id">329</td><td>A signed-in ArcGIS client&#x27;s refusal is an HTTP 200 with the code in the body</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that ArcGIS answers its refusals with HTTP 200 · MEDIUM for drawing the line at the…</td><td class="num">2/3</td></tr>
-<tr><td class="id">341</td><td>An AI client reaches Graticula over the Model Context Protocol, as the caller and through the REST surface</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a tool which is a REST call cannot exceed the REST call&#x27;s authority · MEDIUM…</td><td class="num">3/6</td></tr>
+<tr><td class="id">341</td><td>An AI client reaches Graticula over the Model Context Protocol, as the caller and through the REST surface</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a tool which is a REST call cannot exceed the REST call&#x27;s authority · MEDIUM…</td><td class="num">4/6</td></tr>
+<tr><td class="id">342</td><td>A remote MCP connector signs a member in through OAuth, on the server&#x27;s one authorization server</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the flow follows the specification it cites · MEDIUM for the defaults and…</td><td class="num">3/6</td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -548,10 +550,13 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-619</td><td>A text element in Studio&#x27;s Pop-up panel is written as HTML in a plain text box.</td><td class="muted-t">A user asks for formatting without HTML, or the form designer (ADR-313) needs rich text for its own text element and…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-624</td><td>An outside transaction that writes elsewhere for over a minute, then writes a synced layer, is missed by sync.</td><td class="muted-t">A deployment writes synced layers from outside the server in long multi-table transactions, or the loss is observed.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-634</td><td>/mcp speaks MCP 2025-11-25, not 2026-07-28.</td><td class="muted-t">A widely used MCP client that speaks 2026-07-28 only, or the owner asks for it.</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-635</td><td>/mcp has no MCP authorization flow (OAuth 2.0 protected-resource metadata, RFC 9728).</td><td class="muted-t">The owner wants Claude Desktop&#x27;s remote connectors or claude.ai to reach a deployment without a local program.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-636</td><td>graticula-mcp is built from source, not shipped.</td><td class="muted-t">A release that ships client programs, or the owner asks for Claude Desktop without a .NET SDK.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-642</td><td>oauthapp.clientid is unique across the database, not per organisation.</td><td class="muted-t">A multi-organisation deployment turns on metadata or dynamic clients.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-643</td><td>A token handed by hand has no audience.</td><td class="muted-t">The owner wants /mcp to refuse tokens not issued for it.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-644</td><td>A rolling upgrade reads a connector&#x27;s token as a plain ArcGIS session.</td><td class="muted-t">A deployment runs mixed versions with sign-in on.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-645</td><td>A replayed refresh token revokes the sign-in&#x27;s refresh tokens, not the access tokens already issued.</td><td class="muted-t">A report of a stolen refresh token that mattered inside thirty minutes.</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
-<p class="sub">420 ödendi — hepsi neye mal olduğuyla birlikte defterde duruyor, çünkü ödenmiş borç kanıttır ve bu sayfa yalnızca iştir</p>
+<p class="sub">422 ödendi — hepsi neye mal olduğuyla birlikte defterde duruyor, çünkü ödenmiş borç kanıttır ve bu sayfa yalnızca iştir</p>
 </section>
 <section><h2>Varsayımlar</h2>
 <p class="sub">Birinin çürütülmesi, üzerine kurulu her ADR’nin yeniden gözden geçirilmesini tetikler. Doğrulanmamış çoğunluk projenin dürüst hâli, bir ihmal değil.</p>
@@ -644,31 +649,27 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">A-087</td><td>A customer&#x27;s spatial tables in Oracle carry SDOGEOMETRY with spatial metadata and an index, or can be given them without moving data</td><td><span class="pill warn">UNVALIDATED</span></td></tr>
 <tr><td class="id">A-088</td><td>A field crew can install the form client to the home screen, or uses Android, so that the device keeps its queue of submissions</td><td><span class="pill warn">UNVALIDATED</span></td></tr>
 <tr><td class="id">A-089</td><td>Most forms an organization brings from Survey123 use the common XLSForm subset rather than Esri-only functions</td><td><span class="pill bad">INVALIDATED</span></td></tr>
-<tr><td class="id">A-019</td><td>In-process MVT encoding meets latency targets — on PostGIS only, which v1 made the whole of it: D-05 closed 2026-08-24 with the scope cut</td><td><span class="pill warn">2026-08-12</span></td></tr>
-<tr><td class="id">A-004</td><td>Hot-path geometry overhead justifies our own primitives</td><td><span class="pill warn">2026-08-12</span></td></tr>
-<tr><td class="id">A-001</td><td>The tile path is CPU-bound enough that language performance materially affects capacity</td><td><span class="pill warn">2026-08-12</span></td></tr>
-<tr><td class="id">A-013</td><td>GDAL, GEOS and PROJ permit a threaded worker model</td><td><span class="pill warn">2026-08-12</span></td></tr>
 <tr><td class="id">A-009</td><td>PostgreSQL/PostGIS is an acceptable hard dependency for the baseline deployment</td><td><span class="pill warn">REINSTATED</span></td></tr>
 </tbody></table></div></section>
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">2978</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:40.8%"></div></div><div class="bar-n">1214</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:36.0%"></div></div><div class="bar-n">1073</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:22.1%"></div></div><div class="bar-n">658</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:20.6%"></div></div><div class="bar-n">614</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:16.6%"></div></div><div class="bar-n">495</div></div>
-<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:8.2%"></div></div><div class="bar-n">245</div></div>
-<div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.4%"></div></div><div class="bar-n">131</div></div>
-<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:4.2%"></div></div><div class="bar-n">124</div></div>
-<div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.6%"></div></div><div class="bar-n">106</div></div>
-<div class="bar"><div class="bar-l">Providers.MySql</div><div class="bar-t"><div class="bar-f" style="width:2.4%"></div></div><div class="bar-n">70</div></div>
-<div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:2.0%"></div></div><div class="bar-n">59</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3070</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:39.5%"></div></div><div class="bar-n">1214</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:35.1%"></div></div><div class="bar-n">1079</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:21.4%"></div></div><div class="bar-n">658</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:20.3%"></div></div><div class="bar-n">622</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:16.1%"></div></div><div class="bar-n">495</div></div>
+<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:8.0%"></div></div><div class="bar-n">245</div></div>
+<div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.3%"></div></div><div class="bar-n">131</div></div>
+<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:4.0%"></div></div><div class="bar-n">124</div></div>
+<div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.5%"></div></div><div class="bar-n">106</div></div>
+<div class="bar"><div class="bar-l">Providers.MySql</div><div class="bar-t"><div class="bar-f" style="width:2.3%"></div></div><div class="bar-n">70</div></div>
+<div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:1.9%"></div></div><div class="bar-n">59</div></div>
 <div class="bar"><div class="bar-l">Offline.Sqlite</div><div class="bar-t"><div class="bar-f" style="width:1.9%"></div></div><div class="bar-n">57</div></div>
-<div class="bar"><div class="bar-l">Render.Skia</div><div class="bar-t"><div class="bar-f" style="width:1.7%"></div></div><div class="bar-n">50</div></div>
+<div class="bar"><div class="bar-l">Render.Skia</div><div class="bar-t"><div class="bar-f" style="width:1.6%"></div></div><div class="bar-n">50</div></div>
 <div class="bar"><div class="bar-l">Raster.Tiff</div><div class="bar-t"><div class="bar-f" style="width:1.6%"></div></div><div class="bar-n">49</div></div>
-<div class="bar"><div class="bar-l">Providers.SqlServer</div><div class="bar-t"><div class="bar-f" style="width:1.0%"></div></div><div class="bar-n">29</div></div>
+<div class="bar"><div class="bar-l">Providers.SqlServer</div><div class="bar-t"><div class="bar-f" style="width:0.9%"></div></div><div class="bar-n">29</div></div>
 <div class="bar"><div class="bar-l">Security.Argon2</div><div class="bar-t"><div class="bar-f" style="width:0.8%"></div></div><div class="bar-n">24</div></div>
 </div></section>
 <section><h2>grapy ve arcpy</h2>
@@ -716,20 +717,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
-<li><code>fb93e323</code><time>2026-12-11</time><span>The JSON replica test waits for its edits as its geodatabase twin does (D-498)</span></li>
-<li><code>b8b225ce</code><time>2026-12-11</time><span>Owner decisions of 2026-12-11: GenerateRaster&#x27;s default cell is MAXOF, D-463 and MCP&#x27;s defaults stand, the version is 2.0.0</span></li>
-<li><code>e295f11f</code><time>2026-12-11</time><span>Status pages after the MCP merge</span></li>
-<li><code>c996f3a2</code><time>2026-12-11</time><span>Merge mcp: an AI client reaches Graticula over MCP (ADR-341)</span></li>
-<li><code>4620bebe</code><time>2026-12-11</time><span>Studio&#x27;s MCP card after the UX review: a failed save shows the last good answer, an offline failure says so, MCP explained, the address copied, the busy state visible</span></li>
-<li><code>4a128eee</code><time>2026-12-11</time><span>publish_table offers every sharing scope /admin/publish reads, group and allorganizations included (architecture test, D-74&#x27;s rule)</span></li>
-<li><code>d03792b1</code><time>2026-12-11</time><span>ADR-341 conditions 1, 2 and 3 discharged: the conformance tests over /mcp and through the stdio program, and Claude Code over each transport</span></li>
-<li><code>e5b4922f</code><time>2026-12-11</time><span>docs/mcp.md: connecting Claude Code and Claude Desktop to /mcp, the tools, the switch and the limits; a README row (ADR-341, D-636)</span></li>
-<li><code>3768037d</code><time>2026-12-11</time><span>Studio: Organization › General › AI clients (MCP), the switch for /mcp and its edit and administration tiers (ADR-341 §5.7)</span></li>
-<li><code>9bd3895a</code><time>2026-12-11</time><span>MCP end to end: conformance tests over /mcp and through the stdio program (ADR-341 conditions 1 and 2)</span></li>
-<li><code>bb2b3dfd</code><time>2026-12-11</time><span>graticula-mcp: the stdio transport, a relay to a server&#x27;s /mcp with the user&#x27;s token (ADR-341 §5.1)</span></li>
-<li><code>dc2d0ead</code><time>2026-12-11</time><span>MCP core: JSON-RPC 2.0, MCP 2025-11-25, three tiers of tools that are REST calls run through the server&#x27;s own pipeline (ADR-341)</span></li>
-<li><code>a2e375e8</code><time>2026-12-11</time><span>ADR-341: an AI client reaches Graticula over MCP, as the caller and through the REST surface (D-634, D-635)</span></li>
-<li><code>558445d3</code><time>2026-12-11</time><span>Status pages after wave 4</span></li>
+<li><code>997b874a</code><time>2026-12-11</time><span>AI clients card: the ux re-check&#x27;s two minor fixes; ADR-342 condition 4 discharged, (c) gives the hour&#x27;s lifetime</span></li>
+<li><code>56583433</code><time>2026-12-11</time><span>Studio AI clients card regrouped and reworded after the ux review; ADR-342 and D-645 updated (ADR-342)</span></li>
+<li><code>4300f69a</code><time>2026-12-11</time><span>Connector sign-in hardened after review: limits on self-made clients, refresh expiry carried and reuse detected, form re-checked, names cleaned (ADR-342)</span></li>
+<li><code>edd5ca38</code><time>2026-12-11</time><span>The browsing-session exchange refuses a scoped or connector session instead of widening it (ADR-342 §5.11, ADR-015 §4)</span></li>
+<li><code>26ca2b5a</code><time>2026-12-11</time><span>Studio: a long return address in the connector hint wraps at 320 pixels (ADR-342)</span></li>
+<li><code>cc511757</code><time>2026-12-11</time><span>ADR-342: a remote MCP connector signs a member in through OAuth; D-635 repaid, D-641..645 opened</span></li>
+<li><code>4b36fef0</code><time>2026-12-11</time><span>Studio: the AI clients card lets an administrator allow connector sign-in and registration (ADR-342)</span></li>
+<li><code>064f20fc</code><time>2026-12-11</time><span>A remote MCP connector signs a member in: discovery, registration, resource-bound tokens (ADR-342, D-635)</span></li>
+<li><code>4335f634</code><time>2026-12-11</time><span>The OAuth store keeps what a remote MCP connector needs: client kinds, a token&#x27;s resource and audience, atomic rotation (ADR-342, migration 152)</span></li>
+<li><code>934d6964</code><time>2026-12-11</time><span>The MCP stdio bridge is a release download, and the MCP card passed its ux re-check (D-636, ADR-341 condition 6)</span></li>
+<li><code>c2841fa4</code><time>2026-12-11</time><span>The status page reads every ADR header shape, and each assumption once</span></li>
+<li><code>5dd65568</code><time>2026-12-11</time><span>v2.0.0: an AI client reaches Graticula over MCP, and four waves of debts repaid</span></li>
+<li><code>67ab2b66</code><time>2026-12-10</time><span>v1.0.540: Microsoft.Bcl.Cryptography 10.0.16, for a .NET denial-of-service advisory published this morning</span></li>
+<li><code>6319a10d</code><time>2026-12-10</time><span>v1.0.539: the ArcGIS API for Python makes an imagery layer end to end, and the feature report measured on the showcase</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

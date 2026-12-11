@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(151);
+    public static SchemaVersion ComponentSchemaVersion => new(152);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -179,6 +179,7 @@ public static class PlatformMigrations
         ANetworkServiceIsAnItemV149,
         AMembersJobsGoWithThemV150,
         AMemberKeepsAppResourcesV151,
+        ARemoteAiClientSignsInV152,
     ]);
 
     /// <summary>
@@ -687,6 +688,58 @@ public static class PlatformMigrations
             using (graticula_tenant() is null or tenant_id = graticula_tenant())
             with check (graticula_tenant() is null or tenant_id = graticula_tenant())
         """);
+
+    /// <summary>
+    /// A client that registered itself, a client that is a metadata document, and a token asked for the MCP endpoint —
+    /// ADR-342 (D-635).
+    /// </summary>
+    /// <remarks>
+    /// <b>Expand</b>: columns an older node never reads, and a relaxed id shape. <c>kind</c> says who made a client
+    /// (<c>registered</c> for every row there is), <c>fetched_at</c> when a metadata client's document was last read, and
+    /// <c>resource</c> on a code and a refresh token the RFC 8707 audience it was asked for. A client id that is a URL needs the
+    /// shape check widened: only a <c>metadata</c> row may be an <c>https://</c> address, so no administrator's registration
+    /// gains the freedom. <b>An older node</b> lists a self-registered client as an app and would sign a person in through it as an
+    /// ArcGIS-scoped token that is not tied to the MCP endpoint, because it does not read <c>resource</c> or <c>audience</c> —
+    /// no wider than any ArcGIS app's token (no <c>/admin</c>), but a mixed-version deployment should leave the switches that
+    /// let such clients exist off until every node is upgraded (ADR-342 §6).
+    /// </remarks>
+    private static Migration ARemoteAiClientSignsInV152 => Migration.Expand(
+        new SchemaVersion(152),
+        "A client may register itself or be a metadata document; a code and a refresh token carry the audience they were asked for (ADR-342).",
+
+        "alter table oauth_app add column if not exists kind text not null default 'registered'",
+
+        "alter table oauth_app add column if not exists fetched_at timestamptz null",
+
+        "alter table oauth_app drop constraint if exists oauth_app_kind_known",
+
+        "alter table oauth_app add constraint oauth_app_kind_known check (kind in ('registered', 'dynamic', 'metadata'))",
+
+        "alter table oauth_app drop constraint if exists oauth_app_client_id_shape",
+
+        """
+        alter table oauth_app add constraint oauth_app_client_id_shape check (
+            client_id ~ '^[A-Za-z0-9._-]{1,128}$'
+            or (kind = 'metadata' and length(client_id) <= 512 and client_id ~ '^https://[^[:space:]#]+$'))
+        """,
+
+        // The audience of a session — `mcp` for a token issued to a remote connector — beside its scope, which stays `arcgis`:
+        // a node older than this reads a scope it does not know as every surface, but reads `arcgis` as the ArcGIS faces and
+        // not /admin, so an MCP token is never wider on an older node than on this one.
+        "alter table session add column if not exists audience text null",
+
+        "alter table session drop constraint if exists session_audience_known",
+
+        "alter table session add constraint session_audience_known check (audience is null or audience = 'mcp')",
+
+        "alter table oauth_code add column if not exists resource text null",
+
+        "alter table oauth_refresh add column if not exists resource text null",
+
+        // Who made a self-registered client, so one address cannot fill the room the others share.
+        "alter table oauth_app add column if not exists registered_from text null",
+
+        "create index if not exists oauth_app_kind on oauth_app (kind) where kind <> 'registered'");
 
     /// <summary>
     /// A member keeps files for the apps they use, as Portal's user app resources — ADR-321 §5.7, D-504.

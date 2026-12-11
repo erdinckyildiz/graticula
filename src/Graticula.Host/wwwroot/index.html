@@ -1273,14 +1273,6 @@
         organization's content for a member. Each assistant acts as the member who signed it in, with exactly that
         member's rights. The <span id="mcpSetReadCount"></span> for reading come with this switch. Changes save at once.
         Turning this off also withdraws the edit and administration tools.</p>
-      <label class="mcpset-label" for="mcpSetEndpoint">MCP address</label>
-      <div class="copyrow">
-        <input id="mcpSetEndpoint" type="text" readonly spellcheck="false" autocomplete="off">
-        <button type="button" id="mcpSetCopy" data-copied="The MCP address is on the clipboard."
-          aria-label="Copy the MCP address">Copy</button>
-      </div>
-      <p class="hint"><a href="https://github.com/erdinckyildiz/graticula/blob/main/docs/mcp.md" target="_blank"
-        rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
       <div id="mcpSetTiers" hidden>
         <label class="check"><input type="checkbox" id="mcpSetEdit" aria-describedby="mcpSetEditHint"> Offer edit
           tools</label>
@@ -1292,6 +1284,44 @@
           and groups (<span id="mcpSetAdminCount"></span>). Only a member signed in with their own password can use
           them, not an API key.</p>
       </div>
+      <div id="mcpSetSign" hidden>
+        <h5 class="mcpset-sub">Sign-in for remote connectors</h5>
+        <label class="check"><input type="checkbox" id="mcpSetSignIn" aria-describedby="mcpSetSignInHint"> Let remote
+          connectors sign in</label>
+        <p class="hint" id="mcpSetSignInHint">Remote connectors such as claude.ai's custom connectors send the member to
+          this server's sign-in page and then act as that member. They can read, and edit where edit tools are
+          offered, but cannot use administration tools. Turning this off also turns off the two registration switches
+          below.</p>
+        <p class="hint" id="mcpSetSignInStep">Add the connector first under Organization › Apps, with this return
+          address:</p>
+        <div class="copyrow mcpset-return">
+          <input id="mcpSetReturn" type="text" readonly spellcheck="false" autocomplete="off"
+            value="https://claude.ai/api/mcp/auth_callback" aria-label="Return address for claude.ai">
+          <button type="button" id="mcpSetReturnCopy" data-copy="https://claude.ai/api/mcp/auth_callback"
+            data-copied="The return address is on the clipboard." aria-label="Copy the return address">Copy</button>
+        </div>
+        <div id="mcpSetRegister" hidden>
+          <label class="check"><input type="checkbox" id="mcpSetDynamic" aria-describedby="mcpSetDynamicHint"> Let a
+            connector register itself</label>
+          <p class="hint" id="mcpSetDynamicHint">Anyone who can reach this server can add a connector without asking
+            you, and the name it chooses is shown on the sign-in page, so a misleading name could fool a member. Leave
+            this off if you can add the connector yourself under Organization › Apps. Unused connectors are removed
+            after an hour.</p>
+          <label class="check"><input type="checkbox" id="mcpSetMetadata" aria-describedby="mcpSetMetadataHint"> Let a
+            connector identify itself by its web address</label>
+          <p class="hint" id="mcpSetMetadataHint">Instead of being added here, the connector names a web page that
+            describes it, and this server fetches that page. Leave this off unless your AI tool's instructions ask for
+            it. A member still has to sign in and agree.</p>
+        </div>
+      </div>
+      <label class="mcpset-label" for="mcpSetEndpoint">MCP address</label>
+      <div class="copyrow">
+        <input id="mcpSetEndpoint" type="text" readonly spellcheck="false" autocomplete="off">
+        <button type="button" id="mcpSetCopy" data-copied="The MCP address is on the clipboard."
+          aria-label="Copy the MCP address">Copy</button>
+      </div>
+      <p class="hint"><a href="https://github.com/erdinckyildiz/graticula/blob/main/docs/mcp.md" target="_blank"
+        rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
       <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
       <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
     </div>
@@ -2696,7 +2726,7 @@
     <div class="pagehead sub">
       <div>
         <h3 id="appsTitle" tabindex="-1">Apps</h3>
-        <p>Apps that sign people in to this server through OAuth — a web app with an app ID, or ArcGIS Field Maps. A person signs in on this server's own page, and the app receives a code only at an address registered here.</p>
+        <p>Apps that sign people in to this server through OAuth — a web app with an app ID, ArcGIS Field Maps, or an AI connector such as claude.ai's. A person signs in on this server's own page, and the app receives a code only at an address registered here.</p>
       </div>
       <div class="right">
         <span class="val" id="appCount"></span>

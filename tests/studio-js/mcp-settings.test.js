@@ -62,3 +62,36 @@ test("a request that never reached the server is said plainly; an HTTP refusal k
   const refused = Object.assign(new Error("You need the Manage server privilege."), { status: 403 });
   assert.equal(M.mcpSetFailure(refused), "Not saved: You need the Manage server privilege.");
 });
+
+test("sign-in switches are sent as wanted only while the whole switch and sign-in are on", () => {
+  assert.deepEqual(M.mcpSetSignInBody(true, true, true, true), { signIn: true, registerDynamic: true, registerMetadata: true });
+  assert.deepEqual(M.mcpSetSignInBody(true, false, true, true), { signIn: false, registerDynamic: false, registerMetadata: false });
+  assert.deepEqual(M.mcpSetSignInBody(false, true, true, true), { signIn: false, registerDynamic: false, registerMetadata: false });
+  assert.deepEqual(M.mcpSetSignInBody(true, true, false, true), { signIn: true, registerDynamic: false, registerMetadata: true });
+});
+
+test("the registration pair is offered only under sign-in", () => {
+  assert.equal(M.mcpSetSignInView(null).signInHidden, true);
+  const off = M.mcpSetSignInView({ enabled: true, signIn: false, registerDynamic: true });
+  assert.equal(off.registerHidden, true);
+  assert.equal(off.dynamic, false);
+  const on = M.mcpSetSignInView({ enabled: true, signIn: true, registerDynamic: true, registerMetadata: false });
+  assert.equal(on.registerHidden, false);
+  assert.equal(on.dynamic, true);
+  assert.equal(on.metadata, false);
+});
+
+test("the state line says nothing of sign-in until it is on, then says how clients may arrive", () => {
+  assert.equal(M.mcpSetSignInWords({ enabled: true, signIn: false }), "");
+  assert.match(M.mcpSetSignInWords({ enabled: true, signIn: true }), /registered here/);
+  assert.match(M.mcpSetSignInWords({ enabled: true, signIn: true, registerDynamic: true, registerMetadata: true }), /register themselves and connectors may identify themselves by a web address/);
+  assert.match(M.mcpSetStateWords({ enabled: true, edit: false, admin: false, signIn: true }), /Remote connectors can sign in/);
+});
+
+test("an app row says where the app came from", () => {
+  const day = x => `on ${x}`;
+  assert.match(M.mcpSetAppOrigin({ builtin: true }, day), /registered with this server/);
+  assert.match(M.mcpSetAppOrigin({ kind: "dynamic", createdAt: "d1" }, day), /itself on d1 — nobody here/);
+  assert.match(M.mcpSetAppOrigin({ kind: "metadata", fetchedAt: "d2" }, day), /web address, read on d2/);
+  assert.match(M.mcpSetAppOrigin({ kind: "registered", createdAt: "d3" }, day), /Registered on d3/);
+});

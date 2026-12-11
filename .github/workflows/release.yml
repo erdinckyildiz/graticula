@@ -127,4 +127,49 @@ jobs:
 
           The quickstart is in README.md and is checked by this workflow before either image is
           pushed. What is not finished is in docs/architecture-debt.md and docs/status.html,
-          which are part of the release rather than beside it."
+          which are part of the release rather than beside it.
+
+          graticula-mcp, the stdio bridge for MCP clients that start a local program (docs/mcp.md
+          section 5), is attached below for each platform, self-contained: nothing else to install."
+
+  # <b>The MCP stdio bridge, as a download -- D-636.</b> Claude Desktop starts a local program rather
+  # than speaking HTTP, and until v2.0.1 that program had to be built from source with the .NET SDK.
+  # It is published self-contained and single-file, so the machine that runs it needs no .NET at all,
+  # and attached to the release the images job created. It needs that job because the release record
+  # is made there; a bridge that failed to build leaves the images and the release standing, which is
+  # the right way round -- the server is the release, the bridge is an accessory to it.
+  mcp-bridge:
+    name: mcp bridge (${{ matrix.rid }})
+    needs: images
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            9.0.x
+
+      - name: publish and attach
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RID: ${{ matrix.rid }}
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          out="graticula-mcp-$version-$RID"
+          dotnet publish src/Graticula.Mcp.Stdio -c Release -r "$RID" --self-contained \
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true \
+            -p:GenerateDocumentationFile=false -p:AssemblyName=graticula-mcp -p:Version="$version" \
+            -p:DebugType=none -o "$out"
+          case "$RID" in
+            win-*) (cd "$out" && zip -q -r "../$out.zip" .) ; asset="$out.zip" ;;
+            *)     tar -czf "$out.tar.gz" -C "$out" . ; asset="$out.tar.gz" ;;
+          esac
+          gh release upload "$GITHUB_REF_NAME" "$asset" --clobber

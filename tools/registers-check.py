@@ -1577,6 +1577,10 @@ def a_serving_assembly_that_reaches_for_the_network():
         # loopback or link-local address unless Graticula:WebhooksAllowPrivate is set.
         "src/Graticula.Host/WebhookDeliverer.cs",
         "src/Graticula.Host/WebhookTargets.cs",
+        # ADR-342 §5.3: with an administrator's second switch on (a connector may be a web address), the server reads
+        # the one document at the URL a connecting client gave as its id, once an hour at most per client, through
+        # WebhookTargets' handler -- the same refusal of private, loopback and link-local targets. Off, nothing is read.
+        "src/Graticula.Host/Mcp/McpAuthorization.cs",
         # ADR-341 §5.1: graticula-mcp, the stdio bridge an MCP client starts on a person's own machine, relays to the one
         # server URL that person configured (GRATICULA_URL). A separate program, not the serving process -- the server
         # itself answers /mcp and reaches nowhere.
@@ -2074,13 +2078,9 @@ def a_completeness_row_that_disagrees_with_the_adr_it_names():
         header = io.open(
             os.path.join(conditions.ROOT, "docs", "adr", matches[0]), encoding="utf-8")
 
-        truth = None
-
-        for header_line in header:
-            if header_line.startswith("| **Status**"):
-                stated = token.search(header_line)
-                truth = stated.group(1) if stated else None
-                break
+        stated_field = conditions.header_field(header.read(1500), "Status")
+        stated = token.search(stated_field) if stated_field else None
+        truth = stated.group(1) if stated else None
 
         if truth is None or truth == said.group(1):
             continue
