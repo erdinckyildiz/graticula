@@ -11,6 +11,12 @@ namespace Graticula.Platform.Postgres;
 /// <summary>
 /// Registered apps, codes and refresh tokens in the platform store — ADR-076, migration 51.
 /// </summary>
+/// <remarks>
+/// <b>A client id is an organisation's own (migration 153, D-642).</b> Every statement here runs as the organisation the
+/// request was routed to, so an id names the one app that organisation can see: its own, or a built-in app's, which every
+/// organisation reads and no two share an id with another's. A code and a refresh token name the organisation of the app they
+/// were issued through in <c>app_tenant_id</c>, which the database fills in; nothing here supplies it.
+/// </remarks>
 public sealed class PostgresOAuthStore : IOAuthStore
 {
     private readonly NpgsqlDataSource _root;
@@ -68,14 +74,22 @@ public sealed class PostgresOAuthStore : IOAuthStore
 
         await using NpgsqlCommand command = _dataSource.CreateCommand(
             "insert into oauth_app (client_id, title, redirect_uris, created_by) "
-            + "values (@id, @title, @uris, @by) on conflict (client_id) do nothing");
+            + "values (@id, @title, @uris, @by) on conflict (tenant_id, client_id) do nothing");
 
         command.Parameters.AddWithValue("id", clientId);
         command.Parameters.AddWithValue("title", title);
         command.Parameters.AddWithValue("uris", NpgsqlDbType.Array | NpgsqlDbType.Text, redirectUris);
         command.Parameters.AddWithValue("by", createdBy);
 
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        try
+        {
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        }
+        catch (PostgresException taken) when (taken.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            // The id is a built-in app's (migration 153): it is every organisation's, so no organisation may register it.
+            return false;
+        }
     }
 
     /// <inheritdoc/>
@@ -111,8 +125,8 @@ public sealed class PostgresOAuthStore : IOAuthStore
             """
             delete from oauth_app a
             where a.kind = @kind and a.created_at < now() - interval '1 hour'
-              and not exists (select 1 from oauth_code c where c.client_id = a.client_id and c.expires_at > now() - interval '1 day')
-              and not exists (select 1 from oauth_refresh r where r.client_id = a.client_id and r.revoked_at is null and r.expires_at > now())
+              and not exists (select 1 from oauth_code c where c.app_tenant_id = a.tenant_id and c.client_id = a.client_id and c.expires_at > now() - interval '1 day')
+              and not exists (select 1 from oauth_refresh r where r.app_tenant_id = a.tenant_id and r.client_id = a.client_id and r.revoked_at is null and r.expires_at > now())
             """,
             connection))
         {
@@ -128,7 +142,7 @@ public sealed class PostgresOAuthStore : IOAuthStore
                    and (@address is null or @perAddress <= 0
                         or (select count(*) from oauth_app where kind = @kind and registered_from = @address) < @perAddress))
                or exists (select 1 from oauth_app where client_id = @id and kind = @kind)
-            on conflict (client_id) do update
+            on conflict (tenant_id, client_id) do update
                set title = excluded.title, redirect_uris = excluded.redirect_uris, fetched_at = excluded.fetched_at
                where oauth_app.kind = 'metadata' and excluded.kind = 'metadata'
             """,
@@ -142,7 +156,15 @@ public sealed class PostgresOAuthStore : IOAuthStore
         command.Parameters.Add(new NpgsqlParameter("address", NpgsqlDbType.Text) { Value = (object?)address ?? DBNull.Value });
         command.Parameters.AddWithValue("perAddress", perAddressLimit);
 
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        try
+        {
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        }
+        catch (PostgresException taken) when (taken.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            // The id is a built-in app's (migration 153).
+            return false;
+        }
     }
 
     private static string KindName(OAuthClientKind kind) => kind switch
