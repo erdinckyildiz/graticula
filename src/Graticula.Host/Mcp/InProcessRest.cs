@@ -26,6 +26,13 @@ namespace Graticula.Host.Mcp;
 /// </remarks>
 internal sealed class McpPipeline
 {
+    /// <summary>
+    /// The key in an inner request's <c>HttpContext.Items</c> that says a tool is running it for an <c>/mcp</c> caller —
+    /// what lets a token issued for the MCP endpoint (<see cref="Graticula.Platform.Identity.SessionScopes.McpAudience"/>) be
+    /// honoured inside, and nowhere else (ADR-342 §5.5). Items are server-side state; no header sets it.
+    /// </summary>
+    public const string InnerKey = "graticula.mcp.inner";
+
     private RequestDelegate? _pipeline;
 
     /// <summary>Holds the pipeline; called once, while the server composes it.</summary>
@@ -155,6 +162,7 @@ internal sealed class InProcessRest : IRestDispatcher
 
         await using AsyncServiceScope scope = _outer.RequestServices.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
         DefaultHttpContext inner = new(features) { RequestServices = scope.ServiceProvider };
+        inner.Items[McpPipeline.InnerKey] = true;
 
         try
         {

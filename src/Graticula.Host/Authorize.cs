@@ -293,8 +293,9 @@ internal static class Authorize
             {
                 return (StatusCodes.Status403Forbidden,
                     $"This needs the '{name}' privilege, and the token sent was issued by an ArcGIS token "
-                    + "endpoint (generateToken), which opens the ArcGIS surfaces and not the administration "
-                    + "API under /admin (ADR-015 §4). Sign in at /rest/auth/login for a token that does.");
+                    + "endpoint (generateToken) or by a remote AI connector's sign-in, which open the ArcGIS surfaces "
+                    + "(and, for a connector, the MCP tools) and not the administration "
+                    + "API under /admin (ADR-015 §4, ADR-342). Sign in at /rest/auth/login for a token that does.");
             }
 
             if (current.StoreWasUnreachable)

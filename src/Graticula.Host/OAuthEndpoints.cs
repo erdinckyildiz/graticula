@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Core.Markup;
+using Graticula.Host.Mcp;
 using Graticula.Platform.Admin;
 using Graticula.Platform.Identity;
 using Graticula.Platform.Secrets;
@@ -36,7 +37,7 @@ namespace Graticula.Host;
 /// refresh token.
 /// </para>
 /// </remarks>
-internal static class OAuthEndpoints
+internal static partial class OAuthEndpoints
 {
     private const string Root = "/sharing/rest/oauth2";
 
@@ -67,10 +68,12 @@ internal static class OAuthEndpoints
     /// </summary>
     private sealed record SealedState(
         string ClientId, string ResponseType, string RedirectUri, string? State, string? Challenge, string? ChallengeMethod,
-        string FormToken, long At);
+        string FormToken, long At, string? Resource = null, string? Scope = null);
 
     /// <summary>The OAuth request a provider sign-in carries through, sealed — ADR-088 condition 2.</summary>
-    private sealed record Handoff(string ClientId, string RedirectUri, string? State, string? Challenge, string? ChallengeMethod, string Nonce, long At);
+    private sealed record Handoff(
+        string ClientId, string RedirectUri, string? State, string? Challenge, string? ChallengeMethod, string Nonce, long At,
+        string? Resource = null, string? Scope = null);
 
     /// <summary>Maps the protocol and the administration of registered apps.</summary>
     /// <param name="app">The application.</param>
@@ -113,7 +116,7 @@ internal static class OAuthEndpoints
 
         app.MapGet("/admin/oauth/apps", ListAppsAsync);
         app.MapPost("/admin/oauth/apps", CreateAppAsync);
-        app.MapDelete("/admin/oauth/apps/{clientId}", DeleteAppAsync);
+        app.MapDelete("/admin/oauth/apps/{**clientId}", DeleteAppAsync);
     }
 
     // ---------------------------------------------------------------- app access
@@ -227,7 +230,9 @@ internal static class OAuthEndpoints
         string RedirectUri,
         string? State,
         string? Challenge,
-        string? ChallengeMethod);
+        string? ChallengeMethod,
+        string? Resource = null,
+        string? Scope = null);
 
     private static Request Read(Func<string, string?> value) =>
         new(
@@ -236,7 +241,9 @@ internal static class OAuthEndpoints
             value("redirect_uri") ?? string.Empty,
             value("state"),
             NullIfEmpty(value("code_challenge")),
-            NullIfEmpty(value("code_challenge_method")));
+            NullIfEmpty(value("code_challenge_method")),
+            NullIfEmpty(value("resource")),
+            NullIfEmpty(value("scope")));
 
     private static async Task AuthorizeAsync(HttpContext context, IOAuthStore store, CancellationToken cancellation)
     {
@@ -249,6 +256,14 @@ internal static class OAuthEndpoints
 
         // <b>From here the redirect is known to be the app's, so a mistake is sent back to it</b> in
         // OAuth's words rather than shown as a page the app never sees.
+        if (request.Resource is not null || app.Kind != OAuthClientKind.Registered)
+        {
+            if (!await McpAuthorizeChecksAsync(context, request, cancellation).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
+
         if (!string.Equals(request.ResponseType, "code", StringComparison.Ordinal))
         {
             Redirect(context, request, ("error", "unsupported_response_type"),
@@ -289,7 +304,7 @@ internal static class OAuthEndpoints
         {
             request = new Request(
                 unsealed.ClientId, unsealed.ResponseType, unsealed.RedirectUri, unsealed.State, unsealed.Challenge,
-                unsealed.ChallengeMethod);
+                unsealed.ChallengeMethod, unsealed.Resource, unsealed.Scope);
             posted = unsealed.FormToken;
         }
 
@@ -381,7 +396,7 @@ internal static class OAuthEndpoints
 
         await store.IssueCodeAsync(
                 hash, app.ClientId, principal.Id, request.RedirectUri, request.Challenge, request.ChallengeMethod,
-                DateTimeOffset.UtcNow + OAuthRules.CodeLifetime, cancellation)
+                DateTimeOffset.UtcNow + OAuthRules.CodeLifetime, cancellation, request.Resource)
             .ConfigureAwait(false);
 
         await RecordAsync(context, audit, principal.Id, principal.Name, "oauth.signin", app.ClientId, succeeded: true, cancellation)
@@ -431,19 +446,34 @@ internal static class OAuthEndpoints
     private static async Task<OAuthApp?> VerifiedAppAsync(
         HttpContext context, IOAuthStore store, Request request, CancellationToken cancellation)
     {
-        OAuthApp? app = request.ClientId.Length == 0
-            ? null
-            : await store.FindAppAsync(request.ClientId, cancellation).ConfigureAwait(false);
+        (OAuthApp? app, string? why) = await McpResolveClientAsync(context, store, request.ClientId, cancellation).ConfigureAwait(false);
 
         if (app is null)
         {
             await ErrorPageAsync(context, 400,
-                $"No app is registered here as '{request.ClientId}'. An administrator of this server registers the apps that may sign people in.")
+                why ?? $"No app is registered here as '{request.ClientId}'. An administrator of this server registers the apps that may sign people in.")
                 .ConfigureAwait(false);
             return null;
         }
 
-        if (!app.RedirectUris.Any(registered => SameRedirect(registered, request.RedirectUri)))
+        // ADR-342 §5.3: a client that was not registered by an administrator may only ever ask for the MCP endpoint, whatever
+        // else the form says — it is never given an ArcGIS-scoped token by registering itself.
+        if (app.Kind != OAuthClientKind.Registered && request.Resource is null)
+        {
+            await ErrorPageAsync(context, 400,
+                $"'{app.Title}' registered itself here and may only sign in to the MCP endpoint: its request names no resource.")
+                .ConfigureAwait(false);
+            return null;
+        }
+
+        // MCP authorization 2025-11-25 §Open Redirection: "MUST validate exact redirect URIs against pre-registered values".
+        // An ArcGIS sign-in keeps the tolerances ADR-076 and ADR-321 gave the apps that need them; one that asks for the MCP
+        // endpoint, or that registered itself, gets the exact match (and RFC 8252's any-port for a loopback address).
+        bool exact = request.Resource is not null || app.Kind != OAuthClientKind.Registered;
+
+        if (!app.RedirectUris.Any(registered => exact
+                ? OAuthRules.RedirectMatchesExactly(registered, request.RedirectUri)
+                : SameRedirect(registered, request.RedirectUri)))
         {
             await ErrorPageAsync(context, 400,
                 $"'{app.Title}' is not registered to receive sign-ins at '{request.RedirectUri}', so this server will not send one there.")
@@ -595,10 +625,25 @@ internal static class OAuthEndpoints
             return;
         }
 
-        if (clientId.Length == 0 || await store.FindAppAsync(clientId, cancellation).ConfigureAwait(false) is not { } app)
+        // An MCP client (it names the resource it wants the token for, RFC 8707) is answered in RFC 6749 §5.2's own shape.
+        string? resource = NullIfEmpty(form["resource"].FirstOrDefault());
+
+        if (resource is not null)
         {
-            await TokenErrorAsync(context, "invalid_client", "client_id is not an app registered here.").ConfigureAwait(false);
+            context.Items[StandardErrors] = true;
+        }
+
+        if (clientId.Length == 0 || await store.FindAppAsync(clientId, cancellation).ConfigureAwait(false) is not { } app
+            || !await McpTokenAllowedAsync(context, app, cancellation).ConfigureAwait(false))
+        {
+            await TokenErrorAsync(context, "invalid_client", "client_id is not an app registered here.", status: resource is null ? 400 : 401)
+                .ConfigureAwait(false);
             return;
+        }
+
+        if (app.Kind != OAuthClientKind.Registered)
+        {
+            context.Items[StandardErrors] = true;
         }
 
         TimeSpan? lifetime = int.TryParse(form["expiration"].FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out int minutes)
@@ -646,6 +691,31 @@ internal static class OAuthEndpoints
                     return;
                 }
 
+                // ADR-342: a code asked for the MCP endpoint is redeemed for a token for that endpoint — the `resource` the
+                // exchange repeats (RFC 8707 §2.2, MCP authorization §Resource Parameter Implementation: "MUST be included in
+                // both authorization requests and token requests") must be that one, and the token is scoped to it.
+                if (redeemed.Resource is { } audience)
+                {
+                    context.Items[StandardErrors] = true;
+
+                    if (!McpResourceAgrees(context, resource, audience))
+                    {
+                        await TokenErrorAsync(context, "invalid_target", "resource is not the endpoint this code was issued for.")
+                            .ConfigureAwait(false);
+                        return;
+                    }
+
+                    await IssueMcpAsync(context, store, login, audit, app, principal, audience, "authorization_code", codeHash, null, now, cancellation)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                if (app.Kind != OAuthClientKind.Registered)
+                {
+                    await TokenErrorAsync(context, "invalid_grant", "This client may only be given a token for the MCP endpoint.").ConfigureAwait(false);
+                    return;
+                }
+
                 await IssueAsync(context, store, login, settings, app, principal, lifetime, now, withRefresh: true, codeHash, cancellation)
                     .ConfigureAwait(false);
                 return;
@@ -666,6 +736,32 @@ internal static class OAuthEndpoints
                     await TokenErrorAsync(context, "invalid_grant",
                         "The refresh token is unknown, expired, revoked, issued to another app, or its account is disabled.")
                         .ConfigureAwait(false);
+                    return;
+                }
+
+                // ADR-342: a refresh token issued for the MCP endpoint gives a token for it again — and is rotated, as MCP
+                // authorization §Token Theft requires of a public client ("MUST rotate refresh tokens", OAuth 2.1 §4.3.1): the
+                // one presented is spent by the exchange, so a copy somebody kept is worth nothing once the owner has refreshed.
+                if (found.Resource is { } held)
+                {
+                    context.Items[StandardErrors] = true;
+
+                    if (exchange || !McpResourceAgrees(context, resource, held))
+                    {
+                        await TokenErrorAsync(context, exchange ? "unsupported_grant_type" : "invalid_target",
+                            exchange ? "exchange_refresh_token is for ArcGIS apps." : "resource is not the endpoint this refresh token was issued for.")
+                            .ConfigureAwait(false);
+                        return;
+                    }
+
+                    await IssueMcpAsync(context, store, login, audit, app, found.Principal, held, "refresh_token", null, refreshHash, now, cancellation)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                if (app.Kind != OAuthClientKind.Registered)
+                {
+                    await TokenErrorAsync(context, "invalid_grant", "This client may only be given a token for the MCP endpoint.").ConfigureAwait(false);
                     return;
                 }
 
@@ -842,7 +938,9 @@ internal static class OAuthEndpoints
     }
 
     private static Task TokenErrorAsync(HttpContext context, string error, string description, int status = 400) =>
-        Results.Json(
+        context.Items.ContainsKey(StandardErrors)
+            ? Results.Json(new { error, error_description = description }, statusCode: status).ExecuteAsync(context)
+            : Results.Json(
             new
             {
                 error = new
@@ -969,6 +1067,8 @@ internal static class OAuthEndpoints
         redirectUris = app.RedirectUris,
         builtin = app.Builtin,
         createdAt = app.CreatedAt,
+        kind = app.Kind.ToString().ToLowerInvariant(),
+        fetchedAt = app.FetchedAt,
     };
 
     private static Task AdminErrorAsync(HttpContext context, int status, string message) =>
@@ -1012,7 +1112,7 @@ internal static class OAuthEndpoints
         SecretProtector protector = context.RequestServices.GetRequiredService<SecretProtector>();
         string oauthState = WebEncoders.Base64UrlEncode(protector.Protect(JsonSerializer.Serialize(new SealedState(
             request.ClientId, request.ResponseType, request.RedirectUri, request.State, request.Challenge,
-            request.ChallengeMethod, formToken, DateTimeOffset.UtcNow.ToUnixTimeSeconds()))));
+            request.ChallengeMethod, formToken, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), request.Resource, request.Scope))));
         IReadOnlyList<IdentityProvider> offered = await context.RequestServices.GetRequiredService<IIdentityProviderStore>()
             .ListAsync(context.RequestAborted).ConfigureAwait(false);
 
@@ -1068,7 +1168,9 @@ internal static class OAuthEndpoints
 
         Html body =
             Html.Markup("<h1>Sign in</h1>")
-            + Html.OfReferenced($"<p class=\"who\"><b>{app.Title}</b> wants to sign in to <b>{server}</b> as you.</p>")
+            + (request.Resource is not null
+                ? await McpConsentAsync(context, app, request, server).ConfigureAwait(false)
+                : Html.OfReferenced($"<p class=\"who\"><b>{app.Title}</b> wants to sign in to <b>{server}</b> as you.</p>"))
             + (providers ? ProvidersOffered(buttons, request, formToken, root) + Html.Markup("<p class=\"or\"><span>or</span></p>") : Html.Empty)
             + (providers || directories.Count > 0
                 ? Html.OfReferenced($"<p class=\"lead\">{(providers ? "Sign in with a name and password" : "Your name and password")}</p><p class=\"where\">{whose}</p>")
@@ -1087,6 +1189,8 @@ internal static class OAuthEndpoints
             + Hidden("state", request.State)
             + Hidden("code_challenge", request.Challenge)
             + Hidden("code_challenge_method", request.ChallengeMethod)
+            + Hidden("resource", request.Resource)
+            + Hidden("scope", request.Scope)
             + Html.Markup("<label for=\"username\">User name</label><input id=\"username\" name=\"username\" autocomplete=\"username\" required")
             + (typedName is { Length: > 0 } typed ? Html.OfReferenced($" value=\"{typed}\"") : Html.Empty)
             + nameInvalid
@@ -1134,6 +1238,7 @@ internal static class OAuthEndpoints
                 ("provider", provider.ToString()), ("form_token", formToken), ("client_id", request.ClientId),
                 ("response_type", request.ResponseType), ("redirect_uri", request.RedirectUri), ("state", request.State),
                 ("code_challenge", request.Challenge), ("code_challenge_method", request.ChallengeMethod),
+                ("resource", request.Resource), ("scope", request.Scope),
             }
             .Where(p => p.Value is not null)
             .Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value!)}"));
@@ -1203,7 +1308,7 @@ internal static class OAuthEndpoints
 
         Handoff handoff = new(
             request.ClientId, request.RedirectUri, request.State, request.Challenge, request.ChallengeMethod,
-            nonce, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            nonce, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), request.Resource, request.Scope);
 
         string sealedHandoff = WebEncoders.Base64UrlEncode(protector.Protect(JsonSerializer.Serialize(handoff)));
 
@@ -1261,7 +1366,9 @@ internal static class OAuthEndpoints
             return;
         }
 
-        Request request = new(handoff.ClientId, "code", handoff.RedirectUri, handoff.State, handoff.Challenge, handoff.ChallengeMethod);
+        Request request = new(
+            handoff.ClientId, "code", handoff.RedirectUri, handoff.State, handoff.Challenge, handoff.ChallengeMethod,
+            handoff.Resource, handoff.Scope);
 
         if (await VerifiedAppAsync(context, store, request, cancellation).ConfigureAwait(false) is not { } app)
         {
