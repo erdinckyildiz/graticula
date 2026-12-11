@@ -274,6 +274,9 @@ internal static partial class OAuthEndpoints
             .IssueAsync(principal, CallerAddress.Of(context), cancellation, McpAccessLifetime, boundTo: null, scope: SessionScopes.ArcGis, audience: SessionScopes.McpAudience)
             .ConfigureAwait(false);
 
+        // Before the token is handed out: a replayed code or refresh token of this sign-in revokes it with the refresh tokens (D-645).
+        await store.TieSessionToRefreshAsync(session.SessionId, SessionToken.HashOf(refresh), cancellation).ConfigureAwait(false);
+
         // Never the token, never the refresh token — the row says who was given one and for what.
         await audit.RecordAsync(
             new AuditEvent(principal.Id, principal.Name, CallerAddress.Of(context)?.ToString(), "oauth.token", app.ClientId,

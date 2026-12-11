@@ -284,6 +284,76 @@ public sealed class OAuthStoreTests : PostgresFixture
     }
 
     [Fact]
+    public async Task A_replayed_code_or_refresh_token_revokes_the_access_tokens_of_its_sign_in_too()
+    {
+        // D-645: the access tokens a sign-in was given are sessions; until migration 154 a replay revoked only the refresh
+        // tokens, and whoever had refreshed first kept an access token for up to thirty minutes.
+        (PostgresOAuthStore store, Guid principal) = await ReadyAsync();
+        const string Mcp = "https://host.example/mcp";
+        byte[] codeA = Hash("code-a"), codeB = Hash("code-b");
+
+        foreach (byte[] code in new[] { codeA, codeB })
+        {
+            await store.IssueCodeAsync(code, "probe", principal, "https://app.example/cb", "challenge", "S256", Now.AddMinutes(5), CancellationToken.None, resource: Mcp);
+            await store.RedeemCodeAsync(code, Now, CancellationToken.None);
+        }
+
+        await store.IssueRefreshAsync(Hash("a1"), "probe", principal, Now.AddDays(14), codeA, CancellationToken.None, resource: Mcp);
+        Guid accessA1 = await SessionAsync(principal);
+        await store.TieSessionToRefreshAsync(accessA1, Hash("a1"), CancellationToken.None);
+
+        Assert.True(await store.RotateRefreshAsync(Hash("a1"), Hash("a2"), Now.AddDays(14), Now, CancellationToken.None));
+        Guid accessA2 = await SessionAsync(principal);
+        await store.TieSessionToRefreshAsync(accessA2, Hash("a2"), CancellationToken.None);
+
+        await store.IssueRefreshAsync(Hash("b1"), "probe", principal, Now.AddDays(14), codeB, CancellationToken.None, resource: Mcp);
+        Guid accessB = await SessionAsync(principal);
+        await store.TieSessionToRefreshAsync(accessB, Hash("b1"), CancellationToken.None);
+
+        // A session made some other way, and one whose refresh token came from no code, are tied to nothing.
+        Guid unrelated = await SessionAsync(principal);
+        await store.IssueRefreshAsync(Hash("loose"), "probe", principal, Now.AddDays(14), null, CancellationToken.None, resource: Mcp);
+        Guid loose = await SessionAsync(principal);
+        await store.TieSessionToRefreshAsync(loose, Hash("loose"), CancellationToken.None);
+
+        // The first refresh token of sign-in A, presented again a minute after it was rotated: both of A's access tokens go.
+        Assert.True(await store.RevokeRefreshFamilyOnReuseAsync(Hash("a1"), Now.AddSeconds(60), TimeSpan.FromSeconds(10), CancellationToken.None));
+        Assert.True(await RevokedAsync(accessA1));
+        Assert.True(await RevokedAsync(accessA2));
+        Assert.False(await RevokedAsync(accessB));
+
+        // Sign-in B's code, presented a second time: its access token goes with its refresh token.
+        (CodeRedemption replayed, _) = await store.RedeemCodeAsync(codeB, Now, CancellationToken.None);
+        Assert.Equal(CodeRedemption.Replayed, replayed);
+        Assert.True(await RevokedAsync(accessB));
+
+        Assert.False(await RevokedAsync(unrelated));
+        Assert.False(await RevokedAsync(loose));
+    }
+
+    private async Task<Guid> SessionAsync(Guid principal)
+    {
+        Guid id = Guid.NewGuid();
+
+        await using NpgsqlCommand command = DataSource.CreateCommand(
+            "insert into session (id, principal_id, token_hash, expires_at, audience) values (@id, @principal, @hash, now() + interval '30 minutes', 'mcp')");
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("principal", principal);
+        command.Parameters.AddWithValue("hash", Hash("session-" + id.ToString("N")));
+        await command.ExecuteNonQueryAsync();
+
+        return id;
+    }
+
+    private async Task<bool> RevokedAsync(Guid session)
+    {
+        await using NpgsqlCommand command = DataSource.CreateCommand("select revoked_at is not null from session where id = @id");
+        command.Parameters.AddWithValue("id", session);
+
+        return await command.ExecuteScalarAsync() is true;
+    }
+
+    [Fact]
     public async Task A_metadata_client_is_refreshed_in_place_and_a_registered_app_is_never_overwritten_by_one()
     {
         (PostgresOAuthStore store, _) = await ReadyAsync();

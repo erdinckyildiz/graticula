@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(153);
+    public static SchemaVersion ComponentSchemaVersion => new(154);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -181,6 +181,7 @@ public static class PlatformMigrations
         AMemberKeepsAppResourcesV151,
         ARemoteAiClientSignsInV152,
         AClientIdIsAnOrganisationsOwnV153,
+        ASignInsAccessTokensGoWithItV154,
     ]);
 
     /// <summary>
@@ -789,6 +790,23 @@ public static class PlatformMigrations
     /// until this migration. Every statement can run twice: the key swap runs only while the key is still the old one.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Migration 154 — an MCP access token remembers the sign-in it came from, so detecting a replayed refresh token or
+    /// authorization code revokes the access tokens of that sign-in as well as its refresh tokens (D-645, ADR-342 §5.6).
+    /// </summary>
+    /// <remarks>
+    /// The sign-in is named the way its refresh tokens already name it: by the hash of the authorization code the chain began
+    /// with. <b>An older node</b> neither writes nor reads the column, so a token it issues is not tied and is revoked only by
+    /// expiring, which is what every access token was before this migration.
+    /// </remarks>
+    private static Migration ASignInsAccessTokensGoWithItV154 => Migration.Expand(
+        new SchemaVersion(154),
+        "An MCP access token names the sign-in it came from, so a replayed refresh token or code revokes it (D-645, ADR-342).",
+
+        "alter table session add column if not exists oauth_code_hash bytea null",
+
+        "create index if not exists session_oauth_code_idx on session (oauth_code_hash) where oauth_code_hash is not null");
+
     private static Migration AClientIdIsAnOrganisationsOwnV153 => Migration.Expand(
         new SchemaVersion(153),
         "A client id is unique within an organisation, and a built-in app's id across the deployment (D-642, ADR-344).",

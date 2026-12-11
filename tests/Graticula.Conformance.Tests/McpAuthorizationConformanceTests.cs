@@ -428,6 +428,14 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
                 ("grant_type", "refresh_token"), ("client_id", clientId), ("refresh_token", renewed["refresh_token"]!.GetValue<string>()), ("resource", root + "/mcp"));
             Assert.Equal(HttpStatusCode.BadRequest, familyGone);
 
+            // And the access tokens that sign-in was given go with it, rather than living out their thirty minutes (D-645).
+            foreach (string given in new[] { access, renewed["access_token"]!.GetValue<string>() })
+            {
+                (HttpStatusCode afterReuse, _, HttpResponseMessage rawReuse) = await McpAsync(browser, root, given, "tools/list");
+                rawReuse.Dispose();
+                Assert.Equal(HttpStatusCode.Unauthorized, afterReuse);
+            }
+
             // A code is spent by its first exchange (RFC 6749 §4.1.2), the answer is RFC 6749 §5.2's own shape — and a code
             // presented again means it has leaked, so what the sign-in has become (the rotated refresh token) is revoked too.
             (HttpStatusCode replayed, JsonObject again) = await TokenEndpointAsync(browser, root,

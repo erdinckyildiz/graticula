@@ -352,8 +352,17 @@ public interface IOAuthStore
     /// <param name="now">The time.</param>
     /// <param name="grace">How recent a rotation is taken for a retry.</param>
     /// <param name="cancellationToken">Cancellation.</param>
-    /// <returns>True when it was such a token and a live one was revoked.</returns>
+    /// <returns>True when it was such a token and a live refresh or access token was revoked.</returns>
+    /// <remarks>The sign-in's access tokens — sessions tied to it by <see cref="TieSessionToRefreshAsync"/> — are revoked with its
+    /// refresh tokens (D-645).</remarks>
     Task<bool> RevokeRefreshFamilyOnReuseAsync(byte[] tokenHash, DateTimeOffset now, TimeSpan grace, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ties an access token to the sign-in of the refresh token issued with it — the code that refresh token's chain began with —
+    /// so that a replayed code or refresh token of that sign-in revokes the access token too (D-645). Nothing is tied when the
+    /// refresh token did not come from a code.
+    /// </summary>
+    Task TieSessionToRefreshAsync(Guid sessionId, byte[] refreshHash, CancellationToken cancellationToken);
 
     /// <summary>Revokes a refresh token. Idempotent.</summary>
     Task RevokeRefreshAsync(byte[] tokenHash, CancellationToken cancellationToken);
