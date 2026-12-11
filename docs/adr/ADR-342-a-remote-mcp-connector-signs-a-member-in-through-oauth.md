@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
-| **Confidence** | `HIGH` that the flow follows the specification it cites · `MEDIUM` for the defaults and limits (§5.10, INFERRED) · `LOW` that claude.ai itself completes it against a deployment, which was not tried (condition 2) |
+| **Confidence** | `HIGH` that the flow follows the specification it cites · `MEDIUM` for the defaults and limits (§5.10, confirmed by the owner 2026-12-11) · `LOW` that claude.ai itself completes it against a deployment, which was not tried (condition 2) |
 | **Decided** | 2026-12-11 |
 | **Supersedes** | — (narrows [ADR-341](ADR-341-an-ai-client-reaches-graticula-over-mcp.md) §6 "No OAuth" and its conditions 4–5) |
 | **Superseded by** | — |
@@ -175,7 +175,9 @@ token are each refused, a browsing session still exchanges.
 
 **Not done here.** [D-634](../architecture-debt.md) stands as ADR-341 recorded it; this ADR neither narrows nor widens it.
 
-### 5.10 INFERRED — for the owner to confirm
+### 5.10 ~~INFERRED — for the owner to confirm~~ Confirmed by the owner 2026-12-11
+
+*"Hepsi uygun"* — (a) to (h) below, as written, including (b): the owner also closed D-641 by deciding a connector never administers.
 
 - **(a)** The three switches default off, and `signIn` is separate from the existing "MCP on" switch.
 - **(b)** A connector gets the read and edit tiers but never administration (§5.5), not administration through an
@@ -250,4 +252,4 @@ making an exception for a client whose behaviour a member cannot see; it is a ch
    host, no PostgreSQL binaries), named in the branch's report.
 4. **Studio's switches reviewed** by the ux-designer agent at 390, 320 and desktop widths. **DISCHARGED 2026-12-11**: the first review's findings regrouped and reworded the AI clients card (commit 56583433, [D-645](../architecture-debt.md)); the re-check passed it as shippable with two minor fixes, both applied (the Copy button's minimum width, and spacing and type size below 600px). Measured after them: the return-address field shows the whole address at desktop width and is clipped at 390 (286 of 297 px) and 320; accepted, since Copy copies the whole address and the page does not scroll sideways.
 5. **The 2026-07-28 revision** — [D-634](../architecture-debt.md). **OPEN**, not begun.
-6. **The administration tier through a connector** — [D-641](../architecture-debt.md). **OPEN**, if the owner wants it.
+6. **The administration tier through a connector** — [D-641](../architecture-debt.md). *(Deferred with its decision 2026-12-11: the owner decided a connector never administers, so there is nothing to build.)*

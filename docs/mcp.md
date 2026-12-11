@@ -216,5 +216,5 @@ The server also lists each FeatureServer as an MCP resource, `graticula:///rest/
 - The endpoint refuses a browser request from another origin (403), a token in the query string (400), and a body
   larger than 1 MiB (413). It keeps no session.
 - MCP's OAuth sign-in is off until an administrator allows it (section 4a); otherwise, and always for the stdio bridge,
-  the client sends a bearer token you give it. A connector that signed in cannot use the administration tools
-  ([D-641](architecture-debt.md)).
+  the client sends a bearer token you give it. A connector that signed in never uses the administration tools, by owner
+  decision ([D-641](architecture-debt.md)).
