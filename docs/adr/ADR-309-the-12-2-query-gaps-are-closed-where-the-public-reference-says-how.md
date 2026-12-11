@@ -142,6 +142,7 @@ single statement of what the default is.
 > `FeatureServerQueryParameters` and `RelationshipEndpoints` lost. Tested by
 > `QueryAttachmentsBinsAndVersionsTests.A_version_other_than_the_default_is_ignored_on_a_read_and_refused_on_an_edit`
 > and `IgnoredParameterTests`, which now probes `gdbVersion=SDE.Working`.
+> *(Confirmed by the owner 2026-12-11, in answer to a question that named the reversal of I-2: "Yok say (gece hali)".)*
 
 **3. `outDistance`** is accepted when empty and **refused by name** with a value; `lodBin` is refused by name inside `queryBins`.
 Neither is advertised. D-460 records what would reopen them.
@@ -187,7 +188,7 @@ bin of its own, where I-8 (owner-confirmed 2026-11-22) puts it in the last bin. 
 **INFERRED, for confirmation** (the public reference does not settle them): **Confirmed by the owner 2026-11-22, all as written** (*"Hepsi yazıldığı gibi"*), together with the release as v1.0.528.
 
 - **I-1.** `gdbVersion`'s default names: `sde.DEFAULT` and `DEFAULT`, case-insensitive. The reference gives `SDE.DEFAULT` as its example.
-- **I-2.** Refusing a non-default `gdbVersion` on a layer whose `isDataVersioned` is false, where ArcGIS ignores it (§3). *Since 2026-12-10, on edits only; reads ignore it (§5.2's amendment, D-463, INFERRED and awaiting confirmation).*
+- **I-2.** Refusing a non-default `gdbVersion` on a layer whose `isDataVersioned` is false, where ArcGIS ignores it (§3). *Since 2026-12-10, on edits only; reads ignore it (§5.2's amendment, D-463; INFERRED, then **confirmed by the owner 2026-12-11**: *"Yok say"*, reads ignore it).*
 - **I-3.** `size=min,max` is inclusive at both ends.
 - **I-4.** `resultOffset`/`resultRecordCount` page over attachments in (feature id, attachment id) order, and over features when `returnCountOnly` is set; the page ceiling is the server's `MaximumRecordCount`.
 - **I-5.** `attachmentsDefinitionExpression` accepts `ATTACHMENTID`, `ATT_NAME`, `CONTENT_TYPE`, `DATA_SIZE`, `KEYWORDS` and the property names `id`, `name`, `contentType`, `size`, `keywords`; comparisons, `LIKE`, `IN`, `BETWEEN`, `IS [NOT] NULL`, `NOT`, `AND`, `OR`. ~~`GLOBALID` and `REL_GLOBALID` are not accepted.~~ *Since 2026-12-10 (D-462) `REL_GLOBALID`, `AttachmentGlobalID` and `GLOBALID` are, as observed on ArcGIS Online — `GLOBALID` as the attachment's own GlobalID is a new `INFERRED`, awaiting confirmation (§5.1's second amendment).*

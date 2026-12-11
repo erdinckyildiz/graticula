@@ -174,10 +174,14 @@ already computes them; a second implementation would answer a saved slope differ
    position whose kernel would take one takes the nearest cell's value instead (INFERRED). **A grid at least two of an
    input's cells coarse reads that input's coarsest overview no coarser than a grid cell**, as an image service draws a
    small-scale request, so a far finer input is no longer read whole under each block (INFERRED; an input with no
-   overviews still is). Nearest stays the default, as the page says. **The default cell is still the first input's**,
+   overviews still is). Nearest stays the default, as the page says. ~~**The default cell is still the first input's**,
    where Esri's cell-size page says *"the largest cell size of all the input rasters"*: kept so that no run submitted
    before changes its answer, with `MAXOF` there for a caller who wants the documented default (INFERRED, for the
-   owner).
+   owner).~~ *(Amended 2026-12-11 by owner decision, answering item n below: "Esri gibi MAXOF".)* **With no `cellSize`
+   the cell is the largest of the inputs' cells, each carried as above** — Esri's documented default, `MAXOF`. The first
+   input's own grid is still kept when that largest cell is the first input's own (one input, or inputs of one cell
+   size in its reference) and nothing else asks for a grid; a run whose inputs differ in cell size now gets the coarser
+   grid, which is the answer a run submitted before this day does not reproduce.
 5. **Running.** A submission is checked at once (inputs readable, the chain parsed and fitted to each input's bands,
    the name free, the size within the limit) and written as a run of task `GenerateRaster` in job kind
    `analysis.run`; the Spatial Analysis runner hands it to the raster runner. *(Amended 2026-12-10, D-524 repaid: the
@@ -266,7 +270,8 @@ already computes them; a second implementation would answer a saved slope differ
        a caller with no identity is refused.
     m. An image service item's title refused rather than written (§5.13), and `properties` passed over, not kept.
 15. **INFERRED** (2026-12-10, D-521; not settled by a document read; for the owner to confirm):
-    n. The default cell size the first input's, not the largest of the inputs' as Esri's cell-size page says (§5.4).
+    n. ~~The default cell size the first input's, not the largest of the inputs' as Esri's cell-size page says (§5.4).~~
+       *(Reversed 2026-12-11 by owner decision: the default is MAXOF, as Esri's page says — §5.4.)*
     o. A cell carried into another reference as the square that keeps the image's count of cells over its ground.
     p. A snap raster only in the result's reference; without one, the extent's lower-left corner anchors the grid.
     q. Cubic convolution with a = −0.5; a cell with no value never averaged in, the nearest cell's value taken instead.

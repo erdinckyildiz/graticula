@@ -879,6 +879,8 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
                     },
                 }),
                 ["outputName"] = Json(new { serviceProperties = new { name = sum } }),
+                // The plane's own cell, named: with no cellSize the result takes the largest input cell (MAXOF).
+                ["context"] = Json(new { cellSize = Cell }),
             });
             string url = result.GetProperty("url").GetString()!;
 
@@ -886,6 +888,34 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
             Assert.Contains(described.GetProperty("extent").GetProperty("spatialReference").GetProperty("wkid").GetInt32(), WebMercator);
             Assert.Equal("143", await IdentifyAsync(http, token, url, At(0, 0)));
             Assert.Equal("293", await IdentifyAsync(http, token, url, At(15, 15)));
+
+            // No cellSize is MAXOF, as Esri's cell-size page documents the default (owner decision 2026-12-11): the
+            // geographic input's 0.01 degree cell, carried into Web Mercator near 41 degrees north, is near 1.3 km, so
+            // the result is one cell over the plane's 160 m rather than the plane's 10 m grid.
+            string coarse = $"zz_max_{stamp}";
+            made.Add(coarse);
+            JsonElement maxof = await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Json(new
+                {
+                    rasterFunction = "RasterCalculator",
+                    rasterFunctionArguments = new
+                    {
+                        InputNames = TwoNames,
+                        Expression = "dem + g",
+                        Rasters = new object[]
+                        {
+                            new { url = $"{root}/rest/services/hosted/{plane}/ImageServer" },
+                            new { url = $"{root}/rest/services/hosted/{geographic}/ImageServer" },
+                        },
+                    },
+                }),
+                ["outputName"] = Json(new { serviceProperties = new { name = coarse } }),
+            });
+
+            (_, JsonElement coarseDoc) = await SendAsync(http, token, HttpMethod.Get, $"{maxof.GetProperty("url").GetString()}?f=json");
+            Assert.InRange(coarseDoc.GetProperty("pixelSizeX").GetDouble(), 1000, 1700);
+            Assert.Equal(coarseDoc.GetProperty("pixelSizeX").GetDouble(), coarseDoc.GetProperty("pixelSizeY").GetDouble(), 6);
         }
         finally
         {

@@ -377,8 +377,8 @@ internal static class RasterAnalysisEndpoints
     }
 
     /// <summary>
-    /// Where a run's result lies — ADR-325 §5.4 and D-521. With no reference, cell size or snap raster asked, the first
-    /// input's own grid trimmed to the whole cells <c>context.extent</c> covers (<see cref="OutputGrid.Window"/>); otherwise
+    /// Where a run's result lies — ADR-325 §5.4 and D-521. With no reference, cell size or snap raster asked, and the largest
+    /// input cell the first input's own, the first input's own grid trimmed to the whole cells <c>context.extent</c> covers (<see cref="OutputGrid.Window"/>); otherwise
     /// a grid of its own (<see cref="OutputGrid.Grid"/>) in <c>outSR</c>, of <c>cellSize</c>, over <c>extent</c>, aligned to
     /// <c>snapRaster</c>, as Esri's raster analysis environment pages define them.
     /// </summary>
@@ -408,7 +408,11 @@ internal static class RasterAnalysisEndpoints
         CoverageInfo first = inputs[0].Info;
         (int, int, int, int) whole = (0, 0, first.Width, first.Height);
 
-        if (string.IsNullOrWhiteSpace(context) || IsEmpty(context))
+        bool empty = string.IsNullOrWhiteSpace(context) || IsEmpty(context);
+
+        // No context and every input on the first one's cell: the first input's grid, whole. Inputs of different cells go
+        // on, because no cellSize is MAXOF (owner decision 2026-12-11) and the largest cell may not be the first's.
+        if (empty && inputs.All(i => i.Info.Srid == first.Srid && i.Info.PixelWidth == first.PixelWidth && i.Info.PixelHeight == first.PixelHeight))
         {
             return (new OutputGrid(null, whole, whole, RasterResampling.Nearest), null);
         }
@@ -417,7 +421,7 @@ internal static class RasterAnalysisEndpoints
 
         try
         {
-            read = JsonNode.Parse(context) as JsonObject ?? throw new JsonException();
+            read = empty ? new JsonObject() : JsonNode.Parse(context!) as JsonObject ?? throw new JsonException();
         }
         catch (JsonException)
         {
@@ -536,8 +540,11 @@ internal static class RasterAnalysisEndpoints
             }
         }
 
-        // The first input's own grid: kept whenever nothing asks for another, as every run before D-521 was written.
-        if (outSrid == first.Srid && read["cellSize"] is null && read["snapRaster"] is null)
+        // The first input's own grid: kept whenever nothing asks for another and the default cell (the largest of the
+        // inputs', below) is the first input's own, as every run with one input or inputs of one cell size was written.
+        if (outSrid == first.Srid && read["cellSize"] is null && read["snapRaster"] is null
+            && await LargestCellAsync().ConfigureAwait(false) is ({ } largest, null)
+            && largest.X == first.PixelWidth && largest.Y == first.PixelHeight)
         {
             if (asked is not { } trim)
             {
@@ -585,13 +592,40 @@ internal static class RasterAnalysisEndpoints
             return found is null ? (null, $"context's {key} names '{said}', which is no image service here that you may read.") : (found, string.Empty);
         }
 
+        // The largest of the inputs' cells in the result's reference, each carried as CellOfAsync carries it: MAXOF.
+        async Task<((double X, double Y)? Cell, string? Why)> LargestCellAsync()
+        {
+            (double X, double Y)? largest = null;
+
+            foreach (PublishedCoverage input in inputs)
+            {
+                if (await CellOfAsync(input.Info).ConfigureAwait(false) is not { } each)
+                {
+                    return (null, $"'{input.QualifiedName}' cannot be carried into EPSG:{outSrid}.");
+                }
+
+                largest = largest is { } had ? (Math.Max(had.X, each.X), Math.Max(had.Y, each.Y)) : each;
+            }
+
+            return (largest, null);
+        }
+
         // cellSize: a number, MAXOF, or an image service whose cell is taken.
         (double X, double Y)? cell;
 
         switch (read["cellSize"])
         {
+            // No cellSize is MAXOF, the largest of the inputs' cells, as Esri's cell-size page documents the default
+            // (owner decision 2026-12-11; until then the first input's, INFERRED).
             case null:
-                cell = await CellOfAsync(first).ConfigureAwait(false);
+            case JsonValue v when v.TryGetValue(out string? word) && string.Equals(word, "MAXOF", StringComparison.OrdinalIgnoreCase):
+                (cell, string? largestWhy) = await LargestCellAsync().ConfigureAwait(false);
+
+                if (largestWhy is not null)
+                {
+                    return (null, largestWhy);
+                }
+
                 break;
 
             case JsonValue v when v.TryGetValue(out double size):
@@ -601,21 +635,6 @@ internal static class RasterAnalysisEndpoints
                 }
 
                 cell = (size, size);
-                break;
-
-            case JsonValue v when v.TryGetValue(out string? word) && string.Equals(word, "MAXOF", StringComparison.OrdinalIgnoreCase):
-                cell = null;
-
-                foreach (PublishedCoverage input in inputs)
-                {
-                    if (await CellOfAsync(input.Info).ConfigureAwait(false) is not { } each)
-                    {
-                        return (null, $"'{input.QualifiedName}' cannot be carried into EPSG:{outSrid}.");
-                    }
-
-                    cell = cell is { } had ? (Math.Max(had.X, each.X), Math.Max(had.Y, each.Y)) : each;
-                }
-
                 break;
 
             case JsonObject:

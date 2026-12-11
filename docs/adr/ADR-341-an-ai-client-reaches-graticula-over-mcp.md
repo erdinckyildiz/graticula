@@ -154,7 +154,7 @@ that use `/admin` need a session from `/rest/auth/login`, and say so when refuse
 administers nothing; an outsider reads what an outsider reads.
 
 **Anonymous callers** get the read tier, on public content only — which is what the REST calls themselves return to
-them. (INFERRED.)
+them. (INFERRED; **confirmed by the owner 2026-12-11** — §5.10 d.)
 
 ### 5.5 Three tiers, each tool annotated
 
@@ -223,9 +223,13 @@ writes no audit row of its own and *who changed this through an AI client* has t
 ### 5.9 Defaults
 
 A new deployment answers MCP with **the read tier only**; an administrator turns on edit and administration. (INFERRED —
-§5.10 c.)
+§5.10 c; **confirmed by the owner 2026-12-11**.)
 
 ### 5.10 INFERRED — for the owner to confirm
+
+**(c) and (d) confirmed by the owner 2026-12-11**, in answer to a question that named them together with the
+administration tools needing a password session rather than an API key (which is ADR-015 §4, not an inference here):
+*"Hepsi uygun"*. The marking is kept as the record of how each was reached. The rest stand as INFERRED.
 
 - **(a)** Alternative C, re-entering the pipeline in process, rather than calling services directly or over loopback.
 - **(b)** Protocol 2025-11-25 with 2025-06-18 and 2025-03-26 accepted; stateless; no sessions, no SSE; 2026-07-28 later.

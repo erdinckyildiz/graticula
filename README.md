@@ -27,8 +27,8 @@ the services are the product.
 with room to breathe. A *graticule* is the net of meridians and parallels drawn on a map;
 `Graticula` is the Medieval Latin word English borrowed it from.
 
-> **v1, and every commit is a release.** Owner decision, 2026-09-10: the version moves to
-> `1.0.0` and the patch advances on every commit, so `latest` is never behind the page you are
+> **v2, and every commit is a release.** Owner decision, 2026-09-10: the patch advances on every
+> commit; from 2026-12-11 the version is `2.0.x`, marking the MCP surface rather than any break, so `latest` is never behind the page you are
 > reading. What that buys is the thing it was bought for — before it, `latest` was 247 commits
 > and four schema migrations behind this README, and the publish endpoint documented below
 > answered **404** to anybody who followed it.
@@ -244,7 +244,7 @@ is checked rather than remembered.
 ```bash
 # Optional: pin a release rather than following `latest`. Both images are on GHCR and
 # compose.yaml pulls them; with no network it builds from this repository instead.
-export GIS_TAG=1.0.0
+export GIS_TAG=2.0.0
 
 # 1. A key to seal registered data source credentials. There is no default, deliberately:
 #    a published default key would make every credential in every deployment that forgot
