@@ -15,8 +15,29 @@ namespace Graticula.Platform.Identity;
 /// <param name="RedirectUris">The only addresses a code is ever sent to.</param>
 /// <param name="Builtin">Whether it shipped registered (Field Maps) rather than being added here.</param>
 /// <param name="CreatedAt">When it was registered.</param>
+/// <param name="Kind">Who registered it — an administrator, the client itself, or a metadata document the client hosts (ADR-342).</param>
+/// <param name="FetchedAt">When a <see cref="OAuthClientKind.Metadata"/> client's document was last read, or null.</param>
 public sealed record OAuthApp(
-    string ClientId, string Title, IReadOnlyList<string> RedirectUris, bool Builtin, DateTimeOffset CreatedAt);
+    string ClientId,
+    string Title,
+    IReadOnlyList<string> RedirectUris,
+    bool Builtin,
+    DateTimeOffset CreatedAt,
+    OAuthClientKind Kind = OAuthClientKind.Registered,
+    DateTimeOffset? FetchedAt = null);
+
+/// <summary>Who made a client's registration — ADR-342 §5.3.</summary>
+public enum OAuthClientKind
+{
+    /// <summary>An administrator typed it in (or it shipped): ADR-076's registered apps.</summary>
+    Registered,
+
+    /// <summary>The client registered itself, RFC 7591 — only while an administrator allows it.</summary>
+    Dynamic,
+
+    /// <summary>The client is a URL whose document this server read, Client ID Metadata Documents — only while an administrator allows it.</summary>
+    Metadata,
+}
 
 /// <summary>A code as it was issued, returned when it is redeemed.</summary>
 /// <param name="ClientId">The app it was issued to.</param>
@@ -24,8 +45,9 @@ public sealed record OAuthApp(
 /// <param name="RedirectUri">The redirect it was issued for, which the exchange must repeat.</param>
 /// <param name="Challenge">The PKCE challenge, or null.</param>
 /// <param name="ChallengeMethod">`S256` or `plain`, or null.</param>
+/// <param name="Resource">The RFC 8707 resource the code was asked for — the MCP endpoint — or null for an ArcGIS sign-in (ADR-342).</param>
 public sealed record OAuthCode(
-    string ClientId, Principal? Principal, string RedirectUri, string? Challenge, string? ChallengeMethod);
+    string ClientId, Principal? Principal, string RedirectUri, string? Challenge, string? ChallengeMethod, string? Resource = null);
 
 /// <summary>What happened to a code presented for exchange.</summary>
 public enum CodeRedemption
@@ -121,6 +143,85 @@ public static class OAuthRules
     }
 
     /// <summary>
+    /// Whether a client that registered itself, or that a metadata document names, may receive a code at this address —
+    /// ADR-342 §5.4. <b>Narrower than <see cref="IsAcceptableRedirect"/></b>: HTTPS, or plain HTTP to this machine
+    /// (RFC 8252 §7.3), and nothing else — no custom scheme and no out-of-band, because nobody vetted the client.
+    /// </summary>
+    /// <remarks>
+    /// MCP authorization 2025-11-25, <i>Communication Security</i>: "All redirect URIs MUST be either <c>localhost</c> or use
+    /// HTTPS." No user name or password in the address, and no fragment (a code travels in the query).
+    /// </remarks>
+    /// <param name="uri">The candidate.</param>
+    /// <param name="error">Why not, when it may not.</param>
+    /// <returns>Whether a self-registered client may name it.</returns>
+    public static bool IsAcceptableSelfRegisteredRedirect(string? uri, out string? error)
+    {
+        error = null;
+
+        if (string.IsNullOrWhiteSpace(uri) || uri != uri.Trim() || uri.Length > 2048
+            || !uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            || !Uri.TryCreate(uri, UriKind.Absolute, out Uri? parsed))
+        {
+            error = "A redirect URI must be an absolute https:// address, or http:// to this machine (127.0.0.1, [::1] or localhost).";
+            return false;
+        }
+
+        if (parsed.Fragment.Length > 0 || parsed.UserInfo.Length > 0 || uri.Contains('\\', StringComparison.Ordinal))
+        {
+            error = "A redirect URI may carry no fragment, no user name and no backslash.";
+            return false;
+        }
+
+        if (parsed.Scheme == Uri.UriSchemeHttps || (parsed.Scheme == Uri.UriSchemeHttp && IsLoopbackHost(parsed.Host)))
+        {
+            return true;
+        }
+
+        error = "A redirect URI must be https://, or http:// to this machine (127.0.0.1, [::1] or localhost).";
+        return false;
+    }
+
+    /// <summary>Whether a host names this machine — an IP literal in 127.0.0.0/8 or <c>::1</c>, or <c>localhost</c>.</summary>
+    /// <param name="host">A URI's host.</param>
+    /// <returns>Whether it is loopback.</returns>
+    public static bool IsLoopbackHost(string host) =>
+        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+        || (System.Net.IPAddress.TryParse(host.Trim('[', ']'), out System.Net.IPAddress? ip) && System.Net.IPAddress.IsLoopback(ip));
+
+    /// <summary>
+    /// Whether a requested redirect is one of the client's own, exactly — and, for a loopback address, whatever the port,
+    /// as RFC 8252 §7.3 has it — ADR-342 §5.4.
+    /// </summary>
+    /// <remarks>
+    /// <b>Exact</b>: scheme, host, path and query all equal, byte for byte after the scheme and host are lower-cased. The
+    /// loopback exception is the one RFC 8252 makes for a native app, whose port is chosen when it starts and cannot be
+    /// registered; the host still has to be the registered one (<c>localhost</c> does not match <c>127.0.0.1</c>), and
+    /// only a registered <c>http</c> loopback address gets it. The older tolerance for a trailing slash and an added query,
+    /// which ADR-076's apps have, is <i>not</i> applied here.
+    /// </remarks>
+    /// <param name="registered">An address the client registered.</param>
+    /// <param name="requested">The <c>redirect_uri</c> of the request.</param>
+    /// <returns>Whether the code may be sent there.</returns>
+    public static bool RedirectMatchesExactly(string registered, string requested)
+    {
+        if (string.Equals(registered, requested, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (!Uri.TryCreate(registered, UriKind.Absolute, out Uri? have) || !Uri.TryCreate(requested, UriKind.Absolute, out Uri? want)
+            || have.Scheme != Uri.UriSchemeHttp || want.Scheme != Uri.UriSchemeHttp
+            || !IsLoopbackHost(have.Host) || !IsLoopbackHost(want.Host)
+            || requested.Contains('#', StringComparison.Ordinal) || requested.Contains('\\', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return string.Equals(have.Host, want.Host, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(have.PathAndQuery, want.PathAndQuery, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Whether a verifier answers a challenge — RFC 7636 §4.6.
     /// </summary>
     /// <remarks>
@@ -180,6 +281,20 @@ public interface IOAuthStore
     Task<bool> CreateAppAsync(
         string clientId, string title, IReadOnlyList<string> redirectUris, Guid createdBy, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Records a client that registered itself or was read from its metadata document — ADR-342 §5.3. A
+    /// <see cref="OAuthClientKind.Metadata"/> client already held is refreshed; a <see cref="OAuthClientKind.Dynamic"/> one is new.
+    /// Clients of that kind that never signed anybody in and are older than a day are removed first.
+    /// </summary>
+    /// <returns>False when <paramref name="limit"/> clients of the kind are held already, or the id is another kind's.</returns>
+    Task<bool> RegisterClientAsync(
+        string clientId,
+        string title,
+        IReadOnlyList<string> redirectUris,
+        OAuthClientKind kind,
+        int limit,
+        CancellationToken cancellationToken);
+
     /// <summary>Removes an app, its codes and its refresh tokens; false when there was none.</summary>
     Task<bool> DeleteAppAsync(string clientId, CancellationToken cancellationToken);
 
@@ -192,7 +307,8 @@ public interface IOAuthStore
         string? challenge,
         string? challengeMethod,
         DateTimeOffset expiresAt,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? resource = null);
 
     /// <summary>
     /// Marks a code used and returns what it was issued for — once. A second call revokes the
@@ -208,15 +324,25 @@ public interface IOAuthStore
         Guid principalId,
         DateTimeOffset expiresAt,
         byte[]? fromCodeHash,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? resource = null);
 
     /// <summary>
     /// The live refresh token's app and principal, or null when it is unknown, expired, revoked, or
-    /// its account is gone or disabled.
+    /// its account is gone or disabled. <c>Resource</c> is the audience it was issued for, or null.
     /// </summary>
-    Task<(string ClientId, Principal Principal, DateTimeOffset ExpiresAt)?> FindRefreshAsync(
+    Task<(string ClientId, Principal Principal, DateTimeOffset ExpiresAt, string? Resource)?> FindRefreshAsync(
         byte[] tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>Revokes a refresh token. Idempotent.</summary>
     Task RevokeRefreshAsync(byte[] tokenHash, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces a live refresh token by a new one, in one statement — ADR-342, MCP authorization §Token Theft: a public client's
+    /// refresh token is rotated. The new one keeps the app, the principal, the audience and the code the old one came from, so a
+    /// code replayed later still revokes whatever the sign-in has become.
+    /// </summary>
+    /// <returns>False when the old one was not live — unknown, expired, revoked, or taken by a request that arrived first.</returns>
+    Task<bool> RotateRefreshAsync(
+        byte[] oldHash, byte[] newHash, DateTimeOffset newExpiresAt, DateTimeOffset now, CancellationToken cancellationToken);
 }

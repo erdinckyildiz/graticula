@@ -155,4 +155,124 @@ public sealed class OAuthStoreTests : PostgresFixture
 
         Assert.False(await store.CreateAppAsync("taken", "Again", ["https://other.example/cb"], principal, CancellationToken.None));
     }
+
+    // ---------------------------------------------------------------- ADR-342
+
+    [Fact]
+    public async Task A_code_and_a_refresh_token_keep_the_resource_they_were_asked_for()
+    {
+        (PostgresOAuthStore store, Guid principal) = await ReadyAsync();
+
+        await store.IssueCodeAsync(Hash("mcp-code"), "probe", principal, "https://app.example/cb", "challenge", "S256",
+            Now.AddMinutes(5), CancellationToken.None, resource: "https://host.example/mcp");
+        await store.IssueCodeAsync(Hash("arcgis-code"), "probe", principal, "https://app.example/cb", null, null,
+            Now.AddMinutes(5), CancellationToken.None);
+
+        Assert.Equal("https://host.example/mcp", (await store.RedeemCodeAsync(Hash("mcp-code"), Now, CancellationToken.None)).Code!.Resource);
+        Assert.Null((await store.RedeemCodeAsync(Hash("arcgis-code"), Now, CancellationToken.None)).Code!.Resource);
+
+        await store.IssueRefreshAsync(Hash("mcp-refresh"), "probe", principal, Now.AddDays(1), Hash("mcp-code"), CancellationToken.None,
+            resource: "https://host.example/mcp");
+        await store.IssueRefreshAsync(Hash("arcgis-refresh"), "probe", principal, Now.AddDays(1), null, CancellationToken.None);
+
+        Assert.Equal("https://host.example/mcp", (await store.FindRefreshAsync(Hash("mcp-refresh"), Now, CancellationToken.None))!.Value.Resource);
+        Assert.Null((await store.FindRefreshAsync(Hash("arcgis-refresh"), Now, CancellationToken.None))!.Value.Resource);
+    }
+
+    [Fact]
+    public async Task A_refresh_token_is_rotated_once_and_what_replaces_it_keeps_its_audience_and_its_code()
+    {
+        (PostgresOAuthStore store, Guid principal) = await ReadyAsync();
+
+        await store.IssueCodeAsync(Hash("c"), "probe", principal, "https://app.example/cb", "challenge", "S256",
+            Now.AddMinutes(5), CancellationToken.None, resource: "https://host.example/mcp");
+        await store.RedeemCodeAsync(Hash("c"), Now, CancellationToken.None);
+        await store.IssueRefreshAsync(Hash("r1"), "probe", principal, Now.AddDays(1), Hash("c"), CancellationToken.None, resource: "https://host.example/mcp");
+
+        Assert.True(await store.RotateRefreshAsync(Hash("r1"), Hash("r2"), Now.AddDays(14), Now, CancellationToken.None));
+
+        // The one presented is spent — a second request carrying it takes nothing — and its replacement is the same sign-in.
+        Assert.False(await store.RotateRefreshAsync(Hash("r1"), Hash("r3"), Now.AddDays(14), Now, CancellationToken.None));
+        Assert.Null(await store.FindRefreshAsync(Hash("r1"), Now, CancellationToken.None));
+        Assert.Null(await store.FindRefreshAsync(Hash("r3"), Now, CancellationToken.None));
+
+        (string clientId, _, DateTimeOffset expires, string? resource) = (await store.FindRefreshAsync(Hash("r2"), Now, CancellationToken.None))!.Value;
+        Assert.Equal("probe", clientId);
+        Assert.Equal("https://host.example/mcp", resource);
+        Assert.Equal(Now.AddDays(14), expires);
+
+        // A code presented again says it has leaked: what the sign-in became is revoked with what it began as.
+        Assert.Equal(CodeRedemption.Replayed, (await store.RedeemCodeAsync(Hash("c"), Now, CancellationToken.None)).Outcome);
+        Assert.Null(await store.FindRefreshAsync(Hash("r2"), Now, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task An_expired_or_unknown_refresh_token_cannot_be_rotated()
+    {
+        (PostgresOAuthStore store, Guid principal) = await ReadyAsync();
+
+        await store.IssueRefreshAsync(Hash("old"), "probe", principal, Now.AddDays(-1), null, CancellationToken.None);
+
+        Assert.False(await store.RotateRefreshAsync(Hash("old"), Hash("new"), Now.AddDays(14), Now, CancellationToken.None));
+        Assert.False(await store.RotateRefreshAsync(Hash("never"), Hash("new2"), Now.AddDays(14), Now, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Clients_that_register_themselves_are_kept_to_a_limit_and_the_unused_are_swept()
+    {
+        (PostgresOAuthStore store, Guid principal) = await ReadyAsync();
+        string[] redirects = ["https://claude.ai/api/mcp/auth_callback"];
+
+        Assert.True(await store.RegisterClientAsync("mcp_one", "One", redirects, OAuthClientKind.Dynamic, limit: 2, CancellationToken.None));
+        Assert.True(await store.RegisterClientAsync("mcp_two", "Two", redirects, OAuthClientKind.Dynamic, limit: 2, CancellationToken.None));
+        Assert.False(await store.RegisterClientAsync("mcp_three", "Three", redirects, OAuthClientKind.Dynamic, limit: 2, CancellationToken.None));
+
+        OAuthApp one = (await store.FindAppAsync("mcp_one", CancellationToken.None))!;
+        Assert.Equal(OAuthClientKind.Dynamic, one.Kind);
+        Assert.False(one.Builtin);
+
+        // The limit is per kind, and an administrator's own registrations are not counted by it.
+        Assert.True(await store.RegisterClientAsync("https://app.example/client.json", "Doc", redirects, OAuthClientKind.Metadata, limit: 2, CancellationToken.None));
+        Assert.Equal(OAuthClientKind.Registered, (await store.FindAppAsync("probe", CancellationToken.None))!.Kind);
+
+        // A client a day old that nobody signed in through is swept to make room; one somebody did is kept.
+        await store.IssueCodeAsync(Hash("used"), "mcp_two", principal, redirects[0], "c", "S256", Now.AddMinutes(5), CancellationToken.None, resource: "https://host.example/mcp");
+        await using (NpgsqlCommand age = DataSource.CreateCommand("update oauth_app set created_at = now() - interval '2 days' where client_id in ('mcp_one', 'mcp_two')"))
+        {
+            await age.ExecuteNonQueryAsync();
+        }
+
+        Assert.True(await store.RegisterClientAsync("mcp_three", "Three", redirects, OAuthClientKind.Dynamic, limit: 2, CancellationToken.None));
+        Assert.Null(await store.FindAppAsync("mcp_one", CancellationToken.None));
+        Assert.NotNull(await store.FindAppAsync("mcp_two", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_metadata_client_is_refreshed_in_place_and_a_registered_app_is_never_overwritten_by_one()
+    {
+        (PostgresOAuthStore store, _) = await ReadyAsync();
+        const string Id = "https://app.example/oauth/client.json";
+
+        Assert.True(await store.RegisterClientAsync(Id, "First", ["https://app.example/cb"], OAuthClientKind.Metadata, limit: 10, CancellationToken.None));
+        Assert.True(await store.RegisterClientAsync(Id, "Renamed", ["https://app.example/cb2"], OAuthClientKind.Metadata, limit: 10, CancellationToken.None));
+
+        OAuthApp read = (await store.FindAppAsync(Id, CancellationToken.None))!;
+        Assert.Equal("Renamed", read.Title);
+        Assert.Equal(["https://app.example/cb2"], read.RedirectUris);
+        Assert.NotNull(read.FetchedAt);
+
+        // An id an administrator registered cannot be taken over by a document, nor by a dynamic registration.
+        Assert.False(await store.RegisterClientAsync("probe", "Hijack", ["https://evil.example/cb"], OAuthClientKind.Metadata, limit: 10, CancellationToken.None));
+        Assert.False(await store.RegisterClientAsync("probe", "Hijack", ["https://evil.example/cb"], OAuthClientKind.Dynamic, limit: 10, CancellationToken.None));
+        Assert.Equal(["https://app.example/cb"], (await store.FindAppAsync("probe", CancellationToken.None))!.RedirectUris);
+    }
+
+    [Fact]
+    public async Task Only_a_metadata_client_may_have_a_web_address_for_an_id()
+    {
+        (PostgresOAuthStore store, Guid principal) = await ReadyAsync();
+
+        await Assert.ThrowsAsync<PostgresException>(() =>
+            store.CreateAppAsync("https://evil.example/client.json", "Evil", ["https://evil.example/cb"], principal, CancellationToken.None));
+    }
 }

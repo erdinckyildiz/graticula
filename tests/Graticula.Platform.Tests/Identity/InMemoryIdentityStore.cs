@@ -108,7 +108,8 @@ internal sealed class InMemoryIdentityStore : IIdentityStore
         IPAddress? address,
         CancellationToken cancellationToken,
         string? boundTo = null,
-        string? scope = null)
+        string? scope = null,
+        string? audience = null)
     {
         Guid id = Guid.NewGuid();
         _sessions[tokenHash] = (id, principalId, expiresAt);
