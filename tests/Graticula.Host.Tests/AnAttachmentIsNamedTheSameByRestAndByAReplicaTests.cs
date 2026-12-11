@@ -63,13 +63,13 @@ public sealed class AnAttachmentIsNamedTheSameByRestAndByAReplicaTests(OneStarte
             // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on
             // CI's shared database another test's open writer can end this window before the edits above: they are not
             // lost, they come in the next sync — what Field Maps does next. Asked again from the same generation, as a
-            // device whose sync came back empty would, for at most thirty seconds (seen 2026-12-08 on g3-merge, D-498).
+            // device whose sync came back empty would, for at most ReplicaClient.WindowWait (seen 2026-12-08 on g3-merge, D-498).
             IReadOnlyList<OfflineLayerChanges> layers = [];
             string file1 = string.Empty;
 
             // The same holds for part of them: a writer that began between the two edits closes the window after the first,
             // and the replacement comes in the next sync (seen 2026-12-10 on night-1210 under a full suite). Both are waited for.
-            for (int attempt = 0; !BothSeen(layers) && attempt < 30; attempt++)
+            for (int attempt = 0; !BothSeen(layers) && attempt < ReplicaClient.WindowAttempts(TimeSpan.FromSeconds(1)); attempt++)
             {
                 if (attempt > 0)
                 {

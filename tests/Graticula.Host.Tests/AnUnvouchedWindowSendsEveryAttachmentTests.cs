@@ -64,11 +64,11 @@ public sealed class AnUnvouchedWindowSendsEveryAttachmentTests(OneStartedNode st
             // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on CI's
             // shared database another test's open writer can end this window before the record's 'begin' above, and the
             // window then reads as vouched for. Nothing is lost — the next sync sees it — so it is asked again from the same
-            // generation, for at most thirty seconds, as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does (D-498).
+            // generation, for at most ReplicaClient.WindowWait, as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does (D-498).
             JsonElement down = default;
             IReadOnlyList<OfflineLayerChanges> layers = [];
 
-            for (int attempt = 0; (layers.Count != 1 || layers[0].AttachmentUpdates.Count < 3) && attempt < 30; attempt++)
+            for (int attempt = 0; (layers.Count != 1 || layers[0].AttachmentUpdates.Count < 3) && attempt < ReplicaClient.WindowAttempts(TimeSpan.FromSeconds(1)); attempt++)
             {
                 if (attempt > 0)
                 {
