@@ -43,12 +43,35 @@
 
   const mcpSetToolsWord = n => (n === 1 ? "1 tool" : `${n} tools`);
 
-  const pure = { mcpSetBody, mcpSetStateWords, mcpSetSaved, mcpSetCounts, mcpSetToolsWord };
+  /**
+   * What the boxes and the state line show for an answer. One function draws both, so the switch and "Now:" cannot
+   * disagree (UX review 2026-12-11: an offline failure left the box unchecked beside "Now: On").
+   */
+  function mcpSetView(answer) {
+    const on = !!answer?.enabled;
+    return { on, edit: on && !!answer.edit, admin: on && !!answer.admin, tiersHidden: !on, state: mcpSetStateWords(answer) };
+  }
+
+  /** After a failed save: what the server says now if it could be read, else the last answer that was good. */
+  const mcpSetAfterFailure = (now, last) => now || last || null;
+
+  /**
+   * The sentence for a failed save. A request that never reached the server (fetch throws without a status) is said
+   * as such; an HTTP refusal keeps the server's own words.
+   */
+  function mcpSetFailure(error) {
+    if (error && typeof error.status === "number") return `Not saved: ${error.message || "the server refused it."}`;
+    return "Not saved. The server could not be reached; the switch is as it was. Try again.";
+  }
+
+  const pure = { mcpSetBody, mcpSetStateWords, mcpSetSaved, mcpSetCounts, mcpSetToolsWord, mcpSetView, mcpSetAfterFailure, mcpSetFailure };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
   const $ = id => document.getElementById(id);
   const BOXES = ["mcpSetOn", "mcpSetEdit", "mcpSetAdmin"];
   let mcpSetBusy = false;
+  /** The last answer the server gave, GET or PUT: what is shown when a save fails and nothing can be read. */
+  let mcpSetLast = null;
 
   /** A line in the live region, emptied first so the same sentence twice is said twice. */
   function mcpSetSay(message, bad = false) {
@@ -61,12 +84,12 @@
 
   /** Draws the boxes and the state from an answer; the box with the focus keeps it, since nothing is re-rendered. */
   function mcpSetShow(answer) {
-    const on = !!answer?.enabled;
-    $("mcpSetOn").checked = on;
-    $("mcpSetEdit").checked = on && !!answer.edit;
-    $("mcpSetAdmin").checked = on && !!answer.admin;
-    $("mcpSetTiers").hidden = !on;
-    $("mcpSetState").textContent = mcpSetStateWords(answer);
+    const view = mcpSetView(answer);
+    $("mcpSetOn").checked = view.on;
+    $("mcpSetEdit").checked = view.edit;
+    $("mcpSetAdmin").checked = view.admin;
+    $("mcpSetTiers").hidden = view.tiersHidden;
+    $("mcpSetState").textContent = view.state;
   }
 
   /**
@@ -86,12 +109,15 @@
     }
     if (!answer) return;
     mcpSetBusy = false;
+    mcpSetLast = answer;
     mcpSetShow(answer);
     const counts = mcpSetCounts(answer.tools);
     $("mcpSetReadCount").textContent = mcpSetToolsWord(counts.read);
     $("mcpSetEditCount").textContent = mcpSetToolsWord(counts.edit);
     $("mcpSetAdminCount").textContent = mcpSetToolsWord(counts.admin);
-    $("mcpSetEndpoint").textContent = answer.endpoint || "/mcp";
+    const endpoint = answer.endpoint || `${location.origin}/mcp`;
+    $("mcpSetEndpoint").value = endpoint;
+    $("mcpSetCopy").dataset.copy = endpoint;
     mcpSetSay("");
     card.hidden = false;
   }
@@ -101,21 +127,27 @@
     const body = mcpSetBody($("mcpSetOn").checked, $("mcpSetEdit").checked, $("mcpSetAdmin").checked);
     mcpSetBusy = true;
     BOXES.forEach(id => $(id)?.setAttribute("aria-disabled", "true"));
+    $("mcpSetCard")?.setAttribute("aria-busy", "true");
     mcpSetSay("Saving…");
     try {
       const answer = await root.api("/admin/settings/mcp", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
+      mcpSetLast = answer;
       mcpSetShow(answer);
       mcpSetSay(mcpSetSaved(answer));
     } catch (e) {
-      // What the server has is unknown after a failure; read it again rather than guess.
+      // What the server has is unknown after a failure: read it again, and if that fails too show the last answer
+      // that was good, so the box the click changed goes back to what the server holds.
       const now = await root.api("/admin/settings/mcp").catch(() => null);
-      if (now) mcpSetShow(now);
-      mcpSetSay(`Not saved: ${e.message || e}`, true);
+      if (now) mcpSetLast = now;
+      const shown = mcpSetAfterFailure(now, mcpSetLast);
+      if (shown) mcpSetShow(shown);
+      mcpSetSay(mcpSetFailure(e), true);
     } finally {
       mcpSetBusy = false;
       BOXES.forEach(id => $(id)?.removeAttribute("aria-disabled"));
+      $("mcpSetCard")?.removeAttribute("aria-busy");
     }
   }
 

@@ -1269,9 +1269,18 @@
       <h4>AI clients (MCP)</h4>
       <label class="check"><input type="checkbox" id="mcpSetOn" aria-describedby="mcpSetHint mcpSetState"> Answer AI
         clients at the MCP endpoint</label>
-      <p class="hint" id="mcpSetHint">Claude and other MCP clients act as the member whose token they send, with exactly
-        that member's rights. The <span id="mcpSetReadCount"></span> for reading come with this switch. Endpoint:
-        <code id="mcpSetEndpoint"></code></p>
+      <p class="hint" id="mcpSetHint">MCP (Model Context Protocol) lets AI assistants such as Claude work with this
+        organization's content for a member. Each assistant acts as the member who signed it in, with exactly that
+        member's rights. The <span id="mcpSetReadCount"></span> for reading come with this switch. Changes save at once.
+        Turning this off also withdraws the edit and administration tools.</p>
+      <label class="mcpset-label" for="mcpSetEndpoint">MCP address</label>
+      <div class="copyrow">
+        <input id="mcpSetEndpoint" type="text" readonly spellcheck="false" autocomplete="off">
+        <button type="button" id="mcpSetCopy" data-copied="The MCP address is on the clipboard."
+          aria-label="Copy the MCP address">Copy</button>
+      </div>
+      <p class="hint"><a href="https://github.com/erdinckyildiz/graticula/blob/main/docs/mcp.md" target="_blank"
+        rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
       <div id="mcpSetTiers" hidden>
         <label class="check"><input type="checkbox" id="mcpSetEdit" aria-describedby="mcpSetEditHint"> Offer edit
           tools</label>

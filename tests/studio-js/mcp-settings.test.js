@@ -35,3 +35,30 @@ test("the tools are counted by tier, and an unknown tier is not counted", () => 
   assert.equal(M.mcpSetToolsWord(1), "1 tool");
   assert.equal(M.mcpSetToolsWord(8), "8 tools");
 });
+
+test("the switch and the state line are drawn from one answer, so they cannot disagree", () => {
+  assert.deepEqual(M.mcpSetView({ enabled: true, edit: true }),
+    { on: true, edit: true, admin: false, tiersHidden: false, state: "On, offering read and edit tools." });
+  // Off hides the tiers and unticks them, whatever the answer carried.
+  assert.deepEqual(M.mcpSetView({ enabled: false, edit: true, admin: true }),
+    { on: false, edit: false, admin: false, tiersHidden: true, state: "Off. AI clients are refused at the endpoint." });
+});
+
+test("a save that fails and cannot be re-read shows the last good answer, not the click", () => {
+  const last = { enabled: true, edit: false, admin: false };
+  // Offline: the PUT and the re-read both failed.
+  assert.equal(M.mcpSetAfterFailure(null, last), last);
+  assert.deepEqual(M.mcpSetView(M.mcpSetAfterFailure(null, last)).on, true);
+  // The re-read worked: what the server holds now wins over what was last seen.
+  const now = { enabled: false };
+  assert.equal(M.mcpSetAfterFailure(now, last), now);
+  // Nothing ever read: nothing to draw.
+  assert.equal(M.mcpSetAfterFailure(null, null), null);
+});
+
+test("a request that never reached the server is said plainly; an HTTP refusal keeps the server's words", () => {
+  assert.equal(M.mcpSetFailure(new TypeError("Failed to fetch")),
+    "Not saved. The server could not be reached; the switch is as it was. Try again.");
+  const refused = Object.assign(new Error("You need the Manage server privilege."), { status: 403 });
+  assert.equal(M.mcpSetFailure(refused), "Not saved: You need the Manage server privilege.");
+});
