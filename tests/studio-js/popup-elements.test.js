@@ -130,7 +130,8 @@ test("the expressions an element names are found in its strings and its fields' 
     { type: "media", title: "{ expression/e2 }", mediaInfos: [] },
     { type: "expression", expressionInfo: { expression: "return '{expression/zz}'" } },
   ] });
-  assert.deepEqual(uses, [{ name: "expr0", element: "Text" }, { name: "e1", element: "Fields" }, { name: "e2", element: "Media: { expression/e2 }" }]);
+  assert.deepEqual(uses, [{ name: "expr0", element: "Text", index: 0, kind: "Text" }, { name: "e1", element: "Fields", index: 1, kind: "Fields" },
+    { name: "e2", element: "Media: { expression/e2 }", index: 2, kind: "Media" }]);
 });
 
 test("an attachments element filters by exact keyword and by type, and lists images as thumbnails unless it is a list", () => {

@@ -168,10 +168,12 @@ function wmMarkDirty() {
 
 function wmDrawSaved() {
   const saved = wm$("saved");
+  // D-604 (UX review of 2026-12-11): an unapplied pop-up draft is a change too — the header does not say *Saved* over it.
+  const pending = typeof wmpdAnyDirty === "function" && wmpdAnyDirty();
   saved.textContent = !wmState.id
     ? "Not saved"
-    : wmState.dirty ? "Unsaved changes" : "Saved";
-  saved.classList.toggle("dirty", !wmState.id || wmState.dirty);
+    : wmState.dirty || pending ? "Unsaved changes" : "Saved";
+  saved.classList.toggle("dirty", !wmState.id || wmState.dirty || pending);
   // <b>Not for a reader who cannot save — the UI sweep of 2026-11-02.</b> A signed-out visitor to a public map was told
   // "Not saved" about a map that was never theirs to save; the line is for whoever the Save button is for.
   saved.hidden = !wmState.id && !(typeof wmMe !== "undefined" && wmMe && wmMe.authenticated);
@@ -1628,9 +1630,9 @@ function wmPopupPanel(layer, run, key, title) {
     <label class="lkind" for="popTitle-${k}">Title — a field in braces is its value, as {${wmEscape((fields[0] || {}).name || "name")}}</label>
     <input type="text" id="popTitle-${k}" value="${wmEscape((popup && popup.title) || "")}" placeholder="${wmEscape(title)}">
     <fieldset class="popcontent"><legend>Content</legend>
-      ${elementsMode ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements" checked> The Map Viewer elements</label>`
+      ${elementsMode ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements" checked> Elements</label>`
         // D-604: elements can be authored here too (webmap-popup-designer.js), for a pop-up that has none yet.
-        : typeof wmpdMarkup === "function" ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements"> Elements — text, fields, media, attachments, related records, Arcade</label>` : ""}
+        : typeof wmpdMarkup === "function" ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements"> Elements</label>` : ""}
       <label class="check"><input type="radio" name="popMode-${k}" value="fields"${elementsMode || textMode ? "" : " checked"}> A list of fields</label>
       <label class="check"><input type="radio" name="popMode-${k}" value="text"${textMode ? " checked" : ""}> Text</label>
     </fieldset>
@@ -1648,7 +1650,7 @@ function wmPopupPanel(layer, run, key, title) {
     <div class="popimagepart">
     <label class="lkind" for="popImage-${k}">Image — a field holding its web address (https://…)</label>
     <select id="popImage-${k}">
-      <option value="">No image</option>
+      <option value=""${wmPopupImageField(popup) ? "" : " selected"}>No image</option>
       ${fields.filter(f => WM_FILTER_TYPES[f.type] === "text").map(f => `<option value="${wmEscape(f.name)}"${wmPopupImageField(popup) === f.name ? " selected" : ""}>${wmEscape(f.alias || f.name)}</option>`).join("")}
     </select>
     <p class="lkind">Shown only for features whose value starts with http:// or https://.</p>
@@ -1681,9 +1683,11 @@ function wmPopupPanel(layer, run, key, title) {
     ${typeof wmppMarkup === "function" ? wmppMarkup(layer, k) : ""}
     <div class="row">
       <button class="tiny" data-act="popupApply" data-layer="${k}" data-focus="popupApply:${k}">Apply to this map</button>
+      <span class="lkind pd-dirty" id="popDirty-${k}">${typeof wmpdDirtyText === "function" ? wmEscape(wmpdDirtyText(layer)) : ""}</span>
       ${popup ? `<button class="tiny" data-act="popupReset" data-layer="${k}" data-focus="popupReset:${k}">Every field again</button>` : ""}
     </div>
     <p class="lsnote pp-popsays" id="popSays-${k}" role="status" aria-live="polite">${wmEscape(run.popupSaid || "")}</p>
+    ${typeof wmpdProblemsMarkup === "function" ? wmpdProblemsMarkup(layer, k) : ""}
   </div>`;
 }
 
@@ -1744,13 +1748,16 @@ function wmApplyPopup(layer, reset = false) {
   const elementProblems = !reset && authored ? wmpdProblems(layer) : [];
 
   if (!reset && (unknown.length || orphaned.length || elementProblems.length)) {
-    const sentences = [...elementProblems];
+    const sentences = elementProblems.map(p => p.text);
     if (unknown.length) sentences.push(`${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field or an expression" : "are not fields or expressions"} of this layer.`);
     for (const u of orphaned) sentences.push(`The ${u.element} element names {expression/${u.name}}, which is not an expression of this pop-up.`);
     const said = `${sentences.join(" ")} Nothing was applied.`;
     if (run) run.popupSaid = "";
+    // D-604 (UX review of 2026-12-11): a refusal opens the first element at fault and puts the keyboard on what to mend.
+    const mend = elementProblems.length && typeof wmpdRefuse === "function" ? wmpdRefuse(layer, elementProblems) : null;
     wmDrawLayerList();
     if (typeof wmppSay === "function") wmppSay(layer, said, true);
+    if (mend) wmpdFocus(mend);
     return;
   }
 
@@ -2188,7 +2195,9 @@ function wmLayerOnClick(event) {
       break;
     }
     case "unfilter": wmSetFilter(layer, ""); break;
-    case "style": wmSide.layer = layer.id; wmOpenTool("style"); break;
+    case "style":
+      if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("style", layer.id)) break;
+      wmSide.layer = layer.id; wmOpenTool("style"); break;
     case "styleApply": wmApplyStyle(layer); break;
     case "table":
       if (!wmMayLeaveTable()) break;
@@ -2202,8 +2211,12 @@ function wmLayerOnClick(event) {
       wmMarkDirty();
       wmDrawLayerList();
       break;
-    case "popup": wmSide.layer = layer.id; wmOpenTool("popup"); break;
-    case "labels": wmSide.layer = layer.id; wmOpenTool("labels"); break;
+    case "popup":
+      if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("popup", layer.id)) break;
+      wmSide.layer = layer.id; wmOpenTool("popup"); break;
+    case "labels":
+      if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("labels", layer.id)) break;
+      wmSide.layer = layer.id; wmOpenTool("labels"); break;
     case "labelsReset": wmApplyLabels(layer, true); break;
     case "popInsert": {
       // Puts `{field}` where the cursor is in the text, and goes back to it.
@@ -2776,17 +2789,19 @@ function wmPopupMarkup(layer, attributes, info, feature = null, key = null) {
   const types = new Map(((info && info.fields) || []).map(f => [f.name, f.type]));
   // D-552: `{expression/name}` and an `expression/name` field are the pop-up's Arcade (webmap-popup-arcade.js).
   const expressions = typeof wmpaEvaluate === "function" ? wmpaEvaluate(layer, attributes, info, feature, key) : null;
-  const value = name => {
+  // D-604: a fields element's own field info may carry its own format, which wins over the pop-up's.
+  const value = (name, own = null) => {
+    const format = own || formats.get(name);
     const said = expressions ? expressions.get(name) : undefined;
     if (said) {
       if (said.pending) return "…";
       if (said.error || said.value === null || said.value === undefined) return "—";
-      return typeof said.value === "number" ? wmFormatValue(said.value, formats.get(name), "esriFieldTypeDouble") : String(said.value);
+      return typeof said.value === "number" ? wmFormatValue(said.value, format, "esriFieldTypeDouble") : String(said.value);
     }
     const v = (attributes || {})[name];
     if (v === null || v === undefined) return "—";
     const named = wmCodedName(info, name, v, attributes);
-    return named !== v ? String(named) : wmFormatValue(v, formats.get(name), types.get(name));
+    return named !== v ? String(named) : wmFormatValue(v, format, types.get(name));
   };
   const title = popup.title ? String(popup.title).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())) : "";
   if (byElements) {
@@ -3519,6 +3534,8 @@ function wmToolApplies(tool, layer) {
 }
 
 function wmSelectLayer(layer, focus) {
+  // D-604: an unapplied pop-up draft is not let go without asking (UX review of 2026-12-11).
+  if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(wmSide.tool, layer ? layer.id : null)) return;
   wmSide.layer = layer ? layer.id : null;
   // Selecting a layer shows what it is, as ArcGIS Map Viewer opens Properties; an open layer tool follows the selection.
   if (layer && !WM_LAYER_TOOLS.includes(wmSide.tool) && !WM_PHONE.matches) wmOpenTool("properties");
@@ -3527,6 +3544,8 @@ function wmSelectLayer(layer, focus) {
 }
 
 function wmOpenTool(tool, focus = false) {
+  if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(tool, wmSide.layer)) return;
+  if (tool !== "popup" && typeof wmpdLeft === "function") wmpdLeft();
   if (WM_LAYER_TOOLS.includes(tool) && !wmSelectedLayer()) {
     // A layer tool with nothing selected takes the top layer: the one a reader sees first in the list.
     const top = wmLayers()[wmLayers().length - 1];
@@ -3564,6 +3583,8 @@ function wmOpenTool(tool, focus = false) {
 }
 
 function wmCloseTool() {
+  if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(null, null)) return;
+  if (typeof wmpdLeft === "function") wmpdLeft();
   if (wmSide.tool === "measure") wmStopMeasuring();
   if (wmFormTookLeft) {
     wmFormTookLeft = false;

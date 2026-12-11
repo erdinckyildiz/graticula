@@ -36,15 +36,45 @@ test("a new element of each kind is one the specification describes, and an unkn
 });
 
 test("a pop-up switched to elements starts from what it showed", () => {
-  assert.deepEqual(AU.starting(null), [{ type: "fields" }]);
-  assert.deepEqual(AU.starting({ fieldInfos: [] }), [{ type: "fields" }]);
+  assert.deepEqual(AU.starting(null), [{ type: "fields", fieldInfos: [] }]);
+  assert.deepEqual(AU.starting({ fieldInfos: [] }), [{ type: "fields", fieldInfos: [] }]);
   assert.deepEqual(AU.starting({ description: "<b>{name}</b>" }), [{ type: "text", text: "<b>{name}</b>" }]);
-  assert.deepEqual(AU.starting({ mediaInfos: [{ type: "image", value: { sourceURL: "{photo}" } }] }), [{ type: "fields" }, { type: "media" }]);
+  assert.deepEqual(AU.starting({ mediaInfos: [{ type: "image", value: { sourceURL: "{photo}" } }] }), [{ type: "fields", fieldInfos: [] }, { type: "media" }]);
   const own = { popupElements: [{ type: "text", text: "a" }, null, { type: "fields" }] };
   const copy = AU.starting(own);
-  assert.deepEqual(copy, [{ type: "text", text: "a" }, { type: "fields" }]);
+  assert.deepEqual(copy, [{ type: "text", text: "a" }, { type: "fields", fieldInfos: [] }]);
   copy[0].text = "changed";
   assert.equal(own.popupElements[0].text, "a", "the draft is a copy: the map's pop-up changes only on Apply");
+});
+
+test("every fields element owns its list: the fields the pop-up showed, with their labels and formats, else every field", () => {
+  const fields = [{ name: "name", alias: "Name" }, { name: "pop", alias: "Population" }];
+  assert.deepEqual(AU.starting(null, fields), [{ type: "fields", fieldInfos: [
+    { fieldName: "name", label: "Name", visible: true }, { fieldName: "pop", label: "Population", visible: true }] }]);
+  const popup = { fieldInfos: [
+    { fieldName: "pop", label: "People", visible: true, format: { places: 0, digitSeparator: true } },
+    { fieldName: "name", visible: false },
+  ] };
+  assert.deepEqual(AU.seedFieldInfos(popup, fields), [{ fieldName: "pop", label: "People", visible: true, format: { places: 0, digitSeparator: true } }]);
+  const mapViewer = AU.starting({ ...popup, popupElements: [{ type: "fields" }, { type: "fields", fieldInfos: [{ fieldName: "name", visible: true }] }] }, fields);
+  assert.equal(mapViewer[0].fieldInfos[0].label, "People", "an element Map Viewer wrote without a list takes the pop-up's");
+  assert.deepEqual(mapViewer[1].fieldInfos, [{ fieldName: "name", visible: true }], "one with its own keeps it");
+});
+
+test("a fields element's rows move among those shown and take a label and a format; a format that says nothing goes", () => {
+  const element = { type: "fields", fieldInfos: [
+    { fieldName: "name", visible: true }, { fieldName: "photo", visible: false }, { fieldName: "pop", visible: true }] };
+  assert.equal(AU.moveField(element, "name", -1), false, "the first row does not move up");
+  assert.equal(AU.moveField(element, "POP", -1), true);
+  assert.deepEqual(element.fieldInfos.map(f => f.fieldName), ["pop", "photo", "name"], "the hidden row is stepped over");
+  assert.equal(AU.moveField(element, "name", 1), false);
+  assert.equal(AU.moveField(element, "nope", 1), false);
+  assert.equal(AU.setFieldProperty(element, "pop", "label", "People"), true);
+  assert.equal(AU.setFieldProperty(element, "pop", "format", { places: 1, digitSeparator: true }), true);
+  assert.deepEqual(element.fieldInfos[0], { fieldName: "pop", visible: true, label: "People", format: { places: 1, digitSeparator: true } });
+  AU.setFieldProperty(element, "pop", "format", null);
+  assert.equal("format" in element.fieldInfos[0], false);
+  assert.equal(AU.setFieldProperty(element, "nope", "label", "x"), false);
 });
 
 test("move shifts an element and stops at the ends", () => {
@@ -63,7 +93,7 @@ test("keywords are read from a comma-separated list", () => {
 });
 
 test("Apply's checks name each element that cannot be written, by its number and kind", () => {
-  assert.deepEqual(AU.problems([], facts), ["The pop-up has no elements. Add one, or choose A list of fields."]);
+  assert.deepEqual(AU.problems([], facts), [{ index: -1, media: null, control: "add", text: "The pop-up has no elements. Add one, or choose A list of fields." }]);
   const said = AU.problems([
     { type: "text", text: "  " },
     { type: "fields", fieldInfos: [] },
@@ -74,9 +104,11 @@ test("Apply's checks name each element that cannot be written, by its number and
     { type: "expression", expressionInfo: { expression: "" } },
     { type: "text", text: "{name} {missing} {expression/density} {expression/gone}" },
   ], facts);
-  assert.deepEqual(said.map(s => s.replace(/: It does not compile.*|does not compile: .*/, "does not compile")), [
+  // Each says where it is mended — the element, the media and the control — so a refused Apply can go there.
+  assert.deepEqual(said.slice(0, 4).map(p => [p.index, p.media, p.control]), [[0, null, "text"], [1, null, "field"], [2, null, "mediaKind"], [3, 0, "mSource"]]);
+  assert.deepEqual(said.map(p => p.text.replace(/: It does not compile.*|does not compile: .*/, "does not compile")), [
     "Element 1 (Text) has no text.",
-    "Element 2 (Fields) shows no fields. Choose one, or show the pop-up's list.",
+    "Element 2 (Fields) shows no fields. Tick one.",
     "Element 3 (Media) has no image or chart. Add one.",
     "Element 4 (Media): image 1 has no address.",
     "Element 4 (Media): bar chart 2 shows no field.",
@@ -87,7 +119,7 @@ test("Apply's checks name each element that cannot be written, by its number and
     "Element 8 (Text): {missing} in its text is not a field or an expression of this pop-up.",
     "Element 8 (Text): {expression/gone} in its text is not a field or an expression of this pop-up.",
   ]);
-  assert.deepEqual(AU.problems([{ type: "relationship", relationshipId: null }], { ...facts, relationshipIds: [] }),
+  assert.deepEqual(AU.problems([{ type: "relationship", relationshipId: null }], { ...facts, relationshipIds: [] }).map(p => p.text),
     ["Element 1 (Related records) needs a relationship, and this layer has none."]);
 });
 
@@ -103,7 +135,7 @@ test("elements a reader completes pass the checks; a media element without its o
   ];
   assert.deepEqual(AU.problems(good, facts), []);
   assert.deepEqual(AU.problems([{ type: "media" }], { ...facts, popupMediaInfos: [{ type: "image" }] }), []);
-  assert.deepEqual(AU.problems([{ type: "media" }], facts), ["Element 1 (Media) has no image or chart. Add one."]);
+  assert.deepEqual(AU.problems([{ type: "media" }], facts).map(p => p.text), ["Element 1 (Media) has no image or chart. Add one."]);
 });
 
 test("clean leaves out what a reader left empty and writes an expression element's dictionary return type", () => {

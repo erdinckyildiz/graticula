@@ -131,7 +131,7 @@ function wmppStillNamed(layer, entry) {
     // D-604: the elements as the panel holds them, which may differ from the map's until Apply.
     const popup = typeof wmpdPopup === "function" ? wmpdPopup(layer) : (layer.popupInfo || {});
     const use = PE.expressionUses(popup).find(u => u.name === name);
-    if (use) return `${label} is used by the ${use.element} element. Remove it there first.`;
+    if (use) return `${label} is used by element ${use.index + 1} (${use.kind}). Remove it there first.`;
   }
   const typed = [document.getElementById(`popTitle-${layer.id}`), mode === "text" ? document.getElementById(`popText-${layer.id}`) : null]
     .map(n => (n && n.value) || "").join(" ");
