@@ -38,7 +38,7 @@ internal static partial class McpCatalog
                 .Text("geometryType", "Point, LineString, Polygon, MultiPoint, MultiLineString or MultiPolygon.")
                 .Text("identityColumn", "Its unique integer key column.")
                 .Integer("srid", "Its spatial reference (EPSG).")
-                .Text("sharing", "Who may see it. Default private.", false, "private", "organization", "public")
+                .Text("sharing", "Who may see it. Default private. 'group' needs the groups named afterwards with share_item; 'allorganizations' is every organisation on a multi-organisation server.", false, "private", "group", "organization", "allorganizations", "public")
                 .Text("description", "What somebody finding it needs to know.")
                 .Json("definition", "The whole composition, as POST /admin/publish takes it; overrides every other argument.", "object")
                 .Build(),
