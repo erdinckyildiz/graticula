@@ -96,6 +96,42 @@ Claude Desktop starts local programs, so it uses the stdio bridge. Add this to `
 
 Restart Claude Desktop after you change the file.
 
+## 4a. claude.ai custom connector (and any remote MCP client that signs in)
+
+A remote connector sends no header: it asks `/mcp`, is told where to sign in, and sends the member to this server's sign-in
+page ([ADR-342](adr/ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md)). It is **off** until an administrator
+switches it on.
+
+**What the administrator switches on**, in Studio under *Organization › General › AI clients (MCP)*:
+
+1. **Answer AI clients at the MCP endpoint** (the card's first box), and the tiers wanted. A connector can read and, if *edit* is on,
+   edit as the member who signs in. It cannot use the administration tools.
+2. **Let remote connectors sign in.**
+3. Then one of:
+   - register the connector as an app (*Organization › Apps*) with the return address
+     `https://claude.ai/api/mcp/auth_callback`, and give claude.ai its client id; or
+   - **Let a connector register itself**, which is what claude.ai does by default; or
+   - **Let a connector be a web address**, for a client that presents a metadata document as its id.
+
+   The last two let anybody who can reach the server add a client; its name is shown to the member on the sign-in page, and
+   the member still has to sign in and agree. Turn on only what is needed.
+
+**The URL to paste** into claude.ai (*Settings › Connectors › Add custom connector*) is the server's MCP address:
+
+```text
+https://gis.example.org/mcp
+```
+
+It must be reachable from the internet over `https` with a certificate claude.ai trusts. Claude Code is added the same way
+without a header:
+
+```sh
+claude mcp add --transport http graticula https://gis.example.org/mcp
+```
+
+and then `/mcp` in a session, *Authenticate*. A token lasts thirty minutes and is renewed by the client; a connector is cut
+off by removing its app (*Organization › Apps*) or by switching sign-in off.
+
 ## 5. The stdio bridge, `graticula-mcp`
 
 `src/Graticula.Mcp.Stdio` is a small program that an MCP client starts. It reads JSON-RPC lines on stdin, sends each
@@ -178,5 +214,6 @@ The server also lists each FeatureServer as an MCP resource, `graticula:///rest/
   descriptions are written by people and can contain text aimed at the model.
 - The endpoint refuses a browser request from another origin (403), a token in the query string (400), and a body
   larger than 1 MiB (413). It keeps no session.
-- MCP's own OAuth sign-in is not implemented; the client sends a bearer token you give it
-  ([D-635](architecture-debt.md)).
+- MCP's OAuth sign-in is off until an administrator allows it (section 4a); otherwise, and always for the stdio bridge,
+  the client sends a bearer token you give it. A connector that signed in cannot use the administration tools
+  ([D-641](architecture-debt.md)).

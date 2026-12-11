@@ -258,8 +258,9 @@ future REST check applies to it without a line here. The edit path is `applyEdit
   give MCP a member whose role is no larger than the work needs.
 - A tool is a reshaped REST answer, so a REST answer that changes shape changes the tool's answer (covered by the
   conformance tests).
-- No OAuth: a client is given a token by its user. Claude Desktop's *remote* connectors expect the MCP authorization
-  flow, so Desktop uses the stdio program ([D-635](../architecture-debt.md)).
+- ~~No OAuth: a client is given a token by its user.~~ **Narrowed by [ADR-342](ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md)
+  (2026-12-11):** an administrator can let a remote connector sign a member in through the MCP authorization flow. It is off
+  until switched on, and a token handed by hand still works as described here.
 - The stdio program is built from source by whoever wants it: the release workflow ships neither a download of it nor
   a copy in the server image ([D-636](../architecture-debt.md)).
 
@@ -286,7 +287,8 @@ future REST check applies to it without a line here. The edit path is `applyEdit
 ## 9. Revisit triggers
 
 - A widely used MCP client stops falling back to `initialize` (2026-07-28 only) — D-634 becomes urgent.
-- The owner wants Claude Desktop's remote connector or claude.ai to reach a deployment directly — D-635.
+- ~~The owner wants Claude Desktop's remote connector or claude.ai to reach a deployment directly — D-635.~~ Taken up in
+  [ADR-342](ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md).
 - A REST check is found that does not apply to an in-process request (anything keyed on the socket rather than on
   `HttpContext`) — §2 C's argument fails and this is reopened.
 - The protocol surface needed grows past what §2 D's argument assumed (server-initiated requests, sampling, tasks): the
@@ -316,7 +318,8 @@ free win.
    `hosted/ci_many`'s first layer as the server holds them.
 4. **The 2026-07-28 revision** (dual-era: `server/discover`, per-request `_meta`) — [D-634](../architecture-debt.md).
 5. **MCP authorization** (OAuth 2.0 protected-resource metadata, so a remote connector can sign in) —
-   [D-635](../architecture-debt.md).
+   [D-635](../architecture-debt.md). **PARTLY DISCHARGED 2026-12-11**: the code is built: [ADR-342](ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md)
+   builds the flow and its conformance test passes; that a real client completes it is that ADR's condition 2.
 6. **Studio's setting reviewed** by the ux-designer agent at 390, 320 and desktop widths. **DISCHARGED 2026-12-11**: a first review
    found eight items and seven were fixed on the branch; a re-check the same day, rendered in Chrome at 1366, 390 and 320
    in light and dark, said *ship* — keyboard order and focus, the save announced and persisted across a reload, a
