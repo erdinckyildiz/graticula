@@ -152,6 +152,7 @@ internal sealed class FakeLdapServer : IDisposable
                 return;
             }
 
+            Interlocked.Increment(ref Accepted);
             _ = Task.Run(() => ServeAsync(client));
         }
     }
@@ -162,6 +163,9 @@ internal sealed class FakeLdapServer : IDisposable
     /// sign-in of the nested-groups test failed so in 591 ms on CI, and nothing said why).
     /// </summary>
     public ConcurrentQueue<string> Faults { get; } = new();
+
+    /// <summary>How many connections this directory accepted — none means a client failed before it reached here.</summary>
+    public int Accepted;
 
     private async Task ServeAsync(TcpClient client)
     {
