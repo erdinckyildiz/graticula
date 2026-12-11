@@ -131,7 +131,12 @@ internal sealed class LdapDirectory : IDirectorySignIn
             }
             catch (Exception e) when (e is LdapException or DirectoryOperationException or DirectoryException)
             {
-                Log.LdapUnreachable(_log, provider.Settings.Name, e.Message);
+                // The code and the directory's own words, not the message alone: "The LDAP server is unavailable" is what
+                // System.DirectoryServices.Protocols says for several of OpenLDAP's failures (seen on CI 2026-12-11 in a
+                // sign-in that failed within 235 ms against a directory that saw no request).
+                Log.LdapUnreachable(_log, provider.Settings.Name, e is LdapException ldapFault
+                    ? $"{e.Message} (code {ldapFault.ErrorCode}{(string.IsNullOrEmpty(ldapFault.ServerErrorMessage) ? "" : "; " + ldapFault.ServerErrorMessage)})"
+                    : e.Message);
                 continue;
             }
 

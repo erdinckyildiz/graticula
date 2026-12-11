@@ -19,6 +19,17 @@ namespace Graticula.Host.Tests;
 /// </summary>
 internal sealed class ReplicaClient(TwoNodeSite.Node node, string token)
 {
+    /// <summary>
+    /// How long a test waits for a sync window to close past the edits it made. Another test's writer holds the window
+    /// back while it is younger than <see cref="OfflineReplicaEndpoints.OtherWritersFor"/> (D-498), so a wait shorter than
+    /// that bound fails on CI's shared database whenever one is long — thirty seconds did, on v2.0.1's own run
+    /// (2026-12-11), against a bound of a minute. Fifteen seconds more is for the requests themselves.
+    /// </summary>
+    public static readonly TimeSpan WindowWait = OfflineReplicaEndpoints.OtherWritersFor + TimeSpan.FromSeconds(15);
+
+    /// <summary>How many tries, <paramref name="every"/> apart, fill <see cref="WindowWait"/>.</summary>
+    public static int WindowAttempts(TimeSpan every) => (int)Math.Ceiling(WindowWait / every);
+
     /// <summary>A small PNG.</summary>
     public static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
 

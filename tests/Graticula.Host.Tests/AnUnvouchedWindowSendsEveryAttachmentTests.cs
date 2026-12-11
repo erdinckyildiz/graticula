@@ -64,11 +64,11 @@ public sealed class AnUnvouchedWindowSendsEveryAttachmentTests(OneStartedNode st
             // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on CI's
             // shared database another test's open writer can end this window before the record's 'begin' above, and the
             // window then reads as vouched for. Nothing is lost — the next sync sees it — so it is asked again from the same
-            // generation, for at most thirty seconds, as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does (D-498).
+            // generation, for at most ReplicaClient.WindowWait, as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does (D-498).
             JsonElement down = default;
             IReadOnlyList<OfflineLayerChanges> layers = [];
 
-            for (int attempt = 0; (layers.Count != 1 || layers[0].AttachmentUpdates.Count < 3) && attempt < 30; attempt++)
+            for (int attempt = 0; (layers.Count != 1 || layers[0].AttachmentUpdates.Count < 3) && attempt < ReplicaClient.WindowAttempts(TimeSpan.FromSeconds(1)); attempt++)
             {
                 if (attempt > 0)
                 {
@@ -96,9 +96,30 @@ public sealed class AnUnvouchedWindowSendsEveryAttachmentTests(OneStartedNode st
             long next = down.GetProperty("layerServerGens")[0].GetProperty("serverGen").GetInt64();
             Assert.True(next > generation);
 
-            JsonElement again = await client.DownloadSyncAsync(layer, replicaId, next);
-            string quiet = await client.FetchAsync(again, directory, "delta-2.geodatabase");
-            Assert.Empty((await reader.ReadDeltaAsync(quiet, [shape], CancellationToken.None)).Layers);
+            // On CI's shared database the window above may have closed before another test's writer, and then the next one
+            // overlaps it and sends some of the same rows again — D-401's accepted cost, which Field Maps takes quietly. A
+            // device moves on with every sync, so this does too, until one comes back empty, for at most
+            // ReplicaClient.WindowWait (failed on CI run 48817743212, 2026-12-11, when it asked once).
+            IReadOnlyList<OfflineLayerChanges> after = [];
+            for (int attempt = 0; attempt < ReplicaClient.WindowAttempts(TimeSpan.FromSeconds(1)); attempt++)
+            {
+                if (attempt > 0)
+                {
+                    await Task.Delay(1000);
+                }
+
+                JsonElement again = await client.DownloadSyncAsync(layer, replicaId, next);
+                string quiet = await client.FetchAsync(again, directory, $"delta-2-{attempt}.geodatabase");
+                after = (await reader.ReadDeltaAsync(quiet, [shape], CancellationToken.None)).Layers;
+                if (after.Count == 0)
+                {
+                    break;
+                }
+
+                next = again.GetProperty("layerServerGens")[0].GetProperty("serverGen").GetInt64();
+            }
+
+            Assert.Empty(after);
         }
         finally
         {

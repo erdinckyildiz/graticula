@@ -19,6 +19,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      since:
+        description: "Measure the change from this commit (default: where the branch left main)"
+        required: false
 
 permissions:
   contents: read
@@ -29,9 +33,47 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
+  # <b>What the change needs — ADR-343, owner decision 2026-12-11.</b> Until then every push ran every job,
+  # 35 to 45 minutes, whatever it changed: a commit that only edited docs/ built the solution and ran five
+  # databases' suites. tools/ci-changes.py answers from the diff: a change to documentation alone runs only
+  # the registers job, which is the job that reads documentation; a provider's job runs when a project its
+  # tests build from changed, followed through ProjectReference; anything it cannot measure runs everything.
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+      oracle: ${{ steps.decide.outputs.oracle }}
+      mysql: ${{ steps.decide.outputs.mysql }}
+      sqlserver: ${{ steps.decide.outputs.sqlserver }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          case "$EVENT" in
+            push) base="$BEFORE" ;;
+            pull_request) base="$PR_BASE" ;;
+            *) base="${SINCE:-$(git merge-base HEAD origin/main 2>/dev/null || true)}" ;;
+          esac
+          echo "measured from: ${base:-(nothing: everything runs)}"
+          python3 tools/ci-changes.py "$base" --why
+          python3 tools/ci-changes.py "$base" >> "$GITHUB_OUTPUT"
+
   build:
     name: build and audit
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
 
     steps:
       - uses: actions/checkout@v4
@@ -186,7 +228,8 @@ jobs:
   oracle:
     name: oracle
     runs-on: ubuntu-latest
-    needs: build
+    needs: [changes, build]
+    if: needs.changes.outputs.oracle == 'true'
 
     services:
       oracle:
@@ -235,7 +278,8 @@ jobs:
   mysql:
     name: mysql
     runs-on: ubuntu-latest
-    needs: build
+    needs: [changes, build]
+    if: needs.changes.outputs.mysql == 'true'
 
     services:
       mysql:
@@ -281,7 +325,8 @@ jobs:
   mariadb:
     name: mariadb
     runs-on: ubuntu-latest
-    needs: build
+    needs: [changes, build]
+    if: needs.changes.outputs.mysql == 'true'
 
     services:
       mariadb:
@@ -323,7 +368,8 @@ jobs:
   sqlserver:
     name: sqlserver
     runs-on: ubuntu-latest
-    needs: build
+    needs: [changes, build]
+    if: needs.changes.outputs.sqlserver == 'true'
 
     services:
       sqlserver:
@@ -940,6 +986,8 @@ jobs:
   grapy:
     name: grapy
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
 
     # <b>ADR-223 condition 1: the fence is measured holding on the runner's own kernel.</b> grapy's tests run a hostile
     # toolbox that opens a socket, reads outside its run, reads /proc/1/environ, allocates past its limit and starts a
@@ -963,6 +1011,8 @@ jobs:
   studio-js:
     name: studio scripts (node)
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
 
     steps:
       - uses: actions/checkout@v4

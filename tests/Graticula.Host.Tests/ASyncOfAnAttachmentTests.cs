@@ -201,7 +201,7 @@ public sealed class ASyncOfAnAttachmentTests(OneStartedNode started)
             // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on CI's
             // shared database another test's open writer can end this window before some or all of the changes above: they
             // are not lost, they come in the next sync. Asked again from the same generation, as a device whose sync came
-            // back short would, for at most thirty seconds — as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does
+            // back short would, for at most ReplicaClient.WindowWait — as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does
             // (D-498); this test was missed then and failed on CI run 48759904786 (2026-12-11) with an empty delta.
             JsonElement downloaded = default;
             IReadOnlyList<OfflineLayerChanges> layers = [];
@@ -209,7 +209,7 @@ public sealed class ASyncOfAnAttachmentTests(OneStartedNode started)
             static bool AllThree(IReadOnlyList<OfflineLayerChanges> seen) =>
                 seen.Count == 1 && seen[0].AttachmentInserts.Count > 0 && seen[0].AttachmentUpdates.Count > 0 && seen[0].AttachmentDeletes.Count > 0;
 
-            for (int attempt = 0; !AllThree(layers) && attempt < 30; attempt++)
+            for (int attempt = 0; !AllThree(layers) && attempt < ReplicaClient.WindowAttempts(TimeSpan.FromSeconds(1)); attempt++)
             {
                 if (attempt > 0)
                 {

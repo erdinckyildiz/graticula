@@ -55,12 +55,12 @@ public sealed class AJsonReplicaSyncsAttachmentsBothWaysTests(OneStartedNode sta
             // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on CI's
             // shared database another test's open writer can end this window before some or all of the edits above: they
             // are not lost, they come in the next sync. Asked again from the same generation, as a device whose sync came
-            // back short would, for at most thirty seconds — as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does
+            // back short would, for at most ReplicaClient.WindowWait — as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does
             // (D-498); this JSON twin was missed then and failed on CI run 48756571023 (2026-12-11) with no edits at all.
             JsonElement down = default;
             JsonElement attachments = default;
 
-            for (int attempt = 0; attempt < 30; attempt++)
+            for (int attempt = 0; attempt < ReplicaClient.WindowAttempts(TimeSpan.FromSeconds(1)); attempt++)
             {
                 if (attempt > 0)
                 {
@@ -82,7 +82,7 @@ public sealed class AJsonReplicaSyncsAttachmentsBothWaysTests(OneStartedNode sta
                 }
             }
 
-            Assert.True(attachments.ValueKind == JsonValueKind.Object, "Thirty seconds of syncs from one generation never carried the three attachment changes.");
+            Assert.True(attachments.ValueKind == JsonValueKind.Object, $"{ReplicaClient.WindowWait.TotalSeconds} seconds of syncs from one generation never carried the three attachment changes.");
 
             JsonElement insert = Assert.Single(attachments.GetProperty("adds").EnumerateArray());
             Assert.Equal("server-added.png", insert.GetProperty("name").GetString());

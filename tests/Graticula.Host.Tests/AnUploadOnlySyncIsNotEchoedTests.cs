@@ -74,8 +74,8 @@ public sealed class AnUploadOnlySyncIsNotEchoedTests(OneStartedNode started)
             // shared database another test's open writer can end the window before the two edits above, and they then come in
             // the next sync, which is right but not what this test holds (seen 2026-12-10 on night-1210, D-498). A second
             // download from the same generation cannot stand in, because the first forgets the uploads it left out, so the
-            // download waits, for at most thirty seconds, until no writer older than the edits is still open.
-            for (int attempt = 0; attempt < 300; attempt++)
+            // download waits, for at most ReplicaClient.WindowWait, until no writer older than the edits is still open.
+            for (int attempt = 0; attempt < ReplicaClient.WindowAttempts(TimeSpan.FromMilliseconds(100)); attempt++)
             {
                 long older = await ReplicaClient.CountAsync(
                     started.Site.Database,
