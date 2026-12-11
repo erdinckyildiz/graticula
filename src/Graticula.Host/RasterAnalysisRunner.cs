@@ -148,23 +148,43 @@ internal sealed class RasterAnalysisRunner
             }
 
             CoverageInfo first = opened[0].Info;
-            JsonArray window = plan["window"]!.AsArray();
-            int x0 = window[0]!.GetValue<int>(), y0 = window[1]!.GetValue<int>(), x1 = window[2]!.GetValue<int>(), y1 = window[3]!.GetValue<int>();
-            RasterGrid grid = new(
-                first.Extent.MinX + (x0 * first.PixelWidth),
-                first.Extent.MaxY - (y0 * first.PixelHeight),
-                first.PixelWidth,
-                first.PixelHeight,
-                x1 - x0,
-                y1 - y0,
-                first.Srid,
-                AxisOrder.IsGeographic(first.Srid));
-            (int, int, int, int) domain = (-x0, -y0, first.Width - x0, first.Height - y0);
-            // D-521: an input in another reference is carried onto the first one's grid as it is read, block by block.
+            RasterResampling method = Enum.TryParse(plan["resampling"]?.GetValue<string>(), out RasterResampling asked) ? asked : RasterResampling.Nearest;
+            RasterGrid grid;
+            (int, int, int, int) domain;
+
+            if (plan["grid"] is JsonObject own)
+            {
+                // D-521: the grid context asked for — another reference, cell size or snap.
+                int srid = own["srid"]!.GetValue<int>();
+                grid = new RasterGrid(
+                    own["left"]!.GetValue<double>(), own["top"]!.GetValue<double>(), own["pixelWidth"]!.GetValue<double>(),
+                    own["pixelHeight"]!.GetValue<double>(), own["width"]!.GetValue<int>(), own["height"]!.GetValue<int>(), srid,
+                    AxisOrder.IsGeographic(srid));
+                JsonArray d = own["domain"]!.AsArray();
+                domain = (d[0]!.GetValue<int>(), d[1]!.GetValue<int>(), d[2]!.GetValue<int>(), d[3]!.GetValue<int>());
+            }
+            else
+            {
+                JsonArray window = plan["window"]!.AsArray();
+                int x0 = window[0]!.GetValue<int>(), y0 = window[1]!.GetValue<int>(), x1 = window[2]!.GetValue<int>(), y1 = window[3]!.GetValue<int>();
+                grid = new(
+                    first.Extent.MinX + (x0 * first.PixelWidth),
+                    first.Extent.MaxY - (y0 * first.PixelHeight),
+                    first.PixelWidth,
+                    first.PixelHeight,
+                    x1 - x0,
+                    y1 - y0,
+                    first.Srid,
+                    AxisOrder.IsGeographic(first.Srid));
+                domain = (-x0, -y0, first.Width - x0, first.Height - y0);
+            }
+
+            // D-521: an input in another reference is carried onto the grid as it is read, block by block; every input is
+            // sampled by the run's resampling method where its cells are not the grid's.
             IProjector projector = _services.GetRequiredService<IProjector>();
             IRasterSource[] sources = [.. opened.Select(r => r.Info.Srid == grid.Srid
-                ? (IRasterSource)new RasterGridSource(r, grid)
-                : new WarpedGridSource(r, grid, projector))];
+                ? (IRasterSource)new RasterGridSource(r, grid, method)
+                : new WarpedGridSource(r, grid, projector, method))];
 
             (SampleKind kind, double? noData) = OutputType(bands!);
             say("esriJobMessageTypeInformative",

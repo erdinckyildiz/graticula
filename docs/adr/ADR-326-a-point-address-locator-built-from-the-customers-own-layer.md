@@ -90,7 +90,7 @@ the matching is ours, in .NET, Tier 1 (CLAUDE.md §4).
 | `SubAddr`, `UnitType`, `UnitName`, `StAddr` | *"the full subunit value … <subunit type> + <subunit name>"*; *"the name or number of a unit"*; *"the classification of a unit"*; *"the street address of a place, without city and region"* | the same page |
 | `findAddressCandidates` parameters, `location` as a boost, `maxLocations` default 50, `distance` deprecated | the parameter table: `SingleLine`, `address`, `address2`, `address3`, `neighborhood`, `city`, `subregion`, `region`, `postal`, `postalExt`, `countryCode`, `magicKey`, `searchExtent`, `location`, `category`, `outSR`, `outFields`, `maxLocations`, `forStorage`, `matchOutOfRange`, `locationType`, `langCode`, `sourceCountry`, `preferredLabelValues`, `searchWithin`, `start`, `num`, `matchID`, `returnMatchNarrative`, `comprehensiveZoneMatch`, `returnPrimaryMatchID`, `excludeIntersectionType`, `interpolatePointAddress`, `matchIDFormat` | developers.arcgis.com/rest/geocode/find-address-candidates/, read 2026-12-08 (the first 100 000 characters; the rest was not read) |
 | `reverseGeocode` parameters | `location`, `outSR`, `langCode`, `forStorage`, `featureTypes`, `locationType`, `preferredLabelValues`, `outFields`, `returnInputLocation`; *"if a single value is included, the search tolerance for the input feature type is 500 meters"*; the page names no `distance` | developers.arcgis.com/rest/geocode/reverse-geocode/, read 2026-12-08 |
-| Build time and memory on ~1M address points | **979,964 generated Turkish-shaped points (81 il, seed 20261208), Release build, this machine under other agents' load: build 3.8–11.9 s; index 58.9 MiB of managed heap after a full collection, about 63 bytes a point (the layer held in both readings); 2,000 misspelled queries p50 2.1–2.5 ms, p95 5.8–6.9 ms, p99 10–14 ms, worst ~80 ms; `reverseGeocode` p50 0.003–0.006 ms.** The same layer with only a full-address field: 552.7 MiB (592 B a point), p50 12 ms, p95 32 ms, p99 328 ms, worst 1.86 s ([D-527](../architecture-debt.md)) | `benchmarks/locator-index/` (`--full-only` for the second), measured 2026-12-08 |
+| Build time and memory on ~1M address points | **979,964 generated Turkish-shaped points (81 il, seed 20261208), Release build, this machine under other agents' load: build 3.8–11.9 s; index 58.9 MiB of managed heap after a full collection, about 63 bytes a point (the layer held in both readings); 2,000 misspelled queries p50 2.1–2.5 ms, p95 5.8–6.9 ms, p99 10–14 ms, worst ~80 ms; `reverseGeocode` p50 0.003–0.006 ms.** The same layer with only a full-address field: 552.7 MiB (592 B a point), p50 12 ms, p95 32 ms, p99 328 ms, worst 1.86 s ([D-527](../architecture-debt.md)). *(2026-12-10, D-527 repaid: the same layer, 979,776 points, after a full address is held as word ids alone and its candidates are chosen by the rest of the request: **124.9 MiB (134 B a point), build 4.8–5.0 s, p50 3.7 ms, p95 8.7 ms, p99 11.4–12.0 ms, worst 121–128 ms**, first candidate acceptable 96.7–96.9 %; measured before the change on the same machine the same night: 552.7 MiB, p50 12.6 ms, p99 321 ms, worst 369 ms. The structured layer is unchanged: 58.8 MiB, p50 2.45 ms, p99 11.3 ms.)* | `benchmarks/locator-index/` (`--full-only` for the second), measured 2026-12-08 |
 | Precision and recall on misspelled queries | **The first candidate is acceptable (same street, number, ilçe and il, and mahalle when one was given) for 99.4–99.7 % of 2,000 queries with one or two typing errors, misspelt or abbreviated type words and folded letters; at score ≥ 80, precision 99.4 % and recall 99.0 % (seed 7: 99.7 % and 99.6 %).** The misses left are the generator's own: it reuses a word as both a mahalle and an ilçe name, and a query that drops one cannot say which it meant. Full-address only: 96.7 %, precision 96.8 %, recall 96.0 % | the same |
 | A real client uses it | **Maps SDK for JavaScript 4.30, headless Chrome (`tools/sdk-probe/geocode.html` through `drive.py`):** with only `esriConfig.portalUrl` set, `Portal.helperServices.geocode` names the locator, the Search widget's default source is it, and `suggestLocations`, `addressToLocations` (by text and by `magicKey`), `locationToAddress`, the widget's `suggest` and `search` all answer; again with the locator given by URL. **ArcGIS API for Python 2.4 (`tools/sdk-probe/python-locator.py`):** `get_geocoders` finds it, `geocode` (single line and fields), `batch_geocode` (as rows and as a feature set, `out_sr` 3857, an unmatched row `U` 0), `reverse_geocode` (plain and `feature_types="PointAddress"`) and a `Geocoder` by URL all answer. **Observed on the wire:** `geocode` sends `matchOutOfRange=True` and `locationType=street` on every call, `reverse_geocode` `locationType=street`, `batch_geocode` both and `langCode` — so the first version, which refused both by name, refused this client outright (§5.6) | 2026-12-08, against the fixture of `tools/sdk-probe/locator-fixture.py` |
 
@@ -170,7 +170,18 @@ in-memory index of the layer's points that this server builds, keeps and rebuild
   go by the next request for any locator, which looks at most once a minute; one being built is kept until its build
   ends. A deleted locator is never asked for again, so its index goes the same way. The next request builds it again,
   as after a restart: **measured on the fixture, 100,000 registered points built in 1.26–1.66 s** (four builds, the
-  server's own log; about 63 bytes a point, so about 6 MiB). Tested by `ALocatorIndexNobodyAsksForIsLetGoTests`.
+  server's own log; about 63 bytes a point, so about 6 MiB). Tested by `ALocatorIndexNobodyAsksForIsLetGoTests`. *(Amended 2026-12-10, D-525 repaid:)* **a built index is also kept on the node's disk**, `StatePath/locators/<id>.index`
+  (`Graticula:Locators:PersistIndexes`, default on, INFERRED), written whole beside the old one and renamed into place
+  after the request it answers; the first request after a start, or after an index was let go, reads it back instead of
+  building when it is still the layer's — the same stamp, and for a registered table the same version, or with no version
+  younger than the age limit. The file goes with its locator, with a day unasked, and, if nothing holds it, once it is
+  older than the idle limit (a locator deleted while the server was down). Measured with `benchmarks/locator-index`,
+  979,776 points: **56.2 MiB written in 48 ms and read back in 34–40 ms against a build of 5.4 s** (structured), **124.6 MiB
+  read back in 62–71 ms against 5.6 s** (full address only), each read-back index answering 500 of 500 queries as the
+  built one did — a read from the file cache, so a cold disk adds its own read time; on the fixture the 24-point locator
+  was read back after a restart in 9 ms (the server's log, event 2593). Each node still keeps its own copy, in its own
+  memory and its own StatePath, as §2 D chose. Tested by `ALocatorIndexIsKeptAcrossARestartTests` and
+  `AddressIndexTests.An_index_written_and_read_back_answers_as_the_one_built`.
 
 ### 5.4 Normalisation, Turkish and English
 
@@ -227,7 +238,12 @@ One function turns a request and every indexed value into the same tokens:
   word of the request in its full address and scored on the words it shares, each word of the full address the request
   left unsaid costing 0.25. It was first a second line for every point, the better of the two counting; measured on
   980,000 points that cost 559 MiB and a p99 of 330 ms for a match the structured fields already made, so a layer with
-  both pays nothing for it now. A layer with only a full address pays it ([D-527](../architecture-debt.md)).
+  both pays nothing for it now. ~~A layer with only a full address pays it ([D-527](../architecture-debt.md)).~~ *(Amended 2026-12-10, D-527
+  repaid:)* a full address is held as its word ids alone, flat — no word records, no strings of its own, no array per
+  address — and its candidates are the addresses carrying the request's rarest anchoring word, judged by the length of
+  its postings before any set is gathered; past 2,000 of them, those the most of the request's other words (the house
+  number among them) agree with are scored, as for streets, where an arbitrary 20,000 were. A layer with only a full
+  address costs about twice a structured one, 134 bytes a point, with the same p99 (§4).
 - **A street-type word misspelt** (*Cadesi*, *Swkak*, *Bulvrı*, *Streeet*) is still the type, when it is within the
   fuzzy distance of one and is not a word of the index's own vocabulary (*Sakarya* is not *sk*). INFERRED (§5.9 (9)).
 - **Up to three words before a street-type word are the street's**: a match of one of them to a locality word counts
@@ -313,6 +329,10 @@ ADR-258 §5.3's parameters, with these differences for a locator:
 14. `matchOutOfRange` and `locationType` accepted with any value (§5.6).
 15. *(Added 2026-12-10, D-525 — after the confirmation below, so not covered by it and open for confirmation.)* An idle
     index is let go after a day (`Graticula:Locators:IdleMinutes`, 1,440), looked for at most once a minute (§5.3).
+16. *(Added 2026-12-10, D-525 repaid — after every confirmation below, so open for confirmation.)* A built index kept on
+    the node's disk under StatePath by default (`Graticula:Locators:PersistIndexes`, true), its file holding the layer's
+    addresses as the layer does; read back only while its stamp and a registered table's version hold; removed with its
+    locator, with a day unasked, or once older than the idle limit with nothing holding it (§5.3).
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named an English street's number written before it, which changes Photon's labels too among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 
