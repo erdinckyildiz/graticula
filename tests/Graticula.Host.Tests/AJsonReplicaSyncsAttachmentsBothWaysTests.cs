@@ -52,9 +52,37 @@ public sealed class AJsonReplicaSyncsAttachmentsBothWaysTests(OneStartedNode sta
             await client.SendAsync(HttpMethod.Post, $"{layer.Feature}/{first}/deleteAttachments", ReplicaClient.Form(
                 ("attachmentIds", removed.ToString(System.Globalization.CultureInfo.InvariantCulture))));
 
-            JsonElement down = await client.DownloadSyncAsync(layer, replicaId, generation, format: "json");
-            string path = await client.FetchAsync(down, directory, "changes.json");
-            JsonElement attachments = JsonDocument.Parse(await File.ReadAllTextAsync(path)).RootElement.GetProperty("edits")[0].GetProperty("attachments");
+            // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on CI's
+            // shared database another test's open writer can end this window before some or all of the edits above: they
+            // are not lost, they come in the next sync. Asked again from the same generation, as a device whose sync came
+            // back short would, for at most thirty seconds — as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does
+            // (D-498); this JSON twin was missed then and failed on CI run 48756571023 (2026-12-11) with no edits at all.
+            JsonElement down = default;
+            JsonElement attachments = default;
+
+            for (int attempt = 0; attempt < 30; attempt++)
+            {
+                if (attempt > 0)
+                {
+                    await Task.Delay(1000);
+                }
+
+                down = await client.DownloadSyncAsync(layer, replicaId, generation, format: "json");
+                string path = await client.FetchAsync(down, directory, $"changes-{attempt}.json");
+                JsonElement edits = JsonDocument.Parse(await File.ReadAllTextAsync(path)).RootElement.GetProperty("edits");
+
+                if (edits.GetArrayLength() > 0
+                    && edits[0].GetProperty("attachments") is { } seen
+                    && seen.GetProperty("adds").GetArrayLength() > 0
+                    && seen.GetProperty("updates").GetArrayLength() > 0
+                    && seen.GetProperty("deleteIds").GetArrayLength() > 0)
+                {
+                    attachments = seen;
+                    break;
+                }
+            }
+
+            Assert.True(attachments.ValueKind == JsonValueKind.Object, "Thirty seconds of syncs from one generation never carried the three attachment changes.");
 
             JsonElement insert = Assert.Single(attachments.GetProperty("adds").EnumerateArray());
             Assert.Equal("server-added.png", insert.GetProperty("name").GetString());
