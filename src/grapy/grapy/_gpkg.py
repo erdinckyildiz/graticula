@@ -28,12 +28,17 @@ OID = "OBJECTID"
 
 # Both vocabularies: AddField's words (SHORT, LONG, TEXT …) and a Field's own type words (SmallInteger, Integer, String …),
 # which is what Describe hands back and a template carries.
+# A GUID field is TEXT(38) and a big integer BIGINT (2026-12-10, D-417): ArcGIS Pro 3.7 writes a GUID field in a
+# GeoPackage as TEXT(38) and reads it back as a String of 38 (measured), and grapy stored GUID as TEXT (String, 255) and
+# BIGINTEGER as INTEGER, which read back as Integer. Pro itself writes a big integer as INTEGER and a long as MEDIUMINT;
+# grapy's longs have always been INTEGER, so BIGINT is the declared type that tells the two apart without changing
+# every existing file's Integer fields (INFERRED: GDAL and SQLite read BIGINT as a 64-bit integer).
 _TYPES = {
-    "SHORT": "SMALLINT", "LONG": "INTEGER", "BIGINTEGER": "INTEGER", "FLOAT": "FLOAT", "DOUBLE": "DOUBLE",
-    "TEXT": "TEXT", "DATE": "DATETIME", "GUID": "TEXT", "BLOB": "BLOB",
+    "SHORT": "SMALLINT", "LONG": "INTEGER", "BIGINTEGER": "BIGINT", "FLOAT": "FLOAT", "DOUBLE": "DOUBLE",
+    "TEXT": "TEXT", "DATE": "DATETIME", "GUID": "TEXT(38)", "BLOB": "BLOB",
     "SMALLINTEGER": "SMALLINT", "INTEGER": "INTEGER", "SINGLE": "FLOAT", "STRING": "TEXT",
 }
-_BACK = {"SMALLINT": "SmallInteger", "MEDIUMINT": "Integer", "INTEGER": "Integer", "INT": "Integer",
+_BACK = {"SMALLINT": "SmallInteger", "MEDIUMINT": "Integer", "INTEGER": "Integer", "INT": "Integer", "BIGINT": "BigInteger",
          "FLOAT": "Single", "REAL": "Double", "DOUBLE": "Double", "TEXT": "String", "DATETIME": "Date",
          "DATE": "Date", "BLOB": "Blob", "BOOLEAN": "SmallInteger"}
 _SHAPES = {"POINT": "Point", "MULTIPOINT": "Multipoint", "LINESTRING": "Polyline", "MULTILINESTRING": "Polyline",

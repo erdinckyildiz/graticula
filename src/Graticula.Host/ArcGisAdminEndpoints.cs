@@ -19,7 +19,7 @@ namespace Graticula.Host;
 
 /// <summary>
 /// ArcGIS's layer administration operations on a hosted feature layer: <c>addToDefinition</c>,
-/// <c>deleteFromDefinition</c> and <c>truncate</c>.
+/// <c>deleteFromDefinition</c>, <c>truncate</c> and — for contingent values only — <c>updateDefinition</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -61,6 +61,8 @@ internal static partial class ArcGisAdminEndpoints
                 app.MapPost($"/rest/admin/services{folder}/{service}/{{layerId:int}}/deleteFromDefinition", DeleteFromDefinitionAsync)
                     .Governed(SharingGovernedExtensions.ByPrivilege).DisableAntiforgery();
                 app.MapPost($"/rest/admin/services{folder}/{service}/{{layerId:int}}/truncate", TruncateAsync)
+                    .Governed(SharingGovernedExtensions.ByPrivilege).DisableAntiforgery();
+                app.MapPost($"/rest/admin/services{folder}/{service}/{{layerId:int}}/updateDefinition", UpdateLayerDefinitionAsync)
                     .Governed(SharingGovernedExtensions.ByPrivilege).DisableAntiforgery();
             }
         }
@@ -282,6 +284,14 @@ internal static partial class ArcGisAdminEndpoints
 
         IFormCollection form = await FormAsync(context, cancellation).ConfigureAwait(false);
 
+        // ADR-312 §5.5, amended 2026-12-10 (D-475): a definition carrying contingent values goes to their door.
+        if (ContingentDefinition(form["deleteFromDefinition"].ToString()) is { } contingent)
+        {
+            await ContingentValueEndpoints.DeleteFromDefinitionAsync(context, found, contingent, contexts, catalog, audit, cancellation)
+                .ConfigureAwait(false);
+            return;
+        }
+
         if (!TryDefinition(form["deleteFromDefinition"].ToString(), adding: false, out List<HostedDataEndpoints.FieldDesign> fields, out string? error))
         {
             await RefuseAsync(context, 400, error!).ConfigureAwait(false);
@@ -299,6 +309,67 @@ internal static partial class ArcGisAdminEndpoints
         }
 
         await Results.Json(new { success = true }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A layer's <c>updateDefinition</c> — <b>contingent values only</b> (ADR-312 §5.5, amended 2026-12-10, D-475). Every
+    /// other key is refused by name: a layer's fields, domains, subtypes and drawing are changed on its Studio pages here,
+    /// and a caller told <c>success</c> about a half-applied definition builds on the half that is not there.
+    /// </summary>
+    private static async Task UpdateLayerDefinitionAsync(
+        HttpContext context,
+        string serviceName,
+        int layerId,
+        CatalogFallback services,
+        PostgresLayerCatalog layers,
+        ServiceContexts contexts,
+        IAdminCatalog catalog,
+        IAuditLog audit,
+        CancellationToken cancellation)
+    {
+        if (await LayerAsync(context, services, layers, serviceName, layerId, "change the definition of", cancellation)
+            .ConfigureAwait(false) is not { } found)
+        {
+            return;
+        }
+
+        IFormCollection form = await FormAsync(context, cancellation).ConfigureAwait(false);
+        string text = form["updateDefinition"].ToString();
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            await RefuseAsync(context, 400, "'updateDefinition' is required.").ConfigureAwait(false);
+            return;
+        }
+
+        if (ContingentDefinition(text) is { } contingent)
+        {
+            await ContingentValueEndpoints.UpdateDefinitionAsync(context, found, contingent, contexts, catalog, audit, cancellation)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        string said;
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(text);
+            said = document.RootElement.ValueKind == JsonValueKind.Object
+                ? string.Join(", ", document.RootElement.EnumerateObject().Select(p => p.Name))
+                : string.Empty;
+        }
+        catch (JsonException)
+        {
+            await RefuseAsync(context, 400, "'updateDefinition' is not valid JSON.").ConfigureAwait(false);
+            return;
+        }
+
+        await RefuseAsync(
+            context, 400,
+            (said.Length == 0 ? "'updateDefinition' must be a JSON object. " : $"'updateDefinition' carries {said}. ")
+            + "A layer's updateDefinition here changes contingentValuesDefinition only; a layer's fields, domains, subtypes "
+            + "and drawing are changed on its pages in Studio, and the service's properties by the service's updateDefinition. "
+            + "Nothing was applied.").ConfigureAwait(false);
     }
 
     private static async Task TruncateAsync(
@@ -390,7 +461,7 @@ internal static partial class ArcGisAdminEndpoints
 
     private static bool IsTrue(string value) => value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The <c>addToDefinition</c> object when it carries a <c>contingentValuesDefinition</c>, or null.</summary>
+    /// <summary>An <c>addToDefinition</c>, <c>deleteFromDefinition</c> or <c>updateDefinition</c> object when it carries a <c>contingentValuesDefinition</c>, or null.</summary>
     /// <param name="json">The parameter's value.</param>
     /// <returns>The object, cloned, or null.</returns>
     internal static JsonElement? ContingentDefinition(string? json)

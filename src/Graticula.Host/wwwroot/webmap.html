@@ -23,6 +23,7 @@
 <script src="session.js"></script>
 <link rel="stylesheet" href="ol.css">
 <link rel="stylesheet" href="webmap-form.css">
+<link rel="stylesheet" href="webmap-popup.css">
 <script src="ol.js"></script>
 
 <style>
@@ -285,9 +286,14 @@
   .popfields td:nth-child(2) { overflow-wrap: anywhere; }
   .popfields .popfmt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   /* ADR-122: a pop-up's text and image. */
-  .popcontent { border: 0; padding: 0; margin: 6px 0; display: flex; gap: 12px; flex-wrap: wrap; }
+  .popcontent { border: 0; padding: 0; margin: 6px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
   .popcontent legend { padding: 0; font-size: 12px; color: var(--muted); }
   .ptext { margin: 4px 0 8px; line-height: 1.45; }
+  /* D-552: which of a pop-up's expressions were not calculated, and why. */
+  .pnote { margin: 6px 12px 8px; font-size: 12px; color: var(--muted); }
+  .pnote p { margin: 0 0 2px; }
+  .pnote ul { margin: 0; padding-left: 18px; }
+  .pnote li { overflow-wrap: anywhere; }
   .pimage { display: block; max-width: 100%; max-height: 220px; margin-top: 6px; border-radius: 4px; }
   .popmode-fields .poptextpart, .popmode-fields .poptexthead { display: none; }
   .popmode-text .popfieldshead, .popmode-text .popshow,
@@ -540,7 +546,8 @@
               box-shadow: 0 10px 28px -18px rgba(0,0,0,.45); font-size: 12.5px; }
   #identify[hidden] { display: none; }
   #identify .top { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-                   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--surface); }
+                   border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--surface);
+                   z-index: 2; /* above a pop-up's SVG charts as the card scrolls (UX re-check of 2026-12-10) */ }
   #identify .top b { flex: 1; }
   #identify h3 { font-size: 12px; margin: 10px 10px 4px; color: var(--accent-ink); }
   #identify table { border-collapse: collapse; width: 100%; margin-bottom: 4px; }
@@ -967,12 +974,24 @@
 <script src="number-text.js" defer></script>
 <script src="arcade-featureset.js" defer></script>
 <script src="form-info.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
 <script src="webmap.js" defer></script>
+<script src="studio-menu.js" defer></script>
 <script src="contingent.js" defer></script>
 <script src="contingent-editor.js" defer></script>
 <script src="form-multichoice.js" defer></script>
+<script src="form-attachments.js" defer></script>
+<script src="form-related.js" defer></script>
 <script src="webmap-form.js" defer></script>
 <script src="webmap-form-featuresets.js" defer></script>
+<script src="popup-arcade.js" defer></script>
+<script src="webmap-popup-arcade.js" defer></script>
+<script src="popup-elements.js" defer></script>
+<script src="webmap-popup-elements.js" defer></script>
+<script src="webmap-popup-panel.js" defer></script>
+<script src="popup-elements-author.js" defer></script>
+<script src="webmap-popup-designer.js" defer></script>
 <script src="webmap-table-form.js" defer></script>
 </body>
 </html>

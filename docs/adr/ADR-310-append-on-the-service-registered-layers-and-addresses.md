@@ -141,8 +141,15 @@ serves it from a schema other than `hosted` ([ADR-058](ADR-058-the-datastore-sch
 [ADR-207](ADR-207-attachments-and-history-on-registered-layers.md), [ADR-208](ADR-208-a-registered-mysql-database-is-served-like-postgis.md),
 [ADR-210](ADR-210-a-registered-sql-server-database-is-served-to-read.md) and [ADR-211](ADR-211-attached-duckdb-and-motherduck-tables-are-edited.md) edit them, and the
 v1 scope says *read/write where rights allow*. What stays refused on a registered layer, each in a sentence and with nothing
-written: `truncateExisting` (emptying a table in the database it was registered from is that database's owner's), `upsert`,
-and a source this server only reads (`Writable` false). The native `POST /admin/hosted/{layer}/append` is **unchanged** and still
+written: `truncateExisting` (emptying a table in the database it was registered from is that database's owner's), ~~`upsert`,~~
+and a source this server only reads (`Writable` false). *Amended 2026-12-10 (D-465):* `upsert` is offered. The file's keys are
+looked up through the layer's own query — an `IN` list rebuilt by the where clause parser, so each engine finds them in its own
+dialect and no key reaches SQL as text — and a matched row becomes an update (its object id the feature's, its geometry the
+file's unless `updateGeometry=false`) in the same one batch as the adds, with ADR-116's rules: a key twice in the file or held
+by two features is refused with nothing written, `skipUpdates` and `skipInserts` hold. Matched on a whole-number or text field
+the file writes; a layer with no object id column, and matching on a GlobalID, are refused by name (`INFERRED`: whose GlobalID
+an unmatched row's add carries is not settled). Measured on a registered PostGIS table; the other engines share the path and
+were not run. The native `POST /admin/hosted/{layer}/append` is **unchanged** and still
 refuses a registered layer ([ADR-103](ADR-103-a-hosted-layer-is-updated-from-a-file.md) condition 2's test holds).
 
 A registered layer's document says `supportsAppend` when its caller may add features (`Create` in the capabilities the document
@@ -157,6 +164,11 @@ same) and keeps one list rather than two.
 One GeoJSON `Feature` on each line, blank lines ignored, read into a feature collection and by the GeoJSON reader, so its
 limits and its CRS rule (4326) apply. A line that is not a JSON object is refused with its number; an upload is the only way in
 (an item has no JSON Lines type here). `INFERRED` ([D-467](../architecture-debt.md)): the reference does not say what a line holds.
+*Amended 2026-12-10 (D-467):* a line in ArcGIS's shape — `attributes` and no `type` — is refused by its number and named as
+an ArcGIS JSON feature, rather than read as a GeoJSON feature with no properties. Esri's 12.2 page lists `jsonl` as
+*Javascript Object Notation Lines* and nothing more; ArcGIS Velocity documents Esri JSON features one per line
+(<https://doc.esri.com/en/arcgis-velocity/latest/ingest/esrijson.html>), which is why the other shape is named rather than
+ignored. Which shape a reference feature service means stays `INFERRED`.
 
 ### 5.4 `layerMappings` over a file that holds one table
 
@@ -190,7 +202,9 @@ countries as `findAddressCandidates` does. `appendSourceInfo` also now carries t
 **An unmatched row is not written, and is reported** (`INFERRED`, [D-466](../architecture-debt.md)): the public references say
 nothing. The ArcGIS `append` answer and the native import and update answers carry
 `geocoding {rows, matchedCount, unmatchedCount, unmatchedRows}` (the first hundred row numbers); a table nothing matched is
-refused. `publish` has no place for it (D-466).
+refused. ~~`publish` has no place for it (D-466).~~ *Amended 2026-12-10 (D-466, `INFERRED`):* the portal's `publish`
+answer carries the same `geocoding` object in its service entry, beside the members ArcGIS answers, and the published
+layer's description begins with a sentence naming the rows that were not located (the first hundred, and how many more).
 
 ### 5.6 Not built, and why
 

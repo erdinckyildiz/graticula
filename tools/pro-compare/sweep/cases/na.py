@@ -359,6 +359,28 @@ def _(ap, I, O):
     copy(ap, layer, "SALines", O("lines"))
 
 
+def _timed_service_area(ap, I, O, name, mode, breaks):
+    ap.env.workspace = I["gdb"]  # Pro: ERROR 030152 when the current workspace is a folder
+    layer = _layer(ap.na.MakeServiceAreaAnalysisLayer(timed_network(ap, I), name, mode, "FROM_FACILITIES", breaks,
+                                                      output_type="LINES"))
+    ap.na.AddLocations(layer, "Facilities", facilities(ap, I))
+    ap.na.Solve(layer)
+    copy(ap, layer, "SALines", O("lines"))
+
+
+@case("na.MakeServiceAreaAnalysisLayer.Driving")
+def _(ap, I, O):
+    """D-416 (2026-12-10): a service area's lines under a time impedance on a network with Length and Minutes — which
+    costs' FromCumul_/ToCumul_ Pro writes."""
+    _timed_service_area(ap, I, O, "sa_drive", "Driving", [2, 4])
+
+
+@case("na.MakeServiceAreaAnalysisLayer.WalkTimed")
+def _(ap, I, O):
+    """D-416 (2026-12-10): the same under a distance impedance whose mode names Minutes as its time attribute."""
+    _timed_service_area(ap, I, O, "sa_walkt", "Walk", [200, 400])
+
+
 @case("na.MakeODCostMatrixAnalysisLayer")
 def _(ap, I, O):
     layer = _layer(ap.na.MakeODCostMatrixAnalysisLayer(network(ap, I), "mk_od"))

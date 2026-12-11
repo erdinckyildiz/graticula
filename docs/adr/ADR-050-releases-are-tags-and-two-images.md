@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `ACCEPTED` |
 | **Confidence** | `HIGH` for the registry and the trigger · `MEDIUM` for the tag scheme |
-| **Decided** | 2026-09-02 · **amended 2026-09-10** (§5a: the 1.0 trigger fired) |
+| **Decided** | 2026-09-02 · **amended 2026-09-10** (§5a: the 1.0 trigger fired) · **amended 2026-12-11** (§5b: 2.0.0) |
 | **Answers** | the release half of [Q-72](../open-questions.md), and closes [D-19](../architecture-debt.md) |
 | **Supersedes** | — |
 | **Superseded by** | — |
@@ -148,6 +148,27 @@ pushed, and it is the one gate that has already refused a release — `v1.0.0` w
 rehearsal failed, and **nothing was published**. The tag is left standing rather than deleted,
 because the record is accurate: it was tagged, the gate refused, and the repair is in the next
 patch.
+
+## 5b. Amendment, 2026-12-11 — the major version moves to 2
+
+**The version is `2.0.0` from 2026-12-11, and the patch still advances on every commit** — owner
+decision, asked whether the night's debts and the Model Context Protocol surface
+([ADR-341](ADR-341-an-ai-client-reaches-graticula-over-mcp.md)) should be published as `1.0.541`:
+*"Bence mcp v2 olarak çıksın"*, and then, asked whether that meant everything as `2.0.0` or MCP
+separately, *"Hepsi v2.0.0 olsun"*. Like §5a this is a parameter of the decision rather than a new
+one: a release is still a tag and still publishes two images. Three things follow:
+
+1. **`2.0` marks a capability, not a break.** Under semantic versioning a major version says the
+   interface broke. Nothing did: every `1.0.z` deployment upgrades to `2.0.0` the way it upgraded
+   from one patch to the next — the image is replaced and the schema migrations run forward
+   (minimum reader 87, unchanged by this release) — and no endpoint, configuration key or file
+   format was withdrawn. A reader who takes `2` to mean *read the upgrade notes for breakage* will
+   find none, and this paragraph is where that is said rather than left to be assumed.
+2. **There is one line, and it is `2.0.x`.** No `1.0.x` line is maintained beside it, for the same
+   reason §5a gave for older patches: the fix is always in the newest. [SECURITY.md](../../SECURITY.md)
+   says so.
+3. **Nothing in the workflow keys on the number.** `release.yml` takes any `v*` tag; only `v0.*` is
+   a pre-release. The `1.0.z` tags stay as they are.
 
 ## 6. Consequences
 

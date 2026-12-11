@@ -284,6 +284,13 @@ public static class Program
             clientCertificates, settings.TrustedProxies,
             services.GetRequiredService<ILogger<Graticula.Host.Pki.ClientCertificates>>()));
 
+        // D-486: the authorities set from the admin API, read at start and every RefreshSeconds, so each node follows a
+        // change without a restart.
+        builder.Services.AddHostedService(services => new ClientCertificateAuthorityRefresh(
+            services.GetRequiredService<Graticula.Host.Pki.ClientCertificates>(), services,
+            TimeSpan.FromSeconds(clientCertificates.RefreshSeconds),
+            services.GetRequiredService<ILogger<ClientCertificateAuthorityRefresh>>()));
+
         // <b>Registered so a handler can be given it rather than reaching for
         // configuration again.</b> Added with Q-113's response ceiling: the query
         // handler needs one number from here, and re-reading `IConfiguration` inside
@@ -310,7 +317,10 @@ public static class Program
         }
 
         // ADR-326: each locator's index on this node, built from its layer.
-        builder.Services.AddSingleton(locators);
+        // D-525: each index is also kept on this node's disk, under StatePath, so a restart reads it instead of building it.
+        builder.Services.AddSingleton(locators.IndexDirectory is null && locators.Persist
+            ? locators with { IndexDirectory = System.IO.Path.Combine(settings.StatePath, "locators") }
+            : locators);
         builder.Services.AddSingleton<Graticula.Host.Geocoding.LocatorIndexes>();
         builder.Services.AddHostedService<BackupScheduler>();
 
@@ -741,6 +751,10 @@ public static class Program
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IItemResourceStore>(services =>
             new PostgresItemResourceStore(services.GetRequiredService<NpgsqlDataSource>()));
 
+        // ADR-321 §5.7, D-504: the files a member keeps for the apps they use, as Portal's user app resources.
+        builder.Services.AddSingleton<Graticula.Platform.Identity.IUserResourceStore>(services =>
+            new PostgresUserResourceStore(services.GetRequiredService<NpgsqlDataSource>()));
+
         // ADR-267: an item's metadata document and the comments members leave on it.
         builder.Services.AddSingleton<Graticula.Platform.Catalog.IItemMetadataStore>(services =>
             new PostgresItemMetadataStore(services.GetRequiredService<NpgsqlDataSource>()));
@@ -993,9 +1007,11 @@ public static class Program
             services.GetRequiredService<TimeProvider>(),
             services.GetRequiredService<ILogger<WebhookDeliverer>>()));
 
-        builder.Services.AddSingleton<IAuditLog>(services => new WebhookAuditLog(
+        // ADR-341 §5.8: outermost, so a row written during an MCP tool call says so to the store and to the webhook alike.
+        builder.Services.AddSingleton<Graticula.Host.Mcp.McpPipeline>();
+        builder.Services.AddSingleton<IAuditLog>(services => new Graticula.Host.Mcp.McpAuditLog(new WebhookAuditLog(
             new PostgresAuditLog(services.GetRequiredService<NpgsqlDataSource>()),
-            services.GetRequiredService<WebhookRaiser>()));
+            services.GetRequiredService<WebhookRaiser>())));
 
         /*
           <b>The request log is a singleton because it owns a queue and a background
@@ -1098,7 +1114,8 @@ public static class Program
             builder.Configuration,
             services.GetRequiredService<ILogger<SiteNode>>(),
             services.GetRequiredService<PinnedServices>(),
-            services.GetRequiredService<ServerLogBuffer>()));
+            services.GetRequiredService<ServerLogBuffer>(),
+            services.GetRequiredService<IHostApplicationLifetime>()));
         builder.Services.AddHostedService(services => services.GetRequiredService<SiteNode>());
 
         // ADR-319: the platform store's primary and standby, watched; inactive where the store names one host.
@@ -1207,6 +1224,10 @@ public static class Program
         // the reason. Disposing flushes every logger provider.
         await using WebApplication app = builder.Build();
 
+        // <b>ADR-341: the whole pipeline, captured before anything else is added to it</b>, so an MCP tool's request runs
+        // through exactly what the listener's requests run through. First, or a middleware registered before it is skipped.
+        app.Use(app.Services.GetRequiredService<Graticula.Host.Mcp.McpPipeline>().Capture);
+
         // ADR-012 phase 0 item 2: who reloads what when another node of the site announces a change.
         {
             SiteAnnouncements site = app.Services.GetRequiredService<SiteAnnouncements>();
@@ -1246,7 +1267,15 @@ public static class Program
             NpgsqlDataSource datastorePool = app.Services.GetRequiredKeyedService<NpgsqlDataSource>(DatastorePool);
             LayerConnections layerPools = app.Services.GetRequiredService<LayerConnections>();
             restores.ClearOtherPools = () => { datastorePool.Clear(); layerPools.ClearPools(); };
-            site.On(RestoreGate.Announcement, detail => { restores.Heard(detail); return Task.CompletedTask; });
+            // D-490's test makes one node deaf to the announcement, as a node whose listening session is down is; its
+            // heartbeat must close it all the same.
+            if (!string.Equals(Environment.GetEnvironmentVariable("GRATICULA_TEST_DEAF_TO_RESTORE"), "1", StringComparison.Ordinal))
+            {
+                site.On(RestoreGate.Announcement, detail => { restores.Heard(detail); return Task.CompletedTask; });
+            }
+
+            // D-490: and the marker, read by every heartbeat, closes a node that did not hear.
+            app.Services.GetRequiredService<SiteNode>().RestoreSeen = restores.Heard;
 
             if (app.Services.GetRequiredService<ITileCache>() is FileSystemTileCache tileCache)
             {
@@ -1263,9 +1292,31 @@ public static class Program
             }
 
             SiteNode thisNode = app.Services.GetRequiredService<SiteNode>();
-            site.On(SiteAnnouncements.Machine, named => named == thisNode.Name
-                ? thisNode.RefreshStateAsync(CancellationToken.None)
-                : Task.CompletedTask);
+            StoreFailover failoverWatch = app.Services.GetRequiredService<StoreFailover>();
+            site.On(SiteAnnouncements.Machine, named =>
+            {
+                if (named == thisNode.Name)
+                {
+                    return thisNode.RefreshStateAsync(CancellationToken.None);
+                }
+
+                // D-497: another machine changed -- stopped, say -- so the failover's witnesses are read again at once.
+                failoverWatch.ReadPeersSoon();
+                return Task.CompletedTask;
+            });
+
+            // D-497: a node stopped on purpose tells the others, which then stop counting it a witness -- at once, from the
+            // announcement itself, so a primary lost in the second before their next round does not find it still listed.
+            site.OnInline(SiteAnnouncements.Left, named =>
+            {
+                if (named != thisNode.Name)
+                {
+                    failoverWatch.Departed(named);
+                }
+            });
+
+            thisNode.AnnounceMachine = () => site.AnnounceAsync(
+                SiteAnnouncements.Machine, thisNode.Name, 1000, SiteAnnouncements.Left, thisNode.Name);
         }
 
         // <b>Every request as it arrived, while Pro's publishing calls are recorded</b> (dev only, ADR-191 condition 2):
@@ -2141,6 +2192,10 @@ public static class Program
             }
         });
 
+        // ADR-329, D-563: a signed-in ArcGIS client's refusal is HTTP 200 with the code in the body, as ArcGIS answers it,
+        // because the ArcGIS API for Python sends any 4xx again without its token. After authentication, which it reads.
+        app.Use((context, next) => SignedInRefusals.InvokeAsync(context, () => next(context)));
+
         // After authentication, so setup is the only surface an unconfigured
         // server exposes, and before the endpoints, so nothing is reachable
         // around it.
@@ -2497,6 +2552,22 @@ public static class Program
             settings.RequireHttps ? "https" : "http",
             settings.ListenAddress,
             settings.Port);
+
+        // D-497's test: a stop on purpose, as SIGTERM or Ctrl+C is, which the harness cannot send to a child process on
+        // Windows -- it can only kill one. The file's appearance stops the host the way the platform's signal would.
+        if (Environment.GetEnvironmentVariable("GRATICULA_TEST_STOP_FILE") is { Length: > 0 } stopFile)
+        {
+            IHostApplicationLifetime lifetime = app.Lifetime;
+            _ = Task.Run(async () =>
+            {
+                while (!File.Exists(stopFile) && !lifetime.ApplicationStopping.IsCancellationRequested)
+                {
+                    await Task.Delay(200).ConfigureAwait(false);
+                }
+
+                lifetime.StopApplication();
+            });
+        }
 
         await app.RunAsync().ConfigureAwait(false);
         return 0;
@@ -2863,7 +2934,10 @@ public static class Program
     {
         // ADR-319 §5.6: one round of the store's watch before anything is read, so an old primary that has come back
         // beside a newer one is fenced before this node could be sent to it.
-        await services.GetRequiredService<StoreFailover>().ObserveAsync(CancellationToken.None).ConfigureAwait(false);
+        // D-496: a node that remembers no timeline writes to no primary until that round, or a later one, reaches every host.
+        StoreFailover storeWatch = services.GetRequiredService<StoreFailover>();
+        storeWatch.WriteOnlyOnceEveryHostIsSeen();
+        await storeWatch.ObserveAsync(CancellationToken.None).ConfigureAwait(false);
 
         NpgsqlDataSource dataSource = services.GetRequiredService<NpgsqlDataSource>();
         PostgresPlatformSchemaStore store = new(dataSource);
@@ -2930,7 +3004,9 @@ public static class Program
         // nodes an operator says the site has (Graticula:Nodes), or the nodes seen in the last thirty seconds where
         // more are running than that says. And each node keeps one connection open per data source that serves a
         // pinned service (ADR-218), which the ceiling above does not count.
-        int nodes = await SiteNodes.CountForBudgetAsync(dataSource, services.GetRequiredService<IConfiguration>(), CancellationToken.None)
+        int nodes = await SiteNodes.CountForBudgetAsync(
+                dataSource, services.GetRequiredService<IConfiguration>(), CancellationToken.None,
+                services.GetRequiredService<SiteNode>().Name)
             .ConfigureAwait(false);
         int pinnedSources = await SiteNodes.PinnedSourcesAsync(dataSource, CancellationToken.None).ConfigureAwait(false);
 
@@ -3542,6 +3618,7 @@ public static class Program
         Graticula.Host.Geocoding.GeocodeServerEndpoints.MapLocators(app);  // ADR-326: point-address locators, items made at run time
         HostedDataEndpoints.Map(app);
         OAuthEndpoints.Map(app);
+        Graticula.Host.Mcp.McpEndpoints.Map(app);  // ADR-341: AI clients over the Model Context Protocol
         ArcGisAdminEndpoints.Map(app);
         TenantEndpoints.Map(app);
         PartnershipEndpoints.Map(app);

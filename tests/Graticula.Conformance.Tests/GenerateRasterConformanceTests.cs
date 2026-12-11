@@ -30,6 +30,8 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
     private static readonly int[] Ranges = [0, 30, 30, 90];
     private static readonly int[] Classes = [1, 2];
     private static readonly string[] Names = ["dem"];
+    private static readonly string[] TwoNames = ["dem", "g"];
+    private static readonly int[] WebMercator = [3857, 102100];
 
     private static HttpClient Unverified() => new(new HttpClientHandler
     {
@@ -214,7 +216,7 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
                 (new Dictionary<string, string> { ["rasterFunction"] = "Slope", ["functionArguments"] = input, ["outputName"] = Json(new { itemId = "abc" }) }, "existing item"),
                 (new Dictionary<string, string> { ["rasterFunction"] = "<RasterFunctionTemplate/>", ["outputName"] = Json(new { serviceProperties = new { name = "zz_x" } }) }, ".rft.xml"),
                 (new Dictionary<string, string> { ["rasterFunction"] = "Slope", ["functionArguments"] = input, ["outputName"] = Json(new { serviceProperties = new { name = "zz_x" } }), ["outputRasterProperties"] = Json(new { SensorName = "x" }) }, "outputRasterProperties"),
-                (new Dictionary<string, string> { ["rasterFunction"] = "Slope", ["functionArguments"] = input, ["outputName"] = Json(new { serviceProperties = new { name = "zz_x" } }), ["context"] = Json(new { cellSize = 5 }) }, "cellSize"),
+                (new Dictionary<string, string> { ["rasterFunction"] = "Slope", ["functionArguments"] = input, ["outputName"] = Json(new { serviceProperties = new { name = "zz_x" } }), ["context"] = Json(new { mask = new { url = "x" } }) }, "mask"),
                 (new Dictionary<string, string> { ["rasterFunction"] = "Slope", ["functionArguments"] = input, ["outputName"] = Json(new { serviceProperties = new { name = dem } }) }, "already exists"),
             })
             {
@@ -661,6 +663,389 @@ public sealed class GenerateRasterConformanceTests : ArcGisClient
                 - (int)Math.Round(described.GetProperty("extent").GetProperty("xmin").GetDouble() * 100));
             Assert.Equal("200", await IdentifyAsync(http, token, url, "30.025,40.975"));
             Assert.Equal("400", await IdentifyAsync(http, token, url, "30.125,40.975"));
+        }
+        finally
+        {
+            foreach (string name in made)
+            {
+                using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
+                remove.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage _ = await http.SendAsync(remove);
+            }
+        }
+    }
+
+    /// <summary>
+    /// D-524: a spatial analysis is not queued behind GenerateRaster runs. Two large runs are submitted, so under the one
+    /// queue ADR-222 began with a CreateBuffers submitted after them waited for both; with a slot of its own it finishes
+    /// while the second run is still waiting or running. The runs are cancelled once that is seen.
+    /// </summary>
+    [Fact]
+    public async Task A_spatial_analysis_is_not_queued_behind_raster_runs()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        using HttpClient http = Unverified();
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string dem = $"zz_q_{stamp}";
+        string input = (Environment.GetEnvironmentVariable(QueryCapabilityConformanceTests.LayerVariable) ?? "hosted/ci_buildings").Trim('/');
+        const string Analysis = "/rest/services/System/SpatialAnalysisTools/GPServer";
+        List<string> made = [dem, $"zz_q1_{stamp}", $"zz_q2_{stamp}"];
+        List<string> runs = [];
+
+        using (MultipartFormDataContent form = new())
+        {
+            form.Add(new ByteArrayContent(LargePlane(6144)), "file", "large.tif");
+            form.Add(new StringContent(dem), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, $"{root}/admin/coverages/upload") { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage uploaded = await http.SendAsync(upload);
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        }
+
+        try
+        {
+            foreach (string output in made.Skip(1))
+            {
+                (int status, JsonElement submitted) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/submitJob", new Dictionary<string, string>
+                {
+                    ["rasterFunction"] = "Slope",
+                    ["functionArguments"] = Json(new { Raster = new { url = $"{root}/rest/services/hosted/{dem}/ImageServer" } }),
+                    ["outputName"] = Json(new { serviceProperties = new { name = output } }),
+                    ["f"] = "json",
+                });
+                Assert.True(status == 200, submitted.ToString());
+                runs.Add(submitted.GetProperty("jobId").GetString()!);
+            }
+
+            (int asked, JsonElement buffering) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Analysis}/CreateBuffers/submitJob", new Dictionary<string, string>
+            {
+                ["inputLayer"] = Json(new { url = $"{root}/rest/services/{input}/FeatureServer/0" }),
+                ["distances"] = "[10]",
+                ["units"] = "Meters",
+                ["f"] = "json",
+            });
+            Assert.True(asked == 200, buffering.ToString());
+            string buffers = buffering.GetProperty("jobId").GetString()!;
+
+            string state = "";
+            for (int i = 0; i < 600 && state is not ("esriJobSucceeded" or "esriJobFailed" or "esriJobCancelled"); i++)
+            {
+                await Task.Delay(100);
+                (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Analysis}/CreateBuffers/jobs/{buffers}?f=json");
+                state = read.GetProperty("jobStatus").GetString()!;
+            }
+
+            // Read the moment the analysis is seen done: the second raster run cannot have finished unless both did.
+            (_, JsonElement second) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{runs[1]}?f=json");
+            Assert.Equal("esriJobSucceeded", state);
+            Assert.True(second.GetProperty("jobStatus").GetString() is "esriJobSubmitted" or "esriJobWaiting" or "esriJobExecuting",
+                $"The second raster run was {second.GetProperty("jobStatus").GetString()} when the analysis finished, so this did not show the analysis jumping the queue.");
+        }
+        finally
+        {
+            foreach (string job in runs)
+            {
+                await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/jobs/{job}/cancel", new Dictionary<string, string> { ["f"] = "json" });
+            }
+
+            foreach (string job in runs)
+            {
+                for (int i = 0; i < 240; i++)
+                {
+                    (_, JsonElement read) = await SendAsync(http, token, HttpMethod.Get, $"{root}{Service}/GenerateRaster/jobs/{job}?f=json");
+                    if (read.GetProperty("jobStatus").GetString() is "esriJobCancelled" or "esriJobSucceeded" or "esriJobFailed")
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(250);
+                }
+            }
+
+            foreach (string name in made)
+            {
+                using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
+                remove.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage _ = await http.SendAsync(remove);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A geographic image (EPSG:4326) of 8 × 8 cells of 0.01°, its north-west corner at (29.6, 40.95), each cell
+    /// <c>10 × column + row</c> — over the plane's ground, which lies in its column 4, row 3 (D-521).
+    /// </summary>
+    private static byte[] Geographic()
+    {
+        const int Cells = 8;
+        using MemoryStream file = new();
+        using BinaryWriter w = new(file);
+        float[] values = new float[Cells * Cells];
+
+        for (int row = 0; row < Cells; row++)
+        {
+            for (int column = 0; column < Cells; column++)
+            {
+                values[(row * Cells) + column] = (10 * column) + row;
+            }
+        }
+
+        byte[] image = new byte[values.Length * 4];
+        Buffer.BlockCopy(values, 0, image, 0, image.Length);
+        int imageAt = 8, scaleAt = imageAt + image.Length, tieAt = scaleAt + 24, geoAt = tieAt + 48, ifdAt = geoAt + 32;
+
+        w.Write("II"u8.ToArray());
+        w.Write((ushort)42);
+        w.Write(ifdAt);
+        w.Write(image);
+        foreach (double d in new[] { 0.01, 0.01, 0.0 }) w.Write(d);
+        foreach (double d in new[] { 0.0, 0.0, 0.0, 29.6, 40.95, 0.0 }) w.Write(d);
+        foreach (ushort k in new ushort[] { 1, 1, 0, 3, 1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326 }) w.Write(k);
+
+        (ushort Tag, ushort Type, int Count, int Value)[] tags =
+        [
+            (256, 3, 1, Cells), (257, 3, 1, Cells), (258, 3, 1, 32), (259, 3, 1, 1), (262, 3, 1, 1), (273, 4, 1, imageAt),
+            (277, 3, 1, 1), (278, 3, 1, Cells), (279, 4, 1, image.Length), (284, 3, 1, 1), (339, 3, 1, 3),
+            (33550, 12, 3, scaleAt), (33922, 12, 6, tieAt), (34735, 3, 16, geoAt),
+        ];
+
+        w.Write((ushort)tags.Length);
+        foreach ((ushort tag, ushort type, int count, int value) in tags)
+        {
+            w.Write(tag);
+            w.Write(type);
+            w.Write(count);
+
+            if (type == 3 && count == 1)
+            {
+                w.Write((ushort)value);
+                w.Write((ushort)0);
+            }
+            else
+            {
+                w.Write(value);
+            }
+        }
+
+        w.Write(0);
+        return file.ToArray();
+    }
+
+    /// <summary>
+    /// D-521: an input in another reference is carried onto the first input's grid. The plane is in EPSG:3857; added to it
+    /// is a geographic image whose cell over the plane's ground (29.644°E, 40.916°N: column 4, row 3) holds 43, so each
+    /// cell of the result is the plane's value and 43. Until D-521 the run was refused for its two references.
+    /// </summary>
+    [Fact]
+    public async Task An_input_in_another_reference_is_read_onto_the_first_inputs_grid()
+    {
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        using HttpClient http = Unverified();
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string plane = $"zz_pl_{stamp}", geographic = $"zz_geo_{stamp}", sum = $"zz_sum_{stamp}";
+        List<string> made = [];
+
+        foreach ((string name, byte[] content) in new[] { (plane, Plane()), (geographic, Geographic()) })
+        {
+            using MultipartFormDataContent form = new();
+            form.Add(new ByteArrayContent(content), "file", name + ".tif");
+            form.Add(new StringContent(name), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, $"{root}/admin/coverages/upload") { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage uploaded = await http.SendAsync(upload);
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+            made.Add(name);
+        }
+
+        try
+        {
+            made.Add(sum);
+            JsonElement result = await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Json(new
+                {
+                    rasterFunction = "RasterCalculator",
+                    rasterFunctionArguments = new
+                    {
+                        InputNames = TwoNames,
+                        Expression = "dem + g",
+                        Rasters = new object[]
+                        {
+                            new { url = $"{root}/rest/services/hosted/{plane}/ImageServer" },
+                            new { url = $"{root}/rest/services/hosted/{geographic}/ImageServer" },
+                        },
+                    },
+                }),
+                ["outputName"] = Json(new { serviceProperties = new { name = sum } }),
+                // The plane's own cell, named: with no cellSize the result takes the largest input cell (MAXOF).
+                ["context"] = Json(new { cellSize = Cell }),
+            });
+            string url = result.GetProperty("url").GetString()!;
+
+            (_, JsonElement described) = await SendAsync(http, token, HttpMethod.Get, $"{url}?f=json");
+            Assert.Contains(described.GetProperty("extent").GetProperty("spatialReference").GetProperty("wkid").GetInt32(), WebMercator);
+            Assert.Equal("143", await IdentifyAsync(http, token, url, At(0, 0)));
+            Assert.Equal("293", await IdentifyAsync(http, token, url, At(15, 15)));
+
+            // No cellSize is MAXOF, as Esri's cell-size page documents the default (owner decision 2026-12-11): the
+            // geographic input's 0.01 degree cell, carried into Web Mercator near 41 degrees north, is near 1.3 km, so
+            // the result is one cell over the plane's 160 m rather than the plane's 10 m grid.
+            string coarse = $"zz_max_{stamp}";
+            made.Add(coarse);
+            JsonElement maxof = await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Json(new
+                {
+                    rasterFunction = "RasterCalculator",
+                    rasterFunctionArguments = new
+                    {
+                        InputNames = TwoNames,
+                        Expression = "dem + g",
+                        Rasters = new object[]
+                        {
+                            new { url = $"{root}/rest/services/hosted/{plane}/ImageServer" },
+                            new { url = $"{root}/rest/services/hosted/{geographic}/ImageServer" },
+                        },
+                    },
+                }),
+                ["outputName"] = Json(new { serviceProperties = new { name = coarse } }),
+            });
+
+            (_, JsonElement coarseDoc) = await SendAsync(http, token, HttpMethod.Get, $"{maxof.GetProperty("url").GetString()}?f=json");
+            Assert.InRange(coarseDoc.GetProperty("pixelSizeX").GetDouble(), 1000, 1700);
+            Assert.Equal(coarseDoc.GetProperty("pixelSizeX").GetDouble(), coarseDoc.GetProperty("pixelSizeY").GetDouble(), 6);
+        }
+        finally
+        {
+            foreach (string name in made)
+            {
+                using HttpRequestMessage remove = new(HttpMethod.Delete, $"{root}/admin/coverages/{name}?folder=hosted");
+                remove.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using HttpResponseMessage _ = await http.SendAsync(remove);
+            }
+        }
+    }
+    /// <summary>A point of EPSG:3857 in WGS 84 degrees, as the spherical Mercator defines it.</summary>
+    private static (double Lon, double Lat) Degrees(double x, double y)
+    {
+        const double R = 6378137;
+        return (x / R * 180 / Math.PI, ((2 * Math.Atan(Math.Exp(y / R))) - (Math.PI / 2)) * 180 / Math.PI);
+    }
+
+    [Fact]
+    public async Task Context_sets_the_grid_its_reference_cell_size_and_snap_and_how_inputs_are_resampled()
+    {
+        // D-521, as Esri's raster analysis context pages define cellSize, snapRaster, outSR and resamplingMethod.
+        string root = await RequireServerAsync();
+        string token = (await TokenAsync(root))!;
+        using HttpClient http = Unverified();
+        string stamp = Guid.NewGuid().ToString("N")[..8];
+        string dem = $"zz_ctx_{stamp}";
+        List<string> made = [dem];
+
+        using (MultipartFormDataContent form = new())
+        {
+            form.Add(new ByteArrayContent(Plane()), "file", "plane.tif");
+            form.Add(new StringContent(dem), "name");
+            using HttpRequestMessage upload = new(HttpMethod.Post, $"{root}/admin/coverages/upload") { Content = form };
+            upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using HttpResponseMessage uploaded = await http.SendAsync(upload);
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        }
+
+        string demUrl = $"{root}/rest/services/hosted/{dem}/ImageServer";
+        string Calculate(string expression = "dem") => Json(new
+        {
+            rasterFunction = "RasterCalculator",
+            rasterFunctionArguments = new { InputNames = Names, Expression = expression, Rasters = new object[] { new { url = demUrl } } },
+        });
+
+        try
+        {
+            // Refused by name: a method the page does not list, and a reference the projection engine does not know.
+            foreach ((object context, string named) in new (object, string)[]
+            {
+                (new { resamplingMethod = "MAJORITY" }, "NEAREST, BILINEAR or CUBIC"),
+                (new { outSR = new { wkid = 999999 } }, "does not know"),
+                (new { cellSize = -3 }, "positive number"),
+                (new { snapRaster = new { url = $"{root}/rest/services/hosted/zz_none_{stamp}/ImageServer" } }, "snapRaster"),
+            })
+            {
+                (int refused, JsonElement why) = await SendAsync(http, token, HttpMethod.Post, $"{root}{Service}/GenerateRaster/submitJob",
+                    new Dictionary<string, string>
+                    {
+                        ["rasterFunction"] = Calculate(),
+                        ["outputName"] = Json(new { serviceProperties = new { name = $"zz_no_{stamp}" } }),
+                        ["context"] = Json(context),
+                        ["f"] = "json",
+                    });
+                Assert.Equal(200, refused);
+                Assert.Contains(named, why.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+            }
+
+            // cellSize 15 over the first 60 m, bilinear: cell i's centre is 0.75 + 1.5 i columns in, a quarter past the
+            // centre of column 1.5 i, so the plane's 100 + 10 × (1.5 i + 0.25): 102.5 and 147.5 at the ends, where
+            // nearest would answer 100 and 150.
+            string bilinear = $"zz_bil_{stamp}";
+            made.Add(bilinear);
+            string url = (await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Calculate(),
+                ["outputName"] = Json(new { serviceProperties = new { name = bilinear } }),
+                ["context"] = Json(new
+                {
+                    cellSize = 15,
+                    resamplingMethod = "BILINEAR",
+                    extent = new { xmin = Left, ymin = Top - 60, xmax = Left + 60, ymax = Top, spatialReference = new { wkid = 3857 } },
+                }),
+            })).GetProperty("url").GetString()!;
+
+            (_, JsonElement described) = await SendAsync(http, token, HttpMethod.Get, $"{url}?f=json");
+            JsonElement extent = described.GetProperty("extent");
+            Assert.Equal(4, (int)Math.Round((extent.GetProperty("xmax").GetDouble() - extent.GetProperty("xmin").GetDouble()) / 15));
+            Assert.Equal(15, described.GetProperty("pixelSizeX").GetDouble(), 6);
+            string Centre(int i, int j) => FormattableString.Invariant($"{Left + (15 * i) + 7.5},{Top - (15 * j) - 7.5}");
+            Assert.Equal(102.5, double.Parse(await IdentifyAsync(http, token, url, Centre(0, 1)), System.Globalization.CultureInfo.InvariantCulture), 3);
+            Assert.Equal(147.5, double.Parse(await IdentifyAsync(http, token, url, Centre(3, 1)), System.Globalization.CultureInfo.InvariantCulture), 3);
+
+            // snapRaster: an extent starting 33 m in and 12 m down is moved out onto the plane's cell corners, 30 and 10.
+            string snapped = $"zz_snp_{stamp}";
+            made.Add(snapped);
+            string snappedUrl = (await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Calculate(),
+                ["outputName"] = Json(new { serviceProperties = new { name = snapped } }),
+                ["context"] = Json(new
+                {
+                    cellSize = 10,
+                    snapRaster = new { url = demUrl },
+                    extent = new { xmin = Left + 33, ymin = Top - 77, xmax = Left + 71, ymax = Top - 12, spatialReference = new { wkid = 3857 } },
+                }),
+            })).GetProperty("url").GetString()!;
+
+            (_, JsonElement snappedDoc) = await SendAsync(http, token, HttpMethod.Get, $"{snappedUrl}?f=json");
+            JsonElement box = snappedDoc.GetProperty("extent");
+            Assert.Equal(Left + 30, box.GetProperty("xmin").GetDouble(), 6);
+            Assert.Equal(Top - 10, box.GetProperty("ymax").GetDouble(), 6);
+            Assert.Equal("130", await IdentifyAsync(http, token, snappedUrl, At(3, 3)));
+
+            // outSR 4326: the result is written in degrees, and the plane's column 7 is still 170 there.
+            string geographic = $"zz_wgs_{stamp}";
+            made.Add(geographic);
+            string geoUrl = (await RunAsync(http, root, token, new Dictionary<string, string>
+            {
+                ["rasterFunction"] = Calculate(),
+                ["outputName"] = Json(new { serviceProperties = new { name = geographic } }),
+                ["context"] = Json(new { outSR = new { wkid = 4326 } }),
+            })).GetProperty("url").GetString()!;
+
+            (_, JsonElement geoDoc) = await SendAsync(http, token, HttpMethod.Get, $"{geoUrl}?f=json");
+            Assert.Equal(4326, geoDoc.GetProperty("extent").GetProperty("spatialReference").GetProperty("wkid").GetInt32());
+            (double lon, double lat) = Degrees(Left + 75, Top - 75);
+            Assert.InRange(geoDoc.GetProperty("extent").GetProperty("xmin").GetDouble(), lon - 0.01, lon);
+            Assert.Equal("170", await IdentifyAsync(http, token, geoUrl, FormattableString.Invariant($"{lon},{lat}")));
         }
         finally
         {

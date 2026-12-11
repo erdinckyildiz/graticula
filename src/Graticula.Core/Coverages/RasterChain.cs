@@ -750,7 +750,8 @@ public sealed class RasterChain
 
 /// <summary>
 /// One image read onto a chain's grid — ADR-325 §5.4. The image whose grid it is reads straight through; another, in the
-/// same reference, is sampled at each cell's centre, nearest neighbour, with no value off its edge.
+/// same reference, is sampled at each cell's centre by the run's resampling method (nearest neighbour unless
+/// <c>resamplingMethod</c> says otherwise, D-521), with no value off its edge.
 /// </summary>
 public sealed class RasterGridSource : IRasterSource
 {
@@ -760,17 +761,20 @@ public sealed class RasterGridSource : IRasterSource
     private readonly int _offsetX;
     private readonly int _offsetY;
     private readonly bool _aligned;
+    private readonly RasterResampling _method;
 
     /// <summary>Reads an image onto a grid.</summary>
     /// <param name="reader">The image, opened.</param>
     /// <param name="grid">The chain's grid.</param>
-    public RasterGridSource(ICoverageReader reader, RasterGrid grid)
+    /// <param name="method">How a cell not on the image's own grid is sampled.</param>
+    public RasterGridSource(ICoverageReader reader, RasterGrid grid, RasterResampling method = RasterResampling.Nearest)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(grid);
         _reader = reader;
         _info = reader.Info;
         _grid = grid;
+        _method = method;
 
         double dx = (grid.Left - _info.Extent.MinX) / _info.PixelWidth;
         double dy = (_info.Extent.MaxY - grid.Top) / _info.PixelHeight;
@@ -789,8 +793,6 @@ public sealed class RasterGridSource : IRasterSource
     /// <inheritdoc/>
     public async Task<CoverageWindow> ReadAsync(int x, int y, int width, int height, CancellationToken cancellationToken)
     {
-        int bands = _info.Bands.Count;
-
         if (_aligned)
         {
             int left = x + _offsetX, top = y + _offsetY;
@@ -802,59 +804,23 @@ public sealed class RasterGridSource : IRasterSource
             }
         }
 
-        // Each cell's centre on the image, nearest neighbour; off the image, no value.
-        int[] columns = new int[width];
-        int[] rows = new int[height];
-
-        for (int i = 0; i < width; i++)
-        {
-            double ground = _grid.Left + ((x + i + 0.5) * _grid.PixelWidth);
-            columns[i] = (int)Math.Floor((ground - _info.Extent.MinX) / _info.PixelWidth);
-        }
+        // Each cell's centre on the image, in its pixels; off the image, no value.
+        double[] columns = new double[width * height];
+        double[] rows = new double[width * height];
 
         for (int j = 0; j < height; j++)
         {
-            double ground = _grid.Top - ((y + j + 0.5) * _grid.PixelHeight);
-            rows[j] = (int)Math.Floor((_info.Extent.MaxY - ground) / _info.PixelHeight);
-        }
+            double row = (_info.Extent.MaxY - (_grid.Top - ((y + j + 0.5) * _grid.PixelHeight))) / _info.PixelHeight;
 
-        double[] samples = new double[width * height * bands];
-        Array.Fill(samples, double.NaN);
-
-        int minC = Math.Max(0, columns.Min()), maxC = Math.Min(_info.Width - 1, columns.Max());
-        int minR = Math.Max(0, rows.Min()), maxR = Math.Min(_info.Height - 1, rows.Max());
-
-        if (minC <= maxC && minR <= maxR)
-        {
-            CoverageWindow read = await _reader.ReadAsync(0, minC, minR, maxC - minC + 1, maxR - minR + 1, cancellationToken)
-                .ConfigureAwait(false);
-
-            for (int j = 0; j < height; j++)
+            for (int i = 0; i < width; i++)
             {
-                int r = rows[j];
-
-                if (r < minR || r > maxR)
-                {
-                    continue;
-                }
-
-                for (int i = 0; i < width; i++)
-                {
-                    int c = columns[i];
-
-                    if (c < minC || c > maxC)
-                    {
-                        continue;
-                    }
-
-                    for (int b = 0; b < bands; b++)
-                    {
-                        samples[(((j * width) + i) * bands) + b] = read.At(c - minC, r - minR, b);
-                    }
-                }
+                columns[(j * width) + i] = (_grid.Left + ((x + i + 0.5) * _grid.PixelWidth) - _info.Extent.MinX) / _info.PixelWidth;
+                rows[(j * width) + i] = row;
             }
         }
 
-        return new CoverageWindow(width, height, bands, samples);
+        double scale = Math.Max(_grid.PixelWidth / _info.PixelWidth, _grid.PixelHeight / _info.PixelHeight);
+        return await GridSampler.SampleAsync(_reader, columns, rows, width, height, _aligned ? RasterResampling.Nearest : _method, scale, cancellationToken)
+            .ConfigureAwait(false);
     }
 }

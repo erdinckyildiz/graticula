@@ -129,6 +129,29 @@ Console.WriteLine($"build: {watch.ElapsedMilliseconds:N0} ms; streets {index.Str
 Console.WriteLine($"managed heap held by the index: {(after - baseline) / 1048576.0:N1} MiB ({(double)(after - baseline) / index.Count:N0} bytes a point)");
 Console.WriteLine($"process working set: {Environment.WorkingSet / 1048576.0:N0} MiB (the generated layer is still held, for judging)");
 
+// D-525: the index written to a file and read back, against building it again.
+string file = Path.Combine(Path.GetTempPath(), $"locator-bench-{Environment.ProcessId}.idx");
+Stopwatch io = Stopwatch.StartNew();
+using (FileStream written = File.Create(file))
+{
+    index.Write(written);
+}
+io.Stop();
+long bytes = new FileInfo(file).Length;
+List<long> reads = [];
+AddressIndex? again = null;
+for (int i = 0; i < 3; i++)
+{
+    GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+    Stopwatch rw = Stopwatch.StartNew();
+    using FileStream readBack = File.OpenRead(file);
+    again = AddressIndex.Read(new BufferedStream(readBack, 1 << 20));
+    rw.Stop();
+    reads.Add(rw.ElapsedMilliseconds);
+}
+File.Delete(file);
+Console.WriteLine($"written: {bytes / 1048576.0:N1} MiB in {io.ElapsedMilliseconds:N0} ms; read back in {string.Join(", ", reads)} ms (built in {watch.ElapsedMilliseconds:N0} ms)");
+
 
 // ---------------------------------------------------------------- queries
 
@@ -245,6 +268,15 @@ foreach ((string query, long expected, bool withMahalle) in heldOut)
         }
     }
 }
+
+int same = 0;
+foreach ((string query, _, _) in heldOut.Take(500))
+{
+    string a = string.Join("|", index.Search(new GeocodeSearch(query, 5)).Select(f => f.Key + ":" + f.Score + ":" + f.Name));
+    string b = string.Join("|", again!.Search(new GeocodeSearch(query, 5)).Select(f => f.Key + ":" + f.Score + ":" + f.Name));
+    same += a == b ? 1 : 0;
+}
+Console.WriteLine($"read-back index answers the same as the built one: {same}/500");
 
 latencies.Sort();
 double P(double q) => latencies[(int)Math.Min(latencies.Count - 1, Math.Floor(q * latencies.Count))];

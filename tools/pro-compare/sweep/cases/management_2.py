@@ -1604,3 +1604,92 @@ def _(ap, I, O):
         v[:] = (np.arange(48).reshape(6, 8) * factor).astype("float32")
     f.close()
     ap.management.ExtractSubDataset(path, O("second", "raster"), "2")
+
+
+@case("management.MinimumBoundingGeometry.CONVEX_HULL.MBG_FIELDS")
+def _(ap, I, O):
+    # The convex hull's fields (2026-12-10, D-415): width, length, the antipodal pair and the orientation.
+    ap.management.MinimumBoundingGeometry(I["polys"], O("hull"), "CONVEX_HULL", mbg_fields_option="MBG_FIELDS")
+    ap.management.MinimumBoundingGeometry(I["lines"], O("lines"), "CONVEX_HULL", mbg_fields_option="MBG_FIELDS")
+    ap.management.MinimumBoundingGeometry(I["points"], O("grouped"), "CONVEX_HULL", "LIST", "cat", "MBG_FIELDS")
+
+
+def _wgs84_lines(ap, I):
+    """Long lines in WGS 84, where the geodetic curves part (2026-12-10, D-415)."""
+    path = os.path.join(I["gdb"], "gd_wgs84")
+    if ap.Exists(path):
+        ap.management.Delete(path)
+    sr = ap.SpatialReference(4326)
+    ap.management.CreateFeatureclass(I["gdb"], "gd_wgs84", "POLYLINE", spatial_reference=sr)
+    with ap.da.InsertCursor(path, ["SHAPE@"]) as cursor:
+        for wkt in ("LINESTRING (0 0, 60 50)", "LINESTRING (-10 60, 100 70, 120 10)", "LINESTRING (20 -40, 20 30)",
+                    "LINESTRING (-30 45, 30 45)"):
+            cursor.insertRow((ap.FromWKT(wkt, sr),))
+    return path
+
+
+@case("management.GeodeticDensify.LOXODROME")
+def _(ap, I, O):
+    ap.management.GeodeticDensify(_wgs84_lines(ap, I), O("out"), "LOXODROME", "500 Kilometers")
+
+
+@case("management.GeodeticDensify.GREAT_ELLIPTIC")
+def _(ap, I, O):
+    ap.management.GeodeticDensify(_wgs84_lines(ap, I), O("out"), "GREAT_ELLIPTIC", "500 Kilometers")
+
+
+@case("management.GeodeticDensify.NORMAL_SECTION")
+def _(ap, I, O):
+    ap.management.GeodeticDensify(_wgs84_lines(ap, I), O("out"), "NORMAL_SECTION", "500 Kilometers")
+
+
+@case("management.GeodeticDensify.GEODESIC.wgs84")
+def _(ap, I, O):
+    ap.management.GeodeticDensify(_wgs84_lines(ap, I), O("out"), "GEODESIC", "500 Kilometers")
+
+
+@case("management.Resample.BILINEAR")
+def _(ap, I, O):
+    ap.management.Resample(I["dem"], O("bilinear", "raster"), "15 15", "BILINEAR")
+
+
+@case("management.Resample.CUBIC")
+def _(ap, I, O):
+    ap.management.Resample(I["dem"], O("cubic", "raster"), "15 15", "CUBIC")
+
+
+@case("management.Resample.MAJORITY")
+def _(ap, I, O):
+    ap.management.Resample(I["zones"], O("majority", "raster"), "30", "MAJORITY")
+
+
+@case("management.Resample.NEAREST.edge")
+def _(ap, I, O):
+    ap.management.Resample(I["dem"], O("edge", "raster"), "20", "NEAREST")
+
+
+@case("management.Resample.BILINEAR.coarse")
+def _(ap, I, O):
+    ap.management.Resample(I["dem"], O("coarse", "raster"), "40", "BILINEAR")
+
+
+@case("management.Resample.not_whole")
+def _(ap, I, O):
+    """D-415 (2026-12-10): 600 m at 35 and at 80 m — 17.14 and 7.5 cells — under each method."""
+    for size in (35, 80):
+        for method in ("NEAREST", "BILINEAR", "CUBIC"):
+            ap.management.Resample(I["dem"], O(f"{method.lower()}{size}", "raster"), f"{size} {size}", method)
+        ap.management.Resample(I["zones"], O(f"majority{size}", "raster"), f"{size} {size}", "MAJORITY")
+
+
+@case("management.Resample.MAJORITY.random")
+def _(ap, I, O):
+    """D-415 (2026-12-10): MAJORITY on a random 0-4 raster, finer and coarser — the cells Pro counts."""
+    import numpy as np
+    path = O("random", "raster")
+    ap.env.outputCoordinateSystem = ap.SpatialReference(I["srid"])
+    ap.NumPyArrayToRaster(np.random.default_rng(7).integers(0, 5, size=(60, 60)).astype("int32"),
+                          ap.Point(I["x0"], I["y0"]), I["cell"], I["cell"]).save(path)
+    ap.env.outputCoordinateSystem = None
+    for size in (7, 20, 35):
+        ap.management.Resample(path, O(f"majority{size}", "raster"), f"{size} {size}", "MAJORITY")

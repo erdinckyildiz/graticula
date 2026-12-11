@@ -168,10 +168,12 @@ function wmMarkDirty() {
 
 function wmDrawSaved() {
   const saved = wm$("saved");
+  // D-604 (UX review of 2026-12-11): an unapplied pop-up draft is a change too — the header does not say *Saved* over it.
+  const pending = typeof wmpdAnyDirty === "function" && wmpdAnyDirty();
   saved.textContent = !wmState.id
     ? "Not saved"
-    : wmState.dirty ? "Unsaved changes" : "Saved";
-  saved.classList.toggle("dirty", !wmState.id || wmState.dirty);
+    : wmState.dirty || pending ? "Unsaved changes" : "Saved";
+  saved.classList.toggle("dirty", !wmState.id || wmState.dirty || pending);
   // <b>Not for a reader who cannot save — the UI sweep of 2026-11-02.</b> A signed-out visitor to a public map was told
   // "Not saved" about a map that was never theirs to save; the line is for whoever the Save button is for.
   saved.hidden = !wmState.id && !(typeof wmMe !== "undefined" && wmMe && wmMe.authenticated);
@@ -297,7 +299,8 @@ function wmPutEditsBack(container, edits) {
     const panel = chosen.closest(".lstyle");
     if (!panel) continue;
     panel.classList.toggle("popmode-text", chosen.value === "text");
-    panel.classList.toggle("popmode-fields", chosen.value !== "text");
+    panel.classList.toggle("popmode-elements", chosen.value === "elements");
+    panel.classList.toggle("popmode-fields", chosen.value === "fields");
   }
 }
 
@@ -576,45 +579,38 @@ function wmDrawBaseMapChoices() {
  */
 const wmBaseDrawn = new WeakMap();
 
-/** A vector tile basemap layer's service address. */
+/** A vector tile basemap layer's service address (vector-tiles.js, shared with a dashboard's map since D-605). */
 function wmBaseService(entry) {
-  return entry.styleUrl
-    ? entry.styleUrl.slice(0, entry.styleUrl.indexOf("/VectorTileServer") + "/VectorTileServer".length)
-    : `${location.origin}/rest/services/${entry.id}/VectorTileServer`;
+  return GraticulaVectorTiles.serviceOf(entry, location.origin);
 }
 
-/** Builds the ground layers named by a basemap once, from each service's own style. */
+/** Builds the ground layers named by a basemap once, from each service's own style (vector-tiles.js, D-605). */
 function wmDrawGround(baseMapLayers) {
   const drawn = wmGround.getLayers();
   drawn.clear();
 
-  for (const entry of baseMapLayers.filter(l => l.layerType === "VectorTileLayer")) {
-    const service = wmBaseService(entry);
-
-    const tiles = new ol.layer.VectorTile({
-      declutter: true,
-      visible: entry.visibility !== false,
-      source: new ol.source.VectorTile({ format: new ol.format.MVT(), url: `${service}/tile/{z}/{y}/{x}.pbf`, maxZoom: 22 }),
-      style: wmPlainStyle("#b8c2cc"),
-    });
-    const held = { layer: tiles, service, swatches: [], failed: null, loaded: 0 };
-    wmBaseDrawn.set(entry, held);
-    wmWatchBaseTiles(held, tiles.getSource(), service);
-
-    const styleUrl = entry.styleUrl || `${service}/resources/styles/root.json`;
-    wmFetch(styleUrl)
-      .then(style => {
-        if (!style || !Array.isArray(style.layers)) return;
-        tiles.setStyle(wmGlStyle(style));
-        // The legend swatch: the first plain colours the style paints with, as an operational layer's renderer gives its own.
-        const paints = style.layers.map(l => (l.paint || {})[`${l.type}-color`]).filter(c => typeof c === "string");
-        held.swatches = [...new Set(paints)].slice(0, 3);
-        wmDrawBaseList();
-      })
+  const built = GraticulaVectorTiles.basemapLayers(ol, baseMapLayers, {
+    fetchJson: wmFetch,
+    plainStyle: wmPlainStyle("#b8c2cc"),
+    origin: location.origin,
+    onLayer: (made, style, error) => {
+      const held = wmBaseDrawn.get(made.entry);
+      if (!held) return;
       // A style that cannot be read is said on the layer's row, and the layer is not counted as drawn (UX sweep N1).
-      .catch(e => wmBaseFailed(held, styleUrl, e, true));
+      if (error) { wmBaseFailed(held, made.styleUrl, error, true); return; }
+      if (!style || !Array.isArray(style.layers)) return;
+      // The legend swatch: the first plain colours the style paints with, as an operational layer's renderer gives its own.
+      const paints = style.layers.map(l => (l.paint || {})[`${l.type}-color`]).filter(c => typeof c === "string");
+      held.swatches = [...new Set(paints)].slice(0, 3);
+      wmDrawBaseList();
+    },
+  });
 
-    drawn.push(tiles);
+  for (const made of built) {
+    const held = { layer: made.layer, service: made.service, swatches: [], failed: null, loaded: 0 };
+    wmBaseDrawn.set(made.entry, held);
+    wmWatchBaseTiles(held, made.layer.getSource(), made.service);
+    drawn.push(made.layer);
   }
 }
 
@@ -808,298 +804,30 @@ function wmProbeUrl(layer) {
 
 // ----------------------------------------------------------------------------- symbols
 
+// D-502: the symbols and the class renderers are esri-symbols.js's, which the dashboard's map draws with too.
 function wmColour(rgba, fallback) {
-  if (!Array.isArray(rgba) || rgba.length < 3) return fallback;
-  const alpha = rgba.length > 3 ? rgba[3] / 255 : 1;
-  return `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${alpha})`;
+  return GraticulaEsriSymbols.colour(rgba, fallback);
 }
 
 /** Points to pixels, as ArcGIS symbol sizes are points. */
-const wmPx = pt => (Number(pt) || 0) * 1.333;
+const wmPx = pt => GraticulaEsriSymbols.px(pt);
 
 /** One ArcGIS symbol as an OpenLayers style, or null when it names nothing drawable. */
 function wmSymbolStyle(symbol, fallback) {
-  if (!symbol) return null;
+  return GraticulaEsriSymbols.symbolStyle(ol, symbol, fallback);
+}
 
-  switch (symbol.type) {
-    case "esriSFS": {
-      const outline = symbol.outline || {};
-      return new ol.style.Style({
-        fill: new ol.style.Fill({ color: wmColour(symbol.color, "rgba(0,0,0,0)") }),
-        stroke: outline.color === null || symbol.outline === null
-          ? undefined
-          : new ol.style.Stroke({ color: wmColour(outline.color, fallback), width: Math.max(wmPx(outline.width ?? 0.75), 0.5) }),
-      });
-    }
-    case "esriSLS":
-      return new ol.style.Style({
-        stroke: new ol.style.Stroke({ color: wmColour(symbol.color, fallback), width: Math.max(wmPx(symbol.width ?? 1), 0.5) }),
-      });
-    case "esriSMS": {
-      const outline = symbol.outline || {};
-      return new ol.style.Style({
-        image: new ol.style.Circle({
-          radius: Math.max(wmPx(symbol.size ?? 6) / 2, 2),
-          fill: new ol.style.Fill({ color: wmColour(symbol.color, fallback) }),
-          stroke: new ol.style.Stroke({ color: wmColour(outline.color, "#fff"), width: Math.max(wmPx(outline.width ?? 0.75), 0.5) }),
-        }),
-      });
-    }
-    case "esriPMS":
-      return symbol.imageData
-        ? new ol.style.Style({
-          image: new ol.style.Icon({
-            src: `data:${symbol.contentType || "image/png"};base64,${symbol.imageData}`,
-            width: wmPx(symbol.width || 16),
-            height: wmPx(symbol.height || 16),
-          }),
-        })
-        : null;
-    default:
-      return null;
-  }
+/**
+ * Draws vector tiles the way the service's own style says (vector-tiles.js since D-605, where a dashboard's map reads
+ * it too; the history of the style language this page reads is kept there).
+ */
+function wmGlStyle(style) {
+  return GraticulaVectorTiles.glStyle(ol, style);
 }
 
 /** A plain style in one colour, for a layer whose renderer this page cannot read. */
-/**
- * Draws vector tiles the way the service's own style says — the style ArcGIS Pro and the ArcGIS Maps SDK
- * read from `resources/styles/root.json`.
- *
- * <b>2026-09-30, from the design review.</b> A vector tile layer on a web map was drawn in one flat
- * palette colour: this viewer never read the style, so a layer classified orange and blue on its item
- * page was blue here, and the same service looked different in the two places a publisher checks it.
- *
- * <b>The part of the style language this server writes, and nothing more.</b> `VectorTileServerMetadataWriter`
- * emits fill, line and circle layers, each with a `source-layer`, legacy filters (`==`, `!=`, `in`,
- * `!in`, `all`, `any`, comparisons) and paint values that are constants, `stops`, or the expressions
- * `wmGlEval` reads. Symbol layers — labels and icons — are not drawn here, and a filter this does not understand
- * lets the feature through rather than hiding it, so the failure is *drawn without its class* rather
- * than *missing*. A full interpreter is ADR territory (the design review proposed MapLibre); this is
- * the repair that makes today's viewer honest.
- */
-function wmGlFilter(filter, feature) {
-  if (!Array.isArray(filter) || filter.length === 0) return true;
-
-  const [op, ...args] = filter;
-  const value = key => key === "$type"
-    ? ({ Point: "Point", MultiPoint: "Point", LineString: "LineString", MultiLineString: "LineString",
-         Polygon: "Polygon", MultiPolygon: "Polygon" })[feature.getType ? feature.getType() : ""]
-    : feature.get(key);
-
-  switch (op) {
-    case "all": return args.every(f => wmGlFilter(f, feature));
-    case "any": return args.some(f => wmGlFilter(f, feature));
-    case "none": return !args.some(f => wmGlFilter(f, feature));
-    case "has": return value(args[0]) !== undefined;
-    case "!has": return value(args[0]) === undefined;
-    // eslint-disable-next-line eqeqeq
-    case "==": return value(args[0]) == args[1];
-    // eslint-disable-next-line eqeqeq
-    case "!=": return value(args[0]) != args[1];
-    case "in": { const v = value(args[0]); return args.slice(1).some(x => x == v); } // eslint-disable-line eqeqeq
-    case "!in": { const v = value(args[0]); return !args.slice(1).some(x => x == v); } // eslint-disable-line eqeqeq
-    case "<": return value(args[0]) < args[1];
-    case "<=": return value(args[0]) <= args[1];
-    case ">": return value(args[0]) > args[1];
-    case ">=": return value(args[0]) >= args[1];
-    default: return true;
-  }
-}
-
-/**
- * A style expression's value for one feature at a zoom.
- *
- * <b>2026-10-15, from the owner's screenshot of the showcase.</b> A renderer of many classes is written
- * as one `match` — over a field, or over two or three joined with `concat` and `to-string` (ADR-052
- * §3.17) — and a graduated one as `step` or `interpolate`. This viewer read only constants and `stops`,
- * so every such value fell to its default, black: the ground's districts and places were drawn black
- * where the Maps SDK drew them in their classes. The operators are the ones this server writes, read
- * as the style specification defines them: `match` compares strictly, and `to-string` of nothing is "".
- */
-function wmGlEval(expr, feature, zoom) {
-  // A constant array — a dash pattern — is a value, not an expression.
-  if (!Array.isArray(expr) || typeof expr[0] !== "string") return expr;
-
-  const [op, ...args] = expr;
-  const ev = e => wmGlEval(e, feature, zoom);
-  const text = v => v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-
-  switch (op) {
-    case "literal": return args[0];
-    case "zoom": return zoom;
-    case "get": { const v = feature ? feature.get(ev(args[0])) : undefined; return v === undefined ? null : v; }
-    case "has": return feature ? feature.get(ev(args[0])) !== undefined : false;
-    case "to-string": return text(ev(args[0]));
-    case "to-number": {
-      for (const a of args) { const n = Number(ev(a)); if (Number.isFinite(n)) return n; }
-      return 0;
-    }
-    case "concat": return args.map(a => text(ev(a))).join("");
-    case "coalesce": {
-      for (const a of args) { const v = ev(a); if (v !== null && v !== undefined) return v; }
-      return null;
-    }
-    case "case": {
-      for (let i = 0; i + 1 < args.length; i += 2) if (ev(args[i])) return ev(args[i + 1]);
-      return ev(args[args.length - 1]);
-    }
-    case "match": {
-      const input = ev(args[0]);
-      for (let i = 1; i + 1 < args.length; i += 2) {
-        const labels = Array.isArray(args[i]) ? args[i] : [args[i]];
-        if (labels.some(l => l === input)) return ev(args[i + 1]);
-      }
-      return ev(args[args.length - 1]);
-    }
-    case "step": {
-      const input = ev(args[0]);
-      let chosen = ev(args[1]);
-      for (let i = 2; i + 1 < args.length; i += 2) {
-        if (typeof input === "number" && input >= args[i]) chosen = ev(args[i + 1]);
-        else break;
-      }
-      return chosen;
-    }
-    case "interpolate": {
-      const [how, inputExpr, ...stops] = args;
-      const input = ev(inputExpr);
-      if (stops.length < 2) return null;
-      if (typeof input !== "number" || input <= stops[0]) return ev(stops[1]);
-      for (let i = 2; i + 1 < stops.length; i += 2) {
-        if (input > stops[i]) continue;
-        const [x0, x1] = [stops[i - 2], stops[i]];
-        const base = Array.isArray(how) && how[0] === "exponential" ? Number(how[1]) || 1 : 1;
-        const t = base === 1 ? (input - x0) / (x1 - x0) : (base ** (input - x0) - 1) / (base ** (x1 - x0) - 1);
-        return wmGlBetween(ev(stops[i - 1]), ev(stops[i + 1]), t);
-      }
-      return ev(stops[stops.length - 1]);
-    }
-    case "==": return ev(args[0]) === ev(args[1]);
-    case "!=": return ev(args[0]) !== ev(args[1]);
-    case "<": return ev(args[0]) < ev(args[1]);
-    case "<=": return ev(args[0]) <= ev(args[1]);
-    case ">": return ev(args[0]) > ev(args[1]);
-    case ">=": return ev(args[0]) >= ev(args[1]);
-    case "!": return !ev(args[0]);
-    case "all": return args.every(a => ev(a));
-    case "any": return args.some(a => ev(a));
-    default: return null;
-  }
-}
-
-/** A number or a colour a fraction of the way from one to another. */
-function wmGlBetween(from, to, t) {
-  if (typeof from === "number" && typeof to === "number") return from + (to - from) * t;
-  try {
-    const [a, b] = [ol.color.asArray(from), ol.color.asArray(to)];
-    return a.map((v, i) => i < 3 ? Math.round(v + (b[i] - v) * t) : v + (b[i] - v) * t);
-  } catch {
-    return t < 0.5 ? from : to;
-  }
-}
-
-/** A paint value for a feature at a zoom: a constant, an expression, or the last `stops` entry at or below the zoom. */
-function wmGlValue(value, zoom, fallback, feature) {
-  if (value === undefined || value === null) return fallback;
-  if (Array.isArray(value)) {
-    const v = wmGlEval(value, feature, zoom);
-    return v === null || v === undefined ? fallback : v;
-  }
-  if (typeof value !== "object") return value;
-  const stops = Array.isArray(value.stops) ? value.stops : [];
-  let chosen = stops.length ? stops[0][1] : fallback;
-  for (const [z, v] of stops) if (zoom >= z) chosen = v;
-  return chosen;
-}
-
-/** A colour with an opacity folded in. */
-function wmGlColour(colour, opacity) {
-  try {
-    const [r, g, b, a] = ol.color.asArray(colour || "#000");
-    return [r, g, b, (a ?? 1) * (Number.isFinite(opacity) ? opacity : 1)];
-  } catch {
-    return [0, 0, 0, Number.isFinite(opacity) ? opacity : 1];
-  }
-}
-
-/** An OpenLayers style function for a style document's fill, line and circle layers. */
-function wmGlStyle(style) {
-  const layers = (style.layers || []).filter(l => ["fill", "line", "circle"].includes(l.type));
-  const cache = new Map();
-
-  return (feature, resolution) => {
-    const zoom = Math.log2(156543.03392804097 / resolution);
-    const sourceLayer = feature.get("layer");
-    const out = [];
-
-    for (const l of layers) {
-      if (l["source-layer"] && l["source-layer"] !== sourceLayer) continue;
-      if (Number.isFinite(l.minzoom) && zoom < l.minzoom) continue;
-      if (Number.isFinite(l.maxzoom) && zoom >= l.maxzoom) continue;
-      if (!wmGlFilter(l.filter, feature)) continue;
-
-      // <b>Read for this feature, and cached by what was read</b>: a `match` gives each class its own
-      // colour, so a style per layer and zoom drew every feature in the first one's.
-      const paint = l.paint || {};
-      const read = (name, fallback) => wmGlValue(paint[name], zoom, fallback, feature);
-      const v = l.type === "fill"
-        ? [read("fill-color", "#000"), read("fill-opacity", 1), read("fill-outline-color", null)]
-        : l.type === "line"
-          ? [read("line-color", "#000"), read("line-opacity", 1), read("line-width", 1), read("line-dasharray", null)]
-          : [read("circle-color", "#000"), read("circle-opacity", 1), read("circle-radius", 5),
-            read("circle-stroke-width", 0), read("circle-stroke-color", "#fff")];
-      const key = `${l.id}|${JSON.stringify(v)}`;
-      let drawn = cache.get(key);
-
-      if (!drawn) {
-        if (l.type === "fill") {
-          const [colour, opacity, outline] = v;
-          drawn = new ol.style.Style({
-            fill: new ol.style.Fill({ color: wmGlColour(colour, opacity) }),
-            stroke: outline ? new ol.style.Stroke({ color: wmGlColour(outline, opacity), width: 1 }) : undefined,
-          });
-        } else if (l.type === "line") {
-          const [colour, opacity, width, dash] = v;
-          drawn = new ol.style.Style({
-            stroke: new ol.style.Stroke({
-              color: wmGlColour(colour, opacity),
-              width,
-              lineDash: Array.isArray(dash) ? dash.map(d => d * width) : undefined,
-            }),
-          });
-        } else {
-          const [colour, opacity, radius, edge, edgeColour] = v;
-          drawn = new ol.style.Style({
-            image: new ol.style.Circle({
-              radius,
-              fill: new ol.style.Fill({ color: wmGlColour(colour, opacity) }),
-              stroke: edge > 0 ? new ol.style.Stroke({ color: wmGlColour(edgeColour, opacity), width: edge }) : undefined,
-            }),
-          });
-        }
-
-        // A zoom-driven width is a new key at every frame of a zoom; the cache is a cache, not a record.
-        if (cache.size > 4096) cache.clear();
-        cache.set(key, drawn);
-      }
-
-      out.push(drawn);
-    }
-
-    return out;
-  };
-}
-
 function wmPlainStyle(colour) {
-  return new ol.style.Style({
-    fill: new ol.style.Fill({ color: colour + "44" }),
-    stroke: new ol.style.Stroke({ color: colour, width: 2 }),
-    image: new ol.style.Circle({
-      radius: 5,
-      fill: new ol.style.Fill({ color: colour }),
-      stroke: new ol.style.Stroke({ color: "#fff", width: 1.3 }),
-    }),
-  });
+  return GraticulaEsriSymbols.plainStyle(ol, colour);
 }
 
 /**
@@ -1110,7 +838,7 @@ function wmRendererStyle(info, colour) {
   const plain = wmPlainStyle(colour);
   const renderer = info && info.drawingInfo && info.drawingInfo.renderer;
 
-  if (!renderer) return { style: plain, fields: [], own: false };
+  if (!renderer) return { style: plain, fields: [], own: false, plain: true };
 
   // ADR-121: a symbol whose size follows a number — each size made once and kept.
   const sizeInfo = (renderer.visualVariables || []).find(v => v && v.type === "sizeInfo" && v.field);
@@ -1140,7 +868,8 @@ function wmRendererStyle(info, colour) {
   }
 
   if (renderer.type === "simple") {
-    return { style: wmSymbolStyle(renderer.symbol, colour) || plain, fields: [], own: true };
+    const drawn = wmSymbolStyle(renderer.symbol, colour);
+    return { style: drawn || plain, fields: [], own: true, plain: !drawn };
   }
 
   // A heat map is drawn as its own kind of layer (wmBuildLayer); here it only names the weight it reads.
@@ -1148,47 +877,11 @@ function wmRendererStyle(info, colour) {
     return { style: plain, fields: renderer.field ? [renderer.field] : [], own: true, heat: renderer };
   }
 
-  const fallbackStyle = wmSymbolStyle(renderer.defaultSymbol, colour);
+  // D-502: unique value and class breaks, matched as the dashboard's map matches them (esri-symbols.js).
+  const classes = GraticulaEsriSymbols.classStyle(ol, renderer, colour);
+  if (classes) return { style: classes.style, fields: classes.fields, own: true };
 
-  if (renderer.type === "uniqueValue" && renderer.field1) {
-    const byValue = new Map();
-    for (const entry of renderer.uniqueValueInfos || []) {
-      const style = wmSymbolStyle(entry.symbol, colour);
-      if (style) byValue.set(String(entry.value), style);
-    }
-    // <b>A missing value is matched as the server matches it — 2026-10-10.</b> `String(null)` is "null", which no
-    // class holds, so every building without a subtype went undrawn here while the server's own picture drew them in
-    // the "" class; a tile leaves the tag out altogether, which is `undefined`. ArcGIS's "<Null>" class first, then "".
-    const missing = byValue.get("<Null>") || byValue.get("");
-    return {
-      style: feature => {
-        const value = feature.get(renderer.field1);
-        return (value === null || value === undefined ? missing : byValue.get(String(value))) || fallbackStyle || null;
-      },
-      fields: [renderer.field1],
-      own: true,
-    };
-  }
-
-  if (renderer.type === "classBreaks" && renderer.field) {
-    const breaks = (renderer.classBreakInfos || []).map(entry => ({
-      max: Number(entry.classMaxValue),
-      style: wmSymbolStyle(entry.symbol, colour),
-    })).sort((a, b) => a.max - b.max);
-    const minimum = Number(renderer.minValue ?? -Infinity);
-    return {
-      style: feature => {
-        const value = Number(feature.get(renderer.field));
-        if (!Number.isFinite(value) || value < minimum) return fallbackStyle || null;
-        const hit = breaks.find(b => value <= b.max);
-        return (hit && hit.style) || fallbackStyle || null;
-      },
-      fields: [renderer.field],
-      own: true,
-    };
-  }
-
-  return { style: plain, fields: [], own: false };
+  return { style: plain, fields: [], own: false, plain: true };
 }
 
 /** The colour a symbol reads as in a legend: its fill, or its line where the fill is empty. */
@@ -1269,6 +962,8 @@ function wmBuildLayer(layer, run, index) {
   if (kind === "feature") {
     const renderer = wmRendererStyle(info, colour);
     run.ownStyle = renderer.own;
+    // Drawn in the one colour: the swatch is that style's — a translucent fill inside its outline — not a solid square.
+    run.swatchPlain = renderer.plain ? colour : null;
 
     const idField = (run.info && run.info.objectIdField) || "objectid";
     const label = wmLabelOf(layer);
@@ -1613,6 +1308,7 @@ function wmSwatchMarkup(run) {
       .then(blob => { if (blob) { run.thumbUrl = URL.createObjectURL(blob); wmDrawLayerList(); } })
       .catch(() => { /* the slot stays plain */ });
   }
+  if (run && run.swatchPlain) return `<span class="swatch" aria-hidden="true" style="${wmEscape(GraticulaEsriSymbols.plainSwatchCss(run.swatchPlain))}"></span>`;
   const colours = (run && run.swatches) || [];
   if (!colours.length) return `<span class="swatch none" aria-hidden="true"></span>`;
   const fill = colours.length === 1
@@ -1917,30 +1613,48 @@ function wmPopupPanel(layer, run, key, title) {
   const shown = new Map(((popup && popup.fieldInfos) || []).map(f => [f.fieldName, f]));
   const enabled = layer.popupEnabled !== false;
 
-  const textMode = !!(popup && popup.description);
+  // D-569: a pop-up Map Viewer wrote as `popupElements` is drawn from them, and the panel keeps them unless the reader
+  // chooses a list of fields or text in their place (webmap-popup-panel.js).
+  const elementsMode = typeof wmpeUses === "function" && wmpeUses(popup);
+  const textMode = !elementsMode && !!(popup && popup.description);
+  // D-552: the map's Arcade expressions are listed beside the fields — shown or not, labelled, a number one
+  // formatted — and can be put in the text; D-569: the panel writes them too, and lists what it holds.
+  const held = typeof wmppList === "function" ? wmppList(layer) : ((popup && popup.expressionInfos) || []);
+  const expressions = held.filter(e => e && typeof e.name === "string")
+    .map(e => ({ name: `expression/${e.name}`, title: e.title || e.name,
+      type: e.returnType === "number" ? "esriFieldTypeDouble" : "esriFieldTypeString" }));
 
-  return `<div class="lstyle ${textMode ? "popmode-text" : "popmode-fields"}" id="pop-${k}">
+  return `<div class="lstyle ${elementsMode ? "popmode-elements" : textMode ? "popmode-text" : "popmode-fields"}" id="pop-${k}">
     <p class="lsnote">${popup ? "Customized for this map." : "Showing every field (the default)."}</p>
     <label class="check"><input type="checkbox" id="popOn-${k}"${enabled ? " checked" : ""}> Show a pop-up when a feature is clicked</label>
     <label class="lkind" for="popTitle-${k}">Title — a field in braces is its value, as {${wmEscape((fields[0] || {}).name || "name")}}</label>
     <input type="text" id="popTitle-${k}" value="${wmEscape((popup && popup.title) || "")}" placeholder="${wmEscape(title)}">
     <fieldset class="popcontent"><legend>Content</legend>
-      <label class="check"><input type="radio" name="popMode-${k}" value="fields"${popup && popup.description ? "" : " checked"}> A list of fields</label>
-      <label class="check"><input type="radio" name="popMode-${k}" value="text"${popup && popup.description ? " checked" : ""}> Text</label>
+      ${elementsMode ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements" checked> Elements</label>`
+        // D-604: elements can be authored here too (webmap-popup-designer.js), for a pop-up that has none yet.
+        : typeof wmpdMarkup === "function" ? `<label class="check"><input type="radio" name="popMode-${k}" value="elements"> Elements</label>` : ""}
+      <label class="check"><input type="radio" name="popMode-${k}" value="fields"${elementsMode || textMode ? "" : " checked"}> A list of fields</label>
+      <label class="check"><input type="radio" name="popMode-${k}" value="text"${textMode ? " checked" : ""}> Text</label>
     </fieldset>
+    ${typeof wmpdMarkup === "function" ? wmpdMarkup(layer, run, k)
+      : elementsMode && typeof wmppElementsMarkup === "function" ? wmppElementsMarkup(popup, k) : ""}
     <div class="poptextpart">
       <label class="lkind" for="popText-${k}">Text</label>
       <textarea id="popText-${k}" rows="4" data-pop-text="${k}"
         placeholder="${wmEscape(`{${(fields[0] || {}).name || "field"}}: {${(fields[1] || fields[0] || {}).name || "field"}}`)}&#10;Written here, with a field in braces filled in.">${wmEscape((popup && popup.description) || "")}</textarea>
       <p class="lkind popinsert">Insert a field: ${fields.map(f => `<button type="button" class="tiny" data-act="popInsert"
         data-layer="${k}" data-field="${wmEscape(f.name)}">{${wmEscape(f.name)}}</button>`).join(" ")}</p>
+      ${expressions.length ? `<p class="lkind popinsert">Insert an expression: ${expressions.map(e => `<button type="button" class="tiny" data-act="popInsert"
+        data-layer="${k}" data-field="${wmEscape(e.name)}" title="{${wmEscape(e.name)}}">${wmEscape(e.title)}</button>`).join(" ")}</p>` : ""}
     </div>
+    <div class="popimagepart">
     <label class="lkind" for="popImage-${k}">Image — a field holding its web address (https://…)</label>
     <select id="popImage-${k}">
-      <option value="">No image</option>
+      <option value=""${wmPopupImageField(popup) ? "" : " selected"}>No image</option>
       ${fields.filter(f => WM_FILTER_TYPES[f.type] === "text").map(f => `<option value="${wmEscape(f.name)}"${wmPopupImageField(popup) === f.name ? " selected" : ""}>${wmEscape(f.alias || f.name)}</option>`).join("")}
     </select>
     <p class="lkind">Shown only for features whose value starts with http:// or https://.</p>
+    </div>
     <table class="popfields"><thead><tr><th class="popshow">Show</th><th>Field</th>
       <th><span class="popfieldshead">Label and format</span><span class="poptexthead">Format of {field} in the text</span></th></tr></thead><tbody>
       ${fields.map(f => {
@@ -1954,12 +1668,26 @@ function wmPopupPanel(layer, run, key, title) {
               return control ? `<div class="popfmt">${control}</div>` : "";
             })()}</td></tr>`;
       }).join("")}
+      ${expressions.map(e => {
+        const at = shown.get(e.name);
+        const visible = !!(at && at.visible !== false);
+        return `<tr><td><input type="checkbox" data-pop-field="${wmEscape(e.name)}"${visible ? " checked" : ""}
+            aria-label="Show the expression ${wmEscape(e.title)}"></td><td>${wmEscape(e.title)}<br><span class="lkind">Arcade expression</span></td>
+          <td><input type="text" data-pop-label="${wmEscape(e.name)}" value="${wmEscape((at && at.label) || e.title)}"
+            aria-label="Label of the expression ${wmEscape(e.title)}">${(() => {
+              const control = wmFormatControl(e, at && at.format);
+              return control ? `<div class="popfmt">${control}</div>` : "";
+            })()}</td></tr>`;
+      }).join("")}
     </tbody></table>
+    ${typeof wmppMarkup === "function" ? wmppMarkup(layer, k) : ""}
     <div class="row">
       <button class="tiny" data-act="popupApply" data-layer="${k}" data-focus="popupApply:${k}">Apply to this map</button>
+      <span class="lkind pd-dirty" id="popDirty-${k}" role="status">${typeof wmpdDirtyText === "function" ? wmEscape(wmpdDirtyText(layer)) : ""}</span>
       ${popup ? `<button class="tiny" data-act="popupReset" data-layer="${k}" data-focus="popupReset:${k}">Every field again</button>` : ""}
     </div>
-    <p class="lsnote" id="popSays-${k}">${wmEscape(run.popupSaid || "")}</p>
+    <p class="lsnote pp-popsays" id="popSays-${k}" role="status" aria-live="polite">${wmEscape(run.popupSaid || "")}</p>
+    ${typeof wmpdProblemsMarkup === "function" ? wmpdProblemsMarkup(layer, k) : ""}
   </div>`;
 }
 
@@ -1996,29 +1724,63 @@ function wmApplyPopup(layer, reset = false) {
 
   const run = wmRuntime.get(layer);
   const known = new Set(wmUserFields(run && run.info).map(f => f.name));
-  const textMode = (panel.querySelector(`input[name="popMode-${k}"]:checked`) || {}).value === "text";
+  // D-552: an expression of the map's pop-up is named as {expression/name}, its name read without regard to case.
+  const before = layer.popupInfo || {};
+  // D-569: the expressions the panel holds — the map's, with those written or deleted here.
+  const heldExpressions = (typeof wmppList === "function" ? wmppList(layer) : (before.expressionInfos || []))
+    .filter(e => e && typeof e.name === "string");
+  const expressionNames = new Set(heldExpressions.map(e => e.name.toLowerCase()));
+  const isKnown = n => known.has(n) || (/^expression\//i.test(n) && expressionNames.has(n.slice(11).trim().toLowerCase()));
+  const mode = (panel.querySelector(`input[name="popMode-${k}"]:checked`) || {}).value;
+  const textMode = mode === "text";
+  const elementsMode = mode === "elements";
   const text = textMode ? (wm$(`popText-${k}`).value || "").trim() : "";
   const unknown = [...(`${wm$(`popTitle-${k}`).value} ${text}`.matchAll(/\{([^}]+)\}/g))]
-    .map(m => m[1].trim()).filter(n => !known.has(n));
+    .map(m => m[1].trim()).filter(n => !isKnown(n));
 
-  if (!reset && unknown.length) {
-    if (run) run.popupSaid = `${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field" : "are not fields"} of this layer; nothing was applied.`;
+  // D-569: with the Map Viewer elements kept, an expression an element names must still be one the panel holds — a
+  // deleted one would show as a dash in the pop-up (UX review of 2026-12-10).
+  const PE = window.GraticulaPopupElements;
+  // D-604: the elements as the panel holds them (webmap-popup-designer.js), checked before they are written.
+  const authored = elementsMode && typeof wmpdElements === "function";
+  const elementsPopup = authored ? wmpdPopup(layer) : before;
+  const orphaned = elementsMode && PE && !authored ? PE.expressionUses(elementsPopup).filter(u => !expressionNames.has(u.name)) : [];
+  const elementProblems = !reset && authored ? wmpdProblems(layer) : [];
+
+  if (!reset && (unknown.length || orphaned.length || elementProblems.length)) {
+    const sentences = elementProblems.map(p => p.text);
+    if (unknown.length) sentences.push(`${unknown.map(n => `{${n}}`).join(", ")} ${unknown.length === 1 ? "is not a field or an expression" : "are not fields or expressions"} of this layer.`);
+    for (const u of orphaned) sentences.push(`The ${u.element} element names {expression/${u.name}}, which is not an expression of this pop-up.`);
+    const said = `${sentences.join(" ")} Nothing was applied.`;
+    if (run) run.popupSaid = "";
+    // D-604 (UX review of 2026-12-11): a refusal opens the first element at fault and puts the keyboard on what to mend.
+    const mend = elementProblems.length && typeof wmpdRefuse === "function" ? wmpdRefuse(layer, elementProblems) : null;
     wmDrawLayerList();
-    wmSayIn("layersStatus", run ? run.popupSaid : "", true);
+    if (typeof wmppSay === "function") wmppSay(layer, said, true);
+    if (mend) wmpdFocus(mend);
     return;
   }
 
   if (reset) {
     delete layer.popupInfo;
   } else {
+    // D-552, D-569: what the panel does not write — `layerOptions`, `relatedRecordsInfo`, `showLastEditInfo` and the
+    // like — is kept as the map had it; with the Map Viewer elements chosen, the elements and what they read are too.
+    const kept = { ...before };
+    for (const name of ["expressionInfos", "title", "fieldInfos", "showAttachments", ...(elementsMode ? [] : ["popupElements", "description", "mediaInfos"])]) {
+      delete kept[name];
+    }
     layer.popupInfo = {
+      ...kept,
+      ...(heldExpressions.length ? { expressionInfos: heldExpressions.map(e => ({ ...e })) } : {}),
+      ...(authored ? { popupElements: wmpdElements(layer) } : {}),
       title: wm$(`popTitle-${k}`).value.trim() || undefined,
       // A pop-up that does not say so hides a feature's attachments in ArcGIS clients (Field Maps among them); the
       // map's pop-up chooses fields, not whether photos stay visible (ArcGIS review, 2026-10-01).
       showAttachments: true,
       // ADR-122: text in place of the field list, and an image from a field holding its address.
       ...(text ? { description: text } : {}),
-      ...(wm$(`popImage-${k}`).value
+      ...(!elementsMode && wm$(`popImage-${k}`).value
         ? { mediaInfos: [{ type: "image", title: "", caption: "", value: { sourceURL: `{${wm$(`popImage-${k}`).value}}` } }] }
         : {}),
       fieldInfos: [...panel.querySelectorAll("[data-pop-field]")].map(box => {
@@ -2034,13 +1796,17 @@ function wmApplyPopup(layer, reset = false) {
     };
   }
 
+  if (typeof wmppForget === "function") wmppForget(layer);
+  if (typeof wmpdForget === "function") wmpdForget(layer);
   const said = reset
     ? `${layer.title} shows every field again. Save the map to keep it.`
     : `The pop-up of ${layer.title} is set in this map. Save the map to keep it.`;
-  if (run) run.popupSaid = said;
+  if (run) run.popupSaid = "";
   wmMarkDirty();
   wmDrawLayerList();
-  wmSayIn("layersStatus", said);
+  // Said under the panel's Apply button when the panel is open, where the reader is (UX review of 2026-12-10).
+  if (wm$(`popSays-${k}`) && typeof wmppSay === "function") wmppSay(layer, said);
+  else wmSayIn("layersStatus", said);
 }
 
 /** The colour ramps the classes panel offers, light to strong. */
@@ -2429,7 +2195,9 @@ function wmLayerOnClick(event) {
       break;
     }
     case "unfilter": wmSetFilter(layer, ""); break;
-    case "style": wmSide.layer = layer.id; wmOpenTool("style"); break;
+    case "style":
+      if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("style", layer.id)) break;
+      wmSide.layer = layer.id; wmOpenTool("style"); break;
     case "styleApply": wmApplyStyle(layer); break;
     case "table":
       if (!wmMayLeaveTable()) break;
@@ -2443,8 +2211,12 @@ function wmLayerOnClick(event) {
       wmMarkDirty();
       wmDrawLayerList();
       break;
-    case "popup": wmSide.layer = layer.id; wmOpenTool("popup"); break;
-    case "labels": wmSide.layer = layer.id; wmOpenTool("labels"); break;
+    case "popup":
+      if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("popup", layer.id)) break;
+      wmSide.layer = layer.id; wmOpenTool("popup"); break;
+    case "labels":
+      if (typeof wmpdMayLeave === "function" && !wmpdMayLeave("labels", layer.id)) break;
+      wmSide.layer = layer.id; wmOpenTool("labels"); break;
     case "labelsReset": wmApplyLabels(layer, true); break;
     case "popInsert": {
       // Puts `{field}` where the cursor is in the text, and goes back to it.
@@ -3002,26 +2774,42 @@ function wmCodedName(info, name, value, attributes = null) {
  * One feature's pop-up: the map's own for the layer when it has one — ADR-110, the Web Map's `popupInfo`, a title
  * written with `{field}` and the fields shown, in order, under their labels — otherwise every attribute, as before.
  */
-function wmPopupMarkup(layer, attributes, info) {
+function wmPopupMarkup(layer, attributes, info, feature = null, key = null) {
   const popup = layer.popupInfo;
+  // D-569: a pop-up Map Viewer wrote as `popupElements` is drawn from them (popup-elements.js, webmap-popup-elements.js).
+  const byElements = typeof wmpeUses === "function" && wmpeUses(popup);
 
-  if (!popup || !Array.isArray(popup.fieldInfos)) {
+  if (!popup || (!byElements && !Array.isArray(popup.fieldInfos))) {
     return `<table class="feature">${wmAttributeRows(attributes, info)
       || `<tr><td>No attributes besides its identifiers.</td></tr>`}</table>`;
   }
 
   // ADR-118: a field's value in the format the map's pop-up gives it.
-  const formats = new Map(popup.fieldInfos.filter(f => f && f.format).map(f => [f.fieldName, f.format]));
+  const formats = new Map((popup.fieldInfos || []).filter(f => f && f.format).map(f => [f.fieldName, f.format]));
   const types = new Map(((info && info.fields) || []).map(f => [f.name, f.type]));
-  const value = name => {
+  // D-552: `{expression/name}` and an `expression/name` field are the pop-up's Arcade (webmap-popup-arcade.js).
+  const expressions = typeof wmpaEvaluate === "function" ? wmpaEvaluate(layer, attributes, info, feature, key) : null;
+  // D-604: a fields element's own field info may carry its own format, which wins over the pop-up's.
+  const value = (name, own = null) => {
+    const format = own || formats.get(name);
+    const said = expressions ? expressions.get(name) : undefined;
+    if (said) {
+      if (said.pending) return "…";
+      if (said.error || said.value === null || said.value === undefined) return "—";
+      return typeof said.value === "number" ? wmFormatValue(said.value, format, "esriFieldTypeDouble") : String(said.value);
+    }
     const v = (attributes || {})[name];
     if (v === null || v === undefined) return "—";
     const named = wmCodedName(info, name, v, attributes);
-    return named !== v ? String(named) : wmFormatValue(v, formats.get(name), types.get(name));
+    return named !== v ? String(named) : wmFormatValue(v, format, types.get(name));
   };
   const title = popup.title ? String(popup.title).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())) : "";
+  if (byElements) {
+    const body = wmpeMarkup(layer, popup, { attributes, info, feature, key, value, formats, types, expressions });
+    return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${expressions ? expressions.notes() : ""}`;
+  }
   const rows = popup.fieldInfos.filter(f => f && f.visible !== false && f.fieldName)
-    .map(f => `<tr><th scope="row">${wmEscape(f.label || f.fieldName)}</th><td>${wmEscape(value(f.fieldName))}</td></tr>`).join("");
+    .map(f => `<tr><th scope="row">${wmEscape(f.label || (expressions && expressions.title(f.fieldName)) || f.fieldName)}</th><td>${wmEscape(value(f.fieldName))}</td></tr>`).join("");
 
   // ADR-122: text with its fields filled in — drawn as text, whatever markup it holds — and an image from a field.
   const body = popup.description
@@ -3034,7 +2822,7 @@ function wmPopupMarkup(layer, attributes, info) {
     ? `<img class="pimage" src="${wmEscape(source)}" alt="${wmEscape(title || "Image")}" loading="lazy" referrerpolicy="no-referrer">`
     : "";
 
-  return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${image}`;
+  return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${image}${expressions ? expressions.notes() : ""}`;
 }
 
 function wmAttributeRows(attributes, info) {
@@ -3163,7 +2951,9 @@ async function wmIdentify(coordinate) {
         // Each record is headed by its name when the map's pop-up gives it no title of its own (UX sweep round 2, m3).
         const named = count > 1 && !(layer.popupInfo && layer.popupInfo.title)
           ? `<h4 class="ptitle">${wmEscape(wmFeatureTitle(wmIdentified.get(key)))}</h4>` : "";
-        return `<div class="feat" data-feat="${wmEscape(key)}">${named}${wmPopupMarkup(layer, f.attributes, info)}${wmEditable(layer)
+        const body = wmPopupMarkup(layer, f.attributes, info, f, key);
+        const waits = typeof wmpaWaiting !== "undefined" && wmpaWaiting.has(key);
+        return `<div class="feat" data-feat="${wmEscape(key)}">${named}<div class="pbody" data-pbody="${wmEscape(key)}" aria-busy="${waits}">${body}</div>${wmEditable(layer)
           ? `<div class="row featacts"><button type="button" class="tiny" data-edit="${wmEscape(key)}"
               aria-label="Edit ${wmEscape(wmFeatureName(wmIdentified.get(key)))}">Edit</button>${wmEditable(layer, "Delete")
               ? `<button type="button" class="tiny danger" data-delete="${wmEscape(key)}"
@@ -3195,13 +2985,34 @@ async function wmIdentify(coordinate) {
   const heading = single ? wmFeatureTitle(single) : "What is here";
   card.innerHTML = `<div class="top"><b>${wmEscape(heading)}</b>
       <button class="tiny" data-close aria-label="Close">&times;</button></div>${sections}`;
+  card.dataset.one = single ? "1" : "";
+  wmTitleOnce();
   card.hidden = false;
+  // D-552: a pop-up expression that reads a layer is drawn again once that layer has been read.
+  if (typeof wmpaSettle === "function") wmpaSettle(card);
+  // D-569: a pop-up's attachments and related records elements are drawn again once they have been read.
+  if (typeof wmpeSettle === "function") wmpeSettle(card);
 
   const found = [count ? `${count} feature${count === 1 ? "" : "s"}` : "", valued ? `${valued} pixel value${valued === 1 ? "" : "s"}` : ""]
     .filter(Boolean).join(" and ");
   wmSay(found
     ? `${found} here${failed ? `; ${failed} layer${failed === 1 ? "" : "s"} could not be asked` : ""}.`
     : `${failed} layer${failed === 1 ? "" : "s"} could not be asked.`);
+}
+
+/**
+ * With one feature in the card, its pop-up's title is the card's heading and is not said again under it (UX review of
+ * 2026-12-10). Called after the card is drawn and after a pop-up in it is drawn again (webmap-popup-arcade.js,
+ * webmap-popup-elements.js), since a title an expression fills changes when the expression is answered.
+ */
+function wmTitleOnce() {
+  const card = wm$("identify");
+  if (!card || card.dataset.one !== "1") return;
+  const title = card.querySelector(".pbody > h4.ptitle:first-child");
+  if (!title) return;
+  const heading = card.querySelector(".top > b");
+  if (heading && title.textContent.trim()) heading.textContent = title.textContent;
+  title.remove();
 }
 
 /**
@@ -3723,6 +3534,8 @@ function wmToolApplies(tool, layer) {
 }
 
 function wmSelectLayer(layer, focus) {
+  // D-604: an unapplied pop-up draft is not let go without asking (UX review of 2026-12-11).
+  if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(wmSide.tool, layer ? layer.id : null)) return;
   wmSide.layer = layer ? layer.id : null;
   // Selecting a layer shows what it is, as ArcGIS Map Viewer opens Properties; an open layer tool follows the selection.
   if (layer && !WM_LAYER_TOOLS.includes(wmSide.tool) && !WM_PHONE.matches) wmOpenTool("properties");
@@ -3731,6 +3544,8 @@ function wmSelectLayer(layer, focus) {
 }
 
 function wmOpenTool(tool, focus = false) {
+  if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(tool, wmSide.layer)) return;
+  if (tool !== "popup" && typeof wmpdLeft === "function") wmpdLeft();
   if (WM_LAYER_TOOLS.includes(tool) && !wmSelectedLayer()) {
     // A layer tool with nothing selected takes the top layer: the one a reader sees first in the list.
     const top = wmLayers()[wmLayers().length - 1];
@@ -3768,6 +3583,8 @@ function wmOpenTool(tool, focus = false) {
 }
 
 function wmCloseTool() {
+  if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(null, null)) return;
+  if (typeof wmpdLeft === "function") wmpdLeft();
   if (wmSide.tool === "measure") wmStopMeasuring();
   if (wmFormTookLeft) {
     wmFormTookLeft = false;
@@ -6997,7 +6814,8 @@ wm$("layerTool").addEventListener("change", event => {
   const panel = t.closest(".lstyle");
   if (!panel) return;
   panel.classList.toggle("popmode-text", t.value === "text");
-  panel.classList.toggle("popmode-fields", t.value !== "text");
+  panel.classList.toggle("popmode-elements", t.value === "elements");
+  panel.classList.toggle("popmode-fields", t.value === "fields");
 });
 wm$("layerTool").addEventListener("input", event => {
   const t = event.target;
@@ -7007,6 +6825,6 @@ wm$("layerTool").addEventListener("input", event => {
   if (text && !text.checked) {
     text.checked = true;
     panel.classList.add("popmode-text");
-    panel.classList.remove("popmode-fields");
+    panel.classList.remove("popmode-fields", "popmode-elements");
   }
 });

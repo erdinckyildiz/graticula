@@ -256,6 +256,62 @@ public sealed class GeodatabaseReadsCorrectlyTests : ArcGisClient
                 domains["count"].GetProperty("range").EnumerateArray().Select(v => v.GetDecimal()));
             Assert.Equal(JsonValueKind.Null, domains["name"].ValueKind);
 
+            // <b>And the archive's field groups and contingent values — ADR-312 §5.8, D-473.</b> The reader's fixture
+            // gives `places` two groups in its catalogue and the values in GDB_Items.ContingentValues, as ArcGIS Pro keeps
+            // them; this is each kind of entry arriving on the served layer, with dates turned from OLE days to
+            // milliseconds, and the publish report counting them.
+            Assert.True(
+                publishDetail.Contains("\"contingentValues\":5", StringComparison.Ordinal),
+                $"The publish report does not count the archive's five contingent values: {publishDetail}");
+
+            (HttpStatusCode contingentRead, string contingentAnswer) = await GetAsync(
+                $"{root}/rest/services/hosted/{Service}/FeatureServer/{IndexOf(layers, "places")}/contingentValues"
+                + "?compactFormat=false&domainDictionaries=none&f=json", token!);
+
+            Assert.True(contingentRead == HttpStatusCode.OK, $"Reading the contingent values answered {(int)contingentRead}: {contingentAnswer}");
+
+            JsonElement[] groups = [.. JsonDocument.Parse(contingentAnswer).RootElement
+                .GetProperty("contingentValuesDefinition").GetProperty("fieldGroups").EnumerateArray()];
+
+            Assert.True(groups.Length == 2, $"The served layer has {groups.Length} field group(s); the archive had two. {publishDetail}");
+
+            JsonElement placeValues = groups.Single(g => g.GetProperty("name").GetString() == "place_values");
+            Assert.True(placeValues.GetProperty("restrictive").GetBoolean());
+            Assert.Equal(["count", "seen", "area"], placeValues.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString()));
+            Assert.False(groups.Single(g => g.GetProperty("name").GetString() == "place_names").GetProperty("restrictive").GetBoolean());
+
+            JsonElement Served(JsonElement group, int id) =>
+                group.GetProperty("contingentValues").EnumerateArray().Single(v => v.GetProperty("id").GetInt32() == id);
+
+            const long Jan1 = 1_767_225_600_000, Sep3 = 1_788_393_600_000, Dec31 = 1_798_675_200_000;
+
+            JsonElement one = Served(placeValues, 1);
+            Assert.Equal(["Range", "Range", "Code"], one.GetProperty("types").EnumerateArray().Select(t => t.GetString()));
+            Assert.Equal([3m, 15m], one.GetProperty("values")[0].GetProperty("range").EnumerateArray().Select(v => v.GetDecimal()));
+            Assert.Equal([Jan1, Dec31], one.GetProperty("values")[1].GetProperty("range").EnumerateArray().Select(v => v.GetInt64()));
+            Assert.Equal(4.5m, one.GetProperty("values")[2].GetDecimal());
+
+            JsonElement two = Served(placeValues, 2);
+            Assert.Equal(["Code", "Code", "Range"], two.GetProperty("types").EnumerateArray().Select(t => t.GetString()));
+            Assert.Equal(6m, two.GetProperty("values")[0].GetDecimal());
+            Assert.Equal(Sep3, two.GetProperty("values")[1].GetInt64());
+            Assert.Equal([1.5m, 7.5m], two.GetProperty("values")[2].GetProperty("range").EnumerateArray().Select(v => v.GetDecimal()));
+
+            JsonElement three = Served(placeValues, 3);
+            Assert.True(three.GetProperty("retired").GetBoolean());
+            Assert.Equal(["Code", "Any", "Null"], three.GetProperty("types").EnumerateArray().Select(t => t.GetString()));
+
+            JsonElement placeNames = groups.Single(g => g.GetProperty("name").GetString() == "place_names");
+            Assert.Equal("places 1", Served(placeNames, 4).GetProperty("values")[0].GetString());
+            Assert.Equal("places 2", Served(placeNames, 5).GetProperty("values")[0].GetString());
+
+            // D-601: every place has an area, and value 3 offers NULL on it — so the five above were judged against the
+            // column the table actually has, which takes null, and not against "no row left it empty".
+            (HttpStatusCode _, string placesShape) = await GetAsync(
+                $"{root}/rest/services/hosted/{Service}/FeatureServer/{IndexOf(layers, "places")}?f=json", token!);
+            Assert.True(JsonDocument.Parse(placesShape).RootElement.GetProperty("fields").EnumerateArray()
+                .Single(f => f.GetProperty("name").GetString() == "area").GetProperty("nullable").GetBoolean(), placesShape);
+
             // <b>And the features, which is the half a document cannot claim.</b> A service can
             // describe a layer it cannot read.
             (HttpStatusCode queried, string answer) = await GetAsync(
@@ -381,6 +437,10 @@ public sealed class GeodatabaseReadsCorrectlyTests : ArcGisClient
     /// called next.
     /// </para>
     /// </remarks>
+    /// <summary>A layer's id in the service document, by its name.</summary>
+    private static int IndexOf(JsonElement layers, string name) =>
+        layers.EnumerateArray().Single(l => l.GetProperty("name").GetString() == name).GetProperty("id").GetInt32();
+
     /// <summary>Removes the relationships an import of this fixture declared — named after the service (ADR-213).</summary>
     private async Task DeleteRelationshipsAsync(string root, string token)
     {

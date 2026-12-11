@@ -6,6 +6,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using Graticula.Api.ArcGis;
+using Graticula.Api.ArcGis.Pbf;
 using Graticula.Catalog;
 using Graticula.Features;
 using Graticula.Formats;
@@ -389,6 +391,10 @@ internal sealed class GeodatabaseImporter : BackgroundService
                         // published either way and nobody would otherwise know it lost a drop-down.
                         domains = made.Domains,
                         subtypes = made.Subtypes,
+
+                        // ADR-312 §5.8: how many of the archive's contingent values came with it, when it had
+                        // field groups. INFERRED key, as every key of this report is this server's own.
+                        contingentValues = made.ContingentValues,
                         notCarried = made.NotCarried is { Count: > 0 } lost ? lost : null,
                     });
                 }
@@ -548,6 +554,9 @@ internal sealed class GeodatabaseImporter : BackgroundService
         /// <summary>The hosted table the layer was made in — where its attachments go (ADR-213 condition 2).</summary>
         public string? Table { get; init; }
 
+        /// <summary>How many of the archive's contingent values came with the layer, or null when it declared none (D-473).</summary>
+        public int? ContingentValues { get; init; }
+
         /// <summary>The published layer's catalogue id — what a relationship names (ADR-213 condition 3).</summary>
         public Guid LayerId { get; init; }
     }
@@ -556,8 +565,12 @@ internal sealed class GeodatabaseImporter : BackgroundService
     /// <param name="Domains">Each source field's domain, by the archive's own field name.</param>
     /// <param name="Subtypes">The subtypes object, still keyed by the archive's field names, or null.</param>
     /// <param name="Unread">Why the archive's catalogue could not be read, when it could not.</param>
+    /// <param name="ContingentValues">
+    /// The table's field groups and contingent values as the reader found them — <c>{fieldGroups, definition}</c>,
+    /// still keyed by the archive's field names — or null (ADR-312 §5.8, D-473).
+    /// </param>
     private sealed record Declared(
-        IReadOnlyDictionary<string, JsonElement> Domains, JsonElement? Subtypes, string? Unread);
+        IReadOnlyDictionary<string, JsonElement> Domains, JsonElement? Subtypes, string? Unread, JsonElement? ContingentValues = null);
 
     /// <summary>
     /// Gives the published layer the archive's own field aliases as its labels — ADR-063 — and its
@@ -718,13 +731,98 @@ internal sealed class GeodatabaseImporter : BackgroundService
             await _catalog.SetFieldOverridesAsync(layerId, stored, stopping).ConfigureAwait(false);
         }
 
+        int? contingent = null;
+
+        if (values.ContingentValues is { ValueKind: JsonValueKind.Object } declaredContingent)
+        {
+            (contingent, string? lost) = await CarryContingentValuesAsync(
+                    layerId, declaredContingent, FieldOverrides.Apply(table, stored), stopping)
+                .ConfigureAwait(false);
+
+            if (lost is not null)
+            {
+                notCarried.Add($"the field groups and contingent values: {lost}");
+            }
+        }
+
         return landed with
         {
+            ContingentValues = contingent,
             Labelled = labelled,
             Domains = [.. stored.Where(o => o.Domain is not null).Select(o => o.Column)],
             Subtypes = subtypeColumn,
             NotCarried = notCarried,
         };
+    }
+
+    /// <summary>
+    /// Gives the published layer the archive's own field groups and contingent values — ADR-312 §5.8, D-473.
+    /// </summary>
+    /// <param name="layerId">The published layer.</param>
+    /// <param name="declared">What the reader found: <c>{fieldGroups: [{name, restrictive, fields}], definition}</c>.</param>
+    /// <param name="described">The layer as a client sees it once its labels, domains and subtypes are stored.</param>
+    /// <param name="stopping">Cancellation.</param>
+    /// <returns>How many values were stored, or 0 with why nothing was.</returns>
+    /// <remarks>
+    /// <b>All or nothing, judged by the rule the admin surface and <c>addToDefinition</c> use</b> —
+    /// <see cref="ContingentValues.Refusal"/>, against the columns, domains and subtypes this import actually stored.
+    /// Storing the groups without some of their values would allow combinations the archive's owner ruled out, so a
+    /// definition that does not fit is left off whole and named in the report, and the layer is published either way.
+    /// </remarks>
+    private async Task<(int Stored, string? Lost)> CarryContingentValuesAsync(
+        Guid layerId, JsonElement declared, LayerDescription described, CancellationToken stopping)
+    {
+        List<FieldGroup> groups = [];
+
+        if (declared.TryGetProperty("fieldGroups", out JsonElement given) && given.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement group in given.EnumerateArray())
+            {
+                string name = group.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String
+                    ? n.GetString()!
+                    : string.Empty;
+                bool restrictive = group.TryGetProperty("restrictive", out JsonElement r) && r.ValueKind == JsonValueKind.True;
+                List<string> fields = group.TryGetProperty("fields", out JsonElement f) && f.ValueKind == JsonValueKind.Array
+                    ? [.. f.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String)
+                        .Select(e => PostGisImporter.ColumnNameFor(e.GetString()!))]
+                    : [];
+                groups.Add(new FieldGroup(name, restrictive, fields));
+            }
+        }
+
+        if (groups.Count == 0)
+        {
+            return (0, null);
+        }
+
+        IReadOnlyList<ContingentValue> read = [];
+
+        if (declared.TryGetProperty("definition", out JsonElement blob) && blob.ValueKind == JsonValueKind.String)
+        {
+            try
+            {
+                read = ContingentValuesPbf.ReadDefinition(
+                    Convert.FromBase64String(blob.GetString()!),
+                    groups,
+                    column => described.Find(column) is { } field ? FeatureServerMetadataWriter.TypeName(field.Type) : null,
+                    described.Subtypes is not null);
+            }
+            catch (Exception e) when (e is FormatException or OverflowException)
+            {
+                return (0, $"the archive's values could not be read: {e.Message}");
+            }
+        }
+
+        ContingentValues wanted = new(groups, read);
+
+        if (wanted.Refusal(described.Fields, described.Subtypes, "objectid") is { } wrong)
+        {
+            return (0, wrong);
+        }
+
+        return await _catalog.SetContingentValuesAsync(layerId, wanted, stopping).ConfigureAwait(false)
+            ? (read.Count, null)
+            : (0, "the layer was not found to store them on.");
     }
 
     /// <summary>Streams one layer out of the archive and publishes it into the service.</summary>
@@ -860,6 +958,7 @@ internal sealed class GeodatabaseImporter : BackgroundService
         // ADR-065: what the header says about values, cloned out of the document before it goes.
         Dictionary<string, JsonElement> declaredDomains = new(StringComparer.Ordinal);
         JsonElement? declaredSubtypes = null;
+        JsonElement? declaredContingent = null;
         string? catalogUnread = null;
 
         if (header is not null)
@@ -918,6 +1017,13 @@ internal sealed class GeodatabaseImporter : BackgroundService
                 declaredSubtypes = subtypes.Clone();
             }
 
+            // ADR-312 §5.8, D-473: the table's field groups and contingent values.
+            if (header.RootElement.TryGetProperty("contingentValues", out JsonElement contingent)
+                && contingent.ValueKind == JsonValueKind.Object)
+            {
+                declaredContingent = contingent.Clone();
+            }
+
             if (header.RootElement.TryGetProperty("catalogUnread", out JsonElement catalogSaid)
                 && catalogSaid.ValueKind == JsonValueKind.String)
             {
@@ -925,7 +1031,7 @@ internal sealed class GeodatabaseImporter : BackgroundService
             }
         }
 
-        Declared values = new(declaredDomains, declaredSubtypes, catalogUnread);
+        Declared values = new(declaredDomains, declaredSubtypes, catalogUnread, declaredContingent);
 
         header?.Dispose();
         trailer?.Dispose();
@@ -1043,12 +1149,15 @@ internal sealed class GeodatabaseImporter : BackgroundService
             asked.Owner,
             stopping).ConfigureAwait(false);
 
-        // The columns `ImportAsync` made: one per property the rows carried, typed by what the rows held.
+        // The columns `ImportAsync` made: one per property the rows carried, typed by what the rows held — and nullable,
+        // as the table it made has them (PostGisImporter.CreateTable writes no `not null`). Until 2026-12-11 this said
+        // `not null` of a column no row left empty, which the table never was, and ADR-312 §5.3 then refused an
+        // archive's whole contingent-values definition for a value offering NULL there (D-601).
         LayerDescription madeColumns = new(
             [
                 new FieldDescription("objectid", FieldType.Integer, false, null),
                 .. dataset.Columns.Select(c => new FieldDescription(
-                    PostGisImporter.ColumnNameFor(c.Name), c.Type, c.Nullable, null)),
+                    PostGisImporter.ColumnNameFor(c.Name), c.Type, Nullable: true, null)),
             ],
             null);
 
@@ -1348,11 +1457,12 @@ internal sealed class GeodatabaseImporter : BackgroundService
             made = await CopyAgainAsync(archive, layer, dataset, GeometryOrdinates.None, read, stopping)
                 .ConfigureAwait(false);
 
+            // Nullable, as the table it made has them (D-601; see the feature path).
             madeColumns = new(
                 [
                     new FieldDescription("objectid", FieldType.Integer, false, null),
                     .. dataset.Columns.Select(c => new FieldDescription(
-                        PostGisImporter.ColumnNameFor(c.Name), c.Type, c.Nullable, null)),
+                        PostGisImporter.ColumnNameFor(c.Name), c.Type, Nullable: true, null)),
                 ],
                 null);
 

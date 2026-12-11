@@ -235,4 +235,71 @@ public sealed class AddressIndexTests
         GeocodePlace first = full.Search(new GeocodeSearch("Menekse Sk No:8 Bolu", 5))[0];
         Assert.Equal("P2", first.Key);
     }
+    [Fact]
+    public void A_full_address_is_answered_with_its_own_words_and_every_point_it_names()
+    {
+        // D-527: a full address is held as word ids alone; its text is said from the vocabulary, a repeated word kept.
+        AddressIndex full = AddressIndex.Build(
+        [
+            new AddressPoint(1, 30.0, 40.0) { FullAddress = "Bolu Sokak No:3 Merkez Mahallesi Bolu" },
+            new AddressPoint(2, 30.0001, 40.0001) { FullAddress = "Bolu Sokak No:3 Merkez Mahallesi Bolu" },
+            new AddressPoint(3, 30.1, 40.1) { FullAddress = "Menekşe Sokak No:8 Merkez Mahallesi Bolu" },
+        ]);
+
+        IReadOnlyList<GeocodePlace> found = full.Search(new GeocodeSearch("Bolu Sokak No:3 Bolu", 5));
+
+        Assert.Equal(["P1", "P2"], found.Take(2).Select(p => p.Key).Order());
+        Assert.Equal(
+            string.Join(' ', AddressText.NameWords("Bolu Sokak No:3 Merkez Mahallesi Bolu").Select(w => w.Text)),
+            found[0].Name);
+        Assert.Equal(found[0].Score, found[1].Score);
+    }
+
+    [Fact]
+    public void Past_two_thousand_full_addresses_on_one_word_the_rest_of_the_request_chooses_which_are_scored()
+    {
+        // D-527: every address shares every word but its number, so the rarest word still names 2,500; those the rest of
+        // the request agrees with — here the house number — are the 2,000 scored, not an arbitrary 2,000.
+        AddressIndex full = AddressIndex.Build(Enumerable.Range(1, 2500).Select(i =>
+            new AddressPoint(i, 30.0 + (i * 1e-5), 40.0) { FullAddress = $"Lale Sokak No:{i} Merkez Mahallesi Bolu" }));
+
+        foreach (int wanted in (int[])[7, 1999, 2400, 2500])
+        {
+            GeocodePlace first = full.Search(new GeocodeSearch($"Lale Sk No:{wanted} Merkez Bolu", 1))[0];
+            Assert.Equal("P" + wanted, first.Key);
+        }
+    }
+    [Fact]
+    public void An_index_written_and_read_back_answers_as_the_one_built()
+    {
+        // D-525: what a node keeps on its disk is the index, not a description of it.
+        AddressIndex mixed = AddressIndex.Build([.. Points, new AddressPoint(99, 30.0, 40.0) { FullAddress = "Lale Sokak No:3 Merkez Mahallesi Bolu" }]);
+        using System.IO.MemoryStream file = new();
+        mixed.Write(file);
+        file.Position = 0;
+        AddressIndex read = AddressIndex.Read(file)!;
+
+        Assert.Equal((mixed.Count, mixed.StreetCount, mixed.LocalityCount, mixed.WordCount), (read.Count, read.StreetCount, read.LocalityCount, read.WordCount));
+
+        foreach (string asked in (string[])["Atatürk Blv 12 Çankaya", "tunali hilmi cad 88 daire 5", "1203 sk 7 karsiyaka", "221B Baker St", "Lale Sk No:3 Bolu", "Kızılay", "06420"])
+        {
+            Assert.Equal(
+                mixed.Search(new GeocodeSearch(asked, 5)).Select(p => (p.Key, p.Score, p.Name, p.Street, p.HouseNumber)),
+                read.Search(new GeocodeSearch(asked, 5)).Select(p => (p.Key, p.Score, p.Name, p.Street, p.HouseNumber)));
+        }
+
+        Assert.Equal(mixed.Reverse(32.8541, 39.9201, 100)?.Key, read.Reverse(32.8541, 39.9201, 100)?.Key);
+    }
+
+    [Fact]
+    public void A_file_that_is_not_whole_or_not_an_index_reads_as_nothing()
+    {
+        using System.IO.MemoryStream file = new();
+        Index.Write(file);
+        byte[] whole = file.ToArray();
+
+        Assert.Null(AddressIndex.Read(new System.IO.MemoryStream(whole[..(whole.Length / 2)])));
+        Assert.Null(AddressIndex.Read(new System.IO.MemoryStream(whole[..^4])));
+        Assert.Null(AddressIndex.Read(new System.IO.MemoryStream("not an index"u8.ToArray())));
+    }
 }

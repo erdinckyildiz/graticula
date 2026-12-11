@@ -186,6 +186,85 @@ class ProSweepNax(unittest.TestCase):
         self.assertAlmostEqual(max(r[2] for r in lines), 90.0)
         self.assertEqual({r[0] for r in lines}, {"roads"})
 
+    def test_service_area_lines_carry_time_and_distance_under_a_distance_impedance(self):
+        # D-416, measured in ArcGIS Pro 3.7 2026-12-10 (cases/nax.py nax.ServiceArea): a distance solve's lines carry
+        # FromCumul_/ToCumul_ Minutes, Miles and Kilometers, the time along the distance's cheapest path. A line that
+        # begins part-way along its edge (the second band's piece, after a break) starts from its node's value: Pro
+        # wrote 0.3 and 0.4502 minutes on a piece that begins 0.15 km past a node of 0.3 minutes.
+        arcpy.graticula.AddNetworkTravelMode(self.network, "Distance", "Length", [], "Minutes", "Length")
+        na.BuildNetwork(self.network)
+        area = self.solver("ServiceArea")
+        area.travelMode = "Distance"
+        area.defaultImpedanceCutoffs = [0.005, 0.015]       # km: half of AB, then the rest of it and half of BC
+        area.outputType = nax.ServiceAreaOutputType.Lines
+        self.insert(area, nax.ServiceAreaInputDataType.Facilities, [("F", (0, 0))])
+        result = area.solve()
+        self.assertEqual(result.fieldNames(nax.ServiceAreaOutputDataType.Lines)[-6:],
+                         ["FromCumul_Minutes", "ToCumul_Minutes", "FromCumul_Miles", "ToCumul_Miles",
+                          "FromCumul_Kilometers", "ToCumul_Kilometers"])
+        lines = {(r[0], round(r[1], 3)): r[2:] for r in result.searchCursor(
+            nax.ServiceAreaOutputDataType.Lines, ["SourceOID", "FromPosition", "FromCumul_Minutes", "ToCumul_Minutes",
+                                                  "FromCumul_Kilometers", "ToCumul_Kilometers"])}
+        first, second, onward = lines[(1, 0.0)], lines[(1, 0.5)], lines[(2, 0.0)]
+        self.assertEqual([round(v, 6) for v in first], [0.0, 0.5, 0.0, 0.005])
+        self.assertEqual([round(v, 6) for v in second], [0.0, 0.5, 0.005, 0.01])    # A's 0 minutes, not 0.5
+        self.assertEqual([round(v, 6) for v in onward], [1.0, 1.5, 0.01, 0.015])
+
+    def test_service_area_lines_carry_distance_under_a_time_impedance(self):
+        # D-416, measured as above (nax.ServiceArea.Time): a time solve's lines carry Miles and Kilometers too.
+        area = self.solver("ServiceArea")
+        area.defaultImpedanceCutoffs = [1.5]
+        area.outputType = nax.ServiceAreaOutputType.Lines
+        self.insert(area, nax.ServiceAreaInputDataType.Facilities, [("F", (0, 0))])
+        result = area.solve()
+        rows = {r[0]: r[1:] for r in result.searchCursor(
+            nax.ServiceAreaOutputDataType.Lines, ["SourceOID", "FromCumul_Minutes", "ToCumul_Minutes",
+                                                  "FromCumul_Kilometers", "ToCumul_Kilometers", "ToCumul_Miles"])}
+        self.assertEqual([round(v, 6) for v in rows[2][:4]], [1.0, 1.5, 0.01, 0.015])
+        self.assertAlmostEqual(rows[2][4], 15 / 1609.3472186944373, places=9)   # the US survey mile (D-323)
+
+    def test_a_failed_solve_answers_its_reasons_rather_than_raising(self):
+        # D-416, measured in ArcGIS Pro 3.7 2026-12-10 (cases/nax.py nax.*.failed.*): solveSucceeded False, the
+        # reasons in solverMessages as [code, text], the inputs still counted.
+        route = self.solver("Route")
+        self.insert(route, nax.RouteInputDataType.Stops, [("a", (5, 0)), ("far", (5000, 5000))])
+        result = route.solve()
+        self.assertFalse(result.solveSucceeded)
+        self.assertEqual(result.solverMessages(nax.MessageSeverity.All),
+                         [[-2147201018, 'Location "far" in "Stops" is unlocated.'],
+                          [-2147200995, "Need at least 2 valid stops."], [30024, "Solve returned a failure."],
+                          [-2147200972, '"Stops" does not contain valid input for any route.']])
+        self.assertEqual(result.solverMessages(nax.MessageSeverity.Warning), [])
+        self.assertEqual((result.count(nax.RouteOutputDataType.Stops), result.count(nax.RouteOutputDataType.Routes)),
+                         (2, 0))
+        with self.assertRaisesRegex(RuntimeError, "only available when solve succeeds"):
+            result.count(nax.RouteOutputDataType.RouteEdges)
+        area = self.solver("ServiceArea").solve()
+        self.assertFalse(area.solveSucceeded)
+        self.assertEqual([m[0] for m in area.solverMessages(nax.MessageSeverity.All)], [-2147200995, 30024, -2147200995])
+        self.assertEqual(area.solverMessages(nax.MessageSeverity.All)[0][1],
+                         '0 location(s) in "Facilities" are valid.  Need at least 1 valid location(s).')
+
+    def test_a_waste_collection_with_no_collection_mode_fails_without_raising(self):
+        # D-416 as above: no stopCollectionMode and no CollectionMode on the stops (030092) — arcpy.na.Solve raises it,
+        # arcpy.nax answers a failed result.
+        import datetime
+        wc = self.solver("WasteCollection")
+        wc.routeStartTime = datetime.time(8)
+        wc.maxRouteTotalTime = 480
+        I = nax.WasteCollectionInputDataType
+        self.insert(wc, I.Depots, [("Yard", (0, 0))])
+        self.insert(wc, I.Renewals, [("Tip", (20, 0))])
+        self.insert(wc, I.Stops, [("s1", (5, 0)), ("s2", (15, 0))])
+        self.insert(wc, I.Routes, [("T", "Yard", "Yard")], ("Name", "StartDepotName", "EndDepotName"))
+        result = wc.solve()
+        self.assertFalse(result.solveSucceeded)
+        messages = result.solverMessages(nax.MessageSeverity.All)
+        self.assertEqual([m[0] for m in messages], [-2147200814, -2147200814, 30092, -2147200814])
+        self.assertEqual(messages[2][1], "Solve failed due to invalid inputs.")
+        self.assertEqual((result.count(nax.WasteCollectionOutputDataType.Stops),
+                          result.count(nax.WasteCollectionOutputDataType.Depots)), (2, 1))
+
     def test_location_allocation_facility_totals_are_the_impedance_s(self):
         la = self.solver("LocationAllocation")
         self.insert(la, nax.LocationAllocationInputDataType.Facilities, [("A", (0, 0)), ("B", (10, 0))])

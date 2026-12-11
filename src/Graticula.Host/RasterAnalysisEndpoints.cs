@@ -269,30 +269,16 @@ internal static class RasterAnalysisEndpoints
         foreach (string named in chain!.Inputs)
         {
             JsonObject reference = (JsonObject)JsonNode.Parse(named)!;
-            PublishedCoverage? found = null;
 
-            if (reference["url"]?.GetValue<string>() is { } url)
+            if (reference["url"]?.GetValue<string>() is { } url && !url.Split('?')[0].TrimEnd('/').EndsWith("/ImageServer", StringComparison.Ordinal))
             {
-                int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
-                string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
-
-                if (path.Length is < 2 or > 3 || !string.Equals(path[^1], "ImageServer", StringComparison.Ordinal))
-                {
-                    return (null, $"The input '{url}' is not an image service of this server: its URL ends in /ImageServer.");
-                }
-
-                found = await coverages.FindAsync(path.Length == 3 ? path[0] : null, path[^2], cancellation).ConfigureAwait(false);
-            }
-            else if (reference["itemId"]?.GetValue<string>() is { } item)
-            {
-                all ??= await coverages.ListAsync(cancellation).ConfigureAwait(false);
-                found = all.FirstOrDefault(c => string.Equals(PortalEndpoints.CoverageItemId(c), item, StringComparison.OrdinalIgnoreCase));
+                return (null, $"The input '{url}' is not an image service of this server: its URL ends in /ImageServer.");
             }
 
-            string said = reference["url"]?.GetValue<string>() ?? reference["itemId"]?.GetValue<string>() ?? named;
+            (PublishedCoverage? found, string said, all) = await ReadableAsync(coverages, reference, named, current, all, cancellation)
+                .ConfigureAwait(false);
 
-            if (found is null
-                || !LayerAccess.Evaluate(found.Sharing, found.Owner, current.Principal, current.Authorization, found.SharedWith).IsAllowed())
+            if (found is null)
             {
                 return (null, $"There is no image service '{said}' here that you may read.");
             }
@@ -312,26 +298,28 @@ internal static class RasterAnalysisEndpoints
 
         CoverageInfo first = inputs[0].Info;
 
-        // ADR-325 §5.4, D-521: the calculator's other inputs on the first one's reference; no reprojection between them.
-        if (inputs.FirstOrDefault(c => c.Info.Srid != first.Srid) is { } other)
+        // ADR-325 §5.4, D-521: an input in another reference than the first's is carried onto the first one's grid as it is
+        // read (WarpedGridSource); one with no reference cannot be.
+        if (inputs.FirstOrDefault(c => c.Info.Srid != first.Srid && (c.Info.Srid <= 0 || first.Srid <= 0)) is { } other)
         {
             return (null, $"'{other.QualifiedName}' is in EPSG:{other.Info.Srid} and '{inputs[0].QualifiedName}', whose grid the result "
-                + $"takes, in EPSG:{first.Srid}. GenerateRaster here reads inputs in one reference (D-521).");
+                + $"takes, in EPSG:{first.Srid}; an image with no spatial reference can be combined only with images on its own grid.");
         }
 
-        (int x0, int y0, int x1, int y1, string? contextWhy) = Window(asked("context"), first);
+        (OutputGrid? planned, string? contextWhy) = await GridAsync(services, asked("context"), inputs, current, cancellation).ConfigureAwait(false);
 
         if (contextWhy is not null)
         {
             return (null, contextWhy);
         }
 
-        long cells = (long)(x1 - x0) * (y1 - y0);
+        (int x0, int y0, int x1, int y1) = planned!.Window ?? (0, 0, 0, 0);
+        long cells = (long)planned.Width * planned.Height;
 
         if (cells > CellLimit)
         {
-            return (null, $"The result would have {cells:N0} cells ({x1 - x0} × {y1 - y0}); GenerateRaster writes at most {CellLimit:N0}. "
-                + "Trim it with context's extent.");
+            return (null, $"The result would have {cells:N0} cells ({planned.Width} × {planned.Height}); GenerateRaster writes at most "
+                + $"{CellLimit:N0}. Trim it with context's extent, or give a larger cellSize.");
         }
 
         (string? output, Guid? folder, string? reservation, string? outputWhy) = await OutputAsync(services, asked("outputName"), current, cancellation).ConfigureAwait(false);
@@ -369,77 +357,398 @@ internal static class RasterAnalysisEndpoints
             ["bands"] = bands!.Count,
         };
 
+        // D-521: a grid of its own when context asks for another reference, cell size or snap; the method either way.
+        if (planned.Grid is { } g)
+        {
+            plan["grid"] = new JsonObject
+            {
+                ["left"] = g.Left, ["top"] = g.Top, ["pixelWidth"] = g.PixelWidth, ["pixelHeight"] = g.PixelHeight,
+                ["width"] = g.Width, ["height"] = g.Height, ["srid"] = g.Srid,
+                ["domain"] = new JsonArray(planned.Domain.Left, planned.Domain.Top, planned.Domain.Right, planned.Domain.Bottom),
+            };
+        }
+
+        if (planned.Method != RasterResampling.Nearest)
+        {
+            plan["resampling"] = planned.Method.ToString();
+        }
+
         return (plan, null);
     }
 
     /// <summary>
-    /// The cells of the first image that <c>context.extent</c> covers, whole — or all of it — and why a context is refused.
+    /// Where a run's result lies — ADR-325 §5.4 and D-521. With no reference, cell size or snap raster asked, and the largest
+    /// input cell the first input's own, the first input's own grid trimmed to the whole cells <c>context.extent</c> covers (<see cref="OutputGrid.Window"/>); otherwise
+    /// a grid of its own (<see cref="OutputGrid.Grid"/>) in <c>outSR</c>, of <c>cellSize</c>, over <c>extent</c>, aligned to
+    /// <c>snapRaster</c>, as Esri's raster analysis environment pages define them.
     /// </summary>
-    internal static (int X0, int Y0, int X1, int Y1, string? Why) Window(string? context, CoverageInfo first)
+    /// <param name="Grid">The result's own grid, or null for the first input's.</param>
+    /// <param name="Window">The first input's cells, when the grid is its own.</param>
+    /// <param name="Domain">The first input's extent on the grid, in cells, for how far a step may read.</param>
+    /// <param name="Method">How inputs are sampled where their cells are not the grid's.</param>
+    internal sealed record OutputGrid(
+        RasterGrid? Grid, (int X0, int Y0, int X1, int Y1)? Window, (int Left, int Top, int Right, int Bottom) Domain, RasterResampling Method)
     {
-        if (string.IsNullOrWhiteSpace(context) || IsEmpty(context))
+        /// <summary>Cells across.</summary>
+        public int Width => Grid?.Width ?? (Window!.Value.X1 - Window.Value.X0);
+
+        /// <summary>Cells down.</summary>
+        public int Height => Grid?.Height ?? (Window!.Value.Y1 - Window.Value.Y0);
+    }
+
+    /// <summary>The context keys GenerateRaster applies (D-521); a hint is accepted and does nothing (ADR-325 §5.11 d).</summary>
+    private static readonly string[] Applied = ["extent", "outSR", "cellSize", "snapRaster", "resamplingMethod"];
+
+    private static readonly string[] Hints = ["parallelProcessingFactor", "processorType"];
+
+    /// <summary>The result's grid from <c>context</c>, or why the context is refused — D-521.</summary>
+    internal static async Task<(OutputGrid? Grid, string? Why)> GridAsync(
+        IServiceProvider services, string? context, IReadOnlyList<PublishedCoverage> inputs, RequestPrincipal current, CancellationToken cancellation)
+    {
+        CoverageInfo first = inputs[0].Info;
+        (int, int, int, int) whole = (0, 0, first.Width, first.Height);
+
+        bool empty = string.IsNullOrWhiteSpace(context) || IsEmpty(context);
+
+        // No context and every input on the first one's cell: the first input's grid, whole. Inputs of different cells go
+        // on, because no cellSize is MAXOF (owner decision 2026-12-11) and the largest cell may not be the first's.
+        if (empty && inputs.All(i => i.Info.Srid == first.Srid && i.Info.PixelWidth == first.PixelWidth && i.Info.PixelHeight == first.PixelHeight))
         {
-            return (0, 0, first.Width, first.Height, null);
+            return (new OutputGrid(null, whole, whole, RasterResampling.Nearest), null);
         }
 
         JsonObject read;
 
         try
         {
-            read = JsonNode.Parse(context) as JsonObject ?? throw new JsonException();
+            read = empty ? new JsonObject() : JsonNode.Parse(context!) as JsonObject ?? throw new JsonException();
         }
         catch (JsonException)
         {
-            return (0, 0, 0, 0, "context is a JSON object, such as {\"extent\": {…}}.");
+            return (null, "context is a JSON object, such as {\"extent\": {…}}.");
         }
 
-        // How fast, not what: accepted and not applied (ADR-325 §5.11 d).
-        string[] hints = ["parallelProcessingFactor", "processorType"];
-
-        if (read.Select(p => p.Key).FirstOrDefault(k => k is not ("extent" or "outSR") && !hints.Contains(k, StringComparer.Ordinal)) is { } unknown)
+        if (read.Select(p => p.Key).FirstOrDefault(k => !Applied.Contains(k, StringComparer.Ordinal) && !Hints.Contains(k, StringComparer.Ordinal)) is { } unknown)
         {
-            return (0, 0, 0, 0, $"context's '{unknown}' is not applied here; GenerateRaster reads its extent, and outSR when it is the "
-                + "first input's own reference.");
+            return (null, $"context's '{unknown}' is not applied here; GenerateRaster reads {string.Join(", ", Applied)}.");
         }
 
-        if (read["outSR"] is { } outSr && Srid(outSr) is var wanted && wanted != first.Srid)
-        {
-            return (0, 0, 0, 0, $"context's outSR asks for EPSG:{wanted?.ToString(CultureInfo.InvariantCulture) ?? "?"}; the result is "
-                + $"written in its first input's reference, EPSG:{first.Srid}, and is not reprojected here.");
-        }
+        // resamplingMethod: NEAREST (the default), BILINEAR or CUBIC.
+        RasterResampling method = RasterResampling.Nearest;
 
-        if (read["extent"] is not JsonObject box)
+        if (read["resamplingMethod"] is { } sampling)
         {
-            return (0, 0, first.Width, first.Height, null);
-        }
-
-        double[] edges = new double[4];
-        string[] keys = ["xmin", "ymin", "xmax", "ymax"];
-
-        for (int i = 0; i < 4; i++)
-        {
-            if (box[keys[i]] is not JsonValue v || !v.TryGetValue(out double d) || !double.IsFinite(d))
+            string? named = sampling is JsonValue sv && sv.TryGetValue(out string? text) ? text : null;
+            RasterResampling? known = named?.ToUpperInvariant() switch
             {
-                return (0, 0, 0, 0, "context's extent is {\"xmin\", \"ymin\", \"xmax\", \"ymax\", \"spatialReference\"}.");
+                "NEAREST" => RasterResampling.Nearest,
+                "BILINEAR" => RasterResampling.Bilinear,
+                "CUBIC" => RasterResampling.Cubic,
+                _ => null,
+            };
+
+            if (known is null)
+            {
+                return (null, $"context's resamplingMethod is '{sampling.ToJsonString()}'; it is NEAREST, BILINEAR or CUBIC.");
             }
 
-            edges[i] = d;
+            method = known.Value;
         }
 
-        if (box["spatialReference"] is { } sr && Srid(sr) is { } srid && srid != first.Srid)
+        int outSrid = first.Srid;
+
+        if (read["outSR"] is { } outSr)
         {
-            return (0, 0, 0, 0, $"context's extent is in EPSG:{srid}; give it in the first input's own reference, EPSG:{first.Srid}.");
+            if (Srid(outSr) is not { } wanted || wanted <= 0)
+            {
+                return (null, "context's outSR is {\"wkid\": <wkid>}.");
+            }
+
+            if (wanted != first.Srid && first.Srid <= 0)
+            {
+                return (null, $"context's outSR asks for EPSG:{wanted}, and '{inputs[0].QualifiedName}', whose values the result takes, has "
+                    + "no spatial reference to be carried from.");
+            }
+
+            outSrid = wanted;
         }
 
-        Envelope e = first.Extent;
-        int x0 = Math.Clamp((int)Math.Floor((edges[0] - e.MinX) / first.PixelWidth), 0, first.Width);
-        int x1 = Math.Clamp((int)Math.Ceiling((edges[2] - e.MinX) / first.PixelWidth), 0, first.Width);
-        int y0 = Math.Clamp((int)Math.Floor((e.MaxY - edges[3]) / first.PixelHeight), 0, first.Height);
-        int y1 = Math.Clamp((int)Math.Ceiling((e.MaxY - edges[1]) / first.PixelHeight), 0, first.Height);
+        IProjector projector = services.GetRequiredService<IProjector>();
 
-        return x1 <= x0 || y1 <= y0
-            ? (0, 0, 0, 0, "context's extent does not overlap the first input.")
-            : (x0, y0, x1, y1, null);
+        if (outSrid != first.Srid && !await projector.KnowsAsync(outSrid, cancellation).ConfigureAwait(false))
+        {
+            return (null, $"context's outSR asks for EPSG:{outSrid}, which this server's projection engine does not know.");
+        }
+
+        ICoverageCatalog coverages = services.GetRequiredService<ICoverageCatalog>();
+        IReadOnlyList<PublishedCoverage>? all = null;
+
+        async Task<Envelope?> CarryAsync(Envelope box, int from, int to)
+        {
+            try
+            {
+                return await ImageServerEndpoints.ProjectEnvelopeAsync(box, from, to, projector, cancellation).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                return null;
+            }
+        }
+
+        // extent: an envelope in any reference, carried into the result's.
+        Envelope? asked = null;
+
+        if (read["extent"] is { } extentNode)
+        {
+            if (extentNode is not JsonObject box)
+            {
+                return (null, "context's extent is {\"xmin\", \"ymin\", \"xmax\", \"ymax\", \"spatialReference\"}.");
+            }
+
+            double[] edges = new double[4];
+            string[] keys = ["xmin", "ymin", "xmax", "ymax"];
+
+            for (int i = 0; i < 4; i++)
+            {
+                if (box[keys[i]] is not JsonValue v || !v.TryGetValue(out double d) || !double.IsFinite(d))
+                {
+                    return (null, "context's extent is {\"xmin\", \"ymin\", \"xmax\", \"ymax\", \"spatialReference\"}.");
+                }
+
+                edges[i] = d;
+            }
+
+            if (edges[2] <= edges[0] || edges[3] <= edges[1])
+            {
+                return (null, "context's extent has no area: xmax must be past xmin and ymax past ymin.");
+            }
+
+            int extentSrid = box["spatialReference"] is { } sr && Srid(sr) is { } given ? given : outSrid;
+            Envelope e = new(edges[0], edges[1], edges[2], edges[3]);
+
+            if (extentSrid != outSrid && (extentSrid <= 0 || outSrid <= 0))
+            {
+                return (null, $"context's extent is in EPSG:{extentSrid} and the result in EPSG:{outSrid}; an image with no spatial "
+                    + "reference takes an extent in its own coordinates.");
+            }
+
+            asked = extentSrid == outSrid ? e : await CarryAsync(e, extentSrid, outSrid).ConfigureAwait(false);
+
+            if (asked is null)
+            {
+                return (null, $"context's extent, in EPSG:{extentSrid}, cannot be carried into EPSG:{outSrid}.");
+            }
+        }
+
+        // The first input's own grid: kept whenever nothing asks for another and the default cell (the largest of the
+        // inputs', below) is the first input's own, as every run with one input or inputs of one cell size was written.
+        if (outSrid == first.Srid && read["cellSize"] is null && read["snapRaster"] is null
+            && await LargestCellAsync().ConfigureAwait(false) is ({ } largest, null)
+            && largest.X == first.PixelWidth && largest.Y == first.PixelHeight)
+        {
+            if (asked is not { } trim)
+            {
+                return (new OutputGrid(null, whole, whole, method), null);
+            }
+
+            Envelope f = first.Extent;
+            int x0 = Math.Clamp((int)Math.Floor((trim.MinX - f.MinX) / first.PixelWidth), 0, first.Width);
+            int x1 = Math.Clamp((int)Math.Ceiling((trim.MaxX - f.MinX) / first.PixelWidth), 0, first.Width);
+            int y0 = Math.Clamp((int)Math.Floor((f.MaxY - trim.MaxY) / first.PixelHeight), 0, first.Height);
+            int y1 = Math.Clamp((int)Math.Ceiling((f.MaxY - trim.MinY) / first.PixelHeight), 0, first.Height);
+
+            return x1 <= x0 || y1 <= y0
+                ? (null, "context's extent does not overlap the first input.")
+                : (new OutputGrid(null, (x0, y0, x1, y1), (-x0, -y0, first.Width - x0, first.Height - y0), method), null);
+        }
+
+        // An image's cell in the result's reference: its own, or the square that keeps its count of cells over its
+        // ground carried across (INFERRED, the size GDAL's warp suggests by the same reasoning).
+        async Task<(double X, double Y)?> CellOfAsync(CoverageInfo info)
+        {
+            if (info.Srid == outSrid)
+            {
+                return (info.PixelWidth, info.PixelHeight);
+            }
+
+            if (await CarryAsync(info.Extent, info.Srid, outSrid).ConfigureAwait(false) is not { } carried)
+            {
+                return null;
+            }
+
+            double side = Math.Sqrt(carried.Width * carried.Height / ((double)info.Width * info.Height));
+            return (side, side);
+        }
+
+        async Task<(PublishedCoverage? Found, string Why)> NamedAsync(JsonNode? node, string key)
+        {
+            if (node is not JsonObject reference || (reference["url"] is null && reference["itemId"] is null))
+            {
+                return (null, $"context's {key} names an image service: {{\"url\": \".../ImageServer\"}}.");
+            }
+
+            (PublishedCoverage? found, string said, all) = await ReadableAsync(coverages, reference, reference.ToJsonString(), current, all, cancellation)
+                .ConfigureAwait(false);
+            return found is null ? (null, $"context's {key} names '{said}', which is no image service here that you may read.") : (found, string.Empty);
+        }
+
+        // The largest of the inputs' cells in the result's reference, each carried as CellOfAsync carries it: MAXOF.
+        async Task<((double X, double Y)? Cell, string? Why)> LargestCellAsync()
+        {
+            (double X, double Y)? largest = null;
+
+            foreach (PublishedCoverage input in inputs)
+            {
+                if (await CellOfAsync(input.Info).ConfigureAwait(false) is not { } each)
+                {
+                    return (null, $"'{input.QualifiedName}' cannot be carried into EPSG:{outSrid}.");
+                }
+
+                largest = largest is { } had ? (Math.Max(had.X, each.X), Math.Max(had.Y, each.Y)) : each;
+            }
+
+            return (largest, null);
+        }
+
+        // cellSize: a number, MAXOF, or an image service whose cell is taken.
+        (double X, double Y)? cell;
+
+        switch (read["cellSize"])
+        {
+            // No cellSize is MAXOF, the largest of the inputs' cells, as Esri's cell-size page documents the default
+            // (owner decision 2026-12-11; until then the first input's, INFERRED).
+            case null:
+            case JsonValue v when v.TryGetValue(out string? word) && string.Equals(word, "MAXOF", StringComparison.OrdinalIgnoreCase):
+                (cell, string? largestWhy) = await LargestCellAsync().ConfigureAwait(false);
+
+                if (largestWhy is not null)
+                {
+                    return (null, largestWhy);
+                }
+
+                break;
+
+            case JsonValue v when v.TryGetValue(out double size):
+                if (!double.IsFinite(size) || size <= 0)
+                {
+                    return (null, "context's cellSize is a positive number of the result's units, MAXOF, or {\"url\": \".../ImageServer\"}.");
+                }
+
+                cell = (size, size);
+                break;
+
+            case JsonObject:
+                (PublishedCoverage? sized, string sizedWhy) = await NamedAsync(read["cellSize"], "cellSize").ConfigureAwait(false);
+
+                if (sized is null)
+                {
+                    return (null, sizedWhy);
+                }
+
+                cell = await CellOfAsync(sized.Info).ConfigureAwait(false);
+                break;
+
+            default:
+                return (null, "context's cellSize is a positive number of the result's units, MAXOF, or {\"url\": \".../ImageServer\"}.");
+        }
+
+        if (cell is not { } c || !(c.X > 0) || !(c.Y > 0))
+        {
+            return (null, $"'{inputs[0].QualifiedName}' cannot be carried into EPSG:{outSrid}.");
+        }
+
+        if (await CarryAsync(first.Extent, first.Srid, outSrid).ConfigureAwait(false) is not { } firstThere)
+        {
+            return (null, $"'{inputs[0].QualifiedName}' cannot be carried into EPSG:{outSrid}.");
+        }
+
+        Envelope over = asked ?? firstThere;
+        double left = over.MinX, top;
+        int width, height;
+
+        if (read["snapRaster"] is { } snapNode)
+        {
+            (PublishedCoverage? snap, string snapWhy) = await NamedAsync(snapNode, "snapRaster").ConfigureAwait(false);
+
+            if (snap is null)
+            {
+                return (null, snapWhy);
+            }
+
+            if (snap.Info.Srid != outSrid)
+            {
+                return (null, $"context's snapRaster '{snap.QualifiedName}' is in EPSG:{snap.Info.Srid} and the result in EPSG:{outSrid}; "
+                    + "cells line up only with a snap raster in the result's own reference.");
+            }
+
+            // The extent's edges moved outward onto the snap raster's cell corners, as its page says: "adjust the extent of
+            // output rasters so that they match the cell alignment of the specified snap raster".
+            CoverageInfo s = snap.Info;
+            left = s.Extent.MinX + (Math.Floor(((over.MinX - s.Extent.MinX) / s.PixelWidth) + 1e-9) * s.PixelWidth);
+            top = s.Extent.MaxY - (Math.Floor(((s.Extent.MaxY - over.MaxY) / s.PixelHeight) + 1e-9) * s.PixelHeight);
+            width = Math.Max(1, (int)Math.Ceiling(((over.MaxX - left) / c.X) - 1e-9));
+            height = Math.Max(1, (int)Math.Ceiling(((top - over.MinY) / c.Y) - 1e-9));
+        }
+        else
+        {
+            // No snap raster: the lower-left corner is the extent's (INFERRED from Esri's analysis environment help).
+            width = Math.Max(1, (int)Math.Ceiling((over.Width / c.X) - 1e-9));
+            height = Math.Max(1, (int)Math.Ceiling((over.Height / c.Y) - 1e-9));
+            top = over.MinY + (height * c.Y);
+        }
+
+        if ((long)width * height > CellLimit)
+        {
+            return (new OutputGrid(new RasterGrid(left, top, c.X, c.Y, width, height, outSrid, AxisOrder.IsGeographic(outSrid)), null, (0, 0, 0, 0), method), null);
+        }
+
+        RasterGrid grid = new(left, top, c.X, c.Y, width, height, outSrid, AxisOrder.IsGeographic(outSrid));
+        (int, int, int, int) domain = (
+            (int)Math.Floor((firstThere.MinX - left) / c.X),
+            (int)Math.Floor((top - firstThere.MaxY) / c.Y),
+            (int)Math.Ceiling((firstThere.MaxX - left) / c.X),
+            (int)Math.Ceiling((top - firstThere.MinY) / c.Y));
+
+        if (domain.Item3 <= 0 || domain.Item1 >= width || domain.Item4 <= 0 || domain.Item2 >= height)
+        {
+            return (null, "context's extent does not overlap the first input.");
+        }
+
+        return (new OutputGrid(grid, null, domain, method), null);
+    }
+
+    /// <summary>One of this server's image services the caller may read, named by <c>url</c> or <c>itemId</c>.</summary>
+    private static async Task<(PublishedCoverage? Found, string Said, IReadOnlyList<PublishedCoverage>? All)> ReadableAsync(
+        ICoverageCatalog coverages, JsonObject reference, string named, RequestPrincipal current, IReadOnlyList<PublishedCoverage>? all,
+        CancellationToken cancellation)
+    {
+        PublishedCoverage? found = null;
+
+        if (reference["url"]?.GetValue<string>() is { } url)
+        {
+            int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
+            string[] path = at < 0 ? [] : url[(at + "/rest/services/".Length)..].Split('?')[0].Trim('/').Split('/');
+
+            if (path.Length is >= 2 and <= 3 && string.Equals(path[^1], "ImageServer", StringComparison.Ordinal))
+            {
+                found = await coverages.FindAsync(path.Length == 3 ? path[0] : null, path[^2], cancellation).ConfigureAwait(false);
+            }
+        }
+        else if (reference["itemId"]?.GetValue<string>() is { } item)
+        {
+            all ??= await coverages.ListAsync(cancellation).ConfigureAwait(false);
+            found = all.FirstOrDefault(c => string.Equals(PortalEndpoints.CoverageItemId(c), item, StringComparison.OrdinalIgnoreCase));
+        }
+
+        string said = reference["url"]?.GetValue<string>() ?? reference["itemId"]?.GetValue<string>() ?? named;
+
+        if (found is not null
+            && !LayerAccess.Evaluate(found.Sharing, found.Owner, current.Principal, current.Authorization, found.SharedWith).IsAllowed())
+        {
+            found = null;
+        }
+
+        return (found, said, all);
     }
 
     /// <summary>The output's name and folder from <c>outputName</c>, or why it is refused — ADR-325 §5.2.</summary>

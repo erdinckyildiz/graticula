@@ -854,7 +854,8 @@
   /**
    * The selections filtering a widget now (UX review R3): `[{ sourceId, source, text }]`, one per source with a selection
    * that a filter action carries to any of the widget's datasets or, for a map, to any of its layers. `text` is the
-   * selection said briefly: the values, a range, or how many features.
+   * selection said briefly: the values, a range, or how many features. `options.format(value, end, fieldName)` writes a
+   * range's bound; `fieldName` is the field the selection filters, as the target names it, or null.
    */
   function activeFilters(model, widgetId, selections, options = {}) {
     const links = options.wiring || wiring(model);
@@ -865,10 +866,16 @@
       for (const link of incoming) {
         if (link.action !== "filter" || seen.has(link.sourceId)) continue;
         const selection = selections ? selections[link.sourceId] : null;
-        const text = selectionText(selection, options.labels && options.labels[link.sourceId], options.format);
+        const source = model.widgets.get(link.sourceId);
+        // The field the selection filters, as the target names it: a formatter told it writes a year range as
+        // 1970 – 2000 rather than 1,970 – 2,000 (UX review of 2026-12-10).
+        const own = source ? selectionField(source) : null;
+        const mapped = (link.fieldMap || []).find(m => m.source === own) || (link.fieldMap || [])[0];
+        const fieldName = mapped && mapped.target ? mapped.target : own;
+        const format = options.format ? (v, end) => options.format(v, end, fieldName) : undefined;
+        const text = selectionText(selection, options.labels && options.labels[link.sourceId], format);
         if (!text) continue;
         seen.add(link.sourceId);
-        const source = model.widgets.get(link.sourceId);
         // `by` says how: a geometry filter reads as "within" the selection rather than "filtered by" it (UX review, 2026-12-09).
         out.push({ sourceId: link.sourceId, source: source ? (stripTags(source.caption) || source.name || typeName(source.type)) : link.sourceId, text, by: link.by || "whereClause" });
       }
@@ -1145,6 +1152,19 @@
    * A number as a widget's format says (ADR-320 §5.7; format note §7): `Intl.NumberFormat`'s own arguments, the SI
    * prefix when `prefix` is true, and `valuePrefix`/`valueSuffix` around it. `null` is an empty string.
    */
+  /**
+   * Whether a field holds years, so its whole numbers are written 1970 and not 1,970 (UX review of 2026-12-10). The
+   * rule is the field's name, its alias or the label a widget gives it (a table column's) containing "year", without
+   * regard to case — YEAR, YearBuilt, BUILD_YEAR, "Year it was built". It is the simplest rule that says why: a
+   * value-range test (1000–2999) would ungroup a population of 2,500 too, and a name is what the reader sees in the
+   * column heading. A year field called something else
+   * (`Built`, `Yil`) is still grouped; that is INFERRED and accepted rather than guessed at.
+   */
+  function isYearField(field) {
+    if (!isObject(field)) return false;
+    return [field.name, field.alias, field.label].some(t => /year/i.test(String(t || "")));
+  }
+
   function formatNumber(value, format = {}, prefixes = prefixesOf(null), locale = undefined) {
     if (value === null || value === undefined || value === "") return "";
     const n = Number(value);
@@ -1514,7 +1534,7 @@
     selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
-    prefixesOf, formatNumber, thresholdColour,
+    prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
   };

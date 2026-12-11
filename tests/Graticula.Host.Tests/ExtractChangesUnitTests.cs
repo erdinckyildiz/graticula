@@ -101,8 +101,7 @@ public sealed class ExtractChangesUnitTests
         Assert.Contains("dataFormat 'sqlite'", Refusal(("serverGens", "1"), ("dataFormat", "sqlite")), StringComparison.Ordinal);
         Assert.Contains("dataFormat 'sqllite'", Refusal(("serverGens", "1"), ("dataFormat", "sqllite")), StringComparison.Ordinal);
         Assert.Contains("changesExtentGridCell", Refusal(("serverGens", "1"), ("changesExtentGridCell", "large")), StringComparison.Ordinal);
-        Assert.Contains("includeRelated", Refusal(("serverGens", "1"), ("layerQueries", """{"0":{"includeRelated":true}}""")), StringComparison.Ordinal);
-        Assert.Contains("esriGeometryPolyline", Refusal(("serverGens", "1"), ("geometryType", "esriGeometryPolyline")), StringComparison.Ordinal);
+        Assert.Contains("includeRelated", Refusal(("serverGens", "1"), ("layerQueries", """{"0":{"queryOption":"none","includeRelated":true}}""")), StringComparison.Ordinal);
         Assert.Contains("returnIdsOnly and returnExtentOnly", Refusal(("serverGens", "1"), ("returnIdsOnly", "true"), ("returnExtentOnly", "true")), StringComparison.Ordinal);
         Assert.Contains("returnHasGeometryUpdates", Refusal(("serverGens", "1"), ("returnHasGeometryUpdates", "true"), ("returnUpdates", "false")), StringComparison.Ordinal);
         Assert.Contains("fieldsToCompare needs returnUpdates", Refusal(("serverGens", "1"), ("fieldsToCompare", """{"fields":["a"]}"""), ("returnUpdates", "false")), StringComparison.Ordinal);
@@ -110,6 +109,16 @@ public sealed class ExtractChangesUnitTests
         Assert.False(Read(("serverGens", "1"), ("returnDeletedFeatures", "true"), ("returnIdsOnly", "true")).DeletedFeatures);
         Assert.False(Read(("serverGens", "1"), ("returnDeletedFeatures", "true"), ("returnDeletes", "false")).DeletedFeatures);
         Assert.True(Read(("serverGens", "1"), ("returnDeletedFeatures", "true")).DeletedFeatures);
+
+        // D-469, 2026-12-10: includeRelated is honoured only with queryOption none, the reference says, and ignored otherwise.
+        Assert.True(Read(("serverGens", "1"), ("layerQueries", """{"0":{"queryOption":"useFilter","where":"1=1","includeRelated":true}}""")).ReturnInserts);
+        Assert.True(Read(("serverGens", "1"), ("layerQueries", """{"0":{"includeRelated":true}}""")).ReturnInserts);
+
+        // And a point, a multipoint or a polyline filters, as an envelope and a polygon do.
+        Assert.NotNull(Read(("serverGens", "1"), ("geometryType", "esriGeometryPoint"), ("geometry", "2,2"), ("inSR", "4326")).Area);
+        Assert.NotNull(Read(("serverGens", "1"), ("geometryType", "esriGeometryMultipoint"), ("geometry", """{"points":[[1,1],[2,2]],"spatialReference":{"wkid":4326}}""")).Area);
+        Assert.NotNull(Read(("serverGens", "1"), ("geometryType", "esriGeometryPolyline"), ("geometry", """{"paths":[[[0,0],[1,1]]]}""")).Area);
+        Assert.Contains("is not a esriGeometryPolyline", Refusal(("serverGens", "1"), ("geometryType", "esriGeometryPolyline"), ("geometry", """{"x":1,"y":1}""")), StringComparison.Ordinal);
 
         // changesExtentGridCell=none and dataFormat=json are what is served.
         Assert.True(Read(("serverGens", "1"), ("changesExtentGridCell", "none"), ("dataFormat", "JSON")).ReturnInserts);

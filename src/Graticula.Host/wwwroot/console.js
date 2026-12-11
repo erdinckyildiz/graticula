@@ -2711,7 +2711,12 @@ function pkiFormPart(p) {
     : `reads certificates from the ${h(t.header)} header a trusted proxy sends`;
   return `    <h5>1. This server</h5>
     <p class="hint" id="idpPkiTransport">${t.enabled
-      ? `This server ${how}, and believes those issued by ${t.authorities.map(a => h(a.subject)).join("; ")}. Revocation: ${h(t.revocation)}.`
+      ? (t.authorities.length
+        ? `This server ${how}, and believes those issued by ${t.authorities.map(a => h(a.subject)).join("; ")}. Revocation: ${h(t.revocation)}.`
+        // D-486: the file is optional since authorities can be added from the admin API, so none may be trusted yet.
+        : `This server ${how}, <b>but believes no certificate authority yet</b>, so nobody can sign in with this. Add one in
+          <code>Graticula__ClientCertificates__Authorities</code> or at <code>/admin/security/client-certificates/authorities</code>.
+          ${idpGuideLink("pki")}.`)
       // Design review 2026-11-23 (3): the names as the deployment guide writes them, so that a search finds them, with
       // the two settings each choice also needs, and the guide's section linked rather than mentioned.
       : `<b>This server is not set up to receive certificates</b>, so nobody can sign in with this until it is, and the
@@ -4540,7 +4545,10 @@ function openScreen(surface, screen, folder) {
   }
   if (screen === "settings") section("settings", loadSettings);
   if (screen === "organizations") section("organizations", loadTenants, "tnRows");
-  if (screen === "general") { section("organization", loadOrganizationProfile); loadOrgComments(); }
+  if (screen === "general") {
+    section("organization", loadOrganizationProfile); loadOrgComments();
+    if (typeof mcpSetLoad === "function") mcpSetLoad(may("admin:manageServer"));
+  }
   if (screen === "orgsettings") section("settings", loadOrgSettings);
   if (screen === "orggeocoding" && typeof loLoad === "function") section("geocoding", loLoad);
   if (screen === "utilities") {
@@ -42759,6 +42767,7 @@ const WEBHOOK_CHANGE_TYPES = [["FeaturesCreated", "Features created"], ["Feature
   ["FeaturesDeleted", "Features deleted"], ["FeaturesEdited", "Features edited (any of the three)"],
   ["AttachmentsCreated", "Attachments added"], ["AttachmentsUpdated", "Attachments replaced"],
   ["AttachmentsDeleted", "Attachments deleted"], ["LayerSchemaChanged", "A layer's fields changed"],
+  ["LayerDefinitionChanged", "A layer's contingent values changed"],
   ["FeatureServiceDefinitionChanged", "The service's definition changed"]];
 
 /**

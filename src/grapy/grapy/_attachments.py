@@ -11,7 +11,8 @@ ArcGIS's attachment tables carry and GDAL's OpenFileGDB driver reads from them �
 the key, ``CONTENT_TYPE``, ``ATT_NAME``, ``DATA_SIZE`` and ``DATA`` — and the relationship class
 ``<name>__ATTACHREL``: COMPOSITE, one to many, kept by ``grapy._relationships`` (ADR-225), so deleting a row deletes its
 attachments through every grapy delete path. The key is the one ArcGIS Pro 3.7 writes (measured 2026-11-12, ADR-289
-§5.4): on a class with global IDs, ``REL_GLOBALID`` (text) related to its GlobalID; on a class without them, none are
+§5.4): on a class with global IDs, ``REL_GLOBALID`` (a Guid, TEXT(38)) related to its GlobalID, and a GlobalID of the
+attachment table's own, ``GLOBALID`` (2026-12-10, D-411); on a class without them, none are
 added and ``REL_OBJECTID`` (Integer) is related to its object id. Global IDs added later leave the key as it was, as
 in Pro. Which key a table holds is read from its columns (``keys``), so an attachment table grapy wrote before
 ADR-289 — ``REL_GLOBALID`` on a class that got global IDs only for it — is still read. Its pairs
@@ -70,6 +71,18 @@ def add_global_ids(connection, table):
     return name
 
 
+# A fresh version-4 GUID in the form ``new_guid`` writes, as an SQL default, so that every path that inserts an
+# attachment — grapy's tools, Arcade, a copy between fabrics — gives the row a GlobalID of its own.
+_GUID_SQL = ("('{' || upper(hex(randomblob(4))) || '-' || upper(hex(randomblob(2))) || '-4' || "
+             "substr(upper(hex(randomblob(2))), 2) || '-' || substr('89AB', 1 + abs(random()) % 4, 1) || "
+             "substr(upper(hex(randomblob(2))), 2) || '-' || upper(hex(randomblob(6))) || '}')")
+
+# The attachment table's key on a class with global IDs, which ArcGIS answers as a Guid field (ADR-228; Pro 3.7,
+# measured 2026-12-10). A GeoPackage has no GUID type — Pro itself writes a Guid field there as TEXT(38) and reads it
+# back as String (measured the same day) — so the type is answered from the column's role, not its storage.
+GUID_KEY = "REL_GLOBALID"
+
+
 def attach_table(table):
     return f"{table}__ATTACH"
 
@@ -107,13 +120,21 @@ def enable(connection, table):
     otherwise (ArcGIS Pro 3.7, measured 2026-11-12), and the relationship class."""
     origin = global_id_field(connection, table)
     if origin:
-        key, kind = "REL_GLOBALID", "TEXT"
+        key, kind = "REL_GLOBALID", "TEXT(38)"
     else:
         origin, key, kind = _relationships._oid(connection, table), "REL_OBJECTID", "INTEGER"
     attached = attach_table(table)
+    # Pro 3.7's fields and lengths (measured 2026-12-10, D-411): CONTENT_TYPE 150, ATT_NAME 250, and on a class with
+    # global IDs a GlobalID of the attachment table's own, GLOBALID, and REL_GLOBALID a Guid (``GUID_KEY``).
+    own = f", GLOBALID TEXT(38) not null default {_GUID_SQL}" if key == "REL_GLOBALID" else ""
     connection.execute(f'''create table "{attached}" (ATTACHMENTID integer primary key autoincrement,
-        {key} {kind} not null, CONTENT_TYPE TEXT not null, ATT_NAME TEXT not null, DATA_SIZE INTEGER not null,
-        DATA BLOB not null)''')
+        {key} {kind} not null, CONTENT_TYPE TEXT(150) not null, ATT_NAME TEXT(250) not null,
+        DATA_SIZE INTEGER not null, DATA BLOB not null{own})''')
+    if own:
+        connection.execute("create table if not exists grapy_global_id (table_name text primary key, "
+                           "field_name text not null)")
+        register(connection, ("grapy_global_id",), EXTENSION, DEFINITION)
+        connection.execute("insert or replace into grapy_global_id values (?, 'GLOBALID')", (attached,))
     connection.execute("insert or ignore into gpkg_contents (table_name, data_type, identifier) values (?, 'attributes', ?)",
                        (attached, attached))
     register(connection, (attached,), EXTENSION, DEFINITION)
@@ -136,6 +157,8 @@ def disable(connection, table):
     """The attachment table, its relationship class and its Related Tables mapping, gone — and every attachment."""
     name = relationship_class(table)
     attached = attach_table(table)
+    if _has(connection, "grapy_global_id"):
+        connection.execute("delete from grapy_global_id where table_name = ?", (attached,))
     for extra in (attached, f"{name}_rte"):
         connection.execute(f'drop table if exists "{extra}"')
         connection.execute("delete from gpkg_contents where table_name = ?", (extra,))
@@ -166,6 +189,9 @@ def rename(connection, old, new):
     connection.execute("delete from gpkg_extensions where table_name = ?", (disable_mapping,))
     connection.execute("delete from gpkgext_relations where mapping_table_name = ?", (disable_mapping,))
     connection.execute(f'alter table "{attach_table(old)}" rename to "{attach_table(new)}"')
+    if _has(connection, "grapy_global_id"):
+        connection.execute("update grapy_global_id set table_name = ? where table_name = ?",
+                           (attach_table(new), attach_table(old)))
     for meta in ("gpkg_contents", "gpkg_extensions"):
         connection.execute(f"update {meta} set table_name = ? where table_name = ?", (attach_table(new), attach_table(old)))
     connection.execute("update gpkg_contents set identifier = ? where table_name = ?", (attach_table(new), attach_table(new)))

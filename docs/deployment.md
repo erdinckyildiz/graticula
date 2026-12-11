@@ -480,7 +480,17 @@ server's own writes only: someone writing to the old primary with `psql` while i
 it is rewound. A node set up from scratch while the old primary is back and the new one unreachable, with no other
 node running, reads the newest timeline from the site's shared server directories (`Graticula:ServerDirectories`) and
 fences the old primary rather than writing to it; on a site without shared directories it has nothing to read it from,
-and that is the one case the fence may not reach in time (D-496).
+so it writes to no primary until it has reached every host the store names (D-496). **That has a price**: a node
+started for the first time while the standby is down waits, refusing as `store-unreachable`, until the standby is back
+— its log says so. Start the standby, or name only the primary in `Graticula:PlatformStore` until there is one. A node
+that remembers an older timeline — it was stopped through a failover — and finds the primary it last wrote to
+*restarted* while a host the store names does not answer waits the same way (D-564): the primary may be an old one
+that crashed, was replaced, and came back. **Its price** is the same wait after a restart of the primary while the node
+was down and the standby is out of reach; a restart of the node alone, or of the primary while the node ran, costs
+nothing. An old primary that was cut off rather than stopped has not restarted, and that one case is still left to the
+fence of a node that is running (D-564). A node stopped on purpose (`docker stop`, SIGTERM) tells the site so as it
+stops, and the others take it off their witnesses as they hear it, so it no longer holds an automatic failover that
+follows it (D-497); one that is running and does not answer still does.
 
 ---
 
@@ -926,7 +936,8 @@ Its index is built in memory on each node the first time it is asked, and again 
 | `Graticula__Locators__MaximumPoints` | 2000000 | The most points one locator is built from; a larger layer is refused with its count |
 | `Graticula__Locators__RegisteredMaxAgeMinutes` | 60 | How old a registered layer's index may grow before the next request rebuilds it, for a source that has no table version to check (a view, a partitioned table, a provider other than PostGIS); a registered PostGIS table is rebuilt within about ten seconds of an edit made anywhere (D-526). `POST /content/locators/<id>/rebuild` rebuilds at once |
 | `Graticula__Locators__MaxBatchSize` | 1000 | The most addresses one `geocodeAddresses` request geocodes |
-| `Graticula__Locators__IdleMinutes` | 1440 | How long a locator's index nobody has asked for is kept in a node's memory before it is let go; the next request builds it again (100,000 points in about 1.5 s, measured) |
+| `Graticula__Locators__IdleMinutes` | 1440 | How long a locator's index nobody has asked for is kept in a node's memory before it is let go; the next request builds it again (100,000 points in about 1.5 s, measured), and its kept file under StatePath goes with it |
+| `Graticula__Locators__PersistIndexes` | true | Whether each locator's built index is also written to `StatePath/locators/<id>.index` and read back after a restart while its layer is unchanged (D-525): 980,000 address points read back in 35–70 ms where building takes 5 s or more. The files hold the layer's addresses, as a backup of StatePath then does; `false` keeps them only in memory |
 
 ## 6. Signing in with a certificate (PKI)
 
@@ -942,12 +953,27 @@ server's own messages name the same setting `Graticula:ClientCertificates:Mode`,
 | Setting | Default | |
 |---|---|---|
 | `Graticula__ClientCertificates__Mode` | `Off` | `Allow`: the server asks every connection for a certificate, and one without still connects. `Require`: a connection without a certificate the authorities vouch for is refused at the handshake. Needs the server to end TLS itself (`RequireHttps` true) |
-| `Graticula__ClientCertificates__Authorities` | unset | A PEM file of the certificate authorities — roots and intermediates — a client certificate must chain to. The machine's own trust store is **not** used. Read at start: adding a CA is a restart (D-486) |
+| `Graticula__ClientCertificates__Authorities` | unset | A PEM file of the certificate authorities — roots and intermediates — a client certificate must chain to. The machine's own trust store is **not** used. Read at start; authorities can also be added from the admin API without a restart (below, D-486), and with neither nobody is believed |
+| `Graticula__ClientCertificates__RefreshSeconds` | `30` | How often each node reads the authorities added from the admin API, 1 to 3600 |
 | `Graticula__ClientCertificates__Header` | unset | Behind a proxy that ends TLS: the header the proxy forwards the certificate in. Read **only** from an address in `Graticula__TrustedProxies` |
 | `Graticula__ClientCertificates__Revocation` | `SoftFail` | `SoftFail`: a revoked certificate is refused, one whose CRL or OCSP cannot be reached is accepted and logged — the default because an air-gapped site cannot reach either (ADR-014 §7). `HardFail` refuses that one too. `Off` checks nothing |
 
 A setting that cannot work keeps the server from serving, with the key named in every 503 it answers ([ADR-318](adr/ADR-318-a-refusing-server-stays-up-and-says-why.md)): a mode or a header without readable
-authorities; a header with `TrustedProxies` empty; a mode with `RequireHttps=false`.
+authorities that could not be read; a header with `TrustedProxies` empty; a mode with `RequireHttps=false`.
+
+**Adding a certificate authority without a restart** (D-486, ADR-014 §7 item 3). The system administrator can add
+authorities beside the file's, with no file and no network, for an air-gapped site or a CA rollover:
+
+```sh
+GET    /admin/security/client-certificates/authorities                # every authority, each "source": "file" or "admin"
+POST   /admin/security/client-certificates/authorities  {"pem": "-----BEGIN CERTIFICATE-----…"}
+DELETE /admin/security/client-certificates/authorities/{thumbprint}  # SHA-1 thumbprint, as GET lists it
+```
+
+They are kept in the platform store, so every node of a site trusts the same list: the node that took the change at
+once, the others within `RefreshSeconds`. Only certificates are taken — a PEM holding a private key is refused, and so is
+a certificate whose basic constraints say it is not an authority. An authority from the file is removed by editing the
+file and restarting, and the API says so rather than removing it.
 
 Then, in **Studio › Organization › Settings › Security › Sign-in**, *Add a provider*, *Their certificate*. Choose what names the account: the common name
 (CN, the default, as ArcGIS's *Subject*), the e-mail address in the certificate, or the user principal name a CAC or PIV

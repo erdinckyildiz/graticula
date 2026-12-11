@@ -129,6 +129,16 @@ already computes them; a second implementation would answer a saved slope differ
      reference is refused by name, D-521*); `outSR` is accepted only when it is the input's own reference, otherwise refused by
      name; `cellSize`, `snapRaster`, `mask` and any other key are refused by name. `parallelProcessingFactor` and
      `processorType` are accepted and do nothing, since they change how fast, not what (INFERRED).
+     *(Amended 2026-12-10, D-521 repaid: `context` is read as Esri's raster analysis environment pages define it —
+     [extent](https://developers.arcgis.com/rest/services-reference/enterprise/extent-ra/),
+     [outSR](https://developers.arcgis.com/rest/services-reference/enterprise/output-spatial-reference/),
+     [cellSize](https://developers.arcgis.com/rest/services-reference/enterprise/cell-size/),
+     [snapRaster](https://developers.arcgis.com/rest/services-reference/enterprise/snap-raster/) and
+     [resamplingMethod](https://developers.arcgis.com/rest/services-reference/enterprise/resampling-method/), read
+     2026-12-10. `extent` may be in any reference and is carried into the result's; `outSR` is any reference the
+     projection engine knows; `cellSize` is a number of the result's units, `"MAXOF"`, or `{"url"}` naming an image
+     service whose cell is taken; `snapRaster` is `{"url"}`; `resamplingMethod` is `NEAREST`, `BILINEAR` or `CUBIC`, each
+     refused by name otherwise. `mask` and any other key are still refused by name.)*
    - `outputRasterProperties` — refused by name when it is not empty: the server keeps no key properties on an image.
    - A request input is one of this server's image services the caller may read: `{"url": ".../ImageServer"}`, the
      bare URL, or `{"itemId": …}`. ~~A mosaic of several images is refused for now (D-520).~~ *(Amended 2026-12-10, D-520 repaid: a mosaic is read as its service draws it with no `mosaicRule` and no `time` — its own order, ZOrder first — through the reader its exports use; the cell limit applies to the mosaic's grid. GenerateRaster takes no rule of its own for an input (INFERRED).)*
@@ -140,12 +150,49 @@ already computes them; a second implementation would answer a saved slope differ
    time. A chain nests through `Raster`; the calculator's `Rasters` may themselves be chains. Clipping by extent is
    `context.extent`; by polygon is `Clip`.
 4. **The output grid** is the first input's own, at full resolution, trimmed by `context.extent` when given. Every
-   other calculator input must be in the same reference (refused by name otherwise, D-521) and is sampled at each output
+   other calculator input ~~must be in the same reference (refused by name otherwise, D-521) and~~ is sampled at each output
    cell's centre, nearest neighbour; outside it the cell has no value. `ExtentType`/`CellsizeType` other than `0`
-   (`FirstOf`) are refused by name.
+   (`FirstOf`) are refused by name. *(Amended 2026-12-10, D-521 narrowed: an input in another reference is no longer
+   refused. Each block's cell centres are carried into that input's reference through a control grid of about one point
+   per 64 cells, projected by `IProjector` in one batch per block and interpolated between — `CoverageWarp`, whose error
+   ADR-043 condition 2 measured — and sampled there, nearest neighbour (`WarpedGridSource`). An image with no reference is
+   still refused beside one with a reference. Nearest neighbour is kept for the reason `CoverageWarp` gives: the file
+   does not say whether a surface is continuous or classified (INFERRED). `outSR`, an extent in another reference,
+   bilinear or cubic resampling, `cellSize` and `snapRaster` remain D-521.)* *(Amended again 2026-12-10, D-521 repaid:)*
+   **When `context` names no `outSR` other than the first input's, no `cellSize` and no `snapRaster`**, the grid is the
+   first input's as above — every run written before keeps its grid. **Otherwise the result has a grid of its own**:
+   its reference `outSR` (the first input's when not given); its cell `cellSize`, or the first input's carried into
+   that reference — the square that keeps the image's count of cells over its ground carried across (INFERRED, the size
+   GDAL's warp suggests), `MAXOF` the largest of the inputs' cells so carried; its extent `extent` carried into that
+   reference, or the first input's; with a `snapRaster` (which must be in the result's reference, refused by name
+   otherwise — INFERRED) the extent's edges moved outward onto the snap raster's cell corners, as its page says, and
+   without one its lower-left corner the extent's (INFERRED from Esri's analysis-environment help). Every input, the
+   first included, is then read onto that grid: in the same reference by its cell positions, in another through the
+   warp above, **sampled by `resamplingMethod`** — nearest; bilinear, the four nearest centres weighted by distance; or
+   cubic convolution over sixteen, Keys' kernel with a = −0.5 (INFERRED: the page says *"a smooth curve through the 16
+   nearest input cell centres"*), one sampler for all (`GridSampler`). A cell with no value is never averaged in: a
+   position whose kernel would take one takes the nearest cell's value instead (INFERRED). **A grid at least two of an
+   input's cells coarse reads that input's coarsest overview no coarser than a grid cell**, as an image service draws a
+   small-scale request, so a far finer input is no longer read whole under each block (INFERRED; an input with no
+   overviews still is). Nearest stays the default, as the page says. ~~**The default cell is still the first input's**,
+   where Esri's cell-size page says *"the largest cell size of all the input rasters"*: kept so that no run submitted
+   before changes its answer, with `MAXOF` there for a caller who wants the documented default (INFERRED, for the
+   owner).~~ *(Amended 2026-12-11 by owner decision, answering item n below: "Esri gibi MAXOF".)* **With no `cellSize`
+   the cell is the largest of the inputs' cells, each carried as above** — Esri's documented default, `MAXOF`. The first
+   input's own grid is still kept when that largest cell is the first input's own (one input, or inputs of one cell
+   size in its reference) and nothing else asks for a grid; a run whose inputs differ in cell size now gets the coarser
+   grid, which is the answer a run submitted before this day does not reproduce.
 5. **Running.** A submission is checked at once (inputs readable, the chain parsed and fitted to each input's bands,
    the name free, the size within the limit) and written as a run of task `GenerateRaster` in job kind
-   `analysis.run`; the Spatial Analysis runner hands it to the raster runner. The chain is computed in blocks of
+   `analysis.run`; the Spatial Analysis runner hands it to the raster runner. *(Amended 2026-12-10, D-524 repaid: the
+   runner has two slots, one for GenerateRaster runs and one for every other analysis, each claimed by the subject of
+   the job (`JobSubjectFilter`), so a member's buffer no longer waits behind another member's raster, nor the other way
+   round; two of the same kind still run one at a time per server. A feature analysis is a statement in the datastore
+   and a raster run is bounded by its block, so the second slot adds no budget of its own: measured on the fixture, the
+   server's peak private bytes were 142 MiB with a 6144² slope running alone and 127 MiB with that slope and a
+   `CreateBuffers` running together. `A_spatial_analysis_is_not_queued_behind_raster_runs` submits two slopes and then a
+   buffer, which finishes while the second slope is unfinished; with one slot (the control, run by hand) the buffer
+   waited 41 s behind both.)* The chain is computed in blocks of
    512 × 512 output cells, each read with the margin the whole chain needs (the sum of each step's `Margin`), so memory
    is bounded by the block, not the raster. Progress is written as the blocks pass; cancellation is read between
    blocks and the half-written file removed. A restart is the store's reclaim: the lease lapses and the run is failed
@@ -212,7 +259,9 @@ already computes them; a second implementation would answer a saved slope differ
 14. **INFERRED** (2026-12-10, not settled by a document read; for the owner to confirm):
     k. HTTP 200 for a signed-in member's refused submission (§5.13). Esri's pages do not state a status; the client's
        `handle_401` resends every 4xx without its token, which is a design only a client written against servers that
-       answer a refused parameter with 200 can afford.
+       answer a refused parameter with 200 can afford. *(2026-12-10: measured — ArcGIS's portal and a public ArcGIS
+       Server answer their refusals with HTTP 200, anonymously; the rule is now every ArcGIS JSON face's for a caller
+       signed in by `X-Esri-Authorization`, [ADR-329](ADR-329-a-signed-in-arcgis-clients-refusal-is-an-http-200.md), D-563.)*
     l. Which roles `portals/self/roles` lists: `viewer`, `data_editor` and every role an administrator made, not `user`,
        `publisher` or `administrator`. Esri's page says the resource "lists the organization's custom roles" and its
        example names Viewer and Data Editor, which ArcGIS calls pre-built custom roles; its three built-in roles are
@@ -220,6 +269,13 @@ already computes them; a second implementation would answer a saved slope differ
        `created` and `modified` are left out because no role keeps them, `returnPrivileges=true` is refused by name, and
        a caller with no identity is refused.
     m. An image service item's title refused rather than written (§5.13), and `properties` passed over, not kept.
+15. **INFERRED** (2026-12-10, D-521; not settled by a document read; for the owner to confirm):
+    n. ~~The default cell size the first input's, not the largest of the inputs' as Esri's cell-size page says (§5.4).~~
+       *(Reversed 2026-12-11 by owner decision: the default is MAXOF, as Esri's page says — §5.4.)*
+    o. A cell carried into another reference as the square that keeps the image's count of cells over its ground.
+    p. A snap raster only in the result's reference; without one, the extent's lower-left corner anchors the grid.
+    q. Cubic convolution with a = −0.5; a cell with no value never averaged in, the nearest cell's value taken instead.
+    r. A grid two or more input cells coarse read from the input's overview, for every method.
 
 **Confirmed by the owner 2026-12-08**, as a whole, in answer to a question that named the content:publishFeatures privilege, one run at a time on the server and at most two unfinished runs per member among the band's choices: *"Onaylıyorum"*. The items marked `INFERRED` above stand as decided; the marking is kept as the record of how each was reached.
 

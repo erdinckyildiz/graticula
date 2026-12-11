@@ -51,7 +51,9 @@ a text field holding an address. Applying writes `description` and an image `med
 
 **Positive.** Pop-ups read as sentences and show the photo.
 
-**Negative.** No Arcade, no charts, one image.
+**Negative.** ~~No Arcade,~~ no charts, one image. *(Arcade since 2026-12-10, D-552: a pop-up's `expressionInfos`
+named as `{expression/name}` in the title or the text, or as an `expression/name` field, are evaluated with Studio's
+Arcade — ADR-313 §7 (t). ~~`popupElements`, which Map Viewer writes, are still not read: D-569.~~ Since 2026-12-10 (D-569) a pop-up made of `popupElements` — text, fields, media with charts and several images, attachments, related records, Arcade elements — is drawn from them, and the Pop-up panel writes an Arcade expression; ADR-313 §7 (w).)*
 
 **State.** None.
 

@@ -259,7 +259,8 @@ internal static partial class AdminEndpoints
 
             // ADR-315 §5.2: whether this server receives client certificates at all, and from whom it believes them.
             clientCertificates = Graticula.Host.Pki.PkiEndpoints.Describe(
-                context.RequestServices.GetRequiredService<Graticula.Host.Pki.ClientCertificates>().Settings),
+                context.RequestServices.GetRequiredService<Graticula.Host.Pki.ClientCertificates>().Settings,
+                context.RequestServices.GetRequiredService<Graticula.Host.Pki.ClientCertificates>().Authorities),
 
             // ADR-316: whether this server signs people in with Windows.
             windows = new { enabled = context.RequestServices.GetRequiredService<Graticula.Host.Iwa.WindowsSignIn>().Enabled },
@@ -474,19 +475,21 @@ internal static partial class AdminEndpoints
         // ADR-315: a certificate provider is checked by what this server is configured to receive.
         if (provider.Settings.Kind == "pki")
         {
-            Graticula.Host.Pki.ClientCertificateSettings transport =
-                context.RequestServices.GetRequiredService<Graticula.Host.Pki.ClientCertificates>().Settings;
+            Graticula.Host.Pki.ClientCertificates received =
+                context.RequestServices.GetRequiredService<Graticula.Host.Pki.ClientCertificates>();
+            Graticula.Host.Pki.ClientCertificateSettings transport = received.Settings;
 
             if (!transport.Enabled)
             {
                 await Refuse(context, 503,
                     "This server is not configured to receive client certificates, so nobody can sign in with this provider. "
-                    + "Set Graticula:ClientCertificates:Mode, or :Header behind a proxy, and :Authorities, and restart.")
+                    + "Set Graticula:ClientCertificates:Mode, or :Header behind a proxy, and restart; the authorities are "
+                    + ":Authorities or /admin/security/client-certificates/authorities.")
                     .ConfigureAwait(false);
                 return;
             }
 
-            await Results.Json(new { reachable = true, pki = true, clientCertificates = Graticula.Host.Pki.PkiEndpoints.Describe(transport) })
+            await Results.Json(new { reachable = true, pki = true, clientCertificates = Graticula.Host.Pki.PkiEndpoints.Describe(transport, received.Authorities) })
                 .ExecuteAsync(context).ConfigureAwait(false);
             return;
         }

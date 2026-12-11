@@ -140,7 +140,8 @@ internal sealed partial class SceneRebuilds(
                 continue;
             }
 
-            if (changed is not { } after || after <= source.Built)
+            if ((changed is not { } after || after <= source.Built)
+                && !await TableMovedAsync(layer, source, cancellation).ConfigureAwait(false))
             {
                 continue;
             }
@@ -170,6 +171,17 @@ internal sealed partial class SceneRebuilds(
 
         return made;
     }
+
+    /// <summary>
+    /// D-562: whether a registered layer's table has moved since the package was built — an edit made outside this server,
+    /// which <c>DataChangedAt</c> never sees. The table's version (<see cref="RegisteredTableVersion"/>) is compared with
+    /// the one the build was stamped with; a package built before versions were kept has none, and is made again once
+    /// to be stamped (<c>INFERRED</c>: a needless rebuild rather than a package that may be stale). A hosted layer, and a
+    /// source that cannot say, answer no: the time rule above is theirs.
+    /// </summary>
+    private async Task<bool> TableMovedAsync(PublishedLayer layer, SceneSource source, CancellationToken cancellation) =>
+        await RegisteredTableVersion.OfAsync(services.GetRequiredService<ServiceContexts>(), layer, cancellation).ConfigureAwait(false)
+            is { } now && !string.Equals(now, source.TableVersion, StringComparison.Ordinal);
 
     /// <summary>Records why a scene layer was not made again — once per reason and build, not every five minutes.</summary>
     private async Task SayOnceAsync(Document document, SceneSource source, string why, CancellationToken cancellation)

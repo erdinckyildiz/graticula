@@ -1,7 +1,7 @@
 # arcpy.analysis against ArcGIS Pro 3.7 — 2026-11-08
 
 All 35 names grapy builds, one case each (`cases/analysis.py`), run under Pro 3.7's arcpy and under grapy on the shared
-fixtures. **First run: MATCH 21, DIFF 8, SCHEMA 3, GRAPY-ERROR 3. Now: MATCH 35.**
+fixtures. **First run: MATCH 21, DIFF 8, SCHEMA 3, GRAPY-ERROR 3. Now: MATCH 35.** Run again whole 2026-12-10, after the buffer work of D-397 (planar LEFT/RIGHT ends, MultipleRingBuffer NONE — measured in [geodesic.md](geodesic.md)): MATCH 36 of 36.
 
 The first run is the first one Pro accepted every case in: AssignWeightsByPairwiseComparison's case was PRO-ERROR
 before that (it gave the comparisons as `"a b 3;…"`, which Pro refuses; the page's own form starts with the word

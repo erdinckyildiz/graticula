@@ -10,9 +10,9 @@ using Xunit;
 namespace Graticula.Conformance.Tests;
 
 /// <summary>
-/// D-526 and D-510: what this server builds in memory from a registered PostGIS table — a locator's index, a network's
-/// graph — notices the table edited outside the server, by plain SQL, within seconds rather than at its hour's age limit
-/// or a press of Rebuild.
+/// D-526, D-510 and D-562: what this server builds from a registered PostGIS table — a locator's index, a network's
+/// graph, a scene layer that asked to be made again on its own — notices the table edited outside the server, by plain
+/// SQL, within seconds rather than at its hour's age limit or a press of Rebuild.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -244,6 +244,77 @@ public sealed class ARegisteredTableEditedOutsideIsNoticedTests : ArcGisClient
             if (published)
             {
                 await RequestAsync(HttpMethod.Delete, $"{root}/content/network-services/{name}", token, null);
+            }
+
+            await CleanUpAsync(root, token, database, source);
+        }
+    }
+
+    /// <summary>
+    /// D-562: a scene layer made from a registered point table, asked to be made again on its own (ADR-277), is made again
+    /// from a point inserted by SQL. Nothing of this server is told, so the layer's <c>DataChangedAt</c> never moves; only
+    /// the table's version can have started the rebuild. The suite's server sweeps every five seconds
+    /// (<c>Graticula:SceneRebuildSeconds</c>).
+    /// </summary>
+    [Fact]
+    public async Task A_scene_layer_over_a_registered_table_is_made_again_from_a_point_inserted_by_SQL()
+    {
+        string root = await RequireServerAsync();
+        string token = await AdministratorAsync(root);
+        string database = $"zz_regscn_{Guid.NewGuid():N}"[..20];
+        string? source = null;
+        string? scene = null;
+
+        await ARegisteredLayerLeavesNothingBehindTests.CreateDatabaseAsync(database, withPostgis: true,
+            "create table public.masts (id integer primary key, shape geometry(Point, 4326), metres double precision)",
+            "insert into public.masts values (1, 'SRID=4326;POINT(32.8541 39.9101)', 30)");
+
+        try
+        {
+            (source, string layer) = await PublishAsync(root, token, database, "masts", "Point");
+            string[] parts = layer.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            int at = Array.IndexOf(parts, "FeatureServer");
+            string? folder = at == 4 ? parts[2] : null;
+
+            (HttpStatusCode made, string body) = await RequestAsync(HttpMethod.Post, $"{root}/content/scenes", token,
+                JsonSerializer.Serialize(new
+                {
+                    service = parts[at - 1], folder, layer = int.Parse(parts[at + 1], System.Globalization.CultureInfo.InvariantCulture),
+                    heightField = "metres", title = $"zz scene {database}",
+                }));
+            Assert.True(made == HttpStatusCode.Created, $"Making the scene layer answered {(int)made}: {body}");
+            JsonElement first = JsonDocument.Parse(body).RootElement;
+            scene = first.GetProperty("id").GetString()!;
+            Assert.Equal(1, first.GetProperty("features").GetInt32());
+
+            (HttpStatusCode asked, string said) = await RequestAsync(HttpMethod.Put, $"{root}/content/scenes/{scene}/source", token,
+                JsonSerializer.Serialize(new { autoRebuild = true }));
+            Assert.True(asked == HttpStatusCode.OK, $"Asking for the automatic rebuild answered {(int)asked}: {said}");
+
+            // Another program adds a mast; nothing of this server is told.
+            await ExecuteAsync(database, "insert into public.masts values (2, 'SRID=4326;POINT(32.8611 39.9171)', 45)");
+
+            // The statistics of the table's creation may arrive after the first build and make it once more with one
+            // point; what is waited for is a build that has the second.
+            int features = 0;
+            System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+            while (features != 2 && clock.Elapsed < TimeSpan.FromSeconds(60))
+            {
+                await Task.Delay(1000);
+                JsonElement now = await GetAsync($"{root}/content/scenes/{scene}/source", token);
+                features = now.TryGetProperty("lastAutomatic", out JsonElement last) && last.ValueKind == JsonValueKind.Object
+                    && last.GetProperty("made").GetBoolean() && last.GetProperty("features").ValueKind == JsonValueKind.Number
+                        ? last.GetProperty("features").GetInt32()
+                        : 0;
+            }
+
+            Assert.True(features == 2, $"A point inserted by SQL was not in the scene layer after {clock.Elapsed.TotalSeconds:F0} s (D-562).");
+        }
+        finally
+        {
+            if (scene is not null)
+            {
+                await RequestAsync(HttpMethod.Delete, $"{root}/content/documents/{scene}", token, null);
             }
 
             await CleanUpAsync(root, token, database, source);

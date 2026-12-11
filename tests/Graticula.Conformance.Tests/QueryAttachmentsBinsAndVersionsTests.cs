@@ -151,6 +151,37 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 $"{feature}/queryAttachments?{ids}&attachmentsDefinitionExpression={Uri.EscapeDataString("ATT_NAME LIKE 'photo%' AND DATA_SIZE > 100")}&f=json");
             Assert.Equal(["photo-two.png"], Infos(byBoth).Select(i => i.GetProperty("name").GetString()!));
 
+            // D-462, 2026-12-10: the feature's GlobalID as REL_GLOBALID and the attachment's as GLOBALID or
+            // AttachmentGlobalID, braced or not, in either case — as an ArcGIS Online hosted layer answered them.
+            (_, JsonElement all) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&f=json");
+            JsonElement secondGroup = all.GetProperty("attachmentGroups").EnumerateArray()
+                .Single(g => g.GetProperty("parentObjectId").GetInt64() == second);
+            string parentGlobal = secondGroup.GetProperty("parentGlobalId").GetString()!;
+            Assert.False(string.IsNullOrEmpty(parentGlobal), "A hosted layer's feature has a GlobalID.");
+            string sketchGlobal = Infos(all).Single(i => i.GetProperty("name").GetString() == "sketch.png").GetProperty("globalId").GetString()!;
+
+            foreach (string expression in (string[])[
+                $"REL_GLOBALID = '{parentGlobal}'",
+                $"REL_GLOBALID = '{parentGlobal.Trim('{', '}').ToLowerInvariant()}'",
+                $"REL_GLOBALID IN ('{parentGlobal}', '{{00000000-0000-0000-0000-000000000000}}')",
+            ])
+            {
+                (_, JsonElement byParent) = await AskAsync(root, token,
+                    $"{feature}/queryAttachments?{ids}&attachmentsDefinitionExpression={Uri.EscapeDataString(expression)}&f=json");
+                Assert.True(Infos(byParent).Select(i => i.GetProperty("name").GetString()!).SequenceEqual(["photo-two.png"]), $"{expression}: {byParent}");
+            }
+
+            foreach (string expression in (string[])[
+                $"GLOBALID = '{sketchGlobal}'",
+                $"AttachmentGlobalID = '{sketchGlobal.Trim('{', '}').ToLowerInvariant()}'",
+                $"AttachmentGlobalID LIKE '{sketchGlobal.Trim('{', '}').ToLowerInvariant()[..4]}%' AND ATT_NAME = 'sketch.png'",
+            ])
+            {
+                (_, JsonElement byOwn) = await AskAsync(root, token,
+                    $"{feature}/queryAttachments?{ids}&attachmentsDefinitionExpression={Uri.EscapeDataString(expression)}&f=json");
+                Assert.True(Infos(byOwn).Select(i => i.GetProperty("name").GetString()!).SequenceEqual(["sketch.png"]), $"{expression}: {byOwn}");
+            }
+
             // A page of attachments, cut in a stable order (feature, then attachment id).
             (_, JsonElement page1) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&resultRecordCount=2&f=json");
             (_, JsonElement page2) = await AskAsync(root, token, $"{feature}/queryAttachments?{ids}&resultOffset=2&resultRecordCount=2&f=json");
@@ -204,6 +235,12 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
             Assert.True(properties["keywords"]);
             Assert.True(properties["size"]);
             Assert.True(properties["exifInfo"], "EXIF is read when returnMetadata is asked, so it says so");
+
+            // D-462: each names the field an attachmentsDefinitionExpression uses, as ArcGIS writes it.
+            Dictionary<string, string> fieldNames = layer.GetProperty("attachmentProperties").EnumerateArray()
+                .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("fieldName").GetString()!);
+            Assert.Equal("ATT_NAME", fieldNames["name"]);
+            Assert.Equal("ATTACHMENTID", fieldNames["id"]);
         }
         finally
         {
@@ -344,10 +381,91 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
         Assert.True(response.IsSuccessStatusCode, $"{path} answered {(int)response.StatusCode}: {body}");
     }
 
+    /// <summary>
+    /// D-589, 2026-12-10: a <c>keywords</c> part is kept whether it comes before the file or after it, on
+    /// <c>addAttachment</c> and on <c>updateAttachment</c>. Until then a part after the file was dropped without a word.
+    /// </summary>
+    [Fact]
+    public async Task Keywords_are_kept_before_the_file_and_after_it_on_add_and_on_update()
+    {
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+        Assert.False(token is null, "No administrator credential.");
+
+        (string feature, string[] parts) = await DefineAsync(root, token!, "zz_qa_kw_", "[{\"name\":\"label\",\"type\":\"text\",\"nullable\":true}]");
+
+        try
+        {
+            using HttpClient http = Client();
+            JsonElement added = await PostFormAsync(http, root, token!, $"{feature}/addFeatures",
+                "[{\"geometry\":{\"x\":1000,\"y\":2000,\"spatialReference\":{\"wkid\":3857}},\"attributes\":{\"label\":\"a\"}}]");
+            long oid = added.GetProperty("addResults")[0].GetProperty("objectId").GetInt64();
+
+            int before = await SendPartsAsync(http, root, token!, $"{feature}/{oid}/addAttachment", "addAttachmentResult",
+                ("keywords", "q_before"), ("attachment", null));
+            int after = await SendPartsAsync(http, root, token!, $"{feature}/{oid}/addAttachment", "addAttachmentResult",
+                ("attachment", null), ("keywords", "q_after"));
+            int replaced = await SendPartsAsync(http, root, token!, $"{feature}/{oid}/addAttachment", "addAttachmentResult",
+                ("attachment", null));
+
+            // An update with its keywords after the file, and one with them before it.
+            await SendPartsAsync(http, root, token!, $"{feature}/{oid}/updateAttachment", "updateAttachmentResult",
+                ("attachmentId", replaced.ToString(CultureInfo.InvariantCulture)), ("attachment", null), ("keywords", "q_updated_after"));
+            await SendPartsAsync(http, root, token!, $"{feature}/{oid}/updateAttachment", "updateAttachmentResult",
+                ("attachmentId", before.ToString(CultureInfo.InvariantCulture)), ("keywords", "q_updated_before"), ("attachment", null));
+
+            (HttpStatusCode listed, JsonElement list) = await AskAsync(root, token!, $"{feature}/{oid}/attachments?f=json");
+            Assert.Equal(HttpStatusCode.OK, listed);
+            Dictionary<int, string> kept = list.GetProperty("attachmentInfos").EnumerateArray()
+                .ToDictionary(a => a.GetProperty("id").GetInt32(), a => a.GetProperty("keywords").GetString() ?? "");
+
+            Assert.Equal("q_updated_before", kept[before]);
+            Assert.Equal("q_after", kept[after]);
+            Assert.Equal("q_updated_after", kept[replaced]);
+        }
+        finally
+        {
+            await DropAsync(root, token!, parts);
+        }
+    }
+
+    /// <summary>Posts multipart parts in the order given — a null value is the file — and answers the result's id.</summary>
+    private static async Task<int> SendPartsAsync(
+        HttpClient http, string root, string token, string path, string result, params (string Name, string? Value)[] sent)
+    {
+        using MultipartFormDataContent form = new();
+
+        foreach ((string name, string? value) in sent)
+        {
+            if (value is null)
+            {
+                ByteArrayContent file = new([.. Png, .. new byte[20]]);
+                file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                form.Add(file, name, "photo.png");
+            }
+            else
+            {
+                form.Add(new StringContent(value), name);
+            }
+        }
+
+        form.Add(new StringContent("json"), "f");
+
+        using HttpRequestMessage request = new(HttpMethod.Post, new Uri($"{root}{path}")) { Content = form };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpResponseMessage response = await http.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(response.IsSuccessStatusCode, $"{path} answered {(int)response.StatusCode}: {body}");
+        JsonElement answer = JsonDocument.Parse(body).RootElement.GetProperty(result);
+        Assert.True(answer.GetProperty("success").GetBoolean(), $"{path}: {body}");
+        return answer.GetProperty("objectId").GetInt32();
+    }
+
     // ---------- gdbVersion, outDistance ----------
 
     [Fact]
-    public async Task A_version_other_than_the_default_is_refused_where_it_would_change_the_answer()
+    public async Task A_version_other_than_the_default_is_ignored_on_a_read_and_refused_on_an_edit()
     {
         (string root, string token, string feature, string[] parts, long first, _) = await AttachedLayerAsync("zz_qa_gdb_");
 
@@ -361,13 +479,21 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 Assert.Equal(HttpStatusCode.OK, ok);
             }
 
-            (HttpStatusCode read, JsonElement refusal) = await AskAsync(root, token, $"{feature}/query?where=1%3D1&gdbVersion=Edits&f=json");
-            Assert.Equal(HttpStatusCode.BadRequest, read);
-            Assert.Contains("gdbVersion=Edits", refusal.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+            // D-463, 2026-12-10: on a read it is ignored, as ArcGIS ignores it on a layer that says isDataVersioned: false —
+            // the answer is the one version there is.
+            (_, JsonElement described) = await AskAsync(root, token, $"{feature}?f=json");
+            Assert.False(described.GetProperty("isDataVersioned").GetBoolean());
 
-            (HttpStatusCode related, _) = await AskAsync(root, token,
+            (HttpStatusCode read, JsonElement answered) = await AskAsync(root, token,
+                $"{feature}/query?where=1%3D1&returnCountOnly=true&gdbVersion=Edits&f=json");
+            Assert.True(read == HttpStatusCode.OK, $"A read naming another version answered {(int)read}: {answered}");
+            Assert.Equal(2, answered.GetProperty("count").GetInt32());
+
+            (HttpStatusCode related, JsonElement relatedBody) = await AskAsync(root, token,
                 $"{feature}/queryRelatedRecords?objectIds={first}&relationshipId=1&gdbVersion=Edits&f=json");
-            Assert.Equal(HttpStatusCode.BadRequest, related);
+            Assert.False(relatedBody.TryGetProperty("error", out JsonElement relatedError)
+                && (relatedError.GetProperty("message").GetString() ?? "").Contains("gdbVersion", StringComparison.Ordinal),
+                $"queryRelatedRecords still refused the version: {(int)related} {relatedBody}");
 
             // An edit aimed at another version is not applied to the default one.
             using HttpClient http = Client();
@@ -538,6 +664,16 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
             Assert.Equal(10, month.GetProperty("frequency").GetInt64());
             Assert.Equal(origin, month.GetProperty("lowerBoundary").GetInt64());
 
+            // D-461: snapped to the last value, the bins run backward from it — the last bin ends at the last day and holds
+            // it, and the first holds what is left: one day, then three, three, three.
+            (HttpStatusCode lastStatus, JsonElement backward) = await AskAsync(root, token,
+                $"{feature}/queryBins?{Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"day\",\"number\":3,\"snapToData\":\"last\",\"returnFullIntervalBin\":true}}")}&f=json");
+            Assert.True(lastStatus == HttpStatusCode.OK, backward.ToString());
+            JsonElement[] back = [.. backward.GetProperty("features").EnumerateArray().Select(f => f.GetProperty("attributes"))];
+            Assert.Equal([1, 3, 3, 3], back.Select(a => a.GetProperty("frequency").GetInt64()));
+            Assert.Equal(origin + (9 * day), back[3].GetProperty("upperBoundary").GetInt64());
+            Assert.Equal(origin - (3 * day), back[0].GetProperty("lowerBoundary").GetInt64());
+
             // Weeks follow firstDayOfWeek (1 Monday .. 7 Sunday): 2025-01-01 is a Wednesday.
             (_, JsonElement weeks) = await AskAsync(root, token,
                 $"{feature}/queryBins?{Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"week\"},\"firstDayOfWeek\":1}")}&f=json");
@@ -562,7 +698,7 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":5},\"stackBy\":[\"g\"]}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":5},\"splitBy\":\"g\"}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":5},\"transformation\":\"naturalLog\"}"),
-                Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"day\",\"snapToData\":\"last\"}}"),
+                Bin("{\"type\":\"dateBin\",\"onField\":\"d\",\"parameters\":{\"unit\":\"month\",\"snapToData\":\"last\"}}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"d\",\"parameters\":{\"interval\":5}}"),
                 Bin("{\"type\":\"dateBin\",\"onField\":\"v\",\"parameters\":{\"unit\":\"day\"}}"),
                 Bin("{\"type\":\"fixedIntervalBin\",\"onField\":\"nosuch\",\"parameters\":{\"interval\":5}}"),
@@ -588,6 +724,63 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
         }
     }
 
+    /// <summary>
+    /// D-461: <c>stackBy</c> and <c>splitBy</c> in the shapes a public ArcGIS Online layer answered on 2026-12-10 — a bin
+    /// number from 1, a stacked bin's categories in <c>stackedAttributes</c> with the empty ones left out, a series per
+    /// category with every bin, empty ones counted 0.
+    /// </summary>
+    [Fact]
+    public async Task Query_bins_stacks_and_splits_by_a_category_as_observed()
+    {
+        (string root, string token, string feature, string[] parts) = await BinnedLayerAsync();
+
+        try
+        {
+            // v is 0, 10, … 90; g is "lo" below 50 and "hi" from it. Bins of 30 from 0 to 90: 0–20, 30–50, 60–90.
+            const string bins = "\"type\":\"fixedIntervalBin\",\"onField\":\"v\",\"parameters\":{\"interval\":30,\"start\":0,\"end\":90}";
+
+            (HttpStatusCode status, JsonElement stacked) = await AskAsync(root, token,
+                $"{feature}/queryBins?{Bin("{" + bins + ",\"stackBy\":{\"value\":\"g\",\"type\":\"field\"}}")}&f=json");
+            Assert.True(status == HttpStatusCode.OK, stacked.ToString());
+            Assert.Equal(["g", "frequency"], stacked.GetProperty("stackFieldNames").EnumerateArray().Select(n => n.GetString()!));
+            Assert.Equal(["bin", "lowerBoundary", "upperBoundary", "g", "frequency"],
+                stacked.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString()!));
+
+            JsonElement[] stacks = [.. stacked.GetProperty("features").EnumerateArray()];
+            Assert.Equal([1, 2, 3], stacks.Select(f => f.GetProperty("attributes").GetProperty("bin").GetInt32()));
+            Assert.Equal(
+                ["lo:3", "hi:1 lo:2", "hi:4"],
+                stacks.Select(f => string.Join(" ", f.GetProperty("stackedAttributes").EnumerateArray()
+                    .Select(e => $"{e.GetProperty("g").GetString()}:{e.GetProperty("frequency").GetInt64()}"))));
+            Assert.False(stacks[0].GetProperty("attributes").TryGetProperty("frequency", out _));
+
+            (status, JsonElement split) = await AskAsync(root, token,
+                $"{feature}/queryBins?{Bin("{" + bins + ",\"splitBy\":{\"value\":\"g\",\"type\":\"Field\"}}")}&f=json");
+            Assert.True(status == HttpStatusCode.OK, split.ToString());
+            Assert.Equal(["g", "bin", "lowerBoundary", "upperBoundary", "frequency"],
+                split.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString()!));
+            Assert.Equal(
+                ["hi/1:0", "hi/2:1", "hi/3:4", "lo/1:3", "lo/2:2", "lo/3:0"],
+                split.GetProperty("features").EnumerateArray().Select(f => f.GetProperty("attributes")).Select(a =>
+                    $"{a.GetProperty("g").GetString()}/{a.GetProperty("bin").GetInt32()}:{a.GetProperty("frequency").GetInt64()}"));
+
+            // A SQL expression, a field that is not a category, and the same field twice are refused by name.
+            foreach (string refused in (string[])[
+                ",\"stackBy\":{\"value\":\"upper(g)\",\"type\":\"sqlExpression\"}",
+                ",\"splitBy\":{\"value\":\"d\",\"type\":\"field\"}",
+                ",\"stackBy\":{\"value\":\"g\"},\"splitBy\":{\"value\":\"g\"}",
+            ])
+            {
+                (status, JsonElement body) = await AskAsync(root, token, $"{feature}/queryBins?{Bin("{" + bins + refused + "}")}&f=json");
+                Assert.True(status == HttpStatusCode.BadRequest, $"{refused} answered {(int)status}: {body}");
+            }
+        }
+        finally
+        {
+            await DropAsync(root, token, parts);
+        }
+    }
+
     [Fact]
     public async Task The_layer_document_advertises_query_bins_as_it_is_answered()
     {
@@ -603,7 +796,11 @@ public sealed class QueryAttachmentsBinsAndVersionsTests : ArcGisClient
                 Assert.True(caps.GetProperty(yes).GetBoolean(), yes);
             }
 
-            foreach (string no in (string[])["supportsAsync", "supportsStackBy", "supportsSplitBy", "supportsNormalization", "supportsClassificationBin"])
+            // D-461: stackBy and splitBy are answered since 2026-12-10.
+            Assert.True(caps.GetProperty("supportsStackBy").GetBoolean());
+            Assert.True(caps.GetProperty("supportsSplitBy").GetBoolean());
+
+            foreach (string no in (string[])["supportsAsync", "supportsNormalization", "supportsClassificationBin"])
             {
                 Assert.False(caps.GetProperty(no).GetBoolean(), no);
             }

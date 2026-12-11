@@ -292,6 +292,20 @@ public sealed class AppendServiceAndRegisteredTests : ArcGisClient
             Assert.True(refused == HttpStatusCode.BadRequest, $"A bad line answered {(int)refused}: {refusedBody}");
             Assert.Contains("Line 2", refusedBody, StringComparison.Ordinal);
             Assert.Equal(3, await CountAsync(token, address, 0));
+
+            // D-467: a line in ArcGIS's shape is refused by name, not read as a feature with no properties.
+            string esri = await UploadAsync(address, token,
+                lines.Split('\n')[0] + "\n{\"attributes\":{\"name\":\"e1\"},\"geometry\":{\"x\":32.8,\"y\":39.9}}\n", "esri.jsonl");
+
+            (HttpStatusCode esriRefused, string esriBody) = await PostFormAsync(token, $"{address}/0/append", new()
+            {
+                ["appendUploadId"] = esri, ["appendUploadFormat"] = "jsonl", ["f"] = "json",
+            });
+
+            Assert.True(esriRefused == HttpStatusCode.BadRequest, $"An ArcGIS JSON line answered {(int)esriRefused}: {esriBody}");
+            Assert.Contains("Line 2", esriBody, StringComparison.Ordinal);
+            Assert.Contains("ArcGIS JSON feature", esriBody, StringComparison.Ordinal);
+            Assert.Equal(3, await CountAsync(token, address, 0));
         }
         finally
         {
@@ -369,7 +383,7 @@ public sealed class AppendServiceAndRegisteredTests : ArcGisClient
     }
 
     [Fact]
-    public async Task A_registered_layer_is_appended_to_through_its_writer_and_truncate_and_upsert_are_refused()
+    public async Task A_registered_layer_is_appended_to_through_its_writer_upserted_by_a_field_and_truncate_is_refused()
     {
         string root = await RequireServerAsync();
         string token = await TokenAsync(root) ?? throw new InvalidOperationException("No token: this test signs in.");
@@ -459,24 +473,57 @@ public sealed class AppendServiceAndRegisteredTests : ArcGisClient
             Assert.True(viaLines == HttpStatusCode.OK, $"jsonl append to a registered layer answered {(int)viaLines}: {linesBody}");
             Assert.Equal(3, await CountAsync(token, address, 0, $"name LIKE '{tag}%'"));
 
-            // A table is the database owner's to empty; an update is an edit. Both refused, and nothing moves.
+            // A table is the database owner's to empty: refused, and nothing moves.
             string again = await UploadAsync(address, token, Squares(tag + "-d"), "again.geojson");
 
-            foreach ((string field, string value, string says) in new[]
+            (HttpStatusCode refused, string refusedBody) = await PostFormAsync(token, $"{address}/0/append", new()
             {
-                ("truncateExisting", "true", "truncateExisting"),
-                ("upsert", "true", "upsert"),
-            })
-            {
-                (HttpStatusCode refused, string refusedBody) = await PostFormAsync(token, $"{address}/0/append", new()
-                {
-                    ["appendUploadId"] = again, ["appendUploadFormat"] = "geojson", [field] = value, ["upsertMatchingField"] = "name", ["f"] = "json",
-                });
+                ["appendUploadId"] = again, ["appendUploadFormat"] = "geojson", ["truncateExisting"] = "true", ["f"] = "json",
+            });
 
-                Assert.True(refused == HttpStatusCode.BadRequest, $"{field} on a registered layer answered {(int)refused}: {refusedBody}");
-                Assert.Contains(says, refusedBody, StringComparison.Ordinal);
-                Assert.Equal(before + 3, await CountAsync(token, address, 0));
+            Assert.True(refused == HttpStatusCode.BadRequest, $"truncateExisting on a registered layer answered {(int)refused}: {refusedBody}");
+            Assert.Contains("truncateExisting", refusedBody, StringComparison.Ordinal);
+            Assert.Equal(before + 3, await CountAsync(token, address, 0));
+
+            // D-465: an upsert matched on name updates the feature it finds — its object id kept, its shape the file's — and
+            // adds the row nothing holds, in one batch.
+            async Task<(long Id, double X)> FeatureAAsync()
+            {
+                (_, string one) = await SendAsync(token, HttpMethod.Get,
+                    $"{address}/0/query?where={Uri.EscapeDataString($"name = '{tag}-a'")}&outFields=*&returnGeometry=true&outSR=4326&f=json");
+                JsonElement feature = JsonDocument.Parse(one).RootElement.GetProperty("features")[0];
+                long oid = feature.GetProperty("attributes").EnumerateObject()
+                    .First(a => string.Equals(a.Name, layer.GetProperty("objectIdField").GetString(), StringComparison.OrdinalIgnoreCase)).Value.GetInt64();
+                return (oid, feature.GetProperty("geometry").GetProperty("rings")[0][0][0].GetDouble());
             }
+
+            (long idBefore, double xBefore) = await FeatureAAsync();
+            string upserted = await UploadAsync(address, token, Squares(tag + "-u", tag + "-a"), "upsert.geojson");
+
+            (HttpStatusCode upsert, string upsertBody) = await PostFormAsync(token, $"{address}/0/append", new()
+            {
+                ["appendUploadId"] = upserted, ["appendUploadFormat"] = "geojson", ["upsert"] = "true",
+                ["upsertMatchingField"] = "name", ["f"] = "json",
+            });
+
+            Assert.True(upsert == HttpStatusCode.OK, $"upsert into a registered layer answered {(int)upsert}: {upsertBody}");
+            Assert.Equal(2, JsonDocument.Parse(upsertBody).RootElement.GetProperty("recordCount").GetInt32());
+            Assert.Equal(before + 4, await CountAsync(token, address, 0));
+            (long idAfter, double xAfter) = await FeatureAAsync();
+            Assert.Equal(idBefore, idAfter);
+            Assert.True(Math.Abs(xAfter - xBefore - 0.001) < 1e-6, $"The matched feature kept its shape: x {xBefore} then {xAfter}.");
+
+            // A key the file holds twice is refused, and nothing moves.
+            string twice = await UploadAsync(address, token, Squares(tag + "-a", tag + "-a"), "twice.geojson");
+
+            (HttpStatusCode ambiguous, string ambiguousBody) = await PostFormAsync(token, $"{address}/0/append", new()
+            {
+                ["appendUploadId"] = twice, ["appendUploadFormat"] = "geojson", ["upsert"] = "true",
+                ["upsertMatchingField"] = "name", ["f"] = "json",
+            });
+
+            Assert.True(ambiguous == HttpStatusCode.BadRequest, $"A repeated key answered {(int)ambiguous}: {ambiguousBody}");
+            Assert.Equal(before + 4, await CountAsync(token, address, 0));
 
             // A file whose geometry is not the layer's is refused by the writer, and the layer is as it was.
             string wrong = await UploadAsync(address, token, Points(tag + "-e"), "points.geojson");
@@ -487,7 +534,7 @@ public sealed class AppendServiceAndRegisteredTests : ArcGisClient
             });
 
             Assert.True(mismatch == HttpStatusCode.BadRequest, $"Points into a polygon layer answered {(int)mismatch}: {mismatchBody}");
-            Assert.Equal(before + 3, await CountAsync(token, address, 0));
+            Assert.Equal(before + 4, await CountAsync(token, address, 0));
         }
         finally
         {

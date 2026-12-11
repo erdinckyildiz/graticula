@@ -431,12 +431,7 @@ internal static class RelationshipEndpoints
 
         RequestPrincipal current = context.Features.Get<RequestPrincipal>()!;
 
-        // ADR-309 §2: a version other than the default is refused, as the layer query refuses it.
-        if (FeatureServerQueryParameters.GdbVersionRefusal(Value(context, "gdbVersion")) is { } versionRefusal)
-        {
-            await Fail(context, 400, versionRefusal).ConfigureAwait(false);
-            return;
-        }
+        // D-463, 2026-12-10: `gdbVersion` is ignored on a read, as the layer query ignores it — no layer here is versioned.
 
         string relationshipId = Value(context, "relationshipId");
         string objectIdsRaw = Value(context, "objectIds");

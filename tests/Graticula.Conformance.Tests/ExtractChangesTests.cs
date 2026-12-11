@@ -162,6 +162,20 @@ public sealed class ExtractChangesTests : ArcGisClient
                 $"serverGens={g0}&returnIdsOnly=true&geometry=1.5,1.5,2.5,2.5&geometryType=esriGeometryEnvelope&inSR=4326");
             Assert.Equal(ids[1], Assert.Single(box.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
 
+            // D-469, 2026-12-10: a point and a polyline filter too — each touches one feature exactly, at a vertex.
+            JsonElement point = await ExtractAsync(layer,
+                $"serverGens={g0}&returnIdsOnly=true&geometry=2,2&geometryType=esriGeometryPoint&inSR=4326");
+            Assert.Equal(ids[1], Assert.Single(point.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
+            string line = Uri.EscapeDataString("{\"paths\":[[[0.5,0.5],[1,1],[1.5,0.5]]],\"spatialReference\":{\"wkid\":4326}}");
+            JsonElement crossed = await ExtractAsync(layer,
+                $"serverGens={g0}&returnIdsOnly=true&geometry={line}&geometryType=esriGeometryPolyline");
+            Assert.Equal(ids[0], Assert.Single(crossed.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
+
+            // includeRelated with useFilter is ignored, as the reference says, and the filter still applies.
+            string related = Uri.EscapeDataString("{\"0\":{\"queryOption\":\"useFilter\",\"where\":\"label = 'keep'\",\"useGeometry\":false,\"includeRelated\":true}}");
+            JsonElement ignored = await ExtractAsync(layer, $"layers=0&serverGens={g0}&returnIdsOnly=true&layerQueries={related}");
+            Assert.Equal(ids[0], Assert.Single(ignored.GetProperty("edits")[0].GetProperty("objectIds").GetProperty("adds").EnumerateArray().ToArray()).GetInt64());
+
             (HttpStatusCode bad, string badBody) = await SendAsync(HttpMethod.Get,
                 $"{layer.Service}/extractChanges?serverGens={g0}&layerQueries={Uri.EscapeDataString("{\"0\":{\"where\":\"nosuchfield = 1\"}}")}&f=json");
             Assert.Equal(HttpStatusCode.BadRequest, bad);
@@ -225,8 +239,8 @@ public sealed class ExtractChangesTests : ArcGisClient
             {
                 ($"serverGens={g0}&dataFormat=sqlite", "dataFormat"),
                 ($"serverGens={g0}&changesExtentGridCell=medium", "changesExtentGridCell"),
-                ($"serverGens={g0}&geometry={Uri.EscapeDataString("{\"x\":1,\"y\":1}")}&geometryType=esriGeometryPoint", "geometryType"),
-                ($"serverGens={g0}&layerQueries={Uri.EscapeDataString("{\"0\":{\"includeRelated\":true}}")}", "includeRelated"),
+                // D-469, 2026-12-10: refused only with queryOption none, where the reference says it is honoured.
+                ($"serverGens={g0}&layerQueries={Uri.EscapeDataString("{\"0\":{\"queryOption\":\"none\",\"includeRelated\":true}}")}", "includeRelated"),
                 ($"serverGens={g0}&returnHasGeometryUpdates=true&returnUpdates=false", "returnHasGeometryUpdates"),
                 ($"serverGens=[{g0 + 10},{g0}]", "serverGens"),
                 ("returnIdsOnly=true", "serverGens"),
@@ -319,6 +333,47 @@ public sealed class ExtractChangesTests : ArcGisClient
     {
         string root = await RequireServerAsync();
         await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{layer.Name}?folder={layer.Folder}&drop=true", (await TokenAsync(root))!, json: null);
+    }
+
+    /// <summary>
+    /// 2026-12-10, CI run 48642274662: a write held open elsewhere in the database pulls the closed generation back (D-401),
+    /// and a layer whose history began after that write was given a <c>serverGen</c> below its own <c>minServerGen</c>, which
+    /// extractChanges then refused. The service document never gives less than <c>minServerGen</c>, and an extract from it
+    /// is answered — whatever else in the database is still writing.
+    /// </summary>
+    [Fact]
+    public async Task A_write_held_open_elsewhere_never_gives_a_young_layer_a_generation_its_extract_refuses()
+    {
+        string? pg = Environment.GetEnvironmentVariable("GRATICULA_TEST_PG");
+        Assert.False(string.IsNullOrEmpty(pg),
+            "GRATICULA_TEST_PG is not set, so this FAILS rather than skips: it holds a write open in the server's database.");
+
+        await using Npgsql.NpgsqlConnection elsewhere = new(pg);
+        await elsewhere.OpenAsync();
+        await using Npgsql.NpgsqlTransaction open = await elsewhere.BeginTransactionAsync();
+        await using (Npgsql.NpgsqlCommand write = new("create temporary table zz_xc_held (x int)", elsewhere, open))
+        {
+            // A temporary table takes a transaction id, which is what makes a transaction a write to pg_stat_activity.
+            await write.ExecuteNonQueryAsync();
+        }
+
+        await Task.Delay(50);
+        Tracked layer = await DefineAsync();
+
+        try
+        {
+            JsonElement gens = (await GetJsonAsync(layer.Service)).GetProperty("changeTrackingInfo").GetProperty("layerServerGens")[0];
+            long given = gens.GetProperty("serverGen").GetInt64();
+            Assert.True(given >= gens.GetProperty("minServerGen").GetInt64(), gens.GetRawText());
+
+            JsonElement extracted = await ExtractAsync(layer, $"serverGens={given}");
+            Assert.True(extracted.TryGetProperty("layerServerGens", out _), extracted.GetRawText());
+        }
+        finally
+        {
+            await open.RollbackAsync();
+            await DropAsync(layer);
+        }
     }
 
     private async Task<long> GenerationAsync(Tracked layer)

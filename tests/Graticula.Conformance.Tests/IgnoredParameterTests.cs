@@ -68,7 +68,8 @@ public sealed class IgnoredParameterTests : ArcGisClient
         ["maxRecordCountFactor"] = "4",
         ["cacheHint"] = "true",
         ["datumTransformation"] = "108001",
-        ["gdbVersion"] = "sde.DEFAULT",
+        // A version other than the default since 2026-12-10 (D-463): ignored on a read, as on a layer that is not versioned.
+        ["gdbVersion"] = "SDE.Working",
         ["f"] = "json",
         ["resultType"] = "standard",
         ["sqlFormat"] = "standard",

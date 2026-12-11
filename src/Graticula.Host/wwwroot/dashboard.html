@@ -94,7 +94,9 @@
   #studioBar .end { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
   #studioBar .end a.btn { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--control-edge);
                           border-radius: var(--round); text-decoration: none; color: var(--ink); }
-  #dbAccount { color: var(--ink); text-decoration: none; font-weight: 500; }
+  /* At least 24 by 24 px as a target (WCAG 2.5.8), however short the name or narrow the bar (UX review 2026-12-10). */
+  #dbAccount { color: var(--ink); text-decoration: none; font-weight: 500; display: inline-block; line-height: 24px;
+               min-height: 24px; min-width: 24px; box-sizing: border-box; }
   #dbNavMenu .sheet .dbMenuSignIn { display: none; }
   #dbNavMenu { display: none; position: relative; }
   #dbNavMenu > summary { list-style: none; cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
@@ -111,6 +113,7 @@
   #dbTitle { margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
   #dbSubtitle { margin: 0; font-size: 13px; color: var(--muted); }
   #dbHeaderSelectors { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; }
+  #dbFiltersToggle { display: none; }
   #dbHeaderSelectors .dbWidget { border: 0; box-shadow: none; padding: 0; background: none; min-height: 0; }
   #dbActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   #dbActions a.btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--control-edge);
@@ -161,6 +164,8 @@
   .dbWidget:has(details.dbDrop[open]) { z-index: 50; }
   .dbBody :focus-visible { outline-offset: -2px; }
   .dbFilterNote { flex: none; margin: 0 0 4px; font-size: 12px; color: var(--accent-ink); }
+  /* D-509: the widget's own Clear, beside what filters it. */
+  .dbFilterNote .dbFilterClear { margin-left: 4px; min-height: 24px; padding: 0 8px; font-size: 12px; }
   .dbEmpty { margin: auto; text-align: center; padding: 40px 16px; }
   .dbCount { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
   .dbChart text.val { fill: var(--ink); font-size: 11px; }
@@ -199,6 +204,21 @@
   .dbLegend button { border: 0; background: none; padding: 2px 4px; min-height: 24px; display: inline-flex; align-items: center; gap: 6px; }
   .dbLegend button[aria-pressed="true"] { font-weight: 650; text-decoration: underline; }
   .dbSwatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; flex: none; }
+  /* A legend's swatch drawn from the symbol (esri-symbols.js swatchHtml): a picture class shows its picture. */
+  .esw { width: 14px; height: 14px; box-sizing: border-box; border-radius: 2px; display: inline-block; flex: none; vertical-align: middle; }
+  .esw-pic { width: 16px; height: 16px; object-fit: contain; border-radius: 0; }
+  .esw-line { height: 0; }
+  .dbLegRow { display: flex; align-items: center; gap: 6px; }
+  /* The map widget's legend tool: a button on the map and the legend over it. */
+  .dbMapTool { position: absolute; top: 8px; right: 8px; z-index: 3; min-height: 32px; padding: 4px 10px; border: 1px solid var(--rule);
+    border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+  .dbMapTool[aria-expanded="true"] { background: var(--accent-soft, var(--surface)); }
+  .dbLegPanel { position: absolute; top: 46px; right: 8px; z-index: 3; max-width: min(260px, calc(100% - 16px)); max-height: calc(100% - 56px);
+    overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; font-size: 13px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .dbLegPanel[hidden] { display: none; }
+  .dbLegPanel .dbList { margin: 0; padding: 0; list-style: none; }
+  .dbLegPanel .dbList > li { padding: 3px 0; }
 
   .dbList { list-style: none; margin: 0; padding: 0; }
   .dbList li + li { border-top: 1px solid var(--rule); }
@@ -307,10 +327,17 @@
     #brand .surf { display: none; }
     #studioBar { gap: 8px; }
     #studioBar .end { gap: 6px; flex: 0 1 auto; min-width: 0; }
-    #dbAccount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 30vw; }
+    #dbAccount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 24px; max-width: 30vw; flex: none; }
     #dbLayout > * + * { margin-top: 8px; }
     #dbDesign .ddHead h2 { display: none; }
     #dbHead { padding: 8px 12px; }
+    /* D-509: the header's selectors took about 250 px of a phone before the first widget; they open from a button. */
+    #dbFiltersToggle:not([hidden]) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+    #dbFiltersToggle::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+                              transform: rotate(45deg); margin: -3px 2px 0 4px; }
+    #dbFiltersToggle[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: 3px; }
+    #dbFiltersToggle:not([hidden]) + #dbHeaderSelectors { flex-basis: 100%; }
+    #dbFiltersToggle[aria-expanded="false"]:not([hidden]) + #dbHeaderSelectors { display: none; }
     #frame, body.designing #frame { display: block; height: auto; }
     html, body { height: auto; }
     #dbMain { padding: 8px 12px; overflow: visible; }
@@ -318,6 +345,8 @@
     .dbStack { display: flex; flex-direction: column !important; }
     .dbCell { flex: none !important; }
     .dbCell.fixed > .dbWidget, .dbCell.fixed > .dbTabs { height: var(--phone-h, 220px); }
+    /* A dashboard of one widget gives it the screen below the header, not a strip of it (UX review of 2026-12-10). */
+    .dbCell.fixed.dbOnly > .dbWidget, .dbCell.fixed.dbOnly > .dbTabs { height: max(var(--phone-h, 220px), calc(100dvh - var(--db-top, 200px) - 12px)); }
     .dbCell > .dbTabs .dbTabPanel { min-height: 0; }
     /* Not a scroll box on a phone: the page scrolls, so the sticky head sticks to the screen (second design review D3). */
     #dbDesign { border-left: 0; border-top: 1px solid var(--rule); padding: 12px; overflow: visible; }
@@ -377,7 +406,9 @@
       <h1 id="dbTitle">Dashboard</h1>
       <p id="dbSubtitle" hidden></p>
     </div>
-    <div id="dbHeaderSelectors" aria-label="Dashboard filters"></div>
+    <!-- D-509: on a phone the header's selectors wait behind this button, so the first widget is in view. -->
+    <button type="button" id="dbFiltersToggle" aria-expanded="false" aria-controls="dbHeaderSelectors" hidden>Filters</button>
+    <div id="dbHeaderSelectors" role="group" aria-label="Dashboard filters"></div>
     <div id="dbActions">
       <a class="btn" id="dbItem" href="/studio/content" hidden>Item details</a>
       <button type="button" id="dbRefresh" hidden>Refresh</button>
@@ -399,6 +430,8 @@
 <script src="arcade.js" defer></script>
 <script src="arcade-featureset.js" defer></script>
 <script src="dashboard-core.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
 <script src="dashboard.js" defer></script>
 <script src="dashboard-designer.js" defer></script>
 </body>

@@ -8,7 +8,7 @@
 
   <b>What it will not do.</b> It has no network access and never runs text as JavaScript: there is no eval and no
   Function here. A FeatureSet cannot be fetched, so $layer, $featureSet, $datastore, $map and every FeatureSet
-  function are refused by name, as are the geometry operations (D-476). A documented function that is not built
+  function are refused by name, as are the geometry operations that need a polygon overlay (D-476). A documented function that is not built
   raises an error that names it and says why; an undocumented name is "not a function".
 
   <b>Values.</b> Number — a JS number; Text — a string; Boolean; null; Array — a JS array; and the classes below for
@@ -2529,7 +2529,7 @@
     if (!factor) throw new ArcadeError(`${fn}: '${toText(unit)}' is not a unit; ${Object.keys(table).join(", ")} are.`);
     if (isGeographic(g)) {
       throw new ArcadeError(`${fn} is planar, and this geometry is in a geographic spatial reference, whose degrees have no `
-        + `length in ${toText(unit)}. ${fn}Geodetic is the curved-earth measure, and it is not built in Studio's form engine.`);
+        + `length in ${toText(unit)}. ${fn}Geodetic is the curved-earth measure.`);
     }
     return 1 / factor;
   }
@@ -2730,6 +2730,638 @@
     return new ArcGeometry({ rings: [ring], ...(spatialReference ? { spatialReference } : {}) });
   });
 
+  // ---- 2026-12-10 (D-476, second pass): the geometry constructors, the extent, the centroid, bearings and angles,
+  // and the geodetic measures. Read from developers.arcgis.com/arcade/function-reference/geometry_functions/.
+
+  /** A geometry from a dictionary or JSON text, as Point, Polygon, Polyline, Multipoint and Extent take one. */
+  function geometryFromDefinition(value, fn, kind) {
+    let json;
+    if (value instanceof ArcDict) json = toJson(value);
+    else if (typeof value === "string") {
+      try { json = JSON.parse(value); } catch { throw new ArcadeError(`${fn}: the text is not a geometry's JSON.`); }
+    } else throw new ArcadeError(`${fn} takes a dictionary or JSON text; a ${typeOf(value)} was given.`);
+    const made = new ArcGeometry(json);
+    if (made.kind !== kind) throw new ArcadeError(`${fn}: the definition describes a ${made.kind}, not a ${kind}.`);
+    return made;
+  }
+
+  const srOf = g => (g && g.json && g.json.spatialReference) ? { spatialReference: g.json.spatialReference } : {};
+
+  for (const [fn, kind] of [["Point", "Point"], ["Polygon", "Polygon"], ["Polyline", "Polyline"], ["Multipoint", "Multipoint"]]) {
+    builtin(fn, (_, args) => { arity(fn, args, 1); return geometryFromDefinition(args[0], fn, kind); });
+  }
+
+  /** The bounds of a geometry's vertices, or null for an empty one. */
+  function boundsOf(parts) {
+    if (!parts.points.length) return null;
+    let [xmin, ymin, xmax, ymax] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of parts.points) {
+      xmin = Math.min(xmin, x); ymin = Math.min(ymin, y); xmax = Math.max(xmax, x); ymax = Math.max(ymax, y);
+    }
+    return { xmin, ymin, xmax, ymax };
+  }
+
+  builtin("Extent", (_, args) => {
+    arity("Extent", args, 1);
+    const v = args[0];
+    if (v === null) return null;
+    if (v instanceof ArcDict || typeof v === "string") return geometryFromDefinition(v, "Extent", "Extent");
+    const g = geometryOf(v, "Extent");
+    if (!g) return null;
+    const box = boundsOf(partsOfGeometry(g));
+    return box ? new ArcGeometry({ ...box, ...srOf(g) }) : null;
+  });
+
+  builtin("EnvelopeIntersects", (_, args) => {
+    arity("EnvelopeIntersects", args, 2);
+    const a = geometryOf(args[0], "EnvelopeIntersects");
+    const b = geometryOf(args[1], "EnvelopeIntersects");
+    const p = a && boundsOf(partsOfGeometry(a));
+    const q = b && boundsOf(partsOfGeometry(b));
+    return !!(p && q) && p.xmin <= q.xmax && q.xmin <= p.xmax && p.ymin <= q.ymax && q.ymin <= p.ymax;
+  });
+
+  builtin("RingIsClockwise", (_, args) => {
+    arity("RingIsClockwise", args, 1);
+    if (!Array.isArray(args[0])) throw new ArcadeError(`RingIsClockwise takes an array of points; a ${typeOf(args[0])} was given.`);
+    const ring = args[0].map(p => (p instanceof ArcGeometry ? [p.json.x, p.json.y] : Array.isArray(p) ? p : null)).filter(Boolean);
+    if (ring.length < 3) return false;
+    // ringArea is positive for a clockwise ring, as ArcGIS writes an outer ring.
+    return ringArea(ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring : [...ring, ring[0]]) > 0;
+  });
+
+  /**
+   * Centroid's geometric algorithm: a polygon's centre of area (holes taken away), an extent's centre, a set of
+   * points' mean. `labelPoint`, a point kept inside the polygon, is not built.
+   */
+  builtin("Centroid", (_, args) => {
+    arity("Centroid", args, 1, 2);
+    if (args.length > 1 && args[1] !== null && toText(args[1]).toLowerCase() !== "geometric") {
+      throw new NotBuiltFunction(`The Arcade function Centroid is not built in Studio's form engine with the algorithm '${toText(args[1])}': only 'geometric' is (D-476).`);
+    }
+    const g = geometryOf(args[0], "Centroid");
+    if (!g) return null;
+    const parts = partsOfGeometry(g);
+    if (parts.kind === "polygon") {
+      let a = 0, cx = 0, cy = 0;
+      for (const ring of parts.rings) {
+        for (let i = 1; i < ring.length; i++) {
+          const [x0, y0] = ring[i - 1];
+          const [x1, y1] = ring[i];
+          const cross = x0 * y1 - x1 * y0;
+          a += cross; cx += (x0 + x1) * cross; cy += (y0 + y1) * cross;
+        }
+      }
+      if (a !== 0) return new ArcGeometry({ x: cx / (3 * a), y: cy / (3 * a), ...srOf(g) });
+    }
+    if (!parts.points.length) return null;
+    const n = parts.points.length;
+    return new ArcGeometry({ x: parts.points.reduce((s, p) => s + p[0], 0) / n, y: parts.points.reduce((s, p) => s + p[1], 0) / n, ...srOf(g) });
+  });
+
+  /** The point a Bearing or an Angle takes: a Point, or a feature's point. */
+  function pointArg(value, fn) {
+    const g = geometryOf(value, fn);
+    if (!g || g.kind !== "Point") throw new ArcadeError(`${fn} takes points; a ${g ? g.kind : "missing geometry"} was given.`);
+    return [g.json.x, g.json.y];
+  }
+  const degrees = r => ((r * 180) / Math.PI % 360 + 360) % 360;
+
+  // Angle: counter-clockwise from east; Bearing: clockwise from north. With three points, around the middle one,
+  // from the first to the third. Planar, x and y only.
+  builtin("Angle", (_, args) => {
+    arity("Angle", args, 2, 3);
+    const p = args.map(a => pointArg(a, "Angle"));
+    if (p.length === 2) return degrees(Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]));
+    return degrees(Math.atan2(p[2][1] - p[1][1], p[2][0] - p[1][0]) - Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]));
+  });
+  builtin("Bearing", (_, args) => {
+    arity("Bearing", args, 2, 3);
+    const p = args.map(a => pointArg(a, "Bearing"));
+    if (p.length === 2) return degrees(Math.atan2(p[1][0] - p[0][0], p[1][1] - p[0][1]));
+    return degrees(Math.atan2(p[2][0] - p[1][0], p[2][1] - p[1][1]) - Math.atan2(p[0][0] - p[1][0], p[0][1] - p[1][1]));
+  });
+
+  // ---- 2026-12-11 (D-476, third pass): the operations that need no polygon overlay — Rotate, Generalize, Densify,
+  // ConvexHull and Clip by an envelope — and the measures along a line — NearestCoordinate, NearestVertex,
+  // PointToCoordinate, DistanceToCoordinate and MeasureToCoordinate. Read from
+  // developers.arcgis.com/arcade/function-reference/geometry_functions/ (2026-12-11). Planar, in the geometry's own
+  // spatial reference, as (a)–(c) above.
+  //
+  // INFERRED (ADR-313 §7 (z)):
+  // (g) Rotate's default origin is Centroid's geometric centre; an Extent rotated is a Polygon.
+  // (h) Generalize is Douglas–Peucker on each path and ring, its ends kept; a ring left with fewer than three distinct
+  //     vertices keeps them, or is dropped when `removeDegenerateParts` is true.
+  // (i) Densify divides each segment longer than the length into equal parts, none longer than it.
+  // (j) ConvexHull is a clockwise closed ring; one point answers a Point, collinear points a two-vertex Polyline.
+  // (k) Clip cuts a line at the envelope's edges (Liang–Barsky), a polygon's rings with Sutherland–Hodgman — exact in
+  //     area, though a concave ring cut in two keeps the two pieces joined along the edge — and keeps the points of a
+  //     multipoint inside it; a point outside, or nothing left, answers null.
+  // (l) sideOfLine is the side of the nearest segment's direction the search point is on — `left`, `right`, and
+  //     `straddle` on the line itself or for a point or multipoint geometry.
+  // (m) The answers' coordinates are x and y only, except MeasureToCoordinate's, which carries the measure it found.
+
+  /** The geometric centre Centroid answers, as [x, y], or null for an empty geometry. */
+  function centreOf(parts) {
+    if (parts.kind === "polygon") {
+      let a = 0, cx = 0, cy = 0;
+      for (const ring of parts.rings) {
+        for (let i = 1; i < ring.length; i++) {
+          const [x0, y0] = ring[i - 1];
+          const [x1, y1] = ring[i];
+          const c = x0 * y1 - x1 * y0;
+          a += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c;
+        }
+      }
+      if (a !== 0) return [cx / (3 * a), cy / (3 * a)];
+    }
+    if (!parts.points.length) return null;
+    const n = parts.points.length;
+    return [parts.points.reduce((s, p) => s + p[0], 0) / n, parts.points.reduce((s, p) => s + p[1], 0) / n];
+  }
+
+  /** A geometry's JSON with every vertex mapped by `f` ([x, y, …rest] → [x, y]), the rest of each vertex kept. */
+  function mapVertices(g, f) {
+    const j = g.json;
+    const one = v => { const [x, y] = f([v[0], v[1]]); return [x, y, ...v.slice(2)]; };
+    if (j.xmin !== undefined && j.xmax !== undefined) {
+      const ring = partsOfGeometry(g).rings[0];
+      return { rings: [ring.map(one)], ...srOf(g) };
+    }
+    if (Array.isArray(j.rings)) return { ...j, rings: j.rings.map(r => r.map(one)) };
+    if (Array.isArray(j.paths)) return { ...j, paths: j.paths.map(p => p.map(one)) };
+    if (Array.isArray(j.points)) return { ...j, points: j.points.map(one) };
+    const [x, y] = f([j.x, j.y]);
+    return { ...j, x, y };
+  }
+
+  builtin("Rotate", (_, args) => {
+    arity("Rotate", args, 2, 3);
+    const g = geometryOf(args[0], "Rotate");
+    if (!g) return null;
+    const angle = (toNumber(args[1]) * Math.PI) / 180;
+    if (!Number.isFinite(angle)) throw new ArcadeError("Rotate: the angle is not a number.");
+    let origin;
+    if (args.length > 2 && args[2] !== null) origin = pointArg(args[2], "Rotate");
+    else origin = centreOf(partsOfGeometry(g));
+    if (!origin) return g;
+    const [ox, oy] = origin;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    return new ArcGeometry(mapVertices(g, ([x, y]) => [ox + (x - ox) * cos - (y - oy) * sin, oy + (x - ox) * sin + (y - oy) * cos]));
+  });
+
+  /** Douglas–Peucker over one path: the vertices kept, its ends always. */
+  function douglasPeucker(path, tolerance) {
+    if (path.length <= 2) return path.slice();
+    const keep = new Array(path.length).fill(false);
+    keep[0] = keep[path.length - 1] = true;
+    const stack = [[0, path.length - 1]];
+    while (stack.length) {
+      const [first, last] = stack.pop();
+      let worst = -1, at = -1;
+      for (let i = first + 1; i < last; i++) {
+        const d = pointSegmentDistance(path[i], path[first], path[last]);
+        if (d > worst) { worst = d; at = i; }
+      }
+      if (at >= 0 && worst > tolerance) {
+        keep[at] = true;
+        stack.push([first, at], [at, last]);
+      }
+    }
+    return path.filter((_, i) => keep[i]);
+  }
+
+  builtin("Generalize", (_, args) => {
+    arity("Generalize", args, 2, 4);
+    const g = geometryOf(args[0], "Generalize");
+    if (!g) return null;
+    const tolerance = toNumber(args[1]) / unitFactor(g, args[3], false, "Generalize");
+    if (!(tolerance >= 0)) throw new ArcadeError("Generalize: the deviation is not a number of zero or more.");
+    const dropDegenerate = args.length > 2 && args[2] === true;
+    const j = g.json;
+    if (Array.isArray(j.paths)) {
+      const paths = j.paths.map(p => douglasPeucker(p, tolerance)).filter(p => !dropDegenerate || p.length >= 2);
+      return new ArcGeometry({ ...j, paths });
+    }
+    if (Array.isArray(j.rings) || (j.xmin !== undefined && j.xmax !== undefined)) {
+      const rings = [];
+      for (const ring of partsOfGeometry(g).rings) {
+        // A ring is generalized as two halves, so its first vertex is not the only fixed one.
+        const half = Math.floor((ring.length - 1) / 2);
+        const out = half > 0
+          ? [...douglasPeucker(ring.slice(0, half + 1), tolerance).slice(0, -1), ...douglasPeucker(ring.slice(half), tolerance)]
+          : ring.slice();
+        const distinct = out.length - 1;
+        if (distinct >= 3) rings.push(out);
+        else if (!dropDegenerate) rings.push(ring);
+      }
+      return new ArcGeometry({ ...(j.rings ? j : {}), rings, ...srOf(g) });
+    }
+    return g;
+  });
+
+  builtin("Densify", (_, args) => {
+    arity("Densify", args, 2, 3);
+    const g = geometryOf(args[0], "Densify");
+    if (!g) return null;
+    const most = toNumber(args[1]) / unitFactor(g, args[2], false, "Densify");
+    if (!(most > 0)) throw new ArcadeError("Densify: the segment length must be more than zero.");
+    const densify = path => {
+      if (path.length < 2) return path.slice();
+      const out = [path[0]];
+      for (let i = 1; i < path.length; i++) {
+        const [a, b] = [path[i - 1], path[i]];
+        const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / most);
+        for (let k = 1; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+        out.push(b);
+      }
+      return out;
+    };
+    const j = g.json;
+    if (Array.isArray(j.paths)) return new ArcGeometry({ ...j, paths: j.paths.map(densify) });
+    if (Array.isArray(j.rings) || (j.xmin !== undefined && j.xmax !== undefined)) {
+      return new ArcGeometry({ ...(j.rings ? j : {}), rings: partsOfGeometry(g).rings.map(densify), ...srOf(g) });
+    }
+    return g;
+  });
+
+  builtin("ConvexHull", (_, args) => {
+    arity("ConvexHull", args, 1);
+    const g = geometryOf(args[0], "ConvexHull");
+    if (!g) return null;
+    const unique = [];
+    for (const p of [...partsOfGeometry(g).points].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+      const last = unique[unique.length - 1];
+      if (!last || last[0] !== p[0] || last[1] !== p[1]) unique.push([p[0], p[1]]);
+    }
+    if (!unique.length) return null;
+    if (unique.length === 1) return new ArcGeometry({ x: unique[0][0], y: unique[0][1], ...srOf(g) });
+    // Andrew's monotone chain; `cross` > 0 is a left turn.
+    const half = points => {
+      const out = [];
+      for (const p of points) {
+        while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+        out.push(p);
+      }
+      return out;
+    };
+    const lower = half(unique);
+    const upper = half([...unique].reverse());
+    const hull = [...lower.slice(0, -1), ...upper.slice(0, -1)];
+    if (hull.length < 3) return new ArcGeometry({ paths: [[unique[0], unique[unique.length - 1]]], ...srOf(g) });
+    // Counter-clockwise from the chain; ArcGIS writes an outer ring clockwise (j).
+    const ring = [...hull].reverse();
+    ring.push(ring[0]);
+    return new ArcGeometry({ rings: [ring], ...srOf(g) });
+  });
+
+  /** Liang–Barsky: the part of a segment inside a box, or null. */
+  function clipSegment(a, b, box) {
+    let t0 = 0, t1 = 1;
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    for (const [p, q] of [[-dx, a[0] - box.xmin], [dx, box.xmax - a[0]], [-dy, a[1] - box.ymin], [dy, box.ymax - a[1]]]) {
+      if (p === 0) { if (q < 0) return null; continue; }
+      const t = q / p;
+      if (p < 0) { if (t > t1) return null; if (t > t0) t0 = t; } else { if (t < t0) return null; if (t < t1) t1 = t; }
+    }
+    return [[a[0] + t0 * dx, a[1] + t0 * dy], [a[0] + t1 * dx, a[1] + t1 * dy]];
+  }
+
+  /** Sutherland–Hodgman: a closed ring cut by a box, closed again, or null when too little is left. */
+  function clipRing(ring, box) {
+    let points = ring.slice(0, -1);
+    const edges = [
+      [p => p[0] >= box.xmin, (a, b) => { const t = (box.xmin - a[0]) / (b[0] - a[0]); return [box.xmin, a[1] + t * (b[1] - a[1])]; }],
+      [p => p[0] <= box.xmax, (a, b) => { const t = (box.xmax - a[0]) / (b[0] - a[0]); return [box.xmax, a[1] + t * (b[1] - a[1])]; }],
+      [p => p[1] >= box.ymin, (a, b) => { const t = (box.ymin - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), box.ymin]; }],
+      [p => p[1] <= box.ymax, (a, b) => { const t = (box.ymax - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), box.ymax]; }],
+    ];
+    for (const [inside, meet] of edges) {
+      if (!points.length) break;
+      const out = [];
+      for (let i = 0; i < points.length; i++) {
+        const cur = points[i];
+        const prev = points[(i + points.length - 1) % points.length];
+        if (inside(cur)) {
+          if (!inside(prev)) out.push(meet(prev, cur));
+          out.push(cur);
+        } else if (inside(prev)) out.push(meet(prev, cur));
+      }
+      points = out;
+    }
+    if (points.length < 3) return null;
+    const closed = [...points, points[0]];
+    return Math.abs(ringArea(closed)) > 0 ? closed : null;
+  }
+
+  builtin("Clip", (_, args) => {
+    arity("Clip", args, 2);
+    const g = geometryOf(args[0], "Clip");
+    const e = geometryOf(args[1], "Clip");
+    if (!g || !e) return null;
+    if (e.kind !== "Extent") throw new ArcadeError(`Clip takes an Extent to clip by; a ${e.kind} was given.`);
+    const box = { xmin: Math.min(e.json.xmin, e.json.xmax), xmax: Math.max(e.json.xmin, e.json.xmax),
+      ymin: Math.min(e.json.ymin, e.json.ymax), ymax: Math.max(e.json.ymin, e.json.ymax) };
+    const inBox = p => p[0] >= box.xmin && p[0] <= box.xmax && p[1] >= box.ymin && p[1] <= box.ymax;
+    const j = g.json;
+    switch (g.kind) {
+      case "Point": return inBox([j.x, j.y]) ? g : null;
+      case "Multipoint": {
+        const points = j.points.filter(inBox);
+        return points.length ? new ArcGeometry({ ...j, points }) : null;
+      }
+      case "Polyline": {
+        const paths = [];
+        for (const path of j.paths) {
+          let current = null;
+          for (let i = 1; i < path.length; i++) {
+            const piece = clipSegment(path[i - 1], path[i], box);
+            if (!piece) { current = null; continue; }
+            if (current && samePoint(current[current.length - 1], piece[0])) current.push(piece[1]);
+            else { current = [piece[0], piece[1]]; paths.push(current); }
+            if (!samePoint(piece[1], path[i])) current = null;
+          }
+        }
+        return paths.length ? new ArcGeometry({ ...j, paths }) : null;
+      }
+      case "Extent": {
+        const out = { xmin: Math.max(box.xmin, Math.min(j.xmin, j.xmax)), xmax: Math.min(box.xmax, Math.max(j.xmin, j.xmax)),
+          ymin: Math.max(box.ymin, Math.min(j.ymin, j.ymax)), ymax: Math.min(box.ymax, Math.max(j.ymin, j.ymax)) };
+        return out.xmin <= out.xmax && out.ymin <= out.ymax ? new ArcGeometry({ ...out, ...srOf(g) }) : null;
+      }
+      default: {
+        const rings = partsOfGeometry(g).rings.map(r => clipRing(r, box)).filter(Boolean);
+        return rings.length ? new ArcGeometry({ ...j, rings }) : null;
+      }
+    }
+  });
+
+  /** The nearest point of a segment to p, and where along it (0–1). */
+  function nearestOnSegment(p, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const length = dx * dx + dy * dy;
+    const t = length ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length)) : 0;
+    return { point: [a[0] + t * dx, a[1] + t * dy], t };
+  }
+
+  /** Which side of the segment a→b the point is on (l). */
+  function sideOf(p, a, b) {
+    const c = cross(a, b, p);
+    if (Math.abs(c) <= scale(a, b) * Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]))) return "straddle";
+    return c > 0 ? "left" : "right";
+  }
+
+  const pointGeometry = (xy, g) => new ArcGeometry({ x: xy[0], y: xy[1], ...srOf(g) });
+
+  /** NearestCoordinate and NearestVertex: over every segment, or over every vertex. */
+  function nearest(args, fn, vertexOnly) {
+    arity(fn, args, 2);
+    const g = geometryOf(args[0], fn);
+    if (!g) return null;
+    const p = pointArg(args[1], fn);
+    const parts = partsOfGeometry(g);
+    let best = null;
+    if (parts.kind === "polygon" || parts.kind === "polyline") {
+      for (const path of parts.paths) {
+        for (let i = 1; i < path.length; i++) {
+          const [a, b] = [path[i - 1], path[i]];
+          const candidates = vertexOnly ? [a, b] : [nearestOnSegment(p, a, b).point];
+          for (const q of candidates) {
+            const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+            if (!best || d < best.distance) best = { coordinate: q, distance: d, side: sideOf(p, a, b) };
+          }
+        }
+      }
+    } else {
+      for (const q of parts.points) {
+        const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (!best || d < best.distance) best = { coordinate: q, distance: d, side: "straddle" };
+      }
+    }
+    if (!best) return null;
+    // Inside a polygon, the point is on the inner side of its nearest edge whichever way the edge runs.
+    return new ArcDict({ coordinate: pointGeometry(best.coordinate, g), distance: best.distance, sideOfLine: best.side }, true);
+  }
+
+  builtin("NearestCoordinate", (_, args) => nearest(args, "NearestCoordinate", false));
+  builtin("NearestVertex", (_, args) => nearest(args, "NearestVertex", true));
+
+  /** The line a linear-referencing function takes: a Polyline, a polyline feature, or an array of points as one path. */
+  function lineOf(value, fn) {
+    if (Array.isArray(value)) {
+      const path = value.map(p => (p instanceof ArcGeometry ? [p.json.x, p.json.y, ...(p.json.m !== undefined ? [p.json.m] : [])]
+        : Array.isArray(p) ? p : null)).filter(Boolean);
+      const first = value.find(p => p instanceof ArcGeometry);
+      const hasM = !!(first && first.json.m !== undefined);
+      return new ArcGeometry({ paths: [path], ...(hasM ? { hasM: true } : {}), ...srOf(first || null) });
+    }
+    const g = geometryOf(value, fn);
+    if (g && g.kind !== "Polyline") throw new ArcadeError(`${fn} takes a polyline; a ${g.kind} was given.`);
+    return g;
+  }
+
+  /** Each segment of a line with its part, its index in the part and the distance along the line at its start. */
+  function* walk(paths) {
+    let along = 0;
+    for (let part = 0; part < paths.length; part++) {
+      const path = paths[part];
+      for (let i = 1; i < path.length; i++) {
+        const [a, b] = [path[i - 1], path[i]];
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        yield { part, segment: i - 1, a, b, along, length };
+        along += length;
+      }
+    }
+  }
+
+  builtin("PointToCoordinate", (_, args) => {
+    arity("PointToCoordinate", args, 2);
+    const line = lineOf(args[0], "PointToCoordinate");
+    if (!line) return null;
+    const p = pointArg(args[1], "PointToCoordinate");
+    let best = null;
+    for (const s of walk(line.json.paths)) {
+      const { point, t } = nearestOnSegment(p, s.a, s.b);
+      const d = Math.hypot(p[0] - point[0], p[1] - point[1]);
+      if (!best || d < best.distance) best = { point, distance: d, along: s.along + t * s.length, part: s.part, segment: s.segment };
+    }
+    if (!best) return null;
+    return new ArcDict({ coordinate: pointGeometry(best.point, line), distance: best.distance, distanceAlong: best.along,
+      partId: best.part, segmentId: best.segment }, true);
+  });
+
+  builtin("DistanceToCoordinate", (_, args) => {
+    arity("DistanceToCoordinate", args, 2);
+    const line = lineOf(args[0], "DistanceToCoordinate");
+    if (!line) return null;
+    const wanted = toNumber(args[1]);
+    if (!(wanted >= 0)) return null;
+    for (const s of walk(line.json.paths)) {
+      if (wanted <= s.along + s.length + EPSILON) {
+        const t = s.length ? Math.min(1, (wanted - s.along) / s.length) : 0;
+        return new ArcDict({ coordinate: pointGeometry([s.a[0] + t * (s.b[0] - s.a[0]), s.a[1] + t * (s.b[1] - s.a[1])], line),
+          partId: s.part, segmentId: s.segment }, true);
+      }
+    }
+    return null;
+  });
+
+  builtin("MeasureToCoordinate", (_, args) => {
+    arity("MeasureToCoordinate", args, 2);
+    const line = lineOf(args[0], "MeasureToCoordinate");
+    if (!line || !line.json.hasM) return null;
+    const m = line.json.hasZ ? 3 : 2;
+    const wanted = toNumber(args[1]);
+    if (!Number.isFinite(wanted)) return null;
+    for (const s of walk(line.json.paths)) {
+      const [m0, m1] = [s.a[m], s.b[m]];
+      if (typeof m0 !== "number" || typeof m1 !== "number") continue;
+      if (wanted < Math.min(m0, m1) || wanted > Math.max(m0, m1)) continue;
+      const t = m1 === m0 ? 0 : (wanted - m0) / (m1 - m0);
+      const xy = [s.a[0] + t * (s.b[0] - s.a[0]), s.a[1] + t * (s.b[1] - s.a[1])];
+      return new ArcDict({ coordinate: new ArcGeometry({ x: xy[0], y: xy[1], m: wanted, ...srOf(line) }),
+        distanceAlong: s.along + t * s.length, partId: s.part, segmentId: s.segment }, true);
+    }
+    return null;
+  });
+
+  // ---- geodetic: on the WGS 84 ellipsoid, for a geometry in Web Mercator or in a geographic spatial reference.
+  // Distance and length are Vincenty's inverse solution along each segment's geodesic; area is the spherical excess of
+  // the polygon on the authalic sphere, its latitudes made authalic — INFERRED (ADR-313 §7 (u)): exact for an
+  // equal-area sphere and within a few parts in a million of the ellipsoid's geodesic polygon for a parcel or a
+  // district, which is what a form or a pop-up measures. A projected spatial reference other than Web Mercator is refused:
+  // there is no projection library in the page.
+
+  const WGS84 = { a: 6378137, f: 1 / 298.257223563 };
+  WGS84.b = WGS84.a * (1 - WGS84.f);
+  WGS84.e2 = WGS84.f * (2 - WGS84.f);
+  const MERCATOR_WKIDS = new Set([102100, 3857, 102113, 900913, 3785]);
+
+  /** A geometry's vertices as [longitude, latitude] in degrees, or an error naming why it cannot be. */
+  function geographicOf(g, fn) {
+    const sr = g.json.spatialReference || {};
+    if (isGeographic(g)) return p => p;
+    if (MERCATOR_WKIDS.has(sr.latestWkid) || MERCATOR_WKIDS.has(sr.wkid)) {
+      return ([x, y]) => [(x / WGS84.a) * 180 / Math.PI, (2 * Math.atan(Math.exp(y / WGS84.a)) - Math.PI / 2) * 180 / Math.PI];
+    }
+    throw new NotBuiltFunction(`The Arcade function ${fn} is built in Studio's form engine for Web Mercator and geographic `
+      + `geometries; this one's spatial reference (${sr.latestWkid || sr.wkid || "unknown"}) needs a projection that is not in the page (D-476).`);
+  }
+
+  /** The geodesic distance in metres between two [lon, lat] points (Vincenty's inverse formula). */
+  function geodesicDistance([lon1, lat1], [lon2, lat2]) {
+    const { a, b, f } = WGS84;
+    const rad = Math.PI / 180;
+    const L = (lon2 - lon1) * rad;
+    const U1 = Math.atan((1 - f) * Math.tan(lat1 * rad));
+    const U2 = Math.atan((1 - f) * Math.tan(lat2 * rad));
+    const [sinU1, cosU1, sinU2, cosU2] = [Math.sin(U1), Math.cos(U1), Math.sin(U2), Math.cos(U2)];
+    let lambda = L, previous, sinSigma, cosSigma, sigma, cos2Alpha, cos2SigmaM;
+    for (let i = 0; i < 200; i++) {
+      const [sinL, cosL] = [Math.sin(lambda), Math.cos(lambda)];
+      sinSigma = Math.hypot(cosU2 * sinL, cosU1 * sinU2 - sinU1 * cosU2 * cosL);
+      if (sinSigma === 0) return 0;
+      cosSigma = sinU1 * sinU2 + cosU1 * cosU2 * cosL;
+      sigma = Math.atan2(sinSigma, cosSigma);
+      const sinAlpha = (cosU1 * cosU2 * sinL) / sinSigma;
+      cos2Alpha = 1 - sinAlpha * sinAlpha;
+      cos2SigmaM = cos2Alpha !== 0 ? cosSigma - (2 * sinU1 * sinU2) / cos2Alpha : 0;
+      const C = (f / 16) * cos2Alpha * (4 + f * (4 - 3 * cos2Alpha));
+      previous = lambda;
+      lambda = L + (1 - C) * f * sinAlpha * (sigma + C * sinSigma * (cos2SigmaM + C * cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)));
+      if (Math.abs(lambda - previous) < 1e-12) {
+        const u2 = (cos2Alpha * (a * a - b * b)) / (b * b);
+        const A = 1 + (u2 / 16384) * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)));
+        const B = (u2 / 1024) * (256 + u2 * (-128 + u2 * (74 - 47 * u2)));
+        const deltaSigma = B * sinSigma * (cos2SigmaM + (B / 4) * (cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)
+          - (B / 6) * cos2SigmaM * (-3 + 4 * sinSigma * sinSigma) * (-3 + 4 * cos2SigmaM * cos2SigmaM)));
+        return b * A * (sigma - deltaSigma);
+      }
+    }
+    // Nearly antipodal points, where the series does not converge: the great circle on the mean sphere.
+    const R = (2 * a + b) / 3;
+    const [p1, p2] = [lat1 * rad, lat2 * rad];
+    const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(L / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  /** The authalic latitude (radians) of a geodetic one, and the authalic sphere's radius. */
+  const E = Math.sqrt(WGS84.e2);
+  const qOf = sinPhi => (1 - WGS84.e2) * (sinPhi / (1 - WGS84.e2 * sinPhi * sinPhi) - Math.log((1 - E * sinPhi) / (1 + E * sinPhi)) / (2 * E));
+  const Q_POLE = qOf(1);
+  const AUTHALIC_RADIUS = WGS84.a * Math.sqrt(Q_POLE / 2);
+  const authalic = latDeg => Math.asin(Math.max(-1, Math.min(1, qOf(Math.sin(latDeg * Math.PI / 180)) / Q_POLE)));
+
+  /** The area in square metres a ring encloses on the authalic sphere; positive for a clockwise ring. */
+  function geodesicRingArea(ring) {
+    let excess = 0;
+    for (let i = 1; i < ring.length; i++) {
+      const [lon1, lat1] = ring[i - 1];
+      const [lon2, lat2] = ring[i];
+      let dLon = ((lon2 - lon1) * Math.PI) / 180;
+      if (dLon > Math.PI) dLon -= 2 * Math.PI;
+      if (dLon < -Math.PI) dLon += 2 * Math.PI;
+      const t1 = Math.tan(authalic(lat1) / 2);
+      const t2 = Math.tan(authalic(lat2) / 2);
+      excess += 2 * Math.atan2(Math.tan(dLon / 2) * (t1 + t2), 1 + t1 * t2);
+    }
+    // The excess runs counter-clockwise positive; ArcGIS writes an outer ring clockwise.
+    return -excess * AUTHALIC_RADIUS * AUTHALIC_RADIUS;
+  }
+
+  /** The unit factor of a geodetic measure: from metres, or square metres, to `unit`; metres without one (INFERRED). */
+  function geodeticFactor(unit, areal, fn) {
+    if (unit === null || unit === undefined || unit === "") return 1;
+    if (typeof unit === "number") throw new ArcadeError(`${fn}: a numeric unit code is not read here; give the unit's name, such as '${areal ? "square-meters" : "meters"}'.`);
+    const table = areal ? AREAL_UNITS : LINEAR_UNITS;
+    const factor = table[toText(unit).toLowerCase()];
+    if (!factor) throw new ArcadeError(`${fn}: '${toText(unit)}' is not a unit; ${Object.keys(table).join(", ")} are.`);
+    return 1 / factor;
+  }
+
+  /** The curve types the geodetic measures take: only the geodesic one is built. */
+  function geodesicOnly(curveType, fn) {
+    if (curveType === null || curveType === undefined) return;
+    if (toText(curveType).toLowerCase() !== "geodesic") {
+      throw new NotBuiltFunction(`The Arcade function ${fn} is built in Studio's form engine for the geodesic curve type only; '${toText(curveType)}' is not (D-476).`);
+    }
+  }
+
+  builtin("AreaGeodetic", (_, args) => {
+    arity("AreaGeodetic", args, 1, 3);
+    geodesicOnly(args[2], "AreaGeodetic");
+    const g = geometryOf(args[0], "AreaGeodetic");
+    if (!g) return null;
+    const factor = geodeticFactor(args[1], true, "AreaGeodetic");
+    const parts = partsOfGeometry(g);
+    if (parts.kind !== "polygon") return 0;
+    const toGeo = geographicOf(g, "AreaGeodetic");
+    return Math.abs(parts.rings.reduce((sum, ring) => sum + geodesicRingArea(ring.map(toGeo)), 0)) * factor;
+  });
+
+  builtin("LengthGeodetic", (_, args) => {
+    arity("LengthGeodetic", args, 1, 3);
+    geodesicOnly(args[2], "LengthGeodetic");
+    const g = geometryOf(args[0], "LengthGeodetic");
+    if (!g) return null;
+    const factor = geodeticFactor(args[1], false, "LengthGeodetic");
+    const toGeo = geographicOf(g, "LengthGeodetic");
+    let total = 0;
+    for (const [p, q] of segmentsOf(partsOfGeometry(g))) total += geodesicDistance(toGeo(p), toGeo(q));
+    return total * factor;
+  });
+
+  builtin("DistanceGeodetic", (_, args) => {
+    arity("DistanceGeodetic", args, 2, 4);
+    geodesicOnly(args[3], "DistanceGeodetic");
+    const a = geometryOf(args[0], "DistanceGeodetic");
+    const b = geometryOf(args[1], "DistanceGeodetic");
+    if (!a || !b) return null;
+    if (a.kind !== "Point" || b.kind !== "Point") throw new ArcadeError(`DistanceGeodetic takes two points; a ${a.kind} and a ${b.kind} were given.`);
+    const factor = geodeticFactor(args[2], false, "DistanceGeodetic");
+    return geodesicDistance(geographicOf(a, "DistanceGeodetic")([a.json.x, a.json.y]), geographicOf(b, "DistanceGeodetic")([b.json.x, b.json.y])) * factor;
+  });
+
   /** The geometry relations, for arcade-featureset.js's FeatureSet overloads (Intersects(features, geometry) …). */
   const GEOMETRY_RELATIONS = {
     intersects: (a, b) => { const x = geometryOf(a, "Intersects"); const y = geometryOf(b, "Intersects"); return !!(x && y) && intersects(partsOfGeometry(x), partsOfGeometry(y)); },
@@ -2787,7 +3419,7 @@
 
   const NO_NETWORK = "Studio's form engine runs in the page with no network access, so it cannot read a FeatureSet or "
     + "the portal (ADR-313, D-476)";
-  const NO_GEOMETRY = "geometry operations are not built in Studio's form engine (ADR-313, D-476); Field Maps runs them";
+  const NO_GEOMETRY = "it needs a polygon overlay or a projection, which Studio's form engine does not build (ADR-313, D-476); Field Maps runs it";
 
   const REFUSED = {
     TranslateText: `it calls an AI translation service, and ${NO_NETWORK}`,

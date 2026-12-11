@@ -510,14 +510,16 @@ public sealed partial class AddressIndex
 
     private IEnumerable<Candidate> FullAddresses(ParsedAddress asked, Dictionary<int, double>[] matches, double askedWeight)
     {
-        if (_pointsOfFull.Length == 0)
+        if (_fullPoints.Length == 0)
         {
             yield break;
         }
 
-        // Candidates from the rarest anchoring word, so a word every address carries does not make every address one.
-        HashSet<int>? names = null;
-        int fewest = int.MaxValue;
+        // Candidates from the rarest anchoring word, so a word every address carries does not make every address one. Its
+        // rarity is the length of its postings, read before any set is gathered: gathering every word's set to find the
+        // smallest was most of a full-address layer's slow tail (D-527).
+        int rarest = -1;
+        long fewest = long.MaxValue;
 
         for (int i = 0; i < asked.Words.Count; i++)
         {
@@ -526,59 +528,112 @@ public sealed partial class AddressIndex
                 continue;
             }
 
-            HashSet<int> these = [];
+            long size = 0;
 
             foreach ((int word, double sim) in matches[i])
             {
                 if (sim >= AnchorSimilarity)
                 {
-                    these.UnionWith(_fullNamesOfWord[word]);
+                    size += _fullNamesOfWord[word].Length;
                 }
             }
 
-            if (these.Count > 0 && these.Count < fewest)
+            if (size > 0 && size < fewest)
             {
-                fewest = these.Count;
-                names = these;
+                fewest = size;
+                rarest = i;
             }
         }
 
-        if (names is null)
+        if (rarest < 0)
         {
             yield break;
         }
 
-        foreach (int name in names.Take(MaximumScored))
-        {
-            List<Target> targets = [];
+        HashSet<int> names = [];
 
-            for (int k = 0; k < _nameWordIds[name].Length; k++)
+        foreach ((int word, double sim) in matches[rarest])
+        {
+            if (sim >= AnchorSimilarity)
             {
-                targets.Add(new Target(_nameWordIds[name][k], _nameWords[name][k].Kind, Street: true));
+                names.UnionWith(_fullNamesOfWord[word]);
+            }
+        }
+
+        // The marked house number and unit are words of a full address too.
+        List<AddressWord> words = [.. asked.Words];
+        List<Dictionary<int, double>> wordMatches = [.. matches];
+
+        foreach (string? extra in (ReadOnlySpan<string?>)[asked.HouseNumber, asked.Unit])
+        {
+            if (extra is not null)
+            {
+                words.Add(new AddressWord(extra, AddressWordKind.Number));
+                wordMatches.Add(_wordIds.TryGetValue(extra, out int id) ? new Dictionary<int, double> { [id] = 1.0 } : []);
+            }
+        }
+
+        IEnumerable<int> chosen = names;
+
+        if (names.Count > MaximumStreets)
+        {
+            // As for streets: when the rarest word is still common, the addresses the most of the request's other words
+            // agree with are the ones scored (D-527), where an arbitrary 20,000 of them were.
+            Dictionary<int, double> agree = new(names.Count);
+
+            foreach (int name in names)
+            {
+                agree[name] = 0;
             }
 
-            // The marked house number and unit are words of a full address too.
-            List<AddressWord> words = [.. asked.Words];
-            List<Dictionary<int, double>> wordMatches = [.. matches];
-
-            foreach (string? extra in (ReadOnlySpan<string?>)[asked.HouseNumber, asked.Unit])
+            for (int i = 0; i < words.Count; i++)
             {
-                if (extra is not null)
+                if (i == rarest || words[i].Kind == AddressWordKind.Type)
                 {
-                    words.Add(new AddressWord(extra, AddressWordKind.Number));
-                    wordMatches.Add(_wordIds.TryGetValue(extra, out int id) ? new Dictionary<int, double> { [id] = 1.0 } : []);
+                    continue;
+                }
+
+                foreach ((int word, double sim) in wordMatches[i])
+                {
+                    if (sim < AnchorSimilarity)
+                    {
+                        continue;
+                    }
+
+                    foreach (int name in _fullNamesOfWord[word])
+                    {
+                        if (agree.TryGetValue(name, out double had))
+                        {
+                            agree[name] = had + sim;
+                        }
+                    }
                 }
             }
 
-            ParsedAddress all = new(words, null, null);
-            (_, bool[] taken, double matched) = Assign(all, [.. wordMatches], targets);
+            chosen = agree.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).Take(MaximumStreets).Select(kv => kv.Key);
+        }
+
+        ParsedAddress all = new(words, null, null);
+        Dictionary<int, double>[] allMatches = [.. wordMatches];
+        int houseAt = words.Count - (asked.Unit is null ? 1 : 2);
+
+        foreach (int name in chosen)
+        {
+            List<Target> targets = new(_fullStart[name + 1] - _fullStart[name]);
+
+            for (int k = _fullStart[name]; k < _fullStart[name + 1]; k++)
+            {
+                int coded = _fullWords[k];
+                targets.Add(new Target(coded >> 1, (coded & 1) == 1 ? AddressWordKind.Type : AddressWordKind.Word, Street: true));
+            }
+
+            (_, bool[] taken, double matched) = Assign(all, allMatches, targets);
 
             if (asked.HouseNumber is not null && taken.Length > 0)
             {
                 // The house number counts as a house number, not a word.
-                int at = words.Count - (asked.Unit is null ? 1 : 2);
-
-                if (wordMatches[at].Count > 0 && targets.Select((t, k) => (t, k)).Any(p => taken[p.k] && wordMatches[at].ContainsKey(p.t.WordId)))
+                if (allMatches[houseAt].Count > 0
+                    && targets.Select((t, k) => (t, k)).Any(p => taken[p.k] && allMatches[houseAt].ContainsKey(p.t.WordId)))
                 {
                     matched += HouseWeight - WordWeight;
                 }
@@ -596,9 +651,9 @@ public sealed partial class AddressIndex
 
             double score = Score(matched, askedWeight + missing);
 
-            foreach (int point in _pointsOfFull[name])
+            for (int at = _fullPointStart[name]; at < _fullPointStart[name + 1]; at++)
             {
-                yield return new Candidate(score, GeocodePlaceKind.House, point, -1, -1);
+                yield return new Candidate(score, GeocodePlaceKind.House, _fullPoints[at], -1, -1);
             }
         }
     }
@@ -789,7 +844,24 @@ public sealed partial class AddressIndex
         return string.Join('/', parts);
     }
 
-    private string? FullText(int point) => _full[point] >= 0 ? NameText(_full[point]) : null;
+    private string? FullText(int point)
+    {
+        int f = _full[point];
+
+        if (f < 0)
+        {
+            return null;
+        }
+
+        string[] words = new string[_fullStart[f + 1] - _fullStart[f]];
+
+        for (int k = 0; k < words.Length; k++)
+        {
+            words[k] = _vocabulary[_fullWords[_fullStart[f] + k] >> 1];
+        }
+
+        return string.Join(' ', words);
+    }
 
     private GeocodeBox BoxOf(int start, int count, double pad)
     {

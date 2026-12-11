@@ -66,6 +66,7 @@ internal sealed partial class SiteNode : BackgroundService
     private readonly SiteSingletons _singletons;
     private readonly PinnedServices? _pinned;
     private readonly ServerLogBuffer? _serverLog;
+    private readonly IHostApplicationLifetime? _lifetime;
     private long _logWritten;
     private int _beats;
     private readonly ILogger<SiteNode> _log;
@@ -87,11 +88,17 @@ internal sealed partial class SiteNode : BackgroundService
     /// <param name="log">Where a refusal or a state change is said.</param>
     /// <param name="pinned">The pinned services, whose warm times are kept per node; absent in tests that build this alone.</param>
     /// <param name="serverLog">This process's warnings and errors, written to the site's log (item 13).</param>
+    /// <param name="lifetime">
+    /// The host's lifetime: the warm-up's request to this node waits for <c>ApplicationStarted</c>, when Kestrel listens
+    /// (D-547). Absent in tests that build this alone, which then ask at once, as before.
+    /// </param>
     public SiteNode(
         NpgsqlDataSource store, SiteSingletons singletons, HostSettings settings, IConfiguration configuration,
-        ILogger<SiteNode> log, PinnedServices? pinned = null, ServerLogBuffer? serverLog = null)
+        ILogger<SiteNode> log, PinnedServices? pinned = null, ServerLogBuffer? serverLog = null,
+        IHostApplicationLifetime? lifetime = null)
     {
         _serverLog = serverLog;
+        _lifetime = lifetime;
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(singletons);
         ArgumentNullException.ThrowIfNull(settings);
@@ -473,6 +480,14 @@ internal sealed partial class SiteNode : BackgroundService
                 await _pinned.FirstRound.WaitAsync(TimeSpan.FromMinutes(2), cancellation).ConfigureAwait(false);
             }
 
+            // D-547: this service starts before Kestrel binds, so a request to itself sent now is refused — on every
+            // start in the container of 2026-12-10. It waits until the host says it has started, which is after the
+            // server listens.
+            if (_lifetime is not null)
+            {
+                await UntilAsync(_lifetime.ApplicationStarted, cancellation).ConfigureAwait(false);
+            }
+
             using System.Net.Http.SocketsHttpHandler handler = new()
             {
                 // Itself, at its loopback address, presenting a certificate made for its public name.
@@ -499,30 +514,123 @@ internal sealed partial class SiteNode : BackgroundService
         _warm = true;
     }
 
+    /// <summary>Finishes when <paramref name="signal"/> is cancelled — the host's way of saying an event happened.</summary>
+    private static async Task UntilAsync(CancellationToken signal, CancellationToken cancellation)
+    {
+        TaskCompletionSource happened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenRegistration registration = signal.Register(() => happened.TrySetResult());
+        await happened.Task.WaitAsync(cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes this node's heartbeat now, out of turn — a node that has just closed for another node's restore says so
+    /// at once, since the restore waits for a heartbeat from every node written after its marker (D-490).
+    /// </summary>
+    /// <returns>When written, or failed quietly: the next heartbeat says the same.</returns>
+    public async Task AcknowledgeAsync()
+    {
+        try
+        {
+            await using NpgsqlCommand touch = _store.CreateCommand("update site_node set last_seen = now() where name = @name");
+            touch.Parameters.AddWithValue("name", Name);
+            await touch.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+#pragma warning disable CA1031
+        catch (Exception failure)
+#pragma warning restore CA1031
+        {
+            BeatFailed(_log, failure.Message);
+        }
+    }
+
+    /// <summary>
+    /// What to do when a heartbeat finds a restore's marker in the store — set in <c>Program</c> to the restore's own
+    /// handler of its announcement, which closes this node's gate unless this node runs it (D-490).
+    /// </summary>
+    public Action<string>? RestoreSeen { get; set; }
+
+    /// <summary>
+    /// Tells the other nodes that this node's machine changed — set in <c>Program</c> to the site's announcement, so on a
+    /// stop they read this node's row again at once rather than at their next heartbeat (D-497).
+    /// </summary>
+    public Func<Task>? AnnounceMachine { get; set; }
+
+    /// <summary>
+    /// D-497: a node stopped on purpose says so before it goes — its row is written as last seen a whole
+    /// <see cref="Silence"/> ago, so every reader of the site's machines (the store failover's witnesses, the connection
+    /// budget, the rolling upgrade's check, the machines list) counts it down at once instead of for thirty seconds.
+    /// </summary>
+    /// <param name="cancellationToken">The host's stop.</param>
+    /// <returns>When stopped.</returns>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        // The heartbeat first, so none of its writes lands after the one below.
+        await base.StopAsync(cancellationToken).ConfigureAwait(false);
+
+        if (_registered)
+        {
+            try
+            {
+                using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                limit.CancelAfter(TimeSpan.FromSeconds(3));
+
+                await using (NpgsqlCommand gone = _store.CreateCommand(
+                    "update site_node set last_seen = now() - @silence, ready = false where name = @name"))
+                {
+                    gone.Parameters.AddWithValue("name", Name);
+                    gone.Parameters.AddWithValue("silence", Silence);
+                    await gone.ExecuteNonQueryAsync(limit.Token).ConfigureAwait(false);
+                }
+
+                if (AnnounceMachine is { } announce)
+                {
+                    await announce().WaitAsync(limit.Token).ConfigureAwait(false);
+                }
+
+                Left(_log, Name);
+            }
+#pragma warning disable CA1031
+            catch (Exception failure)
+#pragma warning restore CA1031
+            {
+                // A stop that could not say so is a crash to the site: it is counted down thirty seconds later.
+                BeatFailed(_log, failure.Message);
+            }
+        }
+    }
+
     private async Task BeatAsync(CancellationToken cancellation)
     {
         string state;
+        string? restoring;
 
+        // D-490: the same statement reads whether a restore is under way (ADR-317 §5.4.2's marker), so a node that missed
+        // the announcement closes at its next heartbeat — and, since the restore waits for every node's heartbeat after
+        // its marker, before the restore goes on. No query of its own: one primary-key lookup inside this one.
         await using (NpgsqlCommand beat = _store.CreateCommand(
-            """
-            update site_node set last_seen = now(), leads = @leads, ready = @ready
-             where name = @name
-            returning configured_state
-            """))
+            "update site_node set last_seen = now(), leads = @leads, ready = @ready where name = @name "
+            + "returning configured_state, " + RestoreGate.LiveMarkerSql))
         {
             beat.Parameters.AddWithValue("name", Name);
             beat.Parameters.AddWithValue("leads", _singletons.Held.ToArray());
             beat.Parameters.AddWithValue("ready", _warm && !Draining);
-            object? read = await beat.ExecuteScalarAsync(cancellation).ConfigureAwait(false);
+            await using NpgsqlDataReader read = await beat.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
 
-            if (read is not string found)
-            {
-                // Removed by an administrator while running: it writes itself back, as a machine that is still there.
-                await JoinAsync(cancellation).ConfigureAwait(false);
-                return;
-            }
+            bool found = await read.ReadAsync(cancellation).ConfigureAwait(false);
+            state = found ? read.GetString(0) : string.Empty;
+            restoring = found && !read.IsDBNull(1) ? read.GetString(1) : null;
+        }
 
-            state = found;
+        if (state.Length == 0)
+        {
+            // Removed by an administrator while running: it writes itself back, as a machine that is still there.
+            await JoinAsync(cancellation).ConfigureAwait(false);
+            return;
+        }
+
+        if (restoring is not null && RestoreSeen is { } seen)
+        {
+            seen(restoring);
         }
 
         if (!string.Equals(state, _state, StringComparison.Ordinal))
@@ -633,6 +741,10 @@ internal sealed partial class SiteNode : BackgroundService
     [LoggerMessage(EventId = 2524, Level = LogLevel.Warning,
         Message = "This node's warm-up did not finish ({Reason}); it says it is ready anyway, and its first requests pay the warm-up (ADR-012).")]
     private static partial void WarmUpFailed(ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 2525, Level = LogLevel.Information,
+        Message = "Node '{Node}' is stopping and has told the site so; its machine is shown down at once (ADR-012, D-497).")]
+    private static partial void Left(ILogger logger, string node);
 
     [LoggerMessage(EventId = 2518, Level = LogLevel.Warning,
         Message = "This node could not write its heartbeat to the platform store ({Reason}); it is shown down until it can.")]

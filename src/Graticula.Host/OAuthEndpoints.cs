@@ -95,6 +95,11 @@ internal static class OAuthEndpoints
             app.MapPost($"{root}/validateAppAccess", ValidateAppAccessAsync).Governed(SharingGovernedExtensions.Public).DisableAntiforgery();
         }
 
+        // ADR-321 §5.7, D-504: two requests Experience Builder Developer Edition makes on every load, refused in ArcGIS's
+        // words rather than answered 404 — neither has anything here to give.
+        app.MapPost($"{Root}/platformSelf", PlatformSelfAsync).Governed(SharingGovernedExtensions.Public).DisableAntiforgery();
+        app.MapPost($"{Root}/exchangeToken", ExchangeTokenAsync).Governed(SharingGovernedExtensions.Public).DisableAntiforgery();
+
         app.MapPost($"{Root}/signin", SignInAsync).Governed(SharingGovernedExtensions.Public).DisableAntiforgery();
 
         // <b>And without `rest`, which is where the ArcGIS API for Python posts — Q-170, 2026-10-15.</b> Its
@@ -164,6 +169,53 @@ internal static class OAuthEndpoints
         }
 
         await Results.Json(new { valid = true, viewOnlyUserTypeApp = false }).ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>platformSelf</c>: an app-specific token for a browser carrying ArcGIS Online's own platform cookie — ADR-321 §5.7.
+    /// </summary>
+    /// <remarks>
+    /// This server sets no such cookie, so there is never one to exchange: the answer is ArcGIS Online's to a request
+    /// without it, measured 2026-12-10 — HTTP 200, <c>{"error":{"code":403,"messageCode":"GWM_0003",…}}</c>. The builder
+    /// then signs in as it already did.
+    /// </remarks>
+    private static Task PlatformSelfAsync(HttpContext context)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Json(new
+        {
+            error = new
+            {
+                code = 403,
+                messageCode = "GWM_0003",
+                message = "You do not have permissions to access this resource or perform this operation.",
+                details = Array.Empty<string>(),
+            },
+        }).ExecuteAsync(context);
+    }
+
+    /// <summary><c>exchangeToken</c>: a token for one app in place of the session's — ADR-321 §5.7, refused.</summary>
+    /// <remarks>
+    /// No public reference describes it, so its answer is not guessed at: <c>client_id</c> missing is ArcGIS Online's
+    /// <i>client_id not specified</i> (measured 2026-12-10, HTTP 200, code 400), and anything else is a refusal that says
+    /// why — a token here is not bound to an app, so the session's own serves every app. Never 498, which would tell a
+    /// client holding a good token to sign in again. The builder logs that it is using the session's token, which it is.
+    /// </remarks>
+    private static async Task ExchangeTokenAsync(HttpContext context, CancellationToken cancellation)
+    {
+        IFormCollection form = context.Request.HasFormContentType
+            ? await context.Request.ReadFormAsync(cancellation).ConfigureAwait(false)
+            : FormCollection.Empty;
+        string clientId = form["client_id"].FirstOrDefault() ?? context.Request.Query["client_id"].FirstOrDefault() ?? string.Empty;
+
+        context.Response.Headers.CacheControl = "no-store";
+        string message = clientId.Length == 0
+            ? "client_id not specified"
+            : "Exchanging a token is not offered: a token from this portal is not bound to an app, so the session's own token "
+              + "serves every app.";
+
+        await Results.Json(new { error = new { code = 400, message, details = Array.Empty<string>() } })
+            .ExecuteAsync(context).ConfigureAwait(false);
     }
 
     // ---------------------------------------------------------------- authorize and sign in

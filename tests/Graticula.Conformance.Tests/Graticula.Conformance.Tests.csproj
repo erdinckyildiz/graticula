@@ -40,6 +40,9 @@
          them, and reads whether a trigger is still on a table, which no client of the server
          can see. -->
     <PackageReference Include="Npgsql" />
+    <!-- D-472: the mobile geodatabase createReplica downloads is opened to read what it carries, as a client's
+         geodatabase engine would; the server's own writer is not used to read it. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
 
   <ItemGroup>
@@ -59,5 +62,12 @@
        use what a client can see, which is HTTP and JSON. Referencing our own
        types would let a test assert against a constant that the server also
        reads, and the two would agree while both being wrong. -->
+
+  <!-- <b>Built, not referenced — ADR-341.</b> The stdio MCP program is a client too: TheMcpBridgeRelaysASessionTests
+       launches it as a process, as Claude Desktop does, and reads its stdout. ReferenceOutputAssembly=false builds it
+       beside this suite without letting a test see one of its types. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Graticula.Mcp.Stdio\Graticula.Mcp.Stdio.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
 
 </Project>

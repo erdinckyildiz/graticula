@@ -82,6 +82,22 @@ async function wmfsRead(request, held) {
     }
     return wmfsAnswer(await query(layer.url, wmWhere(layer)));
   }
+  if (request.kind === "datastore") {
+    // $datastore (2026-12-10): a layer or table of the service the feature's own layer is in, by its id there or its
+    // name, exactly and then without regard to case (INFERRED, ADR-313 §7 (q)).
+    const base = String(held.layer.url).replace(/\/\d+\/?$/, "");
+    const service = await wmFetch(`${base}?f=json`);
+    const all = [...(service.layers || []), ...(service.tables || [])];
+    const found = request.id !== undefined && request.id !== null
+      ? all.find(l => String(l.id) === String(request.id))
+      : all.find(l => l.name === request.title)
+        || all.find(l => String(l.name || "").toLowerCase() === String(request.title || "").toLowerCase());
+    if (!found) {
+      return { error: request.title !== undefined
+        ? `this layer's service has no layer named '${request.title}'.` : `this layer's service has no layer with the id '${request.id}'.` };
+    }
+    return wmfsAnswer(await query(`${base}/${found.id}`));
+  }
   if (request.kind === "related") {
     const info = wmfInfo(held.layer);
     const relation = (info.relationships || []).find(r => String(r.name || "").toLowerCase() === String(request.name || "").toLowerCase());
@@ -107,6 +123,7 @@ function wmfsTitle(request, held) {
   if (request.kind === "layer") return (held && held.layer && held.layer.title) || "this layer";
   if (request.kind === "map") return (wmfsMapLayer(request) || {}).title || request.title || String(request.id ?? "a layer");
   if (request.kind === "related") return request.name || "the related records";
+  if (request.kind === "datastore") return request.title || String(request.id ?? "a layer of this service");
   return "a layer";
 }
 

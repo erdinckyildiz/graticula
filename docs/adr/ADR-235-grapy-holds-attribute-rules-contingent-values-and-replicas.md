@@ -135,7 +135,10 @@ No benchmark is at stake: a rule runs on the rows a user tool edits.
      Angle, Bearing, ConvertDirection, DistanceToCoordinate, MeasureToCoordinate, PointToCoordinate, NearestCoordinate,
      NearestVertex, RingIsClockwise, SetGeometry, Extent); NextSequenceValue.
    - **Built as equivalents**, each saying its method in its docstring: BufferGeodetic (a buffer in an azimuthal
-     equidistant projection centred on the geometry, where distance from the centre is geodesic — Snyder 1987, §25)
+     equidistant projection centred on the geometry, where distance from the centre is geodesic — Snyder 1987, §25;
+     *amended 2026-12-10, D-397:* the geometry densified along its geodesic segments and then buffered by
+     `grapy._geodesic`, the construction measured against Pro's Buffer, one projection per run, so a long line no
+     longer drifts — 204 m on a 2,000 km line before, under 4 m now)
      and Generalize (Douglas–Peucker 1973, the method ArcGIS's Generalize tool names). DensifyGeodetic places vertices
      on the geodesic with pyproj's Geod (Karney 2013), as the page describes.
    - **Refused by value**, each with its reason: the curve types other than geodesic (pyproj measures geodesics);

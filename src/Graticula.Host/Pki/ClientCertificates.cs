@@ -48,13 +48,18 @@ internal enum RevocationPolicy
 /// <param name="Header">The header a trusted proxy forwards the certificate in, or null when none is read.</param>
 /// <param name="Revocation">The revocation policy.</param>
 /// <param name="AuthoritiesPath">Where the authorities were read from, for the console to say.</param>
+/// <param name="RefreshSeconds">How often a node reads the authorities set from the admin API (D-486).</param>
 internal sealed record ClientCertificateSettings(
     ClientCertificateMode Mode,
     X509Certificate2Collection Authorities,
     string? Header,
     RevocationPolicy Revocation,
-    string? AuthoritiesPath)
+    string? AuthoritiesPath,
+    int RefreshSeconds = ClientCertificateSettings.DefaultRefreshSeconds)
 {
+    /// <summary>How often, by default, a node reads the authorities set from the admin API — D-486.</summary>
+    public const int DefaultRefreshSeconds = 30;
+
     /// <summary>No client certificate is ever read: the default.</summary>
     public static ClientCertificateSettings None { get; } =
         new(ClientCertificateMode.Off, [], null, RevocationPolicy.SoftFail, null);
@@ -83,10 +88,19 @@ internal sealed record ClientCertificateSettings(
         RevocationPolicy revocation = Parse(Text("Revocation"), RevocationPolicy.SoftFail, "Revocation", "SoftFail, HardFail or Off");
         string? header = Text("Header");
         string? path = Text("Authorities");
+        int refresh = DefaultRefreshSeconds;
+
+        if (Text("RefreshSeconds") is { } refreshText
+            && (!int.TryParse(refreshText, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out refresh)
+                || refresh < 1 || refresh > 3600))
+        {
+            throw new InvalidOperationException(
+                $"Graticula:ClientCertificates:RefreshSeconds is '{refreshText}'; it is a whole number of seconds from 1 to 3600 (D-486).");
+        }
 
         if (mode == ClientCertificateMode.Off && header is null)
         {
-            return None with { Revocation = revocation };
+            return None with { Revocation = revocation, RefreshSeconds = refresh };
         }
 
         if (mode != ClientCertificateMode.Off && !requireHttps)
@@ -104,15 +118,15 @@ internal sealed record ClientCertificateSettings(
                 + "send it and it would never be read. Name the proxy that ends TLS in Graticula:TrustedProxies (ADR-315 §5.3).");
         }
 
+        X509Certificate2Collection authorities = [];
+
+        // D-486, 2026-12-10: the file is optional since the authorities can be set from the admin API (ADR-014 §7 item 3),
+        // which an air-gapped site populates with no file at all. Without either, no certificate is believed, which is the
+        // safe direction; the node says so in its log (INFERRED: that a missing file is not a refusal to start).
         if (path is null)
         {
-            throw new InvalidOperationException(
-                "Client certificates are turned on (Graticula:ClientCertificates:Mode or :Header), but "
-                + "Graticula:ClientCertificates:Authorities is not set. It is a PEM file of the certificate authorities a "
-                + "client certificate must chain to; without it no certificate could be believed (ADR-315 §5.2).");
+            return new ClientCertificateSettings(mode, authorities, header, revocation, null, refresh);
         }
-
-        X509Certificate2Collection authorities = [];
 
         try
         {
@@ -131,7 +145,7 @@ internal sealed record ClientCertificateSettings(
                 + "certificates of the authorities a client certificate chains to (ADR-315 §5.2).");
         }
 
-        return new ClientCertificateSettings(mode, authorities, header, revocation, path);
+        return new ClientCertificateSettings(mode, authorities, header, revocation, path, refresh);
     }
 
     private static T Parse<T>(string? text, T fallback, string name, string allowed)
@@ -158,8 +172,16 @@ internal sealed partial class ClientCertificates
     private readonly ClientCertificateSettings _settings;
     private readonly IReadOnlyList<IPNetwork> _trustedProxies;
     private readonly ILogger _log;
-    private readonly X509Certificate2Collection _roots = [];
-    private readonly X509Certificate2Collection _intermediates = [];
+    /// <summary>
+    /// What a chain is checked against: the file's authorities and those set from the admin API (D-486), swapped whole so
+    /// a handshake reads one consistent set without waiting on anything.
+    /// </summary>
+    private volatile Anchors _anchors;
+
+    /// <summary>The authorities a certificate chains to, split into self-signed roots and the rest.</summary>
+    private sealed record Anchors(
+        X509Certificate2Collection All, X509Certificate2Collection Roots, X509Certificate2Collection Intermediates,
+        IReadOnlyList<X509Certificate2> Stored);
 
     /// <summary>A reader over the deployment's settings.</summary>
     public ClientCertificates(ClientCertificateSettings settings, IReadOnlyList<IPNetwork> trustedProxies, ILogger<ClientCertificates> log)
@@ -169,14 +191,47 @@ internal sealed partial class ClientCertificates
         _trustedProxies = trustedProxies;
         _log = log;
 
-        foreach (X509Certificate2 authority in settings.Authorities)
-        {
-            (authority.SubjectName.RawData.AsSpan().SequenceEqual(authority.IssuerName.RawData) ? _roots : _intermediates).Add(authority);
-        }
+        _anchors = Split(settings.Authorities, []);
     }
 
     /// <summary>The settings.</summary>
     public ClientCertificateSettings Settings => _settings;
+
+    /// <summary>Every authority a certificate may chain to now: the file's, then those set from the admin API (D-486).</summary>
+    public X509Certificate2Collection Authorities => _anchors.All;
+
+    /// <summary>The authorities set from the admin API, as last read from the store (D-486).</summary>
+    public IReadOnlyList<X509Certificate2> StoredAuthorities => _anchors.Stored;
+
+    /// <summary>
+    /// Replaces the authorities set from the admin API — D-486. The file's stay; an authority in both is counted once.
+    /// </summary>
+    /// <param name="stored">The authorities the store holds.</param>
+    public void UseStored(IReadOnlyList<X509Certificate2> stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        _anchors = Split(_settings.Authorities, stored);
+    }
+
+    private static Anchors Split(X509Certificate2Collection file, IReadOnlyList<X509Certificate2> stored)
+    {
+        X509Certificate2Collection all = [];
+        X509Certificate2Collection roots = [];
+        X509Certificate2Collection intermediates = [];
+
+        foreach (X509Certificate2 authority in file.Cast<X509Certificate2>().Concat(stored))
+        {
+            if (all.Cast<X509Certificate2>().Any(a => a.RawData.AsSpan().SequenceEqual(authority.RawData)))
+            {
+                continue;
+            }
+
+            all.Add(authority);
+            (authority.SubjectName.RawData.AsSpan().SequenceEqual(authority.IssuerName.RawData) ? roots : intermediates).Add(authority);
+        }
+
+        return new Anchors(all, roots, intermediates, stored);
+    }
 
     /// <summary>
     /// The certificate a request carries — the connection's own, or a trusted proxy's header — or null; never one from a
@@ -262,7 +317,9 @@ internal sealed partial class ClientCertificates
     {
         ArgumentNullException.ThrowIfNull(certificate);
 
-        if (_settings.Authorities.Count == 0)
+        Anchors anchors = _anchors;
+
+        if (anchors.All.Count == 0)
         {
             return "This server is not configured with any certificate authority to trust.";
         }
@@ -278,17 +335,17 @@ internal sealed partial class ClientCertificates
 
         using X509Chain chain = new();
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        chain.ChainPolicy.CustomTrustStore.AddRange(_roots);
-        chain.ChainPolicy.ExtraStore.AddRange(_intermediates);
+        chain.ChainPolicy.CustomTrustStore.AddRange(anchors.Roots);
+        chain.ChainPolicy.ExtraStore.AddRange(anchors.Intermediates);
         chain.ChainPolicy.DisableCertificateDownloads = true;
         chain.ChainPolicy.RevocationMode = _settings.Revocation == RevocationPolicy.Off ? X509RevocationMode.NoCheck : X509RevocationMode.Online;
         chain.ChainPolicy.RevocationFlag = X509RevocationFlag.ExcludeRoot;
         chain.ChainPolicy.UrlRetrievalTimeout = TimeSpan.FromSeconds(10);
 
         // An intermediate configured but not a root: trust it as the anchor too, so a deployment may name an issuing CA.
-        if (_roots.Count == 0)
+        if (anchors.Roots.Count == 0)
         {
-            chain.ChainPolicy.CustomTrustStore.AddRange(_intermediates);
+            chain.ChainPolicy.CustomTrustStore.AddRange(anchors.Intermediates);
         }
 
         chain.Build(certificate);
@@ -308,7 +365,7 @@ internal sealed partial class ClientCertificates
 
         if ((flags & (X509ChainStatusFlags.UntrustedRoot | X509ChainStatusFlags.PartialChain | X509ChainStatusFlags.NotSignatureValid
                 | X509ChainStatusFlags.ExplicitDistrust | X509ChainStatusFlags.Cyclic)) != 0
-            || !AnchoredHere(chain))
+            || !AnchoredHere(chain, anchors))
         {
             return $"This certificate was issued by {certificate.Issuer}, which is not an authority this server trusts.";
         }
@@ -334,9 +391,9 @@ internal sealed partial class ClientCertificates
     }
 
     /// <summary>Whether the chain ends at one of the configured authorities — belt and braces over CustomRootTrust.</summary>
-    private bool AnchoredHere(X509Chain chain) =>
+    private static bool AnchoredHere(X509Chain chain, Anchors anchors) =>
         chain.ChainElements.Count > 0
-        && _settings.Authorities.Cast<X509Certificate2>().Any(a =>
+        && anchors.All.Cast<X509Certificate2>().Any(a =>
             chain.ChainElements.Cast<X509ChainElement>().Any(e => e.Certificate.RawData.AsSpan().SequenceEqual(a.RawData)));
 
     /// <summary>

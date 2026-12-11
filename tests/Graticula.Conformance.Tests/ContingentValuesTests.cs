@@ -96,7 +96,7 @@ public sealed class ContingentValuesTests : ArcGisClient
                  "contingentValues": [
                    {"id": 1, "fieldGroup": "make_model", "entries": [["make", "CODED_VALUE", "AIR"], ["model", "CODED_VALUE", 320], ["size", "RANGE", [1.5, 4]]]},
                    {"id": 2, "fieldGroup": "make_model", "entries": [["make", "CODED_VALUE", "BOE"], ["model", "ANY", null], ["size", "NULL", null]]},
-                   {"id": 3, "fieldGroup": "make_model", "retired": true, "entries": [["make", "CODED_VALUE", "BOE"], ["model", "CODED_VALUE", 707], ["size", "ANY", null]]},
+                   {"id": 3, "fieldGroup": "make_model", "retired": true, "entries": [["make", "CODED_VALUE", "BOE"], ["model", "CODED_VALUE", 707], ["size", "CODED_VALUE", 2.5]]},
                    {"id": 4, "fieldGroup": "loose", "entries": [["rating", "CODED_VALUE", "Good"]]}]}
                 """;
 
@@ -170,13 +170,14 @@ public sealed class ContingentValuesTests : ArcGisClient
             ContingentValuesPbfReader.Layer fromJson = ContingentValuesPbfReader.FromJson(resource).Single();
             Assert.Equal(fromJson.Groups.Select(g => g.Name), fromPbf.Groups.Select(g => g.Name));
             Assert.Equal(
-                ["1/0/live: Code AIR, Code 320, Range 1.5..4", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Any", "4/0/live: Code Good"],
+                ["1/0/live: Code AIR, Code 320, Range 1.5..4", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Code 2.5", "4/0/live: Code Good"],
                 fromJson.Groups.SelectMany(g => g.Values).Select(v => v.ToString()));
 
             // The same, except value 1's Double range: its bound 1.5 is fractional, a case no observed answer showed, so a
-            // protobuf reader is sent Any for it (ADR-314 §5.3, D-484).
+            // protobuf reader is sent Any for it (ADR-314 §5.3, D-484). Value 3's Double code 2.5 is written, in field 7, as
+            // observed on 2026-12-10.
             Assert.Equal(
-                ["1/0/live: Code AIR, Code 320, Any", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Any", "4/0/live: Code Good"],
+                ["1/0/live: Code AIR, Code 320, Any", "2/0/live: Code BOE, Any, Null", "3/0/retired: Code BOE, Code 707, Code 2.5", "4/0/live: Code Good"],
                 fromPbf.Groups.SelectMany(g => g.Values).Select(v => v.ToString()));
 
             (HttpStatusCode queryPbfStatus, _, byte[] queryPbf) = await GetBytesAsync(root, token!, $"{serviceRoot}/queryContingentValues?f=pbf&layers=0");
@@ -282,6 +283,194 @@ public sealed class ContingentValuesTests : ArcGisClient
             }
         }
     }
+
+    /// <summary>
+    /// D-475: ArcGIS's <c>updateDefinition</c> and <c>deleteFromDefinition</c> change a definition in place — a value's
+    /// entries and retirement, a group's restrictive, a value or a group taken out — and refuse what they cannot apply
+    /// by name, with nothing applied. The shapes are the resource's own (ADR-312 §5.5, amended 2026-12-10, INFERRED).
+    /// </summary>
+    [Fact]
+    public async Task A_definition_changes_in_place_and_shrinks_through_ArcGIS_doors()
+    {
+        string root = await RequireServerAsync();
+        string? token = await TokenAsync(root);
+
+        Assert.False(token is null, "No administrator credential.");
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        string layer = "zz_d475_" + suffix;
+        string makes = "Makes475_" + suffix;
+
+        (HttpStatusCode defined, string design) = await RequestAsync(
+            HttpMethod.Post,
+            $"{root}/admin/hosted/define",
+            token!,
+            JsonSerializer.Serialize(new
+            {
+                name = layer,
+                geometryType = "Point",
+                fields = new object[]
+                {
+                    new { name = "make", type = "text", nullable = true },
+                    new { name = "model", type = "integer", nullable = true },
+                    new { name = "rating", type = "text", nullable = true },
+                },
+            }));
+
+        Assert.True(defined == HttpStatusCode.Created, $"Defining a layer answered {(int)defined}: {design}");
+
+        string feature = JsonDocument.Parse(design).RootElement.GetProperty("services").GetProperty("feature").GetString()!;
+        string[] parts = feature.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string admin = $"/rest/admin/services/{parts[2]}/{parts[3]}/FeatureServer/0";
+
+        try
+        {
+            (HttpStatusCode domains, string domainSaid) = await RequestAsync(
+                HttpMethod.Put, $"{root}/admin/layers/{layer}/fields", token!,
+                JsonSerializer.Serialize(new
+                {
+                    overrides = new object[]
+                    {
+                        new
+                        {
+                            column = "make",
+                            domain = new
+                            {
+                                type = "codedValue",
+                                name = makes,
+                                codedValues = new object[] { new { code = "BOE", name = "Boeing" }, new { code = "AIR", name = "Airbus" } },
+                            },
+                        },
+                    },
+                }));
+            Assert.True(domains == HttpStatusCode.OK, $"Setting a domain answered {(int)domains}: {domainSaid}");
+
+            const string definition = """
+                {"fieldGroups": [
+                   {"name": "make_model", "restrictive": true, "fields": ["make", "model"]},
+                   {"name": "loose", "restrictive": false, "fields": ["rating"]}],
+                 "contingentValues": [
+                   {"id": 1, "fieldGroup": "make_model", "entries": [["make", "CODED_VALUE", "AIR"], ["model", "CODED_VALUE", 320]]},
+                   {"id": 2, "fieldGroup": "make_model", "entries": [["make", "CODED_VALUE", "BOE"], ["model", "CODED_VALUE", 737]]},
+                   {"id": 3, "fieldGroup": "make_model", "entries": [["make", "CODED_VALUE", "BOE"], ["model", "CODED_VALUE", 707]]},
+                   {"id": 4, "fieldGroup": "loose", "entries": [["rating", "CODED_VALUE", "Good"]]}]}
+                """;
+
+            (HttpStatusCode set, string stored) = await RequestAsync(
+                HttpMethod.Put, $"{root}/admin/layers/{layer}/contingent-values", token!, definition);
+            Assert.True(set == HttpStatusCode.OK, $"Storing contingent values answered {(int)set}: {stored}");
+
+            // ---- updateDefinition: a value's entries (a text code through stringDicts), a retirement, a group's restrictive ----
+            JsonElement updated = await PostAsync(root, token!, $"{admin}/updateDefinition",
+                ("updateDefinition", $"{{\"contingentValuesDefinition\":{{\"stringDicts\":[{{\"domain\":\"{makes}\",\"entries\":[\"BOE\",\"AIR\"]}}],\"fieldGroups\":[{{\"name\":\"make_model\",\"contingentValues\":[{{\"id\":2,\"types\":[3,3],\"values\":[0,777]}},{{\"id\":3,\"retired\":1}}]}},{{\"name\":\"LOOSE\",\"restrictive\":true}}]}}}}"));
+            Assert.True(updated.GetProperty("success").GetBoolean(), updated.ToString());
+
+            JsonElement held = await DefinitionAsync(root, token!, layer);
+            Assert.Equal(777m, EntryCode(held, 2, "model"));
+            Assert.Equal("BOE", EntryText(held, 2, "make"));
+            Assert.True(ValueOf(held, 3).GetProperty("retired").GetBoolean());
+            Assert.False(ValueOf(held, 2).GetProperty("retired").GetBoolean());
+            Assert.True(held.GetProperty("fieldGroups").EnumerateArray().Single(g => g.GetProperty("name").GetString() == "loose")
+                .GetProperty("restrictive").GetBoolean());
+
+            // ArcGIS's resource says the same: 777 served, 3 served as retired (ADR-314 §5.5).
+            JsonElement served = (await GetJsonAsync($"{feature}/contingentValues?fieldGroupSubset=make_model"))
+                .GetProperty("contingentValuesDefinition").GetProperty("fieldGroups")[0].GetProperty("contingentValues");
+            Assert.Equal(777, served.EnumerateArray().Single(v => v.GetProperty("id").GetInt32() == 2).GetProperty("values")[1].GetInt32());
+            Assert.Equal(1, served.EnumerateArray().Single(v => v.GetProperty("id").GetInt32() == 3).GetProperty("retired").GetInt32());
+
+            // ---- what updateDefinition cannot apply is refused by name, and nothing is applied ----
+            string[] refusedUpdates =
+            [
+                "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"id\":99,\"retired\":true}]}]}}",
+                "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"nowhere\",\"restrictive\":false}]}}",
+                "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"types\":[1,1],\"values\":[]}]}]}}",
+                "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"make_model\",\"fields\":[\"make\"]}]}}",
+                $"{{\"contingentValuesDefinition\":{{\"stringDicts\":[{{\"domain\":\"{makes}\",\"entries\":[\"BOE\",\"XYZ\"]}}],\"fieldGroups\":[{{\"name\":\"make_model\",\"contingentValues\":[{{\"id\":1,\"types\":[3,1],\"values\":[1]}},{{\"id\":2,\"retired\":true}}]}}]}}}}",
+                "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"loose\",\"restrictive\":false}]},\"drawingInfo\":{}}",
+                "{\"drawingInfo\":{}}",
+            ];
+            string[] namedInRefusal = ["99", "nowhere", "no id", "does not give one entry", "XYZ", "drawingInfo", "drawingInfo"];
+
+            for (int i = 0; i < refusedUpdates.Length; i++)
+            {
+                JsonElement refused = await PostAsync(root, token!, $"{admin}/updateDefinition", ("updateDefinition", refusedUpdates[i]), expectFailure: true);
+                Assert.Contains(namedInRefusal[i], refused.ToString(), StringComparison.Ordinal);
+            }
+
+            JsonElement unchanged = await DefinitionAsync(root, token!, layer);
+            Assert.False(ValueOf(unchanged, 2).GetProperty("retired").GetBoolean());
+            Assert.Equal("AIR", EntryText(unchanged, 1, "make"));
+            Assert.Equal(2, unchanged.GetProperty("fieldGroups").EnumerateArray()
+                .Single(g => g.GetProperty("name").GetString() == "make_model").GetProperty("fields").GetArrayLength());
+
+            // A group's fields change when its values are given anew in the same request.
+            JsonElement refielded = await PostAsync(root, token!, $"{admin}/updateDefinition",
+                ("updateDefinition", "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"loose\",\"fields\":[{\"name\":\"rating\"},{\"name\":\"model\"}],\"contingentValues\":[{\"id\":4,\"types\":[3,1],\"values\":[\"Good\"]}]}]}}"));
+            Assert.True(refielded.GetProperty("success").GetBoolean(), refielded.ToString());
+            Assert.Equal("ANY", ValueOf(await DefinitionAsync(root, token!, layer), 4).GetProperty("entries")[1][1].GetString());
+
+            // ---- deleteFromDefinition: a value by id, then a group with its values ----
+            JsonElement deletedValue = await PostAsync(root, token!, $"{admin}/deleteFromDefinition",
+                ("deleteFromDefinition", "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"make_model\",\"contingentValues\":[{\"id\":1}]}]}}"));
+            Assert.Equal([1], deletedValue.GetProperty("deletedContingentValueIds").EnumerateArray().Select(i => i.GetInt32()).ToArray());
+
+            JsonElement missing = await PostAsync(root, token!, $"{admin}/deleteFromDefinition",
+                ("deleteFromDefinition", "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"loose\",\"contingentValues\":[{\"id\":2}]}]}}"),
+                expectFailure: true);
+            Assert.Contains("no contingent value 2", missing.ToString(), StringComparison.Ordinal);
+
+            JsonElement deletedGroup = await PostAsync(root, token!, $"{admin}/deleteFromDefinition",
+                ("deleteFromDefinition", "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"loose\"}]}}"));
+            Assert.Equal([4], deletedGroup.GetProperty("deletedContingentValueIds").EnumerateArray().Select(i => i.GetInt32()).ToArray());
+
+            JsonElement left = await DefinitionAsync(root, token!, layer);
+            Assert.Equal("make_model", Assert.Single(left.GetProperty("fieldGroups").EnumerateArray()).GetProperty("name").GetString());
+            Assert.Equal([2, 3], left.GetProperty("contingentValues").EnumerateArray().Select(v => v.GetProperty("id").GetInt32()).ToArray());
+
+            // A field still goes through the same door, and the two are not mixed.
+            JsonElement mixed = await PostAsync(root, token!, $"{admin}/deleteFromDefinition",
+                ("deleteFromDefinition", "{\"fields\":[{\"name\":\"rating\"}],\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"make_model\"}]}}"),
+                expectFailure: true);
+            Assert.Contains("on their own", mixed.ToString(), StringComparison.Ordinal);
+
+            // The last group taken out takes the layer's flag with it.
+            await PostAsync(root, token!, $"{admin}/deleteFromDefinition",
+                ("deleteFromDefinition", "{\"contingentValuesDefinition\":{\"fieldGroups\":[{\"name\":\"make_model\"}]}}"));
+            Assert.False((await GetJsonAsync(feature)).TryGetProperty("hasContingentValuesDefinition", out _));
+        }
+        finally
+        {
+            await RequestAsync(HttpMethod.Delete, $"{root}/admin/featureservices/{parts[3]}?folder={parts[2]}&drop=true", token!, json: null);
+            (HttpStatusCode listed, string body) = await RequestAsync(HttpMethod.Get, $"{root}/admin/domains", token!, json: null);
+
+            if (listed == HttpStatusCode.OK)
+            {
+                foreach (JsonElement domain in JsonDocument.Parse(body).RootElement.GetProperty("domains").EnumerateArray()
+                    .Where(d => d.GetProperty("name").GetString() == makes))
+                {
+                    await RequestAsync(HttpMethod.Delete, $"{root}/admin/domains/{domain.GetProperty("id").GetString()}", token!, json: null);
+                }
+            }
+        }
+    }
+
+    private async Task<JsonElement> DefinitionAsync(string root, string token, string layer)
+    {
+        (HttpStatusCode status, string body) = await RequestAsync(HttpMethod.Get, $"{root}/admin/layers/{layer}/contingent-values", token, json: null);
+        Assert.True(status == HttpStatusCode.OK, $"Reading the definition answered {(int)status}: {body}");
+        return JsonDocument.Parse(body).RootElement.GetProperty("definition").Clone();
+    }
+
+    private static JsonElement ValueOf(JsonElement definition, int id) =>
+        definition.GetProperty("contingentValues").EnumerateArray().Single(v => v.GetProperty("id").GetInt32() == id);
+
+    private static JsonElement Entry(JsonElement definition, int id, string field) =>
+        ValueOf(definition, id).GetProperty("entries").EnumerateArray().Single(e => e[0].GetString() == field);
+
+    private static decimal EntryCode(JsonElement definition, int id, string field) => Entry(definition, id, field)[2].GetDecimal();
+
+    private static string? EntryText(JsonElement definition, int id, string field) => Entry(definition, id, field)[2].GetString();
 
     [Fact]
     public async Task A_layer_with_subtypes_serves_its_values_under_each_subtype()

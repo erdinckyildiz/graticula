@@ -391,6 +391,11 @@ internal static class AttachmentEndpoints
         // page is cut from: a page that moved between requests would repeat and drop attachments.
         List<(long Parent, AttachmentInfo Attachment)> kept = [];
 
+        // D-462: the two GlobalIDs an attachments expression and an order may name, where the layer keeps them.
+        Guid? GlobalIdOf(AttachmentInfo a) =>
+            names ? OfflineReplicaShapes.AttachmentGlobalId(resolved!.Id, a.Id, a.GlobalId) : null;
+        Guid? ParentOf(long parent) => parents.TryGetValue(parent, out Guid g) ? g : null;
+
         foreach (long id in ids.Distinct().Order())
         {
             IReadOnlyList<AttachmentInfo> attachments =
@@ -401,7 +406,7 @@ internal static class AttachmentEndpoints
                 if ((types.Length == 0 || types.Any(t => Matches(a.ContentType, t)))
                     && (keywordsAsked.Length == 0 || keywordsAsked.Contains(a.Keywords, StringComparer.OrdinalIgnoreCase))
                     && (sizeLow is null || (a.Size >= sizeLow && a.Size <= sizeHigh))
-                    && (attachmentFilter is null || attachmentFilter.Matches(a)))
+                    && (attachmentFilter is null || attachmentFilter.Matches(a, GlobalIdOf(a), ParentOf(id))))
                 {
                     kept.Add((id, a));
                 }
@@ -417,8 +422,8 @@ internal static class AttachmentEndpoints
             foreach ((string property, bool descending) in order)
             {
                 sorted = descending
-                    ? sorted.ThenByDescending(k => AttachmentFilter.ValueOf(k.Attachment, property), AttachmentValues.Instance)
-                    : sorted.ThenBy(k => AttachmentFilter.ValueOf(k.Attachment, property), AttachmentValues.Instance);
+                    ? sorted.ThenByDescending(k => AttachmentFilter.ValueOf(new AttachmentFilter.Row(k.Attachment, GlobalIdOf(k.Attachment), ParentOf(k.Parent)), property), AttachmentValues.Instance)
+                    : sorted.ThenBy(k => AttachmentFilter.ValueOf(new AttachmentFilter.Row(k.Attachment, GlobalIdOf(k.Attachment), ParentOf(k.Parent)), property), AttachmentValues.Instance);
             }
 
             kept = [.. sorted.ThenBy(k => k.Parent).ThenBy(k => k.Attachment.Id)];
@@ -491,7 +496,7 @@ internal static class AttachmentEndpoints
                 || AttachmentFilter.PropertyOf(words[0]) is not { } property)
             {
                 error = $"'{part}' in 'orderByFields' is not a field of an attachment followed by ASC or DESC. The fields are "
-                    + "id, name, contentType, size and keywords (or ATTACHMENTID, ATT_NAME, CONTENT_TYPE, DATA_SIZE and KEYWORDS).";
+                    + "id, name, contentType, size, keywords and globalId (or ATTACHMENTID, ATT_NAME, CONTENT_TYPE, DATA_SIZE, KEYWORDS and GLOBALID).";
                 return false;
             }
 
@@ -922,6 +927,23 @@ internal static class AttachmentEndpoints
                     return;
                 }
 
+                // D-589: a 'keywords' part after the file, as for addAttachment. The bytes are already replaced, so a
+                // store with nowhere to keep keywords says so and says that.
+                if (await LateKeywordsAsync(reader, cancellation).ConfigureAwait(false) is { } late
+                    && !string.Equals(late, replacedKeywords, StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        await store.SetKeywordsAsync(objectId, id, late, cancellation).ConfigureAwait(false);
+                    }
+                    catch (AttachmentKeywordsNotKeptException unkept)
+                    {
+                        await Refuse(context, 400, unkept.Message + " The file was replaced; its keywords were not.")
+                            .ConfigureAwait(false);
+                        return;
+                    }
+                }
+
                 await AuditAsync(
                     context, audit, $"{serviceName}/{layerId}", objectId, name, sniffed, cancellation)
                     .ConfigureAwait(false);
@@ -951,6 +973,31 @@ internal static class AttachmentEndpoints
         }
 
         await Refuse(context, 400, "No file part was found in the request.").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The <c>keywords</c> part sent after the file, read from the sections that remain — D-589: ArcGIS does not depend on
+    /// part order. The last non-empty one wins, as a form field sent twice does; null when there is none.
+    /// </summary>
+    private static async Task<string?> LateKeywordsAsync(MultipartReader reader, CancellationToken cancellation)
+    {
+        string? late = null;
+        MultipartSection? section;
+
+        while ((section = await reader.ReadNextSectionAsync(cancellation).ConfigureAwait(false)) is not null)
+        {
+            if (ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out ContentDispositionHeaderValue? disposition)
+                && !disposition.IsFileDisposition()
+                && string.Equals(disposition.Name.Value, "keywords", StringComparison.OrdinalIgnoreCase))
+            {
+                using StreamReader text = new(section.Body);
+                late = Keywords(await text.ReadToEndAsync(cancellation).ConfigureAwait(false)) ?? late;
+            }
+
+            // Anything else — a second file, f=json — is read past and not kept, as it was before.
+        }
+
+        return late;
     }
 
     /// <summary>Keywords as stored: trimmed, at most 255 characters, null when none were sent.</summary>
@@ -1171,8 +1218,8 @@ internal static class AttachmentEndpoints
 
             if (!disposition.IsFileDisposition())
             {
-                // ADR-287 §5.2: the question an attachment answers, sent as a part before the file — the bytes are
-                // written as they arrive, so a part after them comes too late, as 'attachmentId' does for an update.
+                // ADR-287 §5.2: the question an attachment answers. A part before the file is stored with it; one
+                // after it is read once the bytes are written, and set on the stored attachment (LateKeywordsAsync).
                 if (string.Equals(disposition.Name.Value, "keywords", StringComparison.OrdinalIgnoreCase))
                 {
                     using StreamReader text = new(section.Body);
@@ -1198,6 +1245,24 @@ internal static class AttachmentEndpoints
                 int id = await store.AddAsync(
                     objectId, name, sniffed, section.ContentType, limited, cancellation, keywords)
                     .ConfigureAwait(false);
+
+                // <b>A part after the file still counts</b> (D-589, 2026-12-10): ArcGIS does not depend on the order
+                // of a form's parts, and a client that sent 'keywords' last lost them here without a word. A store
+                // with nowhere to keep them refuses, and the attachment just written goes, so "nothing was stored"
+                // stays true whichever order the parts came in.
+                if (await LateKeywordsAsync(reader, cancellation).ConfigureAwait(false) is { } late
+                    && !string.Equals(late, keywords, StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        await store.SetKeywordsAsync(objectId, id, late, cancellation).ConfigureAwait(false);
+                    }
+                    catch (AttachmentKeywordsNotKeptException)
+                    {
+                        await store.DeleteAsync([id], CancellationToken.None).ConfigureAwait(false);
+                        throw;
+                    }
+                }
 
                 await AuditAsync(
                     context, audit, $"{serviceName}/{layerId}", objectId, name, sniffed,

@@ -22,7 +22,8 @@ PRO-ERRORs were the case's (feature class names repeated across feature datasets
 display name where Pro takes its class name, the Walk travel mode without a time attribute on a network with a time
 cost, turns inserted outside an edit session, routes added without depots, a turn table without `NODE_`) and were
 corrected; three stay, below.
-**Now: MATCH 39, DIFF 5, PRO-ERROR 2** (both NOT COMPARABLE).
+**Now: MATCH 39, DIFF 5, PRO-ERROR 2** (both NOT COMPARABLE). 2026-12-10 (D-416) added
+`MakeServiceAreaAnalysisLayer.Driving` and `.WalkTimed`, run alone: DIFF only in how the lines are cut (item 5 below).
 
 ## What Pro does that grapy now does
 
@@ -136,8 +137,13 @@ corrected; three stay, below.
    not published. No fix proposed.
 4. **Waste collection route lines** (UpdateFleetRoutingResults / Assignments): RouteLineID differs because Pro cuts
    route lines differently; part of the EQUIVALENT waste solver.
-5. **Service area lines** carry FromCumul_/ToCumul_ for the impedance only; Pro writes them for every total (Length
-   and Minutes under a timed mode). Not exercised by the case (Length only): ~2 hours.
+5. ~~**Service area lines** carry FromCumul_/ToCumul_ for the impedance only; Pro writes them for every total (Length
+   and Minutes under a timed mode). Not exercised by the case (Length only): ~2 hours.~~ **Built 2026-12-10 (D-416).**
+   Measured with `MakeServiceAreaAnalysisLayer.Driving` and `.WalkTimed` on the timed network: Pro writes the fields
+   for both costs and fills only the impedance's — the other's are null, under a time impedance and a distance one
+   alike (in arcpy.nax they are filled; see nax.md). grapy now writes the same (`na._COST_FIELDS`; every cost rather
+   than the mode's totals INFERRED, the two being the same here); 100 of Driving's pieces and all 75 of WalkTimed's
+   carry Pro's values. The rows still differ in number (Driving 102 against 104), as the pieces are cut differently.
 6. **Not comparable here:** MakeLastMileDeliveryAnalysisLayer (needs a time zone attribute) and
    UpdateAnalysisLayerAttributeParameter (needs an attribute parameter Pro defines only in a dialog or an
    undocumented template element).

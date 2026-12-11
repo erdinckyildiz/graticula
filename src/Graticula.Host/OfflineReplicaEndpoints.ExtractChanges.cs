@@ -118,8 +118,14 @@ internal static partial class OfflineReplicaEndpoints
             ExtractWindow window = request.Windows[id];
             long min = about.ArchivedSince?.ToUnixTimeMilliseconds() ?? 0;
 
+            // Never below minServerGen (2026-12-10, CI run 48642274662), as the service document's serverGen is not: a long
+            // transaction elsewhere pulled "now" below a young layer's minServerGen, and then the window the document had
+            // just given was refused as "after now". Only a transaction on this very layer, begun before its history did
+            // and still open, could stamp a version below minServerGen — the narrow case D-498 is about.
+            long layerNow = Math.Max(now, min);
+
             // INFERRED (ADR-311 §5.12 #6): a window's end in the future is read as now, and answered as now.
-            long to = Math.Min(window.To ?? now, now);
+            long to = Math.Min(window.To ?? layerNow, layerNow);
 
             // ADR-311 §5.5: the reference says a client below minServerGen cannot extract changes and must query in full.
             if (window.From < min)

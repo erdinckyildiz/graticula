@@ -61,6 +61,22 @@ class ProSweepNa(unittest.TestCase):
         na.ReplaceNetworkTravelModes(modes, self.network)
         na.BuildNetwork(self.network)
 
+    def test_service_area_lines_have_every_cost_s_fields_the_impedance_s_filled(self):
+        # D-416, measured in ArcGIS Pro 3.7 2026-12-10 (cases/na.py MakeServiceAreaAnalysisLayer.Driving and
+        # .WalkTimed): on a network with Length and Minutes a layer's lines carry FromCumul_ and ToCumul_ for both,
+        # the impedance's filled and the other's null, whichever is the impedance.
+        self.timed()
+        layer = na.MakeServiceAreaAnalysisLayer(self.network, "sa", "Driving", "FROM_FACILITIES", [1.5],
+                                                output_type="LINES")[0]
+        na.AddLocations(layer, "Facilities", self.points("f", [("f", "POINT(0 0)")]))
+        na.Solve(layer)
+        lines = na.GetNASublayer(layer, "SALines")
+        self.assertEqual([f.name for f in arcpy.ListFields(lines) if "Cumul" in f.name],
+                         ["FromCumul_Length", "FromCumul_Minutes", "ToCumul_Length", "ToCumul_Minutes"])
+        rows = sorted(self.rows(lines, ["FromCumul_Minutes", "ToCumul_Minutes", "FromCumul_Length", "ToCumul_Length"]))
+        self.assertEqual([(round(a, 6), round(b, 6), c, d) for a, b, c, d in rows],
+                         [(0.0, 1.0, None, None), (1.0, 1.5, None, None)])
+
     # ---- the network dataset
 
     def test_length_is_measured_on_the_ellipsoid_and_no_travel_mode_is_made(self):

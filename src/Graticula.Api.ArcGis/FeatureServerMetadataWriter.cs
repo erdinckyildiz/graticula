@@ -1047,11 +1047,15 @@ public static class FeatureServerMetadataWriter
             attachmentProperties = (attachments ?? layer.IsHosted)
                 ? new object[]
                 {
-                    new { name = "name", isEnabled = true },
-                    new { name = "size", isEnabled = true },
-                    new { name = "contentType", isEnabled = true },
-                    new { name = "keywords", isEnabled = true },
-                    new { name = "exifInfo", isEnabled = true },
+                    // D-462, 2026-12-10: each with the `fieldName` an `attachmentsDefinitionExpression` names it by — the
+                    // reference says a client takes the names from here (10.8.1), and ArcGIS Online and Enterprise both
+                    // write one (observed). The upper-case spellings are Enterprise 10.91's; every spelling is accepted.
+                    new { name = "id", fieldName = "ATTACHMENTID", isEnabled = true },
+                    new { name = "name", fieldName = "ATT_NAME", isEnabled = true },
+                    new { name = "size", fieldName = "DATA_SIZE", isEnabled = true },
+                    new { name = "contentType", fieldName = "CONTENT_TYPE", isEnabled = true },
+                    new { name = "keywords", fieldName = "KEYWORDS", isEnabled = true },
+                    new { name = "exifInfo", fieldName = "EXIFINFO", isEnabled = true },
                 }
                 : null,
 
@@ -1182,8 +1186,8 @@ public static class FeatureServerMetadataWriter
                     supportsFixedIntervalBin = true,
                     supportsFixedBoundariesBin = true,
                     supportsDateBin = true,
-                    supportsStackBy = false,
-                    supportsSplitBy = false,
+                    supportsStackBy = true,  // D-461, 2026-12-10
+                    supportsSplitBy = true,  // D-461, 2026-12-10
                     supportsFirstDayOfWeek = true,
                     supportsSnapToData = true,
                     supportsReturnFullIntervalBin = true,

@@ -141,6 +141,12 @@ in details it does not publish. They are marked `_runtime.equivalent` and say so
     fields and covariance over n − 1; (m) the correlation's band order, NoData pairs left out; (n) Interpolate From
     Spatiotemporal Points' MEAN and MEDIAN per cell, a slice dated at its period's start; (o) RasterCollection's
     `fields` order, `reduce`'s call, DAY_OF_WEEK from Monday; (p) RasterToXarray's attributes and NaN for NoData.
+11. *(Amended 2026-12-10, D-413, measured against ArcGIS Pro 3.7.)* A Variable read from a file keeps the file's cell
+    type and answers it as `pixelType`; AggregateMultidimensionalRaster and sa.Anomaly answer Pro's type from it and
+    round an F32 answer's cells to 32 bits; everything grapy computes otherwise answers F64 as before. **INFERRED, for
+    confirmation:** a float type kept under the aggregation methods not measured (MAJORITY, MEDIAN, PERCENTILE, RANGE,
+    VARIETY, MINORITY). §5.4's interval start is contradicted by Pro's clipped time range (D-413), which is measured and
+    not yet built.
 
 **Names, before → after.** `arcpy.ia`: 23 of the 24 built (13 to their pages, 10 as equivalents); `arcpy.sa`: the 5
 twins built. Refused with its own reason: **InterpolateRasterByDimension** — arcpy documents no Python signature for it

@@ -79,6 +79,14 @@ network too large for them fails by those limits, by name.
    `arcpy.na` tools.
 6. ~~**INFERRED, for confirmation:**~~ **Confirmed 2026-10-30 by owner decision in Q-195** (*"Hepsi kalsın"*): the table layout, Dijkstra as the equivalent for every path solver, and refusing
    hierarchy and turns at first.
+7. *(Amended 2026-12-10, D-416, from the Pro 3.7 sweep.)* A service area line carries cumulative fields for the
+   other costs as Pro does — in an `arcpy.na` layer every cost's field with the impedance's alone filled, in
+   `arcpy.nax` the travel mode's time and distance both, along the impedance's path, a piece that begins after a break
+   starting from its node's value — and a failed `arcpy.nax` solve answers `solveSucceeded` False with Pro's
+   `[code, text]` reasons rather than raising. **INFERRED, for confirmation:** every cost rather than the travel
+   mode's totals in the na layer's fields (the two were the same on the measured network); the other costs written
+   None on a network solved over turn states; RouteJunctions and RouteTurns refused with RouteEdges after a failed
+   route; a route failing among enough valid stops saying only 30024.
 
 ## 6. Consequences
 

@@ -199,6 +199,11 @@ what landed.
    **Built 2026-10-31**: the larger of the setting and the nodes up now, times each node's ceiling — which now also
    counts the site's two connections and one per pinned data source; the startup line names the site (events 2522,
    2523).
+   **Amended 2026-12-10 — a restarted node counted itself twice** ([D-548](../architecture-debt.md), repaid). The count
+   is the rows seen in the last thirty seconds plus this node, which has not written itself yet; a node restarted
+   within those thirty seconds found its previous run's row and counted itself again, and a one-node compose deployment
+   said *This site's 2 nodes …* after every daemon restart. The rows counted are now the *other* nodes' (`name is
+   distinct from` this node's), plus this one. `ANodeStartsAndStopsTests.A_node_restarted_within_thirty_seconds_counts_itself_once`.
 4. **Ready means ready.** `/healthz/ready` answers 503 while a node drains and before its first tenant and catalogue
    read, so the proxy stops sending it requests first. **And before its pinned services are warm** (ADR-218): a node
    back from an upgrade is otherwise cold for exactly the services an administrator said must not be. Before it says it
@@ -207,6 +212,17 @@ what landed.
    cannot hide and a cluster can, because the proxy is still sending the other node the traffic.
    **Built 2026-10-31**: not ready while stopped or under maintenance, and until the pinned services' first round and
    one request to itself are done.
+   **Amended 2026-12-10 — the request to itself was sent before the node listened** ([D-547](../architecture-debt.md),
+   repaid). The warm-up runs in a background service, and the host starts those before Kestrel binds, so the request
+   was refused and every start of the 2026-12-10 compose run logged *This node's warm-up did not finish*; the node was
+   ready anyway and its first request paid the warm-up. It now waits for the host's `ApplicationStarted`, which comes
+   after the server listens. On Windows the old order usually went unseen, because a refused loopback connection is
+   retried for about two seconds and Kestrel is listening by then; on Linux the refusal is immediate. **Measured
+   2026-12-10 on the arm64 VPS**, in isolated `d-ha-*` containers over a datastore container of their own: the 1.0.540
+   image as released logged the line on **3 of 3** starts (one `docker run`, two `docker restart`); the same image with
+   this branch's `Graticula.Host.dll` and `Graticula.Platform.Postgres.dll` mounted over it, on **0 of 3**, and it logged
+   item 6's graceful-stop line on each restart and on the stop (SIGTERM). Pinned by `ANodeStartsAndStopsTests.A_nodes_warm_up_reaches_the_node_itself`,
+   which fails on Linux (CI) without the repair.
 5. **When each node last warmed a pinned service is kept per node.** Each node writes its own time to the store, and
    the screen says *kept warm on 2 of 2 nodes* rather than the time of whichever node answered — the case it has to
    show is one node unable to reach a table the other can.
@@ -224,6 +240,16 @@ what landed.
    heartbeat, started / stopped / maintenance, remove only once down, the node's name held as an advisory lock so a
    second process under it is refused, and a different `Graticula:SecretKey` refused at start. *Not built:* the
    INFERRED `/admin/machines` on the ArcGIS administration face, and the node in the request and server logs (item 13).
+   **Amended 2026-12-10 — a node stopped on purpose is down at once** ([D-497](../architecture-debt.md)'s bounded half).
+   A graceful stop (SIGTERM, Ctrl+C, `docker stop`) writes the node's row as last seen thirty seconds ago and announces
+   the change, so every reader of the site's machines — the list, the connection budget, the rolling upgrade's check,
+   and ADR-319's failover witnesses — counts it down at once instead of thirty seconds after its last heartbeat. A crash
+   is as before. *INFERRED (§5 item 6 amendment):* the stop is said by back-dating `last_seen` rather than by a column of
+   its own, so no migration is needed and every query that asks *up?* already reads it; the price is that a stopped
+   node's *last seen* reads thirty seconds earlier than its stop.
+   `ANodeStartsAndStopsTests.A_node_stopped_on_purpose_is_down_to_the_site_at_once`. *Since 2026-12-11* the stop also
+   announces `left` in the same statement, and ADR-319's failover drops the node from its witnesses on hearing it,
+   without reading the store (ADR-319 §5.4, D-497).
 
 **Phase 1 — server directories** (our code; no library adopted)
 

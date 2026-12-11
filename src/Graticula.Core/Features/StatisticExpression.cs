@@ -18,8 +18,8 @@ public sealed record BoundExpression(
     ScalarExpression? Operand = null);
 
 /// <summary>
-/// An SQL expression a statistics query groups by, and the name it is answered under — <c>Expr1</c>, <c>Expr2</c>, as
-/// ArcGIS names them (D-301, measured against Esri's sampleserver6 on 2026-10-18).
+/// An SQL expression a statistics query groups by, and the name it is answered under — <c>EXPR_1</c>, <c>EXPR_2</c>, as
+/// ArcGIS's hosted layers name them (<see cref="StatisticExpression.GroupName"/>, D-430).
 /// </summary>
 /// <param name="Name">The column it is answered as.</param>
 /// <param name="Expression">The expression, parsed and bound.</param>
@@ -45,6 +45,22 @@ public sealed record GroupExpression(string Name, BoundExpression Expression);
 /// </remarks>
 public static class StatisticExpression
 {
+    /// <summary>
+    /// The name the <paramref name="ordinal"/>th grouped expression is answered under: <c>EXPR_1</c>, <c>EXPR_2</c> — D-430,
+    /// 2026-12-10.
+    /// </summary>
+    /// <remarks>
+    /// <b>Measured, three ways.</b> D-301 named it <c>Expr1</c> after sampleserver6 (ArcGIS Server 10.9.1, a map service
+    /// over registered data). ArcGIS Online's hosted layers answer <c>EXPR_1</c> (2026-11-20, and again 2026-12-10 on
+    /// Esri's <i>USA Census Tracts</i>, two expressions answering <c>EXPR_1</c> and <c>EXPR_2</c>), and so does an
+    /// ArcGIS Enterprise 11.3 hosted layer (Delaware FirstMap's <i>Hosted/Aglands_Preservation_Zones</i>, 2026-12-10). The
+    /// same 11.3 server's registered layer answered the expression's own text with its spaces removed, so a registered
+    /// layer's name in ArcGIS depends on its database and none is ArcGIS's single answer. Every layer here answers as a
+    /// hosted one, which is what this server's feature services are and what both current versions say. INFERRED for
+    /// registered layers.
+    /// </remarks>
+    public static string GroupName(int ordinal) => $"EXPR_{ordinal}";
+
     /// <summary>The placeholder for statistic <paramref name="statistic"/>'s <paramref name="index"/>th literal.</summary>
     public static string Placeholder(int statistic, int index) => $"@s{statistic}_{index}";
 

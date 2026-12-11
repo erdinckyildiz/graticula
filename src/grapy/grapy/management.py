@@ -1021,13 +1021,79 @@ def _orientation(vector):
     return 0.0 if math.isclose(angle, 180.0) else angle
 
 
+def _hull_fields(shape):
+    """A convex hull and its MBG fields as ArcGIS Pro 3.7 writes them (see MinimumBoundingGeometry)."""
+    import math
+    import numpy
+    import shapely
+    hull = shape.convex_hull
+    points = numpy.unique(numpy.round(shapely.get_coordinates(hull)[:, :2], 9), axis=0)
+    if len(points) == 1:
+        return hull, [0.0] * 2 + [float(points[0][0]), float(points[0][1])] * 2 + [0.0]
+    if hull.geom_type == "Polygon":
+        ring = numpy.asarray(shapely.orient_polygons(hull).exterior.coords)[:-1, :2] if hasattr(shapely, "orient_polygons")             else numpy.asarray(shapely.geometry.polygon.orient(hull, 1.0).exterior.coords)[:-1, :2]
+        start = min(range(len(ring)), key=lambda i: (ring[i][0], ring[i][1]))
+        ring = numpy.roll(ring, -start, axis=0)
+    else:                                      # collinear: the segment's ends, the lowest-left first
+        ring = numpy.asarray(sorted(points.tolist()))
+        ring = ring[[0, -1]]
+    best, pair = -1.0, (0, 1)
+    for i in range(len(ring)):
+        for j in range(i + 1, len(ring)):
+            d = math.dist(ring[i], ring[j])
+            if d > best * (1 + 1e-12):
+                best, pair = d, (i, j)
+    (x1, y1), (x2, y2) = ring[pair[0]], ring[pair[1]]
+    if hull.geom_type == "Polygon":
+        width = math.inf
+        for a, b in zip(ring, numpy.roll(ring, -1, axis=0)):
+            edge = math.dist(a, b)
+            if edge > 0:
+                far = max(abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / edge for p in ring)
+                width = min(width, far)
+        made = hull
+    else:
+        width = 0.0
+        ux, uy = (x2 - x1) / best, (y2 - y1) / best
+        nx, ny = -uy, ux                         # Pro's rectangle: 1 unit either side of the segment, measured
+        made = shapely.Polygon([(x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x2 - nx, y2 - ny), (x2 + nx, y2 + ny)])
+    bearing = math.degrees(math.atan2(x2 - x1, y2 - y1)) % 360.0
+    return made, [float(width), float(best), float(x1), float(y1), float(x2), float(y2), bearing]
+
+
+def _circle_as_pro_writes_it(shape):
+    """The smallest circle round a shape, as the 202 chords ArcGIS Pro 3.7's WKT writes of the true circle Pro stores:
+    from the top, anticlockwise, a vertex every 360/202 degrees (measured 2026-12-10, D-415: Pro's MinimumBoundingGeometry
+    CIRCLE stores one circular arc from the top, and SHAPE@WKT answers 203 vertices at radii from 0.7 m to 70 km).
+    grapy's geometries hold straight segments only, so a script reading the shape gets Pro's vertices; one asking
+    ``hasCurves`` gets False where Pro's says True."""
+    import math
+    import shapely
+    from shapely.geometry import Polygon
+    if shape is None or shape.is_empty:
+        return shapely.minimum_bounding_circle(shape)
+    radius = shapely.minimum_bounding_radius(shape)
+    if radius == 0:
+        return shapely.minimum_bounding_circle(shape)
+    centre = shapely.minimum_bounding_circle(shape).centroid
+    angles = [math.pi / 2 + 2 * math.pi * k / 202 for k in range(202)]
+    return Polygon([(centre.x + radius * math.cos(a), centre.y + radius * math.sin(a)) for a in angles])
+
+
 def MinimumBoundingGeometry(in_features, out_feature_class, geometry_type="RECTANGLE_BY_AREA", group_option="NONE",
                             group_field=None, mbg_fields_option="NO_MBG_FIELDS"):
     """The envelope, convex hull, rectangle of smallest area or of smallest width, or smallest circle around each
     feature, around all of them (``ALL``) or around each group of a ``LIST`` field's values. ``MBG_FIELDS`` adds, as
     documented, ``MBG_Width`` and ``MBG_Length`` (the shorter and longer side) and for rectangles ``MBG_Orientation`` (the
-    longer side, degrees clockwise from north), or ``MBG_Diameter`` for a circle. The convex hull's fields are not
-    built: the page does not say which of an antipodal pair is the first."""
+    longer side, degrees clockwise from north), or ``MBG_Diameter`` for a circle.
+
+    A convex hull's fields (built 2026-12-10, D-415, measured in ArcGIS Pro 3.7 on polygons, lines and grouped points,
+    ``cases/management_2.py``): ``MBG_Width`` the hull's least width (Pro's 89.44 for a triangle whose shortest side
+    is 100 — the page's "shortest distance between any two vertices" is not what Pro writes), ``MBG_Length`` its
+    greatest vertex distance, ``MBG_APodX1`` … ``MBG_APodY2`` that antipodal pair and ``MBG_Orientation`` the bearing
+    from the first to the second. The first is the earlier on the hull walked anticlockwise from its lowest-left
+    vertex, ties going to the pair found first, as the measured cases all fall (``_hull_fields``). A hull of collinear
+    input is Pro's: a rectangle along the segment, 1 unit either side, with width 0."""
     import math
     import shapely
     from . import da
@@ -1039,21 +1105,22 @@ def MinimumBoundingGeometry(in_features, out_feature_class, geometry_type="RECTA
     if kind not in ("ENVELOPE", "CONVEX_HULL", "RECTANGLE_BY_AREA", "RECTANGLE_BY_WIDTH", "CIRCLE"):
         raise NotBuiltError(f"arcpy.management.MinimumBoundingGeometry: geometry_type '{kind}' is not built in grapy.")
     with_fields = str(mbg_fields_option or "NO_MBG_FIELDS").upper() in ("MBG_FIELDS", "ADD_ATTRIBUTES")
-    if with_fields and kind == "CONVEX_HULL":
-        raise NotBuiltError("arcpy.management.MinimumBoundingGeometry: MBG_FIELDS of a convex hull is not built in grapy.")
     extra = []
     if with_fields:
         extra = ["MBG_Diameter"] if kind == "CIRCLE" else (
             ["MBG_Width", "MBG_Length"] + (["MBG_Orientation"] if kind.startswith("RECTANGLE") else []))
+        if kind == "CONVEX_HULL":
+            extra = ["MBG_Width", "MBG_Length", "MBG_APodX1", "MBG_APodY1", "MBG_APodX2", "MBG_APodY2",
+                     "MBG_Orientation"]
 
     def bound(shape):
         if kind == "ENVELOPE":
             x0, y0, x1, y1 = shape.bounds
             return shapely.envelope(shape), [min(x1 - x0, y1 - y0), max(x1 - x0, y1 - y0)]
         if kind == "CONVEX_HULL":
-            return shape.convex_hull, []
+            return _hull_fields(shape)
         if kind == "CIRCLE":
-            return shapely.minimum_bounding_circle(shape), [2 * shapely.minimum_bounding_radius(shape)]
+            return _circle_as_pro_writes_it(shape), [2 * shapely.minimum_bounding_radius(shape)]
         rectangle, u, v = _rectangle_by(shape, kind == "RECTANGLE_BY_WIDTH")
         lu, lv = math.hypot(*u), math.hypot(*v)
         longer = u if lu >= lv else v
@@ -3856,14 +3923,32 @@ def _mosaic_band(rasters, band, method, top, left, rows, columns, first):
 
 
 def Resample(in_raster, out_raster, cell_size=None, resampling_type="NEAREST"):
-    """A raster on cells of a new size over the same extent, its lower-left corner where the input's is, as documented;
-    ``NEAREST`` gives each new cell the value of the input cell its centre falls in. An extent that is not a whole
-    number of new cells is refused (the page rounds without saying which way), as is a centre falling on the edge
-    between input cells. ``BILINEAR``, ``CUBIC`` and ``MAJORITY`` are not built."""
+    """A raster on cells of a new size over the same extent. Its lower-left corner is the input's, as the page says,
+    and it holds the nearest whole number of new cells across and down, so the right and top edges move when the
+    extent is not a whole number of them (until 2026-12-10 refused). ArcGIS Pro 3.7 keeps the top-left corner instead
+    (measured); grapy follows the page there (ADR-289 §5.2).
+
+    Each method as ArcGIS Pro 3.7 answered it (measured 2026-12-10, D-415, ``cases/management_2.py`` Resample.*):
+
+    - ``NEAREST``: the value of the input cell the new cell's centre falls in; a centre on the edge between two cells
+      takes the cell to its right and the one below it (until then refused);
+    - ``BILINEAR``: the four input cell centres round the new centre weighted bilinearly, a centre beyond the outer
+      cell centres taking the edge cell's value — every cell within 2e-5 of Pro's, at 15 m and at 40 m from 10 m
+      (Pro does not average a coarser output's cells first);
+    - ``CUBIC``: cubic convolution over sixteen cell centres with a = −0.5 (Keys 1981, *Cubic convolution
+      interpolation for digital image processing*), the edge cells repeated outwards — within 3e-5 of Pro's inside
+      and 0.009 on the outer two rows, whose rule Pro does not publish (INFERRED, D-415);
+    - ``MAJORITY``: the value most of the sixteen nearest input cells hold, the smaller on a tie (measured on a random
+      raster, below); a floating-point raster is refused with Pro's ERROR 001847.
+
+    BILINEAR and CUBIC write 32-bit floating point, as Pro's did; a new value reached by a NoData cell with any weight
+    is NoData (INFERRED)."""
     import numpy
+    from ._runtime import ExecuteError
     from ._raster import _Grid
-    if str(resampling_type or "NEAREST").upper() != "NEAREST":
-        raise NotBuiltError(f"arcpy.management.Resample: resampling_type '{resampling_type}' is not built in grapy.")
+    method = str(resampling_type or "NEAREST").upper()
+    if method not in ("NEAREST", "BILINEAR", "CUBIC", "MAJORITY"):
+        raise ExecuteError(f"ERROR 000800: '{resampling_type}' is not NEAREST, BILINEAR, CUBIC or MAJORITY.")
     raster = _raster_in(in_raster, "Resample")
     g = raster._grid
     if not _given(cell_size):
@@ -3877,26 +3962,79 @@ def Resample(in_raster, out_raster, cell_size=None, resampling_type="NEAREST"):
         except ValueError:
             other = _raster_in(cell_size, "Resample")
             cw = ch = other._grid.width
-    columns = (g.right - g.left) / cw
-    rows = (g.top - g.bottom) / ch
-    for n in (columns, rows):
-        if abs(n - round(n)) > 1e-9 * max(1.0, n):
-            raise NotBuiltError("arcpy.management.Resample: an extent that is not a whole number of new cells is not "
-                                "built in grapy.")
-    columns, rows = int(round(columns)), int(round(rows))
+    # The nearest whole number of new cells across and down, half up (ArcGIS Pro 3.7, measured 2026-12-10, D-415: 600 m
+    # at 35, 45, 7, 13, 70, 250, 80, 48 and 240 m gives 17, 13, 86, 46, 9, 2, 8, 13 and 3; the page says only that it
+    # rounds). The grid keeps the input's LOWER-LEFT corner, as the page says, so the top and right edges move: Pro
+    # keeps the top-left corner instead, and where Pro contradicts its page grapy follows the page (ADR-289 §5.2).
+    columns = max(1, int(numpy.floor((g.right - g.left) / cw + 0.5 + 1e-9)))
+    rows = max(1, int(numpy.floor((g.top - g.bottom) / ch + 0.5 + 1e-9)))
     grid = _Grid(g.left, g.bottom + rows * ch, cw, ch, rows, columns, g.srid)
     xs, ys = grid.centres()
-    fx = (xs - g.left) / g.width
-    fy = (g.top - ys) / g.height
-    for f in (fx, fy):
-        if numpy.any(numpy.isclose(f, numpy.round(f)) & (numpy.round(f) > 0) & (numpy.round(f) < max(g.columns, g.rows))):
-            raise NotBuiltError("arcpy.management.Resample: a new cell centre on the edge between input cells is not "
-                                "built in grapy; NEAREST does not say which cell it takes.")
-    cols = numpy.clip(numpy.floor(fx).astype(int), 0, g.columns - 1)
-    rws = numpy.clip(numpy.floor(fy).astype(int), 0, g.rows - 1)
-    array = raster._array[numpy.ix_(rws, cols)]
-    mask = raster._mask[numpy.ix_(rws, cols)]
-    return _write_raster(array, mask, grid, _raster_path(out_raster, "Resample"))
+    fx = numpy.round((xs - g.left) / g.width, 9)        # in input cells from the left and from the top
+    fy = numpy.round((g.top - ys) / g.height, 9)
+    source, empty = raster._array, raster._mask
+    path = _raster_path(out_raster, "Resample")
+    # A new cell whose centre is on the input's right edge or past it is NoData whatever the method (Pro 3.7, measured
+    # 2026-12-10, D-415: at 80, 48 and 240 m from 600 m the last column, and the last row on the bottom edge Pro's grid
+    # moves). With the page's corner the moving edge is the top: a centre above it is NoData, one on it takes the cell
+    # below as any centre on an edge does (INFERRED, the mirror of what Pro does at the bottom).
+    outside = numpy.logical_or.outer((fy < 0) | (fy >= g.rows), fx >= g.columns)
+    if method == "NEAREST":
+        cols = numpy.clip(numpy.floor(fx).astype(int), 0, g.columns - 1)
+        rws = numpy.clip(numpy.floor(fy).astype(int), 0, g.rows - 1)
+        return _write_raster(source[numpy.ix_(rws, cols)], empty[numpy.ix_(rws, cols)] | outside, grid, path)
+    if method == "MAJORITY":
+        # The value most of the sixteen input cells whose centres are nearest the new centre hold — the page's "4 by 4
+        # cells ... closest to the center of the output cell" — those outside the raster (and NoData ones, INFERRED)
+        # left out, the smaller on a tie (ArcGIS Pro 3.7, measured 2026-12-10, D-415: every cell of a random 0-4
+        # raster at 7, 13, 20, 30, 35 and 80 m from 10 m; the cells whose centres fall in the new cell matched 17-74 %).
+        if numpy.issubdtype(source.dtype, numpy.floating):
+            raise ExecuteError("ERROR 001847: Majority resample does not support floating point data type. Please "
+                               "choose another resample method.")
+        x0 = numpy.floor(fx - 0.5).astype(int) - 1
+        y0 = numpy.floor(fy - 0.5).astype(int) - 1
+        taps = []
+        for j in range(4):
+            yj = y0 + j
+            for i in range(4):
+                xi = x0 + i
+                inside = numpy.logical_and.outer((yj >= 0) & (yj < g.rows), (xi >= 0) & (xi < g.columns))
+                yc, xc = numpy.clip(yj, 0, g.rows - 1), numpy.clip(xi, 0, g.columns - 1)
+                taps.append((source[numpy.ix_(yc, xc)], inside & ~empty[numpy.ix_(yc, xc)]))
+        out = numpy.zeros((rows, columns), dtype=source.dtype)
+        best = numpy.zeros((rows, columns), dtype=int)
+        for value in numpy.unique(source[~empty]):              # ascending: a tie keeps the smaller
+            count = sum(((v == value) & ok).astype(int) for v, ok in taps)
+            better = count > best
+            out[better], best[better] = value, count[better]
+        return _write_raster(out, (best == 0) | outside, grid, path)
+    # BILINEAR and CUBIC, in input cell-centre coordinates
+    px, py = fx - 0.5, fy - 0.5
+    values = source.astype(numpy.float64)
+    if method == "BILINEAR":
+        px = numpy.clip(px, 0, g.columns - 1)
+        py = numpy.clip(py, 0, g.rows - 1)
+        x0 = numpy.clip(numpy.floor(px).astype(int), 0, max(g.columns - 2, 0))
+        y0 = numpy.clip(numpy.floor(py).astype(int), 0, max(g.rows - 2, 0))
+        taps = [(0, 1 - (px - x0)), (1, px - x0)], [(0, 1 - (py - y0)), (1, py - y0)]
+    else:
+        x0, y0 = numpy.floor(px).astype(int), numpy.floor(py).astype(int)
+
+        def keys(t):
+            t = numpy.abs(t)
+            return numpy.where(t <= 1, 1.5 * t ** 3 - 2.5 * t ** 2 + 1,
+                               numpy.where(t < 2, -0.5 * t ** 3 + 2.5 * t ** 2 - 4 * t + 2, 0.0))
+        taps = [(i, keys(px - (x0 + i))) for i in range(-1, 3)], [(j, keys(py - (y0 + j))) for j in range(-1, 3)]
+    out = numpy.zeros((rows, columns))
+    none = numpy.zeros((rows, columns), dtype=bool)
+    for j, wy in taps[1]:
+        yj = numpy.clip(y0 + j, 0, g.rows - 1)
+        for i, wx in taps[0]:
+            xi = numpy.clip(x0 + i, 0, g.columns - 1)
+            weight = numpy.outer(wy, wx)
+            out += weight * values[numpy.ix_(yj, xi)]
+            none |= (weight != 0) & empty[numpy.ix_(yj, xi)]
+    return _write_raster(out.astype(numpy.float32), none | outside, grid, path)
 
 
 def Flip(in_raster, out_raster):
@@ -5767,12 +5905,20 @@ def EnableArchiving(in_dataset):
 
 
 def DisableArchiving(in_dataset, preserve_history="PRESERVE"):
-    """Archiving off. With PRESERVE (the default) the history is kept as a table named after the class with ``_h``
-    appended, as documented for non-versioned data; DELETE drops it. A branch versioned class is refused: its
-    archive is its versioning (unregister it instead)."""
+    """Archiving off. With PRESERVE (the default) the history is kept as a class of its own named after the class with
+    ``_H`` appended, as documented for non-versioned data; DELETE drops it. A branch versioned class is refused: its
+    archive is its versioning (unregister it instead).
+
+    The kept class is ArcGIS Pro 3.7's (measured 2026-12-10 on a mobile geodatabase, D-411): listed, with the class's
+    shape and fields, its object ID as a plain Integer ``OBJECTID``, ``gdb_archive_oid`` as the object ID (one row for
+    each state the object had, numbered in the order they were made), and ``gdb_from_date`` and ``gdb_to_date``, UTC
+    dates; the state still current ends at 9999-12-31 23:59:59 and a deleted object's last state at its deletion.
+    grapy kept its own unlisted history table (``gdb_*`` columns, moments rather than dates) until then."""
     from . import _versions
     from ._runtime import ExecuteError
     file, tables = _versioned_tables("DisableArchiving", in_dataset)
+    keep = str(preserve_history or "PRESERVE").upper() in ("PRESERVE", "TRUE")
+    kept = []
     connection = _gpkg.connect(file)
     try:
         for table in tables:
@@ -5780,12 +5926,68 @@ def DisableArchiving(in_dataset, preserve_history="PRESERVE"):
             if kind != "archive":
                 raise ExecuteError(f"ERROR 000800: '{table}' is not archive enabled" +
                                    (" — it is branch versioned." if kind == "branch" else "."))
-            keep = str(preserve_history or "PRESERVE").upper() in ("PRESERVE", "TRUE")
-            _versions.unregister(connection, table, f"{table}_h" if keep else None)
+            if keep:
+                kept.append((table, *_archive_states(connection, table)))
+            _versions.unregister(connection, table)
         connection.commit()
     finally:
         connection.close()
+    for table, described, rows in kept:
+        _write_archive_class(file, table, described, rows)
     return Result(_text(in_dataset))
+
+
+def _archive_states(connection, table):
+    """A class's archive as Pro's ``<class>_H`` holds it: (the class's columns, shape, reference, z, m) and one row
+    for each state, ``(OBJECTID, values…, from, to, shape)``, in the order the states were made."""
+    import datetime
+    from . import _versions
+    columns, shape, srid, geometry = _gpkg.describe(connection, table)
+    zm = connection.execute("select z, m from gpkg_geometry_columns where table_name = ?", (table,)).fetchone()
+    names = [c.name for c in columns]
+    picked = "".join(f', h."{n}"' for n in names) + (f', h."{geometry}"' if geometry else "")
+    states = list(connection.execute(
+        f'select h.gdb_archive_oid, h.gdb_objectid, h.gdb_is_delete, m.at{picked} '
+        f'from "{_versions.history(table)}" h join {_versions.MOMENTS} m on m.moment = h.gdb_from_date '
+        f'where h.gdb_branch_id = 0 order by h.gdb_archive_oid'))
+
+    def when(text):
+        return datetime.datetime.fromisoformat(str(text).rstrip("Z"))
+    ends, later = {}, {}
+    for state in reversed(states):                 # each state ends where the object's next one begins
+        ends[state[0]] = later.get(state[1])
+        later[state[1]] = when(state[3])
+    rows = []
+    for state in states:
+        if state[2]:                               # a deletion ends the state before it and is not a state itself
+            continue
+        values = list(state[4:4 + len(names)])
+        blob = state[4 + len(names)] if geometry else None
+        rows.append((state[1], *values, when(state[3]), ends[state[0]] or datetime.datetime(9999, 12, 31, 23, 59, 59),
+                     _gpkg.decode(blob) if blob is not None else None))
+    return (columns, shape if geometry else "Geometry", srid if geometry else 0,
+            bool(zm and zm[0] == 1), bool(zm and zm[1] == 1)), rows
+
+
+def _write_archive_class(file, table, described, rows):
+    from . import da
+    columns, shape, srid, has_z, has_m = described
+    path = f"{file}/{table}_H"
+    out_columns = [_gpkg.Column("OBJECTID", "Integer", False), *columns,
+                   _gpkg.Column("gdb_from_date", "Date", False), _gpkg.Column("gdb_to_date", "Date", False)]
+    _gpkg.create(path, shape, srid, out_columns, has_z, has_m)
+    connection = _gpkg.connect(file)
+    try:
+        oid = _gpkg.oid_column(connection, f"{table}_H")
+        connection.execute(f'alter table "{table}_H" rename column "{oid}" to "gdb_archive_oid"')
+        connection.commit()
+    finally:
+        connection.close()
+    shaped = shape != "Geometry"
+    fields = [c.name for c in out_columns] + (["SHAPE@"] if shaped else [])
+    with da.InsertCursor(path, fields) as cursor:
+        for row in rows:
+            cursor.insertRow(row if shaped else row[:-1])
 
 
 _ACCESS = {"PRIVATE": "Private", "PUBLIC": "Public", "PROTECTED": "Protected"}
@@ -6219,19 +6421,125 @@ def _geographic(srid):
             Transformer.from_crs(geographic, crs, always_xy=True))
 
 
+def _geodetic_curve(kind, geod, lon0, lat0, lon1, lat1):
+    """The curve ``kind`` between two points as a function of a parameter t in [0, 1], answering arrays of longitude
+    and latitude (D-415, 2026-12-10):
+
+    - LOXODROME, the rhumb line: longitude linear in the isometric latitude ψ = atanh(sin φ) − e·atanh(e·sin φ), the
+      line of constant azimuth on the ellipsoid (Snyder 1987, *Map Projections — A Working Manual*, USGS PP 1395,
+      eq. 3-7); along a parallel, longitude linear in t;
+    - GREAT_ELLIPTIC: the ellipsoid cut by the plane through its centre and both points — each point on the ray from
+      the centre through the chord between them;
+    - NORMAL_SECTION: the ellipsoid cut by the plane holding the first point's normal and the second point — each
+      point where the line through the chord parallel to that normal meets the ellipsoid."""
+    import math
+    import numpy
+    a = geod.a
+    e2 = geod.es
+
+    if kind == "LOXODROME":
+        e = math.sqrt(e2)
+
+        def iso(phi):
+            s = numpy.sin(phi)
+            return numpy.arctanh(s) - e * numpy.arctanh(e * s)
+
+        p0, p1 = math.radians(lat0), math.radians(lat1)
+        psi0, psi1 = float(iso(p0)), float(iso(p1))
+
+        def curve(t):
+            t = numpy.asarray(t, float)
+            lon = lon0 + (lon1 - lon0) * t
+            if abs(psi1 - psi0) < 1e-15:
+                return lon, numpy.full_like(t, lat0)
+            psi = psi0 + (psi1 - psi0) * t
+            phi = 2 * numpy.arctan(numpy.exp(psi)) - math.pi / 2          # the sphere's, then refined
+            for _ in range(8):
+                s = numpy.sin(phi)
+                phi = phi - (iso(phi) - psi) * (1 - e2 * s * s) * numpy.cos(phi) / (1 - e2)
+            return lon, numpy.degrees(phi)
+        return curve
+
+    def ecef(lon, lat):
+        lam, phi = numpy.radians(lon), numpy.radians(lat)
+        n = a / numpy.sqrt(1 - e2 * numpy.sin(phi) ** 2)
+        return numpy.stack([n * numpy.cos(phi) * numpy.cos(lam), n * numpy.cos(phi) * numpy.sin(lam),
+                            n * (1 - e2) * numpy.sin(phi)], axis=-1)
+
+    def geodetic(xyz):
+        x, y, z = xyz[..., 0], xyz[..., 1], xyz[..., 2]
+        lon = numpy.degrees(numpy.arctan2(y, x))
+        r = numpy.hypot(x, y)
+        phi = numpy.arctan2(z, r * (1 - e2))
+        for _ in range(8):                                                  # on the surface: exact in a few steps
+            n = a / numpy.sqrt(1 - e2 * numpy.sin(phi) ** 2)
+            phi = numpy.arctan2(z + e2 * n * numpy.sin(phi), r)
+        return lon, numpy.degrees(phi)
+
+    b2 = a * a * (1 - e2)
+    q0, q1 = ecef(lon0, lat0), ecef(lon1, lat1)
+
+    def meet(origin, direction):
+        """The far root of origin + k·direction on the ellipsoid x²/a² + y²/a² + z²/b² = 1."""
+        w = numpy.array([1 / (a * a), 1 / (a * a), 1 / b2])
+        qa = (direction * direction * w).sum(-1)
+        qb = 2 * (origin * direction * w).sum(-1)
+        qc = (origin * origin * w).sum(-1) - 1
+        return (-qb + numpy.sqrt(numpy.maximum(qb * qb - 4 * qa * qc, 0))) / (2 * qa)
+
+    if kind == "GREAT_ELLIPTIC":
+        def curve(t):
+            t = numpy.asarray(t, float)[..., None]
+            ray = (1 - t) * q0 + t * q1
+            ray = ray / numpy.linalg.norm(ray, axis=-1, keepdims=True)
+            k = meet(numpy.zeros_like(ray), ray)
+            return geodetic(ray * k[..., None])
+        return curve
+
+    lam, phi = math.radians(lon0), math.radians(lat0)
+    normal = numpy.array([math.cos(phi) * math.cos(lam), math.cos(phi) * math.sin(lam), math.sin(phi)])
+
+    def curve(t):
+        t = numpy.asarray(t, float)[..., None]
+        chord = (1 - t) * q0 + t * q1
+        direction = numpy.broadcast_to(normal, chord.shape)
+        k = meet(chord, direction)
+        return geodetic(chord + direction * k[..., None])
+    return curve
+
+
+def _densify_along(curve, geod, metres):
+    """Points at equal spacing no longer than ``metres`` along ``curve`` (its length measured over 2,048 pieces), the
+    end points left out."""
+    import math
+    import numpy
+    t = numpy.linspace(0, 1, 2049)
+    lon, lat = curve(t)
+    steps = numpy.asarray(geod.inv(lon[:-1], lat[:-1], lon[1:], lat[1:])[2], dtype=float)
+    along = numpy.concatenate([[0.0], numpy.cumsum(steps)])
+    count = max(0, math.ceil(along[-1] / metres) - 1)
+    if not count:
+        return []
+    wanted = along[-1] * numpy.arange(1, count + 1) / (count + 1)
+    lon, lat = curve(numpy.interp(wanted, along, t))
+    return list(zip(lon.tolist(), lat.tolist()))
+
+
 @_equivalent("geodesic interpolation at equal spacing no longer than the distance", "Karney 2013, as pyproj.Geod computes it")
 def GeodeticDensify(in_features, out_feature_class, geodetic_type="GEODESIC", distance="50 Kilometers"):
     """EQUIVALENT: each segment replaced by the geodesic between its end points on the reference's ellipsoid, as
     documented, with vertices at equal spacing no longer than ``distance`` — the page not saying how a shorter last
     piece is handled. A single segment whose ends coincide is not written, as documented. ``LOXODROME``,
-    ``GREAT_ELLIPTIC`` and ``NORMAL_SECTION`` are not built."""
+    ``GREAT_ELLIPTIC`` and ``NORMAL_SECTION`` are built since 2026-12-10 (D-415) by ``_geodetic_curve``, each at equal
+    spacing along its own curve as GEODESIC is."""
     import math
     import shapely
     from . import da
     from ._runtime import ExecuteError
-    if str(geodetic_type or "GEODESIC").upper() != "GEODESIC":
-        raise NotBuiltError(f"arcpy.management.GeodeticDensify: geodetic_type '{geodetic_type}' is not built in grapy; "
-                            "GEODESIC is.")
+    curve_kind = str(geodetic_type or "GEODESIC").upper()
+    if curve_kind not in ("GEODESIC", "LOXODROME", "GREAT_ELLIPTIC", "NORMAL_SECTION"):
+        raise ExecuteError(f"ERROR 000800: '{geodetic_type}' is not GEODESIC, LOXODROME, GREAT_ELLIPTIC or "
+                           "NORMAL_SECTION.")
     columns, kind, srid, _ = _schema(_source(in_features)[0])
     if srid <= 0:
         raise ExecuteError("ERROR 000732: GeodeticDensify needs a coordinate system.")
@@ -6243,9 +6551,12 @@ def GeodeticDensify(in_features, out_feature_class, geodetic_type="GEODESIC", di
         out = []
         for (x0, y0), (x1, y1) in zip(coordinates, coordinates[1:]):
             (lon0, lon1), (lat0, lat1) = to_geographic.transform([x0, x1], [y0, y1])
-            length = geod.inv(lon0, lat0, lon1, lat1)[2]
-            count = max(0, math.ceil(length / metres) - 1)
-            between = geod.npts(lon0, lat0, lon1, lat1, count) if count else []
+            if curve_kind == "GEODESIC":
+                length = geod.inv(lon0, lat0, lon1, lat1)[2]
+                count = max(0, math.ceil(length / metres) - 1)
+                between = geod.npts(lon0, lat0, lon1, lat1, count) if count else []
+            else:
+                between = _densify_along(_geodetic_curve(curve_kind, geod, lon0, lat0, lon1, lat1), geod, metres)
             xs, ys = back.transform([p[0] for p in between], [p[1] for p in between]) if between else ([], [])
             out.extend([(x0, y0), *zip(xs, ys)])
         out.append(coordinates[-1])

@@ -143,6 +143,28 @@ impossible.
 
    A failure before step 6 drops the new database, moves any step-5 files back, removes the marker and restores the
    recorded states in the old database, and lifts every gate: the old database serves as before.
+
+   **Amended 2026-12-10 — a node that missed the announcement** ([D-490](../architecture-debt.md), repaid). Step 2
+   closed the other nodes by announcement only, so a node whose listening session was down at that moment served
+   requests sent straight to it until the switch ended its connections. Now:
+   - **Every heartbeat reads the marker** in the statement that writes it (a primary-key lookup inside the existing
+     `update … returning`, not a query of its own), and a node that finds it closes as if it had heard the
+     announcement.
+   - **The restore waits until every node is seen closed** before it drains: it reads the store's clock once the marker
+     is committed, and waits until every other node up has written its row after that — a node that heard the
+     announcement writes it at once; one that did not, at its next heartbeat. At most a heartbeat and five seconds;
+     a node that writes nothing in that time is down or cut from the store, and is named in the operation's
+     `nodesNotSeenClosed` and in the log (event 2789).
+   - **The marker names the node that runs the restore** (`<operation>|<node>`), and a marker whose node has been silent
+     for thirty seconds — a restore that died with its process — closes nothing, and opens a node that was closed by it.
+     Before, such a marker kept every node that had heard it closed until somebody deleted the row. A marker written by
+     an older build names no node and counts as live, as it always did.
+   *(`INFERRED`, 2026-12-10, D-490: the marker's form; thirty seconds of the runner's silence as a dead restore — the
+   heartbeat's own measure of a node gone; and a heartbeat plus five seconds as the wait for every node to close.)*
+   `A_node_that_missed_the_restore_announcement_closes_at_its_heartbeat`: `dr-b` is made deaf to the announcement
+   (`GRATICULA_TEST_DEAF_TO_RESTORE=1`, item 7's kind of switch); it answered 503 `restoring` during the restore,
+   `nodesNotSeenClosed` was empty, and both came back. With the heartbeat's read removed it served throughout and the
+   test failed.
 5. **Studio's System › Backups** gains *Validate* and *Restore* on each backup. Restore asks first, in a dialog that
    names what is replaced (the database by name, the imagery and the serving certificate), that every node goes into
    maintenance and refuses requests until it ends, and the name the current database will be kept under; the backup's
@@ -150,7 +172,8 @@ impossible.
 6. **`graticula restore <backup>` keeps working** and shares the code of steps 1, 4 and 6.
 7. **A test can make a step fail**: `GRATICULA_TEST_RESTORE_FAIL_AT=<step>` in the server's environment — an
    environment variable rather than a `Graticula:*` setting, so it is never a site setting nodes compare
-   (ADR-012 item 11) and never in a configuration file by accident.
+   (ADR-012 item 11) and never in a configuration file by accident. *And, since 2026-12-10, a node can be made deaf
+   to the restore's announcement* — `GRATICULA_TEST_DEAF_TO_RESTORE=1` — for D-490's test, for the same reason.
 
 ## 6. Consequences
 
@@ -238,7 +261,8 @@ None recorded.
    **DISCHARGED 2026-11-23** — `A_restore_through_one_node_of_a_site_closes_and_brings_back_both`: two real nodes over a
    database of the test's own, the restore through `dr-a`; `dr-b` was seen answering 503 `restoring` while it ran, and
    both answered ready again on the restored database, which no longer held the table made after the backup. A node that
-   misses the announcement is [D-490](../architecture-debt.md).
+   misses the announcement was [D-490](../architecture-debt.md), **repaid 2026-12-10** (§5.4's amendment):
+   `A_node_that_missed_the_restore_announcement_closes_at_its_heartbeat`.
 6. **On the fixture**: a round trip measured on a seeded fixture, with the conformance suite after it.
    **PARTLY DISCHARGED 2026-11-23** — the local fixture (port 18632, database `gisg2d`, seeded as CI seeds it): a backup
    through the API in 2.2 s; *Validate* succeeded in 3.2 s (`checks → restore → count → drop`, 8 services, 9 layers,

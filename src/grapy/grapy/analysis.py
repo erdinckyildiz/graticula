@@ -66,8 +66,8 @@ def _geodesic_metres(value, srid=None):
 
 def _geodesic_wanted(tool, method, distance, srid, line_side="FULL", line_end_type="ROUND"):
     """Whether a buffer is geodesic (D-397): GEODESIC asks for it, and PLANAR on geographic data with a linear distance
-    gets it, as Pro's Buffer page says and Pro 3.7 answered (2026-11-20). What the geodesic path does not build is
-    refused by name."""
+    gets it, as Pro's Buffer page says and Pro 3.7 answered (2026-11-20). ``line_side`` and ``line_end_type`` are
+    built under geodesic since 2026-12-10 (D-397); the parameters stay for the callers."""
     from ._reference import SpatialReference
     geographic = srid > 0 and SpatialReference(srid).type == "Geographic"
     asked = _is_given(method) and str(method).upper() == "GEODESIC"
@@ -75,11 +75,24 @@ def _geodesic_wanted(tool, method, distance, srid, line_side="FULL", line_end_ty
         return False
     if srid <= 0:
         _refuse(tool, "method", method, "the input has no coordinate system to measure on")
-    if str(line_side or "FULL").upper() in ("LEFT", "RIGHT"):
-        _refuse(tool, "line_side", line_side, "a geodesic buffer is built on both sides of a line")
-    if str(line_end_type or "ROUND").upper() == "FLAT":
-        _refuse(tool, "line_end_type", line_end_type, "a geodesic buffer is built with round ends")
     return True
+
+
+def _planar_buffer(shape, distance, line_side, line_end_type):
+    """A shape buffered in its own plane. A line's LEFT or RIGHT side and FLAT ends are ``_geodesic._line_buffer``'s
+    shapes, Pro 3.7's (D-397, measured 2026-12-10); a point's or a polygon's buffer has no side."""
+    side = str(line_side or "FULL").upper()
+    flat = str(line_end_type or "ROUND").upper() == "FLAT"
+    lines = [part for part in getattr(shape, "geoms", [shape]) if part.geom_type == "LineString"]
+    if not lines or len(lines) != len(getattr(shape, "geoms", [shape])):
+        if side in ("LEFT", "RIGHT"):
+            return shape.buffer(distance if side == "LEFT" else -distance, single_sided=True)
+        return shape.buffer(distance, cap_style="flat" if flat else "round")
+    import numpy
+    from shapely import union_all
+    side = side if side in ("LEFT", "RIGHT") else "FULL"
+    return union_all([_geodesic._line_buffer(numpy.asarray(part.coords)[:, :2], (True, True), distance, side, flat)
+                      for part in lines])
 
 
 def Buffer(in_features, out_feature_class, buffer_distance_or_field, line_side="FULL", line_end_type="ROUND",
@@ -94,8 +107,11 @@ def Buffer(in_features, out_feature_class, buffer_distance_or_field, line_side="
     ``method`` GEODESIC buffers on the ellipsoid (``_geodesic``, D-397), and so does PLANAR on geographic data given
     a linear distance, as the page says Pro does; BUFF_DIST is then metres under GEODESIC and the number as given
     under PLANAR, and a bare number is metres under GEODESIC whatever the reference (measured in ArcGIS Pro 3.7,
-    2026-11-20). Refused under geodesic: ``line_side`` LEFT and RIGHT, ``line_end_type`` FLAT, and a buffer crossing
-    the antimeridian or reaching a pole, all of which Pro builds."""
+    2026-11-20). Under geodesic ``line_side`` LEFT and RIGHT, ``line_end_type`` FLAT, and a buffer crossing the
+    antimeridian or holding a pole are built as Pro 3.7 builds them (2026-12-10, ``cases/geodesic.py``).
+
+    ``line_side`` LEFT or RIGHT with ``line_end_type`` ROUND keeps the line's side and a quarter circle at each end on
+    that side, planar as geodesic — Pro 3.7's shape (measured 2026-12-10; grapy wrote the bare one-sided strip)."""
     columns, _, srid, _ = _schema(in_features)
     geodesic = _geodesic_wanted("Buffer", method, buffer_distance_or_field, srid, line_side, line_end_type)
     names = [c.name for c in columns]
@@ -130,18 +146,14 @@ def Buffer(in_features, out_feature_class, buffer_distance_or_field, line_side="
                 metres = (float(row[names.index(buffer_distance_or_field)]) if by_field
                           else _geodesic_metres(buffer_distance_or_field))
                 written = metres if str(method).upper() == "GEODESIC" else float(str(buffer_distance_or_field).split()[0])
-                shape = _geodesic.buffer(row[-1]._shape, metres, srid)
+                shape = _geodesic.buffer(row[-1]._shape, metres, srid, line_side, line_end_type)
                 if line_side.upper() == "OUTSIDE_ONLY":
                     shape = shape.difference(row[-1]._shape)
                 shapes.append((row[:-1], shape, written, oid))
                 continue
             distance = float(row[names.index(buffer_distance_or_field)]) if by_field else _distance(buffer_distance_or_field, srid)
             written_distance = distance
-            kwargs = {"cap_style": "flat" if line_end_type.upper() == "FLAT" else "round"}
-            if line_side.upper() in ("LEFT", "RIGHT"):
-                kwargs["single_sided"] = True
-                distance = distance if line_side.upper() == "LEFT" else -distance
-            shape = row[-1]._shape.buffer(distance, **kwargs)
+            shape = _planar_buffer(row[-1]._shape, distance, line_side, line_end_type)
             if line_side.upper() == "OUTSIDE_ONLY":
                 shape = shape.difference(row[-1]._shape)
             shapes.append((row[:-1], shape, written_distance, oid))
@@ -685,9 +697,10 @@ def Frequency(in_table, out_table, frequency_fields, summary_fields=None):
 
 def MultipleRingBuffer(input_features, output_feature_class, distances, buffer_unit="", field_name="distance",
                        dissolve_option="ALL", outside_polygons_only="FULL", method="PLANAR"):
-    """Rings around the features at each distance, each ring the band between it and the one inside it, and its
-    distance in ``field_name``; under ``dissolve_option`` NONE each ring also keeps its feature's fields and
-    ``ORIG_FID`` (measured in ArcGIS Pro 3.7, 2026-11-08).
+    """Buffers around the features at each distance, with the distance in ``field_name``. Under ``dissolve_option``
+    ALL each ring is the band between it and the one inside it; under NONE each feature's buffers are whole and
+    overlap, and each also keeps its feature's fields and ``ORIG_FID`` (fields measured in ArcGIS Pro 3.7, 2026-11-08,
+    shapes 2026-12-10).
 
     ``method`` GEODESIC builds the rings on the ellipsoid, and so does PLANAR on geographic data given a linear
     ``buffer_unit``, as Buffer does (D-397)."""
@@ -708,11 +721,14 @@ def MultipleRingBuffer(input_features, output_feature_class, distances, buffer_u
     with da.InsertCursor(out, [*[c.name for c in out_columns], "SHAPE@"]) as written:
         for values, shape, oid in groups:
             inner = shape if str(outside_polygons_only).upper() == "OUTSIDE_ONLY" and _dimension(shape) == 2 else None
-            for step in steps:
+            # NONE keeps each feature's buffers whole and overlapping, the widest first; ALL cuts them into bands, the
+            # narrowest first (measured in ArcGIS Pro 3.7, 2026-12-10, cases/geodesic.py; grapy cut bands under both).
+            for step in (steps if dissolve else steps[::-1]):
                 ring = _geodesic.buffer(shape, step * scale, srid) if geodesic else shape.buffer(step * scale)
                 band = ring.difference(inner) if inner is not None else ring
                 written.insertRow((*values, step, *([] if dissolve else [oid]), band))
-                inner = ring
+                if dissolve:
+                    inner = ring
     return Result(out)
 
 

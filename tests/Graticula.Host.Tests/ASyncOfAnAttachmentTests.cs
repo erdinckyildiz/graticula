@@ -198,15 +198,35 @@ public sealed class ASyncOfAnAttachmentTests(OneStartedNode started)
                 _ => Nothing<OfflineRow>(), _ => Nothing<OfflineAttachment>());
             SqliteOfflineDeltaReader reader = new();
 
-            JsonElement downloaded = await SendAsync(HttpMethod.Post, $"{service}/synchronizeReplica", token, Form(
-                ("replicaID", replicaId),
-                ("syncDirection", "download"),
-                ("syncLayers", $"[{{\"id\":0,\"serverGen\":{generation},\"syncDirection\":\"download\"}}]"),
-                ("returnAttachments", "true"),
-                ("async", "false")));
-            string file = await DownloadAsync(downloaded, token, directory, "delta-1.geodatabase");
-            OfflineDelta delta = await reader.ReadDeltaAsync(file, [shape], CancellationToken.None);
-            OfflineLayerChanges changes = Assert.Single(delta.Layers);
+            // A generation cannot close past a transaction still writing anywhere in the database (ADR-288, D-401), so on CI's
+            // shared database another test's open writer can end this window before some or all of the changes above: they
+            // are not lost, they come in the next sync. Asked again from the same generation, as a device whose sync came
+            // back short would, for at most thirty seconds — as AnAttachmentIsNamedTheSameByRestAndByAReplicaTests does
+            // (D-498); this test was missed then and failed on CI run 48759904786 (2026-12-11) with an empty delta.
+            JsonElement downloaded = default;
+            IReadOnlyList<OfflineLayerChanges> layers = [];
+
+            static bool AllThree(IReadOnlyList<OfflineLayerChanges> seen) =>
+                seen.Count == 1 && seen[0].AttachmentInserts.Count > 0 && seen[0].AttachmentUpdates.Count > 0 && seen[0].AttachmentDeletes.Count > 0;
+
+            for (int attempt = 0; !AllThree(layers) && attempt < 30; attempt++)
+            {
+                if (attempt > 0)
+                {
+                    await Task.Delay(1000);
+                }
+
+                downloaded = await SendAsync(HttpMethod.Post, $"{service}/synchronizeReplica", token, Form(
+                    ("replicaID", replicaId),
+                    ("syncDirection", "download"),
+                    ("syncLayers", $"[{{\"id\":0,\"serverGen\":{generation},\"syncDirection\":\"download\"}}]"),
+                    ("returnAttachments", "true"),
+                    ("async", "false")));
+                string file = await DownloadAsync(downloaded, token, directory, $"delta-{attempt}.geodatabase");
+                layers = (await reader.ReadDeltaAsync(file, [shape], CancellationToken.None)).Layers;
+            }
+
+            OfflineLayerChanges changes = Assert.Single(layers);
 
             OfflineAttachment inserted = Assert.Single(changes.AttachmentInserts);
             Assert.Equal("server-added.png", inserted.Name);

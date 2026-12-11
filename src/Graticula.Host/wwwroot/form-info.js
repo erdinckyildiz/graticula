@@ -112,12 +112,24 @@
 
   const EXPRESSION_PROPERTIES = ["visibilityExpression", "requiredExpression", "editableExpression", "valueExpression"];
 
+  /**
+   * The expression names one element refers to: its own properties', and a dynamic-choice input's `choiceExpression`
+   * (D-477, formDynamicChoiceInput), which `prune` dropped as unused before 2026-12-10.
+   */
+  function elementNames(element) {
+    const out = [];
+    for (const property of EXPRESSION_PROPERTIES) if (typeof element[property] === "string") out.push(element[property]);
+    const input = element.inputType;
+    if (input && typeof input.choiceExpression === "string") out.push(input.choiceExpression);
+    return out;
+  }
+
   /** Every expression name an element anywhere in the form refers to. */
   function referencedNames(formInfo) {
     const names = new Set();
     for (const { element } of walk(formInfo)) {
       if (!element) continue;
-      for (const property of EXPRESSION_PROPERTIES) if (typeof element[property] === "string") names.add(element[property]);
+      for (const name of elementNames(element)) names.add(name);
     }
     return names;
   }
@@ -131,7 +143,7 @@
     let count = 0;
     for (const { element } of walk(formInfo)) {
       if (!element) continue;
-      for (const property of EXPRESSION_PROPERTIES) if (element[property] === name) count++;
+      for (const used of elementNames(element)) if (used === name) count++;
     }
     return count;
   }
@@ -294,6 +306,35 @@
   }
 
   /**
+   * A dynamic-choice expression's answer as choices: a dictionary whose `choices` array holds `{ name, code }`
+   * dictionaries (developers.arcgis.com/web-map-specification/objects/formDynamicChoiceInput/), each code read as the
+   * field's type. INFERRED (ADR-313 §7 (x)): an entry without a code, or whose code the field cannot hold, is left out
+   * and said; a name that is missing is the code; a code given twice is offered once, the first time.
+   */
+  function dynamicChoices(value, field) {
+    if (!(value instanceof Arcade.ArcDict) || !Array.isArray(value.get("choices"))) {
+      return { problem: `The choice expression answered ${Arcade.typeOf(value)}, not a dictionary with a 'choices' array.` };
+    }
+    const choices = [];
+    const seen = new Set();
+    let dropped = 0;
+    for (const entry of value.get("choices")) {
+      const dict = entry instanceof Arcade.ArcDict ? entry : null;
+      const rawCode = dict ? dict.get("code") : null;
+      if (rawCode === null || rawCode === undefined) { dropped++; continue; }
+      const read = fromArcade(rawCode, field);
+      if (read.problem || read.value === null || read.value === undefined) { dropped++; continue; }
+      const key = String(read.value);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const name = dict.get("name");
+      choices.push({ code: read.value, name: name === null || name === undefined ? key : Arcade.toText(name) });
+    }
+    if (!choices.length && dropped) return { problem: `None of the ${dropped} choices has a code the field can hold.` };
+    return { choices, dropped };
+  }
+
+  /**
    * Evaluates a form against values. `context`:
    * - `fields` — the layer's fields, with their types, domains, `nullable` and `editable`;
    * - `values` — the attributes as typed now; `original` — as read (null for a new feature);
@@ -392,6 +433,21 @@
             state.editable = fieldEditable ? condition(element, "editableExpression", true, state) : false;
             const visibleRequired = state.visible && condition(element, "requiredExpression", false, state);
             state.required = field.nullable === false || visibleRequired;
+            // D-477: a dynamic-choice input's choices are what its expression answers, { choices: [{ name, code }] }.
+            const input = element.inputType;
+            if (input && input.type === "dynamic-choice" && typeof input.choiceExpression === "string") {
+              const answer = run(input.choiceExpression);
+              if (answer.pending) {
+                state.choicesPending = true;
+              } else if (answer.error) {
+                state.errors.choiceExpression = answer.error;
+                if (answer.failedLayer) state.failedLayer = answer.failedLayer;
+              } else {
+                const read = dynamicChoices(answer.value, field);
+                if (read.problem) state.errors.choiceExpression = read.problem;
+                else state.choices = read.choices;
+              }
+            }
             if (typeof element.valueExpression === "string" && !state.editable && fieldEditable) {
               const answer = run(element.valueExpression);
               if (answer.pending) {
@@ -415,6 +471,9 @@
               }
             }
           }
+        } else if (element.type === "attachment") {
+          // D-477: an attachment element's files can be changed unless its editableExpression says not.
+          state.editable = condition(element, "editableExpression", true, state);
         } else if (element.type === "text") {
           state.text = substitute(String(element.text || ""), name => {
             if (compiled.byName.has(name)) {
@@ -664,7 +723,7 @@
   }
 
   const api = {
-    SYSTEM_TRUE, SYSTEM_FALSE, INPUT_LABELS, EXPRESSION_PROPERTIES, inputTypesFor, defaultInput, fromFields, walk,
+    SYSTEM_TRUE, SYSTEM_FALSE, INPUT_LABELS, EXPRESSION_PROPERTIES, elementNames, dynamicChoices, inputTypesFor, defaultInput, fromFields, walk,
     fieldElements, locate, setExpression, setFixed, modeOf, prune, expressionInfo, returnTypeFor, compile, evaluate,
     missing, substitute, markdownHtml, problems, toArcade, fromArcade, codedValues,
     featureNames, warnings, textTitle, lengthLimit, neighbourOf, decimalText, ambiguousNumber, ambiguousSaid,

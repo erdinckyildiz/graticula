@@ -11,6 +11,10 @@ first of three batches of cases each; most BOTH-ERRORs and PRO-ERRORs were the c
 in Pro, an `O(..., "file")` path the harness then tried to dump, `drop` as a table name, EXIF rationals.)
 Run again 2026-11-12 after the column names (ADR-289 §5.1): unchanged, MATCH 104, DIFF 9, BOTH-ERROR 7, PRO-ERROR 5,
 SCHEMA 1 — no case here compared the names (open 9 is a file geodatabase's OID length).
+Ten cases added 2026-12-10 (GeodeticDensify.*, MinimumBoundingGeometry.CONVEX_HULL.MBG_FIELDS, Resample.*), each MATCH; only those and the three names they extend were run again. Two more the same night (branch e-pro:
+`Resample.not_whole`, `Resample.MAJORITY.random`), DIFF only by the corner the output is anchored to (Pro's top-left
+against the page's lower-left, which grapy follows, ADR-289 §5.2); every other Resample case and MinimumBoundingGeometry
+run again: MATCH.
 Now (attachments run again 2026-11-12): MATCH 104, DIFF 9, BOTH-ERROR 7, PRO-ERROR 5, SCHEMA 1 — every one recorded below as not comparable or an open
 difference.
 
@@ -55,7 +59,7 @@ grapy builds, so the rest is compared, and the refused option is listed in open 
 | GenerateTransectsAlongLines | DIFF | DIFF | fixed in part | transects run right to left (were left to right). Left: Pro tilts line 2's transects by 0.64° on a straight line (open 2) |
 | GenerateUpdateRelatedAttributeRule | BOTH-ERROR | MATCH | fixed | file Update_Related.csv, rule "Update Related", Pro's description, update only |
 | GeoTaggedPhotosToPoints | BOTH-ERROR | MATCH | case | EXIF rationals written as numbers |
-| GeodeticDensify | REFUSED | MATCH | case | LOXODROME refused by grapy (recorded, open 8); GEODESIC on lines and polygons |
+| GeodeticDensify | REFUSED | MATCH | case; built 2026-12-10 | GEODESIC on lines and polygons. LOXODROME, GREAT_ELLIPTIC and NORMAL_SECTION built 2026-12-10 (D-415) and compared on long WGS 84 lines (cases GeodeticDensify.*): MATCH, the same vertex counts, every vertex within 2e-5° of Pro's (`test_pro_sweep_d415`) |
 | GetCellValue | MATCH | MATCH | — |  |
 | GetCount | MATCH | MATCH | — |  |
 | GetRasterProperties | DIFF | MATCH | fixed | STD is the sample one; UNIQUEVALUECOUNT of a float raster refused; sensor properties UNKNOWN, SOURCETYPE Generic |
@@ -78,7 +82,7 @@ grapy builds, so the rest is compared, and the refused option is listed in open 
 | Merge | PRO-ERROR | MATCH | case | Pro refuses one input twice (000400); MERGE_SRC compared by its last name |
 | MigrateDateFieldToHighPrecision | MATCH | MATCH | — |  |
 | MigrateObjectIDTo64Bit | DIFF | DIFF | recorded | a file geodatabase's OID length goes 4 to 8; a GeoPackage's is 64-bit already and ListFields answers 4 (open 9) |
-| MinimumBoundingGeometry | REFUSED | DIFF | case | MBG_FIELDS of a convex hull refused by grapy (recorded, open 8). CIRCLE 1.25× the 0.5 % tolerance: Pro's true circle densified (not a defect) |
+| MinimumBoundingGeometry | REFUSED | MATCH | case; built 2026-12-10 | ~~CIRCLE 1.25× the 0.5 % tolerance: Pro's true circle densified (not a defect).~~ CIRCLE (2026-12-10, D-415): Pro stores one true arc from the circle's top and its WKT is 202 chords from there, anticlockwise, at every radius measured (0.7 m to 70 km); grapy, which holds straight segments only, now writes those chords (`_circle_as_pro_writes_it`) — `hasCurves` stays False. MBG_FIELDS of a convex hull built 2026-12-10 (D-415, case MinimumBoundingGeometry.CONVEX_HULL.MBG_FIELDS: MATCH) — Pro's width is the hull's least width, not the page's shortest vertex distance |
 | Mirror | MATCH | MATCH | — |  |
 | Mosaic | MATCH | MATCH | — |  |
 | MosaicToNewRaster | REFUSED | MATCH | case | a cell size other than the inputs' refused by grapy (recorded, open 8) |
@@ -114,7 +118,7 @@ grapy builds, so the rest is compared, and the refused option is listed in open 
 | ReorderAttributeRule | PRO-ERROR | MATCH | case | global IDs |
 | RepairGeometry | MATCH | MATCH | — |  |
 | RepairMosaicDatasetPaths | DIFF | MATCH | case | the raster moved (a broken path) and the paths given as Windows writes them |
-| Resample | REFUSED | MATCH | case | grapy builds NEAREST only and refuses a centre on a cell edge (recorded, open 8) |
+| Resample | REFUSED | MATCH | case; built 2026-12-10 | BILINEAR, CUBIC (Keys, a = −0.5), MAJORITY and NEAREST on a cell edge (the cell right and below) built 2026-12-10 (D-415; cases Resample.*: MATCH; CUBIC's outer two rows within 0.009, inside 3e-5). Later the same day: MAJORITY's real rule — the page's 4 by 4 window: the commonest of the sixteen nearest input cells, outside ones left out, the smaller on a tie; the first rule matched only the blocky zones; a floating-point raster refused with 001847 — and an extent that is not a whole number of new cells, built (until then refused): the nearest whole number of cells, half up, as Pro; a centre on or past the right edge NoData, as Pro. `Resample.not_whole` and `Resample.MAJORITY.random` stay **DIFF by decision**: Pro keeps the input's top-left corner, the page says the lower-left, and grapy follows the page (ADR-289 §5.2) — with grapy's grid moved to Pro's corner every cell matched (run before the change), and the 20 m MAJORITY grid, a whole number of cells, matches as it is. |
 | SelectLayerByAttribute | MATCH | MATCH | — |  |
 | SelectLayerByLocation | REFUSED | MATCH | case | CROSSED_BY_THE_OUTLINE_OF refused by grapy (recorded, open 8) |
 | SetClusterTolerance | MATCH | MATCH | — |  |
@@ -182,10 +186,13 @@ grapy builds, so the rest is compared, and the refused option is listed in open 
    3D object feature layer schema; a day or more.
 7. **ExportMosaicDatasetGeometry** — the footprint fields: Pro writes ItemTS, TypeID, UriHash and not Raster or
    SourceOID. grapy's mosaic catalog schema (ADR-230); geometry matches.
-8. **Options grapy refuses by name** (cases narrowed): FindIdentical's xy tolerance, GeodeticDensify LOXODROME,
-   MinimumBoundingGeometry MBG_FIELDS of a convex hull, MosaicToNewRaster with another cell size, PolygonToLine
-   IDENTIFY_NEIGHBORS over overlapping polygons, SelectLayerByLocation CROSSED_BY_THE_OUTLINE_OF, Shift's snap raster,
-   XYToLine GEODESIC, Resample BILINEAR/CUBIC/MAJORITY and a new cell centre on an input cell's edge.
+8. **Options grapy refuses by name** (cases narrowed): FindIdentical's xy tolerance, MosaicToNewRaster with another
+   cell size, PolygonToLine IDENTIFY_NEIGHBORS over overlapping polygons, SelectLayerByLocation
+   CROSSED_BY_THE_OUTLINE_OF, Shift's snap raster, XYToLine GEODESIC. *Built 2026-12-10 (D-415), each MATCH:*
+   GeodeticDensify LOXODROME, GREAT_ELLIPTIC and NORMAL_SECTION; MinimumBoundingGeometry MBG_FIELDS of a convex hull;
+   Resample BILINEAR, CUBIC, MAJORITY and a new cell centre on an input cell's edge; later that day an extent that
+   is not a whole number of new cells, MAJORITY over the sixteen nearest cells, and MinimumBoundingGeometry CIRCLE as
+   Pro's 202 chords.
 9. **MigrateObjectIDTo64Bit** — a file geodatabase's OID field goes from length 4 to 8; a GeoPackage's object IDs are
    64-bit already and ListFields answers 4 before and after. A workspace difference; whether ListFields should answer 8
    for a GeoPackage OID needs Pro's answer on a GeoPackage.

@@ -682,6 +682,11 @@ Esri's server answers it and carried as `FeatureQuery.GroupExpressions` under th
 refuses one**, as Esri's server does ([D-301](../architecture-debt.md)). `SqlStaysOutOfTheQueryModelTests` permits the member and
 treats `BoundExpression` as carrying SQL wherever else it appears. True on PostGIS, false on GeoParquet.
 
+*Amended 2026-12-10 ([D-430](../architecture-debt.md)):* the grouped expression is answered as **`EXPR_1`, `EXPR_2`…**,
+as ArcGIS Online's and ArcGIS Enterprise 11.3's hosted layers answer it (both measured that day), not sampleserver6's
+`Expr1`. `StatisticExpression.GroupName` is the one place the name is written. INFERRED for registered layers, whose name
+in ArcGIS depends on the database.
+
 ### 4b. Everything else the query operation documents
 
 The same pass implemented the rest of the parameters, each against PostGIS:

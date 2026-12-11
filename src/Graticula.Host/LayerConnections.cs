@@ -832,6 +832,10 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
                 await TilePurgingWriter.BeforeAsync(store, scheme, edit.Batch, cancellation).ConfigureAwait(false)));
         }
 
+        await LockEveryTableAsync(
+                connection, transaction, [.. edits.Select(e => e.Layer.Definition.QuotedTable)], cancellation)
+            .ConfigureAwait(false);
+
         foreach (LayerEdit edit in edits)
         {
             // With the geometry kind, so Q-153's polygon repair runs here as it does through WriterFor.
@@ -871,6 +875,48 @@ internal sealed class LayerConnections : IServiceSources, IDisposable
 
         await TellEditedAsync(edits, outcomes, began, cancellation).ConfigureAwait(false);
         return outcomes;
+    }
+
+    /// <summary>
+    /// The first statement of a transaction across layers: a writer's lock on every table it will write, so a sync of any
+    /// of them counts it from its start rather than from when it reaches that table — D-498.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why:</b> a history row is stamped with its transaction's start, and a sync closes its generation only at writers
+    /// that hold one of its layers' tables, or began less than <c>OfflineReplicaEndpoints.OtherWritersFor</c> ago. A
+    /// transaction that spent longer than that on its first layers would reach a later one with rows stamped before a
+    /// generation already handed out. <c>ROW EXCLUSIVE</c> is the lock its writes take anyway, and conflicts with none of
+    /// another writer's.
+    /// </para>
+    /// <para>
+    /// <b>In a savepoint, and a refusal is not an error</b>: a role that may write only some of the tables, or a view whose
+    /// owner may not be locked through, still gets each edit's own answer from the writes, as before.
+    /// </para>
+    /// </remarks>
+    internal static async Task LockEveryTableAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<string> quotedTables, CancellationToken cancellation)
+    {
+        string[] tables = [.. quotedTables.Distinct(StringComparer.Ordinal)];
+
+        if (tables.Length < 2)
+        {
+            return;
+        }
+
+        await transaction.SaveAsync("graticula_lock", cancellation).ConfigureAwait(false);
+
+        try
+        {
+            await using NpgsqlCommand lockAll = new(
+                $"lock table {string.Join(", ", tables)} in row exclusive mode", connection, transaction);
+            await lockAll.ExecuteNonQueryAsync(cancellation).ConfigureAwait(false);
+            await transaction.ReleaseAsync("graticula_lock", cancellation).ConfigureAwait(false);
+        }
+        catch (PostgresException)
+        {
+            await transaction.RollbackAsync("graticula_lock", cancellation).ConfigureAwait(false);
+        }
     }
 
     /// <summary>After a transaction across layers commits, each layer's edit to the webhooks that listen (ADR-266).</summary>

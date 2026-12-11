@@ -27,8 +27,8 @@ the services are the product.
 with room to breathe. A *graticule* is the net of meridians and parallels drawn on a map;
 `Graticula` is the Medieval Latin word English borrowed it from.
 
-> **v1, and every commit is a release.** Owner decision, 2026-09-10: the version moves to
-> `1.0.0` and the patch advances on every commit, so `latest` is never behind the page you are
+> **v2, and every commit is a release.** Owner decision, 2026-09-10: the patch advances on every
+> commit; from 2026-12-11 the version is `2.0.x`, marking the MCP surface rather than any break, so `latest` is never behind the page you are
 > reading. What that buys is the thing it was bought for — before it, `latest` was 247 commits
 > and four schema migrations behind this README, and the publish endpoint documented below
 > answered **404** to anybody who followed it.
@@ -61,6 +61,7 @@ Eight ArcGIS service types, plus the portal surface Pro, the Maps SDK and the AP
 | **ArcGIS API for Python** | partial | `GIS(url, username, password)` signs in through the portal's OAuth page as it does against Portal ([ADR-076](docs/adr/ADR-076-oauth-for-registered-apps.md)); content search, `FeatureLayer.append` to a hosted layer ([ADR-105](docs/adr/ADR-105-arcgis-clients-append-through-uploads.md)), and an item's `update`, `delete` and `unshare` for a service or a web map ([ADR-214](docs/adr/ADR-214-the-portals-item-writes-do-what-they-answer.md)). **Not served:** `content.add` of a file, and user and group administration (`portals/self/users`, `community/createGroup`) |
 | **ArcGIS Experience Builder Developer Edition** | partial | Esri's builder, downloaded by the customer from Esri, signs in to this portal with an app registered under *Security › Apps*, builds on web maps and hosted layers here, and publishes experiences that sign their viewers in here — from its own server or downloaded onto any web server ([ADR-321](docs/adr/ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md), [deployment section 9](docs/deployment.md)). Needs `Graticula__AdvertiseOAuth=true`. Measured on 1.17. Esri's hosted Experience Builder is not part of it. |
 | **ArcGIS Maps SDK for JavaScript** | complete | An app whose portal is this server, on this origin or another ([ADR-072](docs/adr/ADR-072-cross-origin-reads-without-credentials.md) §5a), signs people in, opens saved web maps, and offers the basemap gallery and its default ([ADR-184](docs/adr/ADR-184-the-basemap-gallery-is-a-group.md)) |
+| **AI clients (MCP)** | partial | Claude Code, Claude Desktop and other MCP clients connect at `/mcp` over HTTP, or through the `graticula-mcp` stdio program, and act as the member whose token they send: 8 read tools, 3 edit tools and 13 administration tools, each a REST call the server checks and audits as usual. An administrator chooses the tiers in Studio ([ADR-341](docs/adr/ADR-341-an-ai-client-reaches-graticula-over-mcp.md), [docs/mcp.md](docs/mcp.md)). MCP 2025-11-25; no MCP OAuth sign-in, and the stdio program is built from source |
 
 Around them: members, roles with editable privileges, groups and item sharing, with every
 mutation audited and the log queryable; **webhooks**, an organisation's and a feature service's, posted signed to an
@@ -243,7 +244,7 @@ is checked rather than remembered.
 ```bash
 # Optional: pin a release rather than following `latest`. Both images are on GHCR and
 # compose.yaml pulls them; with no network it builds from this repository instead.
-export GIS_TAG=1.0.0
+export GIS_TAG=2.0.0
 
 # 1. A key to seal registered data source credentials. There is no default, deliberately:
 #    a published default key would make every credential in every deployment that forgot

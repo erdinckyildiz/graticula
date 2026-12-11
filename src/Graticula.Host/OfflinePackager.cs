@@ -252,6 +252,9 @@ internal static class OfflinePackager
                     Attachments = token => request.ReturnAttachments && shape.HasAttachments && p.Filter.Option != "none"
                         ? OfflineReplicaEndpoints.AttachmentsAsync(connections, p, shape, moment, token)
                         : OfflineReplicaEndpoints.Empty<OfflineAttachment>(),
+
+                    // D-472: the field groups and values the layer serves, which the file keeps for an offline form.
+                    ContingentValues = ContingentValueEndpoints.ServedFor(p.Layer, p.Described),
                 });
             }
 

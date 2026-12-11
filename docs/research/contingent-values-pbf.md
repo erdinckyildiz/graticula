@@ -92,8 +92,11 @@ the date codes below** — which the map then explained.
 | Date range | `CarsSubtypesCvDateRange`: field 3, two little-endian doubles equal to the JSON's milliseconds (`-315619200000`, `1609459200000`) |
 | Date code | The same layer: field 8, a double. 43466.0 where JSON says `1546300800000` (2019-01-01): days since 1899-12-30, the OLE Automation date. Fourteen of fourteen agree, including `24108.0` for `-126230400000` (1966-01-01) |
 
-**Not observed:** a code on a Double, Single or BigInteger field; a range on a Single or BigInteger field; a Double range
-with a fractional bound; a GUID or date-only field in a group. ADR-314 §5.3 writes those as `Any` (D-484).
+| Double code *(2026-12-10)* | `Government_Centre_Tree_Inventory_Tree_Features/0` (services3.arcgis.com) and `OpenData_WaterInfrastructure/20`, `/21` (services2.arcgis.com): field 7, wire type 1, the code as an IEEE double — 0.4, 0.6, 0.8, 1, 1.1 on the first, whole numbers to 5000 on the others. Every Double code on four layers agreed with its JSON |
+
+**Not observed:** ~~a code on a Double,~~ a code on a Single or BigInteger field; a range on a Single or BigInteger field; a Double range
+with a fractional bound; a GUID or date-only field in a group. ADR-314 §5.3 writes those as `Any` (D-484). *A second search on
+2026-12-10 (about 9,300 feature services, about 120 layers with contingent values) found Double codes and none of the rest.*
 
 ## 4. What the protobuf answer leaves out, and where a client finds it *(measured)*
 
@@ -136,7 +139,8 @@ domain as `{}`. Both combine with `compactFormat=false`, which keeps `domainDict
 
 ## 6. What this does not tell
 
-- Whether ArcGIS Enterprise writes the same bytes as ArcGIS Online (D-485).
-- The four unobserved field types (D-484).
+- Whether ArcGIS Enterprise writes the same bytes as ArcGIS Online (D-485). No public Enterprise layer with contingent
+  values was found on 2026-12-10 (ADR-314 §5.8 item 7).
+- ~~The four unobserved field types (D-484).~~ The three still unobserved: Single, BigInteger, a fractional Double range (D-484).
 - What a client does with any of it. Field Maps 26.2.2 asks for `f=pbf` (measured by the lead, 2026-11-23); whether it
   narrows a list from this server's answer is ADR-314 condition 1.

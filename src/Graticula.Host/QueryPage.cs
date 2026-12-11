@@ -704,7 +704,7 @@ internal static class QueryPage
             defaultTrue: false);
 
         Text(body, "gdbVersion", "gdbVersion", q["gdbVersion"], string.Empty,
-            disabled: "There is no version tree.");
+            disabled: "There is no version tree; no layer here is versioned, so the default version is read whatever is named.");
 
         // The layer's answer too since 2026-09-19 — ADR-078: a hosted layer whose owner turned its
         // history on answers a moment in the past, and every other layer refuses one.

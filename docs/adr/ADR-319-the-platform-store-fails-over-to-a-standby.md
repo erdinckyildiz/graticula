@@ -115,10 +115,14 @@ moves the selection into the client, where the epoch check can also live.
   primary's.
 - **"A node can still be partitioned in a way the rule does not see."** A node the deciding node cannot ask holds
   the failover (§5.4) rather than being assumed down — the conservative failure, which costs availability (a human
-  then promotes, §5.7) and never consistency. D-497.
+  then promotes, §5.7) and never consistency. D-497 — since 2026-12-10 not a node that was **stopped on purpose**, which
+  says so as it stops (§5.4's amendment); still a node that is running and silent.
 - **"A brand-new node remembers no timeline."** True, and a node started for the first time while the new primary
   is unreachable and the old one has returned unfenced would accept the old one. Narrow — it needs a new node, a
-  returned old primary, an unreachable new one and no running node to have fenced it — and recorded as D-496.
+  returned old primary, an unreachable new one and no running node to have fenced it — and recorded as D-496,
+  **repaid 2026-12-10**: such a node reads the site's timeline from the shared server directories, and where there are
+  none it writes to no primary until it has reached every host (§5.3's amendment). A node that remembers an *older*
+  timeline — it was down through a failover — is the same case one step removed, and is D-564.
 - **"Hand-written failover is how databases get corrupted."** The parts that would corrupt are PostgreSQL's own —
   `pg_promote()`, timelines, `pg_rewind` — and none is reimplemented. What is written here is the decision of *when*
   and the refusal of *where*, both tested against real clusters (conditions 1–4).
@@ -186,6 +190,38 @@ its own count. *INFERRED (§5.12 item 4).*
   the new one is unreachable and nothing else is running. `A_node_that_never_ran_reads_the_sites_timeline_and_never_writes_to_a_returned_old_primary`.
   A site without shared directories — a single node, which has its state path — is as before. *INFERRED (§5.12 item
   13): the file's place and name, and merging by the higher value.*
+- *A node with no remembered timeline and no shared directories* ([D-496](../architecture-debt.md), the rest, repaid
+  the same night). There is nowhere off the store to read a timeline from, so such a node — and only such a node:
+  one that remembers nothing at all when it is first about to serve — **writes to no primary until one round of probes
+  has reached every host the store names**. By then whatever timelines exist have been seen and any primary below the
+  newest fenced (§5.6), and primaries are judged by timeline alone again. Until then every primary is refused with a
+  sentence that says why (`StoreEpoch.RequireWitness`, event 2569), and the node refuses to serve as
+  `store-unreachable` (ADR-318), re-checking every ten seconds. `A_node_that_remembers_nothing_writes_to_no_primary_until_it_has_reached_every_host`:
+  the D-496 case without shared directories — the node refused, wrote no row to the returned old primary in twelve
+  seconds of refusing, and served on the new primary, the old one fenced, once the new one returned; without the rule
+  it took the old primary for the primary and served on it. **The price**: a node started for the first time while the
+  standby is down does not serve until the standby is back; the sentence says to start the standby, or to name only
+  the primary in `Graticula:PlatformStore` while there is none. A node that has served once, or that reads the site's
+  file, never pays it. Commands (`migrate`, `store promote`) are not held, since `store promote` is run exactly when a
+  host is out of reach. *INFERRED (§5.12 item 15).*
+
+**Amended 2026-12-11 — a node that slept through a failover** ([D-564](../architecture-debt.md), narrowed). A node that
+served on timeline 1, was stopped, and slept through a promotion to timeline 2 remembers 1, so timeline alone lets it
+write to an old primary that came back while the new one is out of reach. A returned old primary that *crashed* has one
+mark a node can read without the store's other host: it **restarted**. Every round of probes now reads
+`pg_postmaster_start_time()` too, and a node keeps the start of the primary it writes to — newest timeline, unfenced —
+in `store-primary.json` beside `store-epoch.json` in its own state path (`StoreEpoch.SeenPrimary`). After its first
+round, once per process, a node that finds that primary on the remembered timeline **restarted since it last saw it,
+while some host the store names does not answer**, writes to no primary until a round reaches every host — D-496's
+wait, entered for this reason (`StoreEpoch.RequireWitnessForRestart`, event 2571, the refusal saying *restarted since
+this node last wrote to it*). The start is not updated during that wait, so a node restarted again before it resolves
+still sees it. `A_node_that_slept_through_a_failover_does_not_write_to_the_returned_old_primary`: of two nodes, one
+stopped on purpose, the other promoted the standby, then it and the new primary went and the old primary came back
+read-write; the sleeper refused, left its row on the old primary untouched for twelve seconds, and served on the new
+primary — the old one fenced — once it returned. Without the rule it served on the old primary. **The price**: the
+same wait when the primary restarted while the node was down and the standby is out of reach (a whole-site power cut
+whose standby comes up last waits for the standby). **What is left**: an old primary that was cut off rather than
+stopped has not restarted, and is still left to a running node's fence. *INFERRED (§5.12 item 17).*
 
 ### 5.4 Who decides to promote: the standby and every node, unanimously
 
@@ -208,6 +244,27 @@ the primary's replication lag.
    the other promoted beside a primary it could still reach (found by condition 3's two-node test, fixed the same
    day). **A node that does not answer holds the failover** — it might be partitioned from us and still writing to
    the primary. *(D-497.)*
+
+**Amended 2026-12-10 — a node stopped on purpose is not a silent witness** ([D-497](../architecture-debt.md)'s bounded
+half). The witnesses are the nodes seen in the last 30 s, read every heartbeat while the primary answers and kept as
+they were once it does not; so a node stopped up to about 40 s before the primary was lost held the failover. A
+graceful stop now writes the node's row as seen 30 s ago and announces the change (ADR-012 item 6's amendment), and a
+node that hears it reads its witnesses again at its next round, a second later, rather than at its next heartbeat.
+`A_node_stopped_on_purpose_before_the_primary_is_lost_does_not_hold_the_failover`: of two nodes, `ha-b` stopped
+gracefully, the primary killed 1.5 s after it exited; `ha-a` promoted the standby with no word of `ha-b`, and the
+failover is recorded *automatic*. Without the stop's write and announcement the same test held the failover for the
+whole minute. **Not changed**: a node that is running and does not answer still holds it (§2 A's witness, or a
+majority rule, is a decision and not a repair), and a stop less than a round before the loss can still be missed.
+*INFERRED (§5.12 item 16).*
+
+**Amended 2026-12-11 — the second before the next round** ([D-497](../architecture-debt.md)'s sub-second residue). A stop
+now announces a second kind beside the machine's change, `left`, in the same statement, and a node that hears it takes
+the stopped node off its witnesses **at once** (`StoreFailover.Departed`), not at its next round's read of the store —
+which never comes if the primary is lost in between. `A_node_stopped_the_moment_before_the_primary_is_lost_does_not_hold_the_failover`:
+the primary killed the moment the stopping node logged that it had told the site; the other promoted, automatically, with
+no word of it. A node of an older version ignores the kind it does not know and still hears the machine's change. **What
+is left** is only the round trip between the stop's row and its announcement, and the half of the row this does not
+touch: a node that is running and does not answer. *INFERRED (§5.12 item 18).*
 
 Then the node calls `pg_promote(true, 60)` on the standby, clears any fence the standby inherited (§5.6), writes a
 row to `store_failover` (migration 148, given 149 and renumbered at the merge) on the new primary — when, from where to where, the timeline, which node
@@ -243,7 +300,7 @@ things keep it from being written:
 2. **Fenced within a second** by any node's `StoreFailover` that sees two read-write hosts of one system: the one on
    the lower timeline gets `ALTER SYSTEM SET default_transaction_read_only = on` and a configuration reload, through
    the maintenance role. Npgsql's `ReadWrite` then never selects it (§4), whatever a node remembers — including a node
-   that remembers nothing (D-496 was the case where no running node is there to fence it; since 2026-12-10 a node that never ran reads the site's timeline from the shared server directories, §5.3).
+   that remembers nothing (D-496 was the case where no running node is there to fence it; since 2026-12-10 a node that never ran reads the site's timeline from the shared server directories, and where there are none it writes to no primary until it has reached every host, §5.3).
 
 The fence stays until the host is rejoined (§5.8). Promotion clears it on the host promoted
 (`ALTER SYSTEM RESET default_transaction_read_only`), so a host fenced once can be promoted later.
@@ -335,6 +392,16 @@ standby is configured and links deployment.md §1.6.
     higher value per system (§5.3 amendment, D-496).
 14. The compose wrapper **does not reclone by itself** when `pg_rewind` fails: it stops with a sentence saying how,
     because recloning discards the volume (§5.9, condition 7).
+15. A node that **remembers no timeline at all** when it first serves, and has no site file to read one from, writes
+    to no primary until one round of probes has reached **every** host; it then judges by timeline alone. The price is
+    a first start that waits for a down standby (§5.3 amendment, D-496).
+16. A node **stopped on purpose** marks itself down by writing its row as last seen 30 s ago, and announces it; its
+    peers re-read their witnesses at their next one-second round (§5.4 amendment, D-497).
+17. A node that remembers a timeline and finds the primary on it **restarted since it last saw it**, while a host does
+    not answer, waits as item 15's node does; the start it saw is kept in **`store-primary.json`** in its own state path,
+    not in the shared directories (§5.3 amendment of 2026-12-11, D-564).
+18. A node stopping on purpose also announces **`left`**, and its peers drop it from their witnesses on hearing it,
+    without reading the store (§5.4 amendment of 2026-12-11, D-497).
 
 **Confirmed by the owner 2026-12-10**, the `INFERRED` items added on the night of 2026-12-10: §5.12 items 12–14 — the 30-second re-check, the timeline in `store-epoch.json`, no reclone by itself when `pg_rewind` fails. Asked as one question with the night's other readings: *"Hepsi yazıldığı gibi"*. The marking is kept as the record of how each was decided.
 
@@ -440,7 +507,8 @@ nodes already form. The server's refusal of an old timeline helps in front of an
 
 **Negative.** A deployment with a standby runs two databases and must keep their versions together. Asynchronous
 replication loses what was not shipped. A held failover needs a human. A brand-new node is the one that can be
-fooled (D-496). Every physical connection to a two-host store costs one round trip more.
+fooled (D-496), and since 2026-12-10 one that waits instead: started with nothing remembered and no shared directories,
+it serves only once it has reached every host. Every physical connection to a two-host store costs one round trip more.
 
 **Ports created.** None: no Tier 2 library is adopted. Npgsql is already the store's driver.
 
@@ -466,7 +534,9 @@ through an outage), ADR-193 (backups dump the primary).
 
 - A deployment needs more than one standby, or reads from the standby: the capacity ADR, and probably a failover
   manager (§2 A).
-- A held failover (D-497) is reported from a real deployment.
+- A held failover (D-497) is reported from a real deployment — since 2026-12-10, one held by a node that is running
+  and silent, since a node stopped on purpose no longer holds it.
+- A node that served once is seen to write to a returned old primary after a failover it slept through (D-564).
 - A writer other than Graticula nodes has to be protected: §2 A's leader key is then the honest answer.
 - The ~12 s to the first write (condition 1) is found to be mostly the store breaker's ten seconds: closing the
   breaker when a promotion is seen is then the change, decided with ADR-007.

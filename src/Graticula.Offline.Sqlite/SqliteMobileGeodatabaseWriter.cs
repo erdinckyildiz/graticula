@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Api.ArcGis.Offline;
+using Graticula.Api.ArcGis.Pbf;
 using Graticula.Geometries;
 
 namespace Graticula.Offline.Sqlite;
@@ -74,14 +75,17 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
                 }
 
                 fieldDomains[field.Name] = domain.Name;
-                if (!domains.ContainsKey(domain.Name))
+                WriteDomain(file, domains, domain, field.EsriType);
+            }
+
+            // D-600: and each subtype's, which the dataset names too.
+            var subtypeDomains = new List<string>();
+            foreach (OfflineSubtypeField given in layer.Subtypes?.Types.SelectMany(t => t.Fields) ?? [])
+            {
+                if (given.Domain is { } domain && layer.Fields.FirstOrDefault(f => f.Name == given.Field) is { } field)
                 {
-                    domains[domain.Name] = domain switch
-                    {
-                        OfflineCodedDomain coded => file.Item("Coded Value Domain", coded.Name, string.Empty, ItemXml.CodedDomain(coded, field.EsriType)).Uuid,
-                        OfflineRangeDomain range => file.Item("Range Domain", range.Name, string.Empty, ItemXml.RangeDomain(range, field.EsriType)).Uuid,
-                        _ => throw new NotSupportedException($"The domain {domain.Name} is of a kind an offline copy does not carry."),
-                    };
+                    subtypeDomains.Add(domain.Name);
+                    WriteDomain(file, domains, domain, field.EsriType);
                 }
             }
 
@@ -99,6 +103,8 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             file.RowidGenerator(rows.Registration, rows.Count > 0 ? rows.MaxObjectId + 1 : 1, rows.Count > 0 ? rows.MaxObjectId : 1);
 
             string fields = string.Concat(layer.Fields.Select(f => ItemXml.Field(f, fieldDomains.GetValueOrDefault(f.Name))));
+            (string groups, byte[]? contingentValues) = ContingentValuesOf(layer);
+            string subtypes = ItemXml.Subtypes(layer.Subtypes, layer.Fields, d => d.Name);
             int dsid = file.NextItemId;
             string itemName = $"main.{table}";
             string itemUuid;
@@ -106,18 +112,19 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             if (geometry is not null)
             {
                 fields += ItemXml.Field(new OfflineField(Shape, "esriFieldTypeGeometry", null, null, true, null), null);
-                (string uuid, int id) = WriteFeatureClassItem(file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, "10.2");
+                (string uuid, int id) = WriteFeatureClassItem(
+                    file, rows, geometry, itemName, dsid, fields, layer.Extent, registered, "10.2", groups, contingentValues, subtypes);
                 itemUuid = uuid;
                 layerId = id;
             }
             else
             {
-                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, "10.2");
-                itemUuid = file.Item("Table", itemName, "\\" + itemName, definition).Uuid;
+                string definition = ItemXml.Table(itemName, dsid, layer.ObjectIdField, fields, globalId, registered, "10.2", groups, subtypes);
+                itemUuid = file.Item("Table", itemName, "\\" + itemName, definition, contingentValues: contingentValues).Uuid;
             }
 
             file.Relate("DatasetInFolder", file.Root, itemUuid);
-            foreach (string domain in fieldDomains.Values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+            foreach (string domain in fieldDomains.Values.Concat(subtypeDomains).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
             {
                 file.Relate("DomainInDataset", itemUuid, domains[domain]);
             }
@@ -159,6 +166,22 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
         file.Finish([]);
     }
 
+    /// <summary>Writes a domain's item once, by its name in the file.</summary>
+    private static void WriteDomain(GeodatabaseBuilder file, Dictionary<string, string> domains, OfflineDomain domain, string esriType)
+    {
+        if (domains.ContainsKey(domain.Name))
+        {
+            return;
+        }
+
+        domains[domain.Name] = domain switch
+        {
+            OfflineCodedDomain coded => file.Item("Coded Value Domain", coded.Name, string.Empty, ItemXml.CodedDomain(coded, esriType)).Uuid,
+            OfflineRangeDomain range => file.Item("Range Domain", range.Name, string.Empty, ItemXml.RangeDomain(range, esriType)).Uuid,
+            _ => throw new NotSupportedException($"The domain {domain.Name} is of a kind an offline copy does not carry."),
+        };
+    }
+
     private static void QueueIndexes(GeodatabaseBuilder file, GeodatabaseTable table, bool archived)
     {
         int r = table.Registration;
@@ -186,7 +209,8 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
     /// </summary>
     internal static (string Uuid, int LayerId) WriteFeatureClassItem(
         GeodatabaseBuilder file, GeodatabaseTable rows, TableGeometry geometry, string itemName, int dsid, string fields,
-        Envelope? layerExtent, bool changeTracked, string clientVersion)
+        Envelope? layerExtent, bool changeTracked, string clientVersion, string fieldGroups = "", byte[]? contingentValues = null,
+        string subtypes = "")
     {
         foreach (string sql in TableStatements.SpatialIndexTriggers(rows.Name, Shape))
         {
@@ -205,14 +229,36 @@ public sealed class SqliteMobileGeodatabaseWriter : IMobileGeodatabaseWriter
             : ItemXml.Extent(extent.MinX, extent.MinY, extent.MaxX, extent.MaxY, z?.Min, z?.Max, reference);
         string definition = ItemXml.FeatureClass(
             itemName, dsid, rows.ObjectId, fields, rows.GlobalId, changeTracked, clientVersion,
-            geometry.GeometryType, Shape, geometry.HasZ, geometry.HasM, extentXml, reference);
+            geometry.GeometryType, Shape, geometry.HasZ, geometry.HasM, extentXml, reference, fieldGroups, subtypes);
 
         (byte[]? shape, Envelope bounds) = rows.Extent is null ? (null, Envelope.Empty) : ItemShape(extent, geometry);
         string uuid = file.Item(
             "Feature Class", itemName, "\\" + itemName, definition,
             subtype1: 1, subtype2: TableStatements.ItemShapeType(geometry.GeometryType), info1: Shape,
-            shape: shape, shapeBounds: bounds).Uuid;
+            shape: shape, shapeBounds: bounds, contingentValues: contingentValues).Uuid;
         return (uuid, layerId);
+    }
+
+    /// <summary>
+    /// A layer's field groups as its dataset definition carries them, and its values as <c>GDB_Items.ContingentValues</c>
+    /// carries them — D-472. Both are empty for a layer without a definition, so its item is written as before.
+    /// </summary>
+    /// <remarks>
+    /// The blob is the <c>Definition</c> message of the protobuf answer (ADR-314), and the groups are the served ones, so the
+    /// file says what the layer serves — drift left out, retired values kept and marked.
+    /// </remarks>
+    internal static (string FieldGroups, byte[]? Blob) ContingentValuesOf(OfflineLayer layer)
+    {
+        // Values that name subtypes go only where the file names the subtypes too (D-600, repaid 2026-12-11): a layer
+        // whose subtypes did not come with it is left without them, rather than written naming codes the file lacks.
+        if (layer.ContingentValues is not { Groups.Count: > 0 } served || (served.HasSubType && layer.Subtypes is null))
+        {
+            return (string.Empty, null);
+        }
+
+        string groups = ItemXml.FieldGroups(served.Groups.Select(g =>
+            (g.Name, g.Restrictive, (IReadOnlyList<string>)[.. g.Fields.Select(f => f.Name)])));
+        return (groups, ContingentValuesPbf.WriteDefinition(served));
     }
 
     /// <summary>

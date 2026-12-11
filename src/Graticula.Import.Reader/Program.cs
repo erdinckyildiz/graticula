@@ -511,6 +511,7 @@ internal static class Program
         }
 
         Bound(path);
+        Contingent(path);
 
         return new { path, layers = 2, tables = 1, attachments = FixtureAttachments.Length, features = written };
     }
@@ -642,6 +643,95 @@ internal static class Program
         opened.FlushCache();
     }
 
+    /// <summary>
+    /// The contingent values the fixture gives <c>places</c> (ADR-312 §5.8, D-473): <c>GDB_Items.ContingentValues</c>
+    /// as the message ArcGIS Pro writes, read by hand from <c>docs/research/mobile-geodatabase-format.md</c> §7's table
+    /// rather than copied from a file Pro wrote.
+    /// </summary>
+    /// <remarks>
+    /// <code>
+    /// place_values (count, seen, area)
+    ///   1  range 3–15 (member 2) · range 2026-01-01–2026-12-31 in OLE days 46023–46387 (member 2) · 4.5 (member 7)
+    ///   2  6 (member 5) · 2026-09-03, OLE day 46268 (member 8) · range 1.5–7.5 (member 3)
+    ///   3  retired · 9 (member 5) · ANY (no member) · NULL (member 1), on the one column a row leaves empty
+    /// place_names (name)
+    ///   4  'places 1' (member 10, string 0) · 5  'places 2' (member 10, string 1)
+    /// </code>
+    /// </remarks>
+    private const string FixtureContingentValues =
+        "0A6C0A0C706C6163655F76616C756573125C0A210801220612040806101E220A1208088ECF0510E6D40522093900000000000012400A270802"
+        + "2202280C220941000000008097E64022141A1209000000000000F83F110000000000001E400A0E0803180122022812220022020A000A1F0A0B"
+        + "706C6163655F6E616D657312100A060804220250000A060805220250011208706C6163657320311208706C616365732032";
+
+    /// <summary>
+    /// Gives the fixture's <c>places</c> two field groups and their contingent values — ADR-312 §5.8, D-473.
+    /// </summary>
+    /// <remarks>
+    /// <b>GDAL writes neither, so the catalogue is edited after it.</b> GDAL's writer makes <c>GDB_Items</c> without the
+    /// <c>ContingentValues</c> column ArcGIS Pro's has (measured 2026-12-11 against GDAL 3.12), so the column is added,
+    /// and the <c>FieldGroups</c> element Pro writes in a table's definition is appended to <c>places</c>' — what the
+    /// import reads is then where an archive from Pro keeps them. As with the domain above, this tests everything from the
+    /// catalogue to the served layer, and not Pro's writer.
+    /// </remarks>
+    private static void Contingent(string path)
+    {
+        using Dataset opened = Gdal.OpenEx(
+                path, (uint)(GdalConst.OF_VECTOR | GdalConst.OF_UPDATE), ["OpenFileGDB"], ["LIST_ALL_TABLES=YES"], null)
+            ?? throw new InvalidOperationException($"GDAL could not reopen the fixture it just wrote at '{path}'.");
+
+        using Layer items = opened.GetLayerByName("GDB_Items")
+            ?? throw new InvalidOperationException("The fixture has no GDB_Items table.");
+
+        using (FieldDefn column = new("ContingentValues", FieldType.OFTBinary))
+        {
+            if (items.CreateField(column, 1) != 0)
+            {
+                throw new InvalidOperationException("GDAL refused to add the ContingentValues column to GDB_Items.");
+            }
+        }
+
+        System.Xml.Linq.XNamespace xsi = "http://www.w3.org/2001/XMLSchema-instance";
+
+        System.Xml.Linq.XElement Group(string name, bool restrictive, params string[] fields) =>
+            new("FieldGroup", new System.Xml.Linq.XAttribute(xsi + "type", "typens:FieldGroup"),
+                new System.Xml.Linq.XElement("Name", name),
+                new System.Xml.Linq.XElement("Fields", new System.Xml.Linq.XAttribute(xsi + "type", "typens:Names"),
+                    fields.Select(f => new System.Xml.Linq.XElement("Name", f))),
+                new System.Xml.Linq.XElement("IsEditingRestrictive", restrictive ? "true" : "false"));
+
+        items.ResetReading();
+
+        for (Feature? item = items.GetNextFeature(); item is not null; item = items.GetNextFeature())
+        {
+            using (item)
+            {
+                if (item.GetFieldAsString("Name") != "places")
+                {
+                    continue;
+                }
+
+                System.Xml.Linq.XDocument definition = System.Xml.Linq.XDocument.Parse(item.GetFieldAsString("Definition"));
+                definition.Root!.Add(new System.Xml.Linq.XElement(
+                    "FieldGroups", new System.Xml.Linq.XAttribute(xsi + "type", "typens:ArrayOfFieldGroup"),
+                    Group("place_values", true, "count", "seen", "area"),
+                    Group("place_names", false, "name")));
+
+                item.SetField("Definition", definition.ToString(System.Xml.Linq.SaveOptions.DisableFormatting));
+                item.SetFieldBinaryFromHexString("ContingentValues", FixtureContingentValues);
+
+                if (items.SetFeature(item) != 0)
+                {
+                    throw new InvalidOperationException("GDAL refused to write the fixture's contingent values.");
+                }
+
+                opened.FlushCache();
+                return;
+            }
+        }
+
+        throw new InvalidOperationException("The fixture's catalogue has no item for 'places'.");
+    }
+
     /// <summary>One layer of the fixture, with its fields and a handful of features.</summary>
     /// <param name="into">The geodatabase.</param>
     /// <param name="reference">EPSG:4326.</param>
@@ -687,7 +777,11 @@ internal static class Program
 
             feature.SetField("name", $"{name} {i}");
             feature.SetField("count", i * 3);
+            // Every place has an area, though the fixture's contingent value 3 offers NULL on it: the import must leave
+            // `area` nullable rather than refuse the archive's definition (D-601). Until 2026-12-11 the fifth place had
+            // none, which is how the fixture stepped round that refusal.
             feature.SetField("area", i * 1.5);
+
             feature.SetField("seen", 2026, 9, 3, 12, 0, 0, 0);
 
             double x = 32.0 + (i * 0.01);
@@ -849,6 +943,9 @@ internal static class Program
 
             // The table's subtypes, with the archive's own field names; the importer maps them.
             subtypes = catalog.Subtypes(layerName, ownDomains),
+
+            // Its field groups and contingent values (ADR-312 §5.8), also with source field names.
+            contingentValues = catalog.ContingentValues(layerName),
             catalogUnread = catalog.Unread,
         });
 

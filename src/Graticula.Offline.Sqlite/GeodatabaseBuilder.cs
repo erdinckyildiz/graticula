@@ -23,7 +23,8 @@ internal sealed record GeodatabaseItem(
     string? Info2,
     string? Definition,
     byte[]? Shape,
-    Envelope ShapeBounds);
+    Envelope ShapeBounds,
+    byte[]? ContingentValues = null);
 
 /// <summary>
 /// One mobile geodatabase being written: the system tables, the catalogue, the registries, and the statements that
@@ -234,7 +235,8 @@ internal sealed class GeodatabaseBuilder : IDisposable
     public (string Uuid, int ObjectId) Item(
         string type, string name, string path, string? definition, string? url = "", int properties = 1,
         int? subtype1 = null, int? subtype2 = null, string? info1 = null, string? info2 = null,
-        byte[]? shape = null, Envelope shapeBounds = default, string? physicalName = null, string? uuid = null)
+        byte[]? shape = null, Envelope shapeBounds = default, string? physicalName = null, string? uuid = null,
+        byte[]? contingentValues = null)
     {
         if (!_itemTypes.TryGetValue(type, out string? typeUuid))
         {
@@ -244,7 +246,7 @@ internal sealed class GeodatabaseBuilder : IDisposable
         uuid ??= FileValues.NewGuid();
         Items.Add(new GeodatabaseItem(
             uuid, typeUuid, name, physicalName ?? name.ToUpperInvariant(), path, url, properties, subtype1, subtype2,
-            info1, info2, definition, shape, shapeBounds));
+            info1, info2, definition, shape, shapeBounds, contingentValues));
         return (uuid, Items.Count);
     }
 
@@ -301,9 +303,9 @@ internal sealed class GeodatabaseBuilder : IDisposable
         {
             GeodatabaseItem it = Items[i];
             Execute(
-                "insert into GDB_Items (ObjectID, UUID, Type, Name, PhysicalName, Path, Url, Properties, Defaults, DatasetSubtype1, DatasetSubtype2, DatasetInfo1, DatasetInfo2, Definition, Documentation, ItemInfo, ContingentValues, Shape) values ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,NULL,$p8,$p9,$p10,$p11,$p12,NULL,NULL,NULL,$p13)",
+                "insert into GDB_Items (ObjectID, UUID, Type, Name, PhysicalName, Path, Url, Properties, Defaults, DatasetSubtype1, DatasetSubtype2, DatasetInfo1, DatasetInfo2, Definition, Documentation, ItemInfo, ContingentValues, Shape) values ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,NULL,$p8,$p9,$p10,$p11,$p12,NULL,NULL,$p14,$p13)",
                 i + 1, it.Uuid, it.Type, it.Name, it.PhysicalName, it.Path, it.Url, it.Properties, it.Subtype1, it.Subtype2,
-                it.Info1, it.Info2, it.Definition, it.Shape);
+                it.Info1, it.Info2, it.Definition, it.Shape, it.ContingentValues);
             if (it.Shape is not null && !it.ShapeBounds.IsEmpty)
             {
                 Envelope b = it.ShapeBounds;
