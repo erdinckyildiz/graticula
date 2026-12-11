@@ -184,7 +184,8 @@ public sealed class DirectorySignInConformanceTests : ArcGisClient
             Assert.True(mapped == 200, $"Mapping answered {mapped}: {mapSaid}");
 
             // ---- off: memberOf alone, so the group around Planners is not reached ----
-            Assert.Equal(HttpStatusCode.OK, (await PasswordAsync(root, uid, password)).Status);
+            HttpStatusCode off = (await PasswordAsync(root, uid, password)).Status;
+            Assert.True(off == HttpStatusCode.OK, $"Signing in with nested groups off answered {off}; the directory's faults: [{string.Join("; ", ldap.Faults)}]");
             Assert.False(await InGroupAsync(group, uid), "With nested groups off, a group inside a group was followed.");
             Assert.Contains("viewer", (await MemberAsync(uid)).GetProperty("roles").ToString(), StringComparison.Ordinal);
             Assert.Equal(0, ldap.ChainSearches);
@@ -195,7 +196,8 @@ public sealed class DirectorySignInConformanceTests : ArcGisClient
             Assert.True(changed == 200, $"Turning nested groups on answered {changed}: {changeSaid}");
             Assert.True(JsonDocument.Parse(changeSaid).RootElement.GetProperty("nestedGroups").GetBoolean());
 
-            Assert.Equal(HttpStatusCode.OK, (await PasswordAsync(root, uid, password)).Status);
+            HttpStatusCode on = (await PasswordAsync(root, uid, password)).Status;
+            Assert.True(on == HttpStatusCode.OK, $"Signing in with nested groups on answered {on}; the directory's faults: [{string.Join("; ", ldap.Faults)}]");
             Assert.True(await InGroupAsync(group, uid), "With nested groups on, All-GIS around Planners did not join its group here.");
             Assert.Contains("publisher", (await MemberAsync(uid)).GetProperty("roles").ToString(), StringComparison.Ordinal);
             Assert.True(ldap.ChainSearches > 0, "The directory was never asked for transitive membership.");

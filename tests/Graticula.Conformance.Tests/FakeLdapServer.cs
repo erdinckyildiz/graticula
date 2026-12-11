@@ -156,7 +156,26 @@ internal sealed class FakeLdapServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// What broke a connection on this side: an exception in a request's handling closes the connection, and the server's
+    /// client then reports only that the directory is unavailable. Kept so a failing test can say which (2026-12-11: one
+    /// sign-in of the nested-groups test failed so in 591 ms on CI, and nothing said why).
+    /// </summary>
+    public ConcurrentQueue<string> Faults { get; } = new();
+
     private async Task ServeAsync(TcpClient client)
+    {
+        try
+        {
+            await ServeOneAsync(client).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            Faults.Enqueue($"{e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    private async Task ServeOneAsync(TcpClient client)
     {
         using (client)
         {
