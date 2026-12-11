@@ -298,11 +298,18 @@ free win.
 
 1. **Driven end to end.** A conformance test against a fixture: `initialize`, `tools/list` per tier and per role, a read,
    an edit, an administration call, a refusal for a member without the privilege, the off switch, and the audit row of
-   an MCP write carrying `transport: mcp`.
+   an MCP write carrying `transport: mcp`. **DISCHARGED 2026-12-11**: `McpToolsThroughTheServerTests`, six tests, pass
+   against the fixture — the handshake and the door, the listing per switch and role, a read, `apply_edits` with its
+   audit rows saying `transport: mcp`, the administration calls with a refusal for a member without the privilege, and
+   a service stopped and started.
 2. **Relayed by the stdio program.** A test launches `Graticula.Mcp.Stdio` as a process against the fixture and relays a
-   whole session (initialize, notification, list, call).
+   whole session (initialize, notification, list, call). **DISCHARGED 2026-12-11**: `TheMcpBridgeRelaysASessionTests`,
+   two tests, pass against the fixture — a whole session relayed, and a refused token answered with the request's id.
 3. **A real MCP client.** Claude Code (or another MCP client) is configured as `docs/mcp.md` says and calls a tool on a
-   fixture over each transport.
+   fixture over each transport. **DISCHARGED 2026-12-11**: Claude Code 2.1.295 in print mode with `--mcp-config`, once
+   with an `http` entry (the bearer header) and once with a `stdio` entry launching `Graticula.Mcp.Stdio.dll`, called
+   `whoami`, `list_services` and `describe_service` on the fixture and reported the signed-in member, the folders and
+   `hosted/ci_many`'s first layer as the server holds them.
 4. **The 2026-07-28 revision** (dual-era: `server/discover`, per-request `_meta`) — [D-634](../architecture-debt.md).
 5. **MCP authorization** (OAuth 2.0 protected-resource metadata, so a remote connector can sign in) —
    [D-635](../architecture-debt.md).
