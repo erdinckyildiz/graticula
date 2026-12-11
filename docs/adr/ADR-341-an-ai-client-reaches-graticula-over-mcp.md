@@ -208,7 +208,7 @@ and `resources/read` returns what `describe_service` returns.
 ### 5.7 The switch
 
 `GET/PUT /admin/settings/mcp` (privilege `admin:manageServer`, audited `server.settings`) holds whether MCP answers at
-all and which of the edit and administration tiers it offers; Studio shows it on *Organization › Settings*. When off,
+all and which of the edit and administration tiers it offers; Studio shows it on *Organization › General* (`/studio/general`), in its own card, *AI clients (MCP)*. When off,
 `/mcp` answers 404 with a JSON-RPC error naming the setting. A tier turned off is absent from `tools/list` and its tools
 are unknown to `tools/call`.
 

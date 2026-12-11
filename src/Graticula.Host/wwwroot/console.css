@@ -8278,3 +8278,6 @@ html:root #signin #signinProviders a.provider { display: flex; align-items: cent
 button.tiny.ghost#docEditOpen { color: var(--link); text-decoration: underline; text-underline-offset: 2px; padding-inline: 0; justify-content: flex-start; }
 button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thickness: 2px; }
 @media (max-width: 600px) { .tz-steps .tiny { min-height: 44px; } }
+
+/* Organization › General › AI clients (MCP), ADR-341 §5.7: the state line set apart from the hint above it. */
+.settingcard .mcpset-now { margin-top: var(--gap-3); }
