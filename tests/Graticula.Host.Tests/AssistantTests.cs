@@ -364,6 +364,38 @@ public sealed class AssistantTests
         Assert.Equal("features:useAssistant", Roles.NameOf(Privilege.FeaturesUseAssistant));
     }
 
+    [Fact]
+    public void A_change_is_undone_by_sending_its_before_back_and_a_made_item_by_moving_it_to_the_recycle_bin()
+    {
+        (var restore, string? none) = AssistantUndo.Plan("update_web_map",
+            """{"changed":["layer"],"before":{"id":"0123456789abcdef0123456789abcdef","document":{"operationalLayers":[]}}}""");
+        Assert.Null(none);
+        Assert.Equal("update_web_map", restore[0].Tool);
+        Assert.Equal("0123456789abcdef0123456789abcdef", restore[0].Arguments["id"]!.GetValue<string>());
+
+        (var made, _) = AssistantUndo.Plan("create_form", """{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Trees"}""");
+        Assert.Equal(("delete_item", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), (made[0].Tool, made[0].Arguments["id"]!.GetValue<string>()));
+
+        // An analysis's output layer is a JSON string inside its answer.
+        (var analysed, _) = AssistantUndo.Plan("gp_job_status",
+            """{"jobStatus":"esriJobSucceeded","results":{"bufferLayer":{"value":"{\"url\":\"https://x/FeatureServer\",\"itemId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}"}}}""");
+        Assert.Equal("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Assert.Single(analysed).Arguments["id"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("apply_edits", "{}", "feature edit")]
+    [InlineData("share_item", "{}", "Share")]
+    [InlineData("update_item", "{\"before\":\"cut…\"}", "does not hold the whole item")]
+    [InlineData("create_web_map", "not json", "does not name the item")]
+    [InlineData("run_gp_task", "{\"jobId\":\"j1\",\"jobStatus\":\"esriJobSubmitted\"}", "has not made a layer yet")]
+    public void A_step_that_cannot_be_undone_says_where_else_to_go(string tool, string result, string said)
+    {
+        (var calls, string? why) = AssistantUndo.Plan(tool, result);
+
+        Assert.Empty(calls);
+        Assert.Contains(said, why, StringComparison.Ordinal);
+    }
+
     /// <summary>Answers each request with the next body, and keeps what was sent.</summary>
     private sealed class StandIn(params string[] bodies) : HttpMessageHandler
     {

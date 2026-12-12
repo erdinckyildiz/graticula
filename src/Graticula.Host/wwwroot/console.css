@@ -8452,6 +8452,8 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstideas { list-style: none; margin: var(--gap-2) 0 0; padding: 0; display: grid; gap: var(--gap-2); }
 .asstidea { width: 100%; text-align: left; white-space: normal; min-block-size: 32px; }
 .asststep details summary { cursor: pointer; }
+.asstundo { margin-left: var(--gap-1); padding: 0 var(--gap-2); min-block-size: 24px; font-size: 12.5px; }
+.asstundone { color: var(--muted); }
 .asststep details dl { margin: var(--gap-1) 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--gap-2); font-size: 12.5px; }
 .asststep details dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono, ui-monospace, monospace); }
 /* ADR-348 §3: connections, then where each is used. */

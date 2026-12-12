@@ -84,7 +84,7 @@
           const answer = answers.find(r => r && r.id === call.id);
           if (!answer) continue;
           const declined = answer.isError && answer.text === ASST_DECLINED;
-          items.push({ kind: declined ? "declined" : answer.isError ? "failed" : "used", name: call.name, tool: asstToolWords(call.name), input: call.input });
+          items.push({ kind: declined ? "declined" : answer.isError ? "failed" : "used", name: call.name, tool: asstToolWords(call.name), input: call.input, id: call.id, result: answer.text });
         }
       }
     }
@@ -157,6 +157,18 @@
         return "";
     }
   }
+
+  /** The steps that can be undone (AssistantUndo.Undoable, ADR-348 §7). */
+  const ASST_UNDOABLE = new Set(["update_item", "update_web_map", "update_form", "update_dashboard", "create_form", "create_web_map", "create_dashboard", "run_gp_task", "gp_job_status"]);
+
+  /** Whether a step offers Undo: one that worked, of a tool that can be undone, not undone already. */
+  const asstUndoable = (item, undone) =>
+    !!item && item.kind === "used" && ASST_UNDOABLE.has(item.name) && !(undone || []).includes(item.id)
+    && (item.name !== "run_gp_task" && item.name !== "gp_job_status" || /"itemId"/.test(String(item.result || "").replace(/\\"/g, "\"")));
+
+  /** A message with what the user undid since the last one before it, so the model does not build on what is gone. */
+  const asstWithNotes = (message, notes) =>
+    notes && notes.length ? `${notes.map(n => `(Since your last answer I undid: ${n}.)`).join("\n")}\n${message}` : message;
 
   /** What the status line says after a turn. */
   function asstStatusWords(status, pendingCount) {
@@ -246,7 +258,7 @@
 
   const pure = {
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstStatusWords, asstAllDecided, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, ASST_DECLINED,
+    asstStatusWords, asstAllDecided, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -262,7 +274,7 @@
     } catch { /* a page whose account of itself fails sends none */ }
     return asstStudioContext(location.hash, document.title);
   }
-  let asstState = { conversation: [], pending: [], partial: [] };
+  let asstState = { conversation: [], pending: [], partial: [], undone: [], notes: [] };
   let asstDecisions = {};
   let asstBusy = false;
   let asstOpener = null;
@@ -271,7 +283,7 @@
     try {
       const kept = JSON.parse(sessionStorage.getItem(asstKey()) || "null");
       if (kept && Array.isArray(kept.conversation)) {
-        asstState = { conversation: kept.conversation, pending: kept.pending || [], partial: kept.partial || [] };
+        asstState = { conversation: kept.conversation, pending: kept.pending || [], partial: kept.partial || [], undone: kept.undone || [], notes: kept.notes || [] };
       }
     } catch { /* a conversation that does not parse is not kept */ }
   }
@@ -364,6 +376,20 @@
         } else {
           p.textContent = asstStepWords(item);
         }
+        if ((asstState.undone || []).includes(item.id)) {
+          const mark = document.createElement("span");
+          mark.className = "asstundone";
+          mark.textContent = " Undone.";
+          p.append(mark);
+        } else if (asstUndoable(item, asstState.undone)) {
+          const undo = document.createElement("button");
+          undo.type = "button";
+          undo.className = "asstundo";
+          undo.dataset.asstUndo = item.id;
+          undo.textContent = "Undo";
+          undo.setAttribute("aria-label", `Undo: ${asstStepWords(item)}`);
+          p.append(" ", undo);
+        }
       }
       log.append(p);
     }
@@ -443,10 +469,13 @@
       const answer = await root.api("/content/assistant/turn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(asstTurnBody(asstState, message, decisions, asstConfirming(), asstContext(), asstPlace())),
+        body: JSON.stringify(asstTurnBody(asstState, message ? asstWithNotes(message, asstState.notes) : message, decisions, asstConfirming(), asstContext(), asstPlace())),
       });
       const before = asstState.conversation;
-      asstState = { conversation: answer.conversation || [], pending: answer.pending || [], partial: answer.partial || [] };
+      asstState = {
+        conversation: answer.conversation || [], pending: answer.pending || [], partial: answer.partial || [],
+        undone: asstState.undone || [], notes: message ? [] : asstState.notes || [],
+      };
       if (typeof root.asstAfterTurn === "function") {
         try { root.asstAfterTurn(asstNewResults(before, asstState.conversation)); } catch { /* the page's own step; the turn stands */ }
       }
@@ -474,6 +503,34 @@
       asstBusy = false;
       $("asstPanel")?.removeAttribute("aria-busy");
       $("asstSend")?.removeAttribute("aria-disabled");
+    }
+  }
+
+  /** Undoes one step through the server, marks it, and keeps a note the next message carries to the model. */
+  async function asstUndo(id) {
+    const item = asstItems(asstState.conversation).find(i => i.id === id);
+    if (!item || !asstUndoable(item, asstState.undone)) return;
+    asstBusy = true;
+    $("asstPanel")?.setAttribute("aria-busy", "true");
+    asstSay("Undoing…");
+    try {
+      const answer = await root.api("/content/assistant/undo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: item.name, result: item.result }),
+      });
+      asstState.undone = [...(asstState.undone || []), id];
+      asstState.notes = [...(asstState.notes || []), asstStepWords(item)];
+      asstKeep();
+      asstDraw();
+      asstSay(`Undone: ${asstStepWords(item)}. ${answer && answer.said ? answer.said : ""}`.trim());
+      if (typeof root.asstAfterUndo === "function") { try { root.asstAfterUndo(item); } catch { /* the page's own step */ } }
+      $("asstInput")?.focus();
+    } catch (e) {
+      asstSay(e && e.message ? e.message : "It could not be undone. Try again.", true);
+      document.querySelector(`button[data-asst-undo="${CSS.escape(id)}"]`)?.focus();
+    } finally {
+      asstBusy = false;
+      $("asstPanel")?.removeAttribute("aria-busy");
     }
   }
 
@@ -526,6 +583,8 @@
       return;
     }
     if (target.closest("#asstClose")) { asstClose(); return; }
+    const undo = target.closest("button[data-asst-undo]");
+    if (undo && !asstBusy) { asstUndo(undo.dataset.asstUndo); return; }
     const idea = target.closest("button[data-asst-idea]");
     if (idea && !asstBusy) {
       if ((asstState.pending || []).length) { asstSay("Answer the waiting change first.", true); return; }
@@ -534,7 +593,7 @@
     }
     if (target.closest("#asstNew")) {
       if (asstBusy) return;
-      asstState = { conversation: [], pending: [], partial: [] };
+      asstState = { conversation: [], pending: [], partial: [], undone: [], notes: [] };
       asstDecisions = {};
       asstKeep();
       asstDraw();

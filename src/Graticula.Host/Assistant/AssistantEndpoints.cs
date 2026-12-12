@@ -145,6 +145,7 @@ internal static class AssistantEndpoints
         app.MapPut("/admin/settings/assistant", SetSettingAsync);
         app.MapPost("/admin/settings/assistant/models", ModelsAsync).DisableAntiforgery();
         app.MapPost("/content/assistant/help", AssistantHelp.HelpAsync).DisableAntiforgery();
+        app.MapPost("/content/assistant/undo", AssistantUndo.UndoAsync).DisableAntiforgery();
     }
 
     /// <summary>The instructions every conversation starts with, and the screen the user has open.</summary>
@@ -605,22 +606,7 @@ internal static class AssistantEndpoints
         }
 
         McpTiers offered = McpTiers.Read | McpTiers.Edit | (setting.Admin ? McpTiers.Admin : McpTiers.None);
-        McpScope scope = new(
-            McpCaller.Of(principal),
-            offered,
-            new InProcessRest(context, composed),
-            (record, token) => AdminEndpoints.AuditAsync(
-                context, audit, "mcp.call", record.Resource ?? record.Tool,
-                AdminEndpoints.Detail(new
-                {
-                    transport = "assistant",
-                    tool = record.Tool,
-                    tier = record.Tier.ToString().ToLowerInvariant(),
-                    status = record.Status,
-                }),
-                record.Succeeded, token),
-            null,
-            McpAuth.Origin(context.Request));
+        McpScope scope = Scope(context, principal, composed, audit, offered, "assistant");
 
         IReadOnlyList<McpTool> listed = await McpEndpoints.Server.ListedAsync(scope, cancellation).ConfigureAwait(false);
         AssistantTool[] tools =
@@ -697,6 +683,26 @@ internal static class AssistantEndpoints
             }).ConfigureAwait(false);
         }
     }
+
+    /// <summary>The MCP scope a turn or an undo runs in: the member, the tiers offered, the server in process, the audit.</summary>
+    internal static McpScope Scope(
+        HttpContext context, RequestPrincipal principal, RequestDelegate composed, IAuditLog audit, McpTiers offered, string transport) =>
+        new(
+            McpCaller.Of(principal),
+            offered,
+            new InProcessRest(context, composed),
+            (record, token) => AdminEndpoints.AuditAsync(
+                context, audit, "mcp.call", record.Resource ?? record.Tool,
+                AdminEndpoints.Detail(new
+                {
+                    transport,
+                    tool = record.Tool,
+                    tier = record.Tier.ToString().ToLowerInvariant(),
+                    status = record.Status,
+                }),
+                record.Succeeded, token),
+            null,
+            McpAuth.Origin(context.Request));
 
     /// <summary>The screen's context, or null when it is not one or too large to be worth its tokens.</summary>
     internal static JsonObject? Bounded(JsonObject? context) =>

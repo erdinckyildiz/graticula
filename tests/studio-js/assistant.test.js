@@ -20,9 +20,9 @@ test("the log shows the messages and a line for each tool used, declined or fail
   assert.deepEqual(items, [
     { kind: "user", text: "make a tree form" },
     { kind: "model", text: "Looking." },
-    { kind: "used", name: "search_items", tool: "search items", input: undefined },
-    { kind: "declined", name: "create_form", tool: "create form", input: undefined },
-    { kind: "failed", name: "tb__buffer", tool: "tb › buffer", input: undefined },
+    { kind: "used", name: "search_items", tool: "search items", input: undefined, id: "a", result: "…" },
+    { kind: "declined", name: "create_form", tool: "create form", input: undefined, id: "b", result: A.ASST_DECLINED },
+    { kind: "failed", name: "tb__buffer", tool: "tb › buffer", input: undefined, id: "c", result: "no" },
     { kind: "model", text: "All right." },
   ]);
   assert.equal(A.asstStepWords(items[2]), "Searched your content");
@@ -161,4 +161,16 @@ test("the card says a subscription is not a key, where the data goes, and where 
   }), "On in 1 place: Studio conversation (Claude, claude-opus-5-5).");
   assert.match(S.asstSetConnectionLine({ provider: "compatible", endpoint: "http://gpu.local:11434/v1" }), /at gpu\.local:11434$/);
   assert.notEqual(S.asstSetNewId(["c0"], () => 0), "c0");
+});
+
+test("Undo is offered for what can be put back, once, and the next message says what was undone", () => {
+  const made = { kind: "used", name: "create_web_map", id: "m", result: "{\"id\":\"x\"}" };
+  assert.equal(A.asstUndoable(made, []), true);
+  assert.equal(A.asstUndoable(made, ["m"]), false);
+  assert.equal(A.asstUndoable({ ...made, kind: "failed" }, []), false);
+  assert.equal(A.asstUndoable({ kind: "used", name: "apply_edits", id: "e" }, []), false);
+  assert.equal(A.asstUndoable({ kind: "used", name: "run_gp_task", id: "r", result: "{\"jobStatus\":\"esriJobSubmitted\"}" }, []), false);
+  assert.equal(A.asstUndoable({ kind: "used", name: "gp_job_status", id: "g", result: "{\"v\":\"{\\\"itemId\\\":\\\"abc\\\"}\"}" }, []), true);
+  assert.equal(A.asstWithNotes("go on", []), "go on");
+  assert.equal(A.asstWithNotes("go on", ["Made a web map"]), "(Since your last answer I undid: Made a web map.)\ngo on");
 });
