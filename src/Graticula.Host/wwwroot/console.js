@@ -566,7 +566,7 @@ async function loadGroups() {
       // tinted first row with a bar read as *the group you are in*. Hover is the whole of the affordance.
       : pageOf("groupRows", shown).map(g => `
       <tr class="pick" data-group="${h(g.name)}">
-        <td class="name"><span class="gtile" aria-hidden="true">${h(Array.from(g.title || g.name)[0] || "?").toUpperCase()}</span><a href="#/group/${encodeURIComponent(g.name)}"
+        <td class="name" translate="no"><span class="gtile" aria-hidden="true">${h(Array.from(g.title || g.name)[0] || "?").toUpperCase()}</span><a href="#/group/${encodeURIComponent(g.name)}"
             >${h(g.title || g.name)}</a>${g.title && g.title !== g.name
           ? `<div class="val" style="font-weight:400">${h(g.name)}</div>` : ""}</td>
         <td class="val" data-l="Members may"><span>${g.itemUpdate === "allItems"
@@ -643,7 +643,7 @@ function drawGroupsElsewhere(elsewhere, needle) {
     ? `<tr><td colspan="3" class="empty">None of them matches <b>${h(groupFilter)}</b>.</td></tr>`
     : byOrg.map(g => `
       <tr data-elsewhere="${h(g.organization?.key || "")}/${h(g.name)}">
-        <td class="name">${g.url
+        <td class="name" translate="no">${g.url
           ? `<a href="${h(g.url)}group/${encodeURIComponent(g.name)}" target="_blank" rel="noopener"
               >${h(g.title || g.name)} <span aria-hidden="true">↗</span><span class="sr-only">, in ${h(orgOf(g))}
               (opens in a new tab)</span></a>`
@@ -991,7 +991,7 @@ function drawGroupContent(one) {
             ? `<img class="thumb" alt="" loading="lazy"
                  data-thumb="${h(thumbnailFor(coverOf(i)))}">`
             : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}</td>
-          <td class="name"><a href="${i.mapId ? `#/map/${encodeURIComponent(i.mapId)}`
+          <td class="name" translate="no"><a href="${i.mapId ? `#/map/${encodeURIComponent(i.mapId)}`
             : `#/service/${i.name.split("/").map(encodeURIComponent).join("/")}`}"
             title="${h(i.name)}">${h(i.name.split("/").pop())}</a>
             <div class="rowmeta">${h(i.kind ? itemTypeName(i.kind) : "Service")}${i.name.includes("/")
@@ -1000,7 +1000,7 @@ function drawGroupContent(one) {
           <td class="widecol">${pill(i.sharing)}</td>
           <td class="val" data-l="Shared"><span>${day(i.shared)}${i.sharedBy
             ? ` <span class="faint">by ${h(i.sharedBy)}</span>` : ""}</span></td>
-          <td class="act" style="text-align:right">${one.mayManage
+          <td class="act" style="text-align:end">${one.mayManage
             ? `<button class="tiny danger" ${i.mapId ? `data-group-unshare-map="${h(i.mapId)}"` : `data-group-unshare="${h(i.name)}"`}
                  title="Removes it from the group. Everybody in the group loses it; the service itself
                         keeps existing.">Stop sharing</button>`
@@ -1060,7 +1060,7 @@ function drawGroupMembers(one) {
         return `${first ? `<tr class="groupband"><td colspan="4">Members, who read what is shared
           with the group</td></tr>` : ""}
         <tr>
-          <td class="name">${h(m.displayName || m.name)}${m.displayName && m.displayName !== m.name
+          <td class="name" translate="no">${h(m.displayName || m.name)}${m.displayName && m.displayName !== m.name
             ? `<div class="val" style="font-weight:400">${h(m.name)}</div>` : ""}${
             // ADR-204 §5e item 16: the server names a member of another organization `organization\name`, and a
             // member's own name cannot hold a backslash — so the backslash is the mark, and the row says it in words.
@@ -1070,7 +1070,7 @@ function drawGroupMembers(one) {
             : `<b>${h(m.standing)}</b>`}</td>
           <td class="val" data-l="Joined"><span>${day(m.joined)}${m.addedBy
             ? ` <span class="faint">by ${h(m.addedBy)}</span>` : ""}</span></td>
-          <td class="act groupmemberacts" style="text-align:right">${one.mayManage && m.standing !== "owner" ? `
+          <td class="act groupmemberacts" style="text-align:end">${one.mayManage && m.standing !== "owner" ? `
             <button class="tiny" data-group-grade="${h(m.name)}"
               data-to="${m.standing === "manager" ? "member" : "manager"}"
               title="${m.standing === "manager"
@@ -1376,7 +1376,7 @@ async function drawGroupAdd(one) {
   const counted = folder => addOffered.filter(i => (i.folder || "") === folder).length;
 
   $("addRail").innerHTML = `
-    <a class="rail-item${addFolder === null ? " on" : ""}" data-add-folder=""
+    <a class="rail-item${addFolder === null ? " on" : ""}" data-add-folder="" data-add-all
       ${addFolder === null ? ' aria-current="page"' : ""}>All your content
       <span class="rail-count">${num(addOffered.length)}</span></a>
     ${(answer.folders || [])
@@ -1429,7 +1429,7 @@ async function drawGroupAdd(one) {
             ? `<img class="thumb" alt="" loading="lazy"
                  data-thumb="${h(thumbnailFor(coverOf(i)))}">`
             : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}</td>
-          <td class="name">${h(i.name)}
+          <td class="name" translate="no">${h(i.name)}
             <div class="rowmeta">${h(i.kind)}${i.description
               ? ` · ${h(i.description)}` : ""} · ${num(i.layers)} layer${i.layers === 1 ? "" : "s"}
               ${here ? `· <b>already in ${h(one.name)}</b>` : ""}</div></td>
@@ -1763,12 +1763,12 @@ function drawServiceAccounts(focus) {
       const role = (a.roles || []).map(roleDisplay).join(", ") || "no role";
       return `
       <tr${open ? ' class="on"' : ""}>
-        <td class="name"><b>${h(a.name)}</b>
+        <td class="name" translate="no"><b>${h(a.name)}</b>
           <div class="rowmeta">${a.description ? `${h(a.description)} · ` : ""}made ${day(a.created)}</div></td>
         <td class="val" data-l="User type and role"><span>${h(userTypeDisplay(a.userType))} · ${h(role)}</span></td>
         <td class="val" data-l="Live keys and secrets"><span>${h(saLive(a))}</span></td>
         <td class="val" data-l="State"><span>${a.disabled ? "Turned off: its keys and secrets are refused" : "On"}</span></td>
-        <td class="act" style="text-align:right">
+        <td class="act" style="text-align:end">
           <button type="button" class="tiny" data-sa-keys="${h(a.name)}" aria-expanded="${open}"
             aria-controls="saKeysOf">${open ? "Hide credentials" : "Credentials"}</button>
           <button type="button" class="tiny ghost" data-sa-state="${h(a.name)}">${a.disabled ? "Turn on" : "Turn off"}</button>
@@ -1823,11 +1823,11 @@ function saHalfMarkup(a, kind) {
       <thead><tr><th>${c.noun}</th><th>Made</th><th>Lifetime</th><th>Last used</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${rows.map(k => `
         <tr${k.revoked ? ' class="gone"' : ""}>
-          <td class="name">${h(k.name)}</td>
+          <td class="name" translate="no">${h(k.name)}</td>
           <td class="val nowrap" data-l="Made"><span>${day(k.created)}</span></td>
           <td class="val" data-l="Lifetime"><span>${h(saKeyState(k))}</span></td>
           <td class="val nowrap" data-l="Last used"><span>${k.lastUsed ? historyWhen(k.lastUsed) : "Never"}</span></td>
-          <td class="act" style="text-align:right">${k.revoked ? "" : `<button type="button" class="tiny danger"
+          <td class="act" style="text-align:end">${k.revoked ? "" : `<button type="button" class="tiny danger"
             ${c.revoke}="${h(k.id)}" ${c.revokeName}="${h(k.name)}">Revoke</button>`}</td>
         </tr>`).join("")}</tbody>
     </table>`}
@@ -2402,7 +2402,7 @@ function drawSignin() {
         sign-in.</td></tr>`
     : idpList.map((p, i) => `
       <tr>
-        <td class="name"><b>${h(p.name)}</b>${p.enabled ? "" : ` <span class="hint">off: nobody can sign in with it</span>`}${samlExpiring(p)}${idpNotSetUp(p)}</td>
+        <td class="name" translate="no"><b>${h(p.name)}</b>${p.enabled ? "" : ` <span class="hint">off: nobody can sign in with it</span>`}${samlExpiring(p)}${idpNotSetUp(p)}</td>
         <td class="val idpissuer" data-l="Signs in through"><span><span class="hint">${idpKindName(p.kind)}</span>
           ${p.kind === "pki" ? `<span>${h(pkiNamedBy(p.usernameClaim))}</span>`
             : p.kind === "iwa" ? `<span>Named by the Windows account</span>` : `<code>${h(p.issuer)}</code>`}</span></td>
@@ -3079,11 +3079,11 @@ async function loadApps() {
         OAuth. Signing in with a name and password is unaffected.</td></tr>`
     : apps.map(a => `
       <tr>
-        <td class="name"><b>${h(a.title)}</b>
+        <td class="name" translate="no"><b>${h(a.title)}</b>
           <div class="rowmeta">${typeof mcpSetAppOrigin === "function" ? h(mcpSetAppOrigin(a, day)) : (a.builtin ? "Came registered with this server" : `Registered ${day(a.createdAt)}`)}</div></td>
         <td class="val" data-l="App ID"><span><code>${h(a.clientId)}</code></span></td>
         <td class="val" data-l="Returns to"><span>${(a.redirectUris || []).map(u => `<div><code>${h(u)}</code></div>`).join("")}</span></td>
-        <td class="act" style="text-align:right"><button class="danger tiny" data-app-remove="${h(a.clientId)}"
+        <td class="act" style="text-align:end"><button class="danger tiny" data-app-remove="${h(a.clientId)}"
           aria-label="Remove ${h(a.title)}"
           data-app-title="${h(a.title)}" data-app-builtin="${a.builtin ? "1" : ""}"
           data-app-redirects="${h((a.redirectUris || []).join(", "))}">Remove</button></td>
@@ -3125,12 +3125,12 @@ async function loadRoles() {
     : pageOf("roleRows", roles).map(r => `
       <tr class="pick${r.name === roleOpen ? " on" : ""}" data-role="${h(r.name)}"
           data-privileges="${r.privileges.length}">
-        <td class="name"><button type="button" class="rowname"
+        <td class="name" translate="no"><button type="button" class="rowname" translate="no"
             data-role="${h(r.name)}" title="${h(r.name)}"${r.name === roleOpen ? ' aria-current="true"' : ""}>${h(roleDisplay(r.name))}</button>
           <span class="rowmeta"><span class="nowrap">${num(r.privileges.length)} privilege${r.privileges.length === 1 ? "" : "s"}</span> ·
             <span class="nowrap">${r.members ? `held by ${num(r.members)}` : "held by nobody"}</span>${r.builtIn
               ? ' · <span class="nowrap">built in</span>' : ""}</span></td>
-        <td class="act" style="text-align:right">${r.removable
+        <td class="act" style="text-align:end">${r.removable
           ? `<button class="tiny danger" data-role-delete="${h(r.name)}"
                ${r.members ? "disabled title='Members hold this role'" : ""}>Delete</button>`
           : ``}</td>
@@ -4943,7 +4943,7 @@ function drawLegend() {
     `<span title="The colour the server publishes for this layer"><i class="swatch"
        style="background:${h(s.colour)}"></i><b>${h(name)}</b>${s.outOfRange
          ? ` <span class="val">not drawn at this scale</span>` : ""}</span>`).join("")
-    + `<span style="margin-left:auto">EPSG:3857</span>`;
+    + `<span style="margin-inline-start:auto">EPSG:3857</span>`;
 }
 
 // Hosted services live under /rest/services/hosted and registered ones do
@@ -5545,12 +5545,12 @@ function drawRecycleBin() {
       const slash = title.lastIndexOf("/");
       return `
       <tr>
-        <td class="name"><b>${h(slash >= 0 ? title.slice(slash + 1) : title)}</b>
+        <td class="name" translate="no"><b>${h(slash >= 0 ? title.slice(slash + 1) : title)}</b>
           <div class="rowmeta">${h(RECYCLE_KINDS[e.kind] || (e.kind ? itemTypeName(e.kind) : "Item"))}${slash >= 0 ? ` in ${h(title.slice(0, slash))}` : ""}${e.tables
             ? ` · ${num(e.tables)} table${e.tables === 1 ? "" : "s"} of data` : ""}</div></td>
         <td class="val" data-l="Deleted"><span>${h(day(e.deleted))}</span></td>
         <td class="val" data-l="Deleted for good"><span>${h(day(e.expires))}</span></td>
-        <td class="act" style="text-align:right">
+        <td class="act" style="text-align:end">
           <button type="button" class="tiny" data-recycle-restore="${h(e.id)}">Restore</button>
           <button type="button" class="tiny danger" data-recycle-purge="${h(e.id)}">Delete now</button></td>
       </tr>`;
@@ -6080,7 +6080,7 @@ function drawMyContentList() {
                    ><img class="thumb" alt="" loading="lazy"
                    data-thumb="${h(thumbnailFor(i.cover.url))}"></a>`
               : `<div class="thumb empty" title="This service has no layer to draw, so there is no map to show."></div>`}</td>
-            <td class="name">
+            <td class="name" translate="no">
               <div class="svctitle"><a href="#/service/${
                 i.name.split("/").map(encodeURIComponent).join("/")}" title="${h(i.name)}">${h(titleOfItem(i))}</a>
                 <span class="svctype type">${h(itemTypeName(i.kind))}</span></div>
@@ -7744,7 +7744,7 @@ function mapRow(i) {
     <td class="thumbcell"><a class="thumblink" tabindex="-1" aria-hidden="true" href="${open}" title="Open ${h(i.name)}"
       >${m.thumbnail ? `<img class="thumb" alt="" loading="lazy" data-thumb="${h(m.thumbnail)}">`
         : `<div class="thumb empty mapthumb" aria-hidden="true"></div>`}</a></td>
-    <td class="name">
+    <td class="name" translate="no">
       <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}">${h(i.name)}</a>
         <span class="svctype type">Web map</span></div>
       ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
@@ -8265,7 +8265,7 @@ async function drawServiceUnread(qualified) {
           return `<tr>
             <td class="lid">${num(layer.id)}</td>
             <td class="lsw"><span class="rowicon">${icon("featurelayer")}</span></td>
-            <td class="name">${h(layer.shown || layer.name)}
+            <td class="name" translate="no">${h(layer.shown || layer.name)}
               <div class="rowmeta">${h([geometry ? `${geometry} layer` : "feature layer", `id ${num(layer.id)}`, why]
                 .join(" · "))}</div></td>
           </tr>`;
@@ -9015,7 +9015,7 @@ function drawServiceLayers(layers, qualified) {
   const tableRows = serviceTables.map(table => `<tr>
         <td class="lid">${num(table.id ?? 0)}</td>
         <td class="lsw"><span class="rowicon tableicon">${icon("table")}</span></td>
-        <td class="name"><a href="#/service/${itemOf}?tab=data&layer=${table.id ?? 0}">${h(table.shown || table.name || "")}</a>
+        <td class="name" translate="no"><a href="#/service/${itemOf}?tab=data&layer=${table.id ?? 0}">${h(table.shown || table.name || "")}</a>
           <div class="rowmeta">table · id ${num(table.id ?? 0)}</div></td>
       </tr>`).join("");
   $("serviceLayersHead").textContent = serviceTables.length === 0 ? "Layers"
@@ -9423,7 +9423,7 @@ async function drawServiceDetails(qualified, knownKind) {
     ];
 
     $("svcFacts").innerHTML = rows.map(([label, value]) =>
-      `<dt>${label}</dt><dd>${value}</dd>`).join("") + address;
+      `<dt${label === "Usage" ? ' data-fact="usage"' : ""}>${label}</dt><dd>${value}</dd>`).join("") + address;
     drawImageFacts();
 
     // <b>Sharing, state, owner — the handoff's three, and the strip's whole job.</b> It held a
@@ -9756,7 +9756,7 @@ async function loadServiceData() {
             may ? "<th></th>" : ""}</tr></thead>
           <tbody>${fields.map(field => `
             <tr>
-              <td class="name">${h(field.alias || field.name || "")}</td>
+              <td class="name" translate="no">${h(field.alias || field.name || "")}</td>
               <td class="mono">${h(field.name || "")}</td>
               <td class="val">${h((field.type || "").replace(/^esriFieldType/, ""))}</td>
               <td class="num">${field.length ? num(field.length) : ""}</td>
@@ -10219,7 +10219,7 @@ function drawShareRows() {
               return `<tr>
                 <td class="tick"><input type="checkbox" data-share-group="${h(g.name)}"
                   aria-labelledby="shareG-${h(g.name)}" ${has ? "checked" : ""}></td>
-                <td class="name" id="shareG-${h(g.name)}">${h(g.title || g.name)}${g.itemUpdate === "allItems"
+                <td class="name" translate="no" id="shareG-${h(g.name)}">${h(g.title || g.name)}${g.itemUpdate === "allItems"
                   ? ` <span class="kindtag">Shared update: members can edit</span>` : ""}</td>
                 <td class="val">${h(g.standing || "")}</td>
                 <td class="val">${had ? "already shared" : ""}</td>
@@ -10731,11 +10731,13 @@ let describeSaving = false;
 function sayServiceName(item) {
   const facts = $("svcFacts");
   if (!facts || !item) return;
-  const said = [...facts.querySelectorAll("dt")].find(dt => dt.textContent === "Service name");
+  // Found by a mark, not by their words, which the reader may see in their own language (ADR-349).
+  const said = facts.querySelector("dt[data-fact='service-name']");
   if (said) { said.nextElementSibling?.remove(); said.remove(); }
   if (!item.title || item.title === bareOf(item)) return;
-  const usage = [...facts.querySelectorAll("dt")].find(dt => dt.textContent === "Usage");
+  const usage = facts.querySelector("dt[data-fact='usage']");
   const dt = document.createElement("dt");
+  dt.dataset.fact = "service-name";
   dt.textContent = "Service name";
   const dd = document.createElement("dd");
   dd.innerHTML = `<code>${h(bareOf(item))}</code>`;
@@ -12523,10 +12525,10 @@ function layerRangeMarkup(l, name) {
       <h4>Visible range</h4>
       <p class="hint" style="margin-top:0">For <b>${h(name)}</b>.</p>
       <div class="setting"><label class="q" for="minScale">Hide when zoomed out beyond (minimum scale):</label>
-        <span class="u" style="width:auto;margin-right:6px">1:</span><input type="number" id="minScale" min="0" step="1" placeholder="no limit"
+        <span class="u" style="width:auto;margin-inline-end:6px">1:</span><input type="number" id="minScale" min="0" step="1" placeholder="no limit"
           value="${l.minScale > 0 ? Math.round(l.minScale) : ""}"></div>
       <div class="setting"><label class="q" for="maxScale">Hide when zoomed in beyond (maximum scale):</label>
-        <span class="u" style="width:auto;margin-right:6px">1:</span><input type="number" id="maxScale" min="0" step="1" placeholder="no limit"
+        <span class="u" style="width:auto;margin-inline-end:6px">1:</span><input type="number" id="maxScale" min="0" step="1" placeholder="no limit"
           value="${l.maxScale > 0 ? Math.round(l.maxScale) : ""}"></div>
       <p class="hint">A map outside this range leaves the layer out, and ArcGIS clients stop
         asking for it. This is what keeps a map zoomed out over a dense layer — every building
@@ -12945,7 +12947,7 @@ async function loadEmptyServices() {
   $("emptyRows").innerHTML = rows.length === 0
     ? `<tr><td colspan="3" class="empty">${h(withoutRefs(r.note))}</td></tr>`
     : rows.map(e => `<tr>
-        <td><span class="name">${h(e.name)}</span></td>
+        <td><span class="name" translate="no">${h(e.name)}</span></td>
         <td class="val">${h(e.folder || "Site (root)")}</td>
         <td>${pill(e.sharing)}</td>
       </tr>`).join("");
@@ -16686,7 +16688,7 @@ async function loadMembers() {
         Handoff 2026-09-04. Two letters on a tinted square, the tint derived from the name so it is the
         same square every time and on every deployment.
       -->
-      <td class="name"><span class="whorow">${memberAvatar(m)}
+      <td class="name" translate="no"><span class="whorow">${memberAvatar(m)}
         <span><a href="#/user/${encodeURIComponent(m.name)}">${h(m.displayName || m.name)}</a>
           <span class="val" style="display:block;font-weight:400">${h(m.name)}${m.disabled ? " · disabled" : ""}</span>${m.signsInWith
           ? `<span class="hint" style="display:block">signs in with ${h(m.signsInWith)}</span>`
@@ -18756,7 +18758,7 @@ async function loadServices() {
           : `<div class="thumb empty">${stopped ? "stopped" : r.cover ? "" : "no preview"}</div>`}</td>
 
         <td class="svcbody">
-          <div class="svctitle"><a class="name" href="${page}">${h(r.name)}</a>
+          <div class="svctitle"><a class="name" translate="no" href="${page}">${h(r.name)}</a>
             <span class="svctype dup">${h(typeOf(r))}</span></div>
           ${r.description ? `<p class="svcdesc">${h(r.description)}</p>` : ""}
           <div class="svcmeta">${facts}</div>
@@ -19724,7 +19726,7 @@ function drawLayerLifetimes(r) {
       <thead><tr><th>Layer</th><th>Kept for (seconds)</th><th>Served stale for (hours)</th><th></th></tr></thead>
       <tbody>${rows.map((l, i) => `
         <tr>
-          <td class="name">${h(l.name)}</td>
+          <td class="name" translate="no">${h(l.name)}</td>
           <td><input type="number" min="0" step="1" id="life-${i}" aria-label="Seconds ${h(l.name)}'s tiles are kept"
             value="${l.lifetimeFrom === "layer" ? h(String(l.lifetimeSeconds)) : ""}"
             placeholder="${h(String(l.lifetimeSeconds ?? ""))}"></td>
@@ -22811,7 +22813,7 @@ function drawAnswerLifetimes() {
         const server = own ? null : l.tileLifetimeSeconds;
         return `
         <tr>
-          <th scope="row" class="name">${h(l.name)}</th>
+          <th scope="row" class="name" translate="no">${h(l.name)}</th>
           <td><label class="sr-only" for="answerLife-${i}">Seconds ${h(l.name)}'s answers are kept</label>
             <input type="number" min="0" step="1" inputmode="numeric" id="answerLife-${i}" aria-describedby="answerLifeSays-${i}"
               value="${own ? h(String(l.cacheSeconds)) : ""}"${mayChange ? "" : " disabled"}><span class="u">seconds</span>
@@ -26018,7 +26020,7 @@ function pubDraw() {
         aria-expanded="${db.open ? "true" : "false"}">
       <span style="width:12px;color:var(--faint);font-size:10px">${db.open ? "&#9660;" : "&#9654;"}</span>
       <span>${h(db.name)}</span>
-      ${db.reading ? `<span class="val" style="margin-left:auto">reading…</span>` : ""}
+      ${db.reading ? `<span class="val" style="margin-inline-start:auto">reading…</span>` : ""}
     </div>`;
 
     if (!db.open) continue;
@@ -26162,7 +26164,7 @@ async function loadSources() {
   $("sources").innerHTML = dataSources.length === 0
     ? `<tr><td colspan="4" class="empty">None registered.</td></tr>`
     : pageOf("sources", dataSources).map(d => `<tr>
-        <td class="name">${h(d.name)}${d.name === "datastore"
+        <td class="name" translate="no">${h(d.name)}${d.name === "datastore"
             ? ` <span class="pill p-hosted" tabindex="0"
                   title="This server's own hosted store: its connection comes from the Graticula:PlatformStore setting on every start, so it is neither edited here nor removed.">built-in</span>`
             : ""}
@@ -27898,7 +27900,7 @@ function drawProbeRows() {
     ? `<tr><td colspan="6" class="empty">No table matches what you typed.</td></tr>`
     : pageOf("probeRows", shown).map(t => `<tr>
         <td class="val">${h(t.schemaName)}</td>
-        <td class="name">${h(t.tableName)}</td>
+        <td class="name" translate="no">${h(t.tableName)}</td>
         <td class="val">${h(t.geometryType)} · ${h(t.geometryColumn)}${t.ordinates
           ? ` <span class="bad-inline">${h(t.ordinates)}, served flat</span>` : ""}</td>
         <td class="num">${h(t.srid)}</td>
@@ -28164,7 +28166,7 @@ function drawDomains() {
            : `<button type="button" class="tiny ghost" data-domain-delete="${i}" aria-label="Delete ${h(d.name)}">Delete</button>`}`;
 
     return `<tr data-domain-row="${h(d.id)}">
-      <td class="name">${h(d.name)}</td>
+      <td class="name" translate="no">${h(d.name)}</td>
       <td>${h(valuesSummary(d.domain, domainValueType(d)))}</td>
       <td>${used.length
         ? `<details><summary>${fieldsCount(used.length)}</summary><ul class="domainuses">${where}</ul></details>`
@@ -32274,7 +32276,7 @@ async function handleClick(event) {
   const railPick = t.closest?.("[data-add-folder]");
 
   if (railPick) {
-    addFolder = railPick.dataset.addFolder === "" && railPick.textContent.includes("All your")
+    addFolder = railPick.dataset.addFolder === "" && railPick.hasAttribute("data-add-all")
       ? null
       : railPick.dataset.addFolder;
 
@@ -34588,7 +34590,11 @@ async function whoami() {
   // the second line was left dangling under the name. The name is the identity and the rest is what
   // it can do, which is the hierarchy this pair should read as anyway.
   $("who").innerHTML = me.authenticated
-    ? `<b>${h(me.name)}</b>${h(me.roles.map(roleDisplay).join(", ") || "no roles")} · ${h(userTypeDisplay(me.userType))}`
+    // Each role and the user type in an element of its own: "Administrator · Unrestricted" as one text is a sentence
+    // no catalog holds, and the two words alone are words it does (ADR-349 review, 2026-12-13). <bdi>, so a Latin
+    // role name keeps its order on an Arabic page.
+    ? `<b translate="no">${h(me.name)}</b>${(me.roles.length ? me.roles.map(r => `<bdi>${h(roleDisplay(r))}</bdi>`)
+      : ["<bdi>no roles</bdi>"]).join(", ")} · <bdi>${h(userTypeDisplay(me.userType))}</bdi>`
     : "anonymous";
   drawUserMenu(me.authenticated ? me.name : "");
   return me;
@@ -35322,7 +35328,7 @@ async function start() {
         + "somebody else's site cannot make your browser change anything here. Signing in "
         + "again gives this console a token of its own.";
       cookieOnly.hidden = false;
-      $("who").innerHTML = `<b>${h(me.name)}</b> · read-only session`;
+      $("who").innerHTML = `<b translate="no">${h(me.name)}</b>Read-only session`;
       drawUserMenu(me.name);
     } else {
       cookieOnly.hidden = true;
@@ -36082,7 +36088,7 @@ function docRow(i) {
       : DOC_KINDS[d.kind] === "Picture" && d.size <= DOC_PICTURE_THUMB_BYTES
       ? `<img class="thumb" alt="" loading="lazy" data-thumb="/content/documents/${encodeURIComponent(d.id)}/data">`
       : docTile(d)}</a></td>
-    <td class="name">
+    <td class="name" translate="no">
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">${h(DOC_KINDS[d.kind] || d.type || "Document")}</span></div>
       ${i.description ? `<p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>` : ""}
@@ -38596,7 +38602,7 @@ function drawBackups() {
         Take one now, or turn on the daily schedule below.</td></tr>`
     : shown.map(b => `
       <tr>
-        <td class="name"><b>${h(backupWhen(b.taken))}</b>
+        <td class="name" translate="no"><b>${h(backupWhen(b.taken))}</b>
           <div class="rowmeta">${h(backupUtc(b.taken))} · ${h(b.name)}${b.roles === false
             ? " · without the database's roles, which the server's login may not read" : ""}</div></td>
         <td class="val" data-l="Size"><span>${h(fileSize(b.bytes))}</span></td>
@@ -39195,7 +39201,7 @@ function drawFolderBar() {
     : `<span class="folderlabel">Folders</span>
     ${chip("", "All")}
     ${chip("root", "Not in a folder")}
-    ${myFolders.map(f => chip(f.id, `${h(f.title)} <span class="count">${num(f.items)}</span>`)).join("")}
+    ${myFolders.map(f => chip(f.id, `<span translate="no">${h(f.title)}</span> <span class="count">${num(f.items)}</span>`)).join("")}
     ${picked ? `<details class="menu foldermenu"><summary aria-label="${h(picked.title)}: rename or delete">⋯</summary>
       <div class="sheet"><button type="button" id="folderRename">Rename folder</button>
         <button type="button" id="folderDelete">Delete folder</button></div></details>` : ""}
@@ -41301,7 +41307,7 @@ function elsewhereRow(hit) {
 
   return `<tr class="mediarow" data-elsewhere-item="${h(hit.id)}">
       <td class="thumbcell"><div class="thumb empty"></div></td>
-      <td class="name"><div class="svctitle">${hit.url
+      <td class="name" translate="no"><div class="svctitle">${hit.url
         ? `<a href="${h(hit.url)}" target="_blank" rel="noopener">${title} <span aria-hidden="true">↗</span><span
             class="sr-only">, in ${h(org)} (opens in a new tab)</span></a>`
         : `<b>${title}</b>`}
@@ -41385,7 +41391,7 @@ async function drawSearch() {
       <td class="thumbcell"><a class="thumblink" href="${h(c.href)}" tabindex="-1" aria-hidden="true">${c.thumb
         ? `<img class="thumb" alt="" loading="lazy" data-thumb="${h(c.thumb)}">`
         : `<div class="thumb empty"></div>`}</a></td>
-      <td class="name"><div class="svctitle"><a href="${h(c.href)}">${h(c.title)}</a>
+      <td class="name" translate="no"><div class="svctitle"><a href="${h(c.href)}">${h(c.title)}</a>
         <span class="svctype">${h(c.kind)}</span></div>
         <div class="svcmeta">${[c.stopped ? pill("stopped") : "", c.sharing ? pill(c.sharing) : "", c.owner ? `<span>${h(c.owner)}</span>` : "",
           c.id ? `<code class="itemid" title="Item id: select to copy">${h(c.id)}</code>` : ""]
@@ -41399,13 +41405,13 @@ async function drawSearch() {
     paintPreviews();
   } else if (searchTab === "groups") {
     $("searchRows").innerHTML = groups.map(g => `<tr>
-      <td class="name"><a href="#/group/${encodeURIComponent(g.name)}">${h(g.title || g.name)}</a>
+      <td class="name" translate="no"><a href="#/group/${encodeURIComponent(g.name)}">${h(g.title || g.name)}</a>
         <span class="val" style="display:block">${h(g.name)}${g.owner ? ` · ${h(g.owner)}` : ""}</span></td>
       <td class="val">${h(g.description || "")}</td>
     </tr>`).join("") || empty(`No group matches <b>${h(q)}</b>. Check the spelling, or try fewer words.`);
   } else {
     $("searchRows").innerHTML = members.map(m => `<tr>
-      <td class="name"><a href="#/user/${encodeURIComponent(m.name)}">${h(m.displayName || m.name)}</a>
+      <td class="name" translate="no"><a href="#/user/${encodeURIComponent(m.name)}">${h(m.displayName || m.name)}</a>
         <span class="val" style="display:block">${h(m.name)}${m.email ? ` · ${h(m.email)}` : ""}</span></td>
       <td class="val">${h((m.roles || []).join(", "))}</td>
     </tr>`).join("") || empty(`No member matches <b>${h(q)}</b>. Check the spelling, or try fewer words.`);
@@ -41468,7 +41474,7 @@ async function loadSystemServices() {
       const stopped = y.status === "stopped";
       const verb = stopped ? "Start" : "Stop";
       return `<tr data-system-service="${h(qualified)}">
-        <td class="name"><a href="#/service/${qualified.split("/").map(encodeURIComponent).join("/")}">${h(y.name)}</a>
+        <td class="name" translate="no"><a href="#/service/${qualified.split("/").map(encodeURIComponent).join("/")}">${h(y.name)}</a>
           <div class="rowmeta">${h(words[y.kind] || y.kind || "Service")}${y.folder ? ` in ${h(y.folder)}` : ""}</div></td>
         <td data-l="Status">${pill(y.status)}</td>
         <td data-l="Who can reach it"><select data-service-share="${h(y.name)}" aria-label="Who can reach ${h(y.name)}">${SCOPES.map(v =>
@@ -41852,7 +41858,7 @@ async function loadTenants() {
       ].join("");
 
       return `<tr data-tn="${h(t.key)}">
-        <td class="name"><b>${h(t.name)}</b>
+        <td class="name" translate="no"><b>${h(t.name)}</b>
           <div class="rowmeta">key <code>${h(t.key)}</code>${t.isDefault ? " · the server's own organization" : ""}</div></td>
         <td data-l="Host names"><span>${hosts}</span></td>
         <td data-l="Status"><span>${t.suspended
@@ -42327,7 +42333,7 @@ function partnerCell(p) {
   const o = p.organization || {};
   const meta = [o.host ? `<code>${h(o.host)}</code>` : "", o.key ? `<span class="pckey">key <code>${h(o.key)}</code></span>` : ""]
     .filter(Boolean).join(`<span class="sep">·</span>`);
-  return `<td class="name"><b>${h(partnerName(p))}</b>${meta ? `<div class="rowmeta">${meta}</div>` : ""}</td>`;
+  return `<td class="name" translate="no"><b>${h(partnerName(p))}</b>${meta ? `<div class="rowmeta">${meta}</div>` : ""}</td>`;
 }
 
 /**
@@ -43120,7 +43126,7 @@ function webhookDraw(scope, focus) {
           const [pillClass, pillWords] = w.active ? ["p-active", "Active"]
             : w.reason ? ["p-stopped", "Deactivated by server"] : ["p-off", "Inactive"];
           return `<tr data-wh-row="${h(w.id)}"${open ? ' class="on"' : ""}>
-            <td class="name"><b>${named}</b><div class="rowmeta">${w.signed ? "Signed with a secret" : "Not signed"}${
+            <td class="name" translate="no"><b>${named}</b><div class="rowmeta">${w.signed ? "Signed with a secret" : "Not signed"}${
               w.created ? ` · made ${h(day(w.created))}` : ""}</div></td>
             <td data-l="Payload URL"><span><code class="whurl">${webhookUrlMarkup(w.url)}</code></span></td>
             <td data-l="Events"><span>${h(webhookEventWords(scope, w.events))}${unraised}</span></td>
@@ -43646,7 +43652,7 @@ function toolboxRow(i) {
     <td class="pick"></td>
     <td class="thumbcell"><a class="thumblink" tabindex="-1" aria-hidden="true" href="${open}" title="Open ${h(i.name)}">
       <div class="thumb doctile" aria-hidden="true">${icon("analysis")}<span>PYT</span></div></a></td>
-    <td class="name">
+    <td class="name" translate="no">
       <div class="svctitle"><a href="${open}">${h(i.name)}</a>
         <span class="svctype type">Python toolbox</span></div>
       <p class="svcdesc" title="${h(i.description)}">${h(i.description)}</p>
@@ -44129,7 +44135,7 @@ async function loadMachines() {
         .join(" ");
 
       return `<tr data-mc="${h(m.name)}">
-        <td class="name"><b>${h(m.name)}</b><div class="rowmeta">${meta}</div></td>
+        <td class="name" translate="no"><b>${h(m.name)}</b><div class="rowmeta">${meta}</div></td>
         <td data-l="Status"><span>${status}</span></td>
         <td data-l="Runs"><span class="rowmeta">${runs.length ? h(runs.join(", ")) : "None of the site's jobs"}</span></td>
         <td class="act mcacts">${acts}</td>

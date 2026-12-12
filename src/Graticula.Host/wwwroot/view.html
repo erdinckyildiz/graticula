@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Layer · Graticula</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -94,7 +96,7 @@
   /* <b>Bottom left, above the strip — the UI sweep of 2026-11-02, verification round.</b> At the top it sat over the zoom
      buttons, at 390 over the Ground button and at 1,280 over the folder chips; the bottom edge has only the strip and,
      on the right, the legend, which the max-width leaves clear. */
-  #scaleNote { position: absolute; z-index: 45; left: 12px; bottom: 56px; margin: 0; width: fit-content; max-width: calc(100% - 330px);
+  #scaleNote { position: absolute; z-index: 45; inset-inline-start: 12px; bottom: 56px; margin: 0; width: fit-content; max-width: calc(100% - 330px);
                padding: 6px 12px; border-radius: var(--round); border: 1px solid var(--rule-strong); background: var(--veil);
                color: var(--ink); font-size: 13px; }
   /* 106, not 96: at 390 the strip grows to 93 px with its wrapped coordinates, and the note sat 10 px over it. */
@@ -143,7 +145,7 @@
     so they belong where the reader is looking when they want one — and in the header they were
     a fourth row of chrome for a control most people press once.
   */
-  #grounds { position: absolute; z-index: 40; left: 64px; top: 12px;
+  #grounds { position: absolute; z-index: 40; inset-inline-start: 64px; top: 12px;
              display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
              padding: 6px 8px; border-radius: var(--round); background: var(--veil);
              border: 1px solid var(--rule-strong); box-shadow: var(--lift);
@@ -155,7 +157,7 @@
   #onmap { display: none; }
 
   /* The strip: scale, which face drew this, and where. */
-  #strip { position: absolute; z-index: 40; left: 12px; right: 12px; bottom: 12px;
+  #strip { position: absolute; z-index: 40; left: 12px; right: 12px; bottom: 12px; direction: ltr;
            display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
            padding: 6px 12px; border-radius: var(--round);
            background: var(--veil); border: 1px solid var(--rule-strong);
@@ -175,7 +177,7 @@
     Bottom right, above the strip, and it collapses when it has nothing to say — an empty box in
     the corner of a map reads as a panel that failed to load.
   */
-  #legend { position: absolute; z-index: 40; right: 12px; bottom: 92px; max-width: 280px;
+  #legend { position: absolute; z-index: 40; inset-inline-end: 12px; bottom: 92px; max-width: 280px;
             max-height: 46%; overflow: auto;
             padding: 10px 12px; border-radius: var(--round-lg);
             background: var(--surface); border: 1px solid var(--rule-strong); box-shadow: var(--float);
@@ -196,7 +198,7 @@
   #strip .ol-scale-line-inner { margin: 0; color: var(--ink); border-color: var(--ink); font-size: 11px; }
 
   /* The map's own buttons, 40 px at every width (UX sweep M2: they were 21 by 21, the attribution 15 by 15). */
-  .ol-zoom { top: 12px; left: 12px; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+  .ol-zoom { top: 12px; left: 12px; right: auto; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
              border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
   .ol-zoom button { width: 40px; height: 40px; margin: 0; font-size: 22px; font-weight: 400; line-height: 1;
                     border-radius: 0; background: var(--surface); color: var(--ink); border: 0; min-height: 0; }
@@ -225,13 +227,13 @@
                   border: 1px solid var(--rule-strong); border-radius: var(--round); color: var(--ink); }
   #note .acts a.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-  #attrs { position: absolute; z-index: 40; right: 12px; top: 12px; width: 300px; max-width: calc(100% - 24px);
+  #attrs { position: absolute; z-index: 40; inset-inline-end: 12px; top: 12px; width: 300px; max-width: calc(100% - 24px);
            max-height: 60%; overflow: auto; background: var(--surface);
            border: 1px solid var(--rule-strong); border-radius: var(--round-lg); font-size: 13px;
            display: none; box-shadow: var(--float); }
   #attrs.on { display: block; }
   #attrs table { border-collapse: collapse; width: 100%; }
-  #attrs th, #attrs td { text-align: left; padding: 5px 10px; border-top: 1px solid var(--rule);
+  #attrs th, #attrs td { text-align: start; padding: 5px 10px; border-top: 1px solid var(--rule);
                          vertical-align: top; }
   #attrs th { color: var(--muted); font-weight: 600; white-space: nowrap; }
   #attrs td { font-variant-numeric: tabular-nums; word-break: break-word; }
@@ -275,16 +277,16 @@
     /* One layer is nothing to choose between, and was a row of its own. */
     #picker:has(> button:only-child) { display: none; }
     #directory { display: none; }
-    #onmap { display: flex; position: absolute; z-index: 41; top: 12px; right: 12px; flex-direction: column;
+    #onmap { display: flex; position: absolute; z-index: 41; top: 12px; inset-inline-end: 12px; flex-direction: column;
              align-items: flex-end; gap: 8px; }
     #onmap button { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--lift); }
     #grounds, #legend { display: none; }
     #grounds.open, #legend.open { display: flex; }
     #legend.open { display: block; }
-    #grounds { left: 12px; right: 12px; top: 112px; max-width: none; }
-    #legend { left: 12px; right: 12px; max-width: none; }
+    #grounds { inset-inline-start: 12px; inset-inline-end: 12px; top: 112px; max-width: none; }
+    #legend { inset-inline-start: 12px; inset-inline-end: 12px; max-width: none; }
     /* The card sits at the foot of the map, where the Ground panel at the head cannot cover it (round 2, N3). */
-    #attrs { top: auto; bottom: 56px; left: 12px; right: 12px; width: auto; max-height: 45%; }
+    #attrs { top: auto; bottom: 56px; inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-height: 45%; }
     button, #faces a { min-height: 40px; }
   }
 </style>

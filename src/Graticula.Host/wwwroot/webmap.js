@@ -2510,7 +2510,7 @@ function wmDrawAddList(sayCount = true) {
     return `<li>
       ${wmKindIcon(item.type)}
       <div class="addtext">
-        <span class="name" title="${wmEscape(item.title)}">${wmEscape(item.title)}</span>
+        <span class="name" translate="no" title="${wmEscape(item.title)}">${wmEscape(item.title)}</span>
         <span class="meta">${meta.map(part => `<span>${wmEscape(part)}</span>`).join(" · ")}</span>
       </div>
       <div class="addact">

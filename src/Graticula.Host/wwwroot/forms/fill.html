@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- ADR-349: the app's own words follow the reader's language. What the form's author wrote — its title, questions,
+       choices and answers — is marked translate="no" and never translated; fill.js turns translation off while the
+       form names a language that is not the reader's (ADR-300 §5.12). -->
+  <script src="/studio/i18n.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1565d8">
   <title>Form</title>
@@ -16,11 +20,11 @@
 <body>
   <a class="skip" href="#form-main">Skip to the form</a>
   <header class="bar">
-    <h1 id="form-title">Form</h1>
+    <h1 id="form-title" translate="no">Form</h1>
     <div class="bar-tools">
       <label id="language-wrap" class="language" hidden>
         <span>Language</span>
-        <select id="language"></select>
+        <select id="language" translate="no"></select>
       </label>
       <button type="button" id="inbox-toggle" class="quiet" aria-controls="inbox" aria-expanded="false" hidden>Inbox <span id="inbox-count" class="count">0</span></button>
       <button type="button" id="drafts-toggle" class="quiet" aria-controls="drafts" aria-expanded="false" hidden>Drafts <span id="drafts-count" class="count">0</span></button>
@@ -84,7 +88,7 @@
     <div id="summary" class="summary" role="alert" tabindex="-1" hidden></div>
     <section id="compare" class="compare" hidden aria-labelledby="compare-heading">
       <h2 id="compare-heading">Changed on the server since you downloaded it</h2>
-      <div id="compare-body"></div>
+      <div id="compare-body" translate="no"></div>
       <div id="compare-actions" class="inline">
         <button type="button" id="compare-mine">Keep mine</button>
         <button type="button" id="compare-server" class="quiet">Use the server’s</button>
@@ -95,7 +99,7 @@
     <section id="answers-view" class="compare" hidden aria-labelledby="answers-heading">
       <h2 id="answers-heading">No longer on the server</h2>
       <p class="hint" id="answers-hint">The record was deleted on the server, or is no longer one the Inbox gives you, after you downloaded it. Your answers are kept on this device: copy them before you discard the record.</p>
-      <dl id="answers-list" class="answers-list"></dl>
+      <dl id="answers-list" class="answers-list" translate="no"></dl>
       <div class="inline">
         <button type="button" id="answers-copy">Copy answers</button>
         <button type="button" id="answers-close" class="quiet">Close</button>
@@ -107,7 +111,7 @@
     </div>
     <form id="form" novalidate hidden>
       <div id="pages-progress" class="progress" aria-live="polite" hidden></div>
-      <div id="body"></div>
+      <div id="body" translate="no"></div>
       <div class="actions">
         <button type="button" id="back" class="quiet" hidden>Back</button>
         <button type="button" id="next" hidden>Next</button>
@@ -123,7 +127,7 @@
     </form>
     <section id="done" class="done" tabindex="-1" hidden>
       <h2 id="done-heading">Submitted</h2>
-      <p id="done-text" role="status" aria-live="polite"></p>
+      <p id="done-text" role="status" aria-live="polite" translate="no"></p>
       <p id="redirect-text" role="status" aria-live="polite"></p>
       <p id="redirect-count" aria-hidden="true"></p>
       <div id="redirect" class="inline" hidden>

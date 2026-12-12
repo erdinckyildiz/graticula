@@ -283,7 +283,9 @@
 
   function svState(text, bad) {
     const state = $("svState");
-    if (state.textContent !== text) state.textContent = text;
+    // Whether it is waiting is kept beside the words, which the reader may see in their own language (ADR-349).
+    state.dataset.waiting = text.endsWith("Waiting for observations…") ? "yes" : "no";
+    if (state.dataset.said !== text) { state.dataset.said = text; state.textContent = text; }
     state.classList.toggle("bad", !!bad);
   }
 
@@ -325,7 +327,7 @@
     socket.addEventListener("open", () => { proven = setTimeout(() => prove(false), 10000); });
     socket.addEventListener("message", event => {
       if (proven) prove(true);
-      else if (svObservations === 0 && $("svState").textContent.endsWith("Waiting for observations…")) svState("Connected.");
+      else if (svObservations === 0 && $("svState").dataset.waiting === "yes") svState("Connected.");
       const message = S.readMessage(event.data, service.timeInfo && service.timeInfo.trackIdField);
       if (message && !message.filter) svHeard(message);
     });

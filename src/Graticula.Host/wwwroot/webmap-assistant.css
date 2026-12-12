@@ -8,7 +8,7 @@
 #asstPanel {
   --gap-1: 4px; --gap-2: 8px; --gap-3: 12px; --gap-4: 16px;
   grid-column: 4; grid-row: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--gap-2);
-  padding: var(--gap-3) var(--gap-3) var(--gap-2); background: var(--surface); border-left: 1px solid var(--rule); overflow-y: auto;
+  padding: var(--gap-3) var(--gap-3) var(--gap-2); background: var(--surface); border-inline-start: 1px solid var(--rule); overflow-y: auto;
 }
 #asstPanel[hidden] { display: none; }
 /* The tools' panel column is the assistant's while it is open. */
@@ -40,11 +40,13 @@
 .asstswitch { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: var(--muted); cursor: pointer; }
 .asstswitch input { appearance: none; position: relative; flex: none; width: 30px; height: 18px; margin: 0; border-radius: 999px;
   background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--muted); cursor: pointer; transition: background .15s; }
-.asstswitch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+.asstswitch input::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%;
   background: var(--muted); transition: transform .15s; }
 .asstswitch input:checked { background: var(--accent); box-shadow: none; }
 .asstswitch input:checked::after { background: var(--on-accent); }
 .asstswitch input:checked::after { transform: translateX(12px); }
+/* The knob starts at the inline start, so in Arabic it slides the other way (ux review 2026-12-13). */
+[dir="rtl"] .asstswitch input:checked::after { transform: translateX(-12px); }
 .asstswitch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (forced-colors: active) { .asstswitch input { border: 1px solid CanvasText; } .asstswitch input::after { background: CanvasText; } }
 #asstPanel .asstmodehint { margin: 0; color: var(--alert); }
@@ -62,9 +64,9 @@
 .asstit { align-self: flex-start; background: var(--surface-2); color: var(--ink); }
 .asststep { margin: 0; align-self: stretch; display: flex; align-items: flex-start; gap: var(--gap-2); color: var(--muted); font-size: 13px; }
 .asststepwhat { flex: 1 1 auto; min-width: 0; }
-.asststep > .asstundo, .asststep > .asstundone { flex: none; margin-left: auto; }
+.asststep > .asstundo, .asststep > .asstundone { flex: none; margin-inline-start: auto; }
 .asst-undone .asststepwhat :is(summary, .asststeplabel) { text-decoration: line-through; }
-.asstnoteitem { margin: 0; align-self: stretch; padding: 4px var(--gap-2); border-left: 2px solid var(--rule); color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+.asstnoteitem { margin: 0; align-self: stretch; padding: 4px var(--gap-2); border-inline-start: 2px solid var(--rule); color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
 .asstlater { font-size: 12.5px; font-weight: 600; }
 .asst-declined, .asst-failed { color: var(--ink); }
 .asstpending { flex: 0 1 auto; min-height: 0; padding: var(--gap-3) var(--gap-3) 0; border: 1px solid var(--accent); border-radius: var(--round); overflow-y: auto; }
@@ -92,7 +94,7 @@
 .asstactions { display: flex; align-items: center; gap: 2px; padding: 4px 6px 6px; }
 .asstclearmark { min-height: 28px; padding: 0 8px; font-size: 12.5px; }
 .asstclearmark:disabled { display: none; }
-.asstsend { margin-left: auto; flex: none; width: 32px; min-width: 32px; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.asstsend { margin-inline-start: auto; flex: none; width: 32px; min-width: 32px; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .asstsend:hover { background: var(--accent); color: var(--on-accent); filter: brightness(1.08); }
 .asstbudget { margin: 0; flex: none; font-size: 12.5px; padding: var(--gap-2) var(--gap-3); border: 1px solid var(--rule); border-radius: 6px; }
 .asstbudget[hidden] { display: none; }
@@ -102,8 +104,8 @@
 .asstresult > summary { cursor: pointer; min-height: 24px; display: list-item; }
 .asstresulttable { max-height: min(220px, 30dvh); overflow: auto; margin-top: var(--gap-1); border: 1px solid var(--rule); border-radius: 6px; }
 .asstresulttable table { border-collapse: collapse; width: max-content; min-width: 100%; }
-.asstresulttable th, .asstresulttable td { padding: 2px var(--gap-2); text-align: left; border-bottom: 1px solid var(--rule); white-space: nowrap; font-size: inherit; }
-.asstresulttable :is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; }
+.asstresulttable th, .asstresulttable td { padding: 2px var(--gap-2); text-align: start; border-bottom: 1px solid var(--rule); white-space: nowrap; font-size: inherit; }
+.asstresulttable :is(th, td).num { text-align: end; font-variant-numeric: tabular-nums; }
 .asstresulttable th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
 .asstchart { margin: var(--gap-1) 0 0; }
 .asstchart figcaption { font-weight: 600; margin-bottom: var(--gap-1); }
@@ -120,11 +122,11 @@
 .asstnotewrap > summary { cursor: pointer; color: var(--muted); min-height: 24px; text-align: center; list-style: none; }
 .asstnotewrap > summary::-webkit-details-marker { display: none; }
 .asstideas { list-style: none; margin: var(--gap-1) 0 0; padding: 0; display: grid; gap: var(--gap-2); }
-.asstidea { width: 100%; text-align: left; white-space: normal; min-height: 36px; padding: 8px 12px; border: 1px solid var(--rule);
+.asstidea { width: 100%; text-align: start; white-space: normal; min-height: 36px; padding: 8px 12px; border: 1px solid var(--rule);
   border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 13.5px; line-height: 1.35; }
 .asstidea:hover { border-color: var(--accent); background: var(--accent-soft); }
 .asststep details summary { cursor: pointer; }
-.asstundo { margin-left: var(--gap-1); padding: 0 var(--gap-2); min-height: 24px; font-size: 12.5px; }
+.asstundo { margin-inline-start: var(--gap-1); padding: 0 var(--gap-2); min-height: 24px; font-size: 12.5px; }
 .asstundone { color: var(--ink); font-weight: 600; font-size: 12.5px; }
 .asststep details dl { margin: var(--gap-1) 0 0; display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr); gap: 2px var(--gap-2); font-size: 12.5px; }
 .asststep details dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); }
@@ -135,8 +137,8 @@
 /* A phone: the same sheet over the lower half as the tools' panel, above the toolbar along the bottom. */
 @media (max-width: 760px) {
   #asstPanel {
-    position: absolute; z-index: 60; left: 0; right: 0; bottom: 57px; max-height: 70%; grid-column: auto; grid-row: auto;
-    border-left: 0; border-top: 1px solid var(--rule-strong); border-radius: 12px 12px 0 0; box-shadow: var(--float);
+    position: absolute; z-index: 60; inset-inline-start: 0; inset-inline-end: 0; bottom: 57px; max-height: 70%; grid-column: auto; grid-row: auto;
+    border-inline-start: 0; border-top: 1px solid var(--rule-strong); border-radius: 12px 12px 0 0; box-shadow: var(--float);
   }
   .asstmarkrow button, .asstidea, .asstchoices button, .asstclearmark { min-height: 44px; }
   .assticon { min-width: 44px; min-height: 44px; }
@@ -163,7 +165,7 @@
   #asstPanel .asstwho { display: none; }
 }
 /* A phone's marking bar over the map while the sheet is aside. */
-.wmamarkbar { position: absolute; z-index: 61; left: 8px; right: 8px; bottom: 65px; padding: 8px 12px; background: var(--surface);
+.wmamarkbar { position: absolute; z-index: 61; inset-inline-start: 8px; inset-inline-end: 8px; bottom: 65px; padding: 8px 12px; background: var(--surface);
   border: 1px solid var(--rule-strong); border-radius: 12px; box-shadow: var(--float); }
 .wmamarkbar[hidden] { display: none; }
 .wmamarkbarsays { margin: 0 0 6px; font-size: 13.5px; }
@@ -172,7 +174,7 @@
 .wmamarkbarrow button { min-height: 44px; flex: 1 1 auto; }
 .wmamarkbarrow button[hidden] { display: none; }
 /* ux review 2026-12-13 of the chat-shaped panel. */
-#asstNew { margin-left: auto; }
+#asstNew { margin-inline-start: auto; }
 /* 1: button.primary's padding is the more specific rule and squeezed the arrow to 4px. */
 button.primary.asstsend { padding: 0; }
 /* 5: a pressed tool says so where colours are forced, not only by a tint they remove. */

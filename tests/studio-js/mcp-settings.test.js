@@ -18,11 +18,11 @@ test("the body sends edit and administration only while the switch is on", () =>
 test("the state names the tiers offered, read always first", () => {
   assert.equal(M.mcpSetStateWords({ enabled: false }), "Off. AI clients are refused at the endpoint.");
   assert.equal(M.mcpSetStateWords(null), "Off. AI clients are refused at the endpoint.");
-  assert.equal(M.mcpSetStateWords({ enabled: true }), "On, offering read tools.");
+  assert.equal(M.mcpSetStateWords({ enabled: true }), "On, offering read only tools.");
   assert.equal(M.mcpSetStateWords({ enabled: true, edit: true }), "On, offering read and edit tools.");
   assert.equal(M.mcpSetStateWords({ enabled: true, admin: true }), "On, offering read and administration tools.");
   assert.equal(M.mcpSetStateWords({ enabled: true, edit: true, admin: true }), "On, offering read, edit and administration tools.");
-  assert.equal(M.mcpSetSaved({ enabled: true }), "Saved. On, offering read tools.");
+  assert.equal(M.mcpSetSaved({ enabled: true }), "Saved. On, offering read only tools.");
 });
 
 test("the tools are counted by tier, and an unknown tier is not counted", () => {

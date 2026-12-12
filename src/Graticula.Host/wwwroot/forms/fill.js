@@ -469,7 +469,21 @@
     }
     function isTurkish() { return namesLanguage(lang) ? /\(tr\)|türkçe|turkish/i.test(lang) : browserIsTurkish(); }
     function t(s) { return isTurkish() && Object.prototype.hasOwnProperty.call(TR, s) ? TR[s] : s; }
+    /** The language a form's label names, as a code: "Deutsch (de)" → de; null when it names none Graticula knows. */
+    function formLanguageCode(l) {
+        var m = /\(([a-z]{2,3})\)/i.exec(l || '');
+        if (m) { return m[1].toLowerCase(); }
+        if (/türkçe|turkish/i.test(l)) { return 'tr'; }
+        if (/deutsch|german/i.test(l)) { return 'de'; }
+        if (/español|espanol|spanish/i.test(l)) { return 'es'; }
+        if (/english|ingilizce/i.test(l)) { return 'en'; }
+        return null;
+    }
     function applyStaticText() {
+        // ADR-349 beside ADR-300 §5.12: the page's words follow the reader's language unless the form names another.
+        var reader = window.GraticulaI18n ? window.GraticulaI18n.lang : 'en';
+        var named = namesLanguage(lang) ? formLanguageCode(lang) : null;
+        document.documentElement.setAttribute('data-i18n', named && named !== reader ? 'off' : 'on');
         Object.keys(STATIC_TEXT).forEach(function (id) {
             var node = document.getElementById(id);
             if (node) { node.textContent = STATIC_TEXT[id][isTurkish() ? 1 : 0]; }

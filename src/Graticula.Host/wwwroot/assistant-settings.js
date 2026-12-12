@@ -125,7 +125,7 @@
   function asstSetOutWords(provider, endpoint) {
     const where = provider === "compatible"
       ? `the server at ${asstSetHost(endpoint) || "the address above"}`
-      : `${asstSetProviderWords(provider)}, under your organization's account, and billed there`;
+      : `${asstSetInLanguage(asstSetProviderWords(provider))}, under your organization's account, and billed there`;
     return `What a member writes, what is on their screen, and the content the assistant reads to answer — names, fields and rows of the layers it queries — are sent to ${where}. Nothing is kept on this server after the conversation ends except the audit log of what was done.`;
   }
 
@@ -133,9 +133,14 @@
     try { return new URL(endpoint).host; } catch { return ""; }
   }
 
+  /** A page word in the reader's language, for a sentence this file joins itself; the word itself without i18n.js.
+      The provider and the place are capitalised, and a capitalised value is left as written by the page's translation
+      (ADR-349 §5), so they go in translated. */
+  const asstSetInLanguage = word => (typeof GraticulaI18n !== "undefined" && GraticulaI18n.t ? GraticulaI18n.t(word) : word);
+
   /** One connection as its list row says it. */
   function asstSetConnectionLine(connection) {
-    const what = asstSetProviderWords(connection.provider);
+    const what = asstSetInLanguage(asstSetProviderWords(connection.provider));
     if (connection.provider === "compatible") {
       const host = asstSetHost(connection.endpoint);
       return `${what} at ${host || "an address not set"}${connection.keySet ? ", with a key" : ""}`;
@@ -272,7 +277,7 @@
 
   /** One usage line as a table row's three cells. */
   function asstSetUsageRow(line, withProvider = false) {
-    const name = withProvider && line.provider ? `${line.name} (${asstSetProviderWords(line.provider)})` : (line.name || "");
+    const name = withProvider && line.provider ? `${line.name} (${asstSetInLanguage(asstSetProviderWords(line.provider))})` : (line.name || "");
     return [name, asstSetNumber(line.tokens), asstSetNumber(line.calls)];
   }
 
@@ -316,7 +321,9 @@
     const names = Object.fromEntries((answer.connections || []).map(c => [c.id, c.name]));
     const on = (answer.places || Object.keys(ASST_SET_PLACES))
       .filter(p => answer.uses && answer.uses[p] && answer.uses[p].on)
-      .map(p => `${asstSetPlaceWords(p).label} (${names[answer.uses[p].connection]}, ${answer.uses[p].modelInUse})`);
+      // The place is the page's own word and goes in translated; the connection and the model are names and do not
+      // (ADR-349 §5: a capitalised value is left as written, so the label is translated before it is joined in).
+      .map(p => `${asstSetInLanguage(asstSetPlaceWords(p).label)} (${names[answer.uses[p].connection]}, ${answer.uses[p].modelInUse})`);
     if (on.length === 0) {
       return (answer.connections || []).length === 0
         ? "Off. Members do not see an assistant anywhere."

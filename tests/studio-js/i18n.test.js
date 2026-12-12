@@ -1,0 +1,141 @@
+// The pages' words in the reader's language — ADR-349. node --test tests/studio-js/i18n.test.js
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const wwwroot = path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot");
+require(path.join(wwwroot, "i18n.js"));
+const I = globalThis.GraticulaI18n;
+
+const words = I._compile({
+  "Save": "Kaydet",
+  "Nothing in {0} yet.": "{0} içinde henüz bir şey yok.",
+  "{0} item{1} selected": "{0} {0#Element|Elemente} ausgewählt",
+  "Removes its {0} membership{1} and {2} share{3}.": "{0} üyeliğini ve {2} paylaşımını kaldırır.",
+  "{0} of {1}": "{1} içinden {0}",
+});
+
+test("an exact key is found as it is", () => {
+  assert.equal(I._match(words, "Save", null), "Kaydet");
+  assert.equal(I._match(words, "Save it", null), null);
+});
+
+test("a key with values matches what the page wrote and carries the values over, in the language's order", () => {
+  assert.equal(I._match(words, "Nothing in Parcels 2024 yet.", null), "Parcels 2024 içinde henüz bir şey yok.");
+  assert.equal(I._match(words, "3 of 10", null), "10 içinden 3");
+});
+
+test("a value glued to a word does not stop the match (membership{1} is memberships on the page)", () => {
+  assert.equal(I._match(words, "Removes its 2 memberships and 1 share.", null), "2 üyeliğini ve 1 paylaşımını kaldırır.");
+});
+
+test("a plural choice follows the number, by the language's rules", () => {
+  const de = new Intl.PluralRules("de");
+  assert.equal(I._match(words, "1 item selected", de), "1 Element ausgewählt");
+  assert.equal(I._match(words, "4 items selected", de), "4 Elemente ausgewählt");
+  assert.equal(I._fill("{0#uno|varios}", ["1,000"], new Intl.PluralRules("es")), "varios");
+});
+
+test("English is the page as written: nothing is translated and t() fills the English", () => {
+  assert.equal(I.lang, "en");
+  assert.equal(I.translate("Save"), "Save");
+  assert.equal(I.t("{0} of {1}", 3, 10), "3 of 10");
+});
+
+// The files a reader's browser loads: every language's words must keep every value its key has.
+const locales = path.join(wwwroot, "locales");
+// A value may be left out: many are English grammar ("s", "is"/"are", "a"/"an") with no place in another language,
+// and `python tools/i18n.py dropped` lists them for review. A value the key does not have is always wrong.
+for (const lang of ["tr", "de", "es", "hi", "ar"]) {
+  test(`${lang}: no translation invents a value its key does not have, and none is empty`, { skip: !fs.existsSync(path.join(locales, `${lang}.json`)) }, () => {
+    const all = JSON.parse(fs.readFileSync(path.join(locales, `${lang}.json`), "utf8"));
+    const wrong = [];
+    for (const [key, value] of Object.entries(all)) {
+      const want = new Set([...key.matchAll(/\{(\d+)\}/g)].map(m => m[1]));
+      const have = new Set([...value.matchAll(/\{(\d+)[#}]/g)].map(m => m[1]));
+      for (const v of have) if (!want.has(v)) wrong.push(`${key} → ${value}: {${v}} is not in the key`);
+      if (!value.trim()) wrong.push(`${key}: empty`);
+    }
+    assert.deepEqual(wrong.slice(0, 20), []);
+  });
+}
+
+test("a language with more than two plural forms names them (Arabic has six)", () => {
+  const ar = new Intl.PluralRules("ar");
+  const t = "{0#zero=لا عناصر|one=عنصر واحد|two=عنصران|few={0} عناصر|many={0} عنصرًا|other={0} عنصر}";
+  assert.equal(I._fill(t, ["0"], ar), "لا عناصر");
+  assert.equal(I._fill(t, ["2"], ar), "عنصران");
+  assert.equal(I._fill(t, ["5"], ar), "5 عناصر");
+  assert.equal(I._fill(t, ["11"], ar), "11 عنصرًا");
+});
+
+// A right-to-left page is turned by logical properties: one physical margin or alignment and Arabic is drawn askew.
+// tools/logical-css.py rewrites them; this keeps them from coming back.
+test("our style sheets say start and end, not left and right", () => {
+  const found = [];
+  const sheets = [];
+  const walk = dir => {
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (fs.statSync(full).isDirectory()) { if (!["locales", "symbols"].includes(name)) walk(full); continue; }
+      if (name === "ol.css") continue;
+      if (name.endsWith(".css")) sheets.push([full, fs.readFileSync(full, "utf8")]);
+      else if (name.endsWith(".html")) {
+        const html = fs.readFileSync(full, "utf8");
+        for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) sheets.push([full, m[1]]);
+      }
+    }
+  };
+  walk(wwwroot);
+  for (const [file, text] of sheets) {
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of code.matchAll(/(?<![\w-])(?:(?:margin|padding)-(?:left|right)|border-(?:left|right)(?:-width|-color|-style)?|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)\s*:?/g)) {
+      found.push(`${path.relative(wwwroot, file)}: ${m[0]}`);
+    }
+    // margin: top right bottom left with right ≠ left keeps a side in Arabic as surely as margin-left does.
+    for (const m of code.matchAll(/(?<![\w-])(?:margin|padding)\s*:\s*([^;}(]+)[;}]/g)) {
+      const parts = m[1].replace("!important", "").trim().split(/\s+/);
+      if (parts.length === 4 && parts[1] !== parts[3]) found.push(`${path.relative(wwwroot, file)}: ${m[0]}`);
+    }
+  }
+  assert.deepEqual(found.slice(0, 10), []);
+});
+
+// The page's words are translated where they stand, so code that reads them back and compares them with English
+// works only in English: scene.js put "N placed." over its own failure, and five others did the same (2026-12-13).
+// Code keeps what it means beside the words — a flag, a data attribute — and never asks the words.
+test("no script compares the shown text with English", () => {
+  const found = [];
+  const walk = dir => {
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (fs.statSync(full).isDirectory()) { if (!["locales", "symbols"].includes(name)) walk(full); continue; }
+      if (!name.endsWith(".js") || name === "i18n.js" || name.endsWith(".min.js")) continue;
+      const text = fs.readFileSync(full, "utf8");
+      const read = /(?:textContent|innerText)(?:\s*(?:===|!==|==|!=)\s*|\??\.(?:startsWith|endsWith|includes)\(\s*)(["'`])[A-Z][a-z]/g;
+      for (const m of text.matchAll(read)) found.push(`${path.relative(wwwroot, full)}: ${m[0]}`);
+    }
+  };
+  walk(wwwroot);
+  assert.deepEqual(found, []);
+});
+
+// "The organization used 1,200 tokens this month" put "this month" into the Turkish sentence in English.
+test("a lower-case value that is one of the page's words is translated; a capitalised one is a name and is not", () => {
+  const w = I._compile({ "The organization used {0} tokens {1}.": "Kuruluş {1} {0} token kullandı.", "this month": "bu ay", "Content": "İçerik" });
+  assert.equal(I._match(w, "The organization used 5 tokens this month."), "Kuruluş bu ay 5 token kullandı.");
+  assert.equal(I._match(w, "The organization used 5 tokens Content."), "Kuruluş Content 5 token kullandı.");
+});
+
+test("a count inside a sentence is translated by its own words", () => {
+  const w = I._compile({ "On in {0}: {1}.": "{0} içinde açık: {1}.", "{0} places": "{0} yer" });
+  assert.equal(I._match(w, "On in 6 places: Studio."), "6 yer içinde açık: Studio.");
+});
+
+test("a sentence of ours added as a value is translated; a one-word capitalised value is not", () => {
+  const w = I._compile({ "{0} layer from {1}.{2}": "{1} kaynağından {0} katman.{2}", "Not saved yet.": "Henüz kaydedilmedi." });
+  assert.equal(I._match(w, "1 layer from hosted/x. Not saved yet."), "hosted/x kaynağından 1 katman. Henüz kaydedilmedi.");
+});

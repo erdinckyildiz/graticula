@@ -12,12 +12,16 @@
 */
 'use strict';
 
-var SHELL_CACHE = 'graticula-forms-shell-v16';
+var SHELL_CACHE = 'graticula-forms-shell-v17';
 var FORMS_CACHE = 'graticula-forms-data-v1';
+// ADR-349: the page's words. i18n.js is the shell's; a language's words are kept the first time they are loaded, so only
+// the reader's own language is stored on the phone.
+// Absolute: the app is served at /forms/ and at /studio/forms/, and the words only at the surfaces.
+var SHARED = ['/studio/i18n.js', '/studio/locales/tr.js', '/studio/locales/de.js', '/studio/locales/es.js', '/studio/locales/hi.js', '/studio/locales/ar.js'];
 var SHELL = ['fill.html', 'fill.js', 'fill.css', 'xlsform-eval.js', 'manifest.webmanifest', 'icon.svg', 'ol.js', 'ol.css', 'barcode-reader.js', 'zxing.min.js'];
 
 self.addEventListener('install', function (event) {
-    event.waitUntil(caches.open(SHELL_CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+    event.waitUntil(caches.open(SHELL_CACHE).then(function (cache) { return cache.addAll(SHELL.concat(SHARED[0])); }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (event) {
@@ -55,7 +59,8 @@ self.addEventListener('fetch', function (event) {
     // The page itself, at fill.html?id=… or /forms/{id}: the shell's page, whatever the query.
     var name = url.pathname.slice(scopePath().length);
     var isPage = request.mode === 'navigate' && (name === '' || name === 'fill.html' || /^[0-9a-f]{32}\/?$/i.test(name));
-    var key = isPage ? 'fill.html' : (SHELL.indexOf(name) >= 0 ? name : null);
+    var shared = SHARED.filter(function (s) { return new URL(s, self.location).pathname === url.pathname; })[0];
+    var key = isPage ? 'fill.html' : (SHELL.indexOf(name) >= 0 ? name : shared || null);
     if (!key) { return; }
 
     event.respondWith(caches.open(SHELL_CACHE).then(function (cache) {

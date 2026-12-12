@@ -65,11 +65,12 @@
   /** What the page says the state is, from the answer GET or PUT gave. */
   function mcpSetStateWords(answer) {
     if (!answer || !answer.enabled) return "Off. AI clients are refused at the endpoint.";
-    const tiers = ["read"];
-    if (answer.edit) tiers.push("edit");
-    if (answer.admin) tiers.push("administration");
-    const list = tiers.length === 1 ? tiers[0]
-      : `${tiers.slice(0, -1).join(", ")} and ${tiers[tiers.length - 1]}`;
+    // Each list written out whole rather than joined with "and": a joined list is English grammar no catalog holds,
+    // and a whole one is a phrase the page's translation finds (ADR-349 §5).
+    const list = answer.edit && answer.admin ? "read, edit and administration"
+      : answer.edit ? "read and edit"
+      : answer.admin ? "read and administration"
+      : "read only";
     return `On, offering ${list} tools.${mcpSetSignInWords(answer)}`;
   }
 

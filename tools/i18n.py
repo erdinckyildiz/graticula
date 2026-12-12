@@ -1,0 +1,471 @@
+"""
+The Studio's words, gathered and counted (ADR-349).
+
+    python tools/i18n.py extract     write src/Graticula.Host/wwwroot/locales/catalog.json from the pages and scripts
+    python tools/i18n.py coverage    say, for each language, how many of the catalog's words it has and which it lacks
+    python tools/i18n.py missing tr  write the words Turkish lacks, with where each is used, as JSON on stdout
+    python tools/i18n.py dropped [tr]  list translations that leave out a value (English grammar, mostly), for review
+
+The key of a word is its English text with its white space made single, and a value written into it — `${...}` in a
+template, or a string joined in with `+` — is `{0}`, `{1}` … in the order written. i18n.js translates a text node, or a
+title, placeholder, aria-label or alt, whose text is a key or matches a key's pattern. Nothing here decides what a
+reader sees: a word missing from a language is shown in English.
+"""
+import html
+import json
+import os
+import re
+import sys
+from html.parser import HTMLParser
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WWW = os.path.join(ROOT, "src", "Graticula.Host", "wwwroot")
+LOCALES = os.path.join(WWW, "locales")
+LANGUAGES = ["tr", "de", "es", "hi", "ar"]
+
+# Scripts that are a library's, not ours, and say nothing a reader sees in our words.
+SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js"}
+SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
+ATTRIBUTES = ("title", "placeholder", "aria-label", "alt", "aria-roledescription", "label")
+
+
+def squash(text):
+    return re.sub(r"\s+", " ", text).strip()
+
+
+# A word is something a person reads: letters, and either a space or a capital first letter, and nothing that looks
+# like code, a selector, a path, an identifier or a format.
+CODEISH = re.compile(r"^[#.\[:@/]|=>|\b(function|return|const|let|var)\b|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
+                     r"|^\w+://|\.(js|css|html|json|png|svg|glb|pbf)\b|^[\w\-]+(\s*,\s*[\w\-]+)+$|^\s*$|^[^A-Za-z]*$"
+                     r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$")
+
+
+def is_word(text, markup=False):
+    """Whether a text is something a reader is shown. Text between a page's tags is markup=True: it cannot be code,
+    so the guards against JavaScript the reader mistook for words are not applied to it — they refused a page's
+    "(UTC);" and its "). Only a member…" after a <span>, and left both in English (2026-12-13)."""
+    t = squash(text)
+    if len(t) < 2 or len(t) > 1500:
+        return False
+    # Judged without its values: "On, offering {0} tools.{1}" ends in a brace only because a value ends it, and was
+    # refused as code until 2026-12-13.
+    # A number beside a word in lower case — "{0} places" — is a count a reader sees, and was left in English.
+    counted = re.fullmatch(r"\{\d+\} [a-z]+(\{\d+\})?", t) is not None
+    if not markup and not counted and CODEISH.search(re.sub(r"\{\d+\}", "", t).strip() or t):
+        return False
+    # Already another language's (the form app's Turkish words sit beside their English keys).
+    if re.search(r"[ğışĞİŞ]|\b(ve|bir|için|değil|olarak|önce)\b", t):
+        return False
+    if not markup and "//" in t and not re.search(r"https?://", t):
+        return False
+    # Code the reader mistook for text, where a regular expression or a quote in a comment put it out of step.
+    if not markup and re.search(r"\$\{|\)\s*;|;\s*else\b|\.push\(|\.has\(|^\W*[\)\];,]|\(UX sweep|\bADR-\d+\b.*\bfinding\b|^\"\]|\|\|$", t):
+        return False
+    letters = sum(ch.isalpha() for ch in t)
+    if letters < 2:
+        return False
+    plain = re.sub(r"\{\d+\}", "", t)
+    if not re.search(r"[A-Za-z]{2}", plain):
+        return False
+    # A single word in lower case is almost always a value, a key or a class, not something read — unless it is
+    # counted (above).
+    if not counted and " " not in plain.strip() and not re.match(r"^[A-Z][a-z]", plain.strip()) and not plain.strip().endswith(("…", ":")):
+        return False
+    # CSS, SQL and markup fragments.
+    if re.search(r"^\s*[a-z\-]+\s*:\s*[^ ]+;|\bSELECT\b.*\bFROM\b|^<|^&\w+;$|^\w+\(.*\)$", t):
+        return False
+    return True
+
+
+# ------------------------------------------------------------------------------------------------ JavaScript reading
+def js_literals(source):
+    """
+    Every string and template literal in a script, as (line, parts): a part is a str, or None where a value is written in.
+    Comments and regular expressions are skipped. Strings joined with + are not joined here; split_runs does that.
+    """
+    out = []
+    i, n, line = 0, len(source), 1
+    last_sig = ""  # the last token that was not white space, to tell a regex from a division
+
+    def regex_allowed():
+        return last_sig == "" or last_sig in "(,=:[!&|?{};+-*%<>~^" or last_sig in ("return", "typeof", "case", "do", "else", "in", "of", "void", "new", "delete", "throw")
+
+    def read_template(start):
+        nonlocal line
+        j = start + 1
+        parts, buf = [], []
+        while j < n:
+            ch = source[j]
+            if ch == "\\":
+                buf.append(source[j:j + 2]); j += 2; continue
+            if ch == "`":
+                parts.append("".join(buf)); return j + 1, parts
+            if ch == "$" and j + 1 < n and source[j + 1] == "{":
+                parts.append("".join(buf)); buf = []
+                j, inner = read_expression(j + 2)
+                parts.append(None)
+                parts.extend(("\x00", inner))  # nested literals inside ${}, kept for the caller
+                continue
+            if ch == "\n":
+                line += 1
+            buf.append(ch); j += 1
+        return j, parts
+
+    def read_expression(j):
+        """Reads to the } that closes a ${, returning nested literals found inside."""
+        nonlocal line
+        depth, inner = 1, []
+        while j < n:
+            ch = source[j]
+            if ch == "\n":
+                line += 1; j += 1; continue
+            if ch in "\"'":
+                k, text = read_string(j); inner.append((line, [text])); j = k; continue
+            if ch == "`":
+                start_line = line
+                k, parts = read_template(j); inner.append((start_line, parts)); j = k; continue
+            if ch == "/" and j + 1 < n and source[j + 1] == "/":
+                while j < n and source[j] != "\n": j += 1
+                continue
+            if ch == "/" and j + 1 < n and source[j + 1] == "*":
+                k = source.find("*/", j + 2); k = n if k < 0 else k + 2
+                line += source.count("\n", j, k); j = k; continue
+            if ch == "{": depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0: return j + 1, inner
+            j += 1
+        return j, inner
+
+    def read_string(j):
+        quote = source[j]; k = j + 1; buf = []
+        while k < n and source[k] != quote:
+            if source[k] == "\\" and k + 1 < n:
+                nxt = source[k + 1]
+                buf.append({"n": "\n", "t": "\t", "'": "'", '"': '"', "\\": "\\", "`": "`"}.get(nxt, nxt if nxt != "u" else source[k:k + 6]))
+                k += 6 if nxt == "u" else 2
+                continue
+            if source[k] == "\n": break
+            buf.append(source[k]); k += 1
+        return k + 1, "".join(buf)
+
+    while i < n:
+        ch = source[i]
+        if ch == "\n":
+            line += 1; i += 1; continue
+        if ch in " \t\r":
+            i += 1; continue
+        if ch == "/" and i + 1 < n and source[i + 1] == "/":
+            while i < n and source[i] != "\n": i += 1
+            continue
+        if ch == "/" and i + 1 < n and source[i + 1] == "*":
+            k = source.find("*/", i + 2); k = n if k < 0 else k + 2
+            line += source.count("\n", i, k); i = k; continue
+        if ch in "\"'":
+            start_line = line
+            k, text = read_string(i)
+            out.append((start_line, [text], i, k)); i = k; last_sig = "str"; continue
+        if ch == "`":
+            start_line = line
+            k, parts = read_template(i)
+            out.append((start_line, parts, i, k)); i = k; last_sig = "str"; continue
+        if ch == "/" and regex_allowed():
+            k = i + 1; in_class = False
+            while k < n and source[k] != "\n":
+                if source[k] == "\\": k += 2; continue
+                if source[k] == "[": in_class = True
+                elif source[k] == "]": in_class = False
+                elif source[k] == "/" and not in_class: break
+                k += 1
+            i = k + 1
+            while i < n and source[i].isalpha(): i += 1
+            last_sig = "re"; continue
+        if ch.isalnum() or ch in "_$":
+            k = i
+            while k < n and (source[k].isalnum() or source[k] in "_$"): k += 1
+            last_sig = source[i:k]; i = k; continue
+        last_sig = ch; i += 1
+    return out
+
+
+def flatten(parts):
+    """A template's parts, with the literals nested in its ${} returned beside it rather than inside it."""
+    flat, nested, k = [], [], 0
+    while k < len(parts):
+        p = parts[k]
+        if p == "\x00":
+            nested.extend(parts[k + 1]); k += 2; continue
+        flat.append(p); k += 1
+    return flat, nested
+
+
+def runs_of(parts):
+    """
+    The text a template draws, as runs: markup splits a run (a tag is not text), a value is {n}. A run is what one text
+    node will hold, so it is what i18n.js will be asked to translate.
+    """
+    joined, index = [], 0
+    for p in parts:
+        if p is None:
+            joined.append("\x01%d\x01" % index); index += 1
+        else:
+            joined.append(p)
+    text = "".join(joined)
+    runs = []
+    # A tag may hold a value (href="${...}"): it is cut whole, values and all. A value inside a tag is not words.
+    for piece in re.split(r"(<[A-Za-z/!][^<>]*>)", text):
+        if re.match(r"^<[A-Za-z/!][^<>]*>$", piece):
+            runs.append("")
+            for value in re.findall(r'\b(?:title|placeholder|aria-label|alt|label)="([^"\x01]*)"', piece):
+                runs.append(value)
+            continue
+        runs.append(html.unescape(re.sub(r"\x01(\d+)\x01", r"{\1}", piece)))
+    out = []
+    expanded = []
+    for r in runs:
+        # A run that begins inside a tag opened in another literal: its attributes' words, then what follows the tag.
+        if re.search(r'^[^<]*\b[a-z\-]+="[^"]*"[^<]*>', r) or re.search(r'\b(?:class|id|type|href|data-[a-z\-]+)="', r):
+            for value in re.findall(r'\b(?:title|placeholder|aria-label|alt|label)="([^"]*)"', r):
+                expanded.append(value)
+            r = r.rsplit(">", 1)[1] if ">" in r else ""
+        expanded.append(r)
+    for r in expanded:
+        r = squash(r)
+        # A run that is only values, or whose text is only around values, keeps its numbers from 0.
+        used = re.findall(r"\{(\d+)\}", r)
+        for new, old in enumerate(dict.fromkeys(used)):
+            r = r.replace("{%s}" % old, "{#%d}" % new)
+        r = r.replace("{#", "{")
+        # Leading or trailing values are not part of the words.
+        r = re.sub(r"^(\{\d+\}\s*)+(?=[A-Za-z])", lambda m: m.group(0), r)
+        out.append(r)
+    return out
+
+
+def from_scripts(catalog):
+    for folder, dirs, files in os.walk(WWW):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for name in files:
+            if not name.endswith(".js") or name in SKIP_SCRIPTS or name.endswith(".min.js"):
+                continue
+            path = os.path.join(folder, name)
+            rel = os.path.relpath(path, WWW).replace(os.sep, "/")
+            with open(path, encoding="utf-8") as f:
+                source = f.read()
+            literals = js_literals(source)
+            queue = [(line, parts) for line, parts, _, _ in literals]
+            # 'Page ' + n + ' of ' + total is one sentence: literals joined by + around simple values are a pattern too.
+            k = 0
+            while k < len(literals):
+                line, parts, start, end = literals[k]
+                joined = list(parts)
+                j = k
+                while j + 1 < len(literals):
+                    gap = source[literals[j][3]:literals[j + 1][2]]
+                    if re.fullmatch(r"\s*\+\s*", gap):
+                        joined.extend(literals[j + 1][1]); j += 1; continue
+                    m = re.fullmatch(r"\s*\+\s*([^;,'\"`{}?:\n]{1,80}?)\s*\+\s*", gap)
+                    if m and m.group(1).count("(") == m.group(1).count(")") and not re.search(r"\b(return|var|let|const)\b|[=<>!]=?", m.group(1).replace("=>", "")):
+                        joined.append(None); joined.extend(literals[j + 1][1]); j += 1; continue
+                    break
+                if j > k:
+                    queue.append((line, joined))
+                k = j + 1
+            while queue:
+                line, parts = queue.pop()
+                flat, nested = flatten(parts)
+                queue.extend(nested)
+                for run in runs_of(flat):
+                    if is_word(run):
+                        catalog.setdefault(run, set()).add(f"{rel}:{line}")
+
+
+# ----------------------------------------------------------------------------------------------------- page reading
+class Page(HTMLParser):
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self, rel, catalog):
+        super().__init__(convert_charrefs=True)
+        self.rel, self.catalog, self.skip, self.stack = rel, catalog, 0, []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        skipping = tag in ("script", "style", "code", "pre", "textarea", "svg") or a.get("translate") == "no"
+        # A textarea's placeholder is read even though its text is not.
+        reads = (not skipping or tag == "textarea") and not self.skip and a.get("translate") != "no"
+        if tag not in self.VOID:
+            self.stack.append((tag, skipping))
+            if skipping:
+                self.skip += 1
+        if reads:
+            for name in ATTRIBUTES:
+                if a.get(name) and is_word(a[name]):
+                    self.catalog.setdefault(squash(a[name]), set()).add(f"{self.rel}:{self.getpos()[0]}")
+
+    def handle_endtag(self, tag):
+        # Close back to the element this ends, as a browser does with one left open.
+        if not any(t == tag for t, _ in self.stack):
+            return
+        while self.stack:
+            t, skipping = self.stack.pop()
+            if skipping:
+                self.skip -= 1
+            if t == tag:
+                break
+
+    def handle_data(self, data):
+        if not self.skip and is_word(data, markup=True):
+            self.catalog.setdefault(squash(data), set()).add(f"{self.rel}:{self.getpos()[0]}")
+
+
+def from_pages(catalog):
+    for folder, dirs, files in os.walk(WWW):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for name in files:
+            if name.endswith(".html"):
+                path = os.path.join(folder, name)
+                rel = os.path.relpath(path, WWW).replace(os.sep, "/")
+                with open(path, encoding="utf-8") as f:
+                    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), f.read(), flags=re.S)
+                Page(rel, catalog).feed(text)
+
+
+# --------------------------------------------------------------------------------------------------------- commands
+def from_sheets(catalog):
+    """Words a style sheet writes itself — content: "Select all" — which i18n.js writes again translated. Every one is
+    text by construction, so the guards against code do not apply; a lone symbol ("→", "·") has no letters and is
+    left out (ux review 2026-12-13: "Select all" and "Switch to" stayed English on every phone)."""
+    for dirpath, dirnames, filenames in os.walk(WWW):
+        dirnames[:] = [d for d in dirnames if d not in ("locales", "symbols")]
+        for name in filenames:
+            if name == "ol.css" or not name.endswith((".css", ".html")):
+                continue
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, WWW).replace(os.sep, "/")
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            if name.endswith(".html"):
+                text = "\n".join(re.findall(r"<style[^>]*>([\s\S]*?)</style>", text))
+            text = re.sub(r"/\*[\s\S]*?\*/", lambda m: "\n" * m.group(0).count("\n"), text)
+            for m in re.finditer(r'content:\s*([^;}]*)', text):
+                for literal in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)):
+                    word = squash(literal)
+                    # "\25BC" is a character written by its code, not a word.
+                    if re.search(r"[A-Za-z]{2}", re.sub(r"\\[0-9A-Fa-f]{1,6}\s?", "", word)):
+                        line = text.count("\n", 0, m.start()) + 1
+                        catalog.setdefault(word, set()).add(f"{rel}:{line}")
+
+
+def from_itself(catalog):
+    """i18n.js is skipped as a script — most of its strings are its own machinery — but the few words it puts on the
+    page itself, such as the picker's "Browser's language", are page words like any other. They are the literals it
+    assigns to textContent, and only those."""
+    path = os.path.join(WWW, "i18n.js")
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    for m in re.finditer(r"\.textContent\s*=\s*\"([^\"\\]+)\"", source):
+        line = source.count("\n", 0, m.start()) + 1
+        catalog.setdefault(m.group(1), set()).add(f"i18n.js:{line}")
+
+
+def extract():
+    catalog = {}
+    from_pages(catalog)
+    from_scripts(catalog)
+    from_sheets(catalog)
+    from_itself(catalog)
+    os.makedirs(LOCALES, exist_ok=True)
+    words = {k: sorted(v) for k, v in sorted(catalog.items())}
+    with open(os.path.join(LOCALES, "catalog.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({k: v[:3] for k, v in words.items()}, f, ensure_ascii=False, indent=0, sort_keys=True)
+        f.write("\n")
+    print(f"{len(words)} words, {sum(len(k.split()) for k in words)} running words")
+
+
+def load(name):
+    path = os.path.join(LOCALES, f"{name}.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def coverage():
+    catalog = load("catalog")
+    lacking = 0
+    for lang in LANGUAGES:
+        words = load(lang)
+        have = sum(1 for k in catalog if k in words)
+        print(f"{lang}: {have} of {len(catalog)}")
+        lacking += len(catalog) - have
+    return lacking
+
+
+def problems(lang):
+    """A translation that invents a value, or is empty, is wrong whatever its words."""
+    out = []
+    for key, value in load(lang).items():
+        if not isinstance(value, str) or not value.strip():
+            out.append(f"{lang}: empty for {key!r}"); continue
+        want = set(re.findall(r"\{(\d+)\}", key))
+        have = set(re.findall(r"\{(\d+)[#}]", value))
+        if not have <= want:
+            out.append(f"{lang}: {key!r} has values {sorted(have - want)} its key does not")
+    return out
+
+
+def dropped(lang):
+    """Values a translation leaves out. Not an error: many of the page's values are English grammar rather than
+    content — the "s" of a plural, "is"/"are", "a"/"an", "it"/"them" — and a language with its own agreement has
+    no place for them. A dropped value that carried a name or a number would be a fault, so these are listed for a
+    reader to look at, not passed silently (ADR-349 §5)."""
+    out = []
+    for key, value in load(lang).items():
+        if not isinstance(value, str):
+            continue
+        lost = set(re.findall(r"\{(\d+)\}", key)) - set(re.findall(r"\{(\d+)[#}]", value))
+        if lost:
+            out.append(f"{lang}: {key!r} leaves out {sorted(lost)}")
+    return out
+
+
+def build():
+    """locales/<lang>.js, what i18n.js loads, from locales/<lang>.json, keeping only words the catalog still has."""
+    catalog = load("catalog")
+    for lang in LANGUAGES:
+        words = {k: v for k, v in sorted(load(lang).items()) if k in catalog and isinstance(v, str) and v.strip()}
+        with open(os.path.join(LOCALES, f"{lang}.js"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("// Generated by tools/i18n.py build from locales/%s.json — ADR-349. Edit the .json, not this.\n" % lang)
+            f.write("(self.GRATICULA_I18N = self.GRATICULA_I18N || {})[%s] = " % json.dumps(lang))
+            json.dump(words, f, ensure_ascii=False, indent=0, sort_keys=True)
+            f.write(";\n")
+        print(f"{lang}.js: {len(words)} words")
+
+
+def missing(lang):
+    catalog, words = load("catalog"), load(lang)
+    json.dump({k: v for k, v in catalog.items() if k not in words}, sys.stdout, ensure_ascii=False, indent=1)
+
+
+if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) > 1 else "coverage"
+    if command == "extract":
+        extract()
+    elif command == "coverage":
+        sys.exit(1 if coverage() else 0)
+    elif command == "missing":
+        missing(sys.argv[2])
+    elif command == "build":
+        build()
+    elif command == "check":
+        found = [p for lang in LANGUAGES for p in problems(lang)]
+        for p in found[:200]:
+            print(p)
+        lacking = coverage()
+        sys.exit(1 if found or lacking else 0)
+    elif command == "dropped":
+        for lang in ([sys.argv[2]] if len(sys.argv) > 2 else LANGUAGES):
+            for p in dropped(lang):
+                print(p)
+    else:
+        sys.exit(__doc__)

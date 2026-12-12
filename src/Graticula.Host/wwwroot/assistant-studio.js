@@ -1149,7 +1149,10 @@
       asstDraw();
       asstSay("A new conversation.");
       // Said, then gone: left standing it was a line on its own between the log and the box (ux review 2026-12-13).
-      setTimeout(() => { if ($("asstStatus")?.textContent === "A new conversation.") $("asstStatus").textContent = ""; }, 3000);
+      // Cleared unless something was said since, judged by the timer and not by the text shown, which may be in
+      // the reader's language (ADR-349).
+      const saying = asstSayTimer;
+      setTimeout(() => { if (asstSayTimer === saying && $("asstStatus")) $("asstStatus").textContent = ""; }, 3000);
       $("asstInput")?.focus();
       return;
     }
