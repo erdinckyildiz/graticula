@@ -71,11 +71,23 @@ internal sealed record AssistantUse(string Connection, string? Model);
 /// <param name="Connections">The connections, in the order the administrator made them.</param>
 /// <param name="Uses">The place → the connection and model it uses; a place not here has no assistant.</param>
 /// <param name="Admin">Whether the conversation is offered the administration tier.</param>
+/// <param name="MonthlyTokens">The organisation's budget of tokens (input and output) per calendar month, UTC; null for no limit.</param>
+/// <param name="MemberMonthlyTokens">The same, for each member alone; null for no limit.</param>
 internal sealed record AssistantSettings(
     ImmutableArray<AssistantConnection> Connections,
     ImmutableDictionary<string, AssistantUse> Uses,
-    bool Admin)
+    bool Admin,
+    long? MonthlyTokens = null,
+    long? MemberMonthlyTokens = null)
 {
+    /// <summary>The most a monthly budget may be, in tokens: ten billion, far past any month a real organisation spends.</summary>
+    public const long MostMonthlyTokens = 10_000_000_000;
+
+    /// <summary>Whether a budget as an administrator sent it is one this setting keeps: null (no limit), or 1 to <see cref="MostMonthlyTokens"/>.</summary>
+    /// <param name="tokens">The budget.</param>
+    /// <returns>Whether it is valid.</returns>
+    public static bool ValidBudget(long? tokens) => tokens is null or (>= 1 and <= MostMonthlyTokens);
+
     /// <summary>The setting's name in the store.</summary>
     public const string Name = "assistant";
 
@@ -196,11 +208,29 @@ internal sealed record AssistantSettings(
                 }
             }
 
-            return new AssistantSettings(connections, uses.ToImmutableDictionary(StringComparer.Ordinal), value["admin"]?.GetValue<bool>() ?? false);
+            return new AssistantSettings(
+                connections,
+                uses.ToImmutableDictionary(StringComparer.Ordinal),
+                value["admin"]?.GetValue<bool>() ?? false,
+                Budget(value["monthlyTokens"]),
+                Budget(value["memberMonthlyTokens"]));
         }
         catch (Exception wrong) when (wrong is System.Text.Json.JsonException or InvalidOperationException or FormatException)
         {
             return None;
+        }
+    }
+
+    /// <summary>A stored budget: a whole number in range, otherwise none, so a value written by hand cannot lock everyone out.</summary>
+    private static long? Budget(JsonNode? stored)
+    {
+        try
+        {
+            return stored is JsonValue number && number.TryGetValue(out long tokens) && ValidBudget(tokens) ? tokens : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
         }
     }
 
@@ -232,6 +262,8 @@ internal sealed record AssistantSettings(
             })]),
             ["uses"] = uses,
             ["admin"] = Admin,
+            ["monthlyTokens"] = MonthlyTokens,
+            ["memberMonthlyTokens"] = MemberMonthlyTokens,
         }.ToJsonString();
     }
 }

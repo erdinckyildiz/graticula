@@ -5,13 +5,24 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Host.Assistant;
+using Graticula.Host.Mcp;
+using Graticula.Platform.Admin;
 using Graticula.Platform.Identity;
 using Graticula.Platform.Secrets;
+using Graticula.Platform.Tenancy;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
+using Authorization = Graticula.Platform.Identity.Authorization;
 
 namespace Graticula.Host.Tests;
 
@@ -515,5 +526,471 @@ public sealed class AssistantTests
         Assert.Equal("call_1", again[2]!["tool_calls"]![0]!["id"]!.GetValue<string>());
         Assert.Equal("tool", again[3]!["role"]!.GetValue<string>());
         Assert.Equal("call_1", again[3]!["tool_call_id"]!.GetValue<string>());
+    }
+
+    // ------------------------------------------------------------------------------------------------ the monthly budget (ADR-348 §6)
+
+    private static AssistantSettings OnWith(long? organisation, long? member)
+    {
+        SecretProtector protector = Sealer;
+
+        return AssistantSettings.None with
+        {
+            Connections = [new AssistantConnection("c1", "Claude", AssistantSettings.Anthropic, null, null, 0, null).WithKey(protector, "sk-ant-0000000000abcd")],
+            Uses = ImmutableDictionary<string, AssistantUse>.Empty
+                .Add(AssistantSettings.Chat, new AssistantUse("c1", null))
+                .Add(AssistantSettings.Arcade, new AssistantUse("c1", null)),
+            MonthlyTokens = organisation,
+            MemberMonthlyTokens = member,
+        };
+    }
+
+    [Fact]
+    public void The_budgets_are_stored_and_read_back_and_a_setting_without_them_has_no_limit()
+    {
+        AssistantSettings read = AssistantSettings.Parse(OnWith(5_000_000, 200_000).Format());
+
+        Assert.Equal(5_000_000, read.MonthlyTokens);
+        Assert.Equal(200_000, read.MemberMonthlyTokens);
+
+        AssistantSettings none = AssistantSettings.Parse(OnWith(null, null).Format());
+        Assert.Null(none.MonthlyTokens);
+        Assert.Null(none.MemberMonthlyTokens);
+
+        // A setting written before budgets existed.
+        AssistantSettings old = AssistantSettings.Parse("""{"connections":[],"uses":{},"admin":true}""");
+        Assert.True(old.Admin);
+        Assert.Null(old.MonthlyTokens);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("10000000001")]
+    [InlineData("1.5")]
+    [InlineData("\"lots\"")]
+    [InlineData("true")]
+    public void A_stored_budget_that_is_not_a_whole_number_in_range_is_no_limit_rather_than_a_lock_out(string stored)
+    {
+        AssistantSettings read = AssistantSettings.Parse($$"""{"connections":[],"uses":{},"monthlyTokens":{{stored}},"memberMonthlyTokens":{{stored}}}""");
+
+        Assert.Null(read.MonthlyTokens);
+        Assert.Null(read.MemberMonthlyTokens);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(1L, true)]
+    [InlineData(10_000_000_000L, true)]
+    [InlineData(0L, false)]
+    [InlineData(-1L, false)]
+    [InlineData(10_000_000_001L, false)]
+    public void A_budget_is_empty_or_from_one_token_to_the_most(long? tokens, bool valid)
+    {
+        Assert.Equal(valid, AssistantSettings.ValidBudget(tokens));
+    }
+
+    [Fact]
+    public void The_tighter_limit_is_the_one_with_least_left_and_a_limit_reached_says_which_and_when_it_resets()
+    {
+        DateTimeOffset now = new(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
+
+        Assert.Null(AssistantBudget.Tighter(OnWith(null, null), 999, 999, now));
+
+        AssistantBudgetState organisationFirst = AssistantBudget.Tighter(OnWith(1000, 500), 100, 50, now)!;
+        Assert.Equal(AssistantBudgetScope.Member, organisationFirst.Scope);   // 450 left against 900
+
+        AssistantBudgetState org = AssistantBudget.Tighter(OnWith(1000, 500), 900, 50, now)!;
+        Assert.Equal(AssistantBudgetScope.Organisation, org.Scope);           // 100 left against 450
+        Assert.False(org.Exhausted);
+
+        AssistantBudgetState spent = AssistantBudget.Tighter(OnWith(1000, null), 1000, 0, now)!;
+        Assert.True(spent.Exhausted);
+        Assert.Contains("Your organization has used its monthly assistant budget (1,000 of 1,000 tokens)", spent.Refusal, StringComparison.Ordinal);
+        Assert.Contains("resets on 1 January 2027 (UTC)", spent.Refusal, StringComparison.Ordinal);
+
+        AssistantBudgetState mine = AssistantBudget.Tighter(OnWith(null, 300), 5000, 301, now)!;
+        Assert.Contains("You have used your monthly assistant allowance (301 of 300 tokens)", mine.Refusal, StringComparison.Ordinal);
+
+        Assert.Equal(new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero), AssistantBudget.ResetsAfter(new DateTimeOffset(2026, 6, 30, 23, 59, 59, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public async Task Usage_is_added_per_organisation_member_month_place_and_model_and_months_do_not_mix()
+    {
+        InMemoryAssistantUsageStore store = new();
+        DateTimeOffset december = new(2026, 12, 3, 8, 0, 0, TimeSpan.Zero);
+
+        await store.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "claude-x", 100, 40), december, CancellationToken.None);
+        await store.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "claude-x", 10, 5), december, CancellationToken.None);
+        await store.AddAsync(new AssistantTokenUse("can", "arcade", "openai", "gpt-y", 7, 3), december, CancellationToken.None);
+        await store.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "claude-x", 1000, 1000), december.AddMonths(1), CancellationToken.None);
+
+        Assert.Equal((165L, 155L), await store.TokensAsync("ayse", new DateOnly(2026, 12, 1), CancellationToken.None));
+        Assert.Equal((2000L, 2000L), await store.TokensAsync("ayse", new DateOnly(2027, 1, 1), CancellationToken.None));
+
+        AssistantUsageReport report = await store.ReportAsync(new DateOnly(2026, 12, 1), CancellationToken.None);
+        Assert.Equal(165, report.Organisation.Tokens);
+        Assert.Equal(3, report.Organisation.Calls);
+        Assert.Equal(["ayse", "can"], report.ByMember.Select(l => l.Name));
+        Assert.Equal(["chat", "arcade"], report.ByPlace.Select(l => l.Name));
+        Assert.Equal([("claude-x", "anthropic", 2L), ("gpt-y", "openai", 1L)], report.ByModel.Select(l => (l.Name, l.Provider, l.Calls)));
+    }
+
+    [Fact]
+    public async Task Usage_of_one_organisation_is_not_another_organisations()
+    {
+        InMemoryAssistantUsageStore store = new();
+        DateTimeOffset now = new(2026, 12, 3, 8, 0, 0, TimeSpan.Zero);
+        DateOnly month = new(2026, 12, 1);
+
+        await store.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "m", 100, 0), now, CancellationToken.None);
+
+        using (TenantScope.Enter(new Guid("20000000-0000-0000-0000-0000000003a1")))
+        {
+            await store.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "m", 7, 0), now, CancellationToken.None);
+
+            Assert.Equal((7L, 7L), await store.TokensAsync("ayse", month, CancellationToken.None));
+        }
+
+        Assert.Equal((100L, 100L), await store.TokensAsync("ayse", month, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Concurrent_additions_lose_nothing()
+    {
+        InMemoryAssistantUsageStore store = new();
+        DateTimeOffset now = new(2026, 12, 3, 8, 0, 0, TimeSpan.Zero);
+
+        await Task.WhenAll(Enumerable.Range(0, 200).Select(_ =>
+            Task.Run(() => store.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "m", 3, 2), now, CancellationToken.None))));
+
+        AssistantUsageReport report = await store.ReportAsync(new DateOnly(2026, 12, 1), CancellationToken.None);
+        Assert.Equal((600L, 400L, 200L), (report.Organisation.InputTokens, report.Organisation.OutputTokens, report.Organisation.Calls));
+    }
+
+    /// <summary>A model that reports what each call used.</summary>
+    private sealed class Reports(long input, long output) : IAssistantModel
+    {
+        public string Provider => "anthropic";
+
+        public Task<AssistantStep> NextAsync(AssistantRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new AssistantStep(request.Tools.Count == 0 ? "$feature.NAME" : null,
+                request.Tools.Count == 0 ? [] : [new AssistantToolCall("x" + Guid.NewGuid().ToString("n"), "search_items", [])],
+                request.Tools.Count == 0 ? AssistantStop.Answered : AssistantStop.ToolCalls, null, input, output));
+
+        public Task<IReadOnlyList<string>> ModelsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
+    }
+
+    [Fact]
+    public async Task Every_step_of_a_turn_is_counted_as_the_provider_reported_it()
+    {
+        InMemoryAssistantUsageStore store = new();
+        MeteredAssistantModel metered = new(new Reports(100, 25), store, "ayse", "chat", "claude-x");
+
+        // The loop stops at its most model calls, each asking for a tool: every one is a step and every step is counted.
+        AssistantOutcome outcome = await AssistantLoop.RunAsync(
+            metered, "claude-x", "s", [Asks("loop")], Tools, true, null, null, Ran([]), CancellationToken.None);
+
+        Assert.Equal(AssistantStatus.Limit, outcome.Status);
+        AssistantUsageReport report = await store.ReportAsync(InMemoryAssistantUsageStore.MonthOf(DateTimeOffset.UtcNow), CancellationToken.None);
+        Assert.Equal(AssistantLoop.MostModelCalls, report.Organisation.Calls);
+        Assert.Equal(100L * AssistantLoop.MostModelCalls, report.Organisation.InputTokens);
+        Assert.Equal(25L * AssistantLoop.MostModelCalls, report.Organisation.OutputTokens);
+        Assert.Equal("ayse", Assert.Single(report.ByMember).Name);
+    }
+
+    /// <summary>A usage store that cannot write.</summary>
+    private sealed class BrokenUsage : IAssistantUsageStore
+    {
+        public Task AddAsync(AssistantTokenUse use, DateTimeOffset at, CancellationToken cancellationToken) => throw new InvalidOperationException("down");
+
+        public Task<(long Organisation, long Member)> TokensAsync(string member, DateOnly month, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<AssistantUsageReport> ReportAsync(DateOnly month, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_count_that_cannot_be_written_does_not_lose_the_answer()
+    {
+        MeteredAssistantModel metered = new(new Reports(1, 1), new BrokenUsage(), "ayse", "arcade", "m");
+
+        AssistantStep step = await metered.NextAsync(new AssistantRequest("m", "s", [Asks("x")], [], 100), CancellationToken.None);
+
+        Assert.Equal("$feature.NAME", step.Text);
+    }
+
+    [Fact]
+    public async Task The_anthropic_adapter_reports_the_tokens_the_response_gave()
+    {
+        StandIn api = new(
+            """
+            {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"Hi."}],
+             "stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":1234,"output_tokens":56}}
+            """);
+        using HttpClient http = new(api);
+
+        AssistantStep step = await new AnthropicAssistantModel("sk-ant-org-key", http).NextAsync(
+            new AssistantRequest("claude-opus-5-5", "s", [Asks("hi")], [], 100), CancellationToken.None);
+
+        Assert.Equal((1234L, 56L), (step.InputTokens, step.OutputTokens));
+    }
+
+    [Fact]
+    public async Task The_openai_adapter_reports_its_usage_and_a_server_that_reports_none_counts_as_zero()
+    {
+        StandIn api = new(
+            """
+            {"id":"c-1","object":"chat.completion","created":1,"model":"gpt-test",
+             "choices":[{"index":0,"message":{"role":"assistant","content":"Hi."},"finish_reason":"stop"}],
+             "usage":{"prompt_tokens":321,"completion_tokens":45,"total_tokens":366}}
+            """,
+            """
+            {"id":"c-2","object":"chat.completion","created":1,"model":"llama3.3",
+             "choices":[{"index":0,"message":{"role":"assistant","content":"Hi."},"finish_reason":"stop"}]}
+            """);
+        using HttpClient http = new(api);
+        OpenAiAssistantModel model = new("sk-openai-org-key", http);
+        AssistantRequest ask = new("gpt-test", "s", [Asks("hi")], [], 100);
+
+        AssistantStep reported = await model.NextAsync(ask, CancellationToken.None);
+        AssistantStep silent = await model.NextAsync(ask, CancellationToken.None);
+
+        Assert.Equal((321L, 45L), (reported.InputTokens, reported.OutputTokens));
+        Assert.Equal((0L, 0L), (silent.InputTokens, silent.OutputTokens));
+        Assert.Equal("Hi.", silent.Text);
+    }
+
+    // ---- the endpoints, in a host of their own with the stores in memory
+
+    /// <summary>The settings store, in memory.</summary>
+    private sealed class Settings : IServerSettingStore
+    {
+        public string? Value { get; set; }
+
+        public Task<StoredSetting?> ReadAsync(string name, CancellationToken cancellationToken) =>
+            Task.FromResult(Value is null ? null : new StoredSetting(Value, DateTimeOffset.UtcNow));
+
+        public Task<StoredSetting?> WriteAsync(string name, string? value, Guid? changedBy, CancellationToken cancellationToken)
+        {
+            StoredSetting? before = Value is null ? null : new StoredSetting(Value, DateTimeOffset.UtcNow);
+            Value = value;
+
+            return Task.FromResult(before);
+        }
+    }
+
+    private sealed class Audit : IAuditLog
+    {
+        public Task RecordAsync(AuditEvent entry, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class MadeModels(IAssistantModel model) : IAssistantModels
+    {
+        public IAssistantModel Create(string provider, string? key, Uri? endpoint = null) => model;
+    }
+
+    private static readonly SecretProtector Sealer = new(1, SecretProtector.GenerateKey());
+
+    private static async Task<WebApplication> ServeAsync(Settings settings, IAssistantUsageStore usage, IAssistantModel? model = null)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Logging.ClearProviders();
+        builder.Services.AddSingleton<IServerSettingStore>(settings);
+        builder.Services.AddSingleton(usage);
+        builder.Services.AddSingleton(Sealer);
+        builder.Services.AddSingleton<IAssistantModels>(new MadeModels(model ?? new Reports(10, 5)));
+        builder.Services.AddSingleton<IAuditLog>(new Audit());
+        builder.Services.AddSingleton(new McpPipeline());
+        WebApplication app = builder.Build();
+
+        // Who is calling, from a header: the test's stand-in for authentication.
+        app.Use((context, next) =>
+        {
+            string who = context.Request.Headers["X-Who"].ToString();
+            context.Features.Set(new RequestPrincipal(
+                new Principal(Guid.NewGuid(), PrincipalKind.User, who, who, isDisabled: false), Guid.NewGuid(),
+                Authorization.Resolve(UserTypes.Unrestricted, [who.StartsWith("admin", StringComparison.Ordinal) ? Roles.Administrator : Roles.User])));
+
+            return next(context);
+        });
+
+        AssistantEndpoints.Map(app);
+        await app.StartAsync();
+
+        return app;
+    }
+
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> SendAsync(
+        WebApplication app, HttpMethod method, string path, string who, string? json = null)
+    {
+        using HttpClient client = app.GetTestClient();
+        using HttpRequestMessage request = new(method, new Uri(path, UriKind.Relative));
+        request.Headers.Add("X-Who", who);
+
+        if (json is not null)
+        {
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        using HttpResponseMessage response = await client.SendAsync(request);
+        string text = await response.Content.ReadAsStringAsync();
+
+        return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
+    }
+
+    private static Settings Stored(long? organisation, long? member) => new() { Value = OnWith(organisation, member).Format() };
+
+    [Fact]
+    public async Task A_member_over_the_organisations_budget_is_refused_with_429_that_names_the_limit_and_the_reset()
+    {
+        InMemoryAssistantUsageStore usage = new();
+        await usage.AddAsync(new AssistantTokenUse("can", "chat", "anthropic", "m", 900, 100), DateTimeOffset.UtcNow, CancellationToken.None);
+        await using WebApplication app = await ServeAsync(Stored(1000, null), usage);
+
+        (HttpStatusCode status, JsonElement body) = await SendAsync(app, HttpMethod.Post, "/content/assistant/turn", "ayse", """{"message":"hello"}""");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, status);
+        string message = body.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.Contains("Your organization has used its monthly assistant budget (1,000 of 1,000 tokens)", message, StringComparison.Ordinal);
+        Assert.Contains($"resets on {AssistantBudget.ResetsAfter(DateTimeOffset.UtcNow).ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)} (UTC)", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_member_over_their_own_budget_is_refused_and_another_member_is_not()
+    {
+        InMemoryAssistantUsageStore usage = new();
+        await usage.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "m", 250, 50), DateTimeOffset.UtcNow, CancellationToken.None);
+        await using WebApplication app = await ServeAsync(Stored(null, 300), usage);
+
+        (HttpStatusCode refused, JsonElement body) = await SendAsync(app, HttpMethod.Post, "/content/assistant/turn", "ayse", """{"message":"hello"}""");
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused);
+        Assert.Contains("You have used your monthly assistant allowance (300 of 300 tokens)", body.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+
+        // can has used nothing: past the budget check the turn is stopped by the pipeline that this host does not have (503).
+        (HttpStatusCode other, _) = await SendAsync(app, HttpMethod.Post, "/content/assistant/turn", "can", """{"message":"hello"}""");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, other);
+    }
+
+    [Fact]
+    public async Task A_turn_that_only_answers_changes_already_waiting_is_let_through_at_the_limit()
+    {
+        InMemoryAssistantUsageStore usage = new();
+        await usage.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "m", 500, 500), DateTimeOffset.UtcNow, CancellationToken.None);
+        await using WebApplication app = await ServeAsync(Stored(1000, null), usage);
+
+        (HttpStatusCode status, _) = await SendAsync(app, HttpMethod.Post, "/content/assistant/turn", "ayse",
+            """{"conversation":[{"role":"user","text":"x"}],"decisions":{"a":true}}""");
+
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, status);
+    }
+
+    [Fact]
+    public async Task A_helper_is_counted_under_its_place_and_refused_over_the_budget()
+    {
+        InMemoryAssistantUsageStore usage = new();
+        await using WebApplication app = await ServeAsync(Stored(100, null), usage, new Reports(60, 30));
+
+        (HttpStatusCode first, JsonElement answered) = await SendAsync(app, HttpMethod.Post, "/content/assistant/help", "ayse",
+            """{"place":"arcade","request":"the name"}""");
+        Assert.Equal(HttpStatusCode.OK, first);
+        Assert.Equal("$feature.NAME", answered.GetProperty("text").GetString());
+
+        AssistantUsageReport report = await usage.ReportAsync(InMemoryAssistantUsageStore.MonthOf(DateTimeOffset.UtcNow), CancellationToken.None);
+        Assert.Equal("arcade", Assert.Single(report.ByPlace).Name);
+        Assert.Equal(90, report.Organisation.Tokens);
+
+        // 90 of 100: still under, so one more is let in; it takes the total past the limit, and the next is refused.
+        (HttpStatusCode second, _) = await SendAsync(app, HttpMethod.Post, "/content/assistant/help", "ayse", """{"place":"arcade","request":"again"}""");
+        Assert.Equal(HttpStatusCode.OK, second);
+        (HttpStatusCode third, _) = await SendAsync(app, HttpMethod.Post, "/content/assistant/help", "ayse", """{"place":"arcade","request":"again"}""");
+        Assert.Equal(HttpStatusCode.TooManyRequests, third);
+    }
+
+    [Fact]
+    public async Task The_availability_answer_carries_the_tighter_budget_and_none_when_no_limit_is_set()
+    {
+        InMemoryAssistantUsageStore usage = new();
+        await usage.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "m", 80, 0), DateTimeOffset.UtcNow, CancellationToken.None);
+
+        await using (WebApplication limited = await ServeAsync(Stored(1000, 100), usage))
+        {
+            (_, JsonElement body) = await SendAsync(limited, HttpMethod.Get, "/content/assistant", "ayse");
+            JsonElement budget = body.GetProperty("budget");
+            Assert.Equal("member", budget.GetProperty("scope").GetString());
+            Assert.Equal((80L, 100L, false), (budget.GetProperty("used").GetInt64(), budget.GetProperty("limit").GetInt64(), budget.GetProperty("exhausted").GetBoolean()));
+            Assert.Equal(AssistantBudget.ResetsAfter(DateTimeOffset.UtcNow), budget.GetProperty("resets").GetDateTimeOffset());
+        }
+
+        await using WebApplication free = await ServeAsync(Stored(null, null), usage);
+        (_, JsonElement unlimited) = await SendAsync(free, HttpMethod.Get, "/content/assistant", "ayse");
+        Assert.Equal(JsonValueKind.Null, unlimited.GetProperty("budget").ValueKind);
+    }
+
+    [Fact]
+    public async Task The_usage_answer_has_the_organisation_and_its_members_places_and_models_and_is_for_administrators()
+    {
+        InMemoryAssistantUsageStore usage = new();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        await usage.AddAsync(new AssistantTokenUse("ayse", "chat", "anthropic", "claude-x", 100, 40), now, CancellationToken.None);
+        await usage.AddAsync(new AssistantTokenUse("can", "arcade", "openai", "gpt-y", 7, 3), now, CancellationToken.None);
+        await using WebApplication app = await ServeAsync(Stored(1000, 100), usage);
+
+        (HttpStatusCode refused, _) = await SendAsync(app, HttpMethod.Get, "/admin/settings/assistant/usage", "ayse");
+        Assert.Equal(HttpStatusCode.Forbidden, refused);
+
+        (HttpStatusCode status, JsonElement body) = await SendAsync(app, HttpMethod.Get, "/admin/settings/assistant/usage", "admin");
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal($"{now.Year:D4}-{now.Month:D2}", body.GetProperty("month").GetString());
+        Assert.True(body.GetProperty("current").GetBoolean());
+        Assert.Equal((1000L, 100L), (body.GetProperty("monthlyTokens").GetInt64(), body.GetProperty("memberMonthlyTokens").GetInt64()));
+        Assert.Equal((150L, 2L), (body.GetProperty("organization").GetProperty("tokens").GetInt64(), body.GetProperty("organization").GetProperty("calls").GetInt64()));
+        Assert.Equal(["ayse", "can"], body.GetProperty("members").EnumerateArray().Select(m => m.GetProperty("name").GetString()));
+        Assert.Equal(["chat", "arcade"], body.GetProperty("places").EnumerateArray().Select(m => m.GetProperty("name").GetString()));
+        JsonElement model = body.GetProperty("models")[0];
+        Assert.Equal(("claude-x", "anthropic", 140L), (model.GetProperty("name").GetString(), model.GetProperty("provider").GetString(), model.GetProperty("tokens").GetInt64()));
+
+        (HttpStatusCode past, JsonElement empty) = await SendAsync(app, HttpMethod.Get, "/admin/settings/assistant/usage?month=2020-01", "admin");
+        Assert.Equal(HttpStatusCode.OK, past);
+        Assert.False(empty.GetProperty("current").GetBoolean());
+        Assert.Equal(0, empty.GetProperty("organization").GetProperty("calls").GetInt64());
+
+        (HttpStatusCode wrong, _) = await SendAsync(app, HttpMethod.Get, "/admin/settings/assistant/usage?month=December", "admin");
+        Assert.Equal(HttpStatusCode.BadRequest, wrong);
+    }
+
+    [Fact]
+    public async Task The_budgets_are_accepted_shown_cleared_and_refused_when_out_of_range()
+    {
+        Settings settings = new();
+        await using WebApplication app = await ServeAsync(settings, new InMemoryAssistantUsageStore());
+
+        (HttpStatusCode saved, JsonElement shown) = await SendAsync(app, HttpMethod.Put, "/admin/settings/assistant", "admin",
+            """{"connections":[],"uses":{},"monthlyTokens":5000000,"memberMonthlyTokens":250000}""");
+        Assert.Equal(HttpStatusCode.OK, saved);
+        Assert.Equal((5_000_000L, 250_000L), (shown.GetProperty("monthlyTokens").GetInt64(), shown.GetProperty("memberMonthlyTokens").GetInt64()));
+        Assert.Equal(5_000_000, AssistantSettings.Parse(settings.Value).MonthlyTokens);
+
+        (_, JsonElement read) = await SendAsync(app, HttpMethod.Get, "/admin/settings/assistant", "admin");
+        Assert.Equal(250_000L, read.GetProperty("memberMonthlyTokens").GetInt64());
+        Assert.Equal(10_000_000_000L, read.GetProperty("mostMonthlyTokens").GetInt64());
+
+        foreach (string bad in new[] { "0", "-1", "10000000001" })
+        {
+            (HttpStatusCode refused, JsonElement why) = await SendAsync(app, HttpMethod.Put, "/admin/settings/assistant", "admin",
+                $$"""{"connections":[],"uses":{},"monthlyTokens":{{bad}}}""");
+            Assert.Equal(HttpStatusCode.BadRequest, refused);
+            Assert.Contains("whole number of tokens from 1 to 10,000,000,000", why.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(5_000_000, AssistantSettings.Parse(settings.Value).MonthlyTokens);
+
+        (_, JsonElement cleared) = await SendAsync(app, HttpMethod.Put, "/admin/settings/assistant", "admin", """{"connections":[],"uses":{}}""");
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("monthlyTokens").ValueKind);
+        Assert.Null(AssistantSettings.Parse(settings.Value).MemberMonthlyTokens);
+
+        (HttpStatusCode member, _) = await SendAsync(app, HttpMethod.Put, "/admin/settings/assistant", "ayse", """{"monthlyTokens":5}""");
+        Assert.Equal(HttpStatusCode.Forbidden, member);
     }
 }

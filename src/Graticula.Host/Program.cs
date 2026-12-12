@@ -903,6 +903,10 @@ public static class Program
         builder.Services.AddSingleton<IServerSettingStore>(services =>
             new PostgresServerSettingStore(services.GetRequiredService<NpgsqlDataSource>()));
 
+        // ADR-348 §6: the assistant's tokens, counted per organisation and member and month, for its monthly budget.
+        builder.Services.AddSingleton<IAssistantUsageStore>(services =>
+            new PostgresAssistantUsageStore(services.GetRequiredService<NpgsqlDataSource>()));
+
         // ADR-087: shared domains, in the same store.
         builder.Services.AddSingleton<IFieldDomainStore>(services =>
             new PostgresFieldDomainStore(services.GetRequiredService<NpgsqlDataSource>()));
