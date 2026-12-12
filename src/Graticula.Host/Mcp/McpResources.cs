@@ -97,7 +97,7 @@ internal static class McpResources
         try
         {
             result = await describe.Run(
-                new McpToolContext(scope.Caller, scope.Rest, new JsonObject { ["service"] = service }), cancellationToken).ConfigureAwait(false);
+                new McpToolContext(scope.Caller, scope.Rest, new JsonObject { ["service"] = service }, scope.Origin), cancellationToken).ConfigureAwait(false);
         }
         catch (McpArgumentException wrong)
         {

@@ -352,7 +352,8 @@ internal static class McpEndpoints
                     catalog,
                 }),
                 record.Succeeded, token),
-            carried);
+            carried,
+            McpAuth.Origin(request));
 
         JsonObject? answer = await Server.HandleAsync(message, scope, cancellation).ConfigureAwait(false);
 

@@ -235,6 +235,12 @@ anonymous and sees what the public sees. The bridge refuses to send a token over
 | `add_attachment` | Attach a file (at most 512 KiB) to a feature. | |
 | `delete_attachments` | Delete attachments. | Destructive. |
 | `run_gp_task` | Run a geoprocessing task as the caller: `execute` for a synchronous task, `submitJob` for an asynchronous one, whose job `gp_job_status` follows. | A task may write (a toolbox's own code, an analysis that saves a layer), so it is here and not among the reads. Describe the task first. |
+| `create_form` | Make a form (XLSForm) as a new private item. Name a hosted layer (`service`, `layer`) and each field a person fills in becomes a question, with a location question for its geometry and a choice list for a coded-value domain; answers are written to that layer. Or pass `questions`, or the whole `model`. `publish: true` publishes it at once. | Needs the privilege to create content; publishing needs the privilege to publish. Fields it cannot ask are listed in `leftOut`. |
+| `create_web_map` | Make a web map as a new private item over OpenStreetMap, with the layers named (`folder/name` for all of a service's layers, `folder/name/3` for one) and a pop-up on each from its fields. Or pass the whole `document`. | At most 25 layers. |
+| `create_dashboard` | Make a dashboard as a new private item: an empty one with its title in the header, to be laid out in Studio's designer, or the one `document` describes. | A `document` is not checked beyond being an object, as `addItem` does not check one. |
+
+A made item is private to its maker; `share_item` shares it. Each answer gives the item's id and its page in Studio
+(ADR-345).
 
 **Your organization's own toolboxes.** A Python toolbox (ADR-223) can be offered to AI clients: on its page, its owner
 ticks *Offer its tools to AI clients*, which tags it `mcp` (or `PUT /content/toolboxes/{name}/tags`). Each of its tools

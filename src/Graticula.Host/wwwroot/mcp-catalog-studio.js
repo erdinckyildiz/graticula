@@ -26,7 +26,7 @@ let mcBusy = false;
 
 const MC_TIERS = [
   ["read", "Read", "Look things up: services, layers, features, maps, places, routes and task descriptions."],
-  ["edit", "Edit", "Change features and attachments, and run geoprocessing tasks and toolboxes."],
+  ["edit", "Edit", "Change features and attachments, make forms, web maps and dashboards, and run geoprocessing tasks and toolboxes."],
   ["admin", "Administration", "Publish, share and delete items, and manage members and groups."],
 ];
 

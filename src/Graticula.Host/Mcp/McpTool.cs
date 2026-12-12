@@ -131,7 +131,8 @@ internal sealed record McpImage(byte[] Bytes, string MimeType);
 /// <param name="Caller">Who is calling.</param>
 /// <param name="Rest">This server's REST surface, as the caller.</param>
 /// <param name="Arguments">The arguments, an object (empty when none were sent).</param>
-internal sealed record McpToolContext(McpCaller Caller, IRestDispatcher Rest, JsonObject Arguments);
+/// <param name="Origin">This server's origin as the caller reached it, or null — <see cref="McpScope.Origin"/>.</param>
+internal sealed record McpToolContext(McpCaller Caller, IRestDispatcher Rest, JsonObject Arguments, string? Origin = null);
 
 /// <summary>One tool.</summary>
 /// <param name="Name">Its name.</param>
