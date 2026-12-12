@@ -205,3 +205,13 @@ test("nothing is a table that is not a query's features: another tool, a failure
   assert.equal(A.asstResultTable({ kind: "used", name: "query_features", result: "{\"features\":[{\"attr" }), null);
   assert.deepEqual(A.asstResultTable({ kind: "used", name: "query_features", result: ok }).columns, [{ name: "a", label: "a", type: null }]);
 });
+
+test("an attached file is named for the import and told to the model, with what undoing said beside it", () => {
+  assert.equal(A.asstAttachName("Ağaç Sayımı 2026.csv"), "agac_sayimi_2026");
+  assert.equal(A.asstAttachName("2026.geojson"), "data_2026");
+  assert.equal(A.asstAttachName("...csv"), "data");
+  const said = A.asstAttachNote("trees.csv", { services: { feature: "https://h/rest/services/hosted/trees/FeatureServer/0" }, fields: [{ name: "kind" }, { name: "age" }] }, "private");
+  assert.equal(said, "I attached trees.csv; it is published as the hosted layer hosted/trees (https://h/rest/services/hosted/trees/FeatureServer/0), private to me, with the fields kind, age.");
+  assert.equal(A.asstWithNotes("buffer them", ["Made a web map", { said }]),
+    `(Since your last answer I undid: Made a web map.)\n(${said})\nbuffer them`);
+});

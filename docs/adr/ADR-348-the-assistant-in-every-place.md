@@ -204,9 +204,18 @@ budget resets. The administrator's card shows the month's use. **Being built** a
 
 ### 5.9 Results as a table or a chart, and attached files
 
-Both were chosen (B) and are not built yet (conditions 6 and 7). A query's answer shown as a table, with a chart where
-the numbers suit one, in the panel, and in Map Viewer as a highlight. A CSV or GeoJSON file attached in the panel and
-published through the server's own upload, as the member.
+Both were chosen (B) and built on 2026-12-12 (conditions 6 and 7).
+
+- **Tables.** A `query_features` answer is drawn under its step in a closed `<details>`, with up to 50 rows and 8
+  fields. The shape's own fields are left out. The model still has the whole answer; the table is for the person.
+- **Charts.** A short list of groups gets bars as well: one text column and one number column, 2 to 20 rows, no object
+  ids. This is what statistics grouped by a field return. The bars are drawn in CSS with their numbers written beside
+  them, and the table under them says the same numbers. Rows that are features are not charted.
+- **The map.** A page that defines `asstShowResult` gets *Show on the map*. Map Viewer defines it (§5.7).
+- **Attached files.** *Attach data* takes a CSV or GeoJSON file and publishes it through `POST /admin/hosted/import`,
+  the route that Studio's *Add item* uses, as the member and private. The name comes from the file's name, with a
+  number added if the name is taken. The file is not sent to the provider. The next message says the layer's
+  address and fields, and the model reads the layer with its tools.
 
 ### 5.10 What it is not
 
@@ -225,6 +234,10 @@ published through the server's own upload, as the member.
 - **(g)** At most eight connections.
 - **(h)** The screen is capped at 16 KB.
 - **(i)** The helpers are not conversations. They have no memory between calls and use no tools.
+- **(j)** *Attach data* is shown to every member who has the assistant. A member who may not publish gets the import's
+  own refusal, not a hidden button.
+- **(k)** An attached file is published private, under a name made from the file's name, and is not undone by the
+  panel's Undo. It is deleted like any other layer.
 
 ## 6. Consequences
 
@@ -271,5 +284,7 @@ None recorded.
 4. **Map Viewer's panel** (§5.7): marking, the context, output layers added to the map and removed by Undo, and the
    helpers on Arcade and filter fields. Being built.
 5. **Budgets** (§5.8): usage counted from both adapters, refusal over budget, and the administrator's view. Being built.
-6. **Results as a table or a chart** (§5.9). Not built.
-7. **An attached CSV or GeoJSON published** (§5.9). Not built.
+6. **Results as a table or a chart** (§5.9). Built 2026-12-12 for `query_features` (`asstResultTable`); the map highlight is
+   Map Viewer's `asstShowResult` (condition 4). Not yet seen in a browser with a real answer (condition 1).
+7. **An attached CSV or GeoJSON published** (§5.9). Built 2026-12-12: *Attach data* publishes through
+   `POST /admin/hosted/import`, private, and the next message names the layer. Not yet seen in a browser.

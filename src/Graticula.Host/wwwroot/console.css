@@ -8422,6 +8422,7 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstform { display: flex; gap: var(--gap-2); align-items: flex-end; }
 .asstform textarea { flex: 1 1 auto; min-width: 0; resize: vertical; min-height: 64px; max-height: 40vh; font: inherit; }
 .asstform button { min-height: 40px; }
+.asstactions { display: flex; flex-direction: column; gap: var(--gap-1); flex: none; }
 .asstpanel[aria-busy="true"] #asstSend, #asstSend[aria-disabled="true"] { opacity: .6; cursor: progress; }
 .asstnote { margin: 0; font-size: 12.5px; }
 /* ux review 2026-12-12: where the window has room the page makes way for the panel, so what it makes is not under it. */

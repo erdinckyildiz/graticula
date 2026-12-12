@@ -166,9 +166,33 @@
     !!item && item.kind === "used" && ASST_UNDOABLE.has(item.name) && !(undone || []).includes(item.id)
     && (item.name !== "run_gp_task" && item.name !== "gp_job_status" || /"itemId"/.test(String(item.result || "").replace(/\\"/g, "\"")));
 
-  /** A message with what the user undid since the last one before it, so the model does not build on what is gone. */
+  /**
+   * A message with what happened since the last one before it: what the user undid, so the model does not build on what
+   * is gone, and what they attached (an object {said}), so it knows the layer is there to use.
+   */
   const asstWithNotes = (message, notes) =>
-    notes && notes.length ? `${notes.map(n => `(Since your last answer I undid: ${n}.)`).join("\n")}\n${message}` : message;
+    notes && notes.length ? `${notes.map(n => n && typeof n === "object" ? `(${n.said})` : `(Since your last answer I undid: ${n}.)`).join("\n")}\n${message}` : message;
+
+  /** The files the panel attaches and publishes (ADR-348 §5.9): the two the owner named. */
+  const ASST_ATTACH = /\.(csv|geojson|json)$/i;
+
+  /** A service name from a file's name, as the import takes one: lower case, letters, digits and underscores. */
+  function asstAttachName(fileName) {
+    let name = String(fileName || "").replace(/\.[^.]*$/, "").replace(/\u0131/g, "i").normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 50);
+    if (!/^[a-z]/.test(name)) name = `data_${name}`.replace(/_+$/, "");
+    return name;
+  }
+
+  /** What the next message tells the model about a published file: the layer's address and that it is private. */
+  function asstAttachNote(fileName, created, sharing) {
+    const address = String((created && created.services && created.services.feature) || "");
+    const at = /\/rest\/services\/(.+?)\/FeatureServer/.exec(address);
+    const where = at ? `the hosted layer ${at[1]} (${address})` : "a hosted layer";
+    const fields = Array.isArray(created && created.fields) ? created.fields.map(f => f && f.name).filter(Boolean).slice(0, 30) : [];
+    return `I attached ${fileName}; it is published as ${where}, ${sharing === "private" ? "private to me" : `shared with ${sharing}`}`
+      + `${fields.length ? `, with the fields ${fields.join(", ")}` : ""}.`;
+  }
 
   /** What the status line says after a turn. */
   function asstStatusWords(status, pendingCount) {
@@ -333,7 +357,7 @@
   const pure = {
     asstResultTable, asstResultWords, asstCell,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstStatusWords, asstAllDecided, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
+    asstAttachName, asstAttachNote, asstStatusWords, asstAllDecided, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -740,9 +764,56 @@
     asstRead();
   }
 
+  /**
+   * Attach: the file is published through the import Studio's Add item uses, as the member and private to them, and the
+   * next message says where it is. Nothing is sent to the provider but that sentence; the model reads the layer with
+   * its tools, as it reads any other.
+   */
+  async function asstAttach(file) {
+    if (!file || asstBusy) return;
+    if (!ASST_ATTACH.test(file.name || "")) { asstSay("Attach a CSV or GeoJSON file.", true); return; }
+    asstBusy = true;
+    $("asstPanel")?.setAttribute("aria-busy", "true");
+    asstSay(`Publishing ${file.name}…`);
+    const base = asstAttachName(file.name);
+    try {
+      let created = null;
+      for (let n = 1; n <= 3 && !created; n++) {
+        const body = new FormData();
+        body.append("name", n === 1 ? base : `${base}_${n}`);
+        body.append("sharing", "private");
+        body.append("file", file);
+        try {
+          created = await root.api("/admin/hosted/import", { method: "POST", body });
+        } catch (e) {
+          // A name taken is tried again with a number; anything else is the import's own refusal.
+          if (!(e && e.status === 409) || n === 3) throw e;
+        }
+      }
+      if (created && created.job) throw new Error("This file needs Add item, which reads it in a separate step.");
+      asstState.notes = [...(asstState.notes || []), { said: asstAttachNote(file.name, created, "private") }];
+      asstKeep();
+      asstSay(`${file.name} is published, private to you. Your next message tells the assistant where it is.`);
+      $("asstInput")?.focus();
+    } catch (e) {
+      asstSay(e && e.message ? `Not attached: ${e.message}` : "Not attached. The server could not be reached. Try again.", true);
+    } finally {
+      asstBusy = false;
+      $("asstPanel")?.removeAttribute("aria-busy");
+      const input = $("asstAttachFile");
+      if (input) input.value = "";
+    }
+  }
+
+  document.addEventListener("change", event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.id === "asstAttachFile") asstAttach(target.files && target.files[0]);
+  });
+
   document.addEventListener("click", event => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    if (target.closest("#asstAttach")) { $("asstAttachFile")?.click(); return; }
     const opener = target.closest("#asstOpen, #barAssistant");
     if (opener) {
       if ($("asstPanel")?.hidden) asstOpen(opener); else asstClose();
