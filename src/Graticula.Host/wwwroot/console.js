@@ -5734,6 +5734,10 @@ function mapAsItem(m) {
   };
 }
 
+// ADR-348: the assistant's panel says when a turn, an undo or an attached file changed what the member owns, and the
+// list is read again so Content shows it without a reload. A failure leaves the list as it was.
+window.asstContentChanged = () => { loadMyContent().catch(() => null); };
+
 async function loadMyContent() {
   const [answer, layers, maps, docs] = await Promise.all([
     api("/content/items").then(a => a || {}),

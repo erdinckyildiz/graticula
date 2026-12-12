@@ -1,5 +1,5 @@
 /*
-  Organization › Settings › Assistant in Studio — ADR-346 §5.3, ADR-348 §3. The administrator adds connections (an
+  Organization › Settings › General › Assistant in Studio — ADR-346 §5.3, ADR-348 §3. The administrator adds connections (an
   Anthropic or OpenAI key, or an OpenAI-compatible server's address) and chooses which one each place uses: Studio's
   conversation, Map Viewer's, and the form, Arcade, filter and item-details helpers. A place with no connection has no
   assistant. The setting is the one GET/PUT /admin/settings/assistant stores, sent whole. A key is write-only: the server

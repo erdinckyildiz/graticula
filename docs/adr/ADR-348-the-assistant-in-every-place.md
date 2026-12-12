@@ -347,4 +347,10 @@ None recorded.
    Map Viewer's `asstShowResult` (condition 4). Seen in Chrome with the stand-in's grouped count and feature list
    (condition 3); not with a real model's answer (condition 1).
 7. **An attached CSV or GeoJSON published** (§5.9). Built 2026-12-12: *Attach data* publishes through
-   `POST /admin/hosted/import`, private, and the next message names the layer. Not yet seen in a browser.
+   `POST /admin/hosted/import`, private, and the next message names the layer. **DISCHARGED 2026-12-12**, in Chrome on
+   the local fixture: a CSV of points and a GeoJSON polygon each published as a private hosted layer, a taken name
+   published with `_2`, a `.txt` refused, and the next message sending both notes with each layer's address and fields.
+   The run found two faults, fixed in the same change: the note was not drawn until Send when the conversation was
+   empty, and Studio's Content list did not show the new layer until a reload. The list is now read again after every
+   attached file, every undo and every turn that made, changed or deleted something (`asstMadeChanges`,
+   `asstContentChanged`) — which a form or web map the assistant made had also needed.

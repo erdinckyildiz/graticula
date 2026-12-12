@@ -163,6 +163,21 @@
     update_form: "Change a form", update_dashboard: "Change a dashboard", share_item: "Share an item", delete_item: "Delete an item",
   };
 
+  /**
+   * Whether a turn's conversation holds a change the one before it did not: something made, changed, shared or deleted,
+   * or an analysis whose status brought its layer. The page then reads its own list again (Studio's Content).
+   */
+  function asstMadeChanges(before, after) {
+    const count = conversation => asstItems(conversation || [])
+      .filter(item => item.kind === "used" && (ASST_CHANGE[item.name] || item.name === "gp_job_status")).length;
+    return count(after) > count(before);
+  }
+
+  /** Tells the page that what the member owns has changed: a turn's change, an undo or an attached file. */
+  function asstContentChanged() {
+    if (typeof root.asstContentChanged === "function") { try { root.asstContentChanged(); } catch { /* the page's own step */ } }
+  }
+
   /** The words a used, declined or failed tool is shown with (ux review 2026-12-12: verbs, not tool names). */
   function asstStepWords(item) {
     const change = ASST_CHANGE[item.name] || item.tool;
@@ -509,7 +524,7 @@
   const pure = {
     asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords, asstMadeName, asstUndoLabel, asstParamWords,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstAttachName, asstAttachNote, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
+    asstAttachName, asstAttachNote, asstMadeChanges, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -900,6 +915,7 @@
       asstDecisions = {};
       asstKeep();
       asstDraw();
+      if (asstMadeChanges(before, asstState.conversation)) asstContentChanged();
       asstSay(asstStatusWords(answer.status, asstState.pending.length));
       if (asstState.pending.length) {
         document.querySelector("#asstPending button[data-asst-decide]")?.focus();
@@ -944,6 +960,7 @@
       asstDraw();
       asstSay(`Undone: ${asstMadeName(item) || asstStepWords(item)}. ${answer && answer.said ? answer.said : ""}`.trim());
       if (typeof root.asstAfterUndo === "function") { try { root.asstAfterUndo(item); } catch { /* the page's own step */ } }
+      asstContentChanged();
       $("asstInput")?.focus();
     } catch (e) {
       asstSay(e && e.message ? e.message : "It could not be undone. Try again.", true);
@@ -1028,6 +1045,10 @@
       if (created && created.job) throw new Error("This file needs Add item, which reads it in a separate step.");
       asstState.notes = [...(asstState.notes || []), { said: asstAttachNote(file.name, created, "private") }];
       asstKeep();
+      // The note waits for the next message, and is shown now as an undo's is (seen 2026-12-12: an empty conversation
+      // kept its suggestions and the note appeared only after Send).
+      asstDraw();
+      asstContentChanged();
       asstSay(`${file.name} is published, private to you. Your next message tells the assistant where it is.`);
       $("asstInput")?.focus();
     } catch (e) {

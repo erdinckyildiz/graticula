@@ -179,6 +179,20 @@ test("Undo is offered for what can be put back, once, and the next message says 
   assert.equal(A.asstWithNotes("go on", ["Made a web map"]), "(Since your last answer I undid: Made a web map.)\ngo on");
 });
 
+test("a turn that made, changed or deleted something tells the page to read its list again; a read or a refusal does not", () => {
+  const asked = [{ role: "user", text: "make a form" }];
+  const read = [...asked, { role: "assistant", calls: [{ id: "a", name: "search_items" }] }, { role: "tool", results: [{ id: "a", text: "[]", isError: false }] }];
+  const made = [...read, { role: "assistant", calls: [{ id: "b", name: "create_form" }] }, { role: "tool", results: [{ id: "b", text: "{}", isError: false }] }];
+  const refused = [...read, { role: "assistant", calls: [{ id: "c", name: "delete_item" }] }, { role: "tool", results: [{ id: "c", text: A.ASST_DECLINED, isError: true }] }];
+  const layer = [...made, { role: "assistant", calls: [{ id: "d", name: "gp_job_status" }] }, { role: "tool", results: [{ id: "d", text: "{}", isError: false }] }];
+  assert.equal(A.asstMadeChanges(asked, read), false);
+  assert.equal(A.asstMadeChanges(read, made), true);
+  assert.equal(A.asstMadeChanges(read, refused), false);
+  assert.equal(A.asstMadeChanges(made, made), false);
+  assert.equal(A.asstMadeChanges(made, layer), true);
+  assert.equal(A.asstMadeChanges(undefined, made), true);
+});
+
 test("a query's answer is a table of its fields, without the shape's, at most eight columns and fifty rows", () => {
   const fields = [{ name: "OBJECTID", type: "esriFieldTypeOID" }, { name: "name", alias: "Name", type: "esriFieldTypeString" },
     { name: "built", type: "esriFieldTypeDate" }, { name: "Shape__Area", type: "esriFieldTypeDouble" }];
