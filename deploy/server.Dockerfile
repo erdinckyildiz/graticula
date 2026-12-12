@@ -467,6 +467,12 @@ RUN test -f /app/MySqlConnector.dll && test -s /app/LICENSE-MySqlConnector.txt
 COPY deploy/LICENSE-Microsoft.Data.SqlClient.txt ./LICENSE-Microsoft.Data.SqlClient.txt
 RUN test -f /app/Microsoft.Data.SqlClient.dll && test -s /app/LICENSE-Microsoft.Data.SqlClient.txt
 
+# <b>The two provider SDKs of Studio's assistant — ADR-346.</b> Anthropic's is Apache-2.0 and its text travels with it;
+# OpenAI's declares MIT only as an expression, so its text and copyright are in the repository, as MySqlConnector's are.
+COPY deploy/LICENSE-Anthropic.txt ./LICENSE-Anthropic.txt
+COPY deploy/LICENSE-OpenAI.txt ./LICENSE-OpenAI.txt
+RUN test -f /app/Anthropic.dll && test -s /app/LICENSE-Anthropic.txt && test -f /app/OpenAI.dll && test -s /app/LICENSE-OpenAI.txt
+
 # <b>SQLite's two notices travel with the libraries — ADR-288, D-402.</b> Microsoft.Data.Sqlite is MIT and SQLitePCLRaw (with the native
 # e_sqlite3) is Apache-2.0; both declare the licence only as an SPDX expression, so the text and the copyright the nuspecs state
 # are in the repository, as MySqlConnector's are, and the build fails if either library is not in the image beside its notice.

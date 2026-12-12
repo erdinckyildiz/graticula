@@ -12,6 +12,9 @@ The server implements MCP **2026-07-28** (per request, with `server/discover`) a
 `initialize`) on the same endpoint, and also accepts 2025-06-18 and 2025-03-26. A client of either era connects without
 any setting.
 
+To use the same tools without leaving Graticula, see [the assistant inside Studio](assistant.md) (ADR-346): it uses
+your organization's own Anthropic or OpenAI key, and the MCP switch below does not turn it on or off.
+
 ## 1. Turn it on
 
 MCP is on by default with the **read** tools only. An administrator with `admin:manageServer` changes this in

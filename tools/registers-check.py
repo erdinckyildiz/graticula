@@ -1581,6 +1581,10 @@ def a_serving_assembly_that_reaches_for_the_network():
         # the one document at the URL a connecting client gave as its id, once an hour at most per client, through
         # WebhookTargets' handler -- the same refusal of private, loopback and link-local targets. Off, nothing is read.
         "src/Graticula.Host/Mcp/McpAuthorization.cs",
+        # ADR-346: Studio's assistant asks the provider an administrator chose (Anthropic or OpenAI) with the organization's
+        # own key, and only then; with the setting off, which is the default, no client is used and nothing is sent. An
+        # air-gapped deployment leaves it off. The two adapters send through the one client this file makes.
+        "src/Graticula.Host/Assistant/AssistantEndpoints.cs",
         # ADR-341 §5.1: graticula-mcp, the stdio bridge an MCP client starts on a person's own machine, relays to the one
         # server URL that person configured (GRATICULA_URL). A separate program, not the serving process -- the server
         # itself answers /mcp and reaches nowhere.

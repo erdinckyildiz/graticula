@@ -124,7 +124,7 @@ internal sealed class McpServer
             ["requested"] = requested,
         });
 
-    private const string Instructions =
+    internal const string Instructions =
         "Graticula is a GIS server with an ArcGIS-compatible REST surface. Each tool is one of its REST calls, made "
         + "as you — the member whose token this client holds — so a refusal is the server's own. Services are named "
         + "folder/name (hosted/roads); layers are numbered from 0. Find things with search_items or list_services, "

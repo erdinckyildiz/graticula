@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>832e047c</code> · 2026-12-12 10:30</p>
+<p class="stamp">Generated from commit <code>ca75d8b2</code> · 2026-12-12 11:10</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">317</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">846/890</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">32 live · 12 deferred with their decision</div></div>
+<div class="kpi "><div class="kpi-v">318</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
+<div class="kpi good"><div class="kpi-v">847/893</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">34 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">31</div><div class="kpi-l">open debts</div><div class="kpi-n">428 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8150</div><div class="kpi-l">tests</div><div class="kpi-n">845 source files, 379,017 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8175</div><div class="kpi-l">tests</div><div class="kpi-n">851 source files, 380,380 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">67 items</span></div><p><b>32 ADR conditions</b> outstanding across 26 decisions — the largest commitment on this page.</p><p><b>31 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">69 items</span></div><p><b>34 ADR conditions</b> outstanding across 27 decisions — the largest commitment on this page.</p><p><b>31 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -136,6 +136,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-345 · MCP makes forms, web maps and dash</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
+<div class="bar"><div class="bar-l">ADR-346 · An assistant inside Studio</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-013 · Feature Service Data Model: Identi</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-032 · The product is named Graticula</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
 <div class="bar"><div class="bar-l">ADR-079 · A web map is a saved document, and</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">1</div></div>
@@ -492,6 +493,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">343</td><td>CI runs what a change needs, measured from the diff</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that a documentation-only change needs no build · MEDIUM that a provider&#x27;s project…</td><td class="num">1/2</td></tr>
 <tr><td class="id">344</td><td>MCP grows maps, places, routes and geoprocessing, offered through catalogs, in every organisation</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each new tool is an existing REST call made as the caller · MEDIUM for the…</td><td class="num">5/5</td></tr>
 <tr><td class="id">345</td><td>MCP makes forms, web maps and dashboards</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that each tool is the REST call Studio&#x27;s own screen makes, as the caller · MEDIUM…</td><td class="num">0/2</td></tr>
+<tr><td class="id">346</td><td>An assistant inside Studio</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the assistant can do nothing its user cannot, because it calls the same tools…</td><td class="num">1/3</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -654,18 +656,18 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>What is verified</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3121</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:38.9%"></div></div><div class="bar-n">1214</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:34.9%"></div></div><div class="bar-n">1090</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:21.1%"></div></div><div class="bar-n">658</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:20.1%"></div></div><div class="bar-n">627</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.9%"></div></div><div class="bar-n">495</div></div>
-<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.9%"></div></div><div class="bar-n">245</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3143</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:38.6%"></div></div><div class="bar-n">1214</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:34.7%"></div></div><div class="bar-n">1091</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.9%"></div></div><div class="bar-n">658</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.9%"></div></div><div class="bar-n">627</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.7%"></div></div><div class="bar-n">495</div></div>
+<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.8%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.2%"></div></div><div class="bar-n">131</div></div>
-<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:4.0%"></div></div><div class="bar-n">124</div></div>
+<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.9%"></div></div><div class="bar-n">124</div></div>
 <div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.4%"></div></div><div class="bar-n">106</div></div>
 <div class="bar"><div class="bar-l">Providers.MySql</div><div class="bar-t"><div class="bar-f" style="width:2.2%"></div></div><div class="bar-n">70</div></div>
-<div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:1.9%"></div></div><div class="bar-n">60</div></div>
+<div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:2.0%"></div></div><div class="bar-n">62</div></div>
 <div class="bar"><div class="bar-l">Offline.Sqlite</div><div class="bar-t"><div class="bar-f" style="width:1.8%"></div></div><div class="bar-n">57</div></div>
 <div class="bar"><div class="bar-l">Render.Skia</div><div class="bar-t"><div class="bar-f" style="width:1.6%"></div></div><div class="bar-n">50</div></div>
 <div class="bar"><div class="bar-l">Raster.Tiff</div><div class="bar-t"><div class="bar-f" style="width:1.6%"></div></div><div class="bar-n">49</div></div>
@@ -717,6 +719,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>ca75d8b2</code><time>2026-12-12</time><span>MCP makes forms, web maps and dashboards (ADR-345)</span></li>
 <li><code>832e047c</code><time>2026-12-12</time><span>An MCP catalog is made and shown as ArcGIS Enterprise&#x27;s: details, components, the tools every catalog includes, and /mcp/default (ADR-344)</span></li>
 <li><code>3654a276</code><time>2026-12-12</time><span>README at 2.0.6</span></li>
 <li><code>7855a18d</code><time>2026-12-12</time><span>A data expression&#x27;s Filter with text or number variables reaches the layer&#x27;s query (D-536 narrowed)</span></li>
@@ -730,7 +733,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>bc4d016d</code><time>2026-12-11</time><span>Merge branch &#x27;mcp-tenant&#x27; into mcp-catalogs</span></li>
 <li><code>d7af098c</code><time>2026-12-11</time><span>An in-process path is decoded per segment, and an escaped slash stays escaped as Kestrel leaves it (ADR-344 step 1)</span></li>
 <li><code>bdcdbca0</code><time>2026-12-11</time><span>The geocoder order is an organisation&#x27;s own too, and a test holds the allowlist and the organisational settings together (ADR-344 step 4, D-46)</span></li>
-<li><code>0943c4a6</code><time>2026-12-11</time><span>MCP draws, places, routes and runs analyses: seven tools over existing REST (ADR-344 step 1)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

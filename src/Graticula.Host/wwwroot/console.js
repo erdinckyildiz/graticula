@@ -4548,6 +4548,7 @@ function openScreen(surface, screen, folder) {
   if (screen === "general") {
     section("organization", loadOrganizationProfile); loadOrgComments();
     if (typeof mcpSetLoad === "function") mcpSetLoad(may("admin:manageServer"));
+    if (typeof asstSetLoad === "function") asstSetLoad(may("admin:manageServer"));
   }
   if (screen === "orgsettings") section("settings", loadOrgSettings);
   if (screen === "orggeocoding" && typeof loLoad === "function") section("geocoding", loLoad);
@@ -35074,6 +35075,8 @@ $("signout").addEventListener("click", async event => {
 
   token = null;
   sessionStorage.removeItem("gis-token");
+  // ADR-346: the conversation was this member's; the next one to sign in on this tab does not inherit it.
+  sessionStorage.removeItem("gis-assistant");
 
   // <b>And the attribute, so the page it navigates to paints the sign-in screen.</b> The
   // navigation below is a fresh load and the head script reads storage again, which is now
@@ -35325,6 +35328,8 @@ async function start() {
   drawFactorNotice();
   drawLegend();
   drawBasemapControl();
+  // ADR-346: the assistant's buttons appear only where the organization has one.
+  if (typeof asstLoad === "function") asstLoad();
 
   // <b>Each section fails on its own.</b> This was one Promise.all, so a single
   // refused endpoint rejected the whole boot and the console showed nothing at

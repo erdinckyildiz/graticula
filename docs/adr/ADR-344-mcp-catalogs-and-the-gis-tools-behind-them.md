@@ -85,6 +85,8 @@ without code, and catalogs. The server already has every one of those operations
 
 *(Extended 2026-12-12 by [ADR-345](ADR-345-mcp-makes-forms-web-maps-and-dashboards.md): three tools that make an item, each the REST call Studio makes.)*
 
+*(And 2026-12-12 by [ADR-346](ADR-346-an-assistant-inside-studio.md): Studio's assistant offers these tools, every one of the read and edit tiers, with no catalog of its own.)*
+
 | Tool | Tier | REST |
 |---|---|---|
 | `export_map` | read | `MapServer/export` of a map service. The PNG is returned as MCP image content, beside a text block giving the extent. |

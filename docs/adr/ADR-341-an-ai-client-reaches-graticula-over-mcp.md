@@ -121,6 +121,10 @@ The protocol and the tool catalogue live in `src/Graticula.Host/Mcp/`. **HTTP:**
 `/mcp` with the user's token, writing each answer as one line to stdout. The stdio program holds no tools of its own, so
 the two transports cannot drift apart.
 
+*(Extended 2026-12-12 by [ADR-346](ADR-346-an-assistant-inside-studio.md), owner request: a third caller of the same
+catalogue, Studio's assistant, which runs these tools in process for the signed-in member. It has its own switch and its
+own tiers; the MCP switch does not turn it on.)*
+
 ### 5.2 Protocol revision
 
 **2025-11-25** is implemented — the last revision with the `initialize` handshake. `initialize` negotiates: a client

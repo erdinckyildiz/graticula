@@ -8355,3 +8355,100 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
   #addItemFoot:has(> .mcsays) #mcatSave { flex-basis: 100%; }
 }
 #addItemBody #mcatDescription { width: 100%; resize: vertical; }
+
+/* ═══ ADR-346: Studio's assistant ═══════════════════════════════════════════════════════════════════════════════════
+   A panel on the right, under the bar, beside the page rather than over a scrim: a member watches the form they asked
+   for appear. The full screen under the bar on a phone. The wide bar's button sits beside the account menu; the
+   phone's is a bar button before search, and the drawer's copy of the wide one is not drawn there. */
+#asstOpen[hidden], #barAssistant[hidden] { display: none; }
+.asstopen {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; margin-right: var(--gap-2);
+  border: 1px solid var(--rule); border-radius: var(--round); background: var(--surface); color: var(--ink); font: inherit;
+  font-size: 14px; cursor: pointer;
+}
+.asstopen svg { width: 18px; height: 18px; flex: none; }
+.asstopen:hover { background: var(--surface-2); }
+.asstopen[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-ink); }
+.asstpanel {
+  position: fixed; top: var(--header-h, 56px); right: 0; bottom: 0; z-index: 880; box-sizing: border-box;
+  width: min(420px, 100vw); display: flex; flex-direction: column; gap: var(--gap-2); padding: var(--gap-4);
+  background: var(--surface); border-left: 1px solid var(--rule); box-shadow: -18px 0 44px -30px rgba(16, 24, 38, .45);
+}
+.asstpanel[hidden] { display: none; }
+.assthead { display: flex; align-items: flex-start; gap: var(--gap-2); }
+.assthead > div { flex: 1 1 auto; min-width: 0; }
+.assthead h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+.asstwho { margin: 2px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: break-word; }
+.assthead button { min-height: 36px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#asstNew svg { width: 16px; height: 16px; }
+.asstclose { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 0; }
+.asstclose svg { width: 18px; height: 18px; }
+.asstmode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gap-4); margin: 0; padding: 0; border: 0; font-size: 14px; }
+.asstmode legend { float: left; margin-right: var(--gap-2); padding: 0; font-weight: 600; }
+.asstmodehint { flex-basis: 100%; margin: 0; font-size: 12.5px; }
+.asstmode label { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
+.asstlog {
+  flex: 1 1 auto; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--gap-2);
+  padding: var(--gap-2) 2px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+}
+.asstlog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.asstempty { margin: auto 0; color: var(--muted); font-size: 14px; }
+.asstmsg { margin: 0; padding: 8px 12px; border-radius: 10px; max-width: 88%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.45; }
+.asstyou { align-self: flex-end; background: var(--accent); color: #fff; }
+.asstyou a { color: #fff; }
+.asstit { align-self: flex-start; background: var(--surface-2); color: var(--ink); }
+.asststep { margin: 0; align-self: flex-start; color: var(--muted); font-size: 13px; }
+.asst-declined, .asst-failed { color: var(--ink); }
+.asstpending { flex: 0 1 auto; min-height: 0; padding: var(--gap-3) var(--gap-3) 0; border: 1px solid var(--accent); border-radius: var(--round); overflow-y: auto; }
+/* ux review 2026-12-12: while a change waits the log gives way, and the decision row stays in view however much the card holds. */
+.asstpanel:has(#asstPending:not([hidden])) .asstlog { flex: 1 1 64px; min-height: 64px; }
+.asstchangesays { margin: 0 0 var(--gap-2); font-size: 14px; }
+.asstchange details { margin: 0 0 var(--gap-2); font-size: 13px; }
+.asstchange summary { cursor: pointer; color: var(--muted); min-height: 24px; }
+/* ux re-check 2026-12-12: while a change waits nothing can be sent, so the composer makes room for the decision, which
+   at 320 by 640 was otherwise cut off; and Details is never left under the sticky row. */
+.asstpanel:has(#asstPending:not([hidden])) :is(.asstform, .asstnote) { display: none; }
+.asstchange summary { scroll-margin-bottom: 56px; }
+.asstpending h3 { margin: 0 0 var(--gap-2); font-size: 15px; }
+.asstchange + .asstchange { margin-top: var(--gap-3); padding-top: var(--gap-3); border-top: 1px solid var(--rule); }
+.asstchangetitle { margin: 0 0 4px; font-weight: 600; }
+.asstchange dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--gap-2); margin: 0 0 var(--gap-2); font-size: 13px; }
+.asstchange dt { color: var(--muted); }
+.asstchange dd { margin: 0; overflow-wrap: anywhere; }
+.asstchoices { display: flex; gap: var(--gap-2); position: sticky; bottom: 0; padding: var(--gap-2) 0 var(--gap-3); background: var(--surface); }
+.asstchoices button { min-height: 36px; min-width: 6em; }
+.asstchoices button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.asststatus { margin: 0; min-height: 1.4em; max-height: 6lh; overflow-y: auto; flex: none; }
+.asstform { display: flex; gap: var(--gap-2); align-items: flex-end; }
+.asstform textarea { flex: 1 1 auto; min-width: 0; resize: vertical; min-height: 64px; max-height: 40vh; font: inherit; }
+.asstform button { min-height: 40px; }
+.asstpanel[aria-busy="true"] #asstSend, #asstSend[aria-disabled="true"] { opacity: .6; cursor: progress; }
+.asstnote { margin: 0; font-size: 12.5px; }
+/* ux review 2026-12-12: where the window has room the page makes way for the panel, so what it makes is not under it. */
+@media (min-width: 1200px) {
+  :root[data-assistant="open"] main#app { margin-right: min(420px, 100vw); }
+}
+/* And at 360 and below the bar has no room for the surface's word beside the extra button. */
+@media (max-width: 360px) {
+  :root:has(#barAssistant:not([hidden])) header #brand .badge { display: none; }
+}
+@media (max-width: 720px) {
+  #asstOpen { display: none; }
+  .asstpanel { width: 100vw; border-left: 0; box-shadow: none; padding: var(--gap-3); }
+  .asstmsg { max-width: 94%; }
+}
+/* The card in Organization › Settings. */
+#asstSetCard .mcpset-label { display: block; margin-top: var(--gap-3); font-size: 13.5px; font-weight: 600; }
+#asstSetCard select, #asstSetCard #asstSetKey { display: block; margin-top: var(--gap-2); width: min(100%, 420px); }
+#asstSetCard .copyrow { margin-top: var(--gap-2); max-width: 520px; }
+#asstSetCard .copyrow > input { flex: 1 1 auto; min-width: 0; }
+#asstSetCard label.check { min-block-size: 24px; display: flex; align-items: center; gap: var(--gap-2); margin-top: var(--gap-3); }
+#asstSetCard .asstset-out { padding: var(--gap-2) var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round); }
+#asstSetCard #asstSetSave { margin-top: var(--gap-3); }
+#asstSetCard .asstset-error { margin: var(--gap-2) 0 0; }
+#asstSetCard .asstset-error[hidden] { display: none; }
+#asstSetCard[aria-busy="true"] button[aria-disabled="true"] { opacity: .6; cursor: progress; }
+@media (max-width: 600px) {
+  #asstSetCard .copyrow { flex-wrap: wrap; }
+  #asstSetCard .copyrow > input { flex-basis: 100%; }
+}

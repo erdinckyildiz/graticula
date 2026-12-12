@@ -197,6 +197,10 @@
         with what role, the theme, and Sign out — behind the initial and the name.
       -->
       <span class="right">
+        <!-- ADR-346: Studio's assistant, shown only when the organization has one (assistant-studio.js). -->
+        <button type="button" class="asstopen" id="asstOpen" hidden aria-expanded="false" aria-controls="asstPanel"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Assistant</button>
         <details class="menu usermenu" id="userMenu">
           <summary aria-label="Your account"><span class="initial" id="userInitial" aria-hidden="true"></span><span
             id="userName"></span><span class="caret" aria-hidden="true">▾</span></summary>
@@ -215,6 +219,9 @@
       <!-- Where the account menu's own sheet is put on a phone, so the drawer ends with who is signed in. -->
       <div id="drawerAccount"></div>
       </div>
+      <button type="button" class="barbtn" id="barAssistant" hidden aria-label="Assistant" aria-expanded="false"
+        aria-controls="asstPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
       <button type="button" class="barbtn" id="barSearch" aria-label="Search Studio" aria-haspopup="true"
         aria-expanded="false" aria-controls="globalSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
@@ -222,6 +229,38 @@
         aria-controls="navDrawer"><span class="initial" id="barInitial" aria-hidden="true"></span></button>
       <div id="navScrim" hidden></div>
     </header>
+
+    <!--
+      <b>Studio's assistant — ADR-346.</b> Not modal: a member asks for a form and watches it appear behind the panel.
+      The conversation runs on the server with the organization's key; assistant-studio.js draws it.
+    -->
+    <aside id="asstPanel" class="asstpanel" role="dialog" aria-modal="false" aria-labelledby="asstTitle" hidden>
+      <div class="assthead">
+        <div>
+          <h2 id="asstTitle">Assistant</h2>
+          <p class="asstwho" id="asstWho"></p>
+        </div>
+        <button type="button" id="asstNew" aria-label="New conversation"><svg viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New</button>
+        <button type="button" class="asstclose" id="asstClose" aria-label="Close the assistant"><svg viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <fieldset class="asstmode">
+        <legend>Changes</legend>
+        <label><input type="radio" name="asstMode" value="confirm" checked> Ask me first</label>
+        <label><input type="radio" name="asstMode" value="direct" aria-describedby="asstModeHint"> Make them directly</label>
+        <p class="hint asstmodehint" id="asstModeHint">Changes can include deleting and sharing, where your role allows it.</p>
+      </fieldset>
+      <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
+      <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
+      <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
+      <form id="asstForm" class="asstform">
+        <label class="sr-only" for="asstInput">Message to the assistant</label>
+        <textarea id="asstInput" rows="3" placeholder="Describe what you need" aria-describedby="asstNote"></textarea>
+        <button type="submit" class="primary" id="asstSend">Send</button>
+      </form>
+      <p class="hint asstnote" id="asstNote"></p>
+    </aside>
 
 <div id="signin" class="wrap">
   <!--
@@ -1324,6 +1363,46 @@
         rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
       <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
       <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
+    </div>
+
+    <!-- ADR-346 §5.3: the assistant inside Studio, with the organization's own key (assistant-settings.js). -->
+    <div class="panel pad settingcard" id="asstSetCard" hidden>
+      <h4>Assistant in Studio</h4>
+      <p class="hint" id="asstSetHint">Members describe what they need, such as a form, a web map or a dashboard, and the
+        assistant makes it with their own rights, using the same tools as AI clients (MCP). It needs your
+        organization's own API key from Anthropic or OpenAI.</p>
+      <form id="asstSetForm" class="asstsetform">
+        <label class="mcpset-label" for="asstSetProvider">Provider</label>
+        <select id="asstSetProvider">
+          <option value="off">Off</option>
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="openai">OpenAI</option>
+        </select>
+        <div id="asstSetFields" hidden>
+          <label class="mcpset-label" for="asstSetKey">API key</label>
+          <input id="asstSetKey" type="password" autocomplete="off" spellcheck="false"
+            aria-describedby="asstSetKeyError asstSetKeyHint">
+          <p class="hint bad-inline asstset-error" id="asstSetKeyError" hidden></p>
+          <p class="hint" id="asstSetKeyHint"></p>
+          <label class="mcpset-label" for="asstSetModel">Model</label>
+          <div class="copyrow">
+            <input id="asstSetModel" type="text" list="asstSetModels" autocomplete="off" spellcheck="false"
+              aria-describedby="asstSetModelError asstSetModelHint">
+            <button type="button" id="asstSetList">List models</button>
+          </div>
+          <p class="hint bad-inline asstset-error" id="asstSetModelError" hidden></p>
+          <datalist id="asstSetModels"></datalist>
+          <p class="hint" id="asstSetModelHint"></p>
+          <label class="check"><input type="checkbox" id="asstSetAdmin" aria-describedby="asstSetAdminHint"> Offer
+            administration tools</label>
+          <p class="hint" id="asstSetAdminHint">Publish, share and delete items, manage members and groups. Only members
+            whose role allows it can use them.</p>
+          <p class="hint asstset-out" id="asstSetOut"></p>
+        </div>
+        <button type="submit" class="primary" id="asstSetSave">Save</button>
+      </form>
+      <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
+      <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
     </div>
 
     <div class="panel pad settingcard" id="orgAddressCard">
@@ -4093,6 +4172,8 @@
 <script src="change-tracking-studio.js" defer></script>
 <script src="mcp-settings.js" defer></script>
 <script src="mcp-catalog-studio.js" defer></script>
+<script src="assistant-studio.js" defer></script>
+<script src="assistant-settings.js" defer></script>
 </body>
 </html>
 

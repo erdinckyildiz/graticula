@@ -19,7 +19,9 @@ person who says *"make a field form for the trees layer"* gets an explanation in
 
 Asked which items, the owner chose all three that Studio makes from a layer — forms, web maps and dashboards — over
 forms alone (2026-12-12). They also asked for the same thing **inside** Graticula, without leaving it, from Claude and
-from ChatGPT; that is a later ADR. It uses these same tools in process, which is why they come first.
+from ChatGPT; that is a later ADR. It uses these same tools in process, which is why they come first. *(That ADR is
+[ADR-346](ADR-346-an-assistant-inside-studio.md), 2026-12-12: Studio's assistant runs these tools in process for the
+signed-in member, with the organization's own Anthropic or OpenAI key.)*
 
 ## 2. Alternatives considered
 
