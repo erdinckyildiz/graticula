@@ -88,6 +88,8 @@ test("Studio's screen names the item, map or service its address opens", () => {
   assert.deepEqual(A.asstStudioContext("#/item/9f8e7d/design", "Form"), { screen: "Form", item: "9f8e7d", designing: true });
   assert.deepEqual(A.asstStudioContext("#/service/hosted/parcels", "Parcels"), { screen: "Parcels", service: "hosted/parcels" });
   assert.deepEqual(A.asstStudioContext("#/content", "Content"), { screen: "Content", page: "content" });
+  assert.deepEqual(A.asstStudioContext("/studio/item/9f8e7d", "Trees"), { screen: "Trees", item: "9f8e7d" });
+  assert.deepEqual(A.asstStudioContext("/studio/content", "Content"), { screen: "Content", page: "content" });
 });
 
 test("the empty panel offers what fits the place and what is open", () => {

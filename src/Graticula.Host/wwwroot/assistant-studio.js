@@ -202,7 +202,8 @@
    */
   function asstStudioContext(hash, title) {
     const context = { screen: String(title || "").replace(/\s*[·|—-]\s*Graticula.*$/, "") || null };
-    const route = String(hash || "");
+    // The address is a path since 2026-10-17 (/studio/item/…); a hash (#/item/…) is what it was, and is still read.
+    const route = String(hash || "").replace(/^\/(studio|server|system)\//, "#/").replace(/^\/(studio|server|system)\/?$/, "");
     const named = route.match(/^#\/(item|map|service|group|toolbox)\/(.+?)(\/design)?$/);
     if (named) {
       const value = named[2].split("/").map(part => { try { return decodeURIComponent(part); } catch { return part; } }).join("/");
@@ -272,7 +273,7 @@
     try {
       if (typeof root.asstContext === "function") return root.asstContext() || {};
     } catch { /* a page whose account of itself fails sends none */ }
-    return asstStudioContext(location.hash, document.title);
+    return asstStudioContext(location.hash.startsWith("#/") ? location.hash : location.pathname, document.title);
   }
   let asstState = { conversation: [], pending: [], partial: [], undone: [], notes: [] };
   let asstDecisions = {};
