@@ -22,9 +22,9 @@ namespace Graticula.Conformance.Tests;
 /// give the item exactly as it was.
 /// </summary>
 /// <remarks>
-/// Written 2026-12-12. <b>Not run when it was written</b> unless the ADR's condition 1 says otherwise. It makes its own
-/// items and deletes them; it signs in as the fixture's one member, so *a member who does not own the item is refused* is
-/// the unit suite's fake and the route's own tests, not this one.
+/// Written and run 2026-12-12 against a local fixture (PostGIS, one member): passed. It makes its own items and deletes
+/// them. It signs in as the fixture's one member, so <i>a member who does not own the item is refused</i> is the route's
+/// own tests', not this one's — ADR-347 condition 1 is partly discharged for that reason.
 /// </remarks>
 [Collection("catalogue walk")]
 public sealed class McpChangesItemsThroughTheServerTests : ArcGisClient

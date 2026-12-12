@@ -110,7 +110,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>f7d76c8a</code> · 2026-12-12 12:27</p>
+<p class="stamp">Şu commit’ten üretildi: <code>c338d288</code> · 2026-12-12 12:31</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">319</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
@@ -119,7 +119,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="kpi warn"><div class="kpi-v">31</div><div class="kpi-l">açık borç</div><div class="kpi-n">428 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8189</div><div class="kpi-l">test</div><div class="kpi-n">854 kaynak dosya, 382,330 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8190</div><div class="kpi-l">test</div><div class="kpi-n">854 kaynak dosya, 382,333 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
@@ -660,7 +660,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bars">
 <div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3157</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:38.5%"></div></div><div class="bar-n">1214</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:34.6%"></div></div><div class="bar-n">1091</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:34.6%"></div></div><div class="bar-n">1092</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.8%"></div></div><div class="bar-n">658</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.9%"></div></div><div class="bar-n">627</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.7%"></div></div><div class="bar-n">495</div></div>
@@ -721,6 +721,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>c338d288</code><time>2026-12-12</time><span>Conformance: McpChangesItemsThroughTheServerTests, each update tool then its before, read back through Studio&#x27;s routes (ADR-347 condition 1)</span></li>
+<li><code>a1a17770</code><time>2026-12-12</time><span>update_dashboard: captions escaped by the markup type, widget names without a long-lived dictionary</span></li>
+<li><code>b531ee40</code><time>2026-12-12</time><span>ADR-347: MCP changes existing items; the tool list and the undo contract in docs/mcp.md and the amendment notes</span></li>
 <li><code>f7d76c8a</code><time>2026-12-12</time><span>MCP: update_item, update_web_map, update_form and update_dashboard change an existing item, and answer with the before that undoes it (ADR-347)</span></li>
 <li><code>b6acff3c</code><time>2026-12-12</time><span>ADR-346: the assistant&#x27;s setting is each organisation&#x27;s own</span></li>
 <li><code>5f2c6a8f</code><time>2026-12-12</time><span>ADR-346: the 10.x extension libraries the Anthropic SDK brings into a .NET 9 server</span></li>
@@ -732,9 +735,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>cd4ac252</code><time>2026-12-12</time><span>A pop-up&#x27;s text element is written in a rich-text editor, not as HTML in a textarea (D-619)</span></li>
 <li><code>d2af82d6</code><time>2026-12-12</time><span>A layer&#x27;s title, range, time field, drawing, fields and view query raise LayerDefinitionChanged (D-614)</span></li>
 <li><code>94a4e59b</code><time>2026-12-12</time><span>A replayed refresh token or code revokes the access tokens of its sign-in too (D-645, migration 154)</span></li>
-<li><code>7c95e05a</code><time>2026-12-11</time><span>README at 2.0.3</span></li>
-<li><code>cde3d3b6</code><time>2026-12-11</time><span>MCP catalogs are items with an address of their own, and /mcp speaks 2026-07-28 beside 2025-11-25 (ADR-344 step 3, D-634)</span></li>
-<li><code>878c2b01</code><time>2026-12-11</time><span>A toolbox tagged mcp offers its tools to AI clients, read as the caller (ADR-344 step 2, conditions 1 and 2)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

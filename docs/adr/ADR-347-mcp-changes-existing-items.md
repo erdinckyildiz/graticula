@@ -215,9 +215,12 @@ None recorded.
 
 ## Conditions
 
-1. **The fixture run.** `McpChangesItemsThroughTheServerTests` — each tool against a running server as its owner and as a
-   member who does not own the item, change then restore, each item read back through Studio's own route — has to be run
-   and to pass. Written 2026-12-12 and **not yet run**: see the conformance suite's note in that file.
+1. **The fixture run.** `McpChangesItemsThroughTheServerTests` — each tool against a running server as the item's owner,
+   change then restore, each item read back through Studio's own route — has to pass, and a member who does not own the item
+   has to be refused. **PARTLY DISCHARGED 2026-12-12:** the owner's half passed on a local PostGIS fixture (a web map's
+   details and layer, a form's question, a dashboard's widget, each put back by its `before` and read back equal). The
+   fixture has one member, so the refusal of a second member is not exercised end to end; it is the route's
+   (`PortalEndpoints.ItemWrites` `Manages`, `ManagedMapAsync`, `ManagedFormAsync`), which have their own tests.
 2. **The assistant's Undo and the result ceiling.** The in-app assistant's *Undo* sends a tool's `before` back, and a result
    longer than `McpServer.TextCeiling` is cut: a web map with a large document has to be changed and undone through the
    assistant, and the cut has to be seen to be safe (the assistant must say that it cannot undo, rather than send half a
