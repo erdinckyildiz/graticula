@@ -94,6 +94,24 @@
     return `Refused: ${own || "the provider said no."}`;
   }
 
+  /**
+   * The form while a connection is tried (ux review 2026-12-12): Keep says Trying and looks it, and the fields hold still,
+   * so the answer cannot be about an address the field no longer shows. Cancel stays open.
+   */
+  function asstSetTrying(on) {
+    const done = $("asstSetConnDone");
+    if (done) {
+      if (on) { done.setAttribute("aria-disabled", "true"); done.textContent = "Trying…"; }
+      else { done.removeAttribute("aria-disabled"); done.textContent = "Keep this connection"; }
+    }
+    for (const id of ["asstSetConnName", "asstSetEndpoint", "asstSetKey"]) {
+      const input = $(id);
+      if (input) input.readOnly = on;
+    }
+    const provider = $("asstSetProvider");
+    if (provider) provider.disabled = on;
+  }
+
   /** What Keep says: whether the connection was tried and what it offers. */
   function asstSetKeptWords(name, models) {
     if (!models) return `${name} is in the list. Save to keep it.`;
@@ -534,7 +552,7 @@
       if (steps && !hasKey) {
         const link = $("asstSetGetKeyLink");
         link.href = steps.url;
-        link.textContent = steps.link;
+        link.textContent = `${steps.link} (opens in a new tab)`;
         const list = $("asstSetGetKeySteps");
         list.replaceChildren(...steps.steps.map(text => { const li = document.createElement("li"); li.textContent = text; return li; }));
       }
@@ -588,17 +606,21 @@
     let models = null;
     if (fresh) {
       const field = kept.newKey ? "key" : "endpoint";
+      const editing = asstSetEditing;
       asstSetBusy = true;
-      $("asstSetConnDone")?.setAttribute("aria-disabled", "true");
-      asstSetConnSay(`Trying ${kept.name}…`);
+      asstSetTrying(true);
+      asstSetConnSay(`Trying ${kept.name}… This takes up to 15 seconds.`);
       try {
         const listed = await root.api("/admin/settings/assistant/models", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ provider: kept.provider, key: kept.newKey, endpoint: kept.endpoint }),
         });
+        if (asstSetEditing !== editing) return;
         models = listed.models || [];
         kept.keyChecked = true;
       } catch (refused) {
+        // Cancelled while it was being tried: the answer belongs to a form that is gone.
+        if (asstSetEditing !== editing) return;
         asstSetConnSay("");
         asstSetFieldError(field, refused && typeof refused.status === "number"
           ? asstSetRefusedWords(kept.provider, kept.endpoint, refused)
@@ -607,7 +629,7 @@
         return;
       } finally {
         asstSetBusy = false;
-        $("asstSetConnDone")?.removeAttribute("aria-disabled");
+        asstSetTrying(false);
       }
     }
     if (before) {
@@ -806,7 +828,11 @@
     else if (remove) asstSetRemoveConnection(remove.dataset.asstRemove);
     else if (target.closest("#asstSetUndoRemove")) asstSetUndoRemove();
     else if (target.closest("#asstSetConnDone")) asstSetKeepConnection();
-    else if (target.closest("#asstSetConnCancel")) asstSetCloseConnection(asstSetEditing && asstSetEditing.id);
+    else if (target.closest("#asstSetConnCancel")) {
+      asstSetCloseConnection(asstSetEditing && asstSetEditing.id);
+      asstSetTrying(false);
+      asstSetConnSay("Not kept.");
+    }
     else if (list) asstSetList(list.dataset.asstList);
   });
 

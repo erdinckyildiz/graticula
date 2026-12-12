@@ -1408,15 +1408,15 @@
               http://localhost:11434/v1 for Ollama. An address inside your network works only if the server's
               administrator has allowed it.</p>
           </div>
-          <label class="mcpset-label" for="asstSetKey">API key</label>
-          <input id="asstSetKey" type="password" autocomplete="off" spellcheck="false"
-            aria-describedby="asstSetKeyError asstSetKeyHint">
-          <p class="hint bad-inline asstset-error" id="asstSetKeyError" hidden></p>
-          <p class="hint" id="asstSetKeyHint"></p>
           <div class="asstset-getkey" id="asstSetGetKey" hidden>
-            <p class="hint"><a id="asstSetGetKeyLink" target="_blank" rel="noopener noreferrer"></a> (a new tab)</p>
+            <p class="hint"><a id="asstSetGetKeyLink" target="_blank" rel="noopener noreferrer"></a></p>
             <ol class="hint" id="asstSetGetKeySteps"></ol>
           </div>
+          <label class="mcpset-label" for="asstSetKey">API key</label>
+          <input id="asstSetKey" type="password" autocomplete="off" spellcheck="false"
+            aria-describedby="asstSetKeyError asstSetKeyHint asstSetGetKeySteps">
+          <p class="hint bad-inline asstset-error" id="asstSetKeyError" hidden></p>
+          <p class="hint" id="asstSetKeyHint"></p>
           <p class="hint asstset-out" id="asstSetOut"></p>
           <div class="asstset-connbuttons">
             <button type="button" class="primary" id="asstSetConnDone">Keep this connection</button>

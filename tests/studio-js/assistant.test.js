@@ -248,6 +248,10 @@ test("an attached file is named for the import and told to the model, with what 
   assert.equal(A.asstAttachName("Ağaç Sayımı 2026.csv"), "agac_sayimi_2026");
   assert.equal(A.asstAttachName("2026.geojson"), "data_2026");
   assert.equal(A.asstAttachName("...csv"), "data");
+  assert.equal(A.asstAttachedWords("wells.csv", { services: { feature: "https://h/rest/services/hosted/wells_2/FeatureServer/0" } }),
+    "wells.csv is published as wells_2, private to you. The assistant is told about it when you send your next message.");
+  assert.equal(A.asstNoteWords({ said: "I attached a.csv; it is published as the hosted layer hosted/a (/rest/services/hosted/a/FeatureServer/0), private to me, with the fields x." }),
+    "You attached a.csv; it is published as the hosted layer hosted/a, private to you, with the fields x.");
   const said = A.asstAttachNote("trees.csv", { services: { feature: "https://h/rest/services/hosted/trees/FeatureServer/0" }, fields: [{ name: "kind" }, { name: "age" }] }, "private");
   assert.equal(said, "I attached trees.csv; it is published as the hosted layer hosted/trees (https://h/rest/services/hosted/trees/FeatureServer/0), private to me, with the fields kind, age.");
   assert.equal(A.asstWithNotes("buffer them", ["Made a web map", { said }]),

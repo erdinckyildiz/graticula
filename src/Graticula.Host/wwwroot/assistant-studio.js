@@ -272,7 +272,9 @@
   /** A note as the log shows it, in the second person: the model reads "I", the person reads "you". */
   function asstNoteWords(note) {
     if (note && typeof note === "object") {
-      return String(note.said || "").replace(/^I attached /, "You attached ").replace(/private to me/, "private to you");
+      // The address is for the model; the person reads the layer's name (ux review 2026-12-12).
+      return String(note.said || "").replace(/^I attached /, "You attached ").replace(/private to me/, "private to you")
+        .replace(/ \(\/rest\/services\/[^)]*\)/, "");
     }
     return `You undid: ${note}. The assistant is told with your next message.`;
   }
@@ -311,6 +313,12 @@
     const fields = Array.isArray(created && created.fields) ? created.fields.map(f => f && f.name).filter(Boolean).slice(0, 30) : [];
     return `I attached ${fileName}; it is published as ${where}, ${sharing === "private" ? "private to me" : `shared with ${sharing}`}`
       + `${fields.length ? `, with the fields ${fields.join(", ")}` : ""}.`;
+  }
+
+  /** What the status line says after a file is published: the layer's own name, which may carry _2. */
+  function asstAttachedWords(fileName, created) {
+    const at = /\/rest\/services\/(?:[^/]+\/)?([^/]+)\/FeatureServer/.exec(String((created && created.services && created.services.feature) || ""));
+    return `${fileName} is published as ${at ? at[1] : "a layer"}, private to you. The assistant is told about it when you send your next message.`;
   }
 
   /** What the status line says after a turn. */
@@ -524,7 +532,7 @@
   const pure = {
     asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords, asstMadeName, asstUndoLabel, asstParamWords,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstAttachName, asstAttachNote, asstMadeChanges, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
+    asstAttachName, asstAttachNote, asstAttachedWords, asstMadeChanges, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -1049,7 +1057,7 @@
       // kept its suggestions and the note appeared only after Send).
       asstDraw();
       asstContentChanged();
-      asstSay(`${file.name} is published, private to you. Your next message tells the assistant where it is.`);
+      asstSay(asstAttachedWords(file.name, created));
       $("asstInput")?.focus();
     } catch (e) {
       asstSay(e && e.message ? `Not attached: ${e.message}` : "Not attached. The server could not be reached. Try again.", true);

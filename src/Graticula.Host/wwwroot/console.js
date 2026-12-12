@@ -5598,7 +5598,7 @@ document.addEventListener("click", async event => {
     ? `${title} is restored, at the address it had. It is listed under Everything again.`
     : `${title} is deleted for good.`;
   // What was restored is content again; the list behind the bin is read again for when the reader goes back.
-  if (restore) loadMyContent().catch(() => null);
+  if (restore) loadMyContent().then(paintPreviews).catch(() => null);
 });
 
 /** The member's favourite items' ids, without dashes and lower-case — ADR-202, D-305. */
@@ -5735,8 +5735,29 @@ function mapAsItem(m) {
 }
 
 // ADR-348: the assistant's panel says when a turn, an undo or an attached file changed what the member owns, and the
-// list is read again so Content shows it without a reload. A failure leaves the list as it was.
-window.asstContentChanged = () => { loadMyContent().catch(() => null); };
+// list is read again so Content shows it without a reload. A failure leaves the list as it was. ux review 2026-12-12:
+// the rows' pictures are painted again, as every other redraw of the list does (they were left blank), and the row the
+// reader was looking at keeps its place on the screen when rows are added above it.
+window.asstContentChanged = async () => {
+  const rows = $("contentRows");
+  const anchor = rows && window.scrollY > 0
+    ? [...rows.children].find(row => row.getBoundingClientRect().bottom > 72) : null;
+  const href = anchor ? anchor.querySelector("a[href]")?.getAttribute("href") : null;
+  const top = anchor ? anchor.getBoundingClientRect().top : 0;
+  try { await loadMyContent(); } catch { return; }
+  // Put the row back where it was. Again on the next frame and once the pictures are in, because what is drawn above the
+  // list after the read moves it a second time (measured 2026-12-12: 89 px after the first correction).
+  const hold = () => {
+    if (!href) return;
+    const again = [...($("contentRows")?.querySelectorAll("a[href]") || [])]
+      .find(a => a.getAttribute("href") === href)?.closest("#contentRows > *");
+    if (again) window.scrollBy(0, again.getBoundingClientRect().top - top);
+  };
+  hold();
+  await new Promise(done => requestAnimationFrame(() => { hold(); done(); }));
+  await paintPreviews().catch(() => null);
+  hold();
+};
 
 async function loadMyContent() {
   const [answer, layers, maps, docs] = await Promise.all([

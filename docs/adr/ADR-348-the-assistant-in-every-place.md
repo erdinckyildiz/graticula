@@ -334,6 +334,12 @@ None recorded.
    128 px a row, not the 64 the review estimated, because each keeps its one-line description; the shared highlight
    colour Map Viewer uses for search results is not the assistant's to change; the pop-up editor's helper box still
    sits above Test and Keep, and the form's *Calculated value* helper is still offered while the question is editable.
+   A fifth review, the evening of 2026-12-12, covered the steps for getting a key and Attach data, both added that
+   day at the owner's request. Its verdict was *rework*, with one blocker: Content's pictures went blank when the
+   assistant had the list read again. It also had five majors: the reader's row jumped; a refused field was hidden
+   under the pinned bar at 390 px; the steps said "below" but sat under the field; Keep looked idle while it
+   tried; and the log showed a REST path. All were fixed and measured again. **Answered rather than fixed:** a
+   phone shows *Save to keep it* far above Save, and the suggestions give way to the note once a file is attached.
    **Still open:** a screen reader (each review checked the live regions' text, not speech), and a re-review of the
    fixed screens.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
