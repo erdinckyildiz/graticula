@@ -198,9 +198,22 @@ the helpers. **Being built** at the time of writing (condition 4).
 
 ### 5.8 Budgets
 
-The organization has a monthly token budget, and so does each member. The adapters report the tokens each call used.
-A store adds them up by member, month, place and model. A call over either budget is refused with 429 and the day the
-budget resets. The administrator's card shows the month's use. **Being built** at the time of writing (condition 5).
+The setting gains `monthlyTokens` (the organization's) and `memberMonthlyTokens` (each member's). Empty means no limit.
+
+- **Counting.** Both adapters report the tokens of each call (`AssistantStep.InputTokens`, `OutputTokens`), from the
+  provider's own usage. `MeteredAssistantModel` wraps every model the endpoints make and adds each call to
+  `IAssistantUsageStore` (Postgres: table `assistant_usage`, migration 156). The table is keyed by organization, month,
+  member, place, provider and model, and each call is one upsert that adds, so concurrent calls do not lose counts. The
+  table is under the organization floor like every per-organization table. A failed count is logged and the answer is
+  still returned.
+- **Refusal.** Before a turn and before a helper call, the month's totals for the organization and the member are read.
+  At or over either limit, the answer is 429 with the limit reached and the day it resets (the first of next month,
+  UTC). The check runs once before a turn, so a turn that has begun finishes.
+- **Telling the member.** `GET /content/assistant` carries `budget: {scope, used, limit, resets, exhausted}` for the
+  tighter limit. The panel says it from 80% used, and when the limit is reached it stops sending and says when it
+  resets.
+- **Telling the administrator.** `GET /admin/settings/assistant/usage?month=YYYY-MM` answers a month's tokens by member,
+  place and model, and the total. The card shows it with the two budget fields.
 
 ### 5.9 Results as a table or a chart, and attached files
 
@@ -238,6 +251,15 @@ Both were chosen (B) and built on 2026-12-12 (conditions 6 and 7).
   own refusal, not a hidden button.
 - **(k)** An attached file is published private, under a name made from the file's name, and is not undone by the
   panel's Undo. It is deleted like any other layer.
+- **(l)** A budget counts input plus output tokens, as the provider reports them. A compatible server that reports none
+  counts as zero, so a budget cannot bind against it.
+- **(m)** A refused call and a provider error before an answer count nothing.
+- **(n)** A budget is from 1 to 10,000,000,000 tokens a month.
+- **(o)** The check runs once before a turn, so one turn (up to 16 model calls) can pass the limit. A turn that only
+  answers changes already waiting for approval is let through, so an approved change is not cut off.
+- **(p)** A `PUT` of the setting without the budget fields clears them, because the `PUT` is the whole setting.
+- **(q)** The tighter limit is the one with fewer tokens left; on a tie, the organization's.
+- **(r)** Usage is kept by user name. A member deleted or renamed leaves the organization's total whole.
 
 ## 6. Consequences
 
@@ -246,7 +268,7 @@ Both were chosen (B) and built on 2026-12-12 (conditions 6 and 7).
   send the rest to a hosted one.
 - `OutboundRule` generalizes the webhook check. A third outbound feature uses the same code.
 - The setting's shape changed before ADR-346 was released, so no migration of the setting is owed.
-- **State.** The setting, as before. Budgets add a usage table (condition 5).
+- **State.** The setting, and the `assistant_usage` table (migration 156).
 
 ## 7. Assumptions this decision rests on
 
@@ -283,7 +305,9 @@ None recorded.
    or answered. Not done.
 4. **Map Viewer's panel** (§5.7): marking, the context, output layers added to the map and removed by Undo, and the
    helpers on Arcade and filter fields. Being built.
-5. **Budgets** (§5.8): usage counted from both adapters, refusal over budget, and the administrator's view. Being built.
+5. **Budgets** (§5.8). Built 2026-12-12: usage counted from both adapters, 429 over either limit, and the administrator's
+   view, with Host tests in-process and the store's upsert tested on Postgres. Not seen with a real provider's usage
+   (condition 1).
 6. **Results as a table or a chart** (§5.9). Built 2026-12-12 for `query_features` (`asstResultTable`); the map highlight is
    Map Viewer's `asstShowResult` (condition 4). Not yet seen in a browser with a real answer (condition 1).
 7. **An attached CSV or GeoJSON published** (§5.9). Built 2026-12-12: *Attach data* publishes through
