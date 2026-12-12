@@ -110,7 +110,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>c83794b6</code> · 2026-12-12 13:02</p>
+<p class="stamp">Generated from commit <code>d74f7aa8</code> · 2026-12-12 13:22</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">320</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
@@ -119,7 +119,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="kpi warn"><div class="kpi-v">31</div><div class="kpi-l">open debts</div><div class="kpi-n">428 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8243</div><div class="kpi-l">tests</div><div class="kpi-n">860 source files, 383,942 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8243</div><div class="kpi-l">tests</div><div class="kpi-n">860 source files, 383,944 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
@@ -723,20 +723,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>d74f7aa8</code><time>2026-12-12</time><span>Merge asst-mapviewer: the assistant in Map Viewer (ADR-348 §5.7)</span></li>
+<li><code>968d258e</code><time>2026-12-12</time><span>Conformance: the assistant&#x27;s write-only key test reads ADR-348&#x27;s connections and places</span></li>
+<li><code>84c762dd</code><time>2026-12-12</time><span>ADR-348 §3: Map Viewer&#x27;s assistant reads answers past their data label; the phone sheet steps aside and returns</span></li>
+<li><code>c8349227</code><time>2026-12-12</time><span>ADR-348 §7: Undo reads an answer past the label that says it is data (an analysis&#x27;s Undo was refused as &#x27;has not made a layer&#x27;)</span></li>
+<li><code>0305411e</code><time>2026-12-12</time><span>ADR-348 §5.8: the budget as built, and seven more INFERRED defaults for the owner</span></li>
 <li><code>c83794b6</code><time>2026-12-12</time><span>Merge asst-budget: a monthly token budget per organization and member (ADR-348 §5.8, migration 156)</span></li>
 <li><code>d2b6be80</code><time>2026-12-12</time><span>ADR-348 §6: the budget fields and usage on the Assistant settings card, and the budget notice in the panel</span></li>
 <li><code>c9a5277c</code><time>2026-12-12</time><span>ADR-348 §6: a monthly token budget per organisation and per member, enforced with 429</span></li>
 <li><code>544747b0</code><time>2026-12-12</time><span>ADR-348 §6: count the assistant&#x27;s tokens — usage on each step, a store, migration 156</span></li>
+<li><code>96126f71</code><time>2026-12-12</time><span>ADR-348 §3: the assistant in Map Viewer: panel, marking, the map&#x27;s account, layers an analysis adds, helpers, Show on the map</span></li>
 <li><code>d4f27dcb</code><time>2026-12-12</time><span>ADR-348 §5.9: Attach data — a CSV or GeoJSON file published private through the import, and named to the model</span></li>
 <li><code>8aac314e</code><time>2026-12-12</time><span>ADR-348 §5.9: a query&#x27;s answer under its step, as a table, and as a chart when it is a short list of groups</span></li>
 <li><code>8fa959fe</code><time>2026-12-12</time><span>ADR-348: the assistant in every place — connections per place, the screen, helpers, undo, the map, budgets</span></li>
-<li><code>c485898b</code><time>2026-12-12</time><span>ADR-348: the helpers in Studio — questions in the form designer, Suggest in three details editors, the Inbox filter</span></li>
-<li><code>cd4e1d76</code><time>2026-12-12</time><span>ADR-348: the helpers&#x27; shared button and box (assistant-help.js); Studio&#x27;s address is a path</span></li>
-<li><code>365de79e</code><time>2026-12-12</time><span>ADR-348: undo a step — a change by its before (ADR-347), a made item to the recycle bin</span></li>
-<li><code>e0c1ee53</code><time>2026-12-12</time><span>Merge branch &#x27;asst-update-tools&#x27; into studio-assistant</span></li>
-<li><code>a11330c3</code><time>2026-12-12</time><span>ADR-348 Studio: connections and places on the settings card; the panel knows the place and the screen, offers ideas and shows what each step ran</span></li>
-<li><code>65677f43</code><time>2026-12-12</time><span>ADR-347 condition 1 partly discharged: the conformance test ran and passed against a local fixture</span></li>
-<li><code>c338d288</code><time>2026-12-12</time><span>Conformance: McpChangesItemsThroughTheServerTests, each update tool then its before, read back through Studio&#x27;s routes (ADR-347 condition 1)</span></li>
+<li><code>b2297b3f</code><time>2026-12-12</time><span>ADR-348 §3: Map Viewer&#x27;s assistant, the account of a map and what an analysis made (core, with tests)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

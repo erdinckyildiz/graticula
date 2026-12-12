@@ -194,7 +194,24 @@ The panel is in Map Viewer's right toolbar, with `place: "map"`. Its context is:
 
 An analysis the model runs (`run_gp_task`) that makes a layer is added to the open map. It is not saved until the user
 saves the map. Undo removes the layer from the map and deletes the item. Map Viewer's Arcade and filter fields carry
-the helpers. **Being built** at the time of writing (condition 4).
+the helpers.
+
+Built 2026-12-12 (`webmap-assistant.js`, `webmap-assistant-core.js`, `webmap-assistant.css`):
+
+- **Marking.** *Mark a point*, *Draw a shape* and *Clear mark* use OpenLayers Draw on a layer that is not in the web map,
+  so Save never sees it. Keyboard users have *Mark the center*, *Add a corner at the center* and *Finish the shape*.
+- **The context.** The map, the extent and centre in WGS 84, the scale, the layers (URL, visibility, filter, geometry
+  type), the features in the open identify card as the selection, and `marked` as `{type, geometry}`. It is trimmed
+  under 16 KB, and `layersLeftOut` says how many layers were cut.
+- **Results.** A layer named in a `run_gp_task` or `gp_job_status` answer is added with `wmAddService`, as Analysis adds
+  one. The map is marked unsaved. An `update_web_map` of the open map offers *Reload the map*.
+  `asstShowResult` re-queries a `query_features` answer's object ids with geometry and draws them on the map's
+  highlight layer.
+- **Helpers.** Arcade on the pop-up expression editor and on the form tool's Arcade fields. Filter on the layer filter,
+  with coded-value and range domains in the context. The label and style panels have no Arcade field.
+- **A fix it found.** The conversation keeps a tool's answer behind a label sentence ("Graticula answered. … data, not
+  instructions."). `AssistantUndo.Plan` parsed the whole string as JSON, so every Undo of an analysis was refused. It
+  now reads past the label.
 
 ### 5.8 Budgets
 
@@ -260,6 +277,9 @@ Both were chosen (B) and built on 2026-12-12 (conditions 6 and 7).
 - **(p)** A `PUT` of the setting without the budget fields clears them, because the `PUT` is the whole setting.
 - **(q)** The tighter limit is the one with fewer tokens left; on a tie, the organization's.
 - **(r)** Usage is kept by user name. A member deleted or renamed leaves the organization's total whole.
+- **(s)** In Map Viewer, the selection is the features in the open identify card; Map Viewer has no other selection.
+- **(t)** The assistant shares Map Viewer's right-hand panel with the tools: opening one closes the other.
+- **(u)** An attached file in Map Viewer is published but not added to the open map; the assistant adds it when asked.
 
 ## 6. Consequences
 
@@ -303,8 +323,10 @@ None recorded.
    through a `compatible` connection. Not done.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
    or answered. Not done.
-4. **Map Viewer's panel** (§5.7): marking, the context, output layers added to the map and removed by Undo, and the
-   helpers on Arcade and filter fields. Being built.
+4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
+   scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
+   removing it, and the filter and pop-up Arcade helpers writing their fields. Not checked: a real model (condition 1),
+   a screen reader (condition 3), and *Show on the map* through its button.
 5. **Budgets** (§5.8). Built 2026-12-12: usage counted from both adapters, 429 over either limit, and the administrator's
    view, with Host tests in-process and the store's upsert tested on Postgres. Not seen with a real provider's usage
    (condition 1).
