@@ -235,7 +235,30 @@
     return context;
   }
 
+  /**
+   * What "Show on the map" needs of a query_features step: the layer's address and the object ids its answer holds (at
+   * most 500). The address is built from the call's service and layer; `service` may already be an address. Null when the
+   * answer names no features or the call no service.
+   */
+  function wmaQueryResult(item, origin) {
+    const input = (item && item.input) || {};
+    let answer;
+    try { answer = JSON.parse(item.result); } catch { return null; }
+    const idField = answer && answer.objectIdFieldName;
+    const ids = ((answer && answer.features) || [])
+      .map(f => (f && f.attributes && idField ? f.attributes[idField] : undefined)).filter(Number.isFinite).slice(0, 500);
+    if (!ids.length || !input.service) return null;
+    const service = String(input.service).trim().replace(/^\/+|\/+$/g, "");
+    const layer = Number.isInteger(input.layer) ? input.layer : 0;
+    const url = /^https?:\/\//i.test(service) || service.startsWith("/rest/")
+      ? service
+      : `${origin}/rest/services/${service.split("/").map(encodeURIComponent).join("/")}/FeatureServer/${layer}`;
+    const own = wmaServiceOf(url, origin);
+    return own ? { url: url.replace(/\/+$/, ""), service: own, objectIds: ids, idField } : null;
+  }
+
   const pure = {
+    wmaQueryResult,
     WMA_LIMIT, WMA_MOST_IDS, wmaJsonSize, wmaGeometryWord, wmaMarked, wmaBuildContext, wmaOutputs, wmaServiceOf, wmaPlan,
     wmaFields, wmaHelperContext,
   };

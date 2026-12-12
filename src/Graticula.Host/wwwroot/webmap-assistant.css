@@ -1,0 +1,103 @@
+/*
+  Map Viewer's assistant panel — ADR-346, ADR-348 §3. The rules are console.css's (the ADR-346 block at its end), carried
+  over because this page does not load that sheet, and adapted to this page's own tokens: the panel takes the right panel's
+  column beside the map on a wide window (the tools' #side and the assistant are never open together) and is the same
+  sheet over the lower half of a phone as the tools' panel is. The class names are the console's, so assistant-studio.js
+  draws into either unchanged.
+*/
+#asstPanel {
+  --gap-1: 4px; --gap-2: 8px; --gap-3: 12px; --gap-4: 16px;
+  grid-column: 4; grid-row: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--gap-2);
+  padding: var(--gap-3) var(--gap-3) var(--gap-2); background: var(--surface); border-left: 1px solid var(--rule); overflow-y: auto;
+}
+#asstPanel[hidden] { display: none; }
+/* The tools' panel column is the assistant's while it is open. */
+:root[data-assistant="open"] #body { --rw: 340px; }
+#asstOpen[hidden] { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.assthead { display: flex; align-items: flex-start; gap: var(--gap-2); }
+.assthead > div { flex: 1 1 auto; min-width: 0; }
+.assthead h2 { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.3; }
+.asstwho { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; overflow-wrap: break-word; }
+.assthead button { min-height: 32px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#asstNew svg { width: 16px; height: 16px; }
+.asstclose { min-width: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 20px; }
+.asstmode, .asstmark { margin: 0; padding: 0; border: 0; min-width: 0; font-size: 13px; }
+.asstmode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gap-3); }
+.asstmode legend, .asstmark legend { float: left; margin-right: var(--gap-2); padding: 0; font-weight: 600; }
+.asstmark legend { float: none; margin: 0 0 var(--gap-1); }
+.asstmodehint { flex-basis: 100%; margin: 0; }
+.asstmode label { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
+.asstmarkrow { display: flex; flex-wrap: wrap; gap: var(--gap-1) var(--gap-2); margin-bottom: var(--gap-1); }
+.asstmarkrow button { min-height: 32px; }
+.asstmark button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.asstmarksays { margin: 0; }
+.asstmarksays.bad { color: var(--alert); }
+
+.asstlog {
+  flex: 1 1 auto; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--gap-2);
+  padding: var(--gap-2) 2px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+}
+.asstlog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.asstempty { margin: auto 0; color: var(--muted); font-size: 13.5px; }
+.asstmsg { margin: 0; padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+.asstyou { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
+.asstyou a { color: var(--on-accent); }
+.asstit { align-self: flex-start; background: var(--surface-2); color: var(--ink); }
+.asststep { margin: 0; align-self: flex-start; color: var(--muted); font-size: 13px; }
+.asst-declined, .asst-failed { color: var(--ink); }
+.asstpending { flex: 0 1 auto; min-height: 0; padding: var(--gap-3) var(--gap-3) 0; border: 1px solid var(--accent); border-radius: var(--round); overflow-y: auto; }
+#asstPanel:has(#asstPending:not([hidden])) .asstlog { flex: 1 1 64px; min-height: 64px; }
+#asstPanel:has(#asstPending:not([hidden])) :is(.asstform, .asstnote, .asstmark, .asstmode) { display: none; }
+.asstchangesays { margin: 0 0 var(--gap-2); font-size: 14px; }
+.asstchange details { margin: 0 0 var(--gap-2); font-size: 13px; }
+.asstchange summary { cursor: pointer; color: var(--muted); min-height: 24px; scroll-margin-bottom: 56px; }
+.asstpending h3 { margin: 0 0 var(--gap-2); font-size: 15px; }
+.asstchange + .asstchange { margin-top: var(--gap-3); padding-top: var(--gap-3); border-top: 1px solid var(--rule); }
+.asstchangetitle { margin: 0 0 4px; font-weight: 600; }
+.asstchange dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--gap-2); margin: 0 0 var(--gap-2); font-size: 13px; }
+.asstchange dt { color: var(--muted); }
+.asstchange dd { margin: 0; overflow-wrap: anywhere; }
+.asstchoices { display: flex; gap: var(--gap-2); position: sticky; bottom: 0; padding: var(--gap-2) 0 var(--gap-3); background: var(--surface); }
+.asstchoices button { min-height: 36px; min-width: 6em; }
+.asstchoices button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.asststatus { margin: 0; min-height: 1.4em; max-height: 6lh; overflow-y: auto; flex: none; }
+.asststatus:empty { min-height: 0; }
+.bad-inline { color: var(--alert); }
+.asstform { display: flex; gap: var(--gap-2); align-items: flex-end; }
+.asstform textarea { flex: 1 1 auto; min-width: 0; resize: vertical; min-height: 64px; max-height: 30vh; font: inherit; font-size: 14px; }
+.asstform button { min-height: 40px; }
+#asstPanel[aria-busy="true"] #asstSend, #asstSend[aria-disabled="true"] { opacity: .6; cursor: progress; }
+.asstnote { margin: 0; font-size: 12px; }
+.asstideas { list-style: none; margin: var(--gap-2) 0 0; padding: 0; display: grid; gap: var(--gap-2); }
+.asstidea { width: 100%; text-align: left; white-space: normal; min-height: 32px; }
+.asststep details summary { cursor: pointer; }
+.asstundo { margin-left: var(--gap-1); padding: 0 var(--gap-2); min-height: 24px; font-size: 12.5px; }
+.asstundone { color: var(--muted); }
+.asststep details dl { margin: var(--gap-1) 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--gap-2); font-size: 12.5px; }
+.asststep details dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); }
+
+/* The helpers' box beside an Arcade expression or a filter (assistant-help.js carries the rest of its own rules). */
+.assthelp-open { margin-top: 4px; }
+
+/* A phone: the same sheet over the lower half as the tools' panel, above the toolbar along the bottom. */
+@media (max-width: 760px) {
+  #asstPanel {
+    position: absolute; z-index: 60; left: 0; right: 0; bottom: 57px; max-height: 70%; grid-column: auto; grid-row: auto;
+    border-left: 0; border-top: 1px solid var(--rule-strong); border-radius: 12px 12px 0 0; box-shadow: var(--float);
+  }
+  .assthead button, .asstmarkrow button, .asstidea, .asstform button, .asstchoices button { min-height: 44px; }
+  .asstclose { min-width: 44px; font-size: 22px; }
+  .asstmode label { min-height: 44px; }
+  .asstform textarea { font-size: 16px; }
+  .asstmsg { max-width: 96%; }
+  .asstlog { min-height: 96px; }
+  .asstundo { min-height: 44px; }
+  /* The sheet holds its head, the two settings and the message box on a 320 by 640 phone, and scrolls where it must. */
+  #asstPanel { max-height: 80%; gap: 6px; padding: 8px 12px; }
+  #asstPanel .asstmode { gap: 0 var(--gap-3); }
+  .asstmodehint, .asstnote { font-size: 11.5px; line-height: 1.35; }
+  .asstform textarea { min-height: 48px; }
+  .asstlog { min-height: 80px; }
+}

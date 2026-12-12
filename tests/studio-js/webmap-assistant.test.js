@@ -201,3 +201,16 @@ test("a layer with a great many fields is sent under the server's limit", () => 
   assert.ok(W.wmaJsonSize(context) <= LIMIT);
   assert.ok(context.fields.length > 0);
 });
+
+test("Show on the map: a query's answer gives the layer's address and its object ids", () => {
+  const origin = "https://gis.example";
+  const result = JSON.stringify({ objectIdFieldName: "objectid", features: [{ attributes: { objectid: 3, name: "a" } }, { attributes: { objectid: 9 } }, { attributes: { name: "no id" } }] });
+  const found = W.wmaQueryResult({ input: { service: "hosted/ci parcels", layer: 1 }, result }, origin);
+  assert.deepEqual(found.objectIds, [3, 9]);
+  assert.equal(found.url, "https://gis.example/rest/services/hosted/ci%20parcels/FeatureServer/1");
+  assert.deepEqual(found.service, { name: "hosted/ci parcels", type: "FeatureServer", layer: 1 });
+  assert.equal(W.wmaQueryResult({ input: { service: "hosted/p" }, result }, origin).url.endsWith("/FeatureServer/0"), true);
+  assert.equal(W.wmaQueryResult({ input: { service: "hosted/p" }, result: "{\"features\":[]}" }, origin), null);
+  assert.equal(W.wmaQueryResult({ input: {}, result }, origin), null);
+  assert.equal(W.wmaQueryResult({ input: { service: "hosted/p" }, result: "not json" }, origin), null);
+});
