@@ -307,9 +307,8 @@ public sealed class OrganizationReadersTests : ConsoleTest
                 "Content did not draw for a member of another organization.");
 
             Assert.False(await Browser.EvaluateAsync<bool>(Shown("#newLayer")), "New item is offered to a member of another organization, who holds no privilege here.");
-            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#newMap")), "New map is offered to a member of another organization.");
             Assert.False(await Browser.EvaluateAsync<bool>("!!document.querySelector('#contentRows [data-empty-new]')"),
-                "The empty list offers New item or New map to a member of another organization.");
+                "The empty list offers New item to a member of another organization.");
             Assert.False(await Browser.EvaluateAsync<bool>(Shown("#contentFolders")), "Folders are offered to somebody who owns nothing here.");
             Assert.Equal("all,group,public", await Browser.EvaluateAsync<string>(
                 "[...document.querySelectorAll('#contentScopes a')].map(a => a.getAttribute('href').split('/').pop()).join(',')"));

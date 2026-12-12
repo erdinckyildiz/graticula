@@ -225,6 +225,21 @@
     return { tokens };
   }
 
+  /**
+   * A budget field read back under it, so 10000000 is seen to be ten million and not one (the owner typed 5 meaning
+   * dollars, then 10000000, on 2026-12-13). Empty says there is no limit; a field that is not a number says nothing,
+   * since the error line will.
+   */
+  function asstSetBudgetSays(text) {
+    const read = asstSetBudgetRead(text, "");
+    if (read.problem) return "";
+    if (read.tokens === null) return "No limit.";
+    const n = read.tokens;
+    const round = v => String(Math.round(v * 10) / 10);
+    const size = n >= 1e9 ? ` (${round(n / 1e9)} billion)` : n >= 1e6 ? ` (${round(n / 1e6)} million)` : n >= 1e3 ? ` (${round(n / 1e3)} thousand)` : "";
+    return `${asstSetNumber(n)} tokens${size}.`;
+  }
+
   /** What is used against a limit, in words that carry the percentage so that no colour has to. */
   function asstSetBudgetWords(used, limit) {
     const percent = limit > 0 ? Math.floor((used / limit) * 100) : 0;
@@ -313,7 +328,7 @@
   const pure = {
     asstSetProviderWords, asstSetPlaceWords, asstSetKeyHome, asstSetKeySteps, asstSetKeptWords, asstSetRefusedWords, asstSetKeyWords, asstSetOutWords, asstSetConnectionLine,
     asstSetNewId, asstSetCheckConnection, asstSetCheck, asstSetStateWords, asstSetSendsWords, asstSetModelHintWords, asstSetRemovedWords,
-    asstSetBudgetRead, asstSetBudgetWords, asstSetUsageMonthNow, asstSetUsageSummary, asstSetUsageRow, asstSetNumber,
+    asstSetBudgetRead, asstSetBudgetSays, asstSetBudgetWords, asstSetUsageMonthNow, asstSetUsageSummary, asstSetUsageRow, asstSetNumber,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -359,6 +374,13 @@
   }
 
   /** The budget fields' shared error, under them and named by both (empty clears it). */
+  function asstSetDrawBudgetSays() {
+    for (const id of ["asstSetBudgetOrg", "asstSetBudgetMember"]) {
+      const line = $(id + "Says");
+      if (line && $(id)) line.textContent = asstSetBudgetSays($(id).value);
+    }
+  }
+
   function asstSetBudgetError(message, which) {
     const line = $("asstSetBudgetError");
     if (!line) return;
@@ -515,6 +537,7 @@
     $("asstSetBudgetOrg").value = asstSetDraft.budgetOrg;
     $("asstSetBudgetMember").value = asstSetDraft.budgetMember;
     asstSetBudgetError("");
+    asstSetDrawBudgetSays();
     $("asstSetConnForm").hidden = true;
     $("asstSetAdmin").checked = asstSetDraft.admin;
     $("asstSetState").textContent = asstSetStateWords(answer);
@@ -808,7 +831,7 @@
       asstSetPlaceError(target.dataset.asstModel, "");
       asstSetDrawPlace(target.dataset.asstModel);
     }
-    else if (target.id === "asstSetBudgetOrg" || target.id === "asstSetBudgetMember") asstSetBudgetError("");
+    else if (target.id === "asstSetBudgetOrg" || target.id === "asstSetBudgetMember") { asstSetBudgetError(""); asstSetDrawBudgetSays(); }
   });
 
   document.addEventListener("submit", event => {

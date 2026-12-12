@@ -5800,25 +5800,8 @@ async function loadMyContent() {
   contentAnswer = { answer, maps, docs };
   for (const i of answer.items || []) if (i.itemId) itemIds.set(i.name, i.itemId);
 
-  const button = $("newMap");
-  // ADR-269: New scene follows New map's rules — a scene is saved content too.
-  const scene = $("newScene");
-  if (scene) {
-    scene.hidden = isOutsider();
-    scene.disabled = maps.mayCreate === false;
-    scene.title = maps.mayCreate === false ? "Your role cannot create content, so it cannot save a scene." : "";
-  }
-
-  if (button) {
-    // Not offered at all to a member of another organization, who can save nothing here; disabled for a member whose
-    // role cannot, as it always was.
-    button.hidden = isOutsider();
-    button.disabled = maps.mayCreate === false;
-    button.title = maps.mayCreate === false
-      ? "Your role cannot create content, so it cannot save a map. You can still open maps shared with you."
-      : "A new map, from the services you can read";
-  }
-
+  // New map and New scene were buttons here until 2026-12-13: the top bar's Map and Scene start one, as ArcGIS Portal's
+  // do, and the owner found the second way unnecessary.
   drawMyContent();
 }
 
@@ -6013,7 +5996,7 @@ function drawMyContentList() {
     : total === 0
     ? `<tr><td colspan="6" class="empty">${answer.note ? `${h(answer.note)} ` : "Nothing here yet. "}
          <button type="button" class="linkbtn" data-empty-new="newLayer">New item</button> publishes a layer from a
-         file or a database; <button type="button" class="linkbtn" data-empty-new="newMap">New map</button> starts a
+         file or a database; <a href="/studio/webmap.html">Map</a> in the top bar starts a
          map from the layers you can read.</td></tr>`
     : inScope.length === 0 && contentFolderPick
       ? `<tr><td colspan="6" class="empty">${contentFolderPick === "root"
@@ -7786,14 +7769,6 @@ document.addEventListener("click", async event => {
   if (target.closest("[data-empty-new]")) {
     $(target.closest("[data-empty-new]").dataset.emptyNew)?.click();
     return;
-  }
-
-  if (target.closest("#newMap")) {
-    location.href = "/studio/webmap.html";
-  }
-
-  if (target.closest("#newScene")) {
-    location.href = "/studio/scene.html";
   }
 
   // A map's Delete was a button on its row; it is on the map's Settings now, behind its lock, as a layer's is.
@@ -44804,8 +44779,6 @@ for (const id of ["surfaces", "healthDot"]) {
 phonePark($("userMenu").querySelector(".sheet"), $("drawerAccount"));
 phonePark($("contentIdle").closest("label"), $("contentSheetIdle"));
 phonePark($("pageActionContent"), $("contentToolbar"));
-phonePark($("newMap"), $("contentToolbar"));
-phonePark($("newScene"), $("contentToolbar"));
 phonePark($("memberCount"), $("memberNarrowBar"));
 
 /**

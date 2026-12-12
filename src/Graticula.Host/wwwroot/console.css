@@ -5577,7 +5577,6 @@ dialog::backdrop { background: rgba(16, 24, 38, .42); }
 #serviceOverview h4 {
   text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 600; color: var(--ink);
 }
-#newMap .plus, #newScene .plus { margin-right: 4px; }
 input[type="checkbox"] { accent-color: var(--accent); }
 .facets input[type="checkbox"] { width: 16px; height: 16px; }
 
@@ -6863,8 +6862,6 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   #contentToolbar > #contentFilter { order: 1; flex: 1 1 0; min-width: 0; width: auto; min-height: 44px; margin-bottom: 8px; box-sizing: border-box; }
   #contentToolbar > #contentFilterBtn { order: 2; flex: none; margin-bottom: 8px; }
   #contentToolbar > #contentCount { order: 4; flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--muted); }
-  #contentToolbar > #newMap, #contentToolbar > #newScene { order: 5; flex: none; min-height: 44px; padding: 0 8px; }
-  #contentToolbar > #newMap[hidden], #contentToolbar > #newScene[hidden] { display: none; }
   /* The order select is the native one, drawn as an icon with the choice beside it: the control is still a select
      (a phone's own picker, a name, a value) laid over a picture of it. */
   #contentToolbar > .sortwrap { order: 6; flex: none; display: grid; }
@@ -8375,28 +8372,42 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
   background: var(--surface); border-left: 1px solid var(--rule); box-shadow: -18px 0 44px -30px rgba(16, 24, 38, .45);
 }
 .asstpanel[hidden] { display: none; }
-.assthead { display: flex; align-items: flex-start; gap: var(--gap-2); }
-.assthead > div { flex: 1 1 auto; min-width: 0; }
-.assthead h2 { margin: 0; font-size: 18px; line-height: 1.3; }
-.asstwho { margin: 2px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: break-word; }
-.assthead button { min-height: 36px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-#asstNew svg { width: 16px; height: 16px; }
-.asstclose { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 0; }
-.asstclose svg { width: 18px; height: 18px; }
-.asstmode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gap-4); margin: 0; padding: 0; border: 0; font-size: 14px; }
-.asstmode legend { float: left; margin-right: var(--gap-2); padding: 0; font-weight: 600; }
-.asstmodehint { flex-basis: 100%; margin: 0; font-size: 12.5px; }
-.asstmode label { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
+/* Owner, 2026-12-13: a chat panel's shape, as webmap-assistant.css. A header of the name and the model, the
+   conversation, then one box with the message and its tools; the choice about changes is a switch. */
+.assthead { display: flex; align-items: center; gap: var(--gap-1); padding-bottom: var(--gap-2); border-bottom: 1px solid var(--rule); }
+.assthead h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+.asstwho { margin: 0 0 0 var(--gap-1); min-width: 0; padding: 1px 8px; border-radius: 999px; background: var(--surface-2);
+  color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asstwho:empty { display: none; }
+.assticon { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0;
+  border: 0; border-radius: 8px; background: none; color: var(--muted); box-shadow: none; }
+.assticon:hover { background: var(--surface-2); color: var(--ink); }
+.assticon svg { width: 18px; height: 18px; }
+.asstmode { display: grid; gap: 2px; font-size: 13.5px; }
+.asstswitch { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: var(--muted); cursor: pointer; }
+.asstswitch input { appearance: none; position: relative; flex: none; width: 30px; height: 18px; margin: 0; border-radius: 999px;
+  background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--muted); cursor: pointer; transition: background .15s; }
+.asstswitch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--muted); transition: transform .15s; }
+.asstswitch input:checked { background: var(--accent); box-shadow: none; }
+.asstswitch input:checked::after { background: #fff; }
+.asstswitch input:checked::after { transform: translateX(12px); }
+.asstswitch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) { .asstswitch input { border: 1px solid CanvasText; } .asstswitch input::after { background: CanvasText; } }
+#asstPanel .asstmodehint { margin: 0; font-size: 12.5px; color: var(--alert); }
+#asstPanel .asstmode:has(#asstAsk:checked) .asstmodehint { display: none; }
 .asstlog {
   flex: 1 1 auto; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--gap-2);
-  padding: var(--gap-2) 2px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  padding: var(--gap-2) 2px;
 }
 .asstlog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.asstempty { margin: auto 0 0; color: var(--muted); font-size: 14px; }
+.asstempty { margin: var(--gap-2) 0 0; color: var(--muted); font-size: 14px; }
 .asstmsg { margin: 0; padding: 8px 12px; border-radius: 10px; max-width: 88%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.45; }
 .asstyou { align-self: flex-end; background: var(--accent); color: #fff; }
 .asstyou a { color: #fff; }
 .asstit { align-self: flex-start; background: var(--surface-2); color: var(--ink); }
+.asstit code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; padding: 0 3px; border-radius: 4px; background: var(--surface); }
+.asstit strong { font-weight: 650; }
 .asststep { margin: 0; align-self: stretch; display: flex; align-items: flex-start; gap: var(--gap-2); color: var(--muted); font-size: 13px; }
 .asststepwhat { flex: 1 1 auto; min-width: 0; }
 .asststep > .asstundo, .asststep > .asstundone { flex: none; margin-left: auto; }
@@ -8412,7 +8423,7 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstchange summary { cursor: pointer; color: var(--muted); min-height: 24px; }
 /* ux re-check 2026-12-12: while a change waits nothing can be sent, so the composer makes room for the decision, which
    at 320 by 640 was otherwise cut off; and Details is never left under the sticky row. */
-.asstpanel:has(#asstPending:not([hidden])) :is(.asstform, .asstnote) { display: none; }
+.asstpanel:has(#asstPending:not([hidden])) :is(.asstform, .asstnotewrap, .asstmode) { display: none; }
 .asstchange summary { scroll-margin-bottom: 56px; }
 .asstpending h3 { margin: 0 0 var(--gap-2); font-size: 15px; }
 .asstchange + .asstchange { margin-top: var(--gap-3); padding-top: var(--gap-3); border-top: 1px solid var(--rule); }
@@ -8424,12 +8435,18 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstchoices button { min-height: 36px; min-width: 6em; }
 .asstchoices button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .asststatus { margin: 0; min-height: 1.4em; max-height: 6lh; overflow-y: auto; flex: none; }
-.asstform { display: flex; gap: var(--gap-2); align-items: flex-end; }
-.asstform textarea { flex: 1 1 auto; min-width: 0; resize: vertical; min-height: 64px; max-height: 40vh; font: inherit; }
-.asstform button { min-height: 40px; }
-.asstactions { display: flex; flex-direction: column; gap: var(--gap-1); flex: none; }
+.asstform { display: flex; flex-direction: column; border: 1px solid var(--rule-strong); border-radius: 12px; background: var(--surface); }
+.asstform:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.asstform textarea { display: block; width: 100%; box-sizing: border-box; min-height: 48px; max-height: 40vh; resize: none;
+  padding: 10px 12px 4px; border: 0; border-radius: 12px 12px 0 0; background: none; box-shadow: none; font: inherit; outline: none; }
+.asstactions { display: flex; align-items: center; gap: 2px; padding: 4px 6px 6px; }
+.asstsend { margin-left: auto; flex: none; width: 36px; padding: 0; border-radius: 50%; background: var(--accent); color: #fff; }
+.asstsend:hover { background: var(--accent); color: #fff; filter: brightness(1.08); }
 .asstpanel[aria-busy="true"] #asstSend, #asstSend[aria-disabled="true"] { opacity: .6; cursor: progress; }
-.asstnote { margin: 0; font-size: 12.5px; }
+.asstnote { margin: var(--gap-1) 0 0; font-size: 12.5px; }
+.asstnotewrap { flex: none; font-size: 12.5px; }
+.asstnotewrap > summary { cursor: pointer; color: var(--muted); min-height: 24px; text-align: center; list-style: none; }
+.asstnotewrap > summary::-webkit-details-marker { display: none; }
 .asstbudget { margin: 0; flex: none; padding: var(--gap-2) var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round); }
 .asstbudget[hidden] { display: none; }
 .asstbudget.asstspent { color: var(--ink); font-weight: 600; border-color: var(--ink); }
@@ -8446,9 +8463,12 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
   .asstpanel { width: 100vw; border-left: 0; box-shadow: none; padding: var(--gap-3); }
   .asstmsg { max-width: 94%; }
   /* The two modes on one line, the hint under them, so the log keeps the height (ux review 2026-12-12). */
-  .asstmode { font-size: 13px; gap: 2px var(--gap-3); }
-  .asstmode legend { float: none; flex-basis: 100%; }
-  .asstmodehint { font-size: 12px; }
+  .assticon, .asstidea { min-width: 44px; min-height: 44px; }
+  .asstsend { width: 44px; }
+  .asstform textarea { min-height: 40px; padding-top: 8px; }
+  .asstactions { padding: 0 4px 4px; }
+  .asstswitch { min-height: 44px; }
+  .asstform textarea { font-size: 16px; }
 }
 /* The card in Organization › Settings. */
 #asstSetCard .mcpset-label { display: block; margin-top: var(--gap-3); font-size: 13.5px; font-weight: 600; }
@@ -8469,8 +8489,10 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #asstSetCard .asstset-error[hidden] { display: none; }
 #asstSetCard[aria-busy="true"] button[aria-disabled="true"] { opacity: .6; cursor: progress; }
 /* ADR-348 §2: what the empty panel offers to ask, and what a step ran. */
-.asstideas { list-style: none; margin: var(--gap-2) 0 auto; padding: 0; display: grid; gap: var(--gap-2); }
-.asstidea { width: 100%; text-align: left; white-space: normal; min-block-size: 32px; }
+.asstideas { list-style: none; margin: var(--gap-1) 0 0; padding: 0; display: grid; gap: var(--gap-2); }
+.asstidea { width: 100%; text-align: left; white-space: normal; min-block-size: 36px; padding: 8px 12px; border: 1px solid var(--rule);
+  border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 14px; line-height: 1.35; box-shadow: none; }
+.asstidea:hover { border-color: var(--accent); background: var(--accent-soft); }
 .asststep details summary { cursor: pointer; }
 .asstundo { margin-left: var(--gap-1); padding: 0 var(--gap-2); min-block-size: 24px; font-size: 12.5px; }
 .asstundone { color: var(--ink); font-weight: 600; font-size: 12.5px; }
@@ -8554,3 +8576,17 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
   #asstSetCard .copyrow { flex-wrap: wrap; }
   #asstSetCard .copyrow > input { flex-basis: 100%; }
 }
+/* ux review 2026-12-13 of the chat-shaped panel. */
+#asstNew { margin-left: auto; }
+/* 1: button.primary's padding is the more specific rule and squeezed the arrow to 4px. */
+button.primary.asstsend { padding: 0; }
+/* 5: a pressed tool says so where colours are forced, not only by a tint they remove. */
+@media (forced-colors: active) { .assticon[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+/* 9: Clear mark is one of the box's tools, not a bordered button among icons. */
+.asstclearmark { border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); box-shadow: none; }
+/* 2: at 200% zoom the box was out of reach: the sheet scrolls and the conversation takes only what it holds. */
+@media (max-height: 520px) {
+  #asstPanel { overflow-y: auto; }
+  #asstPanel .asstlog { flex: 0 0 auto; min-height: 0; overflow: visible; }
+}
+#asstSetCard .asstset-says { margin: 4px 0 0; font-variant-numeric: tabular-nums; }

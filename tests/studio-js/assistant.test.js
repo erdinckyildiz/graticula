@@ -376,3 +376,53 @@ test("the step that brought an analysis's layer names it, and Undo says it remov
   assert.equal(A.asstUndoLabel({ kind: "used", name: "update_item", input: { title: "Roads" }, result: "{}" }), "Undo: put back “Roads”");
   assert.equal(A.asstStepWords({ kind: "used", name: "gp_job_status", result: '{"jobStatus":"esriJobExecuting"}', tool: "gp job status" }), "Checked an analysis");
 });
+
+test("the model's bold, code and named links are parts, not characters (owner's real-key test, 2026-12-13)", () => {
+  const parts = A.asstMarkParts("Only **zz_cv_fieldmaps** changed; the `graticula` account owns [the form](https://example.org/f).");
+  assert.deepEqual(parts, [
+    { text: "Only " },
+    { text: "zz_cv_fieldmaps", strong: true },
+    { text: " changed; the " },
+    { text: "graticula", code: true },
+    { text: " account owns " },
+    { text: "the form", href: "https://example.org/f" },
+    { text: "." },
+  ]);
+});
+
+test("a heading line is drawn as bold and its hashes are dropped", () => {
+  assert.deepEqual(A.asstMarkParts("## Layers\n- one"), [{ text: "Layers", strong: true }, { text: "\n- one" }]);
+});
+
+test("a bare address is still a link, inside bold too", () => {
+  assert.deepEqual(A.asstMarkParts("see **https://example.org/x**."), [
+    { text: "see " }, { text: "https://example.org/x", href: "https://example.org/x", strong: true }, { text: "." },
+  ]);
+});
+
+test("markup is text: nothing in it becomes HTML, and an unclosed marker is shown as written", () => {
+  assert.deepEqual(A.asstMarkParts("**<img src=x>** and 2 * 3 and `open"), [
+    { text: "<img src=x>", strong: true }, { text: " and 2 * 3 and `open" },
+  ]);
+  assert.deepEqual(A.asstMarkParts("[x](javascript:alert(1))"), [{ text: "[x](javascript:alert(1))" }]);
+});
+
+test("the header says a model as people say it (owner, 2026-12-13: claude-haiku-5-5 broke across two lines)", () => {
+  assert.equal(A.asstModelLabel("claude-haiku-5-5"), "Haiku 5.5");
+  assert.equal(A.asstModelLabel("claude-opus-5"), "Opus 5");
+  assert.equal(A.asstModelLabel("claude-sonnet-4-6-20260101"), "Sonnet 4.6");
+  assert.equal(A.asstModelLabel("gpt-5-mini-2026-01-15"), "gpt-5-mini");
+  assert.equal(A.asstModelLabel("llama3.2:3b"), "llama3.2:3b");
+  assert.equal(A.asstModelLabel(""), "");
+  assert.equal(A.asstModelLabel(null), "");
+});
+
+test("a budget field is read back under it, so ten million is not taken for one (owner, 2026-12-13)", () => {
+  const S = require(path.join(wwwroot, "assistant-settings.js"));
+  assert.equal(S.asstSetBudgetSays("10000000"), "10,000,000 tokens (10 million).");
+  assert.equal(S.asstSetBudgetSays("2 000 000"), "2,000,000 tokens (2 million).");
+  assert.equal(S.asstSetBudgetSays("1500"), "1,500 tokens (1.5 thousand).");
+  assert.equal(S.asstSetBudgetSays("5"), "5 tokens.");
+  assert.equal(S.asstSetBudgetSays(""), "No limit.");
+  assert.equal(S.asstSetBudgetSays("5$"), "");
+});

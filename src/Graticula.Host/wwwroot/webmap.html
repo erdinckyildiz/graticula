@@ -972,49 +972,49 @@
       the layers an analysis adds are webmap-assistant.js's.
     -->
     <aside id="asstPanel" class="asstpanel" role="dialog" aria-modal="false" aria-labelledby="asstTitle" hidden>
+      <!-- Owner, 2026-12-13: a chat panel's shape, the same as Studio's. Marking is two tools in the message box; what is
+           marked, and the steps of drawing, show above the box only while there is something to say. -->
       <div class="assthead">
-        <div>
-          <h2 id="asstTitle">Assistant</h2>
-          <p class="asstwho" id="asstWho"></p>
-        </div>
-        <button type="button" id="asstNew" aria-label="New conversation"><svg class="i" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New</button>
-        <button type="button" class="asstclose" id="asstClose" aria-label="Close the assistant">&times;</button>
+        <h2 id="asstTitle">Assistant</h2>
+        <span class="asstwho" id="asstWho"></span>
+        <button type="button" class="assticon" id="asstNew" aria-label="New conversation" title="New conversation"><svg class="i" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="assticon asstclose" id="asstClose" aria-label="Close the assistant" title="Close"><svg class="i" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <fieldset class="asstmode">
-        <legend>Changes</legend>
-        <label><input type="radio" name="asstMode" value="confirm" checked> Ask me first</label>
-        <label><input type="radio" name="asstMode" value="direct" aria-describedby="asstModeHint"> Make them directly</label>
-        <p class="hint asstmodehint" id="asstModeHint">Changes can include deleting and sharing, where your role allows it.</p>
-      </fieldset>
-      <!-- Saying "here": a point or a shape drawn on a layer of its own, which is not saved with the map. -->
-      <fieldset class="asstmark">
-        <legend>Mark on the map</legend>
-        <div class="asstmarkrow">
-          <button type="button" id="asstMarkPoint" aria-pressed="false">Mark a point</button>
-          <button type="button" id="asstMarkShape" aria-pressed="false">Draw a shape</button>
-          <button type="button" id="asstMarkClear" disabled>Clear mark</button>
-        </div>
-        <div class="asstmarkrow" id="asstMarkDrawing" hidden>
-          <button type="button" id="asstMarkCentre">Mark the center</button>
-          <button type="button" id="asstMarkFinish" hidden>Finish the shape</button>
-          <button type="button" id="asstMarkCancel">Cancel</button>
-        </div>
-        <p class="hint asstmarksays" id="asstMarkSays" role="status" aria-live="polite">Nothing marked.</p>
-      </fieldset>
       <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
       <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
       <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
       <!-- What the assistant did to the map, said here because asstStatus is rewritten at the end of every turn. -->
       <p id="asstMapSays" class="hint asststatus asstmapsays" role="status" aria-live="polite"></p>
       <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>
+      <!-- Saying "here": a point or a shape drawn on a layer of its own, which is not saved with the map. -->
+      <div class="asstmark">
+        <p class="hint asstmarksays" id="asstMarkSays" role="status" aria-live="polite"></p>
+        <div class="asstmarkrow" id="asstMarkDrawing" hidden>
+          <button type="button" id="asstMarkCentre">Mark the center</button>
+          <button type="button" id="asstMarkFinish" hidden>Finish the shape</button>
+          <button type="button" id="asstMarkCancel">Cancel</button>
+        </div>
+      </div>
+      <div class="asstmode">
+        <label class="asstswitch"><input type="checkbox" role="switch" id="asstAsk" checked aria-describedby="asstModeHint"> Ask before making changes</label>
+        <p class="hint asstmodehint" id="asstModeHint">Off: changes, deleting and sharing included where your role allows them, are made without asking.</p>
+      </div>
       <form id="asstForm" class="asstform">
         <label class="sr-only" for="asstInput">Message to the assistant</label>
-        <textarea id="asstInput" rows="3" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
+        <textarea id="asstInput" rows="2" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
         <div class="asstactions">
-          <button type="button" id="asstAttach" aria-describedby="asstAttachHint">Attach data</button>
+          <button type="button" class="assticon" id="asstAttach" aria-label="Attach data" title="Attach data: a CSV or GeoJSON file" aria-describedby="asstAttachHint"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></svg></button>
+          <button type="button" class="assticon" id="asstMarkPoint" aria-pressed="false" aria-label="Mark a point" title="Mark a point on the map"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z"/><circle cx="12" cy="10" r="2.2"/></svg></button>
+          <button type="button" class="assticon" id="asstMarkShape" aria-pressed="false" aria-label="Draw a shape" title="Draw a shape on the map"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 8 12 4l7 5-2 10H7L5 8Z"/></svg></button>
+          <button type="button" class="asstclearmark" id="asstMarkClear" disabled>Clear mark</button>
           <input type="file" id="asstAttachFile" accept=".csv,.geojson,.json,text/csv,application/geo+json" hidden>
-          <button type="submit" class="primary" id="asstSend">Send</button>
+          <button type="submit" class="primary assticon asstsend" id="asstSend" aria-label="Send" title="Send"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
         </div>
         <p class="hint sr-only" id="asstAttachHint">A CSV or GeoJSON file, published as a layer private to you.</p>
       </form>

@@ -318,7 +318,13 @@ None recorded.
 ## Conditions
 
 1. **A real key drives each place once.** `chat` and `map` by a turn that changes something and is undone, and each
-   helper by one answer applied. Not done: the owner said on 2026-12-12 not to test with real keys for now.
+   helper by one answer applied. **PARTLY DISCHARGED 2026-12-13.** The owner made an Anthropic key on their own
+   account and drove Studio's chat on dev.graticula.com with `claude-haiku-5-5`: the connection was tried at Keep, the
+   turn called `whoami` and `search_items`, and the answer was right about the items. It showed two faults, both fixed
+   the same evening: the model did not know the date, so "this week" was counted back from the newest item, and its
+   `**bold**` and backticks were shown as characters. Today's date is now in the instructions of every place
+   (`AssistantEndpoints.Today`), and the panel draws bold, code and named links as elements, never as HTML
+   (`asstMarkParts`). **Still open:** a turn that changes something and is undone, the map, and each helper.
 2. **A compatible server is reached.** An Ollama, or another OpenAI-compatible server, answers a turn with a tool call
    through a `compatible` connection. Not done.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
@@ -342,6 +348,15 @@ None recorded.
    phone shows *Save to keep it* far above Save, and the suggestions give way to the note once a file is attached.
    **Still open:** a screen reader (each review checked the live regions' text, not speech), and a re-review of the
    fixed screens.
+   A sixth review, 2026-12-13, covered the panel after the owner found it unpolished and chose a chat panel's shape:
+   the name and the model in the header, the tools in the message box, one switch for asking before changes. Its
+   verdict was *rework* with three blockers — Studio's Send arrow squeezed to 4 px by `button.primary`'s padding, the
+   box out of reach at 200% zoom, and the switch's off state at 1.45:1 — and four majors: the focus on Close when a
+   phone's sheet came back after marking, a pressed tool that forced colours drew as unpressed, the header's buttons
+   moving when the model chip hid, and a short phone's suggestions cut through. All were fixed and measured again
+   (`D:/temp/ux-asst/chat/recheck1.py`). **Answered rather than fixed:** the declined line it quoted is what the model
+   is told, not what the reader sees, who reads "You declined: …"; and Tab past *What is sent* on the map leaving the
+   panel is the page's order, not the panel's.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
    scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
    removing it, and the filter and pop-up Arcade helpers writing their fields; *Show on the map* through its button in

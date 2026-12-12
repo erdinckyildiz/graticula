@@ -94,12 +94,13 @@ server that reports none counts as zero. An empty field is no limit. The same tw
 1. Click **Assistant** in the top bar. On a phone, it is the speech-bubble button.
 2. Write what you need and press Enter. Shift+Enter starts a new line. An empty panel offers a few questions that fit
    the page you are on.
-3. Choose how changes are made:
-   - **Ask me first** (the default): before the assistant makes or changes anything, it shows the change with
-     **Approve** and **Decline**. It finds and reads things without asking.
-   - **Make them directly**: it makes changes without asking.
+3. Choose how changes are made with the **Ask before making changes** switch above the message box:
+   - **On** (the default): before the assistant makes or changes anything, it shows the change with **Approve** and
+     **Decline**. It finds and reads things without asking.
+   - **Off**: it makes changes without asking. A warning under the switch says so while it is off.
 
-   This browser remembers your choice.
+   This browser remembers your choice. The icons in the message box attach data and, on a map, mark a point or draw a
+   shape. Their names show when you point at them.
 4. Each step shows the tool the assistant used. Open it to see its inputs, for example the where clause of a query.
 5. **Undo** under a step puts back what it changed. An item it made goes to the recycle bin. The next message tells the
    assistant what you undid.

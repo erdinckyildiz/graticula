@@ -184,8 +184,19 @@ internal static class AssistantEndpoints
         $"given, with the permissions of the signed-in user{(who is null ? string.Empty : $" ({who})")}: you cannot do " +
         "anything they cannot. Items you make are private to the user until they share them. Before you make a change, say " +
         "in one sentence what you will do. When a tool answers that the user declined a change, do not try it again unless " +
-        "they ask. Answer in the language the user writes in, and keep answers short. Give an item's link when you make one.\n\n" +
+        "they ask. Answer in the language the user writes in, and keep answers short. Give an item's link when you make one. " +
+        "The panel shows **bold**, `code`, [links](https://…) and lines that start with \"- \"; it shows no tables or " +
+        "headings, so do not write them. " + Today() + "\n\n" +
         McpServer.Instructions;
+
+    /// <summary>
+    /// The date the model is told, so "this week" and "since Monday" are counted from today rather than guessed from the
+    /// newest item (owner's first real-key test, 2026-12-13: the model said it did not know the date).
+    /// </summary>
+    /// <param name="now">The time to state; now when null.</param>
+    /// <returns>The sentence.</returns>
+    internal static string Today(DateTimeOffset? now = null) =>
+        $"Today is {(now ?? DateTimeOffset.UtcNow).UtcDateTime.ToString("dddd, yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)} (UTC).";
 
     private static async Task AvailableAsync(
         HttpContext context, IServerSettingStore store, IAssistantUsageStore usage, CancellationToken cancellation)
