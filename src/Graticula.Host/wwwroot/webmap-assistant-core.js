@@ -83,6 +83,8 @@
         ? points.slice(0, -1) : points;
       if (open.length < 3) return null;
       let ring = [...wmaThin(open, WMA_MOST_VERTICES), open[0]];
+      // Corners on one spot or one line enclose nothing: not a shape (ux review 2026-12-12).
+      if (Math.abs(wmaRingArea(ring)) < 1e-12) return null;
       if (wmaRingArea(ring) < 0) ring = ring.reverse();
       return { type: "polygon", geometry: { rings: [ring], spatialReference } };
     }

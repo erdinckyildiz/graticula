@@ -322,15 +322,29 @@ None recorded.
 2. **A compatible server is reached.** An Ollama, or another OpenAI-compatible server, answers a turn with a tool call
    through a `compatible` connection. Not done.
 3. **ux-designer reviews the settings card, the panel's ideas, steps and Undo, and each helper.** Its findings are fixed
-   or answered. Not done.
+   or answered. **PARTLY DISCHARGED 2026-12-12.** Four reviews ran in Chrome against the local fixture and a scripted
+   stand-in model: Studio's panel, the settings card, the field helpers and Map Viewer's panel. Each returned *rework*,
+   with no blocker; 28 major findings in all. They were fixed and the fixes seen again in Chrome, among them: notes
+   drawn as the panel's, not the person's words; a suggestion that fills the box instead of sending; the approval card
+   saying an analysis's input and distance in words; Undo named for the layer it removes and the log kept scrolled to
+   it; *Show on the map* only where there are features; Undo that keeps what was typed after a suggestion and does not
+   drop the focus; the error colour that failed in dark; the Inbox filter saying when `${username}` was lost; the
+   settings card's places one row each, Remove with Undo; and a phone's Map Viewer sheet that fits at 320 by 640, with a
+   marking bar over the map while the sheet is aside. **Answered rather than fixed:** the settings card's places are
+   128 px a row, not the 64 the review estimated, because each keeps its one-line description; the shared highlight
+   colour Map Viewer uses for search results is not the assistant's to change; the pop-up editor's helper box still
+   sits above Test and Keep, and the form's *Calculated value* helper is still offered while the question is editable.
+   **Still open:** a screen reader (each review checked the live regions' text, not speech), and a re-review of the
+   fixed screens.
 4. **Map Viewer's panel** (§5.7). Built 2026-12-12 and driven end to end in Chrome on a local fixture against a
    scripted OpenAI-compatible stand-in, at 1440 and 320 px: a point marked, a buffer approved, the layer drawn, Undo
-   removing it, and the filter and pop-up Arcade helpers writing their fields. Not checked: a real model (condition 1),
-   a screen reader (condition 3), and *Show on the map* through its button.
+   removing it, and the filter and pop-up Arcade helpers writing their fields; *Show on the map* through its button in
+   the ux review of 2026-12-12. Not checked: a real model (condition 1) and a screen reader (condition 3).
 5. **Budgets** (§5.8). Built 2026-12-12: usage counted from both adapters, 429 over either limit, and the administrator's
    view, with Host tests in-process and the store's upsert tested on Postgres. Not seen with a real provider's usage
    (condition 1).
 6. **Results as a table or a chart** (§5.9). Built 2026-12-12 for `query_features` (`asstResultTable`); the map highlight is
-   Map Viewer's `asstShowResult` (condition 4). Not yet seen in a browser with a real answer (condition 1).
+   Map Viewer's `asstShowResult` (condition 4). Seen in Chrome with the stand-in's grouped count and feature list
+   (condition 3); not with a real model's answer (condition 1).
 7. **An attached CSV or GeoJSON published** (§5.9). Built 2026-12-12: *Attach data* publishes through
    `POST /admin/hosted/import`, private, and the next message names the layer. Not yet seen in a browser.

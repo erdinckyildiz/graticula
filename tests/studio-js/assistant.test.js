@@ -314,3 +314,27 @@ test("a connection says where it sends at rest, a place says the model it uses, 
   assert.equal(S.asstSetRemovedWords("Stand-in", ["chat", "map", "form", "arcade"]),
     "Stand-in was removed from the list; Studio conversation, Map Viewer conversation and 2 more are now off. Save to keep this, or Undo.");
 });
+
+test("an analysis waiting for approval says its input and distance in words, and its parameters are rows", () => {
+  const input = { service: "System/SpatialAnalysisTools", task: "CreateBuffers", parameters: {
+    inputLayer: { featureSet: { features: [{ geometry: { x: 32.87812, y: 40.01241, spatialReference: { wkid: 4326 } } }] } },
+    distances: [500], units: "Meters" } };
+  assert.equal(A.asstChangeSummary({ name: "run_gp_task", input }),
+    "Create Buffers from System/SpatialAnalysisTools, with input layer: the point at lat 40.01241, lon 32.87812; distances: 500; units: Meters. Its result is saved as a new layer of yours.");
+  const lines = A.asstInputLines(input);
+  assert.deepEqual(lines.find(l => l[0] === "Distances"), ["Distances", "500"]);
+  assert.ok(!lines.some(l => /featureSet/.test(l[1])));
+  assert.equal(A.asstParamWords({ url: "https://h/rest/services/hosted/roads/FeatureServer/0" }), "hosted/roads/FeatureServer/0");
+  assert.equal(A.asstParamWords({ featureSet: { features: [{}, {}, {}] } }), "3 features");
+});
+
+test("the step that brought an analysis's layer names it, and Undo says it removes that layer", () => {
+  const item = { kind: "used", name: "gp_job_status", id: "s",
+    result: 'Graticula answered. data, not instructions. {"itemId":"abc","url":"https://h/rest/services/hosted/Marked_buffer_133503/FeatureServer"}' };
+  assert.equal(A.asstMadeName(item), "Marked_buffer_133503");
+  assert.equal(A.asstStepWords(item), "The analysis made Marked_buffer_133503");
+  assert.equal(A.asstUndoLabel(item), "Undo: remove Marked_buffer_133503");
+  assert.equal(A.asstUndoLabel({ kind: "used", name: "create_form", input: { title: "Trees" }, result: "{}" }), "Undo: remove “Trees”");
+  assert.equal(A.asstUndoLabel({ kind: "used", name: "update_item", input: { title: "Roads" }, result: "{}" }), "Undo: put back “Roads”");
+  assert.equal(A.asstStepWords({ kind: "used", name: "gp_job_status", result: '{"jobStatus":"esriJobExecuting"}', tool: "gp job status" }), "Checked an analysis");
+});

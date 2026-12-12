@@ -100,16 +100,62 @@
     return [((lon + 180) % 360 + 360) % 360 - 180, lat];
   };
 
-  /** A sentence in the marking's own live region, or in the header while the panel is out of the way (a phone). */
+  /**
+   * A phone's marking bar (ux review 2026-12-12): while the sheet is out of the way its buttons are too, so Finish,
+   * Add a corner and Cancel float over the bottom of the map, with what to do next. The bar's buttons press the
+   * panel's own, so there is one behaviour.
+   */
+  const wmaBar = document.createElement("div");
+  wmaBar.className = "wmamarkbar";
+  wmaBar.setAttribute("role", "group");
+  wmaBar.setAttribute("aria-label", "Marking");
+  wmaBar.hidden = true;
+  wmaBar.innerHTML = `<p class="wmamarkbarsays" role="status" aria-live="polite"></p>
+    <div class="wmamarkbarrow">
+      <button type="button" data-wma-press="asstMarkCentre"></button>
+      <button type="button" class="primary" data-wma-press="asstMarkFinish">Finish</button>
+      <button type="button" data-wma-press="asstMarkCancel">Cancel</button>
+    </div>`;
+  (wm$("asstPanel").parentElement || document.body).append(wmaBar);
+  wmaBar.addEventListener("click", event => {
+    const press = event.target instanceof Element ? event.target.closest("[data-wma-press]") : null;
+    if (press) wm$(press.dataset.wmaPress).click();
+  });
+
+  /** The bar as the drawing leaves it: shown while a phone's sheet stepped aside for a drawing. */
+  function wmaDrawBar() {
+    const on = !!wmaMark.draw && wmaMark.hid;
+    wmaBar.hidden = !on;
+    if (!on) return;
+    const centre = wmaBar.querySelector('[data-wma-press="asstMarkCentre"]');
+    centre.textContent = wmaMark.type === "Polygon" ? "Corner at the center" : "Mark the center";
+    const finish = wmaBar.querySelector('[data-wma-press="asstMarkFinish"]');
+    finish.hidden = wmaMark.type !== "Polygon";
+    finish.disabled = wmaMark.placed < 3;
+  }
+
+  /** A sentence in the marking's own live region, or in the phone's marking bar while the panel is out of the way. */
   function wmaSayMark(text, bad = false) {
-    const line = wm$("asstMarkSays");
-    if (root.wmaIsOpen()) {
+    const line = root.wmaIsOpen() ? wm$("asstMarkSays") : !wmaBar.hidden ? wmaBar.querySelector(".wmamarkbarsays") : null;
+    if (line) {
       line.textContent = "";
       line.classList.toggle("bad", bad);
       setTimeout(() => { line.textContent = text; }, 30);
     } else {
       wmSay(text, bad);
     }
+  }
+
+  /** How tall a phone's sheet is over the map, so what the assistant shows is drawn above it (M6). */
+  const wmaSheetHeight = () => (WM_PHONE.matches && root.wmaIsOpen() ? wm$("asstPanel").offsetHeight : 0);
+
+  /** Frames an extent in the part of the map the sheet does not cover; a point keeps the zoom it is seen at. */
+  function wmaFitAbove(extent, keepZoom) {
+    const size = wmMap.getSize();
+    if (!extent || !size) return;
+    const view = wmMap.getView();
+    const below = wmaSheetHeight();
+    view.fit(extent, { padding: [40, 40, 40 + below, 40], maxZoom: keepZoom ? view.getZoom() : 18, duration: 200 });
   }
 
   /** Words for what is marked. */
@@ -130,6 +176,7 @@
     wm$("asstMarkCentre").textContent = type === "Polygon" ? "Add a corner at the center" : "Mark the center";
     wm$("asstMarkFinish").hidden = type !== "Polygon";
     wm$("asstMarkFinish").disabled = wmaMark.placed < 3;
+    wmaDrawBar();
   }
 
   /** Lets go of a drawing in progress, without touching what is marked. */
@@ -138,6 +185,7 @@
     wmaMark.draw = null;
     wmaMark.type = null;
     wmaMark.placed = 0;
+    wmaMark.lastCorner = null;
     wmaDrawMarkUi();
   }
 
@@ -145,13 +193,20 @@
   function wmaComeBack() {
     if (!wmaMark.hid) return false;
     wmaMark.hid = false;
+    wmaDrawBar();
     if (!root.wmaIsOpen()) root.asstShow();
-    // Opening puts the cursor in the message box, which scrolls a short sheet past its marking buttons.
-    wm$("asstPanel").scrollTop = 0;
+    // The second tap of the double-tap that finished a shape lands where the sheet now is: the sheet takes no taps for
+    // a moment, or that tap starts a new drawing (ux review 2026-12-12).
+    const panel = wm$("asstPanel");
+    panel.style.pointerEvents = "none";
+    setTimeout(() => { panel.style.pointerEvents = ""; }, 450);
+    panel.scrollTop = 0;
     return true;
   }
 
   function wmaFinish(feature, type) {
+    // The row that held the focus hides with the drawing: the focus goes to Clear mark, not to the page (M7).
+    const hadFocus = wm$("asstMarkDrawing").contains(document.activeElement) || wmaBar.contains(document.activeElement);
     const geometry = feature.getGeometry();
     const lonLat = type === "Point" ? [wmaLonLat(geometry.getCoordinates())] : geometry.getCoordinates()[0].map(wmaLonLat);
     const marked = C.wmaMarked(type === "Point" ? "point" : "polygon", lonLat);
@@ -159,7 +214,8 @@
     wmaQuietUntil = Date.now() + 500;
     if (!marked) {
       wmaComeBack();
-      wmaSayMark("That could not be marked: a shape needs at least three corners.", true);
+      wmaSayMark("That could not be marked: a shape needs at least three corners that enclose an area.", true);
+      if (hadFocus) wm$("asstMarkShape").focus();
       return;
     }
     wmaMark.source.clear();
@@ -171,6 +227,9 @@
     wm$("asstMarkSays").textContent = "";
     wmaSayMark(wmaMarkWords(marked));
     if (typeof root.asstRedraw === "function") root.asstRedraw();
+    if (hadFocus) wm$("asstMarkClear").focus();
+    // On a phone the sheet came back over the map: the mark is moved into the part it does not cover (M6).
+    if (WM_PHONE.matches) requestAnimationFrame(() => wmaFitAbove(geometry.getExtent(), true));
   }
 
   function wmaBegin(type) {
@@ -210,10 +269,14 @@
     if (WM_PHONE.matches && root.wmaIsOpen()) {
       wmaMark.hid = true;
       root.asstHide(true);
+      wmaDrawBar();
     }
-    wmaSayMark(type === "Point"
-      ? "Tap or click the map to mark the point, or use Mark the center. Escape stops."
-      : "Tap or click each corner, and double-tap or double-click the last one; or add corners at the center and press Finish the shape. Escape stops.");
+    // A phone has no Escape and its sheet is aside: the words name the bar's buttons (ux review 2026-12-12, M4).
+    wmaSayMark(wmaMark.hid
+      ? (type === "Point" ? "Tap the map to mark the point." : "Tap each corner, then tap Finish.")
+      : type === "Point"
+        ? "Click the map to mark the point, or use Mark the center. Escape stops."
+        : "Click each corner and double-click the last one; or move the map and add corners at the center, then press Finish the shape. Arrow keys move the map while it has focus. Escape stops.");
   }
 
   function wmaClear() {
@@ -243,6 +306,13 @@
       wmaFinish(new ol.Feature(new ol.geom.Point(centre)), "Point");
       return;
     }
+    const last = wmaMark.lastCorner;
+    const near = 4 * (wmMap.getView().getResolution() || 0);
+    if (last && Math.abs(last[0] - centre[0]) <= near && Math.abs(last[1] - centre[1]) <= near) {
+      wmaSayMark("Move the map first: a corner where the last one is adds no area. Arrow keys move the map while it has focus.", true);
+      return;
+    }
+    wmaMark.lastCorner = centre;
     wmaMark.draw.appendCoordinates([centre]);
     wmaSayMark(`Corner ${wmaMark.placed} placed.`);
   });
@@ -256,6 +326,13 @@
     event.stopPropagation();
     wm$("asstMarkCancel").click();
   }, true);
+
+  root.asstIdea = idea => {
+    if (!/^Mark a point on the map/.test(idea)) return false;
+    wmaBegin("Point");
+    return true;
+  };
+  root.asstOpenFocus = () => (WM_PHONE.matches ? wm$("asstClose") : null);
 
   // ------------------------------------------------------------------------------- what the assistant is told
 
@@ -313,7 +390,8 @@
         line.append(" ", b);
       }
     }, 30);
-    wmSay(text);
+    // The header's line too only when the panel is shut: open, the same sentence was said twice (ux review 2026-12-12).
+    if (!root.wmaIsOpen()) wmSay(text);
   }
 
   /** The layers of this map that are an analysis's output at `service`. */
@@ -390,6 +468,8 @@
    * use, which is not saved with the map. A layer the map holds is asked at its own address, so its filter is not what
    * decides which features are drawn: the ids are.
    */
+  root.asstCanShow = item => !!C.wmaQueryResult(item, location.origin);
+
   root.asstShowResult = async function wmaShowResult(item) {
     const found = C.wmaQueryResult(item, location.origin);
     if (!found) { wmaSayMap("That answer has no features to show.", null); return; }
@@ -407,7 +487,8 @@
       wmHighlight.getSource().addFeatures(drawn);
       const box = ol.extent.createEmpty();
       for (const f of drawn) ol.extent.extend(box, f.getGeometry().getExtent());
-      wmFit(box, 0, 60);
+      // Above a phone's sheet, not behind it (M6).
+      if (WM_PHONE.matches) wmaFitAbove(box, false); else wmFit(box, 0, 60);
       wmaSayMap(`${drawn.length} of ${found.objectIds.length} features are shown on the map${held ? "" : ", from a layer that is not on it"}. They are not part of the map and are cleared when you click it.`);
     } catch (e) {
       wmaSayMap(`They could not be shown: ${e && e.message ? e.message : e}`, null);
@@ -450,9 +531,10 @@
       snapshot: () => (live() ? live().value : ""),
       apply: answer => {
         const f = live();
-        if (!f) return;
+        if (!f) return undefined;
         wmaDispatch(f, (answer && answer.text) || "");
-        wmSay(place === "filter" ? "The assistant wrote a filter. Check it, then press Apply." : "The assistant wrote an expression. Check it before you keep it.");
+        // Map Viewer's next step, not "save" (ux review 2026-12-12); said in the helper's own line only.
+        return place === "filter" ? "Written. Check it, then press Apply." : "Written. Test it, then press Keep.";
       },
       restore: value => { const f = live(); if (f) wmaDispatch(f, value); },
     });

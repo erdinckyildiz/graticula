@@ -43,6 +43,8 @@ test("a shape is marked as a closed, clockwise ring, however it was drawn", () =
 test("a shape with fewer than three corners, and a line with fewer than two points, are not marked", () => {
   assert.equal(W.wmaMarked("polygon", [[0, 0], [1, 1]]), null);
   assert.equal(W.wmaMarked("polygon", [[0, 0], [1, 1], [0, 0]]), null);
+  assert.equal(W.wmaMarked("polygon", [[1, 1], [1, 1], [1, 1]]), null);
+  assert.equal(W.wmaMarked("polygon", [[0, 0], [1, 1], [2, 2]]), null);
   assert.equal(W.wmaMarked("polyline", [[0, 0]]), null);
   assert.deepEqual(W.wmaMarked("polyline", [[0, 0], [1, 1]]).geometry.paths, [[[0, 0], [1, 1]]]);
 });

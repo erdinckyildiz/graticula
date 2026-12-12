@@ -47,10 +47,49 @@
     task: "Tool", parameters: "Inputs", adds: "Added", updates: "Changed", deletes: "Deleted",
   };
 
-  /** The arguments of a waiting change as label and value pairs, at most twelve. */
+  /** A tool parameter's name as a person reads it: inputLayer → input layer. */
+  const asstParamName = key => String(key || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+
+  /**
+   * A tool parameter's value in words: a feature set as what it holds (one point says where), a layer by its address,
+   * anything else as asstValueWords says it. Never raw JSON cut in the middle.
+   */
+  function asstParamWords(value) {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const set = value.featureSet && typeof value.featureSet === "object" ? value.featureSet : Array.isArray(value.features) ? value : null;
+      if (set && Array.isArray(set.features)) {
+        const features = set.features;
+        const g = features.length === 1 && features[0] && features[0].geometry;
+        if (g && Number.isFinite(g.x) && Number.isFinite(g.y)) {
+          const wkid = (g.spatialReference || set.spatialReference || {}).wkid;
+          return wkid === 4326 ? `the point at lat ${g.y.toFixed(5)}, lon ${g.x.toFixed(5)}` : "one point";
+        }
+        if (g && Array.isArray(g.rings)) return "one shape";
+        return features.length === 1 ? "one feature" : `${features.length.toLocaleString("en-US")} features`;
+      }
+      if (typeof value.url === "string") return value.url.replace(/^https?:\/\/[^/]+/, "").replace(/^\/rest\/services\//, "");
+      if (Number.isFinite(value.distance) && value.units) return `${value.distance} ${String(value.units).replace(/^esri/, "").toLowerCase()}`;
+    }
+    if (Array.isArray(value) && value.length <= 6 && value.every(v => typeof v !== "object")) return value.join(", ");
+    return asstValueWords(value);
+  }
+
+  /**
+   * The arguments of a waiting change as label and value pairs, at most twelve. An analysis's parameters are rows of
+   * their own, so its distance is a row and not the middle of a JSON string.
+   */
   function asstInputLines(input) {
     if (!input || typeof input !== "object") return [];
-    return Object.keys(input).slice(0, 12).map(key => [ASST_INPUT_WORDS[key] || key.replace(/_/g, " "), asstValueWords(input[key])]);
+    const lines = [];
+    for (const key of Object.keys(input)) {
+      const value = input[key];
+      if (key === "parameters" && value && typeof value === "object" && !Array.isArray(value)) {
+        for (const [k, v] of Object.entries(value)) lines.push([asstParamName(k).replace(/^./, c => c.toUpperCase()), asstParamWords(v)]);
+      } else {
+        lines.push([ASST_INPUT_WORDS[key] || key.replace(/_/g, " "), asstValueWords(value)]);
+      }
+    }
+    return lines.slice(0, 12);
   }
 
   /**
@@ -127,6 +166,10 @@
   /** The words a used, declined or failed tool is shown with (ux review 2026-12-12: verbs, not tool names). */
   function asstStepWords(item) {
     const change = ASST_CHANGE[item.name] || item.tool;
+    // An analysis's status that brought its layer is the step that made something: said so, with the layer's name
+    // (ux review 2026-12-12: Undo sat on "Checked an analysis").
+    const made = item.kind === "used" && (item.name === "gp_job_status" || item.name === "run_gp_task") ? asstMadeName(item) : null;
+    if (made) return `The analysis made ${made}`;
     if (item.kind === "declined") return `You declined: ${change}`;
     if (item.kind === "failed") return `Tried: ${change}. It did not work.`;
     return ASST_DONE[item.name] || `Used ${item.tool}`;
@@ -164,7 +207,12 @@
         const task = String(input.task || "").replace(/([a-z])([A-Z])/g, "$1 $2");
         const service = String(input.service || "");
         const saves = /SpatialAnalysisTools|RasterAnalysisTools/.test(service);
-        return `${task || "A task"}${service ? ` from ${service}` : ""}.${saves ? " Its result is saved as a new layer of yours." : ""}`;
+        // What it runs on and with what values, in words: the card is where the person decides (ux review 2026-12-12:
+        // "Create Buffers" said neither the distance nor the input).
+        const params = input.parameters && typeof input.parameters === "object" ? Object.entries(input.parameters).slice(0, 6) : [];
+        const said = params.map(([k, v]) => `${asstParamName(k)}: ${asstParamWords(v)}`);
+        return `${task || "A task"}${service ? ` from ${service}` : ""}${said.length ? `, with ${said.join("; ")}` : ""}.`
+          + `${saves ? " Its result is saved as a new layer of yours." : ""}`;
       }
       default:
         return "";
@@ -178,6 +226,22 @@
   const asstUndoable = (item, undone) =>
     !!item && item.kind === "used" && ASST_UNDOABLE.has(item.name) && !(undone || []).includes(item.id)
     && (item.name !== "run_gp_task" && item.name !== "gp_job_status" || /"itemId"/.test(String(item.result || "").replace(/\\"/g, "\"")));
+
+  /** The name of what a step made: an analysis's layer from its address, or the title it was given. */
+  function asstMadeName(item) {
+    const text = String((item && item.result) || "").replace(/\\\//g, "/");
+    const at = /\/rest\/services\/(?:[^/"\s]+\/)?([^/"\s]+)\/(?:FeatureServer|MapServer|ImageServer)/.exec(text);
+    if (at) return at[1];
+    const title = item && item.input && typeof item.input.title === "string" ? item.input.title : "";
+    return title ? `“${title}”` : null;
+  }
+
+  /** What Undo's accessible name says it will do: name the thing (ux review 2026-12-12). */
+  function asstUndoLabel(item) {
+    const made = asstMadeName(item);
+    if (/^update_/.test(item.name)) return `Undo: put back ${made || "what was changed"}`;
+    return made ? `Undo: remove ${made}` : `Undo: ${asstStepWords(item)}`;
+  }
 
   /** What an undone step says it became: a made thing went to the recycle bin (ADR-203), a changed one was put back. */
   const asstUndoneWords = item =>
@@ -443,7 +507,7 @@
   }
 
   const pure = {
-    asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords,
+    asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords, asstMadeName, asstUndoLabel, asstParamWords,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
     asstAttachName, asstAttachNote, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
@@ -617,7 +681,8 @@
       note.textContent = `${table.hiddenColumns} more ${table.hiddenColumns === 1 ? "field is" : "fields are"} not shown. Ask for the fields you need.`;
       box.append(note);
     }
-    if (typeof root.asstShowResult === "function") {
+    // Offered only where the page can show this answer: a count has no features (ux review 2026-12-12).
+    if (typeof root.asstShowResult === "function" && (typeof root.asstCanShow !== "function" || root.asstCanShow(item))) {
       const show = document.createElement("button");
       show.type = "button";
       show.className = "asstundo";
@@ -667,7 +732,11 @@
     // A result is open when it is short, or when it is the last one: the answer just given is the one being read.
     let lastResult = -1;
     items.forEach((item, i) => { if (item.kind === "used" && item.name === "query_features") lastResult = i; });
+    // A reply after a step that was undone says what is no longer true of it (ux review 2026-12-12).
+    let undoneBefore = false;
     items.forEach((item, i) => {
+      if (item.kind === "used" && (asstState.undone || []).includes(item.id)) undoneBefore = true;
+      if (item.kind === "user") undoneBefore = false;
       if (item.kind === "user" || item.kind === "model" || item.kind === "note") {
         const p = document.createElement("p");
         p.className = item.kind === "user" ? "asstmsg asstyou" : item.kind === "model" ? "asstmsg asstit" : "asstnoteitem";
@@ -678,6 +747,12 @@
           p.append(who);
         }
         asstText(p, item.text);
+        if (item.kind === "model" && undoneBefore) {
+          const later = document.createElement("span");
+          later.className = "asstlater";
+          later.textContent = "You have since undone what this says was done.";
+          p.append(document.createElement("br"), later);
+        }
         log.append(p);
         return;
       }
@@ -722,7 +797,7 @@
         undo.className = "asstundo";
         undo.dataset.asstUndo = item.id;
         undo.textContent = "Undo";
-        undo.setAttribute("aria-label", `Undo: ${asstStepWords(item)}`);
+        undo.setAttribute("aria-label", asstUndoLabel(item));
         row.append(undo);
       }
       log.append(row);
@@ -730,8 +805,13 @@
       if (table) log.append(asstResultElement(table, item, i === lastResult || table.rows.length <= 10));
     });
     // An empty log stays at its top, where the suggestions begin.
-    if (items.length) log.scrollTop = log.scrollHeight;
+    // The card first: hiding or showing it changes the log's height, and the end is measured after that (ux review
+    // 2026-12-12: the outcome and its Undo were left below the fold).
     asstDrawPending();
+    if (items.length) {
+      log.scrollTop = log.scrollHeight;
+      requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+    }
   }
 
   function asstDrawPending() {
@@ -862,7 +942,7 @@
       asstState.notes = [...(asstState.notes || []), asstStepWords(item)];
       asstKeep();
       asstDraw();
-      asstSay(`Undone: ${asstStepWords(item)}. ${answer && answer.said ? answer.said : ""}`.trim());
+      asstSay(`Undone: ${asstMadeName(item) || asstStepWords(item)}. ${answer && answer.said ? answer.said : ""}`.trim());
       if (typeof root.asstAfterUndo === "function") { try { root.asstAfterUndo(item); } catch { /* the page's own step */ } }
       $("asstInput")?.focus();
     } catch (e) {
@@ -882,7 +962,9 @@
     document.documentElement.dataset.assistant = "open";
     for (const id of ["asstOpen", "barAssistant"]) $(id)?.setAttribute("aria-expanded", "true");
     asstDraw();
-    $("asstInput")?.focus();
+    // A page may say where the focus goes on opening: a phone's sheet would scroll and raise the keyboard for the box.
+    const first = typeof root.asstOpenFocus === "function" ? root.asstOpenFocus() : null;
+    (first || $("asstInput"))?.focus();
   }
 
   /** Closes the panel and, unless the page is closing it for something else (`keepFocus`), gives the focus back to what opened it. */
@@ -977,6 +1059,8 @@
     if (undo && !asstBusy) { asstUndo(undo.dataset.asstUndo); return; }
     const idea = target.closest("button[data-asst-idea]");
     if (idea) {
+      // A page may act on a suggestion itself (Map Viewer's "mark a point" starts marking, not a turn).
+      if (typeof root.asstIdea === "function" && root.asstIdea(idea.dataset.asstIdea)) return;
       // A suggestion is a start to edit, not a message sent (ux review 2026-12-12): it names no layer of yours yet.
       const input = $("asstInput");
       if (input) {
