@@ -106,6 +106,10 @@ it was**:
 | `update_form` | `{id, model}` — the whole XLSForm model as it was | `update_form` with `model` |
 | `update_dashboard` | `{id, document}` — the whole dashboard as it was | `update_dashboard` with `document` |
 
+*(Used 2026-12-12 by [ADR-348](ADR-348-the-assistant-in-every-place.md) §5.5: the assistant's Undo is `POST
+/content/assistant/undo`, which sends a step's `before` back to the same tool, and for a tool that made an item, moves
+that item to the recycle bin.)*
+
 "Exactly" means *equal as JSON* (the stores hold documents as `jsonb`, which does not keep the order of an object's keys)
 and, for a form, equal as a model (`FormModel.SameAs`). Not restored, because the tools never touched them: sharing, the
 owner, the item's picture, and — for a form — whether it is published. A restore is itself a change and returns its own

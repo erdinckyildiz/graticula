@@ -106,6 +106,13 @@ Claude or ChatGPT subscription is not an API key.*
 The model list for OpenAI comes from the key's own `models` endpoint after it is entered, so Graticula names no OpenAI
 model of its own. For Anthropic the default is `claude-opus-5-5`, and the same list is offered.
 
+*(Amended 2026-12-12 by [ADR-348](ADR-348-the-assistant-in-every-place.md), by owner decision: the setting is no longer
+one provider and one key. It holds up to eight **connections**, each Anthropic, OpenAI or an OpenAI-compatible server
+at an address the administrator gives (a third provider, `compatible`, through `OpenAiAssistantModel`), and each
+**place** (Studio's panel, Map Viewer's panel, and four helpers beside fields) names the connection and model it uses.
+The key handling of this section is unchanged and applies to each connection. This section's shape was never released,
+so nothing reads it.)*
+
 ### 5.4 Which tools
 
 The assistant offers the tools `/mcp` would list for the same user, from the read and edit tiers. The administration
