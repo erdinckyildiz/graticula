@@ -176,3 +176,32 @@ test("Undo is offered for what can be put back, once, and the next message says 
   assert.equal(A.asstWithNotes("go on", []), "go on");
   assert.equal(A.asstWithNotes("go on", ["Made a web map"]), "(Since your last answer I undid: Made a web map.)\ngo on");
 });
+
+test("a query's answer is a table of its fields, without the shape's, at most eight columns and fifty rows", () => {
+  const fields = [{ name: "OBJECTID", type: "esriFieldTypeOID" }, { name: "name", alias: "Name", type: "esriFieldTypeString" },
+    { name: "built", type: "esriFieldTypeDate" }, { name: "Shape__Area", type: "esriFieldTypeDouble" }];
+  const features = Array.from({ length: 60 }, (_, i) => ({ attributes: { OBJECTID: i + 1, name: `n${i}`, built: Date.UTC(2020, 0, 2), Shape__Area: 1.5 } }));
+  const t = A.asstResultTable({ kind: "used", name: "query_features", result: JSON.stringify({ objectIdFieldName: "OBJECTID", fields, features }) });
+  assert.deepEqual(t.columns.map(c => c.label), ["OBJECTID", "Name", "built"]);
+  assert.equal(t.rows.length, 50);
+  assert.deepEqual(t.rows[0], ["1", "n0", "2020-01-02"]);
+  assert.equal(t.chart, null, "rows that are features are not charted");
+  assert.equal(A.asstResultWords(t), "60 results, first 50 shown as a table");
+});
+
+test("statistics grouped by a field are charted, largest first, and the words say so", () => {
+  const result = JSON.stringify({ fields: [{ name: "kind", type: "esriFieldTypeString" }, { name: "n", type: "esriFieldTypeInteger" }],
+    features: [{ attributes: { kind: "oak", n: 3 } }, { attributes: { kind: null, n: 9 } }, { attributes: { kind: "pine", n: 5 } }] });
+  const t = A.asstResultTable({ kind: "used", name: "query_features", result });
+  assert.deepEqual(t.chart, { by: "kind", of: "n", bars: [{ label: "(none)", value: 9 }, { label: "pine", value: 5 }, { label: "oak", value: 3 }] });
+  assert.equal(A.asstResultWords(t), "3 results as a table and a chart");
+});
+
+test("nothing is a table that is not a query's features: another tool, a failure, a count, an answer cut short", () => {
+  const ok = JSON.stringify({ features: [{ attributes: { a: 1 } }] });
+  assert.equal(A.asstResultTable({ kind: "used", name: "search_items", result: ok }), null);
+  assert.equal(A.asstResultTable({ kind: "failed", name: "query_features", result: ok }), null);
+  assert.equal(A.asstResultTable({ kind: "used", name: "query_features", result: "{\"count\":4}" }), null);
+  assert.equal(A.asstResultTable({ kind: "used", name: "query_features", result: "{\"features\":[{\"attr" }), null);
+  assert.deepEqual(A.asstResultTable({ kind: "used", name: "query_features", result: ok }).columns, [{ name: "a", label: "a", type: null }]);
+});

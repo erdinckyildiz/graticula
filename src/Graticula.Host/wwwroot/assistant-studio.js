@@ -257,7 +257,81 @@
     return fresh;
   }
 
+  // ------------------------------------------------------------------ results as a table or a chart (ADR-348 §5.9)
+
+  /** The most rows and columns a step's table shows; the model has the whole answer, the table is for reading. */
+  const ASST_TABLE_ROWS = 50;
+  const ASST_TABLE_COLUMNS = 8;
+  const ASST_CHART_BARS = 20;
+
+  const ASST_NUMBER_TYPES = new Set(["esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeDouble",
+    "esriFieldTypeSingle", "esriFieldTypeBigInteger", "esriFieldTypeOID"]);
+
+  /** A cell as text: dates as days, numbers in the reader's own grouping, nothing as an empty cell. */
+  function asstCell(value, type) {
+    if (value === null || value === undefined) return "";
+    if (type === "esriFieldTypeDate" && typeof value === "number") {
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? String(value) : d.toISOString().slice(0, d.getUTCHours() || d.getUTCMinutes() ? 16 : 10).replace("T", " ");
+    }
+    if (typeof value === "number") return value.toLocaleString("en-US", { maximumFractionDigits: 6 });
+    if (typeof value === "object") return JSON.stringify(value);
+    return String(value);
+  }
+
+  /**
+   * A step's answer as a table, when it is one: query_features with features. Columns are the answer's fields, without
+   * the shape's own, at most eight; rows at most fifty. A chart is offered when the answer is a short list of groups —
+   * one text column and a number beside it, which is what statistics grouped by a field answer — and never for rows that
+   * are features (they have an object id), where a bar per feature says nothing a table does not.
+   * Returns null when the answer is not a table (another tool, a failure, a count, an answer cut by the ceiling).
+   */
+  function asstResultTable(item) {
+    if (!item || item.kind !== "used" || item.name !== "query_features" || typeof item.result !== "string") return null;
+    let answer;
+    try { answer = JSON.parse(item.result); } catch { return null; }
+    const features = answer && Array.isArray(answer.features) ? answer.features : [];
+    if (!features.length) return null;
+    const declared = Array.isArray(answer.fields) ? answer.fields.filter(f => f && f.name) : [];
+    const firstRow = (features[0] && features[0].attributes) || {};
+    const fields = (declared.length ? declared : Object.keys(firstRow).map(name => ({ name })))
+      .filter(f => !/^(shape|shape_(area|length)|shape__(area|length))$/i.test(f.name));
+    if (!fields.length) return null;
+    const columns = fields.slice(0, ASST_TABLE_COLUMNS).map(f => ({ name: f.name, label: f.alias || f.name, type: f.type || null }));
+    const rows = features.slice(0, ASST_TABLE_ROWS).map(f => columns.map(c => asstCell(((f && f.attributes) || {})[c.name], c.type)));
+    const table = {
+      columns, rows, total: features.length, hiddenColumns: Math.max(0, fields.length - columns.length),
+      more: !!answer.exceededTransferLimit, chart: null,
+    };
+
+    const isFeatureRows = !!answer.objectIdFieldName && fields.some(f => f.name === answer.objectIdFieldName);
+    if (!isFeatureRows && features.length >= 2 && features.length <= ASST_CHART_BARS) {
+      const numberOf = c => c.type ? ASST_NUMBER_TYPES.has(c.type)
+        : features.every(f => typeof ((f && f.attributes) || {})[c.name] === "number");
+      const label = columns.find(c => !numberOf(c));
+      const value = columns.find(c => numberOf(c));
+      if (label && value) {
+        const bars = features.map(f => ({ label: asstCell(f.attributes[label.name], label.type) || "(none)", value: Number(f.attributes[value.name]) }))
+          .filter(b => Number.isFinite(b.value));
+        if (bars.length >= 2 && bars.every(b => b.value >= 0)) {
+          table.chart = { by: label.label, of: value.label, bars: bars.sort((a, b) => b.value - a.value) };
+        }
+      }
+    }
+    return table;
+  }
+
+  /** The words on a result's summary line. */
+  function asstResultWords(table) {
+    const n = table.total;
+    const shown = Math.min(n, ASST_TABLE_ROWS);
+    return `${n === 1 ? "1 result" : `${n.toLocaleString("en-US")} results`}${table.more ? " (more matched)" : ""}`
+      + (shown < n ? `, first ${shown} shown` : "")
+      + (table.chart ? " as a table and a chart" : " as a table");
+  }
+
   const pure = {
+    asstResultTable, asstResultWords, asstCell,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
     asstStatusWords, asstAllDecided, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
@@ -316,6 +390,95 @@
         element.append(document.createTextNode(part.text));
       }
     }
+  }
+
+  /**
+   * A query's answer drawn under its step: a closed <details> holding a table, and a bar chart above it when the answer
+   * is a short list of groups. The bars are drawn in CSS with their numbers written beside them, and the table below
+   * says the same numbers, so nothing is said by length alone. In Map Viewer, root.asstShowResult may also highlight
+   * the rows on the map (it is the map's to define).
+   */
+  function asstResultElement(table, item) {
+    const box = document.createElement("details");
+    box.className = "asstresult";
+    const summary = document.createElement("summary");
+    summary.textContent = asstResultWords(table);
+    box.append(summary);
+
+    if (table.chart) {
+      const chart = document.createElement("figure");
+      chart.className = "asstchart";
+      const caption = document.createElement("figcaption");
+      caption.textContent = `${table.chart.of} by ${table.chart.by}`;
+      chart.append(caption);
+      const most = Math.max(...table.chart.bars.map(b => b.value)) || 1;
+      const list = document.createElement("ul");
+      list.className = "asstbars";
+      for (const bar of table.chart.bars) {
+        const li = document.createElement("li");
+        const name = document.createElement("span");
+        name.className = "asstbarname";
+        name.textContent = bar.label;
+        const track = document.createElement("span");
+        track.className = "asstbartrack";
+        track.setAttribute("aria-hidden", "true");
+        const fill = document.createElement("span");
+        fill.className = "asstbarfill";
+        fill.style.width = `${Math.max(1, Math.round((bar.value / most) * 100))}%`;
+        track.append(fill);
+        const value = document.createElement("span");
+        value.className = "asstbarvalue";
+        value.textContent = asstCell(bar.value);
+        li.append(name, track, value);
+        list.append(li);
+      }
+      chart.append(list);
+      box.append(chart);
+    }
+
+    const scroll = document.createElement("div");
+    scroll.className = "asstresulttable";
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", `Results of: ${asstStepWords(item)}`);
+    const grid = document.createElement("table");
+    const head = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    for (const c of table.columns) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = c.label;
+      headRow.append(th);
+    }
+    head.append(headRow);
+    const body = document.createElement("tbody");
+    for (const row of table.rows) {
+      const tr = document.createElement("tr");
+      for (const cell of row) {
+        const td = document.createElement("td");
+        td.textContent = cell;
+        tr.append(td);
+      }
+      body.append(tr);
+    }
+    grid.append(head, body);
+    scroll.append(grid);
+    box.append(scroll);
+    if (table.hiddenColumns) {
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = `${table.hiddenColumns} more ${table.hiddenColumns === 1 ? "field is" : "fields are"} not shown. Ask for the fields you need.`;
+      box.append(note);
+    }
+    if (typeof root.asstShowResult === "function") {
+      const show = document.createElement("button");
+      show.type = "button";
+      show.className = "asstundo";
+      show.textContent = "Show on the map";
+      show.addEventListener("click", () => root.asstShowResult(item));
+      box.append(show);
+    }
+    return box;
   }
 
   function asstDraw(extraUserText) {
@@ -393,6 +556,8 @@
         }
       }
       log.append(p);
+      const table = item.kind === "used" ? asstResultTable(item) : null;
+      if (table) log.append(asstResultElement(table, item));
     }
     log.scrollTop = log.scrollHeight;
     asstDrawPending();
