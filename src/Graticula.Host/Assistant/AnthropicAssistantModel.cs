@@ -111,7 +111,11 @@ internal sealed class AnthropicAssistantModel : IAssistantModel
             _ => calls.Count > 0 ? AssistantStop.ToolCalls : AssistantStop.Answered,
         };
 
-        return new AssistantStep(text.Length == 0 ? null : text.ToString(), calls, stop, raw);
+        // The tokens it billed; the SDK's counts are not nullable, but a stand-in server may leave them out.
+        long input = Math.Max(0, answer.Usage?.InputTokens ?? 0);
+        long output = Math.Max(0, answer.Usage?.OutputTokens ?? 0);
+
+        return new AssistantStep(text.Length == 0 ? null : text.ToString(), calls, stop, raw, input, output);
     }
 
     /// <inheritdoc/>

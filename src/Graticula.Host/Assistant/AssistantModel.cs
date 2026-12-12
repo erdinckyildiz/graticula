@@ -123,7 +123,15 @@ internal enum AssistantStop
 /// <param name="Calls">The tools it asked for.</param>
 /// <param name="Stop">Why it stopped.</param>
 /// <param name="Raw">The provider's own form of the message (<see cref="AssistantEntry.Raw"/>).</param>
-internal sealed record AssistantStep(string? Text, IReadOnlyList<AssistantToolCall> Calls, AssistantStop Stop, JsonNode? Raw);
+/// <param name="InputTokens">The tokens the call read, as the provider counted them; 0 when it did not say (a compatible server may not).</param>
+/// <param name="OutputTokens">The tokens the call wrote, as the provider counted them; 0 when it did not say.</param>
+internal sealed record AssistantStep(
+    string? Text,
+    IReadOnlyList<AssistantToolCall> Calls,
+    AssistantStop Stop,
+    JsonNode? Raw,
+    long InputTokens = 0,
+    long OutputTokens = 0);
 
 /// <summary>A provider refused or failed: a wrong key, no credit, a rate limit, a model that does not exist.</summary>
 /// <param name="message">The provider's words, which the user is shown.</param>
