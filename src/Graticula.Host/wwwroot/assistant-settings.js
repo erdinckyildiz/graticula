@@ -30,7 +30,32 @@
 
   /** Where a provider's key is made, for the hint under the field. */
   const asstSetKeyHome = provider =>
-    provider === "openai" ? "platform.openai.com" : "console.anthropic.com";
+    provider === "openai" ? "platform.openai.com" : "platform.claude.com";
+
+  /**
+   * The provider's own page for making a key, and the three steps to it (owner, 2026-12-12: make getting a key easy).
+   * A key cannot be fetched for the administrator: neither provider gives one for a username and password, and asking
+   * for another site's password is what a phishing page does. Read 2026-12-12: console.anthropic.com/settings/keys
+   * answers 301 to platform.claude.com/settings/keys; OpenAI's quickstart links platform.openai.com/api-keys.
+   */
+  const ASST_SET_KEY_PAGES = {
+    anthropic: { url: "https://platform.claude.com/settings/keys", site: "Claude Console", a: "a", not: "claude.ai" },
+    openai: { url: "https://platform.openai.com/api-keys", site: "OpenAI Platform", a: "an", not: "ChatGPT" },
+  };
+
+  function asstSetKeySteps(provider) {
+    const page = ASST_SET_KEY_PAGES[provider];
+    if (!page) return null;
+    return {
+      url: page.url,
+      link: `Open the ${page.site}'s API keys page`,
+      steps: [
+        `Sign in there. It is ${page.a} ${page.site} account, not your ${page.not} one; you can make one with the same email.`,
+        "Create a key and copy it. It is shown only once.",
+        "Paste it below and press Keep this connection. The key is tried at once.",
+      ],
+    };
+  }
 
   /** The hint under the key field, for the connection being edited. */
   function asstSetKeyWords(connection, provider, endpoint) {
@@ -42,6 +67,40 @@
     }
     if (provider === "compatible") return "Optional: the key your server asks for. Ollama asks for none.";
     return `Paste an API key from ${asstSetKeyHome(provider)}. A Claude or ChatGPT subscription is not an API key: API use is billed separately, to the account the key belongs to.`;
+  }
+
+  /**
+   * What a refused try says beside its field (seen 2026-12-12: the provider's own text, with its request id, and the
+   * SDK's retries strung together). A 400 is this server's own sentence and is said as it is.
+   */
+  function asstSetRefusedWords(provider, endpoint, refused) {
+    const status = refused && refused.status;
+    const own = String((refused && refused.message) || "").replace(/\s*\(request_id:[^)]*\)/g, "").trim();
+    if (status === 400) return own || "The server refused this connection.";
+    const said = refused && refused.body && refused.body.error ? refused.body.error.providerStatus : null;
+    if (said === 401 || said === 403) {
+      return provider === "compatible"
+        ? "The server refused the key. Check the key it asks for, or leave the field empty if it asks for none."
+        : "The provider refused this key. Check that it was copied whole and has not been deleted.";
+    }
+    if (said === 404 && provider === "compatible") {
+      return "The server answered, but not as an OpenAI-compatible server. Check that the address ends in its version, such as /v1.";
+    }
+    if (said == null || said === 0) {
+      return provider === "compatible"
+        ? `Nothing answered at ${asstSetHost(endpoint) || "that address"}. Check the address and that the server is running.`
+        : "The provider could not be reached. Try again in a moment.";
+    }
+    return `Refused: ${own || "the provider said no."}`;
+  }
+
+  /** What Keep says: whether the connection was tried and what it offers. */
+  function asstSetKeptWords(name, models) {
+    if (!models) return `${name} is in the list. Save to keep it.`;
+    const n = models.length;
+    return n === 0
+      ? `${name} works, but lists no models: type the model's name in each place. Save to keep it.`
+      : `${name} works: ${n === 1 ? "1 model" : `${n} models`} to choose from. Save to keep it.`;
   }
 
   /** What is sent where, said before a connection is kept (ADR-348 §6, the transparency note). */
@@ -234,7 +293,7 @@
   }
 
   const pure = {
-    asstSetProviderWords, asstSetPlaceWords, asstSetKeyHome, asstSetKeyWords, asstSetOutWords, asstSetConnectionLine,
+    asstSetProviderWords, asstSetPlaceWords, asstSetKeyHome, asstSetKeySteps, asstSetKeptWords, asstSetRefusedWords, asstSetKeyWords, asstSetOutWords, asstSetConnectionLine,
     asstSetNewId, asstSetCheckConnection, asstSetCheck, asstSetStateWords, asstSetSendsWords, asstSetModelHintWords, asstSetRemovedWords,
     asstSetBudgetRead, asstSetBudgetWords, asstSetUsageMonthNow, asstSetUsageSummary, asstSetUsageRow, asstSetNumber,
   };
@@ -466,6 +525,20 @@
     $("asstSetEndpointRow").hidden = provider !== "compatible";
     $("asstSetKeyHint").textContent = asstSetKeyWords(before, provider, endpoint);
     $("asstSetOut").textContent = asstSetOutWords(provider, endpoint);
+    // How to get a key: offered while there is none for this provider, not over a key already set.
+    const steps = asstSetKeySteps(provider);
+    const box = $("asstSetGetKey");
+    if (box) {
+      const hasKey = before && before.provider === provider && before.keySet;
+      box.hidden = !steps || !!hasKey;
+      if (steps && !hasKey) {
+        const link = $("asstSetGetKeyLink");
+        link.href = steps.url;
+        link.textContent = steps.link;
+        const list = $("asstSetGetKeySteps");
+        list.replaceChildren(...steps.steps.map(text => { const li = document.createElement("li"); li.textContent = text; return li; }));
+      }
+    }
   }
 
   function asstSetOpenConnection(id) {
@@ -492,7 +565,8 @@
     (target && !target.hidden ? target : $("asstSetAdd"))?.focus();
   }
 
-  function asstSetKeepConnection() {
+  async function asstSetKeepConnection() {
+    if (asstSetBusy) return;
     const before = asstSetEditing && asstSetEditing.id ? asstSetDraft.connections.find(c => c.id === asstSetEditing.id) : null;
     for (const f of ["name", "key", "endpoint"]) asstSetFieldError(f, "");
     const checked = asstSetCheckConnection({
@@ -507,6 +581,35 @@
       return;
     }
     const kept = checked.connection;
+    // A new key, or a server at a new address, is tried here, beside the field it was typed in, rather than at Save
+    // (owner, 2026-12-12: the key is tried at once). Save does not ask again for what was tried here.
+    const fresh = !!kept.newKey || (kept.provider === "compatible"
+      && !(before && before.provider === "compatible" && before.endpoint === kept.endpoint && before.keyChecked !== false));
+    let models = null;
+    if (fresh) {
+      const field = kept.newKey ? "key" : "endpoint";
+      asstSetBusy = true;
+      $("asstSetConnDone")?.setAttribute("aria-disabled", "true");
+      asstSetConnSay(`Trying ${kept.name}…`);
+      try {
+        const listed = await root.api("/admin/settings/assistant/models", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider: kept.provider, key: kept.newKey, endpoint: kept.endpoint }),
+        });
+        models = listed.models || [];
+        kept.keyChecked = true;
+      } catch (refused) {
+        asstSetConnSay("");
+        asstSetFieldError(field, refused && typeof refused.status === "number"
+          ? asstSetRefusedWords(kept.provider, kept.endpoint, refused)
+          : "This server could not be reached. Try again.");
+        $(field === "key" ? "asstSetKey" : "asstSetEndpoint")?.focus();
+        return;
+      } finally {
+        asstSetBusy = false;
+        $("asstSetConnDone")?.removeAttribute("aria-disabled");
+      }
+    }
     if (before) {
       kept.id = before.id;
       asstSetDraft.connections = asstSetDraft.connections.map(c => (c.id === before.id ? kept : c));
@@ -522,9 +625,10 @@
         }
       }
     }
+    if (models) asstSetModelLists[kept.id] = models;
     asstSetDrawPlaces();
     asstSetCloseConnection(kept.id);
-    asstSetConnSay(`${kept.name} is in the list. Save to keep it.`);
+    asstSetConnSay(asstSetKeptWords(kept.name, models));
   }
 
   function asstSetRemoveConnection(id) {
@@ -589,7 +693,7 @@
     try {
       // A new key is tried before it is kept, so the setting never says On for a key the provider refuses
       // (ux review 2026-12-12: every member would have met the refusal on their first message instead).
-      for (const connection of asstSetDraft.connections.filter(c => c.newKey || (c.provider === "compatible" && !c.keySet && !asstSetLast?.connections?.some(o => o.id === c.id && o.endpoint === c.endpoint)))) {
+      for (const connection of asstSetDraft.connections.filter(c => !c.keyChecked && (c.newKey || (c.provider === "compatible" && !c.keySet && !asstSetLast?.connections?.some(o => o.id === c.id && o.endpoint === c.endpoint))))) {
         asstSetSay(`Checking ${connection.name}…`);
         try {
           const listed = await root.api("/admin/settings/assistant/models", {

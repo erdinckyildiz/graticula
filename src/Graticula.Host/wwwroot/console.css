@@ -8459,6 +8459,10 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #asstSetCard .asstset-out { padding: var(--gap-2) var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round); }
 #asstSetCard #asstSetSave { margin-top: var(--gap-3); }
 #asstSetCard .asstset-error { margin: var(--gap-2) 0 0; }
+#asstSetCard .asstset-getkey { margin: var(--gap-2) 0 0; }
+#asstSetCard .asstset-getkey[hidden] { display: none; }
+#asstSetCard .asstset-getkey p { margin: 0; }
+#asstSetCard .asstset-getkey ol { margin: var(--gap-1) 0 0; padding-left: 1.4em; }
 #asstSetCard .asstset-error[hidden] { display: none; }
 #asstSetCard[aria-busy="true"] button[aria-disabled="true"] { opacity: .6; cursor: progress; }
 /* ADR-348 §2: what the empty panel offers to ask, and what a step ran. */

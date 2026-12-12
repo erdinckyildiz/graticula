@@ -29,6 +29,7 @@ internal sealed class AssistantModels : IAssistantModels, IDisposable
 {
     private static readonly HttpClient Http = new() { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
 
+
     private readonly HttpClient _compatible;
 
     /// <summary>Creates the factory.</summary>
@@ -124,6 +125,9 @@ internal sealed record AssistantTurnRequest(
 /// </summary>
 internal static class AssistantEndpoints
 {
+    /// <summary>How long a list of models is waited for (<c>POST /admin/settings/assistant/models</c>).</summary>
+    private static readonly TimeSpan ModelsDeadline = TimeSpan.FromSeconds(15);
+
     /// <summary>The most entries a conversation carries into a turn.</summary>
     public const int MostEntries = 400;
 
@@ -508,10 +512,21 @@ internal static class AssistantEndpoints
             return;
         }
 
+        // A list of models is a quick answer from any server that is there; one that is not is said within seconds, not after
+        // the SDK's retries have run their course (measured 2026-12-12: 40 s for an address that never answers).
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(ModelsDeadline);
+
         try
         {
-            IReadOnlyList<string> listed = await models.Create(provider!, key, endpoint is null ? null : new Uri(endpoint)).ModelsAsync(cancellation).ConfigureAwait(false);
+            IReadOnlyList<string> listed = await models.Create(provider!, key, endpoint is null ? null : new Uri(endpoint)).ModelsAsync(deadline.Token).ConfigureAwait(false);
             await Results.Json(new { provider, models = listed }).ExecuteAsync(context).ConfigureAwait(false);
+        }
+        catch (Exception failed) when (failed is OperationCanceledException or AssistantProviderException
+            && deadline.IsCancellationRequested && !cancellation.IsCancellationRequested)
+        {
+            await Results.Json(new { error = new { details = Array.Empty<string>(), message = $"Nothing answered within {ModelsDeadline.TotalSeconds:0} seconds.", providerStatus = (int?)null } }, statusCode: 502)
+                .ExecuteAsync(context).ConfigureAwait(false);
         }
         catch (AssistantProviderException failed)
         {

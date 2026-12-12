@@ -154,6 +154,26 @@ test("Save sends every connection, new keys only, and each place's choice; a pla
 
 test("the card says a subscription is not a key, where the data goes, and where the assistant is on", () => {
   assert.match(S.asstSetKeyWords(null, "openai"), /subscription is not an API key/);
+  // Getting a key (owner, 2026-12-12): the provider's own page and three steps; none for a compatible server.
+  assert.equal(S.asstSetKeySteps("anthropic").url, "https://platform.claude.com/settings/keys");
+  assert.equal(S.asstSetKeySteps("openai").url, "https://platform.openai.com/api-keys");
+  assert.equal(S.asstSetKeySteps("anthropic").steps.length, 3);
+  assert.match(S.asstSetKeySteps("openai").steps[0], /not your ChatGPT one/);
+  assert.equal(S.asstSetKeySteps("compatible"), null);
+  assert.match(S.asstSetKeyWords(null, "anthropic"), /platform\.claude\.com/);
+  assert.equal(S.asstSetKeptWords("Claude", null), "Claude is in the list. Save to keep it.");
+  assert.equal(S.asstSetKeptWords("Claude", ["a", "b"]), "Claude works: 2 models to choose from. Save to keep it.");
+  assert.match(S.asstSetKeptWords("Local", []), /lists no models/);
+  assert.match(S.asstSetKeySteps("openai").steps[0], /an OpenAI Platform account/);
+  const refusal = (status, providerStatus, message) => ({ status, message, body: { error: { message, providerStatus } } });
+  assert.equal(S.asstSetRefusedWords("anthropic", null, refusal(502, 401, "Anthropic: 401 invalid x-api-key (request_id: req_1, path: /v1/models)")),
+    "The provider refused this key. Check that it was copied whole and has not been deleted.");
+  assert.equal(S.asstSetRefusedWords("compatible", "http://127.0.0.1:9/v1", refusal(502, null, "Retry failed after 4 tries.")),
+    "Nothing answered at 127.0.0.1:9. Check the address and that the server is running.");
+  assert.match(S.asstSetRefusedWords("compatible", "http://h/v1", refusal(502, 404, "x")), /ends in its version/);
+  assert.equal(S.asstSetRefusedWords("compatible", "http://10.0.0.5/v1", refusal(400, null, "A private address is not allowed here.")),
+    "A private address is not allowed here.");
+  assert.equal(S.asstSetRefusedWords("openai", null, refusal(502, 429, "OpenAI: 429 quota (request_id: r)")), "Refused: OpenAI: 429 quota");
   assert.match(S.asstSetKeyWords({ provider: "anthropic", keySet: true, keyEnds: "abcd" }, "anthropic"), /ending in abcd/);
   assert.match(S.asstSetKeyWords(null, "compatible"), /Ollama asks for none/);
   assert.match(S.asstSetOutWords("anthropic"), /sent to Anthropic \(Claude\), under your organization's account/);

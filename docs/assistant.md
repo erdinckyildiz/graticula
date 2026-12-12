@@ -15,16 +15,17 @@ The design is [ADR-346](adr/ADR-346-an-assistant-inside-studio.md) and
 The assistant uses your organization's own API key, or a model server that you run. Graticula does not include a key.
 
 1. Get an API key from the provider:
-   - Anthropic (Claude): console.anthropic.com
-   - OpenAI: platform.openai.com
+   - Anthropic (Claude): platform.claude.com/settings/keys, in the Claude Console
+   - OpenAI: platform.openai.com/api-keys
    - An OpenAI-compatible server (Azure OpenAI, Ollama, vLLM, LM Studio): its address, and a key if it asks for one.
 
    A Claude or ChatGPT subscription is not an API key. The provider bills API use separately, to the account that owns
-   the key.
+   the key. The connection form links to the provider's keys page and lists the steps, so you can also start there.
+   No username and password can take the place of the key: neither provider gives a key for them.
 2. In Studio, go to **Organization › Settings › General › Assistant**.
 3. Under **Connections**, click **Add a connection**. Give it a name, choose the provider, and paste the key. For a
    compatible server, also give its address, for example `http://ollama.internal:11434/v1`. Click **Keep this
-   connection**.
+   connection**. The key is tried at once, and a key the provider refuses is said beside the field.
 4. Under **Where each is used**, choose a connection and a model for each place:
    - **Studio conversation**: the Assistant panel in Studio.
    - **Map Viewer conversation**: the Assistant panel in Map Viewer.
