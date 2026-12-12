@@ -391,6 +391,13 @@ public sealed class AssistantTests
         (var analysed, _) = AssistantUndo.Plan("gp_job_status",
             """{"jobStatus":"esriJobSucceeded","results":{"bufferLayer":{"value":"{\"url\":\"https://x/FeatureServer\",\"itemId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}"}}}""");
         Assert.Equal("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Assert.Single(analysed).Arguments["id"]!.GetValue<string>());
+
+        // The conversation keeps an answer as the model was given it, after the label that says it is data: Map Viewer's
+        // first run of an analysis's Undo was refused as "has not made a layer" until the label was read past.
+        (var labelled, string? labelledWhy) = AssistantUndo.Plan("gp_job_status",
+            McpServer.DataLabel + """ {"jobStatus":"esriJobSucceeded","results":{"bufferLayer":{"value":{"url":"https://x/FeatureServer","itemId":"cccccccccccccccccccccccccccccccc"}}}}""");
+        Assert.Null(labelledWhy);
+        Assert.Equal("cccccccccccccccccccccccccccccccc", Assert.Single(labelled).Arguments["id"]!.GetValue<string>());
     }
 
     [Theory]

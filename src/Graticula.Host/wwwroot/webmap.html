@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-asst-place="map">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="ol.css">
 <link rel="stylesheet" href="webmap-form.css">
 <link rel="stylesheet" href="webmap-popup.css">
+<link rel="stylesheet" href="webmap-assistant.css">
 <script src="ol.js"></script>
 
 <style>
@@ -683,6 +684,7 @@
   <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></symbol>
   <symbol id="i-popup" viewBox="0 0 24 24"><path d="M4 4h16v12H10l-4 4v-4H4V4Z"/><path d="M8 9h8M8 12h5"/></symbol>
   <symbol id="i-form" viewBox="0 0 24 24"><path d="M5 3h14v18H5V3Z"/><path d="M8 7h8M8 11h8M8 15h5"/></symbol>
+  <symbol id="i-assistant" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
   <symbol id="i-label" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.2"/></symbol>
 </svg>
 <div id="frame">
@@ -901,6 +903,9 @@
       <button type="button" id="tool-search" data-tool="search" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span class="tl">Search</span></button>
       <button type="button" id="tool-measure" data-tool="measure" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-ruler"/></svg><span class="tl">Measure</span></button>
       <button type="button" id="tool-analysis" data-tool="analysis" aria-expanded="false" aria-controls="side"><svg class="i" aria-hidden="true"><use href="#i-analysis"/></svg><span class="tl">Analysis</span></button>
+      <!-- ADR-348 §3: the assistant, shown only when the organization has given the map a connection (assistant-studio.js).
+           It shares the right panel's place with the tools; webmap-assistant.js keeps the two from being open together. -->
+      <button type="button" id="asstOpen" data-tool="assistant" hidden aria-expanded="false" aria-controls="asstPanel"><svg class="i" aria-hidden="true"><use href="#i-assistant"/></svg><span class="tl">Assistant</span></button>
     </div>
 
     <!-- ADR-259: the panel the right toolbar opens — the selected layer's settings, or a map tool. -->
@@ -960,6 +965,61 @@
         <div class="azfoot" id="analyzeFoot"></div>
       </section>
     </aside>
+
+    <!--
+      <b>The assistant — ADR-346, ADR-348 §3.</b> The same panel as Studio's, with the ids assistant-studio.js looks for. Not
+      modal: the map stays in sight and can be marked while it is open. Marking, what the assistant is told of the map and
+      the layers an analysis adds are webmap-assistant.js's.
+    -->
+    <aside id="asstPanel" class="asstpanel" role="dialog" aria-modal="false" aria-labelledby="asstTitle" hidden>
+      <div class="assthead">
+        <div>
+          <h2 id="asstTitle">Assistant</h2>
+          <p class="asstwho" id="asstWho"></p>
+        </div>
+        <button type="button" id="asstNew" aria-label="New conversation"><svg class="i" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New</button>
+        <button type="button" class="asstclose" id="asstClose" aria-label="Close the assistant">&times;</button>
+      </div>
+      <fieldset class="asstmode">
+        <legend>Changes</legend>
+        <label><input type="radio" name="asstMode" value="confirm" checked> Ask me first</label>
+        <label><input type="radio" name="asstMode" value="direct" aria-describedby="asstModeHint"> Make them directly</label>
+        <p class="hint asstmodehint" id="asstModeHint">Changes can include deleting and sharing, where your role allows it.</p>
+      </fieldset>
+      <!-- Saying "here": a point or a shape drawn on a layer of its own, which is not saved with the map. -->
+      <fieldset class="asstmark">
+        <legend>Mark on the map</legend>
+        <div class="asstmarkrow">
+          <button type="button" id="asstMarkPoint" aria-pressed="false">Mark a point</button>
+          <button type="button" id="asstMarkShape" aria-pressed="false">Draw a shape</button>
+          <button type="button" id="asstMarkClear" disabled>Clear mark</button>
+        </div>
+        <div class="asstmarkrow" id="asstMarkDrawing" hidden>
+          <button type="button" id="asstMarkCentre">Mark the center</button>
+          <button type="button" id="asstMarkFinish" hidden>Finish the shape</button>
+          <button type="button" id="asstMarkCancel">Cancel</button>
+        </div>
+        <p class="hint asstmarksays" id="asstMarkSays" role="status" aria-live="polite">Nothing marked.</p>
+      </fieldset>
+      <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
+      <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
+      <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
+      <!-- What the assistant did to the map, said here because asstStatus is rewritten at the end of every turn. -->
+      <p id="asstMapSays" class="hint asststatus asstmapsays" role="status" aria-live="polite"></p>
+      <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>
+      <form id="asstForm" class="asstform">
+        <label class="sr-only" for="asstInput">Message to the assistant</label>
+        <textarea id="asstInput" rows="3" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
+        <div class="asstactions">
+          <button type="button" id="asstAttach" aria-describedby="asstAttachHint">Attach data</button>
+          <input type="file" id="asstAttachFile" accept=".csv,.geojson,.json,text/csv,application/geo+json" hidden>
+          <button type="submit" class="primary" id="asstSend">Send</button>
+        </div>
+        <p class="hint sr-only" id="asstAttachHint">A CSV or GeoJSON file, published as a layer private to you.</p>
+      </form>
+      <p class="hint asstnote" id="asstNote"></p>
+    </aside>
   </div>
 </div>
 
@@ -994,5 +1054,10 @@
 <script src="webmap-popup-rich.js" defer></script>
 <script src="webmap-popup-designer.js" defer></script>
 <script src="webmap-table-form.js" defer></script>
+<!-- ADR-348 §3: the assistant in Map Viewer. After webmap.js, whose helpers it reads. -->
+<script src="assistant-studio.js" defer></script>
+<script src="assistant-help.js" defer></script>
+<script src="webmap-assistant-core.js" defer></script>
+<script src="webmap-assistant.js" defer></script>
 </body>
 </html>

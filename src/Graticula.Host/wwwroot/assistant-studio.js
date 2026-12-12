@@ -790,12 +790,14 @@
     $("asstInput")?.focus();
   }
 
-  function asstClose() {
+  /** Closes the panel and, unless the page is closing it for something else (`keepFocus`), gives the focus back to what opened it. */
+  function asstClose(keepFocus) {
     const panel = $("asstPanel");
     if (!panel || panel.hidden) return;
     panel.hidden = true;
     delete document.documentElement.dataset.assistant;
     for (const id of ["asstOpen", "barAssistant"]) $(id)?.setAttribute("aria-expanded", "false");
+    if (keepFocus === true) return;
     (asstOpener && asstOpener.isConnected && !asstOpener.closest("[hidden]") ? asstOpener : $("asstOpen"))?.focus();
   }
 
@@ -937,4 +939,9 @@
   });
 
   root.asstLoad = asstLoad;
+  // ADR-348 §3: what a page that shares the panel's place with other tools (Map Viewer) needs of it.
+  root.asstShow = () => asstOpen(null);
+  root.asstHide = keepFocus => asstClose(keepFocus === true);
+  root.asstIsOpen = () => !!$("asstPanel") && !$("asstPanel").hidden;
+  root.asstRedraw = () => { if (root.asstIsOpen()) asstDraw(); };
 })(typeof globalThis !== "undefined" ? globalThis : this);
