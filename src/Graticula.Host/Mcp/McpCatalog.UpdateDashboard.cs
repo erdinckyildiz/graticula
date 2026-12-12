@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -157,15 +156,19 @@ internal static partial class McpCatalog
 
     // ------------------------------------------------------------------------------------------------------- widgets
 
-    private static readonly Dictionary<string, string> WidgetNames = new(StringComparer.Ordinal)
+    private static string WidgetName(string type) => type switch
     {
-        ["indicatorWidget"] = "Indicator",
-        ["serialChartWidget"] = "Serial chart",
-        ["pieChartWidget"] = "Pie chart",
-        ["listWidget"] = "List",
-        ["detailsWidget"] = "Details",
-        ["mapWidget"] = "Map",
+        "indicatorWidget" => "Indicator",
+        "serialChartWidget" => "Serial chart",
+        "pieChartWidget" => "Pie chart",
+        "listWidget" => "List",
+        "detailsWidget" => "Details",
+        "mapWidget" => "Map",
+        _ => throw new McpArgumentException($"'{type}' is not a widget this tool adds."),
     };
+
+    /// <summary>A caption as the designer writes one: a heading of the text, escaped by the markup type.</summary>
+    private static string Caption(string text) => $"<h3>{Graticula.Core.Markup.Html.Text(text)}</h3>";
 
     private static JsonNode Parse(string json) => JsonNode.Parse(json)!;
 
@@ -208,7 +211,7 @@ internal static partial class McpCatalog
         HashSet<string> taken = [.. AllWidgets(document).Select(w => w["name"]?.ToString() ?? string.Empty)];
         int count = AllWidgets(document).Count(w => w["type"]?.ToString() == type) + 1;
 
-        while (taken.Contains($"{WidgetNames[type]} ({count})"))
+        while (taken.Contains($"{WidgetName(type)} ({count})"))
         {
             count++;
         }
@@ -217,7 +220,7 @@ internal static partial class McpCatalog
         {
             ["id"] = Guid.NewGuid().ToString(),
             ["type"] = type,
-            ["name"] = name is { Length: > 0 } ? name : $"{WidgetNames[type]} ({count})",
+            ["name"] = name is { Length: > 0 } ? name : $"{WidgetName(type)} ({count})",
             ["showLastUpdate"] = false,
             ["noDataState"] = State(),
             ["noFilterState"] = State(),
@@ -318,7 +321,7 @@ internal static partial class McpCatalog
 
         if (spec.Optional("caption") is { Length: > 0 } caption)
         {
-            widget["caption"] = $"<h3>{WebUtility.HtmlEncode(caption)}</h3>";
+            widget["caption"] = Caption(caption);
         }
 
         if (type == "mapWidget")
@@ -401,7 +404,7 @@ internal static partial class McpCatalog
 
                 if (widget["caption"] is null && layerTitle.Length > 0)
                 {
-                    widget["caption"] = $"<h3>{WebUtility.HtmlEncode(statisticType == "count" ? $"Count of {layerTitle}" : $"{statisticType} of {statisticField}")}</h3>";
+                    widget["caption"] = Caption(statisticType == "count" ? $"Count of {layerTitle}" : $"{statisticType} of {statisticField}");
                 }
 
                 break;
