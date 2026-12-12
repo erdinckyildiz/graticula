@@ -417,6 +417,8 @@
       asstSetShow(answer);
       asstSetSay("Saved.");
       if (typeof root.asstLoad === "function") root.asstLoad();
+      // The helpers ask which places are on once per page; a setting just saved is asked again.
+      if (typeof root.asstHelpForget === "function") root.asstHelpForget();
     } catch (e) {
       asstSetSay(e && typeof e.status === "number"
         ? `Not saved: ${e.message || "the server refused it."}`

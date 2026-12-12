@@ -682,6 +682,78 @@ function fdDrawAdd() {
       <div class="fdtypes" role="group" aria-labelledby="fdShelf${i}">
         ${FD_TYPES.filter(t => t.shelf === shelf).map(t => `<button type="button" class="fdtype" data-fd-add="${t.key}" aria-describedby="fdAddWhere">${h(t.word)}</button>`).join("")}
       </div>`).join("")}`;
+  fdAttachHelper();
+}
+
+// ------------------------------------------------------------------------------------------ the assistant (ADR-348 §4)
+
+/** What the form helper is told: the form's questions as they stand, and the fields of the layer it writes, if any. */
+function fdHelperContext() {
+  const survey = fdSheet("survey");
+  const questions = survey.rows.map(r => ({ type: fdGet(survey, r, "type"), name: fdGet(survey, r, "name"), label: fdGet(survey, r, "label") }))
+    .filter(q => q.type && !/^end /.test(q.type.toLowerCase())).slice(0, 200);
+  return { form: { title: fdState.title, language: fdState.lang || null }, questions,
+    publishedFields: [...fdState.publishedNames].slice(0, 200) };
+}
+
+/** Adds the helper's questions where Add would put a new one, each as a row the designer edits like any other. */
+function fdAddFromHelper(answer) {
+  const survey = fdSheet("survey");
+  const { questions, skipped } = asstHelpQuestions(answer && answer.json, fdNames(null));
+  if (!questions.length) throw new Error("The assistant wrote no question the designer can add. Ask in other words.");
+  const chosen = fdState.selected ? fdNodeOf(fdState.selected) : null;
+  let at = chosen ? (chosen.children ? chosen.end : chosen.end + 1) : survey.rows.length;
+  if (!chosen) while (at > 0 && !fdType(survey.rows[at - 1]).base) at--;
+  const lists = new Set(fdSheetMade("choices", ["list_name", "name", "label"]).rows.map(r => fdGet(fdSheet("choices"), r, fdListCol(fdSheet("choices")))));
+  const rows = questions.map(q => {
+    const row = [];
+    let type = q.type;
+    if (q.choices) {
+      const list = fdUnique(`${q.name}_list`, lists);
+      lists.add(list);
+      type = `${q.type} ${list}`;
+      const choices = fdSheet("choices");
+      for (const c of q.choices) {
+        const choice = [];
+        fdPut(choices, choice, fdListCol(choices), list);
+        fdPut(choices, choice, "name", c.name);
+        fdPut(choices, choice, "label", c.label);
+        choices.rows.push(choice);
+      }
+    }
+    fdPut(survey, row, "type", type);
+    fdPut(survey, row, "name", q.name);
+    fdPut(survey, row, "label", q.label);
+    if (q.hint) fdPut(survey, row, "hint", q.hint);
+    if (q.required) fdPut(survey, row, "required", "yes");
+    return row;
+  });
+  survey.rows.splice(at, 0, ...rows);
+  fdChanged();
+  const n = rows.length;
+  return `${n === 1 ? "1 question" : `${n} questions`} added${skipped ? `, ${skipped} skipped that the designer cannot add` : ""}. `
+    + "Check them before you save; Undo here takes them out.";
+}
+
+/** The helper's button, at the top of Add; a redraw makes a new panel, so it is attached again each time. */
+function fdAttachHelper() {
+  if (typeof asstHelpAttach !== "function" || fdState.published) return;
+  const panel = $("fdPanel");
+  const anchor = document.createElement("div");
+  anchor.className = "fdhelper";
+  panel.prepend(anchor);
+  asstHelpAttach(anchor, {
+    place: "form",
+    context: fdHelperContext,
+    apply: fdAddFromHelper,
+    snapshot: () => JSON.stringify(fdState.model),
+    restore: kept => {
+      // The panel is not redrawn: the helper's box, and what it says, stay where the user is.
+      fdState.model = JSON.parse(kept);
+      fdState.selected = null;
+      fdChanged();
+    },
+  });
 }
 
 /** A labelled control in the Edit panel, with the hint under it. */

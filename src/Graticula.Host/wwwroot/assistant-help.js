@@ -36,7 +36,88 @@
     return `Written. Check it before you save.${cut}`;
   }
 
-  const pure = { asstHelpBody, asstHelpDoneWords, ASST_HELP_LABELS };
+  /** The XLSForm types the form helper may add — the ones its instruction names. */
+  const ASST_HELP_FORM_TYPES = new Set(["text", "integer", "decimal", "date", "dateTime", "select_one", "select_multiple",
+    "geopoint", "geotrace", "geoshape", "note", "image"]);
+
+  /** An identifier from any text: letters, digits and underscores, starting with a letter. */
+  function asstHelpName(text, fallback) {
+    let name = String(text || "").replace(/\u0131/g, "i").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_]+/g, "_")
+      .replace(/^_+|_+$/g, "").slice(0, 60);
+    if (!/^[A-Za-z]/.test(name)) name = name ? `q_${name}` : fallback;
+    return name;
+  }
+
+  /**
+   * The form helper's answer made safe to add: known types only, a label on each, names unique against the form's and
+   * each other's, choices named and unique within their question. What it cannot use it counts as skipped, never guesses.
+   * taken: the names the form already uses (case is ignored, as XLSForm's names are matched).
+   */
+  function asstHelpQuestions(answer, taken) {
+    const used = new Set([...(taken || [])].map(n => String(n).toLowerCase()));
+    const unique = base => {
+      let name = base;
+      for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base}_${i}`;
+      used.add(name.toLowerCase());
+      return name;
+    };
+    const questions = [];
+    let skipped = 0;
+    for (const raw of Array.isArray(answer) ? answer : []) {
+      const type = raw && typeof raw === "object" ? String(raw.type || "").trim() : "";
+      const label = raw && String(raw.label || "").trim();
+      if (!ASST_HELP_FORM_TYPES.has(type) || !label) { skipped++; continue; }
+      const question = { type, name: unique(asstHelpName(raw.name || label, "question")), label };
+      if (raw.hint) question.hint = String(raw.hint).trim();
+      if (raw.required === true || raw.required === "yes") question.required = true;
+      if (type === "select_one" || type === "select_multiple") {
+        const names = new Set();
+        question.choices = (Array.isArray(raw.choices) ? raw.choices : []).map((c, i) => {
+          const choiceLabel = String((c && (c.label ?? c.name)) ?? c ?? "").trim();
+          if (!choiceLabel) return null;
+          let name = asstHelpName((c && c.name) || choiceLabel, `choice_${i + 1}`);
+          for (let n = 2; names.has(name.toLowerCase()); n++) name = `${name}_${n}`;
+          names.add(name.toLowerCase());
+          return { name, label: choiceLabel };
+        }).filter(Boolean);
+        if (!question.choices.length) { skipped++; used.delete(question.name.toLowerCase()); continue; }
+      }
+      questions.push(question);
+    }
+    return { questions, skipped };
+  }
+
+  /**
+   * The details helper's description as the plain text Studio's description boxes hold and show (they escape what they
+   * show, so markup would be read as text): paragraphs apart by a blank line, list items as "- ", entities read.
+   */
+  function asstHelpPlain(html) {
+    const text = String(html || "")
+      .replace(/\r/g, "")
+      .replace(/<\s*li[^>]*>/gi, "\n- ")
+      .replace(/<\s*br\s*\/?>/gi, "\n")
+      .replace(/<\s*\/\s*(p|ul|ol|div|h[1-6])\s*>/gi, "\n\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&");
+    return text.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  /** The details helper's answer as the fields take it: each only when it is there and of its kind. */
+  function asstHelpDetails(answer) {
+    const json = answer && answer.json && typeof answer.json === "object" && !Array.isArray(answer.json) ? answer.json : {};
+    const out = {};
+    if (typeof json.title === "string" && json.title.trim()) out.title = json.title.trim().slice(0, 250);
+    if (typeof json.snippet === "string" && json.snippet.trim()) out.snippet = json.snippet.trim().slice(0, 250);
+    if (typeof json.description === "string" && json.description.trim()) out.description = asstHelpPlain(json.description);
+    if (Array.isArray(json.tags)) {
+      const tags = [...new Set(json.tags.map(t => String(t).replace(/,/g, " ").trim()).filter(Boolean))].slice(0, 20);
+      if (tags.length) out.tags = tags.join(", ");
+    }
+    return out;
+  }
+
+  const pure = { asstHelpBody, asstHelpDoneWords, asstHelpQuestions, asstHelpName, asstHelpPlain, asstHelpDetails, ASST_HELP_LABELS };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
   let asstHelpPlaces = null;
@@ -95,7 +176,7 @@
    * Puts a helper's button after a field.
    * options: place ("form" | "arcade" | "filter" | "details"), context () → object, the screen's account of what the
    * helper needs (fields, profile, the item); apply (answer) → void, for the helpers that answer JSON or fill several
-   * fields — without it the answer's text goes into the field; after, the element to put the button after (the field
+   * fields — without it the answer's text goes into the field — and may return the words the status line says; after, the element to put the button after (the field
    * by default). Returns nothing; the button appears when the place is on.
    */
   async function asstHelpAttach(field, options) {
@@ -166,14 +247,16 @@
       say("Writing…");
       try {
         let context = {};
-        try { context = (options.context && options.context()) || {}; } catch { context = {}; }
+        // A screen may need to read something first (a layer's fields), so its account may be a promise.
+        try { context = (options.context && await options.context()) || {}; } catch { context = {}; }
         const answer = await asstHelpApi("/content/assistant/help", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(asstHelpBody(options.place, ask.value, context)),
         });
+        let said = null;
         if (options.apply) {
           before = typeof options.snapshot === "function" ? options.snapshot() : null;
-          options.apply(answer);
+          said = options.apply(answer);
         } else {
           before = field.value;
           field.value = answer.text || "";
@@ -181,7 +264,7 @@
           field.dispatchEvent(new Event("change", { bubbles: true }));
         }
         undo.hidden = before === null || (options.apply && typeof options.restore !== "function");
-        say(asstHelpDoneWords(options.place, answer));
+        say(typeof said === "string" ? said : asstHelpDoneWords(options.place, answer));
       } catch (e) {
         say(e && e.message ? e.message : "The assistant could not be reached. Try again.", true);
       } finally {
@@ -206,6 +289,42 @@
     });
   }
 
+  /**
+   * Suggest beside an item's details editor (ADR-348 §4). fields: the inputs by what they hold — title, snippet,
+   * description, tags (comma-separated) — any of them absent; after, where the button goes; context () → the item as
+   * the screen knows it. Fills the fields it has an answer for, says which, and Undo puts every one of them back.
+   */
+  function asstHelpDetailsAttach(fields, options) {
+    const present = Object.entries(fields || {}).filter(([, el]) => el);
+    if (!present.length) return;
+    asstHelpAttach(options.after || present[0][1], {
+      place: "details",
+      context: options.context,
+      after: options.after,
+      snapshot: () => Object.fromEntries(present.map(([k, el]) => [k, el.value])),
+      restore: kept => {
+        for (const [k, el] of present) {
+          el.value = kept[k];
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      },
+      apply: answer => {
+        const got = asstHelpDetails(answer);
+        const filled = [];
+        for (const [k, el] of present) {
+          if (got[k] === undefined) continue;
+          el.value = el.maxLength > 0 ? got[k].slice(0, el.maxLength) : got[k];
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          filled.push(k === "snippet" ? "summary" : k);
+        }
+        if (!filled.length) throw new Error("The assistant suggested nothing these fields take. Try again.");
+        return `Suggested the ${filled.join(", ").replace(/, ([^,]*)$/, " and $1")}. Check each before you save; Undo puts them back.`;
+      },
+    });
+  }
+
   root.asstHelpAttach = asstHelpAttach;
+  root.asstHelpDetailsAttach = asstHelpDetailsAttach;
+  root.asstHelpQuestions = asstHelpQuestions;
   root.asstHelpForget = asstHelpForget;
 })(typeof globalThis !== "undefined" ? globalThis : this);
