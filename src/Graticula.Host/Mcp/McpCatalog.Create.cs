@@ -358,47 +358,19 @@ internal static partial class McpCatalog
                 return McpToolResult.Bad("This server's address is not known here, so a map cannot name its layers.");
             }
 
+            (List<JsonObject>? resolved, McpToolResult? failure) = await OperationalLayersAsync(c, named, t).ConfigureAwait(false);
+
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            // Top first as it was named, which is the last in operationalLayers (ArcGIS draws the list bottom up).
             JsonArray operational = [];
 
-            foreach (string one in named)
+            foreach (JsonObject one in resolved!)
             {
-                (string service, int? only) = ServiceAndLayer(one);
-                IReadOnlyList<int> ids;
-
-                if (only is { } single)
-                {
-                    ids = [single];
-                }
-                else
-                {
-                    RestAnswer listed = await c.Rest.SendAsync(new RestRequest("GET", $"/rest/services/{service}/FeatureServer", F()), t).ConfigureAwait(false);
-
-                    if (listed.Refused || listed.Json?["error"] is not null)
-                    {
-                        return McpToolResult.Refused(listed, service);
-                    }
-
-                    ids = [.. (listed.Json?["layers"] as JsonArray ?? []).OfType<JsonObject>()
-                        .Select(l => l["id"]?.GetValue<int>() ?? -1).Where(i => i >= 0)];
-                }
-
-                foreach (int id in ids)
-                {
-                    if (operational.Count >= MostMapLayers)
-                    {
-                        throw new McpArgumentException($"A map made here has at most {MostMapLayers} layers.");
-                    }
-
-                    RestAnswer layer = await c.Rest.SendAsync(new RestRequest("GET", $"/rest/services/{service}/FeatureServer/{id}", F()), t).ConfigureAwait(false);
-
-                    if (layer.Refused || layer.Json is not JsonObject json || json["error"] is not null)
-                    {
-                        return McpToolResult.Refused(layer, $"{service}/{id}");
-                    }
-
-                    // Top first as it was named, which is the last in operationalLayers (ArcGIS draws the list bottom up).
-                    operational.Insert(0, OperationalLayer(json, $"{c.Origin}/rest/services/{service}/FeatureServer/{id}"));
-                }
+                operational.Insert(0, one);
             }
 
             document = WebMapDocument(operational);
@@ -429,6 +401,58 @@ internal static partial class McpCatalog
         };
 
         return McpToolResult.Ok(result, madeId, made.Status);
+    }
+
+    /// <summary>
+    /// The operational layers a list of services names — a service as folder/name for all its layers, or folder/name/{id} for
+    /// one — each read as the caller, in the order named (ADR-345, and ADR-347 for a map that is changed).
+    /// </summary>
+    internal static async Task<(List<JsonObject>? Layers, McpToolResult? Failure)> OperationalLayersAsync(
+        McpToolContext c, IReadOnlyList<string> named, CancellationToken t)
+    {
+        List<JsonObject> operational = [];
+
+        foreach (string one in named)
+        {
+            (string service, int? only) = ServiceAndLayer(one);
+            IReadOnlyList<int> ids;
+
+            if (only is { } single)
+            {
+                ids = [single];
+            }
+            else
+            {
+                RestAnswer listed = await c.Rest.SendAsync(new RestRequest("GET", $"/rest/services/{service}/FeatureServer", F()), t).ConfigureAwait(false);
+
+                if (listed.Refused || listed.Json?["error"] is not null)
+                {
+                    return (null, McpToolResult.Refused(listed, service));
+                }
+
+                ids = [.. (listed.Json?["layers"] as JsonArray ?? []).OfType<JsonObject>()
+                    .Select(l => l["id"]?.GetValue<int>() ?? -1).Where(i => i >= 0)];
+            }
+
+            foreach (int id in ids)
+            {
+                if (operational.Count >= MostMapLayers)
+                {
+                    throw new McpArgumentException($"A map made here has at most {MostMapLayers} layers.");
+                }
+
+                RestAnswer layer = await c.Rest.SendAsync(new RestRequest("GET", $"/rest/services/{service}/FeatureServer/{id}", F()), t).ConfigureAwait(false);
+
+                if (layer.Refused || layer.Json is not JsonObject json || json["error"] is not null)
+                {
+                    return (null, McpToolResult.Refused(layer, $"{service}/{id}"));
+                }
+
+                operational.Add(OperationalLayer(json, $"{c.Origin}/rest/services/{service}/FeatureServer/{id}"));
+            }
+        }
+
+        return (operational, null);
     }
 
     /// <summary>A service as folder/name with an optional trailing layer id.</summary>
@@ -491,22 +515,25 @@ internal static partial class McpCatalog
     internal static JsonObject WebMapDocument(JsonArray operational) => new()
     {
         ["operationalLayers"] = operational,
-        ["baseMap"] = new JsonObject
-        {
-            ["baseMapLayers"] = new JsonArray(new JsonObject
-            {
-                ["id"] = "OpenStreetMap",
-                ["layerType"] = "OpenStreetMap",
-                ["title"] = "OpenStreetMap",
-                ["visibility"] = true,
-                ["opacity"] = 1,
-            }),
-            ["title"] = "OpenStreetMap",
-        },
+        ["baseMap"] = OsmBaseMap(),
         ["spatialReference"] = new JsonObject { ["wkid"] = 102100, ["latestWkid"] = 3857 },
         ["authoringApp"] = "Graticula",
         ["authoringAppVersion"] = "1",
         ["version"] = "2.31",
+    };
+
+    /// <summary>OpenStreetMap as a web map's basemap (webmap.js wmBaseMapJson).</summary>
+    internal static JsonObject OsmBaseMap() => new()
+    {
+        ["baseMapLayers"] = new JsonArray(new JsonObject
+        {
+            ["id"] = "OpenStreetMap",
+            ["layerType"] = "OpenStreetMap",
+            ["title"] = "OpenStreetMap",
+            ["visibility"] = true,
+            ["opacity"] = 1,
+        }),
+        ["title"] = "OpenStreetMap",
     };
 
     // ------------------------------------------------------------------------------------------------------- dashboard
