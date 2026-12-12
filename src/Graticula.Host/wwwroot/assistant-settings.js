@@ -106,9 +106,70 @@
     };
   }
 
+  /** The most a monthly budget may be, as the server keeps it (AssistantSettings.MostMonthlyTokens). */
+  const ASST_SET_MOST_TOKENS = 10000000000;
+
+  /** A whole number with thousands separators, the same wherever the browser's language is. */
+  const asstSetNumber = n => Number(n || 0).toLocaleString("en-US");
+
+  /**
+   * A budget field as the administrator wrote it: empty is no limit; otherwise a whole number of 1 to the most. Spaces and
+   * commas as thousands separators are accepted; a fraction, a sign or a unit is not.
+   */
+  function asstSetBudgetRead(text, label) {
+    const raw = String(text ?? "").trim();
+    if (!raw) return { tokens: null };
+    const digits = raw.replace(/[\s,_]/g, "");
+    if (!/^\d+$/.test(digits)) return { problem: `${label} is a whole number of tokens, such as 5000000, or empty for no limit.` };
+    const tokens = Number(digits);
+    if (tokens < 1) return { problem: `${label} is at least 1 token, or empty for no limit.` };
+    if (tokens > ASST_SET_MOST_TOKENS) return { problem: `${label} is at most ${asstSetNumber(ASST_SET_MOST_TOKENS)} tokens.` };
+    return { tokens };
+  }
+
+  /** What is used against a limit, in words that carry the percentage so that no colour has to. */
+  function asstSetBudgetWords(used, limit) {
+    const percent = limit > 0 ? Math.floor((used / limit) * 100) : 0;
+    return `${asstSetNumber(used)} of ${asstSetNumber(limit)} tokens (${percent}%)`;
+  }
+
+  /** The month the usage screen opens on, YYYY-MM in UTC, which is the month the server counts in. */
+  function asstSetUsageMonthNow(now = new Date()) {
+    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  }
+
+  /** The line above the usage tables, and the bar's fill (null when the organization has no limit). */
+  function asstSetUsageSummary(answer) {
+    if (!answer || !answer.organization) return { text: "", percent: null };
+    const total = answer.organization;
+    const when = answer.current ? "this month" : `in ${answer.month}`;
+    const limit = answer.monthlyTokens;
+    let text;
+    if (!total.calls) {
+      text = `Nothing was used ${when}.`;
+    } else if (limit) {
+      text = `The organization used ${asstSetBudgetWords(total.tokens, limit)} ${when}, in ${asstSetNumber(total.calls)} ${total.calls === 1 ? "call" : "calls"}.`;
+    } else {
+      text = `The organization used ${asstSetNumber(total.tokens)} tokens ${when}, in ${asstSetNumber(total.calls)} ${total.calls === 1 ? "call" : "calls"}. No organization limit is set.`;
+    }
+    if (limit && total.calls && total.tokens >= limit) text += " The limit is reached.";
+    if (answer.memberMonthlyTokens) text += ` Each member may use ${asstSetNumber(answer.memberMonthlyTokens)} tokens a month.`;
+    return { text, percent: limit ? Math.min(100, Math.floor((total.tokens / limit) * 100)) : null };
+  }
+
+  /** One usage line as a table row's three cells. */
+  function asstSetUsageRow(line, withProvider = false) {
+    const name = withProvider && line.provider ? `${line.name} (${asstSetProviderWords(line.provider)})` : (line.name || "");
+    return [name, asstSetNumber(line.tokens), asstSetNumber(line.calls)];
+  }
+
   /** What Save would send, or the first place that says why it cannot be sent yet. */
   function asstSetCheck(draft, defaultModels) {
     const uses = {};
+    const organisation = asstSetBudgetRead(draft.budgetOrg, "The organization's budget");
+    if (organisation.problem) return { problem: organisation.problem, budget: "org" };
+    const member = asstSetBudgetRead(draft.budgetMember, "The member budget");
+    if (member.problem) return { problem: member.problem, budget: "member" };
     for (const [place, use] of Object.entries(draft.uses || {})) {
       if (!use || !use.connection) continue;
       const connection = (draft.connections || []).find(c => c.id === use.connection);
@@ -130,6 +191,8 @@
         }),
         uses,
         admin: !!draft.admin,
+        monthlyTokens: organisation.tokens,
+        memberMonthlyTokens: member.tokens,
       },
     };
   }
@@ -152,6 +215,7 @@
   const pure = {
     asstSetProviderWords, asstSetPlaceWords, asstSetKeyHome, asstSetKeyWords, asstSetOutWords, asstSetConnectionLine,
     asstSetNewId, asstSetCheckConnection, asstSetCheck, asstSetStateWords,
+    asstSetBudgetRead, asstSetBudgetWords, asstSetUsageMonthNow, asstSetUsageSummary, asstSetUsageRow, asstSetNumber,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -180,6 +244,60 @@
     line.textContent = message || "";
     line.hidden = !message;
     if (message) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+  }
+
+  /** The budget fields' shared error, under them and named by both (empty clears it). */
+  function asstSetBudgetError(message, which) {
+    const line = $("asstSetBudgetError");
+    if (!line) return;
+    line.textContent = message || "";
+    line.hidden = !message;
+    for (const [key, id] of [["org", "asstSetBudgetOrg"], ["member", "asstSetBudgetMember"]]) {
+      const input = $(id);
+      if (message && which === key) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+    }
+  }
+
+  let asstSetUsageAsked = 0;
+
+  /** Draws the month's usage: the organization's total against its budget, then members, places and models. */
+  async function asstSetUsageLoad() {
+    const month = $("asstSetUsageMonth");
+    const total = $("asstSetUsageTotal");
+    if (!month || !total) return;
+    if (!month.value) month.value = asstSetUsageMonthNow();
+    const mine = ++asstSetUsageAsked;
+    let answer;
+    try {
+      answer = await root.api(`/admin/settings/assistant/usage?month=${encodeURIComponent(month.value)}`);
+    } catch (e) {
+      if (mine === asstSetUsageAsked) total.textContent = e && e.message ? `Usage could not be read: ${e.message}` : "Usage could not be read. Try again.";
+      return;
+    }
+    if (mine !== asstSetUsageAsked || !answer) return;
+    const summary = asstSetUsageSummary(answer);
+    total.textContent = summary.text;
+    const bar = $("asstSetUsageBar");
+    bar.hidden = summary.percent === null;
+    if (summary.percent !== null) bar.value = summary.percent;
+    for (const [body, wrap, lines, withProvider] of [
+      ["asstSetUsageMembers", "asstSetUsageMembersWrap", answer.members, false],
+      ["asstSetUsagePlaces", "asstSetUsagePlacesWrap", answer.places, false],
+      ["asstSetUsageModels", "asstSetUsageModelsWrap", answer.models, true],
+    ]) {
+      const rows = (lines || []).map(line => {
+        const tr = document.createElement("tr");
+        asstSetUsageRow(line, withProvider).forEach((text, i) => {
+          const td = document.createElement("td");
+          if (i > 0) td.className = "num";
+          td.textContent = i === 0 && body === "asstSetUsagePlaces" ? asstSetPlaceWords(text).label : text;
+          tr.append(td);
+        });
+        return tr;
+      });
+      $(body).replaceChildren(...rows);
+      $(wrap).hidden = rows.length === 0;
+    }
   }
 
   function asstSetDrawConnections() {
@@ -260,6 +378,8 @@
       asstSetDraft.uses[place] = connection ? { connection, model: $(`asstSetModel-${place}`).value.trim() || null } : null;
     }
     asstSetDraft.admin = $("asstSetAdmin").checked;
+    asstSetDraft.budgetOrg = $("asstSetBudgetOrg").value;
+    asstSetDraft.budgetMember = $("asstSetBudgetMember").value;
   }
 
   function asstSetShow(answer) {
@@ -268,8 +388,13 @@
       connections: (answer.connections || []).map(c => ({ ...c, newKey: null })),
       uses: Object.fromEntries(Object.entries(answer.uses || {}).map(([p, u]) => [p, { connection: u.connection, model: u.model }])),
       admin: !!answer.admin,
+      budgetOrg: answer.monthlyTokens == null ? "" : String(answer.monthlyTokens),
+      budgetMember: answer.memberMonthlyTokens == null ? "" : String(answer.memberMonthlyTokens),
     };
     asstSetEditing = null;
+    $("asstSetBudgetOrg").value = asstSetDraft.budgetOrg;
+    $("asstSetBudgetMember").value = asstSetDraft.budgetMember;
+    asstSetBudgetError("");
     $("asstSetConnForm").hidden = true;
     $("asstSetAdmin").checked = asstSetDraft.admin;
     $("asstSetState").textContent = asstSetStateWords(answer);
@@ -288,6 +413,7 @@
     asstSetShow(answer);
     asstSetSay("");
     card.hidden = false;
+    asstSetUsageLoad();
   }
 
   function asstSetDrawConnectionFields() {
@@ -380,7 +506,14 @@
     }
     asstSetReadPlaces();
     for (const place of Object.keys(asstSetDraft.uses)) asstSetPlaceError(place, "");
+    asstSetBudgetError("");
     const checked = asstSetCheck(asstSetDraft, asstSetLast && asstSetLast.defaultModels);
+    if (checked.problem && checked.budget) {
+      asstSetBudgetError(checked.problem, checked.budget);
+      $(checked.budget === "org" ? "asstSetBudgetOrg" : "asstSetBudgetMember")?.focus();
+      asstSetSay("");
+      return;
+    }
     if (checked.problem) {
       asstSetPlaceError(checked.place, checked.problem);
       $(`asstSetModel-${checked.place}`)?.focus();
@@ -416,6 +549,7 @@
       });
       asstSetShow(answer);
       asstSetSay("Saved.");
+      asstSetUsageLoad();
       if (typeof root.asstLoad === "function") root.asstLoad();
       // The helpers ask which places are on once per page; a setting just saved is asked again.
       if (typeof root.asstHelpForget === "function") root.asstHelpForget();
@@ -462,7 +596,9 @@
   document.addEventListener("change", event => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    if (target.id === "asstSetProvider") {
+    if (target.id === "asstSetUsageMonth") {
+      asstSetUsageLoad();
+    } else if (target.id === "asstSetProvider") {
       asstSetFieldError("key", "");
       asstSetFieldError("endpoint", "");
       asstSetDrawConnectionFields();
@@ -479,6 +615,7 @@
     else if (target.id === "asstSetConnName") asstSetFieldError("name", "");
     else if (target.id === "asstSetEndpoint") { asstSetFieldError("endpoint", ""); asstSetDrawConnectionFields(); }
     else if (target.dataset && target.dataset.asstModel) asstSetPlaceError(target.dataset.asstModel, "");
+    else if (target.id === "asstSetBudgetOrg" || target.id === "asstSetBudgetMember") asstSetBudgetError("");
   });
 
   document.addEventListener("submit", event => {

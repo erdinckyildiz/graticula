@@ -14,6 +14,8 @@ using Graticula.Platform.Identity;
 using Graticula.Platform.Secrets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Graticula.Host.Assistant;
 
@@ -74,10 +76,14 @@ internal sealed record AssistantUseRequest(string? Connection, string? Model);
 /// <param name="Connections">Every connection; one left out is removed with its key.</param>
 /// <param name="Uses">Each place's connection and model; a place left out has no assistant.</param>
 /// <param name="Admin">Whether the conversation is offered the administration tier.</param>
+/// <param name="MonthlyTokens">The organisation's monthly token budget; null, or left out, for no limit.</param>
+/// <param name="MemberMonthlyTokens">Each member's monthly token budget; null, or left out, for no limit.</param>
 internal sealed record AssistantSettingRequest(
     List<AssistantConnectionRequest>? Connections,
     Dictionary<string, AssistantUseRequest?>? Uses,
-    bool? Admin);
+    bool? Admin,
+    long? MonthlyTokens = null,
+    long? MemberMonthlyTokens = null);
 
 /// <summary>The body of <c>POST /admin/settings/assistant/models</c>.</summary>
 /// <param name="Connection">A stored connection to ask with, by id.</param>
@@ -143,6 +149,7 @@ internal static class AssistantEndpoints
         app.MapPost("/content/assistant/turn", TurnAsync).DisableAntiforgery();
         app.MapGet("/admin/settings/assistant", SettingAsync);
         app.MapPut("/admin/settings/assistant", SetSettingAsync);
+        app.MapGet("/admin/settings/assistant/usage", UsageAsync);
         app.MapPost("/admin/settings/assistant/models", ModelsAsync).DisableAntiforgery();
         app.MapPost("/content/assistant/help", AssistantHelp.HelpAsync).DisableAntiforgery();
         app.MapPost("/content/assistant/undo", AssistantUndo.UndoAsync).DisableAntiforgery();
@@ -176,7 +183,8 @@ internal static class AssistantEndpoints
         "they ask. Answer in the language the user writes in, and keep answers short. Give an item's link when you make one.\n\n" +
         McpServer.Instructions;
 
-    private static async Task AvailableAsync(HttpContext context, IServerSettingStore store, CancellationToken cancellation)
+    private static async Task AvailableAsync(
+        HttpContext context, IServerSettingStore store, IAssistantUsageStore usage, CancellationToken cancellation)
     {
         RequestPrincipal? principal = context.Features.Get<RequestPrincipal>();
         AssistantSettings setting = AssistantSettings.Parse((await store.ReadAsync(AssistantSettings.Name, cancellation).ConfigureAwait(false))?.Value);
@@ -184,9 +192,15 @@ internal static class AssistantEndpoints
         Dictionary<string, bool> places = AssistantSettings.Places.ToDictionary(p => p, p => member && setting.On(p), StringComparer.Ordinal);
         (AssistantConnection Connection, string Model)? chat = member ? setting.For(AssistantSettings.Chat) : null;
 
+        // The tighter of the two limits, so the panel can say it before the member types. Nothing is read when none is set.
+        AssistantBudgetState? tighter = member && principal is not null && places.Values.Any(on => on)
+            ? await AssistantBudget.StateAsync(setting, usage, principal.Principal.Name, DateTimeOffset.UtcNow, cancellation).ConfigureAwait(false)
+            : null;
+
         await Results.Json(new
         {
             available = places[AssistantSettings.Chat],
+            budget = tighter is null ? null : new { scope = tighter.Scope, used = tighter.Used, limit = tighter.Limit, resets = tighter.Resets, exhausted = tighter.Exhausted },
             places,
             provider = chat?.Connection.Provider,
             model = chat?.Model,
@@ -239,6 +253,9 @@ internal static class AssistantEndpoints
             StringComparer.Ordinal),
         places = AssistantSettings.Places,
         admin = setting.Admin,
+        monthlyTokens = setting.MonthlyTokens,
+        memberMonthlyTokens = setting.MemberMonthlyTokens,
+        mostMonthlyTokens = AssistantSettings.MostMonthlyTokens,
         changedAt,
         defaultModels = new Dictionary<string, string?>
         {
@@ -367,7 +384,16 @@ internal static class AssistantEndpoints
             uses[place] = new AssistantUse(connection.Id, model);
         }
 
-        AssistantSettings written = new([.. connections], uses.ToImmutableDictionary(StringComparer.Ordinal), request.Admin ?? before.Admin);
+        // The budgets are part of the whole setting: left out or null is no limit, which is what an empty field on the screen says.
+        if (!AssistantSettings.ValidBudget(request.MonthlyTokens) || !AssistantSettings.ValidBudget(request.MemberMonthlyTokens))
+        {
+            await RefuseAsync(context, $"A monthly budget is a whole number of tokens from 1 to {AssistantSettings.MostMonthlyTokens:N0}, or empty for no limit.").ConfigureAwait(false);
+            return;
+        }
+
+        AssistantSettings written = new(
+            [.. connections], uses.ToImmutableDictionary(StringComparer.Ordinal), request.Admin ?? before.Admin,
+            request.MonthlyTokens, request.MemberMonthlyTokens);
         RequestPrincipal? current = context.Features.Get<RequestPrincipal>();
         await store.WriteAsync(AssistantSettings.Name, written.Format(), current?.Principal.Id, cancellation).ConfigureAwait(false);
 
@@ -389,7 +415,58 @@ internal static class AssistantEndpoints
         connections = setting.Connections.Select(c => new { c.Id, c.Name, c.Provider, c.Endpoint, keySet = c.SealedKey is not null }),
         uses = setting.Uses.ToDictionary(u => u.Key, u => new { u.Value.Connection, u.Value.Model }, StringComparer.Ordinal),
         admin = setting.Admin,
+        monthlyTokens = setting.MonthlyTokens,
+        memberMonthlyTokens = setting.MemberMonthlyTokens,
     };
+
+    /// <summary><c>GET /admin/settings/assistant/usage?month=YYYY-MM</c>: a month's tokens by member, place and model.</summary>
+    private static async Task UsageAsync(
+        HttpContext context, IServerSettingStore store, IAssistantUsageStore usage, CancellationToken cancellation)
+    {
+        if (!await Authorize.RequireAsync(context, Privilege.AdminManageServer).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateOnly month = InMemoryAssistantUsageStore.MonthOf(now);
+
+        if (context.Request.Query["month"].ToString() is { Length: > 0 } asked
+            && !(asked.Length == 7
+                && DateOnly.TryParseExact(asked + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out month)
+                && month.Year >= 2000))
+        {
+            await RefuseAsync(context, "The month is written YYYY-MM, as 2026-12.").ConfigureAwait(false);
+            return;
+        }
+
+        AssistantSettings setting = AssistantSettings.Parse((await store.ReadAsync(AssistantSettings.Name, cancellation).ConfigureAwait(false))?.Value);
+        AssistantUsageReport report = await usage.ReportAsync(month, cancellation).ConfigureAwait(false);
+        DateOnly next = month.AddMonths(1);
+
+        static object Line(AssistantUsageLine l) => new
+        {
+            name = l.Name,
+            provider = l.Provider,
+            inputTokens = l.InputTokens,
+            outputTokens = l.OutputTokens,
+            tokens = l.Tokens,
+            calls = l.Calls,
+        };
+
+        await Results.Json(new
+        {
+            month = $"{month.Year:D4}-{month.Month:D2}",
+            resets = new DateTimeOffset(next.Year, next.Month, 1, 0, 0, 0, TimeSpan.Zero),
+            current = month == InMemoryAssistantUsageStore.MonthOf(now),
+            monthlyTokens = setting.MonthlyTokens,
+            memberMonthlyTokens = setting.MemberMonthlyTokens,
+            organization = Line(report.Organisation),
+            members = report.ByMember.Select(Line),
+            places = report.ByPlace.Select(Line),
+            models = report.ByModel.Select(Line),
+        }).ExecuteAsync(context).ConfigureAwait(false);
+    }
 
     private static async Task ModelsAsync(
         HttpContext context, AssistantModelsRequest request, IServerSettingStore store, SecretProtector protector, IAssistantModels models,
@@ -518,7 +595,7 @@ internal static class AssistantEndpoints
 
     private static async Task TurnAsync(
         HttpContext context, IServerSettingStore store, SecretProtector protector, IAssistantModels models, McpPipeline pipeline,
-        IAuditLog audit)
+        IAuditLog audit, IAssistantUsageStore usage)
     {
         CancellationToken cancellation = context.RequestAborted;
         RequestPrincipal? principal = context.Features.Get<RequestPrincipal>();
@@ -574,6 +651,20 @@ internal static class AssistantEndpoints
             await FailAsync(context, status, why!).ConfigureAwait(false);
             return;
         }
+
+        // A turn that only answers changes already waiting is let through at the limit: the member has approved them, and a
+        // conversation is not cut in the middle of a confirmed change. A turn that has begun is never stopped between calls,
+        // so one turn may pass the budget by what a single loop costs (ADR-348 §6).
+        bool answersWaitingChanges = string.IsNullOrWhiteSpace(request.Message) && request.Decisions is { Count: > 0 };
+
+        if (!answersWaitingChanges
+            && await AssistantBudget.StateAsync(setting, usage, principal.Principal.Name, DateTimeOffset.UtcNow, cancellation).ConfigureAwait(false) is { Exhausted: true } spent)
+        {
+            await FailAsync(context, 429, spent.Refusal).ConfigureAwait(false);
+            return;
+        }
+
+        reachedModel = Metered(context, reachedModel, usage, principal.Principal.Name, place, modelName);
 
         List<AssistantEntry> conversation = request.Conversation ?? [];
 
@@ -683,6 +774,13 @@ internal static class AssistantEndpoints
             }).ConfigureAwait(false);
         }
     }
+
+    /// <summary>The model, counting what each call of it uses for the member and the place.</summary>
+    internal static IAssistantModel Metered(
+        HttpContext context, IAssistantModel model, IAssistantUsageStore usage, string member, string place, string modelName) =>
+        new MeteredAssistantModel(
+            model, usage, member, place, modelName,
+            context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Graticula.Host.Assistant.Usage"));
 
     /// <summary>The MCP scope a turn or an undo runs in: the member, the tiers offered, the server in process, the audit.</summary>
     internal static McpScope Scope(

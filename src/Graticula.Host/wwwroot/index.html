@@ -254,9 +254,10 @@
       <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
       <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
       <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
+      <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>
       <form id="asstForm" class="asstform">
         <label class="sr-only" for="asstInput">Message to the assistant</label>
-        <textarea id="asstInput" rows="3" placeholder="Describe what you need" aria-describedby="asstNote"></textarea>
+        <textarea id="asstInput" rows="3" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
         <div class="asstactions">
           <button type="button" id="asstAttach" aria-describedby="asstAttachHint">Attach data</button>
           <input type="file" id="asstAttachFile" accept=".csv,.geojson,.json,text/csv,application/geo+json" hidden>
@@ -1426,8 +1427,51 @@
           whose role allows it can use them.</p>
         <p class="hint" id="asstSetRoleHint">Who may use the assistant is set by role: the privilege is <em>Use the
           assistant</em>, held by every built-in role but Viewer.</p>
+
+        <h5 class="asstset-head" id="asstSetBudgetHead">Monthly budget</h5>
+        <p class="hint" id="asstSetBudgetHint">Tokens are what a provider bills by: the text sent to the model plus the text it
+          writes back. When a limit is reached the assistant stops answering until the first of next month (UTC); a
+          conversation that has already begun finishes its current turn. Leave a field empty for no limit.</p>
+        <label class="mcpset-label" for="asstSetBudgetOrg">Whole organization, tokens per month</label>
+        <input id="asstSetBudgetOrg" type="number" min="1" max="10000000000" step="1" inputmode="numeric"
+          autocomplete="off" aria-describedby="asstSetBudgetHint asstSetBudgetError">
+        <label class="mcpset-label" for="asstSetBudgetMember">Each member, tokens per month</label>
+        <input id="asstSetBudgetMember" type="number" min="1" max="10000000000" step="1" inputmode="numeric"
+          autocomplete="off" aria-describedby="asstSetBudgetHint asstSetBudgetError">
+        <p class="hint bad-inline asstset-error" id="asstSetBudgetError" hidden></p>
+
         <button type="submit" class="primary" id="asstSetSave">Save</button>
       </form>
+
+      <section class="asstset-usage" aria-labelledby="asstSetUsageHead">
+        <h5 class="asstset-head" id="asstSetUsageHead">Usage</h5>
+        <label class="mcpset-label" for="asstSetUsageMonth">Month</label>
+        <input id="asstSetUsageMonth" type="month" autocomplete="off" aria-describedby="asstSetUsageHint">
+        <p class="hint" id="asstSetUsageHint">Counted from what the provider reports. A server that reports nothing counts as zero.</p>
+        <p id="asstSetUsageTotal" role="status" aria-live="polite"></p>
+        <progress id="asstSetUsageBar" max="100" value="0" hidden aria-labelledby="asstSetUsageTotal"></progress>
+        <div class="tablewrap asstset-scroll" id="asstSetUsageMembersWrap" role="region" tabindex="0" aria-label="Usage by member" hidden>
+          <table class="rowblocks">
+            <caption class="sr-only">Tokens used by member this month, most first</caption>
+            <thead><tr><th scope="col">Member</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <tbody id="asstSetUsageMembers"></tbody>
+          </table>
+        </div>
+        <div class="tablewrap asstset-scroll" id="asstSetUsagePlacesWrap" role="region" tabindex="0" aria-label="Usage by place" hidden>
+          <table class="rowblocks">
+            <caption class="sr-only">Tokens used by place this month, most first</caption>
+            <thead><tr><th scope="col">Place</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <tbody id="asstSetUsagePlaces"></tbody>
+          </table>
+        </div>
+        <div class="tablewrap asstset-scroll" id="asstSetUsageModelsWrap" role="region" tabindex="0" aria-label="Usage by model" hidden>
+          <table class="rowblocks">
+            <caption class="sr-only">Tokens used by model this month, most first</caption>
+            <thead><tr><th scope="col">Model</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <tbody id="asstSetUsageModels"></tbody>
+          </table>
+        </div>
+      </section>
       <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
       <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
     </div>

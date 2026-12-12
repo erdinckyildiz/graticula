@@ -8425,6 +8425,8 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstactions { display: flex; flex-direction: column; gap: var(--gap-1); flex: none; }
 .asstpanel[aria-busy="true"] #asstSend, #asstSend[aria-disabled="true"] { opacity: .6; cursor: progress; }
 .asstnote { margin: 0; font-size: 12.5px; }
+.asstbudget { margin: 0; flex: none; padding: var(--gap-2) var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round); }
+.asstbudget[hidden] { display: none; }
 /* ux review 2026-12-12: where the window has room the page makes way for the panel, so what it makes is not under it. */
 @media (min-width: 1200px) {
   :root[data-assistant="open"] main#app { margin-right: min(420px, 100vw); }
@@ -8495,6 +8497,15 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #asstSetCard .asstset-sub { display: block; margin-top: var(--gap-2); font-size: 13px; }
 #asstSetCard .asstset-place select { display: block; margin-top: var(--gap-1); width: min(100%, 320px); }
 #asstSetCard .asstset-place.off .copyrow input { opacity: .6; }
+/* ADR-348 §6: the monthly budget and what has been used against it. */
+#asstSetCard input[type="number"], #asstSetCard input[type="month"] { display: block; margin-top: var(--gap-2); width: min(100%, 240px); }
+#asstSetCard .asstset-usage { max-width: 640px; }
+#asstSetCard #asstSetUsageTotal { margin: var(--gap-2) 0; font-weight: 600; overflow-wrap: anywhere; }
+#asstSetCard #asstSetUsageBar { display: block; width: min(100%, 420px); height: 12px; margin-bottom: var(--gap-3); }
+#asstSetCard #asstSetUsageBar[hidden] { display: none; }
+#asstSetCard .asstset-scroll { overflow-x: auto; max-width: 100%; margin-top: var(--gap-3); }
+#asstSetCard .asstset-scroll[hidden] { display: none; }
+#asstSetCard .asstset-scroll:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
 @media (max-width: 480px) {
   #asstSetCard .asstset-connrow { flex-wrap: wrap; }
 }

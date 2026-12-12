@@ -111,7 +111,11 @@ internal sealed class OpenAiAssistantModel : IAssistantModel
             stop = AssistantStop.Refused;
         }
 
-        return new AssistantStep(text.Length == 0 ? null : text, calls, stop, null);
+        // A compatible server (Ollama, a gateway) may send no usage at all: that is 0, not a failure.
+        return new AssistantStep(
+            text.Length == 0 ? null : text, calls, stop, null,
+            Math.Max(0, answer.Usage?.InputTokenCount ?? 0),
+            Math.Max(0, answer.Usage?.OutputTokenCount ?? 0));
     }
 
     /// <inheritdoc/>

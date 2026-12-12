@@ -72,6 +72,22 @@ The same setting is `GET` and `PUT /admin/settings/assistant` (privilege `admin:
 
 A connection that is sent without `key` keeps the key it has, if its provider and address did not change.
 
+## A monthly budget
+
+An administrator can cap what the assistant spends (ADR-348 §5.8). In **Organization › Settings › Assistant**, *Monthly
+budget* has two fields: tokens per month for the whole organization, and tokens per month for each member. Tokens are what
+a provider bills by — the text sent to the model plus the text it writes back — as the provider reports them; a compatible
+server that reports none counts as zero. An empty field is no limit. The same two numbers are `monthlyTokens` and
+`memberMonthlyTokens` in the setting.
+
+- The month is the calendar month in UTC. At the limit the server answers `429` with the limit reached and the day it
+  resets (the first of next month), for a conversation turn and for the small helpers alike.
+- A turn that has begun finishes; it is not cut between its model calls, so a turn can pass the limit by what one loop
+  costs. A turn that only answers changes already waiting for approval is let through.
+- The panel says so at 80% of the tighter limit, and turns sending off when it is used up.
+- `GET /admin/settings/assistant/usage?month=YYYY-MM` (administrators) answers the month's tokens by member, place and
+  model, and the organization's total. Usage is kept per organization.
+
 ## For a member: use it
 
 1. Click **Assistant** in the top bar. On a phone, it is the speech-bubble button.

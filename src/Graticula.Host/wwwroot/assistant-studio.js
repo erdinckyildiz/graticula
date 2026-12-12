@@ -206,6 +206,33 @@
     }
   }
 
+  /** A date the server gave as an instant, as a person reads it, in UTC because the budget resets in UTC. */
+  function asstResetWords(instant) {
+    const at = new Date(instant);
+    if (Number.isNaN(at.getTime())) return "the first of next month (UTC)";
+    return `${at.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })} (UTC)`;
+  }
+
+  /**
+   * What the panel says of the monthly token budget (ADR-348 §6): nothing until 80% of the tighter limit is used, then how
+   * much and when it resets; at the limit, that it is paused. The words carry the state, never a colour alone.
+   */
+  function asstBudgetNotice(budget) {
+    if (!budget || !(Number(budget.limit) > 0)) return null;
+    const used = Number(budget.used) || 0;
+    const limit = Number(budget.limit);
+    const number = n => n.toLocaleString("en-US");
+    const whose = budget.scope === "organization" ? "Your organization's monthly assistant budget" : "Your monthly assistant allowance";
+    const resets = asstResetWords(budget.resets);
+    if (used >= limit) {
+      return { spent: true, text: `${whose} is used up (${number(used)} of ${number(limit)} tokens). The assistant is paused until ${resets}.` };
+    }
+    const percent = Math.floor((used / limit) * 100);
+    return percent >= 80
+      ? { spent: false, text: `${whose} is ${percent}% used (${number(used)} of ${number(limit)} tokens). It resets on ${resets}.` }
+      : null;
+  }
+
   /** Whether every waiting change has an answer, so the turn can go on. */
   const asstAllDecided = (pending, decisions) =>
     Array.isArray(pending) && pending.length > 0 && pending.every(p => Object.prototype.hasOwnProperty.call(decisions || {}, p.id));
@@ -357,7 +384,7 @@
   const pure = {
     asstResultTable, asstResultWords, asstCell,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstAttachName, asstAttachNote, asstStatusWords, asstAllDecided, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
+    asstAttachName, asstAttachNote, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -377,6 +404,31 @@
   let asstDecisions = {};
   let asstBusy = false;
   let asstOpener = null;
+  /** Whether this month's budget is used up, so that sending is off until it resets. */
+  let asstSpent = false;
+
+  /** Says the budget when 80% of it is used, and turns sending off when all of it is. */
+  function asstDrawBudget(budget) {
+    const notice = asstBudgetNotice(budget);
+    const line = $("asstBudget");
+    asstSpent = !!(notice && notice.spent);
+    if (line) {
+      line.hidden = !notice;
+      line.textContent = notice ? notice.text : "";
+    }
+    // Not `disabled` on the field: a disabled field cannot be reached, and the reason is in the line it is described by.
+    $("asstInput")?.toggleAttribute("readonly", asstSpent);
+    const send = $("asstSend");
+    if (send) { send.disabled = asstSpent; }
+  }
+
+  /** Reads the budget again, after a turn has spent from it. */
+  async function asstBudgetRefresh() {
+    try {
+      const answer = await root.api("/content/assistant");
+      if (answer) asstDrawBudget(answer.budget);
+    } catch { /* the next turn says it if it is spent */ }
+  }
 
   function asstRead() {
     try {
@@ -650,6 +702,7 @@
 
   async function asstTurn(message, decisions) {
     if (asstBusy) return;
+    if (message && asstSpent) { asstSay($("asstBudget")?.textContent || "This month's assistant budget is used up.", true); return; }
     asstBusy = true;
     $("asstPanel")?.setAttribute("aria-busy", "true");
     $("asstSend")?.setAttribute("aria-disabled", "true");
@@ -684,6 +737,7 @@
       if (message && $("asstInput") && !$("asstInput").value) $("asstInput").value = message;
       const own = e && Array.isArray(e.details) && e.details.length ? ` (${e.details[0]})` : "";
       asstSay(e && e.message ? e.message + own : "The assistant could not be reached. Try again.", true);
+      if (e && e.status === 429) asstBudgetRefresh();
       // The redraw replaced the button that had the focus (ux re-check 2026-12-12): give it back to the decision, or to
       // the message box.
       const back = document.querySelector('#asstPending button[aria-pressed="true"]')
@@ -694,6 +748,7 @@
       $("asstPanel")?.removeAttribute("aria-busy");
       $("asstSend")?.removeAttribute("aria-disabled");
     }
+    asstBudgetRefresh();
   }
 
   /** Undoes one step through the server, marks it, and keeps a note the next message carries to the model. */
@@ -761,6 +816,7 @@
     try { mode = localStorage.getItem(ASST_MODE_KEY) === "direct" ? "direct" : "confirm"; } catch { /* storage refused */ }
     const radio = document.querySelector(`input[name="asstMode"][value="${mode}"]`);
     if (radio) radio.checked = true;
+    asstDrawBudget(answer.budget);
     asstRead();
   }
 
@@ -854,6 +910,7 @@
     if (!(event.target instanceof Element) || event.target.id !== "asstForm") return;
     event.preventDefault();
     if (asstBusy) return;
+    if (asstSpent) { asstSay($("asstBudget")?.textContent || "This month's assistant budget is used up.", true); return; }
     const input = $("asstInput");
     const text = (input?.value || "").trim();
     if (!text) { asstSay("Write a message first.", true); input?.focus(); return; }
