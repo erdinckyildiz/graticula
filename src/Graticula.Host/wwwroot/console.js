@@ -3383,6 +3383,7 @@ const PRIVILEGE_LABELS = {
   "content:registerDataStore": "Register data stores",
   "features:edit": "Edit features",
   "features:fullEdit": "Edit any feature",
+  "features:useAssistant": "Use the assistant",
   "sharing:shareToOrganization": "Share with the organization",
   "sharing:shareToAllOrganizations": "Share with all organizations",
   "sharing:shareToPublic": "Share publicly",
@@ -4548,6 +4549,7 @@ function openScreen(surface, screen, folder) {
   if (screen === "general") {
     section("organization", loadOrganizationProfile); loadOrgComments();
     if (typeof mcpSetLoad === "function") mcpSetLoad(may("admin:manageServer"));
+    if (typeof asstSetLoad === "function") asstSetLoad(may("admin:manageServer"));
   }
   if (screen === "orgsettings") section("settings", loadOrgSettings);
   if (screen === "orggeocoding" && typeof loLoad === "function") section("geocoding", loLoad);
@@ -7389,6 +7391,11 @@ function drawMapAbout(editing = false) {
         <button type="button" class="ghost" id="mapEditCancel">Cancel</button></div>
       <p class="hint" id="mapAboutSays" role="status" aria-live="polite"></p>`;
     $("mapEditTitle").focus();
+    // ADR-348 §4: Suggest, from the map's layers as its document names them.
+    if (typeof asstHelpDetailsAttach === "function") {
+      asstHelpDetailsAttach({ title: $("mapEditTitle"), snippet: $("mapEditSnippet"), description: $("mapEditDescription"), tags: $("mapEditTags") },
+        { after: $("mapEditTitle").closest(".stacked"), context: () => mapHelperContext(map) });
+    }
     return;
   }
 
@@ -7405,6 +7412,20 @@ function drawMapAbout(editing = false) {
     ${itemCategoriesLine(itemOf("map") || map, "map")}
     <p class="hint" id="mapAboutSays" role="status" aria-live="polite"></p>`;
   paintPreviews();
+}
+
+/** What the details helper is told about a web map: what the editor holds, and the layers and basemap it draws. */
+function mapHelperContext(map) {
+  let doc = {};
+  try { doc = typeof map.document === "string" ? JSON.parse(map.document) : map.document || {}; } catch { doc = {}; }
+  const layer = l => ({ title: l.title || null, url: l.url || null, type: l.layerType || null,
+    ...(l.layers ? { layers: l.layers.slice(0, 20).map(layer) } : {}) });
+  return {
+    item: { kind: "web map", title: $("mapEditTitle")?.value || map.title, snippet: $("mapEditSnippet")?.value || null,
+      description: $("mapEditDescription")?.value || null, tags: ($("mapEditTags")?.value || "").split(",").map(t => t.trim()).filter(Boolean) },
+    layers: (doc.operationalLayers || []).slice(0, 40).map(layer),
+    basemap: doc.baseMap?.title || null,
+  };
 }
 
 /** Saves the map with one thing changed, sending the rest as the server last gave it. */
@@ -10675,6 +10696,29 @@ function editDescription(qualified) {
     </div>`;
 
   $("describeTitle").focus();
+  // ADR-348 §4: Suggest, when the organization gave the details helper a connection.
+  if (typeof asstHelpDetailsAttach === "function") {
+    asstHelpDetailsAttach({ title: $("describeTitle"), description: $("describeText"), tags: $("describeTags") },
+      { after: $("describeTitleHint"), context: () => serviceHelperContext(qualified, item) });
+  }
+}
+
+/**
+ * What the details helper is told about a service: the item, and each layer's fields read from its FeatureServer
+ * (names, aliases, types; no rows), at most twenty layers of sixty fields — enough to say what it holds.
+ */
+async function serviceHelperContext(qualified, item) {
+  const context = { item: { kind: "service", name: bareOf(item || { name: qualified }), title: $("describeTitle")?.value || item?.title || null,
+    description: $("describeText")?.value || null, tags: ($("describeTags")?.value || "").split(",").map(t => t.trim()).filter(Boolean),
+    credits: $("describeCredits")?.value || null } };
+  try {
+    const read = await api(`/rest/services/${qualified.split("/").map(encodeURIComponent).join("/")}/FeatureServer/layers?f=json`);
+    context.layers = [...(read.layers || []), ...(read.tables || [])].slice(0, 20).map(l => ({
+      name: l.name, type: l.type, geometryType: l.geometryType || null,
+      fields: (l.fields || []).slice(0, 60).map(f => ({ name: f.name, alias: f.alias !== f.name ? f.alias : undefined, type: f.type })),
+    }));
+  } catch { /* a service that is not a feature service says what its item says */ }
+  return context;
 }
 
 /** Whether a save of the description, credits and tags is under way — so a second click sends nothing. */
@@ -35074,6 +35118,8 @@ $("signout").addEventListener("click", async event => {
 
   token = null;
   sessionStorage.removeItem("gis-token");
+  // ADR-346: the conversation was this member's; the next one to sign in on this tab does not inherit it.
+  sessionStorage.removeItem("gis-assistant");
 
   // <b>And the attribute, so the page it navigates to paints the sign-in screen.</b> The
   // navigation below is a fresh load and the head script reads storage again, which is now
@@ -35325,6 +35371,8 @@ async function start() {
   drawFactorNotice();
   drawLegend();
   drawBasemapControl();
+  // ADR-346: the assistant's buttons appear only where the organization has one.
+  if (typeof asstLoad === "function") asstLoad();
 
   // <b>Each section fails on its own.</b> This was one Promise.all, so a single
   // refused endpoint rejected the whole boot and the console showed nothing at
@@ -36382,6 +36430,13 @@ function drawDocAbout(editing = false) {
         <button type="button" class="ghost" id="docEditCancel">Cancel</button></div>
       <p class="hint" id="docAboutSays" role="status" aria-live="polite"></p>`;
     $("docEditTitle").focus();
+    // ADR-348 §4: Suggest, from what the item says of itself; the file's content is not read or sent.
+    if (typeof asstHelpDetailsAttach === "function") {
+      asstHelpDetailsAttach({ title: $("docEditTitle"), snippet: $("docEditSnippet"), description: $("docEditDescription"), tags: $("docEditTags") },
+        { after: $("docEditTitle").closest(".stacked"), context: () => ({ item: { kind: doc.type || "file", title: $("docEditTitle").value,
+          fileName: doc.fileName || null, url: doc.url || null, snippet: $("docEditSnippet").value || null,
+          description: $("docEditDescription").value || null, tags: $("docEditTags").value.split(",").map(t => t.trim()).filter(Boolean) } }) });
+    }
     return;
   }
 
@@ -37987,6 +38042,22 @@ async function drawFormInbox(f, had) {
     <p class="formact"><button type="button" class="primary" id="formInboxSave">Save Inbox settings</button></p>
     <p class="hint" id="formInboxSays" role="status" aria-live="polite"></p>`;
   if (kept && $(kept) && section.contains($(kept))) $(kept).focus();
+  // ADR-348 §4: the filter helper, told the form layer's columns and what ${username} stands for.
+  if (typeof asstHelpAttach === "function") {
+    asstHelpAttach($("formInboxFilter"), {
+      place: "filter",
+      ask: "Describe which records each person gets",
+      after: $("formInboxFilterHint"),
+      // A filter without ${username} gives everyone the same records: said, since that is a different Inbox (ux review 2026-12-12).
+      check: (before, after) => /\$\{username\}/.test(before) && !/\$\{username\}/.test(after)
+        ? "This filter no longer uses ${username}, so everyone with the Inbox gets the same records." : null,
+      context: () => ({
+        layers: (f.read.publication?.layers || []).slice(0, 10).map(l => ({ name: l.name || l.table || null, fields: Object.keys(l.columns || {}).slice(0, 120) })),
+        note: "This is a Survey123 Inbox filter. ${username} stands for the signed-in person and may be used as a value, "
+          + "for example created_user = ${username}. created_user, created_date, last_edited_user and last_edited_date are kept by the server.",
+      }),
+    });
+  }
 }
 
 /** Save, in the form's Inbox: the server's refusal is said beside the field it is about, and focus goes to that field. */

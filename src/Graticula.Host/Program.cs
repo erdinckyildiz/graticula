@@ -342,6 +342,9 @@ public static class Program
         builder.Services.AddSingleton(_ => new SecretProtector(
             settings.SecretKeyVersion, Convert.FromBase64String(settings.SecretKeyBase64)));
 
+        // ADR-346: Studio's assistant reaches a provider through this; tests put a stand-in in its place.
+        builder.Services.AddSingleton<Graticula.Host.Assistant.IAssistantModels, Graticula.Host.Assistant.AssistantModels>();
+
         /*
           <b>Default pool settings, and a twenty-second `ConnectionIdleLifetime` was tried here
           and taken out again.</b> [D-110](../../docs/architecture-debt.md): the background
@@ -899,6 +902,10 @@ public static class Program
         // <b>The server's own settings, and the page size read from them — V-70, ADR-084.</b>
         builder.Services.AddSingleton<IServerSettingStore>(services =>
             new PostgresServerSettingStore(services.GetRequiredService<NpgsqlDataSource>()));
+
+        // ADR-348 §6: the assistant's tokens, counted per organisation and member and month, for its monthly budget.
+        builder.Services.AddSingleton<IAssistantUsageStore>(services =>
+            new PostgresAssistantUsageStore(services.GetRequiredService<NpgsqlDataSource>()));
 
         // ADR-087: shared domains, in the same store.
         builder.Services.AddSingleton<IFieldDomainStore>(services =>
@@ -3619,6 +3626,7 @@ public static class Program
         HostedDataEndpoints.Map(app);
         OAuthEndpoints.Map(app);
         Graticula.Host.Mcp.McpEndpoints.Map(app);  // ADR-341: AI clients over the Model Context Protocol
+        Graticula.Host.Assistant.AssistantEndpoints.Map(app);  // ADR-346: the assistant inside Studio
         ArcGisAdminEndpoints.Map(app);
         TenantEndpoints.Map(app);
         PartnershipEndpoints.Map(app);

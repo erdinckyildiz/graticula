@@ -3081,6 +3081,8 @@ document.addEventListener("keydown", event => {
 /** Asks what is at a point, as a click does — unless the map is measuring, drawing or holding an unsaved edit. */
 function wmIdentifyAt(coordinate) {
   if (wmMeasuring || wmAdding.draw) return;
+  // ADR-348 §3: a point marked for the assistant is not a question about what is there.
+  if (typeof wmaMarking === "function" && wmaMarking()) return;
   // The click that placed a new point arrives here too, a moment after the form it opened (design review 2026-10-01).
   if (wmEditing.key && (wmIdentified.get(wmEditing.key) || {}).isNew) return;
   if (!wmMayLeaveEdit()) return;
@@ -3434,7 +3436,11 @@ function wmOpenSheet(open) {
   // panels, their rails and any map either — Layers opened beside a tool left the map 0 px wide and the page scrolling
   // sideways, whatever the tool (ADR-313 third review, 2026-11-23) — so the tool gives way, as Layers does when a tool
   // opens below 1,100 px.
-  if (open && (WM_PHONE.matches || window.innerWidth < 1000) && wmSide.tool) wmCloseTool();
+  if (open && (WM_PHONE.matches || window.innerWidth < 1000)) {
+    // The assistant (ADR-348 §3) has the right panel's place, and gives it up the same way.
+    if (typeof wmaLeave === "function") wmaLeave();
+    if (wmSide.tool) wmCloseTool();
+  }
   // <b>No tool is selected while its panel is closed</b> (UX sweep round 2, N6): a selected tab whose panel is not
   // there is what a screen reader announced. The roving tabindex stays on the last one, so Tab still lands on it.
   for (const tab of WM_TABS) {
@@ -3538,7 +3544,8 @@ function wmSelectLayer(layer, focus) {
   if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(wmSide.tool, layer ? layer.id : null)) return;
   wmSide.layer = layer ? layer.id : null;
   // Selecting a layer shows what it is, as ArcGIS Map Viewer opens Properties; an open layer tool follows the selection.
-  if (layer && !WM_LAYER_TOOLS.includes(wmSide.tool) && !WM_PHONE.matches) wmOpenTool("properties");
+  // — unless the assistant has the panel: a person talking to it who selects a layer has not asked to leave it (ADR-348 §3).
+  if (layer && !WM_LAYER_TOOLS.includes(wmSide.tool) && !WM_PHONE.matches && !(typeof wmaIsOpen === "function" && wmaIsOpen())) wmOpenTool("properties");
   wmDrawLayerList();
   if (focus) wm$(focus)?.focus();
 }
@@ -3546,6 +3553,8 @@ function wmSelectLayer(layer, focus) {
 function wmOpenTool(tool, focus = false) {
   if (typeof wmpdMayLeave === "function" && !wmpdMayLeave(tool, wmSide.layer)) return;
   if (tool !== "popup" && typeof wmpdLeft === "function") wmpdLeft();
+  // ADR-348 §3: the right panel is the tool's or the assistant's, not both.
+  if (typeof wmaLeave === "function") wmaLeave();
   if (WM_LAYER_TOOLS.includes(tool) && !wmSelectedLayer()) {
     // A layer tool with nothing selected takes the top layer: the one a reader sees first in the list.
     const top = wmLayers()[wmLayers().length - 1];
@@ -3601,6 +3610,8 @@ wm$("rtools").addEventListener("click", event => {
   const button = event.target.closest("button[data-tool]");
   if (!button) return;
   const tool = button.dataset.tool;
+  // ADR-348 §3: the assistant's button is in the toolbar and in its arrow-key stops, but assistant-studio.js opens its panel.
+  if (tool === "assistant") return;
   const same = wmSide.tool === tool || (WM_PHONE.matches && tool === "properties" && WM_LAYER_TOOLS.includes(wmSide.tool));
   if (same) wmCloseTool(); else wmOpenTool(tool);
 });
@@ -4431,7 +4442,10 @@ async function wmStart() {
     : "A new, empty map. Add layer lists the layers you can read.");
 }
 
-wmStart().catch(e => wmSay(`The map could not start: ${e.message || e}`, true));
+wmStart().catch(e => wmSay(`The map could not start: ${e.message || e}`, true)).finally(() => {
+  // ADR-348 §3: whether this member has the assistant on a map is asked once the sign-in has settled.
+  if (typeof asstLoad === "function") asstLoad();
+});
 
 
 // ---------------------------------------------------------------- labels (ADR-117)

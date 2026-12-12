@@ -10,6 +10,8 @@
 
 ---
 
+> *(Extended 2026-12-12 by [ADR-347](ADR-347-mcp-changes-existing-items.md): `update_item`, `update_web_map`, `update_form` and `update_dashboard` change an item that exists, by the same routes, and answer with the `before` that restores it. §5.5 (c) — that a dashboard is made empty — is unchanged; `update_dashboard` adds widgets afterwards.)*
+
 ## 1. Context
 
 The owner asked whether an AI client connected to Graticula could *make* things: *"claude bağladığımız graticula
@@ -19,7 +21,9 @@ person who says *"make a field form for the trees layer"* gets an explanation in
 
 Asked which items, the owner chose all three that Studio makes from a layer — forms, web maps and dashboards — over
 forms alone (2026-12-12). They also asked for the same thing **inside** Graticula, without leaving it, from Claude and
-from ChatGPT; that is a later ADR. It uses these same tools in process, which is why they come first.
+from ChatGPT; that is a later ADR. It uses these same tools in process, which is why they come first. *(That ADR is
+[ADR-346](ADR-346-an-assistant-inside-studio.md), 2026-12-12: Studio's assistant runs these tools in process for the
+signed-in member, with the organization's own Anthropic or OpenAI key.)*
 
 ## 2. Alternatives considered
 

@@ -102,6 +102,13 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="9.0.22" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
   </ItemGroup>
+  <ItemGroup Label="AI providers, for Studio's assistant (ADR-346): behind IAssistantModel">
+    <!-- The official SDKs of the two providers an organization may enter a key for. Anthropic is Apache-2.0, OpenAI
+         is MIT. Referenced only from Graticula.Host, and only the two adapters under Assistant/ may name their types;
+         AssistantPortTests fails the build if one appears anywhere else. -->
+    <PackageVersion Include="Anthropic" Version="13.20.0" />
+    <PackageVersion Include="OpenAI" Version="2.15.0" />
+  </ItemGroup>
   <ItemGroup Label="Rendering â€” Tier 2, behind our own port, in the serving process">
     <!-- ADR-041. The only rasteriser in this repository, and the first native
          binary admitted into the process that answers public requests.

@@ -58,11 +58,14 @@ internal static class WebhookTargets
     /// <param name="url">The URL, when it is one.</param>
     /// <param name="error">Why not, a sentence a caller can be shown.</param>
     /// <param name="resolve">Resolves a name; the system resolver when null. For tests.</param>
+    /// <param name="rule">Whose rule it is, for the sentences; a webhook's when null.</param>
     /// <returns>Whether it may be posted to.</returns>
     internal static bool TryCheck(
-        string? text, bool allowPrivate, out Uri? url, out string? error, Func<string, IPAddress[]>? resolve = null)
+        string? text, bool allowPrivate, out Uri? url, out string? error, Func<string, IPAddress[]>? resolve = null,
+        OutboundRule? rule = null)
     {
         url = null;
+        rule ??= OutboundRule.Webhook;
 
         if (string.IsNullOrWhiteSpace(text) || text.Length > MaximumLength
             || !Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? parsed))
@@ -73,13 +76,13 @@ internal static class WebhookTargets
 
         if (parsed.Scheme != Uri.UriSchemeHttps && parsed.Scheme != Uri.UriSchemeHttp)
         {
-            error = "A webhook posts over HTTPS; the URL must start with https://.";
+            error = $"{rule.Subject} over HTTPS; the URL must start with https://.";
             return false;
         }
 
         if (parsed.UserInfo.Length > 0)
         {
-            error = "A webhook URL may not carry a user name or password; a receiver checks the signature instead.";
+            error = $"The URL may not carry a user name or password; {rule.Credentials}";
             return false;
         }
 
@@ -111,7 +114,7 @@ internal static class WebhookTargets
             return false;
         }
 
-        if (Refusal(parsed.Scheme == Uri.UriSchemeHttp, addresses, allowPrivate) is { } refused)
+        if (Refusal(parsed.Scheme == Uri.UriSchemeHttp, addresses, allowPrivate, rule) is { } refused)
         {
             error = $"'{host}' {refused}";
             return false;
@@ -129,27 +132,29 @@ internal static class WebhookTargets
     /// <param name="plainHttp">Whether the URL is <c>http://</c>.</param>
     /// <param name="addresses">Every address the name resolved to.</param>
     /// <param name="allowPrivate">Whether a private address is allowed.</param>
+    /// <param name="rule">Whose rule it is, for the sentences; a webhook's when null.</param>
     /// <returns>The end of a sentence that starts with the host, or null.</returns>
-    internal static string? Refusal(bool plainHttp, IPAddress[] addresses, bool allowPrivate)
+    internal static string? Refusal(bool plainHttp, IPAddress[] addresses, bool allowPrivate, OutboundRule? rule = null)
     {
+        rule ??= OutboundRule.Webhook;
+
         // Every address, not the first: a name that answers one public and one private address is connected to
         // whichever the resolver puts first on the day, and the check must hold for both.
         if (!allowPrivate && addresses.FirstOrDefault(RemoteGeoParquetLocations.IsPrivate) is { } inward)
         {
-            return $"resolves to {inward}, which is a private, loopback or link-local address. A webhook posts from "
-                + "inside this server's network, so an address there is refused unless the deployment sets "
-                + "Graticula:WebhooksAllowPrivate.";
+            return $"resolves to {inward}, which is a private, loopback or link-local address. {rule.Subject} from "
+                + $"inside this server's network, so an address there is refused unless the deployment sets {rule.Setting}.";
         }
 
         if (plainHttp && !allowPrivate)
         {
-            return "is addressed with http://; a webhook posts over HTTPS.";
+            return $"is addressed with http://, and {char.ToLowerInvariant(rule.Subject[0])}{rule.Subject[1..]} over HTTPS.";
         }
 
         if (plainHttp && addresses.FirstOrDefault(a => !RemoteGeoParquetLocations.IsPrivate(a)) is { } outward)
         {
             return $"resolves to {outward}, a public address, and is addressed with http://. Plain HTTP is allowed only to "
-                + "a receiver on the deployment's own network; one on the internet is HTTPS.";
+                + "an address on the deployment's own network; one on the internet is HTTPS.";
         }
 
         return null;
@@ -160,8 +165,10 @@ internal static class WebhookTargets
     /// connection opened only to an address the rule allows.
     /// </summary>
     /// <param name="allowPrivate">Whether a private address is allowed.</param>
+    /// <param name="rule">Whose rule it is, for the sentences; a webhook's when null.</param>
+    /// <param name="connections">The most connections to one server: four for a webhook's deliveries.</param>
     /// <returns>The handler.</returns>
-    internal static SocketsHttpHandler Handler(bool allowPrivate) => new()
+    internal static SocketsHttpHandler Handler(bool allowPrivate, OutboundRule? rule = null, int connections = 4) => new()
     {
         AllowAutoRedirect = false,
         UseProxy = false,
@@ -169,15 +176,15 @@ internal static class WebhookTargets
         ConnectTimeout = ConnectTimeout,
         PooledConnectionLifetime = TimeSpan.FromMinutes(2),
         PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
-        MaxConnectionsPerServer = 4,
+        MaxConnectionsPerServer = connections,
         MaxResponseHeadersLength = 16,
         MaxResponseDrainSize = 16 * 1024,
         ResponseDrainTimeout = TimeSpan.FromSeconds(2),
-        ConnectCallback = (context, cancellation) => ConnectAsync(context, allowPrivate, cancellation),
+        ConnectCallback = (context, cancellation) => ConnectAsync(context, allowPrivate, rule ?? OutboundRule.Webhook, cancellation),
     };
 
     private static async ValueTask<Stream> ConnectAsync(
-        SocketsHttpConnectionContext context, bool allowPrivate, CancellationToken cancellation)
+        SocketsHttpConnectionContext context, bool allowPrivate, OutboundRule rule, CancellationToken cancellation)
     {
         string host = context.DnsEndPoint.Host;
         IPAddress[] addresses = IPAddress.TryParse(host.Trim('[', ']'), out IPAddress? literal)
@@ -191,7 +198,7 @@ internal static class WebhookTargets
             throw new WebhookTargetRefusedException($"'{host}' does not resolve to any address.");
         }
 
-        if (Refusal(plainHttp, addresses, allowPrivate) is { } refused)
+        if (Refusal(plainHttp, addresses, allowPrivate, rule) is { } refused)
         {
             throw new WebhookTargetRefusedException($"'{host}' {refused}");
         }
@@ -210,6 +217,24 @@ internal static class WebhookTargets
             throw;
         }
     }
+}
+
+/// <summary>
+/// Whose outward connection a <see cref="WebhookTargets"/> check is for, so its sentences name the right thing and the
+/// right setting: one rule, kept by a webhook, a client metadata document and the assistant's own endpoint (ADR-348).
+/// </summary>
+/// <param name="Subject">What connects, as the start of a sentence: <c>A webhook posts</c>.</param>
+/// <param name="Setting">The deployment setting that allows a private address.</param>
+/// <param name="Credentials">Why a URL carries no user name or password, after a semicolon.</param>
+internal sealed record OutboundRule(string Subject, string Setting, string Credentials)
+{
+    /// <summary>A webhook's: ADR-266 §4.</summary>
+    public static OutboundRule Webhook { get; } =
+        new("A webhook posts", "Graticula:WebhooksAllowPrivate", "a receiver checks the signature instead.");
+
+    /// <summary>The assistant's endpoint when it is an OpenAI-compatible server: ADR-348.</summary>
+    public static OutboundRule Assistant { get; } =
+        new("The assistant connects", "Graticula:AssistantAllowPrivate", "enter the key in its own field.");
 }
 
 /// <summary>A delivery refused at the moment of connecting, because its target is one a webhook may not reach.</summary>

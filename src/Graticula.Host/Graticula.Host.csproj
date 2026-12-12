@@ -111,6 +111,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" />
     <PackageReference Include="ITfoxtec.Identity.Saml2" />
     <PackageReference Include="SharpCompress" />
+    <PackageReference Include="Anthropic" />
+    <PackageReference Include="OpenAI" />
   </ItemGroup>
   <!-- ADR-223: grapy, the library users' toolboxes run against, beside the server so the runner finds it at
        <base>/grapy/grapy (Graticula:Tools:Grapy). Python source, copied as it is. -->

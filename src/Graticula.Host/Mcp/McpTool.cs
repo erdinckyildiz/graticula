@@ -204,6 +204,13 @@ internal sealed class Schema
     public Schema Integer(string name, string description, bool required = false) =>
         Add(name, new JsonObject { ["type"] = "integer", ["description"] = description }, required);
 
+    /// <summary>A number property.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="description">What it is.</param>
+    /// <returns>This.</returns>
+    public Schema Number(string name, string description) =>
+        Add(name, new JsonObject { ["type"] = "number", ["description"] = description }, false);
+
     /// <summary>A boolean property.</summary>
     /// <param name="name">Its name.</param>
     /// <param name="description">What it is.</param>
@@ -300,6 +307,19 @@ internal static class Arguments
             JsonValue v when v.TryGetValue(out double d) && d == Math.Floor(d) && d is >= int.MinValue and <= int.MaxValue => (int)d,
             JsonValue v when v.TryGetValue(out string? s) && int.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out int p) => p,
             _ => throw new McpArgumentException($"'{name}' must be an integer."),
+        };
+
+    /// <summary>An optional number.</summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The value, or null.</returns>
+    public static double? Number(this JsonObject arguments, string name) =>
+        arguments[name] switch
+        {
+            null => null,
+            JsonValue v when v.TryGetValue(out double d) && double.IsFinite(d) => d,
+            JsonValue v when v.TryGetValue(out string? s) && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double p) && double.IsFinite(p) => p,
+            _ => throw new McpArgumentException($"'{name}' must be a number."),
         };
 
     /// <summary>An optional boolean.</summary>

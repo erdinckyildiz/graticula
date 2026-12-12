@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(154);
+    public static SchemaVersion ComponentSchemaVersion => new(156);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -182,6 +182,8 @@ public static class PlatformMigrations
         ARemoteAiClientSignsInV152,
         AClientIdIsAnOrganisationsOwnV153,
         ASignInsAccessTokensGoWithItV154,
+        TheBuiltInRolesUseTheAssistantV155,
+        TheAssistantsTokensAreCountedV156,
     ]);
 
     /// <summary>
@@ -790,6 +792,72 @@ public static class PlatformMigrations
     /// until this migration. Every statement can run twice: the key swap runs only while the key is still the old one.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Every built-in role but the viewer holds <c>features:useAssistant</c> — ADR-348 §5: who may use the assistant is a
+    /// role's, as ArcGIS's assistants are.
+    /// </summary>
+    /// <remarks>
+    /// Built-in roles' privileges were written once, from the code of the day, so a store older than this has the privilege
+    /// nowhere — the reason migration 108 wrote <c>sharing:shareToAllOrganizations</c>. The built-in roles are the
+    /// deployment's (migration 106), so the rows carry no organisation. <b>A custom role is left as its administrator made
+    /// it</b>: it is given the assistant by an administrator, not by an upgrade. <b>Expand</b>: an older reader does not know
+    /// the name and lists nothing for it.
+    /// </remarks>
+    private static Migration TheBuiltInRolesUseTheAssistantV155 => Migration.Expand(
+        new SchemaVersion(155),
+        "Every built-in role but the viewer may use the assistant (ADR-348).",
+
+        """
+        insert into role_privilege (role_name, privilege)
+        select r.name, 'features:useAssistant'
+          from role r
+         where r.name in ('data_editor', 'user', 'publisher', 'administrator') and r.tenant_id is null
+        on conflict do nothing
+        """);
+
+    /// <summary>
+    /// The tokens the assistant uses are counted per organisation, member, month, place, provider and model, so an
+    /// organisation can set a monthly budget and read what was used (ADR-348 §6).
+    /// </summary>
+    /// <remarks>
+    /// <b>Counts, not a log</b>: one row per key, added to by an upsert, so the table grows with members times places times
+    /// models times months and not with calls. The member is the user name as the turn saw it; the row is not a foreign key,
+    /// so deleting a member leaves the organisation's total whole. Behind the tenant floor from its first day. <b>Expand</b>:
+    /// a table an older node never reads or writes; an older node's calls are simply not counted while it serves them.
+    /// </remarks>
+    private static Migration TheAssistantsTokensAreCountedV156 => Migration.Expand(
+        new SchemaVersion(156),
+        "The assistant's tokens are counted per organisation, member, month, place, provider and model (ADR-348).",
+
+        """
+        create table if not exists assistant_usage (
+            tenant_id     uuid   not null default coalesce(graticula_tenant(), '10000000-0000-0000-0000-000000000001'),
+            month         date   not null,
+            member        text   not null,
+            place         text   not null,
+            provider      text   not null,
+            model         text   not null,
+            input_tokens  bigint not null default 0,
+            output_tokens bigint not null default 0,
+            calls         bigint not null default 0,
+            constraint assistant_usage_pk primary key (tenant_id, month, member, place, provider, model),
+            constraint assistant_usage_month_first check (extract(day from month) = 1),
+            constraint assistant_usage_counts_not_negative check (input_tokens >= 0 and output_tokens >= 0 and calls >= 0)
+        )
+        """,
+
+        "alter table assistant_usage enable row level security",
+
+        "alter table assistant_usage force row level security",
+
+        "drop policy if exists tenant_floor on assistant_usage",
+
+        """
+        create policy tenant_floor on assistant_usage
+            using (graticula_tenant() is null or tenant_id = graticula_tenant())
+            with check (graticula_tenant() is null or tenant_id = graticula_tenant())
+        """);
+
     /// <summary>
     /// Migration 154 — an MCP access token remembers the sign-in it came from, so detecting a replayed refresh token or
     /// authorization code revokes the access tokens of that sign-in as well as its refresh tokens (D-645, ADR-342 §5.6).
