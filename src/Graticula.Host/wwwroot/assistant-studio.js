@@ -340,7 +340,9 @@
   function asstResultTable(item) {
     if (!item || item.kind !== "used" || item.name !== "query_features" || typeof item.result !== "string") return null;
     let answer;
-    try { answer = JSON.parse(item.result); } catch { return null; }
+    // The conversation keeps an answer behind the server's label (McpServer.DataLabel): the JSON starts at its first brace.
+    const at = item.result.indexOf("{");
+    try { answer = JSON.parse(at < 0 ? item.result : item.result.slice(at)); } catch { return null; }
     const features = answer && Array.isArray(answer.features) ? answer.features : [];
     if (!features.length) return null;
     const declared = Array.isArray(answer.fields) ? answer.fields.filter(f => f && f.name) : [];
