@@ -85,6 +85,8 @@ without code, and catalogs. The server already has every one of those operations
 
 *(Extended 2026-12-12 by [ADR-345](ADR-345-mcp-makes-forms-web-maps-and-dashboards.md): three tools that make an item, each the REST call Studio makes.)*
 
+*(And 2026-12-12 by [ADR-347](ADR-347-mcp-changes-existing-items.md): four tools that change an item that exists, each answering with the `before` that restores it.)*
+
 *(And 2026-12-12 by [ADR-346](ADR-346-an-assistant-inside-studio.md): Studio's assistant offers these tools, every one of the read and edit tiers, with no catalog of its own.)*
 
 | Tool | Tier | REST |

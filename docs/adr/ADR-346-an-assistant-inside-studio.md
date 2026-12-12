@@ -112,6 +112,8 @@ The assistant offers the tools `/mcp` would list for the same user, from the rea
 tier is offered only when the administrator turns it on for the assistant. The MCP switch does not decide this: an
 organization may want the assistant and no external MCP clients, or the opposite.
 
+*(Extended 2026-12-12 by [ADR-347](ADR-347-mcp-changes-existing-items.md): the edit tier now also holds `update_item`, `update_web_map`, `update_form` and `update_dashboard`, which change an item that exists. Each answers with a `before` that, sent back to the same tool, restores the item: the assistant's *Undo* is that call. The approval card for them is not written by this ADR; an unknown edit-tier tool is shown by its name and arguments.)*
+
 ### 5.5 A turn
 
 `POST /content/assistant/turn` carries the conversation so far, the user's new message or their answers to the changes
