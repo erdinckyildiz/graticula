@@ -24,6 +24,7 @@ internal sealed record McpCallRecord(string Tool, McpTiers Tier, string? Resourc
 /// <param name="Catalog">
 /// The tool names an MCP catalog offers (ADR-344 §5.3), or null at <c>/mcp</c>, which offers every tool of the tiers on. A
 /// catalog never offers more than <c>/mcp</c> would: its names narrow the listing, and a name that is not a tool is ignored.
+/// Every catalog also offers <see cref="Always"/>, and <see cref="WithTasks"/> once it carries a task, as ArcGIS's do.
 /// </param>
 internal sealed record McpScope(
     McpCaller Caller,
@@ -32,13 +33,33 @@ internal sealed record McpScope(
     Func<McpCallRecord, CancellationToken, Task> Record,
     IReadOnlySet<string>? Catalog = null)
 {
+    /// <summary>
+    /// The tools every catalog offers whatever it names — ArcGIS's Describe Item, Search Portal Content and Describe Layer,
+    /// which a catalog "always includes" (ADR-344 §5.8 (o), INFERRED: the mapping of their names onto ours).
+    /// </summary>
+    public static readonly IReadOnlySet<string> Always = new HashSet<string>(["search_items", "get_item", "describe_service"], StringComparer.Ordinal);
+
+    /// <summary>
+    /// The tools a catalog offers as soon as it carries a task — ArcGIS's Get GP Task Definition and Get GP Task Job Status,
+    /// added with any web tool (ADR-344 §5.8 (o), INFERRED).
+    /// </summary>
+    public static readonly IReadOnlySet<string> WithTasks = new HashSet<string>(["describe_gp_task", "gp_job_status"], StringComparer.Ordinal);
+
+    /// <summary>Whether a tool name is a toolbox's own, <c>{toolbox}__{tool}</c>.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsToolboxTool(string name) => name.Contains("__", StringComparison.Ordinal);
+
     /// <summary>Whether the catalog, if any, offers a tool of this name.</summary>
     /// <param name="name">The tool's name.</param>
     /// <returns>True at <c>/mcp</c>, and in a catalog that names it.</returns>
-    public bool Carries(string name) => Catalog is null || Catalog.Contains(name);
+    public bool Carries(string name) =>
+        Catalog is null || Catalog.Contains(name) || Always.Contains(name) || (CarriesTasks && WithTasks.Contains(name));
 
     /// <summary>Whether the catalog, if any, could carry a toolbox's tool, so the toolboxes are worth reading.</summary>
-    public bool CarriesToolboxTools => Catalog is null || Catalog.Any(n => n.Contains("__", StringComparison.Ordinal));
+    public bool CarriesToolboxTools => Catalog is null || Catalog.Any(IsToolboxTool);
+
+    private bool CarriesTasks => Catalog is not null && (Catalog.Contains("run_gp_task") || Catalog.Any(IsToolboxTool));
 }
 
 /// <summary>

@@ -167,7 +167,8 @@ internal static class McpAuth
     }
 
     /// <summary>
-    /// Whether a <c>resource</c> names this server's MCP endpoint or one of its catalogs, <c>/mcp/{id}</c> — ADR-344 §5.3. A
+    /// Whether a <c>resource</c> names this server's MCP endpoint or one of its catalogs, <c>/mcp/{id}</c> or
+    /// <c>/mcp/default</c> — ADR-344 §5.3, §5.9 (p). A
     /// token asked for either opens both: a catalog narrows what a model is offered, not what its member may do, so it is
     /// not a boundary a token needs to be held to (ADR-344 §5.8 (n), INFERRED).
     /// </summary>
@@ -187,7 +188,7 @@ internal static class McpAuth
         }
 
         string last = want.AbsolutePath.TrimEnd('/').Split('/')[^1];
-        return McpEndpoints.IsCatalogId(last) && IsThisResource(asked, canonical + "/" + last);
+        return (McpEndpoints.IsCatalogId(last) || McpEndpoints.IsDefaultCatalog(last)) && IsThisResource(asked, canonical + "/" + last);
     }
 
     /// <summary>The <c>WWW-Authenticate</c> value for a request that needs a token — RFC 9728 §5.1, RFC 6750 §3.</summary>
@@ -263,7 +264,7 @@ internal static class McpAuth
         // with, is not said here: the document names only where tokens come from, the same for every catalog.
         string? catalog = null;
 
-        if (rest.Split('/') is [.. var head, "mcp", var id] && McpEndpoints.IsCatalogId(id))
+        if (rest.Split('/') is [.. var head, "mcp", var id] && (McpEndpoints.IsCatalogId(id) || McpEndpoints.IsDefaultCatalog(id)))
         {
             catalog = id;
             rest = string.Join('/', [.. head, "mcp"]);

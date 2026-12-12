@@ -122,6 +122,18 @@ internal static class McpEndpoints
         value is { Length: 32 } && value.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f') or (>= 'A' and <= 'F'));
 
     /// <summary>
+    /// The default catalog's name, <c>/mcp/default</c> — ArcGIS Enterprise's address for every tool the organization offers,
+    /// which is not an item. Here it is <c>/mcp</c> under a second address, so a client configured for ArcGIS's reaches it
+    /// (ADR-344 §5.8 (p)).
+    /// </summary>
+    public const string DefaultCatalog = "default";
+
+    /// <summary>Whether a path segment names the default catalog.</summary>
+    /// <param name="value">The segment.</param>
+    /// <returns>Whether it is <c>default</c>, in any case.</returns>
+    public static bool IsDefaultCatalog(string? value) => string.Equals(value, DefaultCatalog, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// The tool names a catalog offers, read as the caller through the portal's own item routes — so a catalog the caller
     /// cannot see is not found, as any item is (ADR-344 §5.3) — or null when there is none to offer.
     /// </summary>
@@ -175,7 +187,9 @@ internal static class McpEndpoints
             edit = (offered & McpTiers.Edit) != 0,
             admin = (offered & McpTiers.Admin) != 0,
             endpoint = McpAuth.ResourceOf(context.Request),
-            tools = tools.Select(t => new { name = t.Name, title = t.Title, tier = t.Tier.ToString().ToLowerInvariant(), description = t.Description }),
+            always = McpScope.Always.Order(StringComparer.Ordinal),
+            withTasks = McpScope.WithTasks.Order(StringComparer.Ordinal),
+            tools =tools.Select(t => new { name = t.Name, title = t.Title, tier = t.Tier.ToString().ToLowerInvariant(), description = t.Description }),
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
 
@@ -305,6 +319,11 @@ internal static class McpEndpoints
 
         InProcessRest rest = new(context, composed);
         IReadOnlySet<string>? carried = null;
+
+        if (IsDefaultCatalog(catalog))
+        {
+            catalog = null;
+        }
 
         if (catalog is not null)
         {

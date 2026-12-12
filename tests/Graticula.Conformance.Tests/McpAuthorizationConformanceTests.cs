@@ -572,6 +572,14 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
                 Assert.Equal(resource, JsonNode.Parse(said)!["resource"]!.GetValue<string>());
             }
 
+            // The default catalog, ArcGIS's /mcp/default, has a document of its own too (ADR-344 §5.8 (p)).
+            using (HttpResponseMessage metadata = await browser.GetAsync($"{root}/.well-known/oauth-protected-resource/mcp/default"))
+            {
+                string said = await metadata.Content.ReadAsStringAsync();
+                Assert.True(metadata.StatusCode == HttpStatusCode.OK, said);
+                Assert.Equal($"{root}/mcp/default", JsonNode.Parse(said)!["resource"]!.GetValue<string>());
+            }
+
             using (HttpRequestMessage anonymous = new(HttpMethod.Post, resource)
             {
                 Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""", Encoding.UTF8, "application/json"),
@@ -611,7 +619,10 @@ public sealed class McpAuthorizationConformanceTests : ArcGisClient
                 using HttpResponseMessage listed = await browser.SendAsync(listing);
                 string said = await listed.Content.ReadAsStringAsync();
                 Assert.True(listed.StatusCode == HttpStatusCode.OK, said);
-                Assert.Equal(["search_items"], JsonNode.Parse(said)!["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()));
+                // What it names, and the three every catalog includes (ADR-344 §5.8 (o)).
+                Assert.Equal(
+                    ["describe_service", "get_item", "search_items"],
+                    JsonNode.Parse(said)!["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).Order(StringComparer.Ordinal));
             }
 
             (HttpStatusCode atDefault, JsonObject? whole, HttpResponseMessage raw) = await McpAsync(browser, root, access, "tools/list");

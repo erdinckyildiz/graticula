@@ -53,12 +53,19 @@ public sealed class AnMcpCatalogOffersItsToolsTests : ArcGisClient
             JsonNode offered = JsonNode.Parse(toolsBody)!;
             Assert.True(offered["enabled"]!.GetValue<bool>());
             Assert.Contains(offered["tools"]!.AsArray(), t => t!["name"]!.GetValue<string>() == "apply_edits" && t["tier"]!.GetValue<string>() == "edit");
+            Assert.Equal(["describe_service", "get_item", "search_items"], offered["always"]!.AsArray().Select(n => n!.GetValue<string>()));
+            Assert.Equal(["describe_gp_task", "gp_job_status"], offered["withTasks"]!.AsArray().Select(n => n!.GetValue<string>()));
 
-            // ---- a catalog of two tools and a name that is not one
+            // ---- the default catalog, /mcp/default, is /mcp under ArcGIS's address (ADR-344 §5.8 (p))
+            string[] everything = await ListedAsync($"{root}/mcp", admin);
+            Assert.Equal(everything, await ListedAsync($"{root}/mcp/default", admin));
+            Assert.Equal(everything, await ListedAsync($"{root}/mcp/Default", admin));
+
+            // ---- a catalog of two tools and a name that is not one, with the three every catalog includes (ADR-344 §5.8 (o))
             catalog = await AddAsync(root, admin, owner, "MCP Catalog", "zz catalog " + run, """{"tools":["search_items","query_features","no_such_tool"]}""");
             string at = $"{root}/mcp/{catalog}";
 
-            Assert.Equal(["query_features", "search_items"], (await ListedAsync(at, admin)).Order(StringComparer.Ordinal));
+            Assert.Equal(["describe_service", "get_item", "query_features", "search_items"], (await ListedAsync(at, admin)).Order(StringComparer.Ordinal));
 
             JsonObject outside = await RpcAsync(at, admin, "tools/call", new JsonObject { ["name"] = "list_services", ["arguments"] = new JsonObject() });
             Assert.True(outside["error"] is JsonObject, $"A tool the catalog does not carry was called: {outside}");
@@ -78,13 +85,16 @@ public sealed class AnMcpCatalogOffersItsToolsTests : ArcGisClient
             (HttpStatusCode shared, string sharedBody) = await PostFormAsync($"{root}/sharing/rest/content/users/{owner}/items/{catalog}/share", admin,
                 new() { ["f"] = "json", ["org"] = "true" });
             Assert.True(shared == HttpStatusCode.OK, sharedBody);
-            Assert.Equal(["query_features", "search_items"], (await ListedAsync(at, token)).Order(StringComparer.Ordinal));
+            Assert.Equal(["describe_service", "get_item", "query_features", "search_items"], (await ListedAsync(at, token)).Order(StringComparer.Ordinal));
 
-            // ---- its content updated: the next listing offers what it now names, within the tiers on
+            // ---- its content updated: the next listing offers what it now names, within the tiers on; a task brings the
+            // two task tools with it, as a web tool does in ArcGIS's
             (HttpStatusCode updated, string updatedBody) = await PostFormAsync($"{root}/sharing/rest/content/users/{owner}/items/{catalog}/update", admin,
-                new() { ["f"] = "json", ["text"] = """{"tools":["list_services","apply_edits","create_member"]}""" });
+                new() { ["f"] = "json", ["text"] = """{"tools":["list_services","apply_edits","run_gp_task","create_member"]}""" });
             Assert.True(updated == HttpStatusCode.OK, updatedBody);
-            Assert.Equal(["apply_edits", "list_services"], (await ListedAsync(at, admin)).Order(StringComparer.Ordinal));
+            Assert.Equal(
+                ["apply_edits", "describe_gp_task", "describe_service", "get_item", "gp_job_status", "list_services", "run_gp_task", "search_items"],
+                (await ListedAsync(at, admin)).Order(StringComparer.Ordinal));
 
             // ---- and its type is listed as the portal names it
             JsonNode item = JsonNode.Parse((await RequestAsync(HttpMethod.Get, $"{root}/sharing/rest/content/items/{catalog}?f=json", admin, null)).Item2)!;

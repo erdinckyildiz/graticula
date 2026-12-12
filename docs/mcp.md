@@ -152,15 +152,24 @@ off by removing its app (*Organization › Apps*) or by switching sign-in off.
 An MCP catalog offers AI clients only the tools you choose, for one task or one team. A model given fewer tools
 chooses better among them.
 
-1. In Studio, **Content › New item › MCP catalog**. Give it a title and tick its tools. Only the tools you are offered now
-   are listed, grouped as Read, Edit and Administration.
-2. Its address is shown when it is made, and on its item page: `https://<your organization>/mcp/<item id>`. Add that
-   address to your client in place of `/mcp`.
+1. In Studio, **Content › New item › MCP catalog**. Under **Catalog details**, give it a name (at most 50
+   characters) and, if you want, a description (at most 1,024), which becomes the item's summary. Under **Catalog
+   components**, tick its tools. Only the tools you are offered now are listed, grouped as Read, Edit and
+   Administration. Then **Create MCP catalog**.
+2. Its URL is shown when it is made, and on its item page under **Details**: `https://<your organization>/mcp/<item id>`.
+   Add that address to your client in place of `/mcp`. **Catalog components › Edit** changes its tools.
 3. Share it like any item. Somebody who cannot see it gets 404 at its address.
 
 A catalog never offers more than `/mcp` would. A tool in a tier the organization turned off is not offered, and
 every tool still runs as the person who connected, with their permissions. Sharing a catalog shares its address, not
 data. A toolbox's tool can be in a catalog by its `<toolbox>__<tool>` name.
+
+As in ArcGIS Enterprise, every catalog also includes `search_items`, `get_item` and `describe_service`, whatever it
+names, and `describe_gp_task` and `gp_job_status` once it has `run_gp_task` or a toolbox's tool. The form shows them
+ticked and locked (ADR-344 §5.8 (o)).
+
+`/mcp/default` is the same as `/mcp`: it is ArcGIS Enterprise's address for the default catalog, so a client set up for
+ArcGIS can be given it unchanged.
 
 Through the portal API, a catalog is an item of type `MCP Catalog` whose text is `{"tools": ["search_items", ...]}`,
 added with `addItem` and changed with `updateItem`. A name that is not a tool is ignored.
