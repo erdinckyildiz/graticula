@@ -340,8 +340,19 @@ function wmpdEditor(layer, k, i, element, facts) {
   let body = "";
   switch (element.type) {
     case "text":
-      body = wmpdText(k, i, "text", "Text — a field in braces is its value", element.text,
-        { area: true, rows: 5, hint: "Basic HTML is allowed. Scripts and styles are removed." }) + wmpdInserts(k, i, facts);
+      // D-619: a rich-text editor over the same property; its HTML view is the textarea this used to be.
+      if (typeof wmrtMarkup === "function") {
+        const id = `pd-${k}-${i}-text`;
+        const area = `<label class="lkind" for="${id}">The text as HTML</label>
+          <textarea id="${id}" rows="6" class="wmf-code" spellcheck="false" data-pd-prop="text" data-pd-layer="${k}" data-pd-index="${i}"
+            data-focus="${id}">${wmpdE(element.text)}</textarea>`;
+        body = wmrtMarkup(id, "Text — a field in braces is its value", element.text, area,
+          "What a pop-up does not draw — scripts, styles, colors set by a page you paste from — is removed. Edit HTML shows the text as HTML.",
+          window.GraticulaPopupElements.sanitize) + wmpdInserts(k, i, facts);
+      } else {
+        body = wmpdText(k, i, "text", "Text — a field in braces is its value", element.text,
+          { area: true, rows: 5, hint: "Basic HTML is allowed. Scripts and styles are removed." }) + wmpdInserts(k, i, facts);
+      }
       break;
     case "fields":
       body = wmpdFieldsEditor(k, i, element, facts);
@@ -607,6 +618,8 @@ function wmpdOnClick(event) {
       const area = document.getElementById(`pd-${k}-${i}-text`);
       if (!element || !area) break;
       const token = `{${button.dataset.pdName}}`;
+      // The rich editor takes it at its caret, and writes the textarea itself (D-619).
+      if (typeof wmrtInsert === "function" && wmrtInsert(area.id, token)) break;
       const start = area.selectionStart ?? area.value.length;
       const end = area.selectionEnd ?? start;
       area.value = area.value.slice(0, start) + token + area.value.slice(end);

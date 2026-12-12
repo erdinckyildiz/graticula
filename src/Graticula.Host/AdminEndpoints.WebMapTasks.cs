@@ -522,6 +522,8 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        await RaiseLayerDefinitionChangedAsync(context, layer, cancellation, "fields").ConfigureAwait(false);
+
         string Named(string column) => shared.First(o => o.Matches(column)).Domain!.Name;
 
         byte[] configuration = FieldMapsTasks.Configuration(

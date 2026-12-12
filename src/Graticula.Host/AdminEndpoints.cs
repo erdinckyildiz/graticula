@@ -3285,6 +3285,8 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        await RaiseLayerDefinitionChangedAsync(context, layer, cancellation, "timeInfo").ConfigureAwait(false);
+
         // <b>The shape this layer is serving from is cached.</b> Nothing here changes
         // the columns, but the dimension is measured per layer and held for five
         // minutes, so a declaration made now would otherwise take that long to show
@@ -4306,6 +4308,8 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        await RaiseLayerDefinitionChangedAsync(context, owned, cancellation, "drawingInfo").ConfigureAwait(false);
+
         await ForgetThumbnailsAsync(name, published, thumbnails, cancellation).ConfigureAwait(false);
 
         DerivedDrawingInfo derived =
@@ -4420,6 +4424,8 @@ internal static partial class AdminEndpoints
             await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
             return;
         }
+
+        await RaiseLayerDefinitionChangedAsync(context, owned, cancellation, "drawingInfo").ConfigureAwait(false);
 
         await ForgetThumbnailsAsync(name, published, thumbnails, cancellation).ConfigureAwait(false);
 
@@ -13649,6 +13655,25 @@ internal static partial class AdminEndpoints
 
         return false;
     }
+
+    /// <summary>
+    /// D-614: a change Studio makes to a layer's own definition — its title, visible range, time field, drawing, fields or a view's
+    /// query — is the feature service's <c>LayerDefinitionChanged</c> for that layer, as a change to its contingent values has been
+    /// since D-599. The payload names the keys of the layer's document that changed, as
+    /// <c>FeatureServiceDefinitionChanged</c>'s does (ADR-266 §5.2). Raised only by the routes a person uses to change an existing
+    /// layer: a layer being published has no webhook to hear it, and a sweep the server makes of its own is not a person's change.
+    /// </summary>
+    internal static Task RaiseLayerDefinitionChangedAsync(
+        HttpContext context, PublishedLayer layer, CancellationToken cancellation, params string[] keys) =>
+        context.RequestServices.GetService<WebhookRaiser>() is { } raiser
+            ? raiser.RaiseChangeAsync(
+                layer.ServiceId, layer.ServiceName, layer.Folder, layer.LayerIndex, "LayerDefinitionChanged",
+                new System.Text.Json.Nodes.JsonObject
+                {
+                    ["keys"] = new System.Text.Json.Nodes.JsonArray([.. keys.Select(k => System.Text.Json.Nodes.JsonValue.Create(k))]),
+                },
+                cancellation)
+            : Task.CompletedTask;
 
     /// <summary>The named layer, if the caller may change it; the refusal is written when not.</summary>
     /// <param name="context">The request.</param>

@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>7c95e05a</code> · 2026-12-11 22:57</p>
+<p class="stamp">Generated from commit <code>cd4ac252</code> · 2026-12-12 02:02</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">316</div><div class="kpi-l">ADRs</div><div class="kpi-n">96 accepted outright</div></div>
 <div class="kpi good"><div class="kpi-v">846/888</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">30 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">245 answered</div></div>
-<div class="kpi warn"><div class="kpi-v">33</div><div class="kpi-l">open debts</div><div class="kpi-n">426 repaid · 23 waiting on a trigger</div></div>
+<div class="kpi warn"><div class="kpi-v">31</div><div class="kpi-l">open debts</div><div class="kpi-n">428 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">assumptions validated</div><div class="kpi-n">the rest are unproven</div></div>
-<div class="kpi good"><div class="kpi-v">8134</div><div class="kpi-l">tests</div><div class="kpi-n">844 source files, 378,339 lines</div></div>
+<div class="kpi good"><div class="kpi-v">8135</div><div class="kpi-l">tests</div><div class="kpi-n">844 source files, 378,373 lines</div></div>
 </div></section>
 <section><h2>What is left</h2>
 <p class="sub">Three buckets, sorted by who can move them. The sort is derived: an item is the owner's when the question register names them, and an outside reviewer's when the gate says in its own words that it needs somebody who did not write this. Everything else is ours, and it is the only bucket that shrinks by working.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">67 items</span></div><p><b>30 ADR conditions</b> outstanding across 25 decisions — the largest commitment on this page.</p><p><b>33 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">65 items</span></div><p><b>30 ADR conditions</b> outstanding across 25 decisions — the largest commitment on this page.</p><p><b>31 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
@@ -549,14 +549,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-509</td><td>What the first design review of the dashboard screens left.</td><td class="muted-t">The second design review, or a user who meets one</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-536</td><td>A data expression runs in the page over at most 5,000 records a layer, and its ROWIDs are positions.</td><td class="muted-t">A data expression over a layer larger than the cap that a dashboard depends on, or a script that reads ROWID as an…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-564</td><td>A node that remembers an older timeline can be sent to a returned, unfenced old primary.</td><td class="muted-t">A site of several nodes without shared server directories asks for automatic failover, or the case is observed.</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-614</td><td>A layer&#x27;s definition changes other than its contingent values raise no LayerDefinitionChanged.</td><td class="muted-t">A webhook owner asks to hear of one of these changes, or an integration is seen mirroring a layer&#x27;s drawing through…</td><td><span class="pill warn">OPEN</span></td></tr>
-<tr class=""><td class="id">D-619</td><td>A text element in Studio&#x27;s Pop-up panel is written as HTML in a plain text box.</td><td class="muted-t">A user asks for formatting without HTML, or the form designer (ADR-313) needs rich text for its own text element and…</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-624</td><td>An outside transaction that writes elsewhere for over a minute, then writes a synced layer, is missed by sync.</td><td class="muted-t">A deployment writes synced layers from outside the server in long multi-table transactions, or the loss is observed.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-643</td><td>A token handed by hand has no audience.</td><td class="muted-t">The owner wants /mcp to refuse tokens not issued for it.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-644</td><td>A rolling upgrade reads a connector&#x27;s token as a plain ArcGIS session.</td><td class="muted-t">A deployment runs mixed versions with sign-in on.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-646</td><td>A directory sign-in on Linux sometimes fails at once with The LDAP server is unavailable, and why is not known.</td><td class="muted-t">The next failure, read with the new log line and counts; or a report of an LDAP sign-in refused for no reason.</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
-<p class="sub">426 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
+<p class="sub">428 repaid — every one of them kept in the register with what it cost, because a repaid debt is evidence and this page is only the work</p>
 </section>
 <section><h2>Assumptions</h2>
 <p class="sub">Invalidating one triggers a review of every ADR that rests on it. The unvalidated majority is the honest state of the project, not an oversight.</p>
@@ -656,7 +654,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bars">
 <div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3107</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:39.1%"></div></div><div class="bar-n">1214</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:35.0%"></div></div><div class="bar-n">1088</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:35.0%"></div></div><div class="bar-n">1089</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:21.2%"></div></div><div class="bar-n">658</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:20.2%"></div></div><div class="bar-n">627</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.9%"></div></div><div class="bar-n">495</div></div>
@@ -717,6 +715,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>cd4ac252</code><time>2026-12-12</time><span>A pop-up&#x27;s text element is written in a rich-text editor, not as HTML in a textarea (D-619)</span></li>
+<li><code>d2af82d6</code><time>2026-12-12</time><span>A layer&#x27;s title, range, time field, drawing, fields and view query raise LayerDefinitionChanged (D-614)</span></li>
+<li><code>94a4e59b</code><time>2026-12-12</time><span>A replayed refresh token or code revokes the access tokens of its sign-in too (D-645, migration 154)</span></li>
 <li><code>7c95e05a</code><time>2026-12-11</time><span>README at 2.0.3</span></li>
 <li><code>cde3d3b6</code><time>2026-12-11</time><span>MCP catalogs are items with an address of their own, and /mcp speaks 2026-07-28 beside 2025-11-25 (ADR-344 step 3, D-634)</span></li>
 <li><code>878c2b01</code><time>2026-12-11</time><span>A toolbox tagged mcp offers its tools to AI clients, read as the caller (ADR-344 step 2, conditions 1 and 2)</span></li>
@@ -728,9 +729,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>11d1d87b</code><time>2026-12-11</time><span>A client id is an organisation&#x27;s own, and the MCP switch is too (ADR-344 step 4, D-642)</span></li>
 <li><code>55e0b13e</code><time>2026-12-11</time><span>ADR-344: MCP grows maps, places, routes and geoprocessing, offered through catalogs, in every organisation; D-642 to be repaired by owner decision</span></li>
 <li><code>7417f193</code><time>2026-12-11</time><span>ADR-343 condition 1 discharged: the three runs did what section 5 says</span></li>
-<li><code>2accfda9</code><time>2026-12-11</time><span>README at 2.0.2</span></li>
-<li><code>223a49a0</code><time>2026-12-11</time><span>The unvouched-window test moves on until a sync comes back empty; an LDAP refusal logs its code, and D-646 records the CI failure not yet explained</span></li>
-<li><code>051f0135</code><time>2026-12-11</time><span>CI runs what a change needs: documentation alone runs the registers, a provider&#x27;s suite runs when its projects change (ADR-343)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

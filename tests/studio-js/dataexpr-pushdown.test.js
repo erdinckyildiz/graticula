@@ -75,11 +75,33 @@ test("Count is the layer's own count, and Filter's where goes to the query that 
   assert.equal(read.truncated, false);
 });
 
-test("a statistic over an expression, or Filter with a variable, runs in the page as before", async () => {
+test("a statistic over an expression runs in the page, after a Filter with a number variable became the where", async () => {
   const out = await run("var least = 95; var f = Filter(fs, 'capacity > @least'); return GroupBy(f, ['kind'], [{ name: 'twice', expression: 'capacity * 2', statistic: 'MAX' }]);");
   assert.equal(out.asked.length, 1);
   assert.equal(out.asked[0].statistics, undefined);
-  assert.equal(out.asked[0].where, null);
+  // D-536: the variable is written as its value, so the where reaches the layer and the cap applies after it.
+  assert.equal(out.asked[0].where, "capacity > 95");
   assert.deepEqual(out.rows.map(r => r.twice), [198, 198, 198]);
+  assert.equal(out.truncated, false);
+});
+
+test("a Filter naming variables of text or number becomes the query's where, the values written as literals", async () => {
+  const out = await run("var wanted = \"Park\"; var least = 90; return Filter(fs, \"kind = @wanted AND capacity >= @least\");");
+  assert.equal(out.asked.length, 1);
+  assert.equal(out.asked[0].where, "kind = 'Park' AND capacity >= 90");
+  assert.equal(out.rows.length, ROWS.filter(r => r.kind === "Park" && r.capacity >= 90).length);
+  assert.equal(out.truncated, false);
+});
+
+test("a text variable's quote is doubled, and an @ inside a quoted text is left alone", async () => {
+  const out = await run("var who = \"O'Brien\"; return Filter(fs, \"kind = @who OR kind = 'mail@example.com'\");");
+  assert.equal(out.asked[0].where, "kind = 'O''Brien' OR kind = 'mail@example.com'");
+  assert.equal(out.rows.length, 0);
+});
+
+test("a Filter naming a date or an undefined variable still runs in the page", async () => {
+  const out = await run("var since = Date(2020, 0, 1); return Filter(fs, \"capacity >= @since\");");
+  assert.ok(out.asked.every(r => !String(r.where || "").includes("@")));
+  assert.equal(out.asked[0].where, null);
   assert.equal(out.truncated, true);
 });

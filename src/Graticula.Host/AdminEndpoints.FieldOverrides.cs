@@ -428,6 +428,8 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        await RaiseLayerDefinitionChangedAsync(context, layer, cancellation, "fields").ConfigureAwait(false);
+
         List<FieldOverride> stored = [.. wanted.Where(o => o.SaysSomething)];
 
         await AuditAsync(

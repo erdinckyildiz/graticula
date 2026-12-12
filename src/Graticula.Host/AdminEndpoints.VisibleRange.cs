@@ -84,6 +84,8 @@ internal static partial class AdminEndpoints
             return;
         }
 
+        await RaiseLayerDefinitionChangedAsync(context, layer, cancellation, "minScale", "maxScale").ConfigureAwait(false);
+
         contexts.Forget(layer);
 
         // The statement cleared the layer's dense-tile note; this node forgets it too, so the next one is noted (D-267).
@@ -187,6 +189,8 @@ internal static partial class AdminEndpoints
             await Refuse(context, 404, $"No layer '{name}'.").ConfigureAwait(false);
             return;
         }
+
+        await RaiseLayerDefinitionChangedAsync(context, layer, cancellation, "name").ConfigureAwait(false);
 
         contexts.Forget(layer);
 
