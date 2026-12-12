@@ -156,7 +156,13 @@ for a user, and it does not run without the organization's key.
 
 - **Positive.** A member makes a form, a map or a dashboard by describing it, without leaving Studio. Every capability it
   has is a tool `/mcp` already has, so adding a tool adds it to both.
-- **Negative.** Two SDK dependencies, and their updates. Provider API changes reach the adapters. An organization's
+- **Negative.** Two SDK dependencies, and their updates. **And they bring the 10.x line of .NET's extension
+  libraries into a .NET 9 server**: every Anthropic SDK from 11.0.0 on depends on `Microsoft.Extensions.AI.Abstractions`
+  10.x and `System.Text.Json` 10.x, so `Microsoft.Extensions.DependencyInjection.Abstractions`, `Options`,
+  `Configuration.Abstractions`, `Logging.Abstractions`, `Primitives`, `System.Text.Json` and `DiagnosticSource` are
+  loaded at 10.x from the application's folder instead of from the shared framework, 18 files in all (measured
+  against the 2.0.8 image, 2026-12-12). They are backward-compatible and every suite passes with them, but they are the
+  framework's libraries and are no longer upgraded with it. Moving the server to .NET 10 makes this go away. Provider API changes reach the adapters. An organization's
   data leaves the server whenever the assistant reads it, by the administrator's choice.
 - **Ports created.** `IAssistantModel`.
 - **State.** One setting per organization (`assistant`), with a sealed key. No conversation is stored.
