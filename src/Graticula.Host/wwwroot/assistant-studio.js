@@ -3,6 +3,10 @@
   the assistant does it with their own rights, through the same tools an MCP client has (ADR-341, ADR-345). The
   conversation runs on the server with the organization's key; this file draws it and keeps it for the tab's session.
 
+  ADR-348: the same panel is Map Viewer's, where the page sets data-asst-place="map" on <html> and provides
+  root.asstContext() — the map's extent, layers, selection and the point or shape the user marked — and
+  root.asstAfterTurn(), which adds a layer an analysis made to the map. Each turn sends the screen the user has open.
+
   Its own file, and every name in it starts with `asst`: Studio's classic scripts share one namespace. The panel is not
   modal: a person asks for a form and wants to see the form appear behind it. A change the assistant wants to make waits
   for Approve or Decline while the user has chosen to be asked (the default, ADR-346 §5.9 (a)); the choice is kept in
@@ -23,7 +27,8 @@
 
   /** A provider's name as the panel says it. */
   const asstProviderWords = provider =>
-    provider === "anthropic" ? "Claude (Anthropic)" : provider === "openai" ? "OpenAI" : String(provider || "");
+    provider === "anthropic" ? "Claude (Anthropic)" : provider === "openai" ? "OpenAI"
+      : provider === "compatible" ? "your organization's model server" : String(provider || "");
 
   /** One argument's value, short: a string as it is, anything else as JSON, both cut at 160 characters. */
   function asstValueWords(value) {
@@ -79,7 +84,7 @@
           const answer = answers.find(r => r && r.id === call.id);
           if (!answer) continue;
           const declined = answer.isError && answer.text === ASST_DECLINED;
-          items.push({ kind: declined ? "declined" : answer.isError ? "failed" : "used", name: call.name, tool: asstToolWords(call.name) });
+          items.push({ kind: declined ? "declined" : answer.isError ? "failed" : "used", name: call.name, tool: asstToolWords(call.name), input: call.input });
         }
       }
     }
@@ -89,12 +94,22 @@
   /** What a tool did, as a person says it; a tool not named here is "Used <its name>". */
   const ASST_DONE = {
     search_items: "Searched your content", get_item: "Read an item", describe_service: "Read a service's layers",
-    query_features: "Queried features", list_services: "Listed services", create_form: "Made a form",
-    create_web_map: "Made a web map", create_dashboard: "Made a dashboard", run_gp_task: "Ran a task",
+    query_features: "Queried features", list_services: "Listed services", list_groups: "Listed groups",
+    create_form: "Made a form", create_web_map: "Made a web map", create_dashboard: "Made a dashboard",
+    describe_gp_task: "Read an analysis tool", run_gp_task: "Ran an analysis", gp_job_status: "Checked an analysis",
+    find_address: "Found a place", reverse_geocode: "Found an address", solve_route: "Solved a route",
+    export_map: "Exported a map image", apply_edits: "Edited features", add_attachment: "Added an attachment",
+    update_item: "Changed an item's details", update_web_map: "Changed a web map", update_form: "Changed a form",
+    update_dashboard: "Changed a dashboard", share_item: "Shared an item", delete_item: "Deleted an item",
   };
 
   /** What a change is called before it is made, for Declined and the pending card's title. */
-  const ASST_CHANGE = { create_form: "Make a form", create_web_map: "Make a web map", create_dashboard: "Make a dashboard" };
+  const ASST_CHANGE = {
+    create_form: "Make a form", create_web_map: "Make a web map", create_dashboard: "Make a dashboard",
+    run_gp_task: "Run an analysis", apply_edits: "Edit features", add_attachment: "Add an attachment",
+    delete_attachments: "Delete attachments", update_item: "Change an item's details", update_web_map: "Change a web map",
+    update_form: "Change a form", update_dashboard: "Change a dashboard", share_item: "Share an item", delete_item: "Delete an item",
+  };
 
   /** The words a used, declined or failed tool is shown with (ux review 2026-12-12: verbs, not tool names). */
   function asstStepWords(item) {
@@ -132,6 +147,12 @@
       }
       case "create_dashboard":
         return `A private dashboard${title ? ` ${title}` : ""}${input.document ? "" : ", empty"}.`;
+      case "run_gp_task": {
+        const task = String(input.task || "").replace(/([a-z])([A-Z])/g, "$1 $2");
+        const service = String(input.service || "");
+        const saves = /SpatialAnalysisTools|RasterAnalysisTools/.test(service);
+        return `${task || "A task"}${service ? ` from ${service}` : ""}.${saves ? " Its result is saved as a new layer of yours." : ""}`;
+      }
       default:
         return "";
     }
@@ -153,21 +174,94 @@
   const asstAllDecided = (pending, decisions) =>
     Array.isArray(pending) && pending.length > 0 && pending.every(p => Object.prototype.hasOwnProperty.call(decisions || {}, p.id));
 
-  /** The body of a turn. */
-  function asstTurnBody(state, message, decisions, confirm) {
+  /** The body of a turn: the conversation, the new message or the answers, and the screen the user has open. */
+  function asstTurnBody(state, message, decisions, confirm, context, place) {
     const body = { conversation: state.conversation || [], confirm: !!confirm };
     if (message) body.message = message;
     if (decisions) { body.decisions = decisions; body.partial = state.partial || []; }
+    if (context && typeof context === "object" && Object.keys(context).length) body.context = context;
+    if (place && place !== "chat") body.place = place;
     return body;
+  }
+
+  /**
+   * Studio's screen as the assistant is told it: the page's title and what its address names — an item, a map, a
+   * service, a group — so "this layer" means the one open (ADR-348 §2).
+   */
+  function asstStudioContext(hash, title) {
+    const context = { screen: String(title || "").replace(/\s*[·|—-]\s*Graticula.*$/, "") || null };
+    const route = String(hash || "");
+    const named = route.match(/^#\/(item|map|service|group|toolbox)\/(.+?)(\/design)?$/);
+    if (named) {
+      const value = named[2].split("/").map(part => { try { return decodeURIComponent(part); } catch { return part; } }).join("/");
+      context[named[1]] = value;
+      if (named[3]) context.designing = true;
+    } else if (route) {
+      context.page = route.replace(/^#\//, "") || "home";
+    }
+    return context;
+  }
+
+  /** What the empty panel offers to ask, for the place and what is open. */
+  function asstSuggestions(place, context) {
+    const c = context || {};
+    if (place === "map") {
+      const marked = c.marked ? (c.marked.type === "point" ? "the point I marked" : "the shape I drew") : null;
+      return [
+        marked ? `Buffer ${marked} by 500 meters` : "Mark a point on the map, then ask me to buffer it",
+        "Which layers are on this map, and how many features are in view?",
+        c.selection && c.selection.length ? "Summarize the features I selected" : "Show only the features that match a condition I describe",
+        "Intersect two of these layers and add the result to the map",
+      ];
+    }
+    if (c.item || c.service) {
+      return [
+        "Summarize what this is and what its fields hold",
+        "Make a field form that writes to this layer",
+        "Make a web map with this layer",
+        "Suggest a better title, summary and tags",
+      ];
+    }
+    return [
+      "Make a field form for the trees layer",
+      "A web map of the parcels and roads",
+      "Which of my layers were changed this week?",
+      "Make a dashboard of the inspections layer",
+    ];
+  }
+
+  /** The tool answers that arrived in this turn: those after the conversation's length before it. */
+  function asstNewResults(before, after) {
+    const calls = new Map();
+    const fresh = [];
+    (after || []).forEach((entry, i) => {
+      if (entry && entry.role === "assistant") for (const call of entry.calls || []) calls.set(call.id, call);
+      if (i < (before || []).length || !entry || entry.role !== "tool") return;
+      for (const result of entry.results || []) {
+        if (result && !result.isError && calls.has(result.id)) fresh.push({ call: calls.get(result.id), text: result.text });
+      }
+    });
+    return fresh;
   }
 
   const pure = {
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstStatusWords, asstAllDecided, asstTurnBody, ASST_DECLINED,
+    asstStatusWords, asstAllDecided, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
   const $ = id => document.getElementById(id);
+  /** Studio's panel or Map Viewer's: the page says which (ADR-348 §3). */
+  const asstPlace = () => document.documentElement.dataset.asstPlace || "chat";
+  /** Each place keeps its own conversation: a map's is about that map. */
+  const asstKey = () => (asstPlace() === "chat" ? ASST_KEY : `${ASST_KEY}-${asstPlace()}`);
+  /** The screen, from the page when it says (Map Viewer), or from Studio's address. */
+  function asstContext() {
+    try {
+      if (typeof root.asstContext === "function") return root.asstContext() || {};
+    } catch { /* a page whose account of itself fails sends none */ }
+    return asstStudioContext(location.hash, document.title);
+  }
   let asstState = { conversation: [], pending: [], partial: [] };
   let asstDecisions = {};
   let asstBusy = false;
@@ -175,7 +269,7 @@
 
   function asstRead() {
     try {
-      const kept = JSON.parse(sessionStorage.getItem(ASST_KEY) || "null");
+      const kept = JSON.parse(sessionStorage.getItem(asstKey()) || "null");
       if (kept && Array.isArray(kept.conversation)) {
         asstState = { conversation: kept.conversation, pending: kept.pending || [], partial: kept.partial || [] };
       }
@@ -183,7 +277,7 @@
   }
 
   function asstKeep() {
-    try { sessionStorage.setItem(ASST_KEY, JSON.stringify(asstState)); } catch { /* full: the conversation still works */ }
+    try { sessionStorage.setItem(asstKey(), JSON.stringify(asstState)); } catch { /* full: the conversation still works */ }
   }
 
   const asstConfirming = () => !document.querySelector('input[name="asstMode"][value="direct"]')?.checked;
@@ -220,8 +314,24 @@
     if (items.length === 0) {
       const empty = document.createElement("p");
       empty.className = "asstempty";
-      empty.textContent = "Ask for something to be made or found — for example, “make a field form for the trees layer” or “a web map of the parcels and roads”.";
+      empty.textContent = asstPlace() === "map"
+        ? "Ask about this map, or for analysis on it. Mark a point or draw a shape first to say “here”. For example:"
+        : "Ask for something to be made or found. For example:";
       log.append(empty);
+      const ideas = document.createElement("ul");
+      ideas.className = "asstideas";
+      ideas.setAttribute("aria-label", "Suggestions");
+      for (const idea of asstSuggestions(asstPlace(), asstContext())) {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "asstidea";
+        button.dataset.asstIdea = idea;
+        button.textContent = idea;
+        li.append(button);
+        ideas.append(li);
+      }
+      log.append(ideas);
     }
     for (const item of items) {
       const p = document.createElement("p");
@@ -234,7 +344,26 @@
         asstText(p, item.text);
       } else {
         p.className = `asststep asst-${item.kind}`;
-        p.textContent = asstStepWords(item);
+        const lines = asstInputLines(item.input);
+        if (lines.length) {
+          // What it ran, for whoever wants to check: the filter, the distance, the layers (ADR-348 §2, as Felt shows its SQL).
+          const more = document.createElement("details");
+          const label = document.createElement("summary");
+          label.textContent = asstStepWords(item);
+          more.append(label);
+          const dl = document.createElement("dl");
+          for (const [name, value] of lines) {
+            const dt = document.createElement("dt");
+            dt.textContent = name;
+            const dd = document.createElement("dd");
+            dd.textContent = value;
+            dl.append(dt, dd);
+          }
+          more.append(dl);
+          p.append(more);
+        } else {
+          p.textContent = asstStepWords(item);
+        }
       }
       log.append(p);
     }
@@ -314,9 +443,13 @@
       const answer = await root.api("/content/assistant/turn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(asstTurnBody(asstState, message, decisions, asstConfirming())),
+        body: JSON.stringify(asstTurnBody(asstState, message, decisions, asstConfirming(), asstContext(), asstPlace())),
       });
+      const before = asstState.conversation;
       asstState = { conversation: answer.conversation || [], pending: answer.pending || [], partial: answer.partial || [] };
+      if (typeof root.asstAfterTurn === "function") {
+        try { root.asstAfterTurn(asstNewResults(before, asstState.conversation)); } catch { /* the page's own step; the turn stands */ }
+      }
       asstDecisions = {};
       asstKeep();
       asstDraw();
@@ -368,11 +501,12 @@
   async function asstLoad() {
     let answer = null;
     try { answer = await root.api("/content/assistant"); } catch { answer = null; }
-    const available = !!(answer && answer.available);
+    const available = !!(answer && (answer.places ? answer.places[asstPlace()] : answer.available));
     for (const id of ["asstOpen", "barAssistant"]) { const b = $(id); if (b) b.hidden = !available; }
     if (!available) { asstClose(); if ($("asstPanel")) $("asstPanel").hidden = true; return; }
-    const provider = asstProviderWords(answer.provider);
-    if ($("asstWho")) $("asstWho").textContent = answer.model ? `${provider} · ${answer.model}` : provider;
+    const here = (answer.who && answer.who[asstPlace()]) || { provider: answer.provider, model: answer.model };
+    const provider = asstProviderWords(here.provider);
+    if ($("asstWho")) $("asstWho").textContent = here.model ? `${provider} · ${here.model}` : provider;
     if ($("asstNote")) {
       $("asstNote").textContent = `What you write, and what the assistant reads to answer you, is sent to ${provider} under your organization's account. It can do only what you can do.`;
     }
@@ -392,6 +526,12 @@
       return;
     }
     if (target.closest("#asstClose")) { asstClose(); return; }
+    const idea = target.closest("button[data-asst-idea]");
+    if (idea && !asstBusy) {
+      if ((asstState.pending || []).length) { asstSay("Answer the waiting change first.", true); return; }
+      asstTurn(idea.dataset.asstIdea, null);
+      return;
+    }
     if (target.closest("#asstNew")) {
       if (asstBusy) return;
       asstState = { conversation: [], pending: [], partial: [] };

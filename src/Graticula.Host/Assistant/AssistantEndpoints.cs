@@ -189,6 +189,10 @@ internal static class AssistantEndpoints
             places,
             provider = chat?.Connection.Provider,
             model = chat?.Model,
+            who = places.Where(p => p.Value).ToDictionary(
+                p => p.Key,
+                p => new { provider = setting.For(p.Key)!.Value.Connection.Provider, model = setting.For(p.Key)!.Value.Model },
+                StringComparer.Ordinal),
         }).ExecuteAsync(context).ConfigureAwait(false);
     }
 

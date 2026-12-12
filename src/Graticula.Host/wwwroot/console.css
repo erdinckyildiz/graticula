@@ -8448,6 +8448,37 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #asstSetCard .asstset-error { margin: var(--gap-2) 0 0; }
 #asstSetCard .asstset-error[hidden] { display: none; }
 #asstSetCard[aria-busy="true"] button[aria-disabled="true"] { opacity: .6; cursor: progress; }
+/* ADR-348 §2: what the empty panel offers to ask, and what a step ran. */
+.asstideas { list-style: none; margin: var(--gap-2) 0 0; padding: 0; display: grid; gap: var(--gap-2); }
+.asstidea { width: 100%; text-align: left; white-space: normal; min-block-size: 32px; }
+.asststep details summary { cursor: pointer; }
+.asststep details dl { margin: var(--gap-1) 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--gap-2); font-size: 12.5px; }
+.asststep details dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono, ui-monospace, monospace); }
+/* ADR-348 §3: connections, then where each is used. */
+#asstSetCard .asstset-head { margin: var(--gap-4) 0 var(--gap-2); font-size: 14px; }
+#asstSetCard .asstset-conns { list-style: none; margin: 0 0 var(--gap-2); padding: 0; max-width: 640px; }
+#asstSetCard .asstset-connrow { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-3);
+  padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); }
+#asstSetCard .asstset-conntext { display: flex; flex-direction: column; min-width: 0; }
+#asstSetCard .asstset-conntext .hint { margin: 0; overflow-wrap: anywhere; }
+#asstSetCard .asstset-connactions { display: flex; gap: var(--gap-2); flex: none; }
+#asstSetCard .asstset-conn { margin: var(--gap-3) 0; padding: var(--gap-3); border: 1px solid var(--rule);
+  border-radius: var(--round); max-width: 640px; }
+#asstSetCard .asstset-conn legend { font-weight: 600; padding: 0 var(--gap-1); }
+#asstSetCard .asstset-conn input[type="text"], #asstSetCard .asstset-conn input[type="url"] { display: block;
+  margin-top: var(--gap-2); width: min(100%, 420px); }
+#asstSetCard .asstset-connbuttons { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin-top: var(--gap-3); }
+#asstSetCard .asstset-places { display: grid; gap: var(--gap-3); max-width: 640px; }
+#asstSetCard .asstset-place { padding: var(--gap-2) 0 var(--gap-3); border-bottom: 1px solid var(--rule); }
+#asstSetCard .asstset-placetext { display: flex; flex-direction: column; }
+#asstSetCard .asstset-placename { font-weight: 600; }
+#asstSetCard .asstset-placetext .hint { margin: 0; }
+#asstSetCard .asstset-sub { display: block; margin-top: var(--gap-2); font-size: 13px; }
+#asstSetCard .asstset-place select { display: block; margin-top: var(--gap-1); width: min(100%, 320px); }
+#asstSetCard .asstset-place.off .copyrow input { opacity: .6; }
+@media (max-width: 480px) {
+  #asstSetCard .asstset-connrow { flex-wrap: wrap; }
+}
 @media (max-width: 600px) {
   #asstSetCard .copyrow { flex-wrap: wrap; }
   #asstSetCard .copyrow > input { flex-basis: 100%; }

@@ -1365,40 +1365,62 @@
       <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
     </div>
 
-    <!-- ADR-346 §5.3: the assistant inside Studio, with the organization's own key (assistant-settings.js). -->
+    <!-- ADR-346 §5.3, ADR-348 §3: the assistant's connections and where each is used (assistant-settings.js). -->
     <div class="panel pad settingcard" id="asstSetCard" hidden>
-      <h4>Assistant in Studio</h4>
-      <p class="hint" id="asstSetHint">Members describe what they need, such as a form, a web map or a dashboard, and the
-        assistant makes it with their own rights, using the same tools as AI clients (MCP). It needs your
-        organization's own API key from Anthropic or OpenAI.</p>
-      <form id="asstSetForm" class="asstsetform">
-        <label class="mcpset-label" for="asstSetProvider">Provider</label>
-        <select id="asstSetProvider">
-          <option value="off">Off</option>
-          <option value="anthropic">Anthropic (Claude)</option>
-          <option value="openai">OpenAI</option>
-        </select>
-        <div id="asstSetFields" hidden>
+      <h4>Assistant</h4>
+      <p class="hint" id="asstSetHint">Members describe what they need and the assistant does it with their own rights,
+        using the same tools as AI clients (MCP). Small helpers beside forms, Arcade expressions, filters and item details
+        write a first draft to check. Add your organization's own connections, then choose which one each place uses.</p>
+      <form id="asstSetForm" class="asstsetform" novalidate>
+        <h5 class="asstset-head" id="asstSetConnHead">Connections</h5>
+        <ul class="asstset-conns" id="asstSetConns" aria-labelledby="asstSetConnHead"></ul>
+        <p class="hint" id="asstSetNoConns" hidden>No connections yet. Add one with an API key from Anthropic or OpenAI,
+          or the address of a compatible server such as Azure OpenAI or Ollama.</p>
+        <button type="button" id="asstSetAdd">Add a connection</button>
+
+        <fieldset class="asstset-conn" id="asstSetConnForm" hidden>
+          <legend id="asstSetConnLegend">New connection</legend>
+          <label class="mcpset-label" for="asstSetConnName">Name</label>
+          <input id="asstSetConnName" type="text" maxlength="60" autocomplete="off"
+            aria-describedby="asstSetConnNameError">
+          <p class="hint bad-inline asstset-error" id="asstSetConnNameError" hidden></p>
+          <label class="mcpset-label" for="asstSetProvider">Provider</label>
+          <select id="asstSetProvider">
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai">OpenAI</option>
+            <option value="compatible">OpenAI-compatible server (Azure OpenAI, Ollama, vLLM)</option>
+          </select>
+          <div id="asstSetEndpointRow" hidden>
+            <label class="mcpset-label" for="asstSetEndpoint">Address</label>
+            <input id="asstSetEndpoint" type="url" autocomplete="off" spellcheck="false"
+              placeholder="https://name.openai.azure.com/openai/v1"
+              aria-describedby="asstSetEndpointError asstSetEndpointHint">
+            <p class="hint bad-inline asstset-error" id="asstSetEndpointError" hidden></p>
+            <p class="hint" id="asstSetEndpointHint">The server's address up to and including its version, such as
+              http://localhost:11434/v1 for Ollama. An address inside your network works only if the server's
+              administrator has allowed it.</p>
+          </div>
           <label class="mcpset-label" for="asstSetKey">API key</label>
           <input id="asstSetKey" type="password" autocomplete="off" spellcheck="false"
             aria-describedby="asstSetKeyError asstSetKeyHint">
           <p class="hint bad-inline asstset-error" id="asstSetKeyError" hidden></p>
           <p class="hint" id="asstSetKeyHint"></p>
-          <label class="mcpset-label" for="asstSetModel">Model</label>
-          <div class="copyrow">
-            <input id="asstSetModel" type="text" list="asstSetModels" autocomplete="off" spellcheck="false"
-              aria-describedby="asstSetModelError asstSetModelHint">
-            <button type="button" id="asstSetList">List models</button>
-          </div>
-          <p class="hint bad-inline asstset-error" id="asstSetModelError" hidden></p>
-          <datalist id="asstSetModels"></datalist>
-          <p class="hint" id="asstSetModelHint"></p>
-          <label class="check"><input type="checkbox" id="asstSetAdmin" aria-describedby="asstSetAdminHint"> Offer
-            administration tools</label>
-          <p class="hint" id="asstSetAdminHint">Publish, share and delete items, manage members and groups. Only members
-            whose role allows it can use them.</p>
           <p class="hint asstset-out" id="asstSetOut"></p>
-        </div>
+          <div class="asstset-connbuttons">
+            <button type="button" class="primary" id="asstSetConnDone">Keep this connection</button>
+            <button type="button" id="asstSetConnCancel">Cancel</button>
+          </div>
+        </fieldset>
+
+        <h5 class="asstset-head" id="asstSetPlacesHead">Where each is used</h5>
+        <p class="hint" id="asstSetPlacesHint">A place with no connection has no assistant: its button is not shown.</p>
+        <div class="asstset-places" id="asstSetPlaces" role="group" aria-labelledby="asstSetPlacesHead"></div>
+        <label class="check"><input type="checkbox" id="asstSetAdmin" aria-describedby="asstSetAdminHint"> Offer
+          administration tools in conversations</label>
+        <p class="hint" id="asstSetAdminHint">Publish, share and delete items, manage members and groups. Only members
+          whose role allows it can use them.</p>
+        <p class="hint" id="asstSetRoleHint">Who may use the assistant is set by role: the privilege is <em>Use the
+          assistant</em>, held by every built-in role but Viewer.</p>
         <button type="submit" class="primary" id="asstSetSave">Save</button>
       </form>
       <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
