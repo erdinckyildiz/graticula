@@ -26,12 +26,17 @@ internal sealed record McpCallRecord(string Tool, McpTiers Tier, string? Resourc
 /// catalog never offers more than <c>/mcp</c> would: its names narrow the listing, and a name that is not a tool is ignored.
 /// Every catalog also offers <see cref="Always"/>, and <see cref="WithTasks"/> once it carries a task, as ArcGIS's do.
 /// </param>
+/// <param name="Origin">
+/// This server's origin as the caller reached it (<c>https://host</c>), for the absolute layer addresses an item made here
+/// names (ADR-345), or null where there is no request.
+/// </param>
 internal sealed record McpScope(
     McpCaller Caller,
     McpTiers Offered,
     IRestDispatcher Rest,
     Func<McpCallRecord, CancellationToken, Task> Record,
-    IReadOnlySet<string>? Catalog = null)
+    IReadOnlySet<string>? Catalog = null,
+    string? Origin = null)
 {
     /// <summary>
     /// The tools every catalog offers whatever it names — ArcGIS's Describe Item, Search Portal Content and Describe Layer,
@@ -387,7 +392,7 @@ internal sealed class McpServer
         {
             try
             {
-                result = await tool.Run(new McpToolContext(scope.Caller, scope.Rest, arguments), cancellationToken).ConfigureAwait(false);
+                result = await tool.Run(new McpToolContext(scope.Caller, scope.Rest, arguments, scope.Origin), cancellationToken).ConfigureAwait(false);
             }
             catch (McpArgumentException wrong)
             {

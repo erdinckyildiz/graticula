@@ -1,0 +1,144 @@
+# ADR-345 — MCP makes forms, web maps and dashboards
+
+| | |
+|---|---|
+| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Confidence** | `HIGH` that each tool is the REST call Studio's own screen makes, as the caller · `MEDIUM` for the defaults of §5.5 (INFERRED) |
+| **Decided** | 2026-12-12 |
+| **Supersedes** | — (extends [ADR-341](ADR-341-an-ai-client-reaches-graticula-over-mcp.md) §5.5 and [ADR-344](ADR-344-mcp-catalogs-and-the-gis-tools-behind-them.md) §5.1) |
+| **Superseded by** | — |
+
+---
+
+## 1. Context
+
+The owner asked whether an AI client connected to Graticula could *make* things: *"claude bağladığımız graticula
+hesabından claude'a iş yaptırmak. mesela yazı kullanarak uygulama içerisinde form ürettirmek gibi."* It could not. MCP's
+tools read, query, edit features, run tasks, publish a table and manage members, and none of them makes an item. A
+person who says *"make a field form for the trees layer"* gets an explanation instead of a form.
+
+Asked which items, the owner chose all three that Studio makes from a layer — forms, web maps and dashboards — over
+forms alone (2026-12-12). They also asked for the same thing **inside** Graticula, without leaving it, from Claude and
+from ChatGPT; that is a later ADR. It uses these same tools in process, which is why they come first.
+
+## 2. Alternatives considered
+
+### Alternative A — one tool, `add_item`, with a type and a JSON body
+
+ArcGIS's `addItem` as a tool. It is general, and it is wrong for the two of the three that matter most. A form added
+through `addItem` skips `FormDefinition.Check` (the portal's app-item path checks only that the text is JSON), so a model
+could make a form that refuses its first answer. A model would have to write a whole web map with pop-ups to get a
+usable one. Refused: the tool would be a thin pipe, and the work — fields to questions, fields to pop-ups — would be
+left to the model, which does it worse than code that reads the layer.
+
+### Alternative B — make the items from layers only
+
+Each tool takes a layer and builds the item from its fields; nothing else. Predictable, and it cannot make the form a
+person describes in a sentence (*"ask for the species, the height, and whether it is healthy"*), which is the case the
+owner named. Refused as the only path; kept as the default path (§5.2).
+
+### Alternative C — chosen: a tool per item, each the call Studio makes, from a layer or from what the model writes
+
+`create_form` posts to `/admin/forms` (the route Studio's *Upload* and designer use, which checks the form);
+`create_web_map` posts to `/content/webmaps` (Studio's map save); `create_dashboard` posts to `addItem` with type
+`Dashboard` (Studio's *New item › Dashboard*). Each builds the item from a named layer by default, and takes the model's
+own questions or document instead when given.
+
+## 3. Counterarguments to the preferred option
+
+- **A model can now make clutter.** Every call is a new item. Each is private to its maker, counts against nothing, and
+  is deleted like any item; the audit row (`transport: mcp`) says which client made it. A quota is not added for a
+  problem nobody has measured.
+- **A dashboard document from a model is not checked.** True, and true of Studio's `addItem` path today. The designer
+  opens whatever is stored, and ArcGIS Dashboards' own format is the contract (ADR-320). The default is the empty
+  dashboard, which is known to open.
+
+## 4. Evidence
+
+| Claim | Evidence | Source |
+|---|---|---|
+| The three tools make what Studio's screens make | A form from `hosted/ci_buildings` layer 0, published to it; a web map over it with pop-ups; an empty dashboard — each read back through Studio's route and deleted | `McpMakesItemsThroughTheServerTests` (fixture, 2026-12-12) |
+| Fields become the right questions | OID, GlobalID and editor tracking left out silently; a blob said in `leftOut`; a coded-value domain a `select_one` with its list; not-nullable required | `McpCreateToolsTests` |
+| A member who cannot create content is not offered them | `tools/list` for a viewer | `McpCreateToolsTests` |
+
+## 5. Decision
+
+### 5.1 Three tools, in the edit tier
+
+`create_form`, `create_web_map` and `create_dashboard`, each listed to a member holding `ContentCreate`. Each makes its
+item **private to its maker**; sharing it is `share_item`'s (administration tier), as in Studio, where making and sharing
+are two steps. Each answer gives the item's id and its page in Studio.
+
+### 5.2 A form from a layer
+
+Named a hosted layer, `create_form` reads it as the caller and writes one question per field a person fills in, in the
+layer's order: text, integer, decimal, `dateTime` (a date field) or `date` (a date-only field); a coded-value domain
+becomes `select_one` with its codes as choices; a field that may not be null is required. A location question
+(`geopoint`, `geotrace` or `geoshape`) comes first for a layer with geometry. Left out: the object id, the GlobalID and
+the editor-tracking fields (the layer fills those), fields the layer marks not editable, and fields of a type no question
+writes (a blob, a raster, XML), which are named in `leftOut`. Its settings sheet names the layer in `submission_url`, so
+it writes to that layer and adds nothing to it (ADR-287 §5.17).
+
+With `questions` the model writes the form itself — type, name, label, required, hint, choices — and with `model` the
+whole XLSForm. Either way the server checks it as it checks an uploaded workbook, and a refusal comes back with its sheet,
+row and column.
+
+`publish: true` publishes it at once (`POST /admin/forms/{id}/publish`, which needs `ContentPublishFeatures`); a refusal
+there leaves the form made and says why under `publishing`.
+
+### 5.3 A web map from layers
+
+`layers` names services (`folder/name`, every layer) or layers (`folder/name/3`), top first. Each becomes a feature layer
+with its absolute address on this server, and a pop-up from its fields as Studio's map writes one on save (Field Maps
+refuses a layer without one). The basemap is OpenStreetMap, as Studio's new map. Or `document` is the whole web map.
+
+### 5.4 A dashboard
+
+The empty dashboard Studio's designer saves first, with the title in its header — to be laid out in the designer — or
+the `document` given.
+
+### 5.5 INFERRED — for the owner to confirm
+
+- **(a)** The three tools are in the **edit** tier, not administration: making a private item changes nothing anybody
+  else sees, as editing a feature does not; publishing a table, which serves data, stays in administration.
+- **(b)** A form made from a layer has at most 100 questions, and a map at most 25 layers.
+- **(c)** A dashboard made without a `document` is empty: widgets are laid out in the designer. Building widgets from
+  a layer is left to the model's `document`, or to the in-app assistant's later ADR.
+- **(d)** A form is not published unless asked; publishing writes nothing to the layer, but it is a second privilege.
+
+## 6. Consequences
+
+- An AI client can make the three items Studio makes from a layer, as the person who connected.
+- The in-app assistant the owner asked for next can use these tools in process, unchanged.
+- The tool context now carries the server's origin as the caller reached it (`McpScope.Origin`), because a form and a
+  map name their layer by absolute address. Where there is no request, a tool that needs it says so.
+- **State.** None of its own: each item is stored as Studio's would be (a form document, a web map, a dashboard item, in
+  the catalogue, shared across nodes); the tools hold nothing between calls.
+
+## 7. Assumptions this decision rests on
+
+| ID | Assumption | Status |
+|---|---|---|
+| — | A model given a layer's description writes usable questions when asked to write them itself | Unmeasured; condition 1 |
+
+## 8. Dependencies
+
+ADR-287 (forms, §5.17 existing layer), ADR-079 and ADR-110 (web maps and pop-ups), ADR-320 (dashboards), ADR-341 and
+ADR-344 (MCP).
+
+## 9. Revisit triggers
+
+- A model's dashboards that do not open in the designer: then `create_dashboard` builds widgets itself rather than
+  taking them.
+- Items made over MCP that nobody opens again, in numbers: then a quota.
+
+## 10. Dissent
+
+None recorded.
+
+## Conditions
+
+1. **A form made from a sentence through a real client.** In claude.ai (or Claude Desktop), ask for a form for a hosted
+   layer in words, open it in Studio and submit one answer through its web form. Not yet done.
+2. **The same through ChatGPT.** The owner has a ChatGPT account: connect it to this server's `/mcp` as a connector and
+   make one item. Not yet tried with any ChatGPT client.

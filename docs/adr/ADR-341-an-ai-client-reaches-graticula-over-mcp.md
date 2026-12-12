@@ -159,6 +159,8 @@ them. (INFERRED; **confirmed by the owner 2026-12-11** — §5.10 d.)
 
 ### 5.5 Three tiers, each tool annotated
 
+*(Amended 2026-12-12 by [ADR-345](ADR-345-mcp-makes-forms-web-maps-and-dashboards.md), owner request: the edit tier also makes forms, web maps and dashboards — `create_form`, `create_web_map`, `create_dashboard` — each private to its maker.)*
+
 | Tool | Tier | REST it runs | readOnly | destructive | idempotent |
 |---|---|---|---|---|---|
 | `whoami` | read | `GET /rest/whoami` | ✓ | — | ✓ |
