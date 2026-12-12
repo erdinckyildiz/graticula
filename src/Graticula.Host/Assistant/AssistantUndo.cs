@@ -72,7 +72,9 @@ internal static class AssistantUndo
 
         try
         {
-            answer = string.IsNullOrWhiteSpace(result) ? null : JsonNode.Parse(result);
+            // The conversation keeps an answer as the model was given it: after the label that says it is data (ADR-341 §5.6).
+            string bare = result?.StartsWith(McpServer.DataLabel, StringComparison.Ordinal) == true ? result[McpServer.DataLabel.Length..] : result ?? string.Empty;
+            answer = string.IsNullOrWhiteSpace(bare) ? null : JsonNode.Parse(bare);
         }
         catch (JsonException)
         {
