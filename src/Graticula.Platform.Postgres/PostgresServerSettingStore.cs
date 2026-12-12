@@ -45,10 +45,15 @@ public sealed class PostgresServerSettingStore : IServerSettingStore
     /// own geocoders, and the order was stored once for the deployment. Found by asking, after <c>mcp</c>, which other
     /// allowlisted setting was missing here (D-46).
     /// </para>
+    /// <para>
+    /// <b><c>assistant</c> joined on 2026-12-12 (ADR-346 §5.3)</b>, before it was ever released: the setting holds an
+    /// organisation's own sealed provider key, so stored once it would have spent one organisation's key on every
+    /// organisation's members. CI found it through <c>AnOrganisationsSettingIsKeptPerOrganisationTests</c>.
+    /// </para>
     /// </remarks>
     private static readonly HashSet<string> Organisational = new(StringComparer.Ordinal)
     {
-        "basemap_gallery", "default_basemap", "secondFactor.required", "item_comments", "mcp", "locator_order",
+        "basemap_gallery", "default_basemap", "secondFactor.required", "item_comments", "mcp", "locator_order", "assistant",
     };
 
     /// <summary>The name a setting is stored under for the tenant of the work in progress.</summary>

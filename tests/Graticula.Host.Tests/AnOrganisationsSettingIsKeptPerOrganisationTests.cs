@@ -31,6 +31,7 @@ public sealed class AnOrganisationsSettingIsKeptPerOrganisationTests
         ["/admin/settings/item-comments"] = [PortalEndpoints.CommentsSetting],
         ["/admin/settings/locators"] = [GeocodeServerEndpoints.LocatorOrderSetting],
         ["/admin/settings/mcp"] = [McpEndpoints.Setting],
+        ["/admin/settings/assistant"] = [Graticula.Host.Assistant.AssistantSettings.Name],
     };
 
     [Fact]
