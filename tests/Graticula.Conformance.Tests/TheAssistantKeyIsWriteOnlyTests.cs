@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -13,7 +14,7 @@ namespace Graticula.Conformance.Tests;
 /// ends — and members see an assistant only while a provider and a key are set. No provider is called: a turn that
 /// would reach one is not sent, and the refusals before it are what is checked.
 /// </summary>
-/// <remarks>Written 2026-12-12.</remarks>
+/// <remarks>Written 2026-12-12; the setting is ADR-348 §5.1's connections and places since the same day.</remarks>
 [Collection("catalogue walk")]
 public sealed class TheAssistantKeyIsWriteOnlyTests : ArcGisClient
 {
@@ -42,33 +43,39 @@ public sealed class TheAssistantKeyIsWriteOnlyTests : ArcGisClient
         (HttpStatusCode readStatus, string before) = await RequestAsync(HttpMethod.Get, $"{root}/admin/settings/assistant", token, null);
         Assert.True(readStatus == HttpStatusCode.OK, before);
 
-        // A key cannot be read back, so a setting that is on could not be put back: this runs only where it is off.
-        if (JsonNode.Parse(before)!["provider"]!.GetValue<string>() != "off")
+        // A key cannot be read back, so a setting that has connections could not be put back: this runs only where it has none.
+        if (JsonNode.Parse(before)!["connections"] is JsonArray { Count: > 0 })
         {
             return;
         }
 
+        // ADR-348 §5.1: connections, and the place that uses one.
+        static string Setting(string provider) => JsonSerializer.Serialize(new
+        {
+            connections = new[] { new { id = "conformance", name = "Conformance", provider, key = Key } },
+            uses = new Dictionary<string, object> { ["chat"] = new { connection = "conformance" } },
+        });
+
         try
         {
-            (HttpStatusCode wrong, string wrongBody) = await RequestAsync(HttpMethod.Put, $"{root}/admin/settings/assistant", token,
-                JsonSerializer.Serialize(new { provider = "gemini", key = Key }));
+            (HttpStatusCode wrong, string wrongBody) = await RequestAsync(HttpMethod.Put, $"{root}/admin/settings/assistant", token, Setting("gemini"));
             Assert.True(wrong == HttpStatusCode.BadRequest, wrongBody);
 
-            (HttpStatusCode set, string setBody) = await RequestAsync(HttpMethod.Put, $"{root}/admin/settings/assistant", token,
-                JsonSerializer.Serialize(new { provider = "anthropic", key = Key }));
+            (HttpStatusCode set, string setBody) = await RequestAsync(HttpMethod.Put, $"{root}/admin/settings/assistant", token, Setting("anthropic"));
             Assert.True(set == HttpStatusCode.OK, setBody);
-            JsonNode written = JsonNode.Parse(setBody)!;
+            JsonNode written = JsonNode.Parse(setBody)!["connections"]![0]!;
             Assert.True(written["keySet"]!.GetValue<bool>());
             Assert.Equal("wxyz", written["keyEnds"]!.GetValue<string>());
             Assert.DoesNotContain("conformance-only", setBody, StringComparison.Ordinal);
 
             (_, string readBack) = await RequestAsync(HttpMethod.Get, $"{root}/admin/settings/assistant", token, null);
             Assert.DoesNotContain("conformance-only", readBack, StringComparison.Ordinal);
-            Assert.Equal("claude-opus-5-5", JsonNode.Parse(readBack)!["modelInUse"]!.GetValue<string>());
+            Assert.Equal("claude-opus-5-5", JsonNode.Parse(readBack)!["uses"]!["chat"]!["modelInUse"]!.GetValue<string>());
 
             (HttpStatusCode mine, string mineBody) = await RequestAsync(HttpMethod.Get, $"{root}/content/assistant", token, null);
             Assert.True(mine == HttpStatusCode.OK, mineBody);
             Assert.True(JsonNode.Parse(mineBody)!["available"]!.GetValue<bool>(), mineBody);
+            Assert.DoesNotContain("conformance-only", mineBody, StringComparison.Ordinal);
 
             (_, string anyoneBody) = await AnonymousAsync(HttpMethod.Get, $"{root}/content/assistant", null);
             Assert.False(JsonNode.Parse(anyoneBody)!["available"]!.GetValue<bool>(), anyoneBody);
@@ -90,9 +97,9 @@ public sealed class TheAssistantKeyIsWriteOnlyTests : ArcGisClient
         finally
         {
             (HttpStatusCode off, string offBody) = await RequestAsync(HttpMethod.Put, $"{root}/admin/settings/assistant", token,
-                JsonSerializer.Serialize(new { provider = "off" }));
+                JsonSerializer.Serialize(new { connections = Array.Empty<object>(), uses = new Dictionary<string, object>() }));
             Assert.True(off == HttpStatusCode.OK, offBody);
-            Assert.False(JsonNode.Parse(offBody)!["keySet"]!.GetValue<bool>());
+            Assert.Empty(JsonNode.Parse(offBody)!["connections"]!.AsArray());
         }
 
         (_, string afterBody) = await RequestAsync(HttpMethod.Get, $"{root}/content/assistant", token, null);
