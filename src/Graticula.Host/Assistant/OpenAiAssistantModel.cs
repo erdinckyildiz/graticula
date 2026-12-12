@@ -20,27 +20,46 @@ namespace Graticula.Host.Assistant;
 /// </remarks>
 internal sealed class OpenAiAssistantModel : IAssistantModel
 {
+    /// <summary>What a compatible server that takes no key is sent, since the SDK sends a key always.</summary>
+    internal const string NoKey = "none";
+
     private readonly ApiKeyCredential _key;
     private readonly OpenAIClientOptions _options;
+    private readonly string _name;
 
     /// <summary>Creates the adapter.</summary>
-    /// <param name="key">The organization's API key.</param>
+    /// <param name="key">The organization's API key; null or empty only for a compatible server that takes none.</param>
     /// <param name="http">The HTTP client to send through; tests pass one with a stand-in handler.</param>
-    public OpenAiAssistantModel(string key, HttpClient http)
+    /// <param name="endpoint">
+    /// A compatible server's address, up to and including its version (ADR-348); null for OpenAI's own.
+    /// </param>
+    public OpenAiAssistantModel(string? key, HttpClient http, Uri? endpoint = null)
     {
-        ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(http);
 
-        _key = new ApiKeyCredential(key);
+        if (endpoint is null)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(key);
+        }
+
+        _key = new ApiKeyCredential(string.IsNullOrEmpty(key) ? NoKey : key);
         _options = new OpenAIClientOptions
         {
             Transport = new HttpClientPipelineTransport(http),
             NetworkTimeout = TimeSpan.FromMinutes(5),
         };
+
+        if (endpoint is not null)
+        {
+            _options.Endpoint = endpoint;
+        }
+
+        Provider = endpoint is null ? AssistantSettings.OpenAi : AssistantSettings.Compatible;
+        _name = endpoint is null ? "OpenAI" : $"The model server at {endpoint.Authority}";
     }
 
     /// <inheritdoc/>
-    public string Provider => AssistantSettings.OpenAi;
+    public string Provider { get; }
 
     /// <inheritdoc/>
     public async Task<AssistantStep> NextAsync(AssistantRequest request, CancellationToken cancellationToken)
@@ -64,11 +83,11 @@ internal sealed class OpenAiAssistantModel : IAssistantModel
         }
         catch (ClientResultException failed)
         {
-            throw new AssistantProviderException($"OpenAI: {failed.Message}", failed.Status == 0 ? null : failed.Status, failed);
+            throw new AssistantProviderException($"{_name}: {failed.Message}", failed.Status == 0 ? null : failed.Status, failed);
         }
         catch (Exception failed) when (failed is not OperationCanceledException and not AssistantProviderException)
         {
-            throw new AssistantProviderException($"OpenAI could not be reached: {failed.Message}", null, failed);
+            throw new AssistantProviderException($"{_name} could not be reached: {failed.Message}", null, failed);
         }
 
         string text = string.Concat(answer.Content.Where(p => p.Kind == ChatMessageContentPartKind.Text).Select(p => p.Text));
@@ -107,11 +126,11 @@ internal sealed class OpenAiAssistantModel : IAssistantModel
         }
         catch (ClientResultException failed)
         {
-            throw new AssistantProviderException($"OpenAI: {failed.Message}", failed.Status == 0 ? null : failed.Status, failed);
+            throw new AssistantProviderException($"{_name}: {failed.Message}", failed.Status == 0 ? null : failed.Status, failed);
         }
         catch (Exception failed) when (failed is not OperationCanceledException and not AssistantProviderException)
         {
-            throw new AssistantProviderException($"OpenAI could not be reached: {failed.Message}", null, failed);
+            throw new AssistantProviderException($"{_name} could not be reached: {failed.Message}", null, failed);
         }
     }
 

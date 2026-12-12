@@ -139,6 +139,14 @@ public enum Privilege
     /// toolbox is publishing code this server runs, a different risk from publishing data (ADR-015 §7).
     /// </remarks>
     ContentPublishTools,
+
+    /// <summary>Use the assistant and its helpers in Studio and Map Viewer, where the organisation has turned them on.</summary>
+    /// <remarks>
+    /// <b>ADR-348 §5</b>, as ArcGIS gates its assistants on a role privilege. The assistant acts with its member's own
+    /// privileges and nothing more, so this decides only who spends the organisation's provider account, not what can be
+    /// done. Held by every built-in role but Viewer, which grants nothing (INFERRED, ADR-348 §9).
+    /// </remarks>
+    FeaturesUseAssistant,
 }
 
 /// <summary>
@@ -287,6 +295,7 @@ public static class Roles
         Privilege.AdminManageAllContent => "admin:manageAllContent",
         Privilege.AdminManageSecurity => "admin:manageSecurity",
         Privilege.AdminManageServer => "admin:manageServer",
+        Privilege.FeaturesUseAssistant => "features:useAssistant",
         _ => throw new ArgumentOutOfRangeException(
             nameof(privilege), privilege, "Not a privilege in ADR-018 §3a or ADR-035 §4c."),
     };
@@ -372,6 +381,10 @@ public static class Roles
         Privilege.GroupsShareTo =>
             "Share an item you own with a group you belong to, making it readable by that group "
             + "and by nobody else.",
+
+        Privilege.FeaturesUseAssistant =>
+            "Use the assistant and its helpers where the organization has turned them on. It acts with this member's own "
+            + "privileges, so this decides who spends the organization's AI provider account, not what can be done.",
 
         Privilege.AdminManageMembers =>
             "Create members, disable them, and reassign what they own. Not enough on its own to "
@@ -521,9 +534,10 @@ public static class Roles
         // Viewer grants nothing. See the remarks on Viewer.
         ImmutableHashSet<Privilege> viewer = [];
 
-        ImmutableHashSet<Privilege> dataEditor = viewer.Add(Privilege.FeaturesEdit);
+        ImmutableHashSet<Privilege> dataEditor = viewer.Add(Privilege.FeaturesEdit).Add(Privilege.FeaturesUseAssistant);
 
         ImmutableHashSet<Privilege> user = viewer
+            .Add(Privilege.FeaturesUseAssistant)
             .Add(Privilege.ContentCreate)
             .Add(Privilege.SharingShareToOrganization);
 
@@ -657,8 +671,10 @@ public static class UserTypes
     {
         ImmutableHashSet<Privilege> everything = [.. Enum.GetValues<Privilege>()];
 
-        ImmutableHashSet<Privilege> viewer = [];
-        ImmutableHashSet<Privilege> editor = [Privilege.FeaturesEdit];
+        // <b>The assistant is under every ceiling</b> (ADR-348 §5): it does only what its member's other privileges let
+        // them do, so a viewer's assistant reads and an editor's edits. Whether a member has it is their role's.
+        ImmutableHashSet<Privilege> viewer = [Privilege.FeaturesUseAssistant];
+        ImmutableHashSet<Privilege> editor = [Privilege.FeaturesEdit, Privilege.FeaturesUseAssistant];
 
         ImmutableHashSet<Privilege> creator = editor
             .Add(Privilege.ContentCreate)

@@ -164,7 +164,8 @@ public sealed class RolesTests
         // during an import nobody re-audits.
         Authorization imported = Authorization.Resolve(UserTypes.Viewer, [Roles.Publisher]);
 
-        Assert.Empty(imported.Privileges);
+        // The assistant alone passes a viewer's ceiling (ADR-348 §5): it does only what its member may, which is to read.
+        Assert.Equal([Privilege.FeaturesUseAssistant], imported.Privileges);
         Assert.False(imported.Allows(Privilege.ContentPublishFeatures));
         Assert.Contains(Roles.Publisher, imported.Roles);
     }
@@ -347,7 +348,7 @@ public sealed class RolesTests
     [Fact]
     public void A_contributor_and_a_mobile_worker_edit_and_make_nothing_and_keep_the_ladder()
     {
-        Assert.Equal([Privilege.FeaturesEdit], UserTypes.CeilingOf(UserTypes.Editor));
+        Assert.Equal([Privilege.FeaturesEdit, Privilege.FeaturesUseAssistant], UserTypes.CeilingOf(UserTypes.Editor));
         Assert.Equal(UserTypes.CeilingOf(UserTypes.Editor), UserTypes.CeilingOf(UserTypes.FieldWorker));
         Assert.DoesNotContain(Privilege.ContentCreate, UserTypes.CeilingOf(UserTypes.FieldWorker));
 

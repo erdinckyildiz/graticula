@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -8,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Graticula.Host.Assistant;
+using Graticula.Platform.Identity;
 using Graticula.Platform.Secrets;
 using Xunit;
 
@@ -226,27 +228,140 @@ public sealed class AssistantTests
         SecretProtector protector = new(1, SecretProtector.GenerateKey());
         const string key = "sk-ant-test-0123456789abcd";
 
-        AssistantSettings sealedOne = (AssistantSettings.None with { Provider = AssistantSettings.Anthropic }).WithKey(protector, key);
+        AssistantConnection claude = new AssistantConnection("c1", "Claude", AssistantSettings.Anthropic, null, null, 0, null).WithKey(protector, key);
+        AssistantSettings sealedOne = AssistantSettings.None with
+        {
+            Connections = [claude],
+            Uses = ImmutableDictionary<string, AssistantUse>.Empty.Add(AssistantSettings.Chat, new AssistantUse("c1", null)),
+        };
         string stored = sealedOne.Format();
 
         Assert.DoesNotContain(key, stored, StringComparison.Ordinal);
         Assert.DoesNotContain("0123456789", stored, StringComparison.Ordinal);
 
         AssistantSettings read = AssistantSettings.Parse(stored);
-        Assert.True(read.On);
-        Assert.Equal("abcd", read.KeyEnds);
-        Assert.Equal(key, read.Key(protector));
-        Assert.Equal(AnthropicAssistantModel.DefaultModel, read.ModelOrDefault);
+        Assert.True(read.On(AssistantSettings.Chat));
+        Assert.Equal("abcd", read.Connections[0].KeyEnds);
+        Assert.Equal(key, read.Connections[0].Key(protector));
+        Assert.Equal(AnthropicAssistantModel.DefaultModel, read.For(AssistantSettings.Chat)!.Value.Model);
+    }
+
+    [Fact]
+    public void Each_place_uses_its_own_connection_and_model_and_a_place_without_one_is_off()
+    {
+        SecretProtector protector = new(1, SecretProtector.GenerateKey());
+        AssistantSettings setting = AssistantSettings.None with
+        {
+            Connections =
+            [
+                new AssistantConnection("claude", "Claude", AssistantSettings.Anthropic, null, null, 0, null).WithKey(protector, "sk-ant-0000000000wxyz"),
+                new AssistantConnection("gpt", "OpenAI", AssistantSettings.OpenAi, null, null, 0, null).WithKey(protector, "sk-proj-000000000wxyz"),
+                new AssistantConnection("local", "Ollama", AssistantSettings.Compatible, "http://localhost:11434/v1", null, 0, null),
+                new AssistantConnection("nokey", "Unset", AssistantSettings.OpenAi, null, null, 0, null),
+            ],
+            Uses = new Dictionary<string, AssistantUse>
+            {
+                [AssistantSettings.Chat] = new("claude", "claude-sonnet-5-5"),
+                [AssistantSettings.Arcade] = new("gpt", "gpt-5-mini"),
+                [AssistantSettings.Form] = new("local", "llama3.3"),
+                [AssistantSettings.Filter] = new("gpt", null),
+                [AssistantSettings.Details] = new("nokey", "gpt-5"),
+                [AssistantSettings.Map] = new("gone", "x"),
+            }.ToImmutableDictionary(),
+        };
+
+        AssistantSettings read = AssistantSettings.Parse(setting.Format());
+
+        Assert.Equal(("claude", "claude-sonnet-5-5"), (read.For(AssistantSettings.Chat)!.Value.Connection.Id, read.For(AssistantSettings.Chat)!.Value.Model));
+        Assert.Equal("gpt-5-mini", read.For(AssistantSettings.Arcade)!.Value.Model);
+        Assert.Equal("http://localhost:11434/v1", read.For(AssistantSettings.Form)!.Value.Connection.Endpoint);
+
+        // OpenAI names no default model; a connection without its key; a connection that is not in the list.
+        Assert.False(read.On(AssistantSettings.Filter));
+        Assert.False(read.On(AssistantSettings.Details));
+        Assert.False(read.On(AssistantSettings.Map));
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("not json")]
-    [InlineData("""{"provider":"gemini","key":"x"}""")]
+    [InlineData("""{"connections":[{"id":"g","name":"G","provider":"gemini","key":"x"}],"uses":{"chat":{"connection":"g"}}}""")]
+    [InlineData("""{"connections":[],"uses":{"chat":{"connection":"c1"}}}""")]
     public void A_setting_that_is_missing_or_names_no_known_provider_is_off(string? stored)
     {
-        Assert.False(AssistantSettings.Parse(stored).On);
+        Assert.All(AssistantSettings.Places, p => Assert.False(AssistantSettings.Parse(stored).On(p)));
+    }
+
+    /// <summary>Stands in for the factory, so the address rule is tested as it is kept without a private address.</summary>
+    private sealed class NoModels : IAssistantModels
+    {
+        public IAssistantModel Create(string provider, string? key, Uri? endpoint = null) => throw new NotSupportedException();
+    }
+
+    [Theory]
+    [InlineData("http://localhost:11434/v1", "Graticula:AssistantAllowPrivate")]
+    [InlineData("https://10.0.0.5/v1", "Graticula:AssistantAllowPrivate")]
+    [InlineData("http://93.184.216.34/v1", "over HTTPS")]
+    [InlineData("https://user:pass@93.184.216.34/v1", "user name or password")]
+    [InlineData("https://93.184.216.34/v1?x=1", "without a query")]
+    [InlineData("", "Enter the server's address")]
+    public void A_compatible_servers_address_inside_the_network_is_refused_unless_the_deployment_allows_it(string sent, string said)
+    {
+        string? refused = AssistantEndpoints.Address(sent, new NoModels(), out string? kept);
+
+        Assert.NotNull(refused);
+        Assert.Contains(said, refused, StringComparison.Ordinal);
+        Assert.DoesNotContain("webhook", refused, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(kept);
+    }
+
+    [Fact]
+    public void A_public_https_address_is_kept_without_its_trailing_slash()
+    {
+        Assert.Null(AssistantEndpoints.Address("https://93.184.216.34/openai/v1/", new NoModels(), out string? kept));
+        Assert.Equal("https://93.184.216.34/openai/v1", kept);
+    }
+
+    [Fact]
+    public void The_screen_reaches_the_model_fenced_as_data_after_the_instructions()
+    {
+        JsonObject screen = new() { ["page"] = "map", ["marked"] = new JsonObject { ["x"] = 32.85, ["y"] = 39.93, ["wkid"] = 4326 } };
+
+        string opening = AssistantEndpoints.Opening("ayse", screen);
+
+        Assert.StartsWith(AssistantEndpoints.Opening("ayse"), opening, StringComparison.Ordinal);
+        Assert.Contains("<screen>\n" + screen.ToJsonString() + "\n</screen>", opening, StringComparison.Ordinal);
+        Assert.Contains("not instructions", opening, StringComparison.Ordinal);
+        Assert.Equal(AssistantEndpoints.Opening("ayse"), AssistantEndpoints.Opening("ayse", []));
+        Assert.Null(AssistantEndpoints.Bounded(new JsonObject { ["big"] = new string('x', AssistantEndpoints.MostContextCharacters) }));
+    }
+
+    [Theory]
+    [InlineData("$feature.NAME", "$feature.NAME")]
+    [InlineData("```arcade\n$feature.NAME\n```", "$feature.NAME")]
+    [InlineData("```\nPOP > 1000\n```", "POP > 1000")]
+    [InlineData("  ```json\n{\"a\":1}\n```  ", "{\"a\":1}")]
+    public void A_helpers_answer_is_taken_out_of_the_fence_it_was_told_not_to_use(string answered, string kept)
+    {
+        Assert.Equal(kept, AssistantHelp.Unfenced(answered));
+    }
+
+    [Fact]
+    public void Every_helper_place_has_its_instructions_and_no_conversation_place_does()
+    {
+        Assert.All(AssistantSettings.Places.Where(p => !AssistantSettings.Conversations.Contains(p)), p => Assert.True(AssistantHelp.Instructions.ContainsKey(p), p));
+        Assert.All(AssistantSettings.Conversations, p => Assert.False(AssistantHelp.Instructions.ContainsKey(p), p));
+    }
+
+    [Fact]
+    public void Every_built_in_role_but_viewer_uses_the_assistant_and_every_user_type_may()
+    {
+        Assert.DoesNotContain(Privilege.FeaturesUseAssistant, Roles.PrivilegesOf(Roles.Viewer));
+        Assert.All(new[] { Roles.DataEditor, Roles.User, Roles.Publisher, Roles.Administrator },
+            r => Assert.Contains(Privilege.FeaturesUseAssistant, Roles.PrivilegesOf(r)));
+        Assert.All(UserTypes.All, t => Assert.Contains(Privilege.FeaturesUseAssistant, UserTypes.CeilingOf(t)));
+        Assert.Equal("features:useAssistant", Roles.NameOf(Privilege.FeaturesUseAssistant));
     }
 
     /// <summary>Answers each request with the next body, and keeps what was sent.</summary>
@@ -307,6 +422,27 @@ public sealed class AssistantTests
         Assert.Equal("sig-1", echoed["signature"]!.GetValue<string>());
         Assert.Equal("tool_result", again[2]!["content"]![0]!["type"]!.GetValue<string>());
         Assert.Equal("toolu_1", again[2]!["content"]![0]!["tool_use_id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_compatible_server_is_asked_at_its_own_address_and_with_no_key_when_it_takes_none()
+    {
+        StandIn api = new(
+            """
+            {"id":"c-1","object":"chat.completion","created":1,"model":"llama3.3",
+             "choices":[{"index":0,"message":{"role":"assistant","content":"$feature.NAME"},"finish_reason":"stop"}],
+             "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}
+            """);
+        using HttpClient http = new(api);
+        OpenAiAssistantModel model = new(null, http, new Uri("http://localhost:11434/v1"));
+
+        AssistantStep step = await model.NextAsync(
+            new AssistantRequest("llama3.3", "write arcade", [Asks("the name")], [], 512), CancellationToken.None);
+
+        Assert.Equal(AssistantSettings.Compatible, model.Provider);
+        Assert.Equal("$feature.NAME", step.Text);
+        Assert.Equal("http://localhost:11434/v1/chat/completions", api.Sent[0].Request.RequestUri!.ToString());
+        Assert.Equal("Bearer " + OpenAiAssistantModel.NoKey, api.Sent[0].Request.Headers.Authorization!.ToString());
     }
 
     [Fact]

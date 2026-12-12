@@ -3383,6 +3383,7 @@ const PRIVILEGE_LABELS = {
   "content:registerDataStore": "Register data stores",
   "features:edit": "Edit features",
   "features:fullEdit": "Edit any feature",
+  "features:useAssistant": "Use the assistant",
   "sharing:shareToOrganization": "Share with the organization",
   "sharing:shareToAllOrganizations": "Share with all organizations",
   "sharing:shareToPublic": "Share publicly",

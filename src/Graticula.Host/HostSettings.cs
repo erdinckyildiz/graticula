@@ -294,7 +294,13 @@ internal sealed record HostSettings(
     // webhook is a URL this server fetches from inside the deployment's network on an administrator's word, and pointed
     // inward it reaches what the deployment did not publish. An integration server beside this one is the case for
     // turning it on; with it on, plain HTTP is allowed to such an address and only to one.
-    bool WebhooksAllowPrivate = false)
+    bool WebhooksAllowPrivate = false,
+
+    // <b>Whether the assistant's OpenAI-compatible endpoint may be a private, loopback or link-local address — ADR-348.</b>
+    // Off, for the reason a webhook's is: an organisation's administrator names the address and this server connects to it
+    // from inside the network. A model served beside the server — Ollama, vLLM — is the case for turning it on; with it on,
+    // plain HTTP is allowed to such an address and only to one.
+    bool AssistantAllowPrivate = false)
 {
     /// <summary>What may be built from one uploaded file: the defaults with this deployment's counts.</summary>
     public ImportLimits Import => ImportLimits.Default with
@@ -774,7 +780,8 @@ internal sealed record HostSettings(
             Math.Max(1L, keys.Value("ImportMaxVertices", ImportLimits.Default.Vertices)),
             Math.Max(1L, keys.Value("DocumentMaxMB", Graticula.Platform.Catalog.Documents.DefaultMaximumBytes / 1048576)) * 1048576,
             Math.Max(0, keys.Value("PinnedServiceLimit", 50)),
-            keys.Value("WebhooksAllowPrivate", false))
+            keys.Value("WebhooksAllowPrivate", false),
+            keys.Value("AssistantAllowPrivate", false))
         {
             ServerDirectories = serverDirectories,
             // ADR-274: the largest scene layer package kept as a file; never below the document limit, which a package

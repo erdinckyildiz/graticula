@@ -36,10 +36,11 @@ internal interface IAssistantModel
 internal interface IAssistantModels
 {
     /// <summary>The model client for a provider.</summary>
-    /// <param name="provider"><c>anthropic</c> or <c>openai</c>.</param>
-    /// <param name="key">The organization's API key.</param>
+    /// <param name="provider"><c>anthropic</c>, <c>openai</c> or <c>compatible</c>.</param>
+    /// <param name="key">The organization's API key; null only for a compatible server that takes none.</param>
+    /// <param name="endpoint">A compatible server's address; null for the others.</param>
     /// <returns>The client.</returns>
-    IAssistantModel Create(string provider, string key);
+    IAssistantModel Create(string provider, string? key, Uri? endpoint = null);
 }
 
 /// <summary>One entry of a conversation, as the browser keeps it between turns (ADR-346 §5.5).</summary>

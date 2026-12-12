@@ -317,12 +317,13 @@ public sealed class RolePrivilegeCatalogueTests
         Dictionary<string, string[]> expected = new(StringComparer.Ordinal)
         {
             ["viewer"] = [],
-            ["data_editor"] = ["features:edit"],
-            ["user"] = ["content:create", "sharing:shareToOrganization"],
+            // ADR-348 §5, migration 155: every built-in role but the viewer uses the assistant.
+            ["data_editor"] = ["features:edit", "features:useAssistant"],
+            ["user"] = ["content:create", "features:useAssistant", "sharing:shareToOrganization"],
             ["publisher"] =
             [
                 "content:create", "content:publishFeatures", "content:publishTiles",
-                "features:edit", "features:fullEdit", "sharing:shareToOrganization",
+                "features:edit", "features:fullEdit", "features:useAssistant", "sharing:shareToOrganization",
                 "sharing:shareToPublic",
             ],
             ["administrator"] =
@@ -333,7 +334,7 @@ public sealed class RolePrivilegeCatalogueTests
                 // ADR-223, owner decision 2026-10-29: publishing a toolbox is publishing code this server runs, and the
                 // administrator alone of the built-in roles holds it until an administrator gives it to another.
                 "content:publishTools",
-                "content:registerDataStore", "features:edit", "features:fullEdit",
+                "content:registerDataStore", "features:edit", "features:fullEdit", "features:useAssistant",
                 // ADR-220: the administrator alone of the built-in roles shares with every organisation.
                 "sharing:shareToAllOrganizations", "sharing:shareToOrganization", "sharing:shareToPublic",
             ],

@@ -30,7 +30,7 @@ namespace Graticula.Platform.Schema;
 public static class PlatformMigrations
 {
     /// <summary>The schema level this build was written against.</summary>
-    public static SchemaVersion ComponentSchemaVersion => new(154);
+    public static SchemaVersion ComponentSchemaVersion => new(155);
 
     /// <summary>Every migration, in order.</summary>
     public static MigrationSet All { get; } = new(
@@ -182,6 +182,7 @@ public static class PlatformMigrations
         ARemoteAiClientSignsInV152,
         AClientIdIsAnOrganisationsOwnV153,
         ASignInsAccessTokensGoWithItV154,
+        TheBuiltInRolesUseTheAssistantV155,
     ]);
 
     /// <summary>
@@ -790,6 +791,29 @@ public static class PlatformMigrations
     /// until this migration. Every statement can run twice: the key swap runs only while the key is still the old one.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Every built-in role but the viewer holds <c>features:useAssistant</c> — ADR-348 §5: who may use the assistant is a
+    /// role's, as ArcGIS's assistants are.
+    /// </summary>
+    /// <remarks>
+    /// Built-in roles' privileges were written once, from the code of the day, so a store older than this has the privilege
+    /// nowhere — the reason migration 108 wrote <c>sharing:shareToAllOrganizations</c>. The built-in roles are the
+    /// deployment's (migration 106), so the rows carry no organisation. <b>A custom role is left as its administrator made
+    /// it</b>: it is given the assistant by an administrator, not by an upgrade. <b>Expand</b>: an older reader does not know
+    /// the name and lists nothing for it.
+    /// </remarks>
+    private static Migration TheBuiltInRolesUseTheAssistantV155 => Migration.Expand(
+        new SchemaVersion(155),
+        "Every built-in role but the viewer may use the assistant (ADR-348).",
+
+        """
+        insert into role_privilege (role_name, privilege)
+        select r.name, 'features:useAssistant'
+          from role r
+         where r.name in ('data_editor', 'user', 'publisher', 'administrator') and r.tenant_id is null
+        on conflict do nothing
+        """);
+
     /// <summary>
     /// Migration 154 — an MCP access token remembers the sign-in it came from, so detecting a replayed refresh token or
     /// authorization code revokes the access tokens of that sign-in as well as its refresh tokens (D-645, ADR-342 §5.6).
