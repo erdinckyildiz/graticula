@@ -165,6 +165,8 @@ them. (INFERRED; **confirmed by the owner 2026-12-11** — §5.10 d.)
 
 *(Amended 2026-12-12 by [ADR-345](ADR-345-mcp-makes-forms-web-maps-and-dashboards.md), owner request: the edit tier also makes forms, web maps and dashboards — `create_form`, `create_web_map`, `create_dashboard` — each private to its maker.)*
 
+*(And 2026-12-12 by [ADR-347](ADR-347-mcp-changes-existing-items.md): the edit tier also changes an item that exists — `update_item`, `update_web_map`, `update_form`, `update_dashboard` — and each answers with a `before` that restores it.)*
+
 | Tool | Tier | REST it runs | readOnly | destructive | idempotent |
 |---|---|---|---|---|---|
 | `whoami` | read | `GET /rest/whoami` | ✓ | — | ✓ |

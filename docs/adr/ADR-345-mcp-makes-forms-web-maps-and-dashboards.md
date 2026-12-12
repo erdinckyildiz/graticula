@@ -10,6 +10,8 @@
 
 ---
 
+> *(Extended 2026-12-12 by [ADR-347](ADR-347-mcp-changes-existing-items.md): `update_item`, `update_web_map`, `update_form` and `update_dashboard` change an item that exists, by the same routes, and answer with the `before` that restores it. §5.5 (c) — that a dashboard is made empty — is unchanged; `update_dashboard` adds widgets afterwards.)*
+
 ## 1. Context
 
 The owner asked whether an AI client connected to Graticula could *make* things: *"claude bağladığımız graticula
