@@ -144,6 +144,8 @@ test("Save sends every connection, new keys only, and each place's choice; a pla
     ],
     uses: { chat: { connection: "a", model: null }, arcade: { connection: "b", model: "gpt-5-mini" }, form: { connection: "c", model: "llama3.3" } },
     admin: true,
+    monthlyTokens: null,
+    memberMonthlyTokens: null,
   });
   const noModel = { ...draft, uses: { filter: { connection: "b", model: "" } } };
   assert.equal(S.asstSetCheck(noModel, defaults).place, "filter");
@@ -175,4 +177,53 @@ test("Undo is offered for what can be put back, once, and the next message says 
   assert.equal(A.asstUndoable({ kind: "used", name: "gp_job_status", id: "g", result: "{\"v\":\"{\\\"itemId\\\":\\\"abc\\\"}\"}" }, []), true);
   assert.equal(A.asstWithNotes("go on", []), "go on");
   assert.equal(A.asstWithNotes("go on", ["Made a web map"]), "(Since your last answer I undid: Made a web map.)\ngo on");
+});
+
+test("a budget field is empty for no limit, or a whole number of tokens up to the most, and says what is wrong", () => {
+  assert.deepEqual(S.asstSetBudgetRead("", "Org"), { tokens: null });
+  assert.deepEqual(S.asstSetBudgetRead("  ", "Org"), { tokens: null });
+  assert.deepEqual(S.asstSetBudgetRead("5000000", "Org"), { tokens: 5000000 });
+  assert.deepEqual(S.asstSetBudgetRead("5,000 000", "Org"), { tokens: 5000000 });
+  assert.deepEqual(S.asstSetBudgetRead("10000000000", "Org"), { tokens: 10000000000 });
+  for (const bad of ["0", "-5", "1.5", "5k", "abc", "1e6"]) assert.match(S.asstSetBudgetRead(bad, "The member budget").problem, /^The member budget is /, bad);
+  assert.match(S.asstSetBudgetRead("10000000001", "Org").problem, /at most 10,000,000,000 tokens/);
+});
+
+test("Save sends the budgets, and names the field of a budget it cannot send", () => {
+  const draft = { connections: [], uses: {}, admin: false, budgetOrg: "2000000", budgetMember: "" };
+  const body = S.asstSetCheck(draft, {}).body;
+  assert.equal(body.monthlyTokens, 2000000);
+  assert.equal(body.memberMonthlyTokens, null);
+  assert.equal(S.asstSetCheck({ ...draft, budgetMember: "-1" }, {}).budget, "member");
+  assert.equal(S.asstSetCheck({ ...draft, budgetOrg: "x" }, {}).budget, "org");
+});
+
+test("usage is said with its percentage, its calls and the member limit; the bar fills only when there is a limit", () => {
+  const month = { month: "2026-12", current: true, monthlyTokens: 1000, memberMonthlyTokens: 300, organization: { tokens: 250, calls: 4 } };
+  const some = S.asstSetUsageSummary(month);
+  assert.equal(some.percent, 25);
+  assert.match(some.text, /250 of 1,000 tokens \(25%\) this month, in 4 calls/);
+  assert.match(some.text, /Each member may use 300 tokens a month/);
+  assert.match(S.asstSetUsageSummary({ ...month, organization: { tokens: 1000, calls: 9 } }).text, /The limit is reached\./);
+  const free = S.asstSetUsageSummary({ ...month, monthlyTokens: null, memberMonthlyTokens: null });
+  assert.equal(free.percent, null);
+  assert.match(free.text, /No organization limit is set/);
+  assert.equal(S.asstSetUsageSummary({ ...month, current: false, organization: { tokens: 0, calls: 0 } }).text, "Nothing was used in 2026-12. Each member may use 300 tokens a month.");
+  assert.deepEqual(S.asstSetUsageRow({ name: "ayse", tokens: 12345, calls: 3 }), ["ayse", "12,345", "3"]);
+  assert.deepEqual(S.asstSetUsageRow({ name: "gpt-5", provider: "openai", tokens: 1, calls: 1 }, true), ["gpt-5 (OpenAI)", "1", "1"]);
+  assert.equal(S.asstSetUsageMonthNow(new Date(Date.UTC(2026, 11, 31, 23, 59))), "2026-12");
+  assert.equal(S.asstSetUsageMonthNow(new Date(Date.UTC(2027, 0, 1))), "2027-01");
+});
+
+test("the panel says nothing until 80% of the tighter limit is used, then says how much, which, and when it resets", () => {
+  const budget = { scope: "member", used: 790, limit: 1000, resets: "2027-01-01T00:00:00Z" };
+  assert.equal(A.asstBudgetNotice(null), null);
+  assert.equal(A.asstBudgetNotice(budget), null);
+  const near = A.asstBudgetNotice({ ...budget, used: 800 });
+  assert.equal(near.spent, false);
+  assert.match(near.text, /^Your monthly assistant allowance is 80% used \(800 of 1,000 tokens\)\. It resets on 1 January 2027 \(UTC\)\./);
+  const spent = A.asstBudgetNotice({ ...budget, scope: "organization", used: 1000 });
+  assert.equal(spent.spent, true);
+  assert.match(spent.text, /^Your organization's monthly assistant budget is used up .* paused until 1 January 2027 \(UTC\)/);
+  assert.equal(A.asstBudgetNotice({ ...budget, limit: 0 }), null);
 });
