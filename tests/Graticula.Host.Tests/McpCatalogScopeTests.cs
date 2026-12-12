@@ -50,20 +50,24 @@ public sealed class McpCatalogScopeTests
     [Fact]
     public async Task A_catalog_lists_only_its_tools_and_only_those_its_tiers_offer()
     {
-        string[] listed = await ListedAsync(Scope(McpTiers.Read, "query_features", "run_gp_task", "no_such_tool"));
+        string[] listed = await ListedAsync(Scope(McpTiers.Read, "query_features", "list_groups", "apply_edits", "no_such_tool"));
 
-        // run_gp_task is an edit tool and the edit tier is off: a catalog never offers more than /mcp would.
-        Assert.Equal(["query_features"], listed);
+        // apply_edits is an edit tool and the edit tier is off: a catalog never offers more than /mcp would. The three every
+        // catalog includes are there too (ADR-344 §5.8 (o)).
+        Assert.Equal(["describe_service", "get_item", "list_groups", "query_features", "search_items"], listed.Order(StringComparer.Ordinal));
     }
 
     [Fact]
     public async Task A_catalog_carries_a_toolbox_tool_by_its_name_and_reads_no_toolbox_when_it_carries_none()
     {
+        // A toolbox's tool is a task: it brings the two task tools with it, as a web tool does in ArcGIS's.
         McpScope withToolbox = Scope(McpTiers.Read | McpTiers.Edit, "tb__go", "search_items");
-        Assert.Equal(["search_items", "tb__go"], (await ListedAsync(withToolbox)).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["describe_gp_task", "describe_service", "get_item", "gp_job_status", "search_items", "tb__go"],
+            (await ListedAsync(withToolbox)).Order(StringComparer.Ordinal));
 
         McpScope without = Scope(McpTiers.Read | McpTiers.Edit, "search_items");
-        Assert.Equal(["search_items"], await ListedAsync(without));
+        Assert.Equal(["describe_service", "get_item", "search_items"], (await ListedAsync(without)).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(((FakeRest)without.Rest).Asked, r => r.Path == "/content/toolboxes");
     }
 
@@ -71,14 +75,27 @@ public sealed class McpCatalogScopeTests
     public async Task A_tool_the_catalog_does_not_carry_is_unknown_there()
     {
         JsonObject? response = await Server.HandleAsync(JsonNode.Parse("""
-            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search_items","arguments":{}}}
+            {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_services","arguments":{}}}
             """), Scope(McpTiers.Read, "query_features"), CancellationToken.None);
 
         Assert.Equal(-32602, response!["error"]!["code"]!.GetValue<int>());
     }
 
+    [Fact]
+    public async Task The_task_tools_come_with_a_task_and_not_without_one()
+    {
+        Assert.Contains("gp_job_status", await ListedAsync(Scope(McpTiers.Read | McpTiers.Edit, "run_gp_task")));
+        Assert.DoesNotContain("gp_job_status", await ListedAsync(Scope(McpTiers.Read | McpTiers.Edit, "query_features")));
+
+        // Chosen by hand, a task tool is offered without a task, as any tool is.
+        Assert.Contains("describe_gp_task", await ListedAsync(Scope(McpTiers.Read, "describe_gp_task")));
+    }
+
     [Theory]
     [InlineData("https://gis.example.org/mcp", true)]
+    [InlineData("https://gis.example.org/mcp/default", true)]
+    [InlineData("https://gis.example.org/mcp/DEFAULT/", true)]
+    [InlineData("https://gis.example.org/mcp/0123456789abcdef0123456789abcdef/default", false)]
     [InlineData("https://gis.example.org/mcp/0123456789abcdef0123456789abcdef", true)]
     [InlineData("https://GIS.example.org:443/mcp/0123456789ABCDEF0123456789ABCDEF/", true)]
     [InlineData("https://gis.example.org/mcp/not-an-id", false)]

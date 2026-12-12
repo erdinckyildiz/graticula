@@ -36161,7 +36161,7 @@ async function showDocumentItem(id) {
   if (!again) drawDocScene(doc);
   // ADR-322 (D-511): a network service's address, layer, mapping, network and Rebuild — network-studio.js draws them.
   if (typeof netItem === "function") netItem(doc, $("docNetwork"));
-  // ADR-344 §5.3: an MCP catalog's address and tools, and Edit tools — mcp-catalog-studio.js draws them.
+  // ADR-344 §5.3: an MCP catalog's Details (its URL) and Catalog components, with Edit — mcp-catalog-studio.js draws them.
   globalThis.GraticulaMcpStudio?.mcItem?.(doc, $("docMcp"));
   // ADR-326: a locator's source, its fields, its index and a try box — locator-studio.js draws them.
   if (!again) globalThis.GraticulaLocatorStudio?.lcItem?.(doc, $("docLocator"));

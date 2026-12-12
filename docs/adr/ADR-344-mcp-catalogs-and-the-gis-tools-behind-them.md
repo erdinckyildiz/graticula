@@ -134,6 +134,21 @@ carried by its `<toolbox>__<task>` name, and the toolboxes are read only when th
 New item › *MCP catalog*: a title and the tools this member is offered now (`GET /content/mcp/tools`), by tier; the item
 page shows the address with Copy and the tools with *Edit tools*. Names the editor is not offered are kept on save.
 
+**Made like ArcGIS Enterprise's — owner decision 2026-12-12**, asked with the four differences that Esri's *MCP server
+for ArcGIS Enterprise* documentation showed against ours: *"Dördünü de ArcGIS gibi yap"*.
+
+1. The form has ArcGIS's two sections and its button: **Catalog details** (a name of at most 50 characters and a
+   description of at most 1,024, which is stored as the item's summary) and **Catalog components** (the tools), then
+   **Create MCP catalog**. The item page shows **Details** with the **URL**, and **Catalog components** with **Edit**.
+2. **Every catalog includes three tools whatever it names**, and two more once it carries a task — ArcGIS's Describe
+   Item, Search Portal Content and Describe Layer, and Get GP Task Definition and Get GP Task Job Status, which it adds with
+   a web tool. Which of ours they are is (o) below. The server adds them (`McpScope.Always`, `McpScope.WithTasks`), so a
+   catalog made through `addItem` gets them too; `GET /content/mcp/tools` names them, and the form shows them ticked and
+   locked. The names are not stored in the item's data.
+3. **`/mcp/default`** is `/mcp` under ArcGIS's address for the default catalog, which in ArcGIS is not an item either.
+   Its protected-resource metadata is answered and its URL is a resource a token may be asked for, as a catalog's
+   is — (p).
+
 ### 5.4 Step 4: several organisations
 
 1. Each organisation has its own switch, its own catalogs and its own `mcp`-tagged toolboxes (both are
@@ -169,6 +184,14 @@ new tool and to every catalog endpoint.
   version older reads an audience it does not know as no audience, so during a rolling upgrade such a token would open
   everything an ArcGIS token opens. And nothing is gained: a catalog narrows what a model is offered, not what its member
   may do, and the same member can sign in at `/mcp` for every tool the tiers offer. §5.3's last sentence is amended.
+- **(o)** *(2026-12-12)* ArcGIS's always-included tools are ours as: Search Portal Content → `search_items`, Describe
+  Item → `get_item`, Describe Layer → `describe_service` (ours describes a service and its layers; there is no
+  layer-only tool); Get GP Task Definition → `describe_gp_task`, Get GP Task Job Status → `gp_job_status`. "A task" is
+  `run_gp_task` or a toolbox's `<toolbox>__<tool>`, which stand where ArcGIS's web tools do. They are offered within the
+  tiers on, like every tool, and all five are in the read tier.
+- **(p)** *(2026-12-12)* `/mcp/default` answers exactly as `/mcp`, in any letter case, and its resource URL is its own
+  (`…/mcp/default`), so a client that signs in there is challenged and given metadata for the address it was given.
+  No item can be named `default`, because a catalog's address is its 32-digit id.
 - ~~**(g)** Step 4's repair of D-642 reverses ADR-342 §5.10 (e), which the owner confirmed on 2026-12-11. It is asked, not assumed, and step 4 waits for the answer.~~ **Answered the same day: repair it** (§5.4.3).
 
 ## 6. Consequences
