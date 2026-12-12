@@ -157,16 +157,20 @@
     if (document.getElementById("asstHelpStyle")) return;
     const style = document.createElement("style");
     style.id = "asstHelpStyle";
+    // Studio's tokens where the page has them (Map Viewer has fewer: the fallbacks are its values). ux review 2026-12-12:
+    // the error colour is --alert, which each theme sets, so it reads in dark as in light.
     style.textContent = `
-      .assthelp-open { margin-top: 4px; font-size: 12.5px; min-block-size: 24px; padding: 0 8px; }
-      .assthelp { margin-top: 6px; padding: 8px; border: 1px solid var(--rule, #c9ced6); border-radius: var(--round, 6px);
-        display: grid; gap: 6px; max-width: 560px; }
-      .assthelp label { font-size: 12.5px; font-weight: 600; }
+      .assthelp-open { margin-top: var(--gap-1, 4px); font-size: var(--t-small, 13.5px); min-block-size: 32px; padding: 0 var(--gap-2, 8px); }
+      .assthelp { margin-top: var(--gap-2, 8px); padding: var(--gap-2, 8px); border: 1px solid var(--rule, #c9ced6); border-radius: var(--round, 5px);
+        display: grid; gap: var(--gap-2, 8px); max-width: 35rem; }
+      .assthelp label { font-size: var(--t-small, 13.5px); font-weight: 600; }
       .assthelp textarea { width: 100%; box-sizing: border-box; min-height: 3.2em; font: inherit; }
-      .assthelp-row { display: flex; flex-wrap: wrap; gap: 6px; }
-      .assthelp-says { margin: 0; font-size: 12.5px; }
-      .assthelp-says.bad { color: var(--bad, #b3261e); }
-      .assthelp-note { margin: 0; font-size: 12px; opacity: .8; }`;
+      .assthelp-row { display: flex; flex-wrap: wrap; gap: var(--gap-2, 8px); }
+      .assthelp [aria-disabled="true"] { opacity: .45; cursor: progress; }
+      .assthelp-says { margin: 0; font-size: var(--t-small, 13.5px); }
+      .assthelp-says.bad { color: var(--alert, #a5342a); }
+      .assthelp-note { margin: 0; font-size: var(--t-small, 13.5px); color: var(--muted, #566275); }
+      .assthelp-suggested { outline: 2px solid var(--accent, #1f6feb); outline-offset: 1px; }`;
     document.head.append(style);
   }
 
@@ -202,16 +206,18 @@
     box.hidden = true;
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", words.button);
+    const askWords = options.ask || words.ask;
     box.innerHTML = `
-      <label for="asstHelpAsk${n}">${words.ask}</label>
-      <textarea id="asstHelpAsk${n}" rows="2"></textarea>
+      <label for="asstHelpAsk${n}"></label>
+      <textarea id="asstHelpAsk${n}" rows="2" aria-describedby="asstHelpKeys${n}"></textarea>
       <div class="assthelp-row">
         <button type="button" class="primary" data-go>${words.go}</button>
         <button type="button" data-undo hidden>Undo</button>
         <button type="button" data-close>Close</button>
       </div>
-      <p class="assthelp-says" role="status" aria-live="polite"></p>
-      <p class="assthelp-note">Sent to your organization's AI provider with what this screen shows. It writes a draft; nothing is saved until you save.</p>`;
+      <p class="assthelp-says" id="asstHelpSays${n}" role="status" aria-live="polite"></p>
+      <p class="assthelp-note"><span id="asstHelpKeys${n}">Enter sends; Shift+Enter starts a new line.</span> Sent to your organization's AI provider with what this screen shows. It writes a draft; nothing is saved until you save.</p>`;
+    box.querySelector("label").textContent = askWords;
     open.after(box);
     const ask = box.querySelector("textarea");
     const go = box.querySelector("[data-go]");
@@ -219,12 +225,25 @@
     const says = box.querySelector(".assthelp-says");
     let before = null;
     let busy = false;
+    let sayTimer = 0;
 
     const say = (text, bad = false) => {
+      clearTimeout(sayTimer);
       says.textContent = "";
       says.classList.toggle("bad", !!bad);
-      if (text) setTimeout(() => { says.textContent = text; }, 30);
+      // An error is the field's: tied to it and marked, until the person writes again.
+      if (bad) {
+        ask.setAttribute("aria-invalid", "true");
+        ask.setAttribute("aria-describedby", `asstHelpSays${n} asstHelpKeys${n}`);
+      } else {
+        ask.removeAttribute("aria-invalid");
+        ask.setAttribute("aria-describedby", `asstHelpKeys${n}`);
+      }
+      if (text) sayTimer = setTimeout(() => { says.textContent = text; }, 30);
     };
+    ask.addEventListener("input", () => {
+      if (ask.getAttribute("aria-invalid")) { ask.removeAttribute("aria-invalid"); ask.setAttribute("aria-describedby", `asstHelpKeys${n}`); }
+    });
     const toggle = show => {
       box.hidden = !show;
       open.setAttribute("aria-expanded", String(show));
@@ -244,7 +263,7 @@
       busy = true;
       go.setAttribute("aria-disabled", "true");
       box.setAttribute("aria-busy", "true");
-      say("Writing…");
+      say(options.place === "details" ? "Suggesting…" : "Writing…");
       try {
         let context = {};
         // A screen may need to read something first (a layer's fields), so its account may be a promise.
@@ -262,9 +281,12 @@
           field.value = answer.text || "";
           field.dispatchEvent(new Event("input", { bubbles: true }));
           field.dispatchEvent(new Event("change", { bubbles: true }));
+          // The screen may know what the answer lost (the Inbox's ${username}), and says it beside the usual words.
+          if (typeof options.check === "function") said = options.check(before, field.value) || null;
         }
         undo.hidden = before === null || (options.apply && typeof options.restore !== "function");
-        say(typeof said === "string" ? said : asstHelpDoneWords(options.place, answer));
+        const done = asstHelpDoneWords(options.place, answer);
+        say(typeof said === "string" ? (options.apply ? said : `${said} ${done}`) : done);
       } catch (e) {
         say(e && e.message ? e.message : "The assistant could not be reached. Try again.", true);
       } finally {
@@ -276,16 +298,20 @@
 
     undo.addEventListener("click", () => {
       if (before === null) return;
-      if (options.apply) options.restore(before);
+      let said = null;
+      if (options.apply) said = options.restore(before);
       else {
         field.value = before;
         field.dispatchEvent(new Event("input", { bubbles: true }));
         field.dispatchEvent(new Event("change", { bubbles: true }));
       }
       before = null;
+      // The focus moves before Undo hides: a hidden button that holds it drops it on the page (ux review 2026-12-12).
+      const next = typeof options.focusAfterUndo === "function" ? options.focusAfterUndo() : null;
+      const target = next || (field.matches && field.matches("input, textarea, select") ? field : ask);
+      target.focus();
       undo.hidden = true;
-      say("Put back as it was.");
-      field.focus?.();
+      say(typeof said === "string" ? said : "Put back as it was.");
     });
   }
 
@@ -297,28 +323,50 @@
   function asstHelpDetailsAttach(fields, options) {
     const present = Object.entries(fields || {}).filter(([, el]) => el);
     if (!present.length) return;
+    const word = k => (k === "snippet" ? "summary" : k);
+    const list = names => names.join(", ").replace(/, ([^,]*)$/, " and $1");
+    // What the assistant wrote in each field, so Undo puts back only the fields still holding it: what the person typed
+    // after the suggestion is theirs (ux review 2026-12-12).
+    let written = {};
+    let restored = null;
+    const unmark = el => el.classList.remove("assthelp-suggested");
     asstHelpAttach(options.after || present[0][1], {
       place: "details",
       context: options.context,
       after: options.after,
       snapshot: () => Object.fromEntries(present.map(([k, el]) => [k, el.value])),
       restore: kept => {
+        const kept_ = [];
+        let first = null;
         for (const [k, el] of present) {
+          if (!(k in written)) continue;
+          unmark(el);
+          if (el.value !== written[k]) { kept_.push(word(k)); continue; }
           el.value = kept[k];
           el.dispatchEvent(new Event("input", { bubbles: true }));
+          first = first || el;
         }
+        written = {};
+        restored = first;
+        return kept_.length ? `Put back as it was, except the ${list(kept_)}, which you changed after the suggestion.` : "Put back as it was.";
       },
+      focusAfterUndo: () => restored,
       apply: answer => {
         const got = asstHelpDetails(answer);
         const filled = [];
+        written = {};
         for (const [k, el] of present) {
           if (got[k] === undefined) continue;
           el.value = el.maxLength > 0 ? got[k].slice(0, el.maxLength) : got[k];
           el.dispatchEvent(new Event("input", { bubbles: true }));
-          filled.push(k === "snippet" ? "summary" : k);
+          written[k] = el.value;
+          // Marked until the person writes in it, so a field changed out of view is found when it is scrolled to.
+          el.classList.add("assthelp-suggested");
+          el.addEventListener("input", () => unmark(el), { once: true });
+          filled.push(word(k));
         }
         if (!filled.length) throw new Error("The assistant suggested nothing these fields take. Try again.");
-        return `Suggested the ${filled.join(", ").replace(/, ([^,]*)$/, " and $1")}. Check each before you save; Undo puts them back.`;
+        return `Suggested the ${list(filled)}; each is outlined. Check them before you save; Undo puts them back.`;
       },
     });
   }

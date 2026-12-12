@@ -37,10 +37,20 @@
     return text.length > 160 ? `${text.slice(0, 159)}…` : text;
   }
 
+  /** The names a person reads for the arguments the tools take most (ux review 2026-12-12: "where" is a filter). */
+  const ASST_INPUT_WORDS = {
+    service: "Service", layer: "Layer", where: "Filter", outFields: "Fields", geometry: "Area", geometryType: "Area type",
+    inSR: "Area's coordinates", spatialRel: "Relation", returnGeometry: "With shapes", outSR: "Coordinates",
+    returnCountOnly: "Count only", returnDistinctValues: "Distinct values", orderByFields: "Order", resultOffset: "Skip",
+    resultRecordCount: "How many", outStatistics: "Statistics", groupByFieldsForStatistics: "Grouped by",
+    itemId: "Item", title: "Title", tags: "Tags", snippet: "Summary", description: "Description", query: "Search",
+    task: "Tool", parameters: "Inputs", adds: "Added", updates: "Changed", deletes: "Deleted",
+  };
+
   /** The arguments of a waiting change as label and value pairs, at most twelve. */
   function asstInputLines(input) {
     if (!input || typeof input !== "object") return [];
-    return Object.keys(input).slice(0, 12).map(key => [key.replace(/_/g, " "), asstValueWords(input[key])]);
+    return Object.keys(input).slice(0, 12).map(key => [ASST_INPUT_WORDS[key] || key.replace(/_/g, " "), asstValueWords(input[key])]);
   }
 
   /**
@@ -75,7 +85,10 @@
     for (let i = 0; i < list.length; i++) {
       const entry = list[i] || {};
       if (entry.role === "user") {
-        items.push({ kind: "user", text: entry.text || "" });
+        // What asstWithNotes put before the message is the panel's, not the person's words: shown as notes of its own.
+        const { notes, text } = asstSplitNotes(entry.text || "");
+        for (const note of notes) items.push({ kind: "note", text: note });
+        if (text) items.push({ kind: "user", text });
       } else if (entry.role === "assistant") {
         if (entry.text) items.push({ kind: "model", text: entry.text });
         const next = list[i + 1];
@@ -166,12 +179,39 @@
     !!item && item.kind === "used" && ASST_UNDOABLE.has(item.name) && !(undone || []).includes(item.id)
     && (item.name !== "run_gp_task" && item.name !== "gp_job_status" || /"itemId"/.test(String(item.result || "").replace(/\\"/g, "\"")));
 
+  /** What an undone step says it became: a made thing went to the recycle bin (ADR-203), a changed one was put back. */
+  const asstUndoneWords = item =>
+    item && /^update_/.test(item.name) ? "Undone: put back as it was" : "Undone: in the recycle bin";
+
   /**
    * A message with what happened since the last one before it: what the user undid, so the model does not build on what
    * is gone, and what they attached (an object {said}), so it knows the layer is there to use.
    */
   const asstWithNotes = (message, notes) =>
     notes && notes.length ? `${notes.map(n => n && typeof n === "object" ? `(${n.said})` : `(Since your last answer I undid: ${n}.)`).join("\n")}\n${message}` : message;
+
+  /** A note as the log shows it, in the second person: the model reads "I", the person reads "you". */
+  function asstNoteWords(note) {
+    if (note && typeof note === "object") {
+      return String(note.said || "").replace(/^I attached /, "You attached ").replace(/private to me/, "private to you");
+    }
+    return `You undid: ${note}. The assistant is told with your next message.`;
+  }
+
+  /** The lines asstWithNotes put before a message, taken off it and said as the log says them. */
+  function asstSplitNotes(text) {
+    const lines = String(text || "").split("\n");
+    const notes = [];
+    while (lines.length > 1) {
+      const undid = /^\(Since your last answer I undid: (.*)\.\)$/.exec(lines[0]);
+      const attached = /^\((I attached .*)\)$/.exec(lines[0]);
+      if (undid) notes.push(`You undid: ${undid[1]}.`);
+      else if (attached) notes.push(asstNoteWords({ said: attached[1] }));
+      else break;
+      lines.shift();
+    }
+    return { notes, text: lines.join("\n") };
+  }
 
   /** The files the panel attaches and publishes (ADR-348 §5.9): the two the owner named. */
   const ASST_ATTACH = /\.(csv|geojson|json)$/i;
@@ -225,7 +265,7 @@
     const whose = budget.scope === "organization" ? "Your organization's monthly assistant budget" : "Your monthly assistant allowance";
     const resets = asstResetWords(budget.resets);
     if (used >= limit) {
-      return { spent: true, text: `${whose} is used up (${number(used)} of ${number(limit)} tokens). The assistant is paused until ${resets}.` };
+      return { spent: true, text: `Paused: ${whose.charAt(0).toLowerCase()}${whose.slice(1)} is used up (${number(used)} of ${number(limit)} tokens). It resumes on ${resets}.` };
     }
     const percent = Math.floor((used / limit) * 100);
     return percent >= 80
@@ -286,11 +326,12 @@
         "Suggest a better title, summary and tags",
       ];
     }
+    // No layer named: a suggestion that names one the member does not have fails on its first word (ux review 2026-12-12).
     return [
-      "Make a field form for the trees layer",
-      "A web map of the parcels and roads",
       "Which of my layers were changed this week?",
-      "Make a dashboard of the inspections layer",
+      "List my layers and what each holds",
+      "Make a field form for one of my layers",
+      "Make a web map of my layers",
     ];
   }
 
@@ -318,14 +359,23 @@
   const ASST_NUMBER_TYPES = new Set(["esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeDouble",
     "esriFieldTypeSingle", "esriFieldTypeBigInteger", "esriFieldTypeOID"]);
 
-  /** A cell as text: dates as days, numbers in the reader's own grouping, nothing as an empty cell. */
-  function asstCell(value, type) {
+  /** Columns that name a row rather than count something: their numbers are written without grouping. */
+  const asstIsIdColumn = (name, type) =>
+    type === "esriFieldTypeOID" || type === "esriFieldTypeGlobalID" || type === "esriFieldTypeGUID"
+    || /^(objectid|oid|fid|globalid|gid|id)$/i.test(String(name || ""));
+
+  /**
+   * A cell as text: dates as days, numbers grouped from five digits on (1234 stays 1234, 12,345 is grouped), ids not
+   * grouped, nothing as an empty cell.
+   */
+  function asstCell(value, type, name) {
     if (value === null || value === undefined) return "";
+    if (typeof value === "number" && asstIsIdColumn(name, type)) return String(value);
     if (type === "esriFieldTypeDate" && typeof value === "number") {
       const d = new Date(value);
       return Number.isNaN(d.getTime()) ? String(value) : d.toISOString().slice(0, d.getUTCHours() || d.getUTCMinutes() ? 16 : 10).replace("T", " ");
     }
-    if (typeof value === "number") return value.toLocaleString("en-US", { maximumFractionDigits: 6 });
+    if (typeof value === "number") return value.toLocaleString("en-US", { maximumFractionDigits: 6, useGrouping: "min2" });
     if (typeof value === "object") return JSON.stringify(value);
     return String(value);
   }
@@ -350,27 +400,36 @@
     const fields = (declared.length ? declared : Object.keys(firstRow).map(name => ({ name })))
       .filter(f => !/^(shape|shape_(area|length)|shape__(area|length))$/i.test(f.name));
     if (!fields.length) return null;
+    const numberOf = c => (c.type ? ASST_NUMBER_TYPES.has(c.type) && c.type !== "esriFieldTypeOID"
+      : features.every(f => typeof ((f && f.attributes) || {})[c.name] === "number")) && !asstIsIdColumn(c.name, c.type);
     const columns = fields.slice(0, ASST_TABLE_COLUMNS).map(f => ({ name: f.name, label: f.alias || f.name, type: f.type || null }));
-    const rows = features.slice(0, ASST_TABLE_ROWS).map(f => columns.map(c => asstCell(((f && f.attributes) || {})[c.name], c.type)));
+    for (const c of columns) c.numeric = numberOf(c);
+    const service = item.input && typeof item.input === "object" && typeof item.input.service === "string" ? item.input.service : null;
     const table = {
-      columns, rows, total: features.length, hiddenColumns: Math.max(0, fields.length - columns.length),
-      more: !!answer.exceededTransferLimit, chart: null,
+      columns, rows: [], total: features.length, hiddenColumns: Math.max(0, fields.length - columns.length),
+      more: !!answer.exceededTransferLimit, chart: null, service,
     };
 
+    let ordered = features;
     const isFeatureRows = !!answer.objectIdFieldName && fields.some(f => f.name === answer.objectIdFieldName);
     if (!isFeatureRows && features.length >= 2 && features.length <= ASST_CHART_BARS) {
-      const numberOf = c => c.type ? ASST_NUMBER_TYPES.has(c.type)
-        : features.every(f => typeof ((f && f.attributes) || {})[c.name] === "number");
-      const label = columns.find(c => !numberOf(c));
-      const value = columns.find(c => numberOf(c));
+      const label = columns.find(c => !c.numeric);
+      const value = columns.find(c => c.numeric);
       if (label && value) {
-        const bars = features.map(f => ({ label: asstCell(f.attributes[label.name], label.type) || "(none)", value: Number(f.attributes[value.name]) }))
-          .filter(b => Number.isFinite(b.value));
-        if (bars.length >= 2 && bars.every(b => b.value >= 0)) {
-          table.chart = { by: label.label, of: value.label, bars: bars.sort((a, b) => b.value - a.value) };
+        const valueOf = f => Number(((f && f.attributes) || {})[value.name]);
+        const usable = features.filter(f => Number.isFinite(valueOf(f)));
+        if (usable.length >= 2 && usable.every(f => valueOf(f) >= 0)) {
+          // The table is in the chart's order, largest first, so the two read the same way down (ux review 2026-12-12).
+          ordered = [...features].sort((a, b) => (Number.isFinite(valueOf(b)) ? valueOf(b) : -1) - (Number.isFinite(valueOf(a)) ? valueOf(a) : -1));
+          table.chart = {
+            by: label.label, of: value.label,
+            bars: ordered.filter(f => Number.isFinite(valueOf(f)))
+              .map(f => ({ label: asstCell(f.attributes[label.name], label.type, label.name) || "(none)", value: valueOf(f) })),
+          };
         }
       }
     }
+    table.rows = ordered.slice(0, ASST_TABLE_ROWS).map(f => columns.map(c => asstCell(((f && f.attributes) || {})[c.name], c.type, c.name)));
     return table;
   }
 
@@ -384,7 +443,7 @@
   }
 
   const pure = {
-    asstResultTable, asstResultWords, asstCell,
+    asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
     asstAttachName, asstAttachNote, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
@@ -416,7 +475,10 @@
     asstSpent = !!(notice && notice.spent);
     if (line) {
       line.hidden = !notice;
-      line.textContent = notice ? notice.text : "";
+      // Written only when it changes: the line is a live region, and the same words again are said again.
+      const words = notice ? notice.text : "";
+      if (line.textContent !== words) line.textContent = words;
+      line.classList.toggle("asstspent", asstSpent);
     }
     // Not `disabled` on the field: a disabled field cannot be reached, and the reason is in the line it is described by.
     $("asstInput")?.toggleAttribute("readonly", asstSpent);
@@ -448,12 +510,15 @@
   const asstConfirming = () => !document.querySelector('input[name="asstMode"][value="direct"]')?.checked;
 
   /** A line in the live region, emptied first so the same sentence twice is said twice. */
+  let asstSayTimer = 0;
   function asstSay(message, bad = false) {
     const line = $("asstStatus");
     if (!line) return;
+    // A later sentence replaces an earlier one still waiting to be written, not the other way round.
+    clearTimeout(asstSayTimer);
     line.textContent = "";
     line.classList.toggle("bad-inline", !!bad);
-    if (message) setTimeout(() => { if ($("asstStatus") === line) line.textContent = message; }, 30);
+    if (message) asstSayTimer = setTimeout(() => { if ($("asstStatus") === line) line.textContent = message; }, 30);
   }
 
   function asstText(element, text) {
@@ -476,9 +541,10 @@
    * says the same numbers, so nothing is said by length alone. In Map Viewer, root.asstShowResult may also highlight
    * the rows on the map (it is the map's to define).
    */
-  function asstResultElement(table, item) {
+  function asstResultElement(table, item, open) {
     const box = document.createElement("details");
     box.className = "asstresult";
+    box.open = !!open;
     const summary = document.createElement("summary");
     summary.textContent = asstResultWords(table);
     box.append(summary);
@@ -497,6 +563,7 @@
         const name = document.createElement("span");
         name.className = "asstbarname";
         name.textContent = bar.label;
+        name.title = bar.label;
         const track = document.createElement("span");
         track.className = "asstbartrack";
         track.setAttribute("aria-hidden", "true");
@@ -518,7 +585,7 @@
     scroll.className = "asstresulttable";
     scroll.tabIndex = 0;
     scroll.setAttribute("role", "region");
-    scroll.setAttribute("aria-label", `Results of: ${asstStepWords(item)}`);
+    scroll.setAttribute("aria-label", `Results of: ${asstStepWords(item)}${table.service ? ` in ${table.service}` : ""}`);
     const grid = document.createElement("table");
     const head = document.createElement("thead");
     const headRow = document.createElement("tr");
@@ -526,17 +593,19 @@
       const th = document.createElement("th");
       th.scope = "col";
       th.textContent = c.label;
+      if (c.numeric) th.className = "num";
       headRow.append(th);
     }
     head.append(headRow);
     const body = document.createElement("tbody");
     for (const row of table.rows) {
       const tr = document.createElement("tr");
-      for (const cell of row) {
+      row.forEach((cell, i) => {
         const td = document.createElement("td");
         td.textContent = cell;
+        if (table.columns[i] && table.columns[i].numeric) td.className = "num";
         tr.append(td);
-      }
+      });
       body.append(tr);
     }
     grid.append(head, body);
@@ -564,13 +633,21 @@
     if (!log) return;
     log.replaceChildren();
     const items = asstItems(asstState.conversation);
-    if (extraUserText) items.push({ kind: "user", text: extraUserText });
+    if (extraUserText) {
+      // The message being sent: its notes are shown as notes now, not after the answer.
+      const { notes, text } = asstSplitNotes(extraUserText);
+      for (const note of notes) items.push({ kind: "note", text: note });
+      if (text) items.push({ kind: "user", text });
+    } else {
+      // Notes not sent yet (an undo, an attached file) are in the log as soon as they happen.
+      for (const note of asstState.notes || []) items.push({ kind: "note", text: asstNoteWords(note), waiting: true });
+    }
     if (items.length === 0) {
       const empty = document.createElement("p");
       empty.className = "asstempty";
       empty.textContent = asstPlace() === "map"
-        ? "Ask about this map, or for analysis on it. Mark a point or draw a shape first to say “here”. For example:"
-        : "Ask for something to be made or found. For example:";
+        ? "Ask about this map, or for analysis on it. Mark a point or draw a shape first to say “here”. Attach data publishes a CSV or GeoJSON file as a layer to work with. For example:"
+        : "Ask for something to be made or found. Attach data publishes a CSV or GeoJSON file as a layer to work with. For example:";
       log.append(empty);
       const ideas = document.createElement("ul");
       ideas.className = "asstideas";
@@ -587,57 +664,73 @@
       }
       log.append(ideas);
     }
-    for (const item of items) {
-      const p = document.createElement("p");
-      if (item.kind === "user" || item.kind === "model") {
-        p.className = item.kind === "user" ? "asstmsg asstyou" : "asstmsg asstit";
-        const who = document.createElement("span");
-        who.className = "sr-only";
-        who.textContent = item.kind === "user" ? "You: " : "Assistant: ";
-        p.append(who);
+    // A result is open when it is short, or when it is the last one: the answer just given is the one being read.
+    let lastResult = -1;
+    items.forEach((item, i) => { if (item.kind === "used" && item.name === "query_features") lastResult = i; });
+    items.forEach((item, i) => {
+      if (item.kind === "user" || item.kind === "model" || item.kind === "note") {
+        const p = document.createElement("p");
+        p.className = item.kind === "user" ? "asstmsg asstyou" : item.kind === "model" ? "asstmsg asstit" : "asstnoteitem";
+        if (item.kind !== "note") {
+          const who = document.createElement("span");
+          who.className = "sr-only";
+          who.textContent = item.kind === "user" ? "You: " : "Assistant: ";
+          p.append(who);
+        }
         asstText(p, item.text);
-      } else {
-        p.className = `asststep asst-${item.kind}`;
-        const lines = asstInputLines(item.input);
-        if (lines.length) {
-          // What it ran, for whoever wants to check: the filter, the distance, the layers (ADR-348 §2, as Felt shows its SQL).
-          const more = document.createElement("details");
-          const label = document.createElement("summary");
-          label.textContent = asstStepWords(item);
-          more.append(label);
-          const dl = document.createElement("dl");
-          for (const [name, value] of lines) {
-            const dt = document.createElement("dt");
-            dt.textContent = name;
-            const dd = document.createElement("dd");
-            dd.textContent = value;
-            dl.append(dt, dd);
-          }
-          more.append(dl);
-          p.append(more);
-        } else {
-          p.textContent = asstStepWords(item);
-        }
-        if ((asstState.undone || []).includes(item.id)) {
-          const mark = document.createElement("span");
-          mark.className = "asstundone";
-          mark.textContent = " Undone.";
-          p.append(mark);
-        } else if (asstUndoable(item, asstState.undone)) {
-          const undo = document.createElement("button");
-          undo.type = "button";
-          undo.className = "asstundo";
-          undo.dataset.asstUndo = item.id;
-          undo.textContent = "Undo";
-          undo.setAttribute("aria-label", `Undo: ${asstStepWords(item)}`);
-          p.append(" ", undo);
-        }
+        log.append(p);
+        return;
       }
-      log.append(p);
+      // A step is a row: what it did (with what it ran, for whoever wants to check), then Undo or what Undo did.
+      const row = document.createElement("div");
+      const undone = (asstState.undone || []).includes(item.id);
+      row.className = `asststep asst-${item.kind}${undone ? " asst-undone" : ""}`;
+      const what = document.createElement("div");
+      what.className = "asststepwhat";
+      const lines = asstInputLines(item.input);
+      if (lines.length) {
+        // ADR-348 §2, as Felt shows its SQL: the filter, the distance, the layers.
+        const more = document.createElement("details");
+        const label = document.createElement("summary");
+        label.textContent = asstStepWords(item);
+        more.append(label);
+        const dl = document.createElement("dl");
+        for (const [name, value] of lines) {
+          const dt = document.createElement("dt");
+          dt.textContent = name;
+          const dd = document.createElement("dd");
+          dd.textContent = value;
+          dl.append(dt, dd);
+        }
+        more.append(dl);
+        what.append(more);
+      } else {
+        const label = document.createElement("span");
+        label.className = "asststeplabel";
+        label.textContent = asstStepWords(item);
+        what.append(label);
+      }
+      row.append(what);
+      if (undone) {
+        const mark = document.createElement("span");
+        mark.className = "asstundone";
+        mark.textContent = asstUndoneWords(item);
+        row.append(mark);
+      } else if (asstUndoable(item, asstState.undone)) {
+        const undo = document.createElement("button");
+        undo.type = "button";
+        undo.className = "asstundo";
+        undo.dataset.asstUndo = item.id;
+        undo.textContent = "Undo";
+        undo.setAttribute("aria-label", `Undo: ${asstStepWords(item)}`);
+        row.append(undo);
+      }
+      log.append(row);
       const table = item.kind === "used" ? asstResultTable(item) : null;
-      if (table) log.append(asstResultElement(table, item));
-    }
-    log.scrollTop = log.scrollHeight;
+      if (table) log.append(asstResultElement(table, item, i === lastResult || table.rows.length <= 10));
+    });
+    // An empty log stays at its top, where the suggestions begin.
+    if (items.length) log.scrollTop = log.scrollHeight;
     asstDrawPending();
   }
 
@@ -730,8 +823,8 @@
       asstSay(asstStatusWords(answer.status, asstState.pending.length));
       if (asstState.pending.length) {
         document.querySelector("#asstPending button[data-asst-decide]")?.focus();
-      } else if (decisions) {
-        // The card that held the focus is gone; the message box is where the conversation goes on.
+      } else {
+        // The card or the Send that held the focus is gone or done; the message box is where the conversation goes on.
         $("asstInput")?.focus();
       }
     } catch (e) {
@@ -883,9 +976,14 @@
     const undo = target.closest("button[data-asst-undo]");
     if (undo && !asstBusy) { asstUndo(undo.dataset.asstUndo); return; }
     const idea = target.closest("button[data-asst-idea]");
-    if (idea && !asstBusy) {
-      if ((asstState.pending || []).length) { asstSay("Answer the waiting change first.", true); return; }
-      asstTurn(idea.dataset.asstIdea, null);
+    if (idea) {
+      // A suggestion is a start to edit, not a message sent (ux review 2026-12-12): it names no layer of yours yet.
+      const input = $("asstInput");
+      if (input) {
+        input.value = idea.dataset.asstIdea;
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
       return;
     }
     if (target.closest("#asstNew")) {

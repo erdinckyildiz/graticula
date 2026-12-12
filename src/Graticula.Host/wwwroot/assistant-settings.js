@@ -68,6 +68,27 @@
     return `${what}, key ending in ${connection.keyEnds || "…"}`;
   }
 
+  /** Where a connection sends what members write, said on its row at rest (ux review 2026-12-12), not only while editing. */
+  function asstSetSendsWords(connection) {
+    if (connection.provider === "compatible") return `Sends to ${asstSetHost(connection.endpoint) || "an address not set"}`;
+    return `Sends to ${connection.provider === "openai" ? "OpenAI" : "Anthropic"}, billed to the key's account`;
+  }
+
+  /** The model hint under a place: what it uses, or what to do to choose. */
+  function asstSetModelHintWords(connection, model, fallback) {
+    if (!connection) return "Off here.";
+    if (model) return `Uses ${model}.`;
+    return fallback ? `Leave empty for ${fallback}, or choose another.` : "Choose a model: List models shows what this connection offers.";
+  }
+
+  /** What Remove says: the connection, and the places now off because they used it. */
+  function asstSetRemovedWords(name, places) {
+    const labels = places.map(p => asstSetPlaceWords(p).label);
+    if (!labels.length) return `${name} was removed from the list. Save to keep this.`;
+    const named = labels.length <= 2 ? labels.join(" and ") : `${labels.slice(0, 2).join(", ")} and ${labels.length - 2} more`;
+    return `${name} was removed from the list; ${named} ${labels.length === 1 ? "is" : "are"} now off. Save to keep this, or Undo.`;
+  }
+
   /** A fresh id that no connection in the draft has. */
   function asstSetNewId(taken, random = Math.random) {
     // A few random tries, then a counter: a random source that repeats must not loop for ever.
@@ -214,7 +235,7 @@
 
   const pure = {
     asstSetProviderWords, asstSetPlaceWords, asstSetKeyHome, asstSetKeyWords, asstSetOutWords, asstSetConnectionLine,
-    asstSetNewId, asstSetCheckConnection, asstSetCheck, asstSetStateWords,
+    asstSetNewId, asstSetCheckConnection, asstSetCheck, asstSetStateWords, asstSetSendsWords, asstSetModelHintWords, asstSetRemovedWords,
     asstSetBudgetRead, asstSetBudgetWords, asstSetUsageMonthNow, asstSetUsageSummary, asstSetUsageRow, asstSetNumber,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
@@ -227,13 +248,27 @@
   let asstSetBusy = false;
   const asstSetModelLists = {};
 
-  function asstSetSay(message, bad = false) {
-    const line = $("asstSetSays");
+  const asstSetTimers = {};
+  /** A line in a live region, emptied first so the same sentence twice is said twice; a later one replaces an earlier. */
+  function asstSetSayIn(id, message, bad) {
+    const line = $(id);
     if (!line) return;
+    clearTimeout(asstSetTimers[id]);
     line.textContent = "";
     line.classList.toggle("bad-inline", !!bad);
-    if (message) setTimeout(() => { if ($("asstSetSays") === line) line.textContent = message; }, 30);
+    if (message) asstSetTimers[id] = setTimeout(() => { if ($(id) === line) line.textContent = message; }, 30);
   }
+  /** Save's line, beside Save. */
+  const asstSetSay = (message, bad = false) => asstSetSayIn("asstSetSays", message, bad);
+  /** The connections' line, under the connection form or the list (ux review 2026-12-12: where the focus is). */
+  function asstSetConnSay(message, bad = false, undo = false) {
+    asstSetSayIn("asstSetConnSays", message, bad);
+    const button = $("asstSetUndoRemove");
+    if (button) button.hidden = !undo;
+    if (!undo) asstSetRemoved = null;
+  }
+  /** What Remove took, for its Undo. */
+  let asstSetRemoved = null;
 
   /** A field's own error, under it and named by it (ux review 2026-12-12); empty clears it. */
   function asstSetFieldError(field, message) {
@@ -289,7 +324,8 @@
         const tr = document.createElement("tr");
         asstSetUsageRow(line, withProvider).forEach((text, i) => {
           const td = document.createElement("td");
-          if (i > 0) td.className = "num";
+          // On a phone the table is drawn as blocks and each cell says its column (table.rowblocks, ux review 2026-12-12).
+          if (i > 0) { td.className = "num"; td.dataset.l = i === 1 ? "Tokens" : "Calls"; } else td.className = "lead";
           td.textContent = i === 0 && body === "asstSetUsagePlaces" ? asstSetPlaceWords(text).label : text;
           tr.append(td);
         });
@@ -306,13 +342,15 @@
     $("asstSetNoConns").hidden = connections.length > 0;
     list.innerHTML = connections.map(c => `
       <li class="asstset-connrow" data-id="${h(c.id)}">
-        <span class="asstset-conntext"><strong>${h(c.name)}</strong><span class="hint">${h(asstSetConnectionLine(c))}</span></span>
+        <span class="asstset-conntext"><strong>${h(c.name)}</strong><span class="hint">${h(asstSetConnectionLine(c))}</span>
+          <span class="hint">${h(asstSetSendsWords(c))}</span></span>
         <span class="asstset-connactions">
           <button type="button" data-asst-edit="${h(c.id)}" aria-label="Edit ${h(c.name)}">Edit</button>
           <button type="button" data-asst-remove="${h(c.id)}" aria-label="Remove ${h(c.name)}">Remove</button>
         </span>
       </li>`).join("");
     $("asstSetAdd").hidden = connections.length >= 8 || asstSetEditing !== null;
+    $("asstSetFull").hidden = connections.length < 8 || asstSetEditing !== null;
   }
 
   function asstSetDrawPlaces() {
@@ -320,21 +358,27 @@
     const options = [`<option value="">None</option>`, ...asstSetDraft.connections.map(c => `<option value="${h(c.id)}">${h(c.name)}</option>`)].join("");
     $("asstSetPlaces").innerHTML = places.map(place => {
       const words = asstSetPlaceWords(place);
+      // One row a place where the card has room, a group named by the place (ux review 2026-12-12: six identical
+      // "Connection" selects said nothing on their own, and six stacks ran to two screens on a phone).
       return `
-        <div class="asstset-place" data-place="${h(place)}">
+        <div class="asstset-place" data-place="${h(place)}" role="group" aria-labelledby="asstSetPlace-${h(place)}">
           <div class="asstset-placetext"><span class="asstset-placename" id="asstSetPlace-${h(place)}">${h(words.label)}</span>
-            <span class="hint">${h(words.hint)}</span></div>
-          <label class="asstset-sub" for="asstSetUse-${h(place)}">Connection</label>
-          <select id="asstSetUse-${h(place)}" data-asst-use="${h(place)}" aria-describedby="asstSetPlace-${h(place)}">${options}</select>
-          <label class="asstset-sub" for="asstSetModel-${h(place)}">Model</label>
-          <div class="copyrow">
-            <input id="asstSetModel-${h(place)}" data-asst-model="${h(place)}" type="text" list="asstSetModels-${h(place)}"
-              autocomplete="off" spellcheck="false" aria-describedby="asstSetModelHint-${h(place)} asstSetModelError-${h(place)}">
-            <button type="button" data-asst-list="${h(place)}">List models</button>
+            <span class="hint" id="asstSetPlaceHint-${h(place)}">${h(words.hint)}</span></div>
+          <div class="asstset-placeuse">
+            <label class="asstset-sub" for="asstSetUse-${h(place)}">Connection</label>
+            <select id="asstSetUse-${h(place)}" data-asst-use="${h(place)}" aria-describedby="asstSetPlaceHint-${h(place)}">${options}</select>
           </div>
-          <datalist id="asstSetModels-${h(place)}"></datalist>
-          <p class="hint bad-inline asstset-error" id="asstSetModelError-${h(place)}" hidden></p>
-          <p class="hint" id="asstSetModelHint-${h(place)}"></p>
+          <div class="asstset-placemodel">
+            <label class="asstset-sub" for="asstSetModel-${h(place)}">Model</label>
+            <div class="copyrow">
+              <input id="asstSetModel-${h(place)}" data-asst-model="${h(place)}" type="text" list="asstSetModels-${h(place)}"
+                autocomplete="off" spellcheck="false" aria-describedby="asstSetModelHint-${h(place)} asstSetModelError-${h(place)}">
+              <button type="button" data-asst-list="${h(place)}" aria-label="List models for ${h(words.label)}">List models</button>
+            </div>
+            <datalist id="asstSetModels-${h(place)}"></datalist>
+            <p class="hint bad-inline asstset-error" id="asstSetModelError-${h(place)}" hidden></p>
+            <p class="hint" id="asstSetModelHint-${h(place)}"></p>
+          </div>
         </div>`;
     }).join("");
     for (const place of places) {
@@ -355,8 +399,7 @@
     const list = document.querySelector(`[data-asst-list="${place}"]`);
     if (list) list.disabled = !connection;
     const fallback = connection && asstSetLast && asstSetLast.defaultModels ? asstSetLast.defaultModels[connection.provider] : null;
-    $(`asstSetModelHint-${place}`).textContent = !connection ? "Off here."
-      : fallback ? `Leave empty for ${fallback}, or choose another.` : "Choose a model: List models shows what this connection offers.";
+    $(`asstSetModelHint-${place}`).textContent = asstSetModelHintWords(connection, $(`asstSetModel-${place}`).value.trim(), fallback);
     const listed = connection ? asstSetModelLists[connection.id] : null;
     $(`asstSetModels-${place}`).replaceChildren(...(listed || []).map(m => { const o = document.createElement("option"); o.value = m; return o; }));
   }
@@ -481,29 +524,49 @@
     }
     asstSetDrawPlaces();
     asstSetCloseConnection(kept.id);
-    asstSetSay(`${kept.name} is in the list. Save to keep it.`);
+    asstSetConnSay(`${kept.name} is in the list. Save to keep it.`);
   }
 
   function asstSetRemoveConnection(id) {
     asstSetReadPlaces();
     const gone = asstSetDraft.connections.find(c => c.id === id);
+    if (!gone) return;
+    // What Undo puts back: the list and every place's choice as they were.
+    const kept = { connections: asstSetDraft.connections.map(c => ({ ...c })), uses: JSON.parse(JSON.stringify(asstSetDraft.uses)), id };
     asstSetDraft.connections = asstSetDraft.connections.filter(c => c.id !== id);
+    const off = [];
     for (const place of Object.keys(asstSetDraft.uses)) {
-      if (asstSetDraft.uses[place] && asstSetDraft.uses[place].connection === id) asstSetDraft.uses[place] = null;
+      if (asstSetDraft.uses[place] && asstSetDraft.uses[place].connection === id) { asstSetDraft.uses[place] = null; off.push(place); }
     }
     asstSetDrawConnections();
     asstSetDrawPlaces();
     $("asstSetAdd")?.focus();
-    asstSetSay(gone ? `${gone.name} was removed from the list, with the places that used it. Save to keep this.` : "");
+    asstSetConnSay(asstSetRemovedWords(gone.name, off), false, true);
+    asstSetRemoved = kept;
+  }
+
+  /** Undo for Remove: the connection and the places that used it, back as they were before it. */
+  function asstSetUndoRemove() {
+    const kept = asstSetRemoved;
+    if (!kept) return;
+    asstSetReadPlaces();
+    asstSetDraft.connections = kept.connections;
+    asstSetDraft.uses = kept.uses;
+    asstSetDrawConnections();
+    asstSetDrawPlaces();
+    const name = (kept.connections.find(c => c.id === kept.id) || {}).name || "The connection";
+    document.querySelector(`[data-asst-edit="${CSS.escape(kept.id)}"]`)?.focus();
+    asstSetConnSay(`${name} is back, with the places that used it.`);
   }
 
   async function asstSetSave() {
     if (asstSetBusy) return;
     if (asstSetEditing) {
-      asstSetSay("Keep or cancel the connection you are editing first.", true);
+      asstSetConnSay("Keep or cancel the connection you are editing first.", true);
       $("asstSetConnDone")?.focus();
       return;
     }
+    asstSetConnSay("");
     asstSetReadPlaces();
     for (const place of Object.keys(asstSetDraft.uses)) asstSetPlaceError(place, "");
     asstSetBudgetError("");
@@ -597,7 +660,8 @@
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
     if (target.id === "asstSetUsageMonth") {
-      asstSetUsageLoad();
+      // The total is said when the administrator asks for another month, not on every load (ux review 2026-12-12).
+      asstSetUsageLoad().then(() => asstSetSay($("asstSetUsageTotal")?.textContent || ""));
     } else if (target.id === "asstSetProvider") {
       asstSetFieldError("key", "");
       asstSetFieldError("endpoint", "");
@@ -614,7 +678,10 @@
     if (target.id === "asstSetKey") asstSetFieldError("key", "");
     else if (target.id === "asstSetConnName") asstSetFieldError("name", "");
     else if (target.id === "asstSetEndpoint") { asstSetFieldError("endpoint", ""); asstSetDrawConnectionFields(); }
-    else if (target.dataset && target.dataset.asstModel) asstSetPlaceError(target.dataset.asstModel, "");
+    else if (target.dataset && target.dataset.asstModel) {
+      asstSetPlaceError(target.dataset.asstModel, "");
+      asstSetDrawPlace(target.dataset.asstModel);
+    }
     else if (target.id === "asstSetBudgetOrg" || target.id === "asstSetBudgetMember") asstSetBudgetError("");
   });
 
@@ -633,6 +700,7 @@
     if (target.closest("#asstSetAdd")) asstSetOpenConnection(null);
     else if (edit) asstSetOpenConnection(edit.dataset.asstEdit);
     else if (remove) asstSetRemoveConnection(remove.dataset.asstRemove);
+    else if (target.closest("#asstSetUndoRemove")) asstSetUndoRemove();
     else if (target.closest("#asstSetConnDone")) asstSetKeepConnection();
     else if (target.closest("#asstSetConnCancel")) asstSetCloseConnection(asstSetEditing && asstSetEditing.id);
     else if (list) asstSetList(list.dataset.asstList);
@@ -641,7 +709,10 @@
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && asstSetEditing && event.target instanceof Element && event.target.closest("#asstSetConnForm")) {
       event.preventDefault();
+      // Escape is Cancel, and says so: a pasted key goes with it (ux review 2026-12-12).
+      const typedKey = !!$("asstSetKey")?.value;
       asstSetCloseConnection(asstSetEditing.id);
+      asstSetConnSay(typedKey ? "Not kept, and the key you pasted was not kept either." : "Not kept.");
     }
   });
 

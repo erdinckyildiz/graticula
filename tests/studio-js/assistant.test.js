@@ -61,8 +61,8 @@ test("a waiting change's arguments are short and at most twelve", () => {
   for (let i = 0; i < 20; i++) input["k" + i] = "v".repeat(300);
   const lines = A.asstInputLines(input);
   assert.equal(lines.length, 12);
-  assert.deepEqual(lines[0], ["title", "Trees"]);
-  assert.deepEqual(lines[1], ["layer", '{"url":"x"}']);
+  assert.deepEqual(lines[0], ["Title", "Trees"]);
+  assert.deepEqual(lines[1], ["Layer", '{"url":"x"}']);
   assert.equal(lines[2][1].length, 160);
 });
 
@@ -207,7 +207,7 @@ test("nothing is a table that is not a query's features: another tool, a failure
   assert.equal(A.asstResultTable({ kind: "failed", name: "query_features", result: ok }), null);
   assert.equal(A.asstResultTable({ kind: "used", name: "query_features", result: "{\"count\":4}" }), null);
   assert.equal(A.asstResultTable({ kind: "used", name: "query_features", result: "{\"features\":[{\"attr" }), null);
-  assert.deepEqual(A.asstResultTable({ kind: "used", name: "query_features", result: ok }).columns, [{ name: "a", label: "a", type: null }]);
+  assert.deepEqual(A.asstResultTable({ kind: "used", name: "query_features", result: ok }).columns, [{ name: "a", label: "a", type: null, numeric: true }]);
 });
 
 test("an attached file is named for the import and told to the model, with what undoing said beside it", () => {
@@ -265,6 +265,52 @@ test("the panel says nothing until 80% of the tighter limit is used, then says h
   assert.match(near.text, /^Your monthly assistant allowance is 80% used \(800 of 1,000 tokens\)\. It resets on 1 January 2027 \(UTC\)\./);
   const spent = A.asstBudgetNotice({ ...budget, scope: "organization", used: 1000 });
   assert.equal(spent.spent, true);
-  assert.match(spent.text, /^Your organization's monthly assistant budget is used up .* paused until 1 January 2027 \(UTC\)/);
+  assert.match(spent.text, /^Paused: your organization's monthly assistant budget is used up .* resumes on 1 January 2027 \(UTC\)/);
   assert.equal(A.asstBudgetNotice({ ...budget, limit: 0 }), null);
+});
+
+test("notes the panel put before a message are shown as notes, in the second person, not as the person's words", () => {
+  const said = A.asstWithNotes("now map it", ["Made a form", { said: "I attached a.csv; it is published as a hosted layer, private to me." }]);
+  const split = A.asstSplitNotes(said);
+  assert.equal(split.text, "now map it");
+  assert.deepEqual(split.notes, ["You undid: Made a form.", "You attached a.csv; it is published as a hosted layer, private to you."]);
+  const items = A.asstItems([{ role: "user", text: said }]);
+  assert.deepEqual(items.map(i => i.kind), ["note", "note", "user"]);
+  assert.equal(items[2].text, "now map it");
+  // A message that begins with a bracket of its own is left alone.
+  assert.deepEqual(A.asstSplitNotes("(draft) map it"), { notes: [], text: "(draft) map it" });
+});
+
+test("numbers group from five digits, ids never, and an undone step says where it went", () => {
+  assert.equal(A.asstCell(1234), "1234");
+  assert.equal(A.asstCell(12345), "12,345");
+  assert.equal(A.asstCell(123456, "esriFieldTypeOID", "OBJECTID"), "123456");
+  assert.equal(A.asstCell(123456, null, "objectid"), "123456");
+  assert.equal(A.asstUndoneWords({ name: "update_item" }), "Undone: put back as it was");
+  assert.equal(A.asstUndoneWords({ name: "create_form" }), "Undone: in the recycle bin");
+});
+
+test("a grouped answer's table is in the chart's order, its numbers marked as numbers, its service named", () => {
+  const result = JSON.stringify({ features: [{ attributes: { kind: "a", n: 2 } }, { attributes: { kind: "b", n: 9 } }, { attributes: { kind: "c", n: 5 } }] });
+  const table = A.asstResultTable({ kind: "used", name: "query_features", input: { service: "hosted/x", layer: 0 }, result });
+  assert.deepEqual(table.rows.map(r => r[0]), ["b", "c", "a"]);
+  assert.deepEqual(table.chart.bars.map(b => b.label), ["b", "c", "a"]);
+  assert.deepEqual(table.columns.map(c => c.numeric), [false, true]);
+  assert.equal(table.service, "hosted/x");
+});
+
+test("the home suggestions name no layer the member may not have", () => {
+  for (const idea of A.asstSuggestions("chat", {})) assert.doesNotMatch(idea, /\b(trees|parcels|roads|inspections)\b/i);
+});
+
+test("a connection says where it sends at rest, a place says the model it uses, Remove names what went off", () => {
+  assert.equal(S.asstSetSendsWords({ provider: "compatible", endpoint: "http://127.0.0.1:18742/v1" }), "Sends to 127.0.0.1:18742");
+  assert.equal(S.asstSetSendsWords({ provider: "openai" }), "Sends to OpenAI, billed to the key's account");
+  assert.equal(S.asstSetModelHintWords(null, "x", null), "Off here.");
+  assert.equal(S.asstSetModelHintWords({}, "dummy", null), "Uses dummy.");
+  assert.match(S.asstSetModelHintWords({}, "", "claude-opus-5-5"), /^Leave empty for claude-opus-5-5/);
+  assert.equal(S.asstSetRemovedWords("Stand-in", []), "Stand-in was removed from the list. Save to keep this.");
+  assert.equal(S.asstSetRemovedWords("Stand-in", ["chat"]), "Stand-in was removed from the list; Studio conversation is now off. Save to keep this, or Undo.");
+  assert.equal(S.asstSetRemovedWords("Stand-in", ["chat", "map", "form", "arcade"]),
+    "Stand-in was removed from the list; Studio conversation, Map Viewer conversation and 2 more are now off. Save to keep this, or Undo.");
 });

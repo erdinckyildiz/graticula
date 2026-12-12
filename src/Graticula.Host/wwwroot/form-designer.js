@@ -731,8 +731,11 @@ function fdAddFromHelper(answer) {
   survey.rows.splice(at, 0, ...rows);
   fdChanged();
   const n = rows.length;
-  return `${n === 1 ? "1 question" : `${n} questions`} added${skipped ? `, ${skipped} skipped that the designer cannot add` : ""}. `
-    + "Check them before you save; Undo here takes them out.";
+  // Named, and where: on a phone the questions are added out of view (ux review 2026-12-12).
+  const names = questions.map(q => q.label || q.name).slice(0, 3);
+  const named = names.join(", ").replace(/, ([^,]*)$/, " and $1") + (n > names.length ? ` and ${n - names.length} more` : "");
+  return `Added ${named}${chosen ? " after the question you chose" : " at the end of the form"}`
+    + `${skipped ? `; ${skipped} skipped that the designer cannot add` : ""}. Check them before you save; Undo here takes them out.`;
 }
 
 /** The helper's button, at the top of Add; a redraw makes a new panel, so it is attached again each time. */
@@ -741,17 +744,22 @@ function fdAttachHelper() {
   const panel = $("fdPanel");
   const anchor = document.createElement("div");
   anchor.className = "fdhelper";
-  panel.prepend(anchor);
+  // After the line that says where a new question goes, which is where the helper's go too.
+  const where = $("fdAddWhere");
+  if (where) where.after(anchor); else panel.prepend(anchor);
   asstHelpAttach(anchor, {
     place: "form",
     context: fdHelperContext,
     apply: fdAddFromHelper,
-    snapshot: () => JSON.stringify(fdState.model),
+    snapshot: () => JSON.stringify({ model: fdState.model, dirty: !!fdState.dirty }),
     restore: kept => {
       // The panel is not redrawn: the helper's box, and what it says, stay where the user is.
-      fdState.model = JSON.parse(kept);
+      const was = JSON.parse(kept);
+      fdState.model = was.model;
       fdState.selected = null;
       fdChanged();
+      // Back to a saved form is saved, not "Unsaved changes" (ux review 2026-12-12).
+      if (!was.dirty) { fdState.dirty = false; fdDrawBar(); }
     },
   });
 }

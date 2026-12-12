@@ -7394,7 +7394,7 @@ function drawMapAbout(editing = false) {
     // ADR-348 §4: Suggest, from the map's layers as its document names them.
     if (typeof asstHelpDetailsAttach === "function") {
       asstHelpDetailsAttach({ title: $("mapEditTitle"), snippet: $("mapEditSnippet"), description: $("mapEditDescription"), tags: $("mapEditTags") },
-        { after: $("mapEditSave").closest(".row"), context: () => mapHelperContext(map) });
+        { after: $("mapEditTitle").closest(".stacked"), context: () => mapHelperContext(map) });
     }
     return;
   }
@@ -10699,7 +10699,7 @@ function editDescription(qualified) {
   // ADR-348 §4: Suggest, when the organization gave the details helper a connection.
   if (typeof asstHelpDetailsAttach === "function") {
     asstHelpDetailsAttach({ title: $("describeTitle"), description: $("describeText"), tags: $("describeTags") },
-      { after: box.querySelector(".row:last-of-type"), context: () => serviceHelperContext(qualified, item) });
+      { after: $("describeTitleHint"), context: () => serviceHelperContext(qualified, item) });
   }
 }
 
@@ -36433,7 +36433,7 @@ function drawDocAbout(editing = false) {
     // ADR-348 §4: Suggest, from what the item says of itself; the file's content is not read or sent.
     if (typeof asstHelpDetailsAttach === "function") {
       asstHelpDetailsAttach({ title: $("docEditTitle"), snippet: $("docEditSnippet"), description: $("docEditDescription"), tags: $("docEditTags") },
-        { after: $("docEditSave").closest(".row"), context: () => ({ item: { kind: doc.type || "file", title: $("docEditTitle").value,
+        { after: $("docEditTitle").closest(".stacked"), context: () => ({ item: { kind: doc.type || "file", title: $("docEditTitle").value,
           fileName: doc.fileName || null, url: doc.url || null, snippet: $("docEditSnippet").value || null,
           description: $("docEditDescription").value || null, tags: $("docEditTags").value.split(",").map(t => t.trim()).filter(Boolean) } }) });
     }
@@ -38046,7 +38046,11 @@ async function drawFormInbox(f, had) {
   if (typeof asstHelpAttach === "function") {
     asstHelpAttach($("formInboxFilter"), {
       place: "filter",
+      ask: "Describe which records each person gets",
       after: $("formInboxFilterHint"),
+      // A filter without ${username} gives everyone the same records: said, since that is a different Inbox (ux review 2026-12-12).
+      check: (before, after) => /\$\{username\}/.test(before) && !/\$\{username\}/.test(after)
+        ? "This filter no longer uses ${username}, so everyone with the Inbox gets the same records." : null,
       context: () => ({
         layers: (f.read.publication?.layers || []).slice(0, 10).map(l => ({ name: l.name || l.table || null, fields: Object.keys(l.columns || {}).slice(0, 120) })),
         note: "This is a Survey123 Inbox filter. ${username} stands for the signed-in person and may be used as a value, "

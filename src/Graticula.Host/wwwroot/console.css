@@ -8392,12 +8392,17 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
   padding: var(--gap-2) 2px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
 }
 .asstlog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.asstempty { margin: auto 0; color: var(--muted); font-size: 14px; }
+.asstempty { margin: auto 0 0; color: var(--muted); font-size: 14px; }
 .asstmsg { margin: 0; padding: 8px 12px; border-radius: 10px; max-width: 88%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.45; }
 .asstyou { align-self: flex-end; background: var(--accent); color: #fff; }
 .asstyou a { color: #fff; }
 .asstit { align-self: flex-start; background: var(--surface-2); color: var(--ink); }
-.asststep { margin: 0; align-self: flex-start; color: var(--muted); font-size: 13px; }
+.asststep { margin: 0; align-self: stretch; display: flex; align-items: flex-start; gap: var(--gap-2); color: var(--muted); font-size: 13px; }
+.asststepwhat { flex: 1 1 auto; min-width: 0; }
+.asststep > .asstundo, .asststep > .asstundone { flex: none; margin-left: auto; }
+/* ux review 2026-12-12: an undone step stays in the log, struck through, with what Undo did in ink. */
+.asst-undone .asststepwhat :is(summary, .asststeplabel) { text-decoration: line-through; }
+.asstnoteitem { margin: 0; align-self: stretch; padding: 4px var(--gap-2); border-left: 2px solid var(--rule); color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
 .asst-declined, .asst-failed { color: var(--ink); }
 .asstpending { flex: 0 1 auto; min-height: 0; padding: var(--gap-3) var(--gap-3) 0; border: 1px solid var(--accent); border-radius: var(--round); overflow-y: auto; }
 /* ux review 2026-12-12: while a change waits the log gives way, and the decision row stays in view however much the card holds. */
@@ -8427,6 +8432,7 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstnote { margin: 0; font-size: 12.5px; }
 .asstbudget { margin: 0; flex: none; padding: var(--gap-2) var(--gap-3); border: 1px solid var(--rule); border-radius: var(--round); }
 .asstbudget[hidden] { display: none; }
+.asstbudget.asstspent { color: var(--ink); font-weight: 600; border-color: var(--ink); }
 /* ux review 2026-12-12: where the window has room the page makes way for the panel, so what it makes is not under it. */
 @media (min-width: 1200px) {
   :root[data-assistant="open"] main#app { margin-right: min(420px, 100vw); }
@@ -8439,6 +8445,10 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
   #asstOpen { display: none; }
   .asstpanel { width: 100vw; border-left: 0; box-shadow: none; padding: var(--gap-3); }
   .asstmsg { max-width: 94%; }
+  /* The two modes on one line, the hint under them, so the log keeps the height (ux review 2026-12-12). */
+  .asstmode { font-size: 13px; gap: 2px var(--gap-3); }
+  .asstmode legend { float: none; flex-basis: 100%; }
+  .asstmodehint { font-size: 12px; }
 }
 /* The card in Organization › Settings. */
 #asstSetCard .mcpset-label { display: block; margin-top: var(--gap-3); font-size: 13.5px; font-weight: 600; }
@@ -8452,19 +8462,21 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #asstSetCard .asstset-error[hidden] { display: none; }
 #asstSetCard[aria-busy="true"] button[aria-disabled="true"] { opacity: .6; cursor: progress; }
 /* ADR-348 §2: what the empty panel offers to ask, and what a step ran. */
-.asstideas { list-style: none; margin: var(--gap-2) 0 0; padding: 0; display: grid; gap: var(--gap-2); }
+.asstideas { list-style: none; margin: var(--gap-2) 0 auto; padding: 0; display: grid; gap: var(--gap-2); }
 .asstidea { width: 100%; text-align: left; white-space: normal; min-block-size: 32px; }
 .asststep details summary { cursor: pointer; }
 .asstundo { margin-left: var(--gap-1); padding: 0 var(--gap-2); min-block-size: 24px; font-size: 12.5px; }
-.asstundone { color: var(--muted); }
-.asststep details dl { margin: var(--gap-1) 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--gap-2); font-size: 12.5px; }
+.asstundone { color: var(--ink); font-weight: 600; font-size: 12.5px; }
+.asststep details dl { margin: var(--gap-1) 0 0; display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr); gap: 2px var(--gap-2); font-size: 12.5px; }
 .asststep details dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono, ui-monospace, monospace); }
 /* ADR-348 §5.9: a query's answer under its step — a chart of groups, then the table that says the same numbers. */
 .asstresult { margin: 0 0 var(--gap-2); font-size: 12.5px; }
-.asstresult > summary { cursor: pointer; min-block-size: 24px; display: flex; align-items: center; }
-.asstresulttable { max-height: 260px; overflow: auto; margin-top: var(--gap-1); border: 1px solid var(--rule); border-radius: var(--round); }
+/* list-item, not flex: a flex summary loses its disclosure marker (ux review 2026-12-12). */
+.asstresult > summary { cursor: pointer; min-block-size: 24px; display: list-item; }
+.asstresulttable { max-height: min(260px, 30dvh); overflow: auto; margin-top: var(--gap-1); border: 1px solid var(--rule); border-radius: var(--round); }
 .asstresulttable table { border-collapse: collapse; width: max-content; min-width: 100%; }
-.asstresulttable th, .asstresulttable td { padding: 2px var(--gap-2); text-align: left; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.asstresulttable th, .asstresulttable td { padding: 2px var(--gap-2); text-align: left; border-bottom: 1px solid var(--rule); white-space: nowrap; font-size: inherit; }
+.asstresulttable :is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; }
 .asstresulttable th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
 .asstchart { margin: var(--gap-1) 0 0; }
 .asstchart figcaption { font-weight: 600; margin-bottom: var(--gap-1); }
@@ -8476,7 +8488,15 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 .asstbarvalue { font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) { .asstbarfill { background: CanvasText; } }
 /* ADR-348 §3: connections, then where each is used. */
-#asstSetCard .asstset-head { margin: var(--gap-4) 0 var(--gap-2); font-size: 14px; }
+/* ux review 2026-12-12: the sections read as parts of the card, not as headings of its own size. */
+#asstSetCard .asstset-head { margin: var(--gap-6, 24px) 0 var(--gap-2); padding-top: var(--gap-3); border-top: 1px solid var(--rule);
+  font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+#asstSetCard .mcpset-now { margin: var(--gap-2) 0 0; }
+#asstSetCard .asstset-connsays { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2); }
+#asstSetCard .asstset-connsays p { margin: var(--gap-2) 0; }
+#asstSetCard .asstset-connsays p:empty { margin: 0; }
+#asstSetCard #asstSetUndoRemove[hidden] { display: none; }
+#asstSetCard #asstSetSays { margin: var(--gap-2) 0 0; }
 #asstSetCard .asstset-conns { list-style: none; margin: 0 0 var(--gap-2); padding: 0; max-width: 640px; }
 #asstSetCard .asstset-connrow { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-3);
   padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); }
@@ -8489,22 +8509,36 @@ button.tiny.ghost#docEditOpen:hover { background: none; text-decoration-thicknes
 #asstSetCard .asstset-conn input[type="text"], #asstSetCard .asstset-conn input[type="url"] { display: block;
   margin-top: var(--gap-2); width: min(100%, 420px); }
 #asstSetCard .asstset-connbuttons { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin-top: var(--gap-3); }
-#asstSetCard .asstset-places { display: grid; gap: var(--gap-3); max-width: 640px; }
-#asstSetCard .asstset-place { padding: var(--gap-2) 0 var(--gap-3); border-bottom: 1px solid var(--rule); }
+#asstSetCard .asstset-places { display: grid; gap: var(--gap-2); max-width: 960px; }
+/* A place is one row where the card has room: what it is, its connection, its model (ux review 2026-12-12). */
+#asstSetCard .asstset-place { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap-1) var(--gap-3);
+  padding: var(--gap-2) 0 var(--gap-3); border-bottom: 1px solid var(--rule); }
+#asstSetCard .asstset-placetext { grid-column: 1 / -1; }
+#asstSetCard .asstset-placeuse, #asstSetCard .asstset-placemodel { min-width: 0; }
+#asstSetCard .asstset-placemodel .hint { margin: var(--gap-1) 0 0; }
+@media (min-width: 720px) {
+  #asstSetCard .asstset-place { grid-template-columns: minmax(10em, 1fr) minmax(10em, 14em) minmax(14em, 1.4fr); align-items: start; }
+  #asstSetCard .asstset-placetext { grid-column: auto; }
+}
 #asstSetCard .asstset-placetext { display: flex; flex-direction: column; }
 #asstSetCard .asstset-placename { font-weight: 600; }
 #asstSetCard .asstset-placetext .hint { margin: 0; }
 #asstSetCard .asstset-sub { display: block; margin-top: var(--gap-2); font-size: 13px; }
-#asstSetCard .asstset-place select { display: block; margin-top: var(--gap-1); width: min(100%, 320px); }
+#asstSetCard .asstset-place select { display: block; margin-top: var(--gap-1); width: 100%; }
 #asstSetCard .asstset-place.off .copyrow input { opacity: .6; }
 /* ADR-348 §6: the monthly budget and what has been used against it. */
-#asstSetCard input[type="number"], #asstSetCard input[type="month"] { display: block; margin-top: var(--gap-2); width: min(100%, 240px); }
+#asstSetCard #asstSetBudgetOrg, #asstSetCard #asstSetBudgetMember, #asstSetCard input[type="month"] { display: block; margin-top: var(--gap-2); width: min(100%, 240px); }
 #asstSetCard .asstset-usage { max-width: 640px; }
 #asstSetCard #asstSetUsageTotal { margin: var(--gap-2) 0; font-weight: 600; overflow-wrap: anywhere; }
 #asstSetCard #asstSetUsageBar { display: block; width: min(100%, 420px); height: 12px; margin-bottom: var(--gap-3); }
 #asstSetCard #asstSetUsageBar[hidden] { display: none; }
 #asstSetCard .asstset-scroll { overflow-x: auto; max-width: 100%; margin-top: var(--gap-3); }
 #asstSetCard .asstset-scroll[hidden] { display: none; }
+/* The three usage tables' numbers line up with each other (ux review 2026-12-12). */
+@media (min-width: 720px) {
+  #asstSetCard .asstset-scroll table { table-layout: fixed; width: 100%; }
+  #asstSetCard .asstset-scroll :is(th, td).num { width: 7em; }
+}
 #asstSetCard .asstset-scroll:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
 @media (max-width: 480px) {
   #asstSetCard .asstset-connrow { flex-wrap: wrap; }

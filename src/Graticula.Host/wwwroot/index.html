@@ -1377,12 +1377,14 @@
       <p class="hint" id="asstSetHint">Members describe what they need and the assistant does it with their own rights,
         using the same tools as AI clients (MCP). Small helpers beside forms, Arcade expressions, filters and item details
         write a first draft to check. Add your organization's own connections, then choose which one each place uses.</p>
+      <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
       <form id="asstSetForm" class="asstsetform" novalidate>
         <h5 class="asstset-head" id="asstSetConnHead">Connections</h5>
         <ul class="asstset-conns" id="asstSetConns" aria-labelledby="asstSetConnHead"></ul>
         <p class="hint" id="asstSetNoConns" hidden>No connections yet. Add one with an API key from Anthropic or OpenAI,
           or the address of a compatible server such as Azure OpenAI or Ollama.</p>
         <button type="button" id="asstSetAdd">Add a connection</button>
+        <p class="hint" id="asstSetFull" hidden>Eight connections is the most. Remove one to add another.</p>
 
         <fieldset class="asstset-conn" id="asstSetConnForm" hidden>
           <legend id="asstSetConnLegend">New connection</legend>
@@ -1417,9 +1419,14 @@
             <button type="button" id="asstSetConnCancel">Cancel</button>
           </div>
         </fieldset>
+        <div class="asstset-connsays">
+          <p class="hint" id="asstSetConnSays" role="status" aria-live="polite"></p>
+          <button type="button" id="asstSetUndoRemove" hidden>Undo</button>
+        </div>
 
         <h5 class="asstset-head" id="asstSetPlacesHead">Where each is used</h5>
-        <p class="hint" id="asstSetPlacesHint">A place with no connection has no assistant: its button is not shown.</p>
+        <p class="hint" id="asstSetPlacesHint">Each place below uses one of the connections above. A place with no
+          connection has no assistant: its button is not shown.</p>
         <div class="asstset-places" id="asstSetPlaces" role="group" aria-labelledby="asstSetPlacesHead"></div>
         <label class="check"><input type="checkbox" id="asstSetAdmin" aria-describedby="asstSetAdminHint"> Offer
           administration tools in conversations</label>
@@ -1433,14 +1440,15 @@
           writes back. When a limit is reached the assistant stops answering until the first of next month (UTC); a
           conversation that has already begun finishes its current turn. Leave a field empty for no limit.</p>
         <label class="mcpset-label" for="asstSetBudgetOrg">Whole organization, tokens per month</label>
-        <input id="asstSetBudgetOrg" type="number" min="1" max="10000000000" step="1" inputmode="numeric"
+        <input id="asstSetBudgetOrg" type="text" inputmode="numeric" spellcheck="false"
           autocomplete="off" aria-describedby="asstSetBudgetHint asstSetBudgetError">
         <label class="mcpset-label" for="asstSetBudgetMember">Each member, tokens per month</label>
-        <input id="asstSetBudgetMember" type="number" min="1" max="10000000000" step="1" inputmode="numeric"
+        <input id="asstSetBudgetMember" type="text" inputmode="numeric" spellcheck="false"
           autocomplete="off" aria-describedby="asstSetBudgetHint asstSetBudgetError">
         <p class="hint bad-inline asstset-error" id="asstSetBudgetError" hidden></p>
 
         <button type="submit" class="primary" id="asstSetSave">Save</button>
+        <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
       </form>
 
       <section class="asstset-usage" aria-labelledby="asstSetUsageHead">
@@ -1448,7 +1456,7 @@
         <label class="mcpset-label" for="asstSetUsageMonth">Month</label>
         <input id="asstSetUsageMonth" type="month" autocomplete="off" aria-describedby="asstSetUsageHint">
         <p class="hint" id="asstSetUsageHint">Counted from what the provider reports. A server that reports nothing counts as zero.</p>
-        <p id="asstSetUsageTotal" role="status" aria-live="polite"></p>
+        <p id="asstSetUsageTotal"></p>
         <progress id="asstSetUsageBar" max="100" value="0" hidden aria-labelledby="asstSetUsageTotal"></progress>
         <div class="tablewrap asstset-scroll" id="asstSetUsageMembersWrap" role="region" tabindex="0" aria-label="Usage by member" hidden>
           <table class="rowblocks">
@@ -1472,8 +1480,6 @@
           </table>
         </div>
       </section>
-      <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
-      <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
     </div>
 
     <div class="panel pad settingcard" id="orgAddressCard">
