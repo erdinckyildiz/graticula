@@ -139,12 +139,22 @@
   }
 
   /**
+   * A tool's answer as JSON. The conversation keeps it as the model was given it, after a sentence saying it is data
+   * ("Graticula answered. …", ADR-341 §5.6), so what is read starts at the first brace or bracket.
+   */
+  function wmaBare(text) {
+    if (typeof text !== "string") return text;
+    const at = text.search(/[{[]/);
+    return at < 0 ? text : text.slice(at);
+  }
+
+  /**
    * The layers a tool's answer names as new: every object in it with an `itemId` and a `url`, an analysis's output
    * being a JSON string inside the answer ({"url": …, "itemId": …}) the way AssistantUndo.Ids reads it.
    */
   function wmaOutputs(text) {
     let answer;
-    try { answer = typeof text === "string" ? JSON.parse(text) : text; } catch { return []; }
+    try { answer = typeof text === "string" ? JSON.parse(wmaBare(text)) : text; } catch { return []; }
     const found = [];
     const left = [[answer, 0]];
     while (left.length) {
@@ -243,7 +253,7 @@
   function wmaQueryResult(item, origin) {
     const input = (item && item.input) || {};
     let answer;
-    try { answer = JSON.parse(item.result); } catch { return null; }
+    try { answer = JSON.parse(wmaBare(item.result)); } catch { return null; }
     const idField = answer && answer.objectIdFieldName;
     const ids = ((answer && answer.features) || [])
       .map(f => (f && f.attributes && idField ? f.attributes[idField] : undefined)).filter(Number.isFinite).slice(0, 500);

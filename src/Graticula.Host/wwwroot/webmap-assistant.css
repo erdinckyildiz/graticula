@@ -95,7 +95,7 @@
   .asstlog { min-height: 96px; }
   .asstundo { min-height: 44px; }
   /* The sheet holds its head, the two settings and the message box on a 320 by 640 phone, and scrolls where it must. */
-  #asstPanel { max-height: 80%; gap: 6px; padding: 8px 12px; }
+  #asstPanel { max-height: 66%; gap: 6px; padding: 8px 12px; }
   #asstPanel .asstmode { gap: 0 var(--gap-3); }
   .asstmodehint, .asstnote { font-size: 11.5px; line-height: 1.35; }
   .asstform textarea { min-height: 48px; }

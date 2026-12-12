@@ -143,9 +143,12 @@
 
   /** The panel comes back after a phone's drawing, with what it was told. */
   function wmaComeBack() {
-    if (!wmaMark.hid) return;
+    if (!wmaMark.hid) return false;
     wmaMark.hid = false;
     if (!root.wmaIsOpen()) root.asstShow();
+    // Opening puts the cursor in the message box, which scrolls a short sheet past its marking buttons.
+    wm$("asstPanel").scrollTop = 0;
+    return true;
   }
 
   function wmaFinish(feature, type) {
@@ -163,7 +166,8 @@
     wmaMark.source.addFeature(feature);
     wmaMark.marked = marked;
     wmaDrawMarkUi();
-    wmaComeBack();
+    // The header still said how to mark when the panel was out of the way: it says what was marked instead.
+    if (wmaComeBack()) wmSay(wmaMarkWords(marked));
     wm$("asstMarkSays").textContent = "";
     wmaSayMark(wmaMarkWords(marked));
     if (typeof root.asstRedraw === "function") root.asstRedraw();
