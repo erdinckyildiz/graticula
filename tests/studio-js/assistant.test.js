@@ -154,6 +154,26 @@ test("Save sends every connection, new keys only, and each place's choice; a pla
 
 test("the card says a subscription is not a key, where the data goes, and where the assistant is on", () => {
   assert.match(S.asstSetKeyWords(null, "openai"), /subscription is not an API key/);
+  // Getting a key (owner, 2026-12-12): the provider's own page and three steps; none for a compatible server.
+  assert.equal(S.asstSetKeySteps("anthropic").url, "https://platform.claude.com/settings/keys");
+  assert.equal(S.asstSetKeySteps("openai").url, "https://platform.openai.com/api-keys");
+  assert.equal(S.asstSetKeySteps("anthropic").steps.length, 3);
+  assert.match(S.asstSetKeySteps("openai").steps[0], /not your ChatGPT one/);
+  assert.equal(S.asstSetKeySteps("compatible"), null);
+  assert.match(S.asstSetKeyWords(null, "anthropic"), /platform\.claude\.com/);
+  assert.equal(S.asstSetKeptWords("Claude", null), "Claude is in the list. Save to keep it.");
+  assert.equal(S.asstSetKeptWords("Claude", ["a", "b"]), "Claude works: 2 models to choose from. Save to keep it.");
+  assert.match(S.asstSetKeptWords("Local", []), /lists no models/);
+  assert.match(S.asstSetKeySteps("openai").steps[0], /an OpenAI Platform account/);
+  const refusal = (status, providerStatus, message) => ({ status, message, body: { error: { message, providerStatus } } });
+  assert.equal(S.asstSetRefusedWords("anthropic", null, refusal(502, 401, "Anthropic: 401 invalid x-api-key (request_id: req_1, path: /v1/models)")),
+    "The provider refused this key. Check that it was copied whole and has not been deleted.");
+  assert.equal(S.asstSetRefusedWords("compatible", "http://127.0.0.1:9/v1", refusal(502, null, "Retry failed after 4 tries.")),
+    "Nothing answered at 127.0.0.1:9. Check the address and that the server is running.");
+  assert.match(S.asstSetRefusedWords("compatible", "http://h/v1", refusal(502, 404, "x")), /ends in its version/);
+  assert.equal(S.asstSetRefusedWords("compatible", "http://10.0.0.5/v1", refusal(400, null, "A private address is not allowed here.")),
+    "A private address is not allowed here.");
+  assert.equal(S.asstSetRefusedWords("openai", null, refusal(502, 429, "OpenAI: 429 quota (request_id: r)")), "Refused: OpenAI: 429 quota");
   assert.match(S.asstSetKeyWords({ provider: "anthropic", keySet: true, keyEnds: "abcd" }, "anthropic"), /ending in abcd/);
   assert.match(S.asstSetKeyWords(null, "compatible"), /Ollama asks for none/);
   assert.match(S.asstSetOutWords("anthropic"), /sent to Anthropic \(Claude\), under your organization's account/);
@@ -163,7 +183,7 @@ test("the card says a subscription is not a key, where the data goes, and where 
     places: ["chat", "arcade"], connections: [{ id: "a", name: "Claude" }],
     uses: { chat: { connection: "a", modelInUse: "claude-opus-5-5", on: true }, arcade: { connection: "a", on: false } },
   }), "On in 1 place: Studio conversation (Claude, claude-opus-5-5).");
-  assert.match(S.asstSetConnectionLine({ provider: "compatible", endpoint: "http://gpu.local:11434/v1" }), /at gpu\.local:11434$/);
+  assert.match(S.asstSetConnectionLine({ provider: "compatible", endpoint: "http://gpu.local:11434/v1" }), /at the address gpu\.local:11434$/);
   assert.notEqual(S.asstSetNewId(["c0"], () => 0), "c0");
 });
 
@@ -177,6 +197,20 @@ test("Undo is offered for what can be put back, once, and the next message says 
   assert.equal(A.asstUndoable({ kind: "used", name: "gp_job_status", id: "g", result: "{\"v\":\"{\\\"itemId\\\":\\\"abc\\\"}\"}" }, []), true);
   assert.equal(A.asstWithNotes("go on", []), "go on");
   assert.equal(A.asstWithNotes("go on", ["Made a web map"]), "(Since your last answer I undid: Made a web map.)\ngo on");
+});
+
+test("a turn that made, changed or deleted something tells the page to read its list again; a read or a refusal does not", () => {
+  const asked = [{ role: "user", text: "make a form" }];
+  const read = [...asked, { role: "assistant", calls: [{ id: "a", name: "search_items" }] }, { role: "tool", results: [{ id: "a", text: "[]", isError: false }] }];
+  const made = [...read, { role: "assistant", calls: [{ id: "b", name: "create_form" }] }, { role: "tool", results: [{ id: "b", text: "{}", isError: false }] }];
+  const refused = [...read, { role: "assistant", calls: [{ id: "c", name: "delete_item" }] }, { role: "tool", results: [{ id: "c", text: A.ASST_DECLINED, isError: true }] }];
+  const layer = [...made, { role: "assistant", calls: [{ id: "d", name: "gp_job_status" }] }, { role: "tool", results: [{ id: "d", text: "{}", isError: false }] }];
+  assert.equal(A.asstMadeChanges(asked, read), false);
+  assert.equal(A.asstMadeChanges(read, made), true);
+  assert.equal(A.asstMadeChanges(read, refused), false);
+  assert.equal(A.asstMadeChanges(made, made), false);
+  assert.equal(A.asstMadeChanges(made, layer), true);
+  assert.equal(A.asstMadeChanges(undefined, made), true);
 });
 
 test("a query's answer is a table of its fields, without the shape's, at most eight columns and fifty rows", () => {
@@ -214,6 +248,10 @@ test("an attached file is named for the import and told to the model, with what 
   assert.equal(A.asstAttachName("Ağaç Sayımı 2026.csv"), "agac_sayimi_2026");
   assert.equal(A.asstAttachName("2026.geojson"), "data_2026");
   assert.equal(A.asstAttachName("...csv"), "data");
+  assert.equal(A.asstAttachedWords("wells.csv", { services: { feature: "https://h/rest/services/hosted/wells_2/FeatureServer/0" } }),
+    "wells.csv is published as wells_2, private to you. The assistant is told about it when you send your next message.");
+  assert.equal(A.asstNoteWords({ said: "I attached a.csv; it is published as the hosted layer hosted/a (/rest/services/hosted/a/FeatureServer/0), private to me, with the fields x." }),
+    "You attached a.csv; it is published as the hosted layer hosted/a, private to you, with the fields x.");
   const said = A.asstAttachNote("trees.csv", { services: { feature: "https://h/rest/services/hosted/trees/FeatureServer/0" }, fields: [{ name: "kind" }, { name: "age" }] }, "private");
   assert.equal(said, "I attached trees.csv; it is published as the hosted layer hosted/trees (https://h/rest/services/hosted/trees/FeatureServer/0), private to me, with the fields kind, age.");
   assert.equal(A.asstWithNotes("buffer them", ["Made a web map", { said }]),
@@ -337,4 +375,54 @@ test("the step that brought an analysis's layer names it, and Undo says it remov
   assert.equal(A.asstUndoLabel({ kind: "used", name: "create_form", input: { title: "Trees" }, result: "{}" }), "Undo: remove “Trees”");
   assert.equal(A.asstUndoLabel({ kind: "used", name: "update_item", input: { title: "Roads" }, result: "{}" }), "Undo: put back “Roads”");
   assert.equal(A.asstStepWords({ kind: "used", name: "gp_job_status", result: '{"jobStatus":"esriJobExecuting"}', tool: "gp job status" }), "Checked an analysis");
+});
+
+test("the model's bold, code and named links are parts, not characters (owner's real-key test, 2026-12-13)", () => {
+  const parts = A.asstMarkParts("Only **zz_cv_fieldmaps** changed; the `graticula` account owns [the form](https://example.org/f).");
+  assert.deepEqual(parts, [
+    { text: "Only " },
+    { text: "zz_cv_fieldmaps", strong: true },
+    { text: " changed; the " },
+    { text: "graticula", code: true },
+    { text: " account owns " },
+    { text: "the form", href: "https://example.org/f" },
+    { text: "." },
+  ]);
+});
+
+test("a heading line is drawn as bold and its hashes are dropped", () => {
+  assert.deepEqual(A.asstMarkParts("## Layers\n- one"), [{ text: "Layers", strong: true }, { text: "\n- one" }]);
+});
+
+test("a bare address is still a link, inside bold too", () => {
+  assert.deepEqual(A.asstMarkParts("see **https://example.org/x**."), [
+    { text: "see " }, { text: "https://example.org/x", href: "https://example.org/x", strong: true }, { text: "." },
+  ]);
+});
+
+test("markup is text: nothing in it becomes HTML, and an unclosed marker is shown as written", () => {
+  assert.deepEqual(A.asstMarkParts("**<img src=x>** and 2 * 3 and `open"), [
+    { text: "<img src=x>", strong: true }, { text: " and 2 * 3 and `open" },
+  ]);
+  assert.deepEqual(A.asstMarkParts("[x](javascript:alert(1))"), [{ text: "[x](javascript:alert(1))" }]);
+});
+
+test("the header says a model as people say it (owner, 2026-12-13: claude-haiku-5-5 broke across two lines)", () => {
+  assert.equal(A.asstModelLabel("claude-haiku-5-5"), "Haiku 5.5");
+  assert.equal(A.asstModelLabel("claude-opus-5"), "Opus 5");
+  assert.equal(A.asstModelLabel("claude-sonnet-4-6-20260101"), "Sonnet 4.6");
+  assert.equal(A.asstModelLabel("gpt-5-mini-2026-01-15"), "gpt-5-mini");
+  assert.equal(A.asstModelLabel("llama3.2:3b"), "llama3.2:3b");
+  assert.equal(A.asstModelLabel(""), "");
+  assert.equal(A.asstModelLabel(null), "");
+});
+
+test("a budget field is read back under it, so ten million is not taken for one (owner, 2026-12-13)", () => {
+  const S = require(path.join(wwwroot, "assistant-settings.js"));
+  assert.equal(S.asstSetBudgetSays("10000000"), "10,000,000 tokens (10 million).");
+  assert.equal(S.asstSetBudgetSays("2 000 000"), "2,000,000 tokens (2 million).");
+  assert.equal(S.asstSetBudgetSays("1500"), "1,500 tokens (1.5 thousand).");
+  assert.equal(S.asstSetBudgetSays("5"), "5 tokens.");
+  assert.equal(S.asstSetBudgetSays(""), "No limit.");
+  assert.equal(S.asstSetBudgetSays("5$"), "");
 });

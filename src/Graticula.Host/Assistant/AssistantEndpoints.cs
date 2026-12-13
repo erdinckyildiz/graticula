@@ -29,6 +29,7 @@ internal sealed class AssistantModels : IAssistantModels, IDisposable
 {
     private static readonly HttpClient Http = new() { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
 
+
     private readonly HttpClient _compatible;
 
     /// <summary>Creates the factory.</summary>
@@ -124,6 +125,9 @@ internal sealed record AssistantTurnRequest(
 /// </summary>
 internal static class AssistantEndpoints
 {
+    /// <summary>How long a list of models is waited for (<c>POST /admin/settings/assistant/models</c>).</summary>
+    private static readonly TimeSpan ModelsDeadline = TimeSpan.FromSeconds(15);
+
     /// <summary>The most entries a conversation carries into a turn.</summary>
     public const int MostEntries = 400;
 
@@ -180,8 +184,19 @@ internal static class AssistantEndpoints
         $"given, with the permissions of the signed-in user{(who is null ? string.Empty : $" ({who})")}: you cannot do " +
         "anything they cannot. Items you make are private to the user until they share them. Before you make a change, say " +
         "in one sentence what you will do. When a tool answers that the user declined a change, do not try it again unless " +
-        "they ask. Answer in the language the user writes in, and keep answers short. Give an item's link when you make one.\n\n" +
+        "they ask. Answer in the language the user writes in, and keep answers short. Give an item's link when you make one. " +
+        "The panel shows **bold**, `code`, [links](https://…) and lines that start with \"- \"; it shows no tables or " +
+        "headings, so do not write them. " + Today() + "\n\n" +
         McpServer.Instructions;
+
+    /// <summary>
+    /// The date the model is told, so "this week" and "since Monday" are counted from today rather than guessed from the
+    /// newest item (owner's first real-key test, 2026-12-13: the model said it did not know the date).
+    /// </summary>
+    /// <param name="now">The time to state; now when null.</param>
+    /// <returns>The sentence.</returns>
+    internal static string Today(DateTimeOffset? now = null) =>
+        $"Today is {(now ?? DateTimeOffset.UtcNow).UtcDateTime.ToString("dddd, yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)} (UTC).";
 
     private static async Task AvailableAsync(
         HttpContext context, IServerSettingStore store, IAssistantUsageStore usage, CancellationToken cancellation)
@@ -508,10 +523,21 @@ internal static class AssistantEndpoints
             return;
         }
 
+        // A list of models is a quick answer from any server that is there; one that is not is said within seconds, not after
+        // the SDK's retries have run their course (measured 2026-12-12: 40 s for an address that never answers).
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(ModelsDeadline);
+
         try
         {
-            IReadOnlyList<string> listed = await models.Create(provider!, key, endpoint is null ? null : new Uri(endpoint)).ModelsAsync(cancellation).ConfigureAwait(false);
+            IReadOnlyList<string> listed = await models.Create(provider!, key, endpoint is null ? null : new Uri(endpoint)).ModelsAsync(deadline.Token).ConfigureAwait(false);
             await Results.Json(new { provider, models = listed }).ExecuteAsync(context).ConfigureAwait(false);
+        }
+        catch (Exception failed) when (failed is OperationCanceledException or AssistantProviderException
+            && deadline.IsCancellationRequested && !cancellation.IsCancellationRequested)
+        {
+            await Results.Json(new { error = new { details = Array.Empty<string>(), message = $"Nothing answered within {ModelsDeadline.TotalSeconds:0} seconds.", providerStatus = (int?)null } }, statusCode: 502)
+                .ExecuteAsync(context).ConfigureAwait(false);
         }
         catch (AssistantProviderException failed)
         {
@@ -578,7 +604,7 @@ internal static class AssistantEndpoints
 
         if (setting.For(place) is not { } reached)
         {
-            return (null, null, 404, "The assistant is not turned on here in this organization. An administrator turns it on in Organization › Settings › Assistant.");
+            return (null, null, 404, "The assistant is not turned on here in this organization. An administrator turns it on in Organization › Settings › AI assistants › Assistant.");
         }
 
         string? key = reached.Connection.SealedKey is null ? null : Unsealed(reached.Connection, protector);
@@ -821,9 +847,9 @@ internal static class AssistantEndpoints
 
         return failed.Status switch
         {
-            401 or 403 when mayFix => "The provider refused your organization's API key. Check or replace it in Organization › Settings › Assistant in Studio.",
-            401 or 403 => "The assistant can't work right now: your organization's API key was refused. Tell an administrator (Organization › Settings › Assistant in Studio).",
-            404 => "The assistant's model was not found at the provider. An administrator chooses another in Organization › Settings › Assistant in Studio.",
+            401 or 403 when mayFix => "The provider refused your organization's API key. Check or replace it in Organization › Settings › AI assistants › Assistant in Studio.",
+            401 or 403 => "The assistant can't work right now: your organization's API key was refused. Tell an administrator (Organization › Settings › AI assistants › Assistant in Studio).",
+            404 => "The assistant's model was not found at the provider. An administrator chooses another in Organization › Settings › AI assistants › Assistant in Studio.",
             429 => "The provider is busy, or your organization has reached its limit. Try again in a minute.",
             >= 500 => "The provider is busy. Try again in a minute.",
             400 or 413 => "The provider could not take this conversation. Start a new one.",

@@ -112,7 +112,7 @@ async function mcDraw() {
 
   if (!mcAnswer.enabled) {
     $("mcatMain").innerHTML = `<p class="hint">AI clients are turned off in this organization, so there are no tools to choose.
-      An administrator turns them on in <a href="#/general">Organization › General › AI clients</a>.</p>`;
+      An administrator turns them on in <a href="#/orgai">Organization › Settings › AI assistants › AI clients</a>.</p>`;
     $("mcatSave").hidden = true;
     return;
   }

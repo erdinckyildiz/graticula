@@ -2525,15 +2525,16 @@ async function scAnalysisTool(tool, panel) {
     box.querySelector("#anDone").hidden = false;
     box.querySelector("#anDone").focus();
     says(tool.key === "volume" ? "Click the corners of the area; double-click to finish." : "Click in the scene to place it. Done when you have enough.");
+    let failed = false;  // a flag, not the shown text: the reader may see that text in their own language (ADR-349)
     try {
       if (tool.key === "viewshed") await analysisView.createViewsheds({ signal: placing.signal });
       else if (tool.key === "dimension") await analysisView.createLengthDimensions({ signal: placing.signal });
       else await analysisView.place({ signal: placing.signal });
     } catch (e) {
-      if (e && e.name !== "AbortError") says(`It could not be placed: ${e.message}`);
+      if (e && e.name !== "AbortError") { failed = true; says(`It could not be placed: ${e.message}`); }
     }
     stop();
-    if (!box.querySelector("#anSays").textContent.startsWith("It could not")) says(`${count()} placed.`);
+    if (!failed) says(`${count()} placed.`);
   });
   box.querySelector("#anDone").addEventListener("click", () => { stop(); box.querySelector("#anStart").focus(); });
   box.querySelector("#anClear").addEventListener("click", () => {

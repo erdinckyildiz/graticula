@@ -335,6 +335,15 @@ public sealed class AssistantTests
     }
 
     [Fact]
+    public void The_model_is_told_today_so_this_week_is_counted_from_it()
+    {
+        // The owner's first real-key test, 2026-12-13: without it the model counted "this week" back from the newest item.
+        Assert.Equal("Today is Sunday, 2026-12-13 (UTC).", AssistantEndpoints.Today(new DateTimeOffset(2026, 12, 13, 23, 30, 0, TimeSpan.FromHours(-3))
+            .AddHours(-21)));
+        Assert.Contains(AssistantEndpoints.Today(), AssistantEndpoints.Opening("ayse"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_screen_reaches_the_model_fenced_as_data_after_the_instructions()
     {
         JsonObject screen = new() { ["page"] = "map", ["marked"] = new JsonObject { ["x"] = 32.85, ["y"] = 39.93, ["wkid"] = 4326 } };

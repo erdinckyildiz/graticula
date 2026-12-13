@@ -115,6 +115,39 @@
   }
 
   /**
+   * The model's text split into parts the log draws as elements, never as HTML: **bold** and a heading line as strong,
+   * `code` as code, [words](address) as a link named by its words, and bare addresses as links (asstLinkParts). A
+   * person's own message is not read this way. Owner's first real-key test, 2026-12-13: the asterisks were shown.
+   */
+  /**
+   * A model's id as people say it, for the panel's header: claude-haiku-5-5 → Haiku 5.5, claude-sonnet-4-6-20260101 →
+   * Sonnet 4.6. Another provider's id is shown as it is, without a date at its end. Empty when there is none.
+   */
+  function asstModelLabel(model) {
+    const id = String(model || "").trim();
+    const claude = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/i.exec(id);
+    if (claude) return `${claude[1][0].toUpperCase()}${claude[1].slice(1).toLowerCase()} ${claude[2]}${claude[3] ? "." + claude[3] : ""}`;
+    return id.replace(/-\d{4}-?\d{2}-?\d{2}$/, "");
+  }
+
+  function asstMarkParts(text) {
+    const source = String(text || "").replace(/^#{1,6}[ \t]+(.+)$/gm, "**$1**");
+    const pattern = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g;
+    const parts = [];
+    let at = 0;
+    let match;
+    while ((match = pattern.exec(source)) !== null) {
+      if (match.index > at) parts.push(...asstLinkParts(source.slice(at, match.index)));
+      if (match[2]) parts.push({ text: match[1], href: match[2] });
+      else if (match[3]) parts.push(...asstLinkParts(match[3]).map(part => ({ ...part, strong: true })));
+      else parts.push({ text: match[4], code: true });
+      at = match.index + match[0].length;
+    }
+    if (at < source.length) parts.push(...asstLinkParts(source.slice(at)));
+    return parts;
+  }
+
+  /**
    * What the log shows for a conversation: the person's messages, the model's words, and a line for each tool it used
    * or was declined. A tool entry's answers are read for the declined ones; their text is not shown.
    */
@@ -162,6 +195,21 @@
     delete_attachments: "Delete attachments", update_item: "Change an item's details", update_web_map: "Change a web map",
     update_form: "Change a form", update_dashboard: "Change a dashboard", share_item: "Share an item", delete_item: "Delete an item",
   };
+
+  /**
+   * Whether a turn's conversation holds a change the one before it did not: something made, changed, shared or deleted,
+   * or an analysis whose status brought its layer. The page then reads its own list again (Studio's Content).
+   */
+  function asstMadeChanges(before, after) {
+    const count = conversation => asstItems(conversation || [])
+      .filter(item => item.kind === "used" && (ASST_CHANGE[item.name] || item.name === "gp_job_status")).length;
+    return count(after) > count(before);
+  }
+
+  /** Tells the page that what the member owns has changed: a turn's change, an undo or an attached file. */
+  function asstContentChanged() {
+    if (typeof root.asstContentChanged === "function") { try { root.asstContentChanged(); } catch { /* the page's own step */ } }
+  }
 
   /** The words a used, declined or failed tool is shown with (ux review 2026-12-12: verbs, not tool names). */
   function asstStepWords(item) {
@@ -257,7 +305,9 @@
   /** A note as the log shows it, in the second person: the model reads "I", the person reads "you". */
   function asstNoteWords(note) {
     if (note && typeof note === "object") {
-      return String(note.said || "").replace(/^I attached /, "You attached ").replace(/private to me/, "private to you");
+      // The address is for the model; the person reads the layer's name (ux review 2026-12-12).
+      return String(note.said || "").replace(/^I attached /, "You attached ").replace(/private to me/, "private to you")
+        .replace(/ \(\/rest\/services\/[^)]*\)/, "");
     }
     return `You undid: ${note}. The assistant is told with your next message.`;
   }
@@ -296,6 +346,12 @@
     const fields = Array.isArray(created && created.fields) ? created.fields.map(f => f && f.name).filter(Boolean).slice(0, 30) : [];
     return `I attached ${fileName}; it is published as ${where}, ${sharing === "private" ? "private to me" : `shared with ${sharing}`}`
       + `${fields.length ? `, with the fields ${fields.join(", ")}` : ""}.`;
+  }
+
+  /** What the status line says after a file is published: the layer's own name, which may carry _2. */
+  function asstAttachedWords(fileName, created) {
+    const at = /\/rest\/services\/(?:[^/]+\/)?([^/]+)\/FeatureServer/.exec(String((created && created.services && created.services.feature) || ""));
+    return `${fileName} is published as ${at ? at[1] : "a layer"}, private to you. The assistant is told about it when you send your next message.`;
   }
 
   /** What the status line says after a turn. */
@@ -509,7 +565,7 @@
   const pure = {
     asstResultTable, asstResultWords, asstCell, asstSplitNotes, asstNoteWords, asstUndoneWords, asstMadeName, asstUndoLabel, asstParamWords,
     asstToolWords, asstProviderWords, asstValueWords, asstInputLines, asstLinkParts, asstItems, asstStepWords, asstChangeSummary,
-    asstAttachName, asstAttachNote, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
+    asstAttachName, asstAttachNote, asstAttachedWords, asstMadeChanges, asstMarkParts, asstModelLabel, asstStatusWords, asstAllDecided, asstResetWords, asstBudgetNotice, asstTurnBody, asstStudioContext, asstSuggestions, asstNewResults, asstUndoable, asstWithNotes, ASST_DECLINED,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -571,7 +627,7 @@
     try { sessionStorage.setItem(asstKey(), JSON.stringify(asstState)); } catch { /* full: the conversation still works */ }
   }
 
-  const asstConfirming = () => !document.querySelector('input[name="asstMode"][value="direct"]')?.checked;
+  const asstConfirming = () => document.getElementById("asstAsk")?.checked !== false;
 
   /** A line in the live region, emptied first so the same sentence twice is said twice. */
   let asstSayTimer = 0;
@@ -585,17 +641,22 @@
     if (message) asstSayTimer = setTimeout(() => { if ($("asstStatus") === line) line.textContent = message; }, 30);
   }
 
-  function asstText(element, text) {
-    for (const part of asstLinkParts(text)) {
+  function asstText(element, text, marked = false) {
+    for (const part of marked ? asstMarkParts(text) : asstLinkParts(text)) {
+      let node;
       if (part.href) {
-        const a = document.createElement("a");
-        a.href = part.href;
-        a.textContent = part.text;
-        if (!part.href.startsWith(location.origin)) { a.target = "_blank"; a.rel = "noopener"; }
-        element.append(a);
+        node = document.createElement("a");
+        node.href = part.href;
+        node.textContent = part.text;
+        if (!part.href.startsWith(location.origin)) { node.target = "_blank"; node.rel = "noopener"; }
+      } else if (part.code) {
+        node = document.createElement("code");
+        node.textContent = part.text;
       } else {
-        element.append(document.createTextNode(part.text));
+        node = document.createTextNode(part.text);
       }
+      if (part.strong) { const strong = document.createElement("strong"); strong.append(node); node = strong; }
+      element.append(node);
     }
   }
 
@@ -710,9 +771,10 @@
     if (items.length === 0) {
       const empty = document.createElement("p");
       empty.className = "asstempty";
+      // The panel's tools say what they do in their own names; the invitation says only what to ask (owner, 2026-12-13).
       empty.textContent = asstPlace() === "map"
-        ? "Ask about this map, or for analysis on it. Mark a point or draw a shape first to say “here”. Attach data publishes a CSV or GeoJSON file as a layer to work with. For example:"
-        : "Ask for something to be made or found. Attach data publishes a CSV or GeoJSON file as a layer to work with. For example:";
+        ? "Ask about this map, or for analysis on it. Mark a point or a shape below to say “here”."
+        : "Ask for something to be made or found.";
       log.append(empty);
       const ideas = document.createElement("ul");
       ideas.className = "asstideas";
@@ -746,7 +808,7 @@
           who.textContent = item.kind === "user" ? "You: " : "Assistant: ";
           p.append(who);
         }
-        asstText(p, item.text);
+        asstText(p, item.text, item.kind === "model");
         if (item.kind === "model" && undoneBefore) {
           const later = document.createElement("span");
           later.className = "asstlater";
@@ -900,6 +962,7 @@
       asstDecisions = {};
       asstKeep();
       asstDraw();
+      if (asstMadeChanges(before, asstState.conversation)) asstContentChanged();
       asstSay(asstStatusWords(answer.status, asstState.pending.length));
       if (asstState.pending.length) {
         document.querySelector("#asstPending button[data-asst-decide]")?.focus();
@@ -944,6 +1007,7 @@
       asstDraw();
       asstSay(`Undone: ${asstMadeName(item) || asstStepWords(item)}. ${answer && answer.said ? answer.said : ""}`.trim());
       if (typeof root.asstAfterUndo === "function") { try { root.asstAfterUndo(item); } catch { /* the page's own step */ } }
+      asstContentChanged();
       $("asstInput")?.focus();
     } catch (e) {
       asstSay(e && e.message ? e.message : "It could not be undone. Try again.", true);
@@ -987,14 +1051,17 @@
     if (!available) { asstClose(); if ($("asstPanel")) $("asstPanel").hidden = true; return; }
     const here = (answer.who && answer.who[asstPlace()]) || { provider: answer.provider, model: answer.model };
     const provider = asstProviderWords(here.provider);
-    if ($("asstWho")) $("asstWho").textContent = here.model ? `${provider} · ${here.model}` : provider;
+    if ($("asstWho")) {
+      // The header says the model as people say it; the provider and the model's own id are its title and in the note.
+      $("asstWho").textContent = asstModelLabel(here.model) || provider;
+      $("asstWho").title = here.model ? `${provider} · ${here.model}` : provider;
+    }
     if ($("asstNote")) {
       $("asstNote").textContent = `What you write, and what the assistant reads to answer you, is sent to ${provider} under your organization's account. It can do only what you can do.`;
     }
     let mode = "confirm";
     try { mode = localStorage.getItem(ASST_MODE_KEY) === "direct" ? "direct" : "confirm"; } catch { /* storage refused */ }
-    const radio = document.querySelector(`input[name="asstMode"][value="${mode}"]`);
-    if (radio) radio.checked = true;
+    if ($("asstAsk")) $("asstAsk").checked = mode !== "direct";
     asstDrawBudget(answer.budget);
     asstRead();
   }
@@ -1028,7 +1095,11 @@
       if (created && created.job) throw new Error("This file needs Add item, which reads it in a separate step.");
       asstState.notes = [...(asstState.notes || []), { said: asstAttachNote(file.name, created, "private") }];
       asstKeep();
-      asstSay(`${file.name} is published, private to you. Your next message tells the assistant where it is.`);
+      // The note waits for the next message, and is shown now as an undo's is (seen 2026-12-12: an empty conversation
+      // kept its suggestions and the note appeared only after Send).
+      asstDraw();
+      asstContentChanged();
+      asstSay(asstAttachedWords(file.name, created));
       $("asstInput")?.focus();
     } catch (e) {
       asstSay(e && e.message ? `Not attached: ${e.message}` : "Not attached. The server could not be reached. Try again.", true);
@@ -1077,6 +1148,11 @@
       asstKeep();
       asstDraw();
       asstSay("A new conversation.");
+      // Said, then gone: left standing it was a line on its own between the log and the box (ux review 2026-12-13).
+      // Cleared unless something was said since, judged by the timer and not by the text shown, which may be in
+      // the reader's language (ADR-349).
+      const saying = asstSayTimer;
+      setTimeout(() => { if (asstSayTimer === saying && $("asstStatus")) $("asstStatus").textContent = ""; }, 3000);
       $("asstInput")?.focus();
       return;
     }
@@ -1117,8 +1193,8 @@
 
   document.addEventListener("change", event => {
     const target = event.target instanceof Element ? event.target : null;
-    if (target && target.matches('input[name="asstMode"]')) {
-      try { localStorage.setItem(ASST_MODE_KEY, target.value === "direct" ? "direct" : "confirm"); } catch { /* storage refused */ }
+    if (target && target.id === "asstAsk") {
+      try { localStorage.setItem(ASST_MODE_KEY, target.checked ? "confirm" : "direct"); } catch { /* storage refused */ }
     }
   });
 

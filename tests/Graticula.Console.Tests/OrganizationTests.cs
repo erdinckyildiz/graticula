@@ -40,15 +40,17 @@ public sealed class OrganizationTests : ConsoleTest
     [Theory]
     // Utility services went to System and General came first — ADR-221 §5.3 and §5.5.
     [InlineData("members", "view-members", "*Members Settings", "")]
-    [InlineData("general", "view-general", "Members *Settings", "*General|Map|Geocoding|Member roles|Security|Webhooks")]
-    [InlineData("orgsettings", "view-orgsettings", "Members *Settings", "General|*Map|Geocoding|Member roles|Security|Webhooks")]
+    [InlineData("general", "view-general", "Members *Settings", "*General|Map|Geocoding|AI assistants|Member roles|Security|Webhooks")]
+    [InlineData("orgsettings", "view-orgsettings", "Members *Settings", "General|*Map|Geocoding|AI assistants|Member roles|Security|Webhooks")]
     // D-529: the organization's locator order.
-    [InlineData("orggeocoding", "view-orggeocoding", "Members *Settings", "General|Map|*Geocoding|Member roles|Security|Webhooks")]
-    [InlineData("roles", "view-roles", "Members *Settings", "General|Map|Geocoding|*Member roles|Security|Webhooks")]
-    [InlineData("signin", "view-signin", "Members *Settings", "General|Map|Geocoding|Member roles|*Security|Webhooks")]
-    [InlineData("apps", "view-signin", "Members *Settings", "General|Map|Geocoding|Member roles|*Security|Webhooks")]
+    [InlineData("orggeocoding", "view-orggeocoding", "Members *Settings", "General|Map|*Geocoding|AI assistants|Member roles|Security|Webhooks")]
+    // 2026-12-14: the assistant and AI clients (MCP), out of General onto a page of their own.
+    [InlineData("orgai", "view-orgai", "Members *Settings", "General|Map|Geocoding|*AI assistants|Member roles|Security|Webhooks")]
+    [InlineData("roles", "view-roles", "Members *Settings", "General|Map|Geocoding|AI assistants|*Member roles|Security|Webhooks")]
+    [InlineData("signin", "view-signin", "Members *Settings", "General|Map|Geocoding|AI assistants|Member roles|*Security|Webhooks")]
+    [InlineData("apps", "view-signin", "Members *Settings", "General|Map|Geocoding|AI assistants|Member roles|*Security|Webhooks")]
     // ADR-266 condition 2: Webhooks last, for the administrator the portal's webhooks API answers.
-    [InlineData("webhooks", "view-webhooks", "Members *Settings", "General|Map|Geocoding|Member roles|Security|*Webhooks")]
+    [InlineData("webhooks", "view-webhooks", "Members *Settings", "General|Map|Geocoding|AI assistants|Member roles|Security|*Webhooks")]
     public async Task Each_page_marks_its_place_in_the_strip_and_the_column(string screen, string view, string top, string side)
     {
         (string token, _) = await SignInAsync();
@@ -88,8 +90,8 @@ public sealed class OrganizationTests : ConsoleTest
         await OpenAsync("/studio/#/orgsettings", token);
 
         await WaitForAsync(
-            "document.querySelectorAll('.view.on > nav.subpages a').length === 6",
-            "Settings drew no column of six pages (Geocoding joined it, D-529).");
+            "document.querySelectorAll('.view.on > nav.subpages a').length === 7",
+            "Settings drew no column of seven pages (Geocoding joined it, D-529; AI assistants, 2026-12-14).");
 
         await ClickAsync(".view.on > nav.subpages a[href$='/roles']");
 

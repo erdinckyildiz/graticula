@@ -222,12 +222,16 @@
     wmaMark.source.addFeature(feature);
     wmaMark.marked = marked;
     wmaDrawMarkUi();
-    // The header still said how to mark when the panel was out of the way: it says what was marked instead.
-    if (wmaComeBack()) wmSay(wmaMarkWords(marked));
+    // The header said how to mark while the panel was out of the way; the panel says what was marked, once (ux review
+    // 2026-12-13: the phone showed it twice).
+    const cameBack = wmaComeBack();
+    if (cameBack) wmSay("");
     wm$("asstMarkSays").textContent = "";
     wmaSayMark(wmaMarkWords(marked));
     if (typeof root.asstRedraw === "function") root.asstRedraw();
-    if (hadFocus) wm$("asstMarkClear").focus();
+    // A phone's sheet came back with the focus on Close, so the next Enter shut the assistant: the message box has it.
+    if (cameBack) wm$("asstInput").focus();
+    else if (hadFocus) wm$("asstMarkClear").focus();
     // On a phone the sheet came back over the map: the mark is moved into the part it does not cover (M6).
     if (WM_PHONE.matches) requestAnimationFrame(() => wmaFitAbove(geometry.getExtent(), true));
   }

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scene · Graticula</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -67,14 +69,14 @@
   #brand .mark svg { width: 28px; height: 28px; display: block; }
   #brand .name { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
   #brand .surf { font-size: 14px; font-weight: 500; color: var(--muted); }
-  #studioNav { display: flex; gap: 2px; margin-left: 12px; min-width: 0; }
+  #studioNav { display: flex; gap: 2px; margin-inline-start: 12px; min-width: 0; }
   #studioNav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); font-size: 15px;
                  font-weight: 500; text-decoration: none; white-space: nowrap;
                  border-bottom: 2px solid transparent; margin-bottom: -1px; }
   #studioNav a:hover { color: var(--ink); }
   #studioNav a[aria-current="page"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
   #studioNav a:focus-visible { outline-offset: -4px; }
-  #studioBar .end { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+  #studioBar .end { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 
   /* The map's own line: what it is, whether it is saved, and what the last action did. */
   #maphead { display: flex; align-items: center; gap: 4px 12px; padding: 8px 20px; min-width: 0; min-height: 50px;
@@ -86,7 +88,7 @@
   #headSave { flex: none; padding: 5px 14px; }
   a { color: var(--accent-ink); }
   #status { font-size: 13px; color: var(--muted); flex: 1 1 0; min-width: 0; overflow: hidden;
-            text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+            text-overflow: ellipsis; white-space: nowrap; text-align: end; }
   #studio { flex: none; display: inline-flex; align-items: center; min-height: 36px; font-size: 14px;
             color: var(--ink); text-decoration: none; padding: 0 14px; border: 1px solid var(--rule-strong);
             border-radius: var(--round); white-space: nowrap; background: var(--surface); }
@@ -102,7 +104,7 @@
   .sctz-notice p { margin: 0; }
   @media (max-width: 760px) {
     #maphead:has(#status.warn) { flex-wrap: wrap; }
-    #maphead #status.warn { order: 9; flex: 1 0 100%; white-space: normal; overflow: visible; text-align: left; }
+    #maphead #status.warn { order: 9; flex: 1 0 100%; white-space: normal; overflow: visible; text-align: start; }
   }
   button, select, input, textarea { font: inherit; font-size: 13px; }
   button { padding: 4px 10px; cursor: pointer; border: 1px solid var(--rule); border-radius: 3px;
@@ -128,7 +130,7 @@
   @media (min-width: 761px) { body.lclosed #panel { display: none; } }
   body.ropen #body { --rw: 340px; }
   #tabs { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; min-height: 0;
-          overflow: auto; background: var(--surface); border-right: 1px solid var(--rule); }
+          overflow: auto; background: var(--surface); border-inline-end: 1px solid var(--rule); }
   #tabs button, #tools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
           min-height: 60px; padding: 6px 2px; border: 0; border-radius: 0; background: none; flex: none;
           font: inherit; font-size: 11.5px; color: var(--muted); cursor: pointer; }
@@ -137,18 +139,18 @@
           box-shadow: inset 3px 0 0 var(--accent); }
   #tabs button:focus-visible, #tools button:focus-visible { outline-offset: -3px; }
   #panel { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0;
-           background: var(--surface); border-right: 1px solid var(--rule); }
+           background: var(--surface); border-inline-end: 1px solid var(--rule); }
   #viewWrap { grid-column: 3; grid-row: 1; position: relative; min-height: 0; min-width: 0; }
   #viewDiv { position: absolute; inset: 0; background: var(--paper); }
   #side { grid-column: 4; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0;
-          background: var(--surface); border-left: 1px solid var(--rule); }
+          background: var(--surface); border-inline-start: 1px solid var(--rule); }
   #tools { grid-column: 5; grid-row: 1; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; min-height: 0;
-           overflow: auto; background: var(--surface); border-left: 1px solid var(--rule); }
+           overflow: auto; background: var(--surface); border-inline-start: 1px solid var(--rule); }
   #tools button[aria-expanded="true"] { color: var(--accent-ink); font-weight: 600; background: var(--accent-soft);
           box-shadow: inset -3px 0 0 var(--accent); }
   #tools button[aria-disabled="true"] { opacity: .45; }
   #tools .rsep { flex: none; height: 1px; margin: 6px 12px; background: var(--rule-strong); }
-  .panelhead, .sidehead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 16px; flex: none; }
+  .panelhead, .sidehead { display: flex; align-items: center; gap: 8px; padding-block: 10px 0; padding-inline: 16px 10px; flex: none; }
   .panelhead h2, .sidehead h2 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 650; color: var(--ink);
           text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
   #panelClose, #sideClose { width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 20px; flex: none; }
@@ -182,7 +184,7 @@
     #tab-more, #pane-more { display: none !important; }
   }
   .morelist { display: flex; flex-direction: column; gap: 6px; }
-  .morelist button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; }
+  .morelist button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: start; }
   /* Edges a control can be told by (WCAG 1.4.11; design review). */
   #toolPick button, #layerParts button, #addList button, #layersActions button { border-color: var(--rule-strong); }
   #toolPanel .esri-button--secondary, #toolPanel .esri-button--tertiary { border-color: var(--control-edge); }
@@ -201,7 +203,7 @@
   #layerList > li { border: 1px solid var(--rule); border-radius: 4px; padding: 7px 9px; margin-bottom: 7px; background: var(--surface); }
   #layerList > li.off { background: var(--surface-2); }
   /* A group: its layers inside it, set in (ADR-270 §5.24). */
-  #layerList ul.glist { list-style: none; margin: 8px 0 0 14px; padding: 0; }
+  #layerList ul.glist { list-style: none; margin-block: 8px 0; margin-inline: 14px 0; padding: 0; }
   #layerList ul.glist > li { border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; margin-bottom: 6px; background: var(--surface); }
   #layerList ul.glist > li.sel { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
   #layerList li.group > .lhead .gname { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; }
@@ -210,15 +212,15 @@
   .lhead { display: flex; align-items: flex-start; gap: 7px; }
   .lhead input[type="checkbox"] { margin-top: 3px; flex: none; }
   .lhead .lname { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
-                  padding: 0; border: 0; background: none; text-align: left; color: var(--ink); font: inherit; overflow-wrap: anywhere; }
+                  padding: 0; border: 0; background: none; text-align: start; color: var(--ink); font: inherit; overflow-wrap: anywhere; }
   .lhead .lname:hover { color: var(--accent-ink); border: 0; }
   .lhead .lkind { font-size: 11px; color: var(--faint); white-space: normal; }
   .lhead .lmore { flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted);
                   font-size: 18px; line-height: 1; border-radius: var(--round); }
   .lhead .lmore[aria-expanded="true"], .lhead .lmore:hover { background: var(--surface-3); color: var(--ink); }
-  .lmenu { display: flex; flex-direction: column; margin: 6px 0 2px 22px; padding: 4px; background: var(--surface);
+  .lmenu { display: flex; flex-direction: column; margin-block: 6px 2px; margin-inline: 22px 0; padding: 4px; background: var(--surface);
            border: 1px solid var(--rule-strong); border-radius: var(--round-lg); box-shadow: var(--float); }
-  .lmenu button { border: 0; border-radius: var(--round); background: none; text-align: left; padding: 6px 8px; }
+  .lmenu button { border: 0; border-radius: var(--round); background: none; text-align: start; padding: 6px 8px; }
   .lmenu button:hover:not(:disabled) { background: var(--surface-2); border: 0; }
   .lmenu hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 2px; }
   h3.cap { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px;
@@ -251,13 +253,13 @@
   #pane-analysis select, #pane-analysis input[type=text], #pane-analysis input[type=number] { max-width: 100%; }
   /* Play's caption over the scene (ADR-270 §5.16): the slide's title and description, and where it is. */
   /* Placed by hand in the view's UI: a caption sits bottom left; a cover fills the scene; "scene only" keeps just Stop. */
-  #slideCaption { position: absolute; left: 15px; bottom: 30px; }
+  #slideCaption { position: absolute; inset-inline-start: 15px; bottom: 30px; }
   #slideCaption.cover { inset: 0; max-width: none; max-height: none; border: 0; border-radius: 0; justify-content: center;
     align-items: center; text-align: center; background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: 18px; }
   #slideCaption.cover > div { flex: 0 1 640px; }
   #slideCaption.cover strong { font-size: 30px; line-height: 1.2; }
   #slideCaption.cover p { -webkit-line-clamp: 8; font-size: 17px; }
-  #slideCaption.cover #captionStop { position: absolute; top: 12px; right: 12px; }
+  #slideCaption.cover #captionStop { position: absolute; top: 12px; inset-inline-end: 12px; }
   #slideCaption.bare { padding: 4px; }
   #slideCaption.bare > div { display: none; }
   #slideCaption { max-width: min(440px, 70vw); max-height: 40%; overflow: auto; background: var(--surface); color: var(--ink);
@@ -288,14 +290,14 @@
   body.embed #body { grid-template-columns: minmax(0, 1fr) var(--rw) 76px; grid-template-rows: minmax(0, 1fr); position: relative; }
   body.embed #viewWrap { grid-column: 1; } body.embed #side { grid-column: 2; } body.embed #tools { grid-column: 3; }
   body.embed #frame { grid-template-rows: minmax(0, 1fr); }
-  #embedOpen { position: absolute; right: 12px; bottom: 28px; z-index: 5; background: var(--surface); color: var(--accent-ink);
+  #embedOpen { position: absolute; inset-inline-end: 12px; bottom: 28px; z-index: 5; background: var(--surface); color: var(--accent-ink);
     border: 1px solid var(--rule-strong); border-radius: 4px; padding: 5px 10px; font-size: 13px; text-decoration: none; box-shadow: var(--float); }
   body:not(.embed) #embedOpen { display: none; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
              white-space: nowrap; border: 0; }
   /* WCAG 2.2 SC 2.5.8: no target smaller than 24 px (design review). */
   button.tiny { min-height: 24px; min-width: 24px; }
-  button.linkish { border: 0; background: none; padding: 0; color: var(--accent-ink); text-align: left; text-decoration: underline; }
+  button.linkish { border: 0; background: none; padding: 0; color: var(--accent-ink); text-align: start; text-decoration: underline; }
   fieldset.fields { margin: 6px 0 0; }
   fieldset.fields legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
   #addByAddress { margin: 8px 0; }
@@ -321,9 +323,9 @@
                     grid-row: span 2; cursor: pointer; border: 0; padding: 0; }
   #slideList .row { gap: 3px; grid-column: 1 / -1; }
   /* Delete apart from the rest, so a tap meant for "In presentation" does not land on it (review). */
-  #slideList .row .danger { margin-left: auto; }
+  #slideList .row .danger { margin-inline-start: auto; }
   #slideList li.current { border-color: var(--accent); }
-  #baseList > li > button { width: 100%; text-align: left; padding: 8px 10px; margin-bottom: 6px; }
+  #baseList > li > button { width: 100%; text-align: start; padding: 8px 10px; margin-bottom: 6px; }
   #baseList > li > button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   #legendBox { min-height: 40px; }
   #legendBox .esri-legend { background: none; padding: 0; }
@@ -337,7 +339,7 @@
     #backContent { display: inline-flex; }
     #studioBar { padding: 0 12px; }
     #maphead { flex-wrap: wrap; padding: 8px 12px; }
-    #status { order: 10; flex: 1 0 100%; text-align: left; white-space: normal; }
+    #status { order: 10; flex: 1 0 100%; text-align: start; white-space: normal; }
   }
   /* The bar fits a 280 px screen (WCAG 1.4.10; the dashboard page's third design review, 2026-11-25, found the same rule
      here): the surface name gives way and the end may shrink. */
@@ -355,14 +357,14 @@
   @media (max-width: 760px) {
     #body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
     #viewWrap { grid-column: 1; grid-row: 1; }
-    #tabs { grid-row: 2; grid-column: 1; flex-direction: row; padding: 0; border-right: 0; border-top: 1px solid var(--rule); overflow-x: auto; }
+    #tabs { grid-row: 2; grid-column: 1; flex-direction: row; padding: 0; border-inline-end: 0; border-top: 1px solid var(--rule); overflow-x: auto; }
     #tabs button { min-width: 0; min-height: 56px; font-size: 11px; }
     #tabs button[aria-selected="true"] { box-shadow: inset 0 3px 0 var(--accent); }
     body:not(.sheet) #tabs button[aria-selected="true"] { background: none; box-shadow: none; color: var(--muted); font-weight: 400; }
-    #panel { position: absolute; z-index: 60; left: 0; right: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
-             border-right: 0; border-top: 1px solid var(--rule-strong); }
+    #panel { position: absolute; z-index: 60; inset-inline-start: 0; inset-inline-end: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
+             border-inline-end: 0; border-top: 1px solid var(--rule-strong); }
     body:not(.sheet) #panel { display: none; }
-    #tools { position: absolute; z-index: 31; top: 12px; right: 12px; grid-column: auto; grid-row: auto; padding: 2px;
+    #tools { position: absolute; z-index: 31; top: 12px; inset-inline-end: 12px; grid-column: auto; grid-row: auto; padding: 2px;
              max-height: calc(100% - 90px); border: 1px solid var(--rule); border-radius: var(--round); box-shadow: var(--float); }
     #tools button { width: 44px; min-height: 44px; padding: 0; }
     #tools .tl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -377,14 +379,14 @@
     #tools::-webkit-scrollbar { display: none; }
     /* The status on the title's line, so the scene starts higher (confirming review). */
     #maphead { flex-wrap: nowrap; }
-    #status { order: 0; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+    #status { order: 0; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: end; }
     body.ropen #tools, body.sheet #tools { max-height: calc(45% - 24px); }
     #side .tabpanel, #panel .tabpanel { flex: 0 1 auto; }
     #panel, #side { border-radius: 12px 12px 0 0; box-shadow: var(--float); }
     #panelClose, #sideClose { width: 44px; height: 44px; font-size: 22px; }
     .panelhead h2, .sidehead h2 { font-size: 16px; }
-    #side { position: absolute; z-index: 60; left: 0; right: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
-            border-left: 0; border-top: 1px solid var(--rule-strong); }
+    #side { position: absolute; z-index: 60; inset-inline-start: 0; inset-inline-end: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
+            border-inline-start: 0; border-top: 1px solid var(--rule-strong); }
     body.ropen #body { --rw: 0px; }
     button, #headSave, #studio { min-height: 44px; }
   }

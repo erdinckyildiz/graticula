@@ -30,7 +30,7 @@
     $("dsTitle").addEventListener("input", () => {
       $("dsTitle").removeAttribute("aria-invalid");
       $("dsSays").classList.remove("bad-inline");
-      if ($("dsSays").textContent === "Give the dashboard a title.") $("dsSays").textContent = "";
+      if ($("dsSays").classList.contains("bad-inline-title")) { $("dsSays").textContent = ""; $("dsSays").classList.remove("bad-inline-title"); }
     });
   }
 
@@ -39,7 +39,7 @@
     const title = $("dsTitle").value.trim();
     if (!title) {
       says.textContent = "Give the dashboard a title.";
-      says.classList.add("bad-inline");
+      says.classList.add("bad-inline", "bad-inline-title");
       $("dsTitle").setAttribute("aria-invalid", "true");
       $("dsTitle").focus();
       return;

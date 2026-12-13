@@ -64,6 +64,11 @@ Eight ArcGIS service types, plus the portal surface Pro, the Maps SDK and the AP
 | **AI clients (MCP)** | partial | Claude Code, Claude Desktop and other MCP clients connect at `/mcp` over HTTP, or through the `graticula-mcp` stdio program, and act as the member whose token they send: 14 read tools, 4 edit tools and 13 administration tools (they draw a map, find an address, solve a route and run a geoprocessing task, as well as search, query and edit), each a REST call the server checks and audits as usual. An administrator chooses the tiers in Studio ([ADR-341](docs/adr/ADR-341-an-ai-client-reaches-graticula-over-mcp.md), [docs/mcp.md](docs/mcp.md)). MCP 2026-07-28 and 2025-11-25 on one endpoint; a remote connector (claude.ai, Claude Code) can sign a member in through OAuth once an administrator allows it ([ADR-342](docs/adr/ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md), [docs/mcp.md](docs/mcp.md)), but not administer; an administrator can offer a chosen set of tools at an address of its own (an MCP catalog), and a Python toolbox tagged `mcp` becomes a tool ([ADR-344](docs/adr/ADR-344-mcp-catalogs-and-the-gis-tools-behind-them.md)); the stdio program is a self-contained download for Windows, Linux and macOS with each release from v2.0.1 |
 | **Assistant in Studio** | partial | Members describe what they need in Studio's or Map Viewer's Assistant panel and it is done with their own rights, through the same tools as MCP: forms, web maps and dashboards made or changed, layers queried into a table or a chart, a marked point buffered and the result added to the map, a CSV or GeoJSON file attached and published; each change asked first unless the member chooses otherwise, and undone from the conversation. Small helpers beside the form designer, Arcade expressions, filters and item details write a first draft. An administrator adds connections — an Anthropic or OpenAI key, or an OpenAI-compatible server such as Ollama — chooses which one each place uses, and may set a monthly token budget for the organization and each member ([ADR-346](docs/adr/ADR-346-an-assistant-inside-studio.md), [ADR-348](docs/adr/ADR-348-the-assistant-in-every-place.md), [docs/assistant.md](docs/assistant.md)). Not yet tried with a real provider's key |
 
+**Studio in six languages:** English, Turkish, German, Spanish, Hindi and Arabic, right to left in Arabic, chosen
+by each reader with their own number format; the server's REST and ArcGIS answers stay English
+([ADR-349](docs/adr/ADR-349-the-interface-in-the-reader-s-language.md), [docs/localization.md](docs/localization.md)).
+The translations were made and reviewed by AI models; no native speaker has read them yet.
+
 Around them: members, roles with editable privileges, groups and item sharing, with every
 mutation audited and the log queryable; **webhooks**, an organisation's and a feature service's, posted signed to an
 HTTPS address ([ADR-266](docs/adr/ADR-266-a-webhook-tells-another-system-what-changed.md)), carrying ArcGIS's `changesUrl` on a hosted service that tracks changes, whose `extractChanges` answers what changed between two generations ([ADR-311](docs/adr/ADR-311-extract-changes-on-hosted-layers-that-keep-history.md)); an item's **metadata and
@@ -245,7 +250,7 @@ is checked rather than remembered.
 ```bash
 # Optional: pin a release rather than following `latest`. Both images are on GHCR and
 # compose.yaml pulls them; with no network it builds from this repository instead.
-export GIS_TAG=2.0.9
+export GIS_TAG=2.0.10
 
 # 1. A key to seal registered data source credentials. There is no default, deliberately:
 #    a published default key would make every credential in every deployment that forgot

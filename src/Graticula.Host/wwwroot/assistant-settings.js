@@ -1,5 +1,5 @@
 /*
-  Organization › Settings › Assistant in Studio — ADR-346 §5.3, ADR-348 §3. The administrator adds connections (an
+  Organization › Settings › AI assistants › Assistant in Studio — ADR-346 §5.3, ADR-348 §3. The administrator adds connections (an
   Anthropic or OpenAI key, or an OpenAI-compatible server's address) and chooses which one each place uses: Studio's
   conversation, Map Viewer's, and the form, Arcade, filter and item-details helpers. A place with no connection has no
   assistant. The setting is the one GET/PUT /admin/settings/assistant stores, sent whole. A key is write-only: the server
@@ -30,7 +30,32 @@
 
   /** Where a provider's key is made, for the hint under the field. */
   const asstSetKeyHome = provider =>
-    provider === "openai" ? "platform.openai.com" : "console.anthropic.com";
+    provider === "openai" ? "platform.openai.com" : "platform.claude.com";
+
+  /**
+   * The provider's own page for making a key, and the three steps to it (owner, 2026-12-12: make getting a key easy).
+   * A key cannot be fetched for the administrator: neither provider gives one for a username and password, and asking
+   * for another site's password is what a phishing page does. Read 2026-12-12: console.anthropic.com/settings/keys
+   * answers 301 to platform.claude.com/settings/keys; OpenAI's quickstart links platform.openai.com/api-keys.
+   */
+  const ASST_SET_KEY_PAGES = {
+    anthropic: { url: "https://platform.claude.com/settings/keys", site: "Claude Console", a: "a", not: "claude.ai" },
+    openai: { url: "https://platform.openai.com/api-keys", site: "OpenAI Platform", a: "an", not: "ChatGPT" },
+  };
+
+  function asstSetKeySteps(provider) {
+    const page = ASST_SET_KEY_PAGES[provider];
+    if (!page) return null;
+    return {
+      url: page.url,
+      link: `Open the ${page.site}'s API keys page`,
+      steps: [
+        `Sign in there. It is ${page.a} ${page.site} account, not your ${page.not} one; you can make one with the same email.`,
+        "Create a key and copy it. It is shown only once.",
+        "Paste it below and press Keep this connection. The key is tried at once.",
+      ],
+    };
+  }
 
   /** The hint under the key field, for the connection being edited. */
   function asstSetKeyWords(connection, provider, endpoint) {
@@ -44,11 +69,63 @@
     return `Paste an API key from ${asstSetKeyHome(provider)}. A Claude or ChatGPT subscription is not an API key: API use is billed separately, to the account the key belongs to.`;
   }
 
+  /**
+   * What a refused try says beside its field (seen 2026-12-12: the provider's own text, with its request id, and the
+   * SDK's retries strung together). A 400 is this server's own sentence and is said as it is.
+   */
+  function asstSetRefusedWords(provider, endpoint, refused) {
+    const status = refused && refused.status;
+    const own = String((refused && refused.message) || "").replace(/\s*\(request_id:[^)]*\)/g, "").trim();
+    if (status === 400) return own || "The server refused this connection.";
+    const said = refused && refused.body && refused.body.error ? refused.body.error.providerStatus : null;
+    if (said === 401 || said === 403) {
+      return provider === "compatible"
+        ? "The server refused the key. Check the key it asks for, or leave the field empty if it asks for none."
+        : "The provider refused this key. Check that it was copied whole and has not been deleted.";
+    }
+    if (said === 404 && provider === "compatible") {
+      return "The server answered, but not as an OpenAI-compatible server. Check that the address ends in its version, such as /v1.";
+    }
+    if (said == null || said === 0) {
+      return provider === "compatible"
+        ? `Nothing answered at ${asstSetHost(endpoint) || "that address"}. Check the address and that the server is running.`
+        : "The provider could not be reached. Try again in a moment.";
+    }
+    return `Refused: ${own || "the provider said no."}`;
+  }
+
+  /**
+   * The form while a connection is tried (ux review 2026-12-12): Keep says Trying and looks it, and the fields hold still,
+   * so the answer cannot be about an address the field no longer shows. Cancel stays open.
+   */
+  function asstSetTrying(on) {
+    const done = $("asstSetConnDone");
+    if (done) {
+      if (on) { done.setAttribute("aria-disabled", "true"); done.textContent = "Trying…"; }
+      else { done.removeAttribute("aria-disabled"); done.textContent = "Keep this connection"; }
+    }
+    for (const id of ["asstSetConnName", "asstSetEndpoint", "asstSetKey"]) {
+      const input = $(id);
+      if (input) input.readOnly = on;
+    }
+    const provider = $("asstSetProvider");
+    if (provider) provider.disabled = on;
+  }
+
+  /** What Keep says: whether the connection was tried and what it offers. */
+  function asstSetKeptWords(name, models) {
+    if (!models) return `${name} is in the list. Save to keep it.`;
+    const n = models.length;
+    return n === 0
+      ? `${name} works, but lists no models: type the model's name in each place. Save to keep it.`
+      : `${name} works: ${n === 1 ? "1 model" : `${n} models`} to choose from. Save to keep it.`;
+  }
+
   /** What is sent where, said before a connection is kept (ADR-348 §6, the transparency note). */
   function asstSetOutWords(provider, endpoint) {
     const where = provider === "compatible"
       ? `the server at ${asstSetHost(endpoint) || "the address above"}`
-      : `${asstSetProviderWords(provider)}, under your organization's account, and billed there`;
+      : `${asstSetInLanguage(asstSetProviderWords(provider))}, under your organization's account, and billed there`;
     return `What a member writes, what is on their screen, and the content the assistant reads to answer — names, fields and rows of the layers it queries — are sent to ${where}. Nothing is kept on this server after the conversation ends except the audit log of what was done.`;
   }
 
@@ -56,12 +133,20 @@
     try { return new URL(endpoint).host; } catch { return ""; }
   }
 
+  /** A page word in the reader's language, for a sentence this file joins itself; the word itself without i18n.js.
+      The provider and the place are capitalised, and a capitalised value is left as written by the page's translation
+      (ADR-349 §5), so they go in translated. */
+  const asstSetInLanguage = word => (typeof GraticulaI18n !== "undefined" && GraticulaI18n.t ? GraticulaI18n.t(word) : word);
+
   /** One connection as its list row says it. */
   function asstSetConnectionLine(connection) {
-    const what = asstSetProviderWords(connection.provider);
+    const what = asstSetInLanguage(asstSetProviderWords(connection.provider));
     if (connection.provider === "compatible") {
       const host = asstSetHost(connection.endpoint);
-      return `${what} at ${host || "an address not set"}${connection.keySet ? ", with a key" : ""}`;
+      // Each form a whole sentence: "{0} at {1}{2}" had only "at" for words, which no catalog takes, and stayed English
+      // in every language (ADR-349 review, 2026-12-14).
+      if (!host) return `${what}, no address set`;
+      return connection.keySet ? `${what} at the address ${host}, with a key` : `${what} at the address ${host}`;
     }
     if (connection.newKey) return `${what}, new key to be checked when you save`;
     if (!connection.keySet) return `${what}, no key set`;
@@ -148,6 +233,21 @@
     return { tokens };
   }
 
+  /**
+   * A budget field read back under it, so 10000000 is seen to be ten million and not one (the owner typed 5 meaning
+   * dollars, then 10000000, on 2026-12-13). Empty says there is no limit; a field that is not a number says nothing,
+   * since the error line will.
+   */
+  function asstSetBudgetSays(text) {
+    const read = asstSetBudgetRead(text, "");
+    if (read.problem) return "";
+    if (read.tokens === null) return "No limit.";
+    const n = read.tokens;
+    const round = v => String(Math.round(v * 10) / 10);
+    const size = n >= 1e9 ? ` (${round(n / 1e9)} billion)` : n >= 1e6 ? ` (${round(n / 1e6)} million)` : n >= 1e3 ? ` (${round(n / 1e3)} thousand)` : "";
+    return `${asstSetNumber(n)} tokens${size}.`;
+  }
+
   /** What is used against a limit, in words that carry the percentage so that no colour has to. */
   function asstSetBudgetWords(used, limit) {
     const percent = limit > 0 ? Math.floor((used / limit) * 100) : 0;
@@ -180,7 +280,7 @@
 
   /** One usage line as a table row's three cells. */
   function asstSetUsageRow(line, withProvider = false) {
-    const name = withProvider && line.provider ? `${line.name} (${asstSetProviderWords(line.provider)})` : (line.name || "");
+    const name = withProvider && line.provider ? `${line.name} (${asstSetInLanguage(asstSetProviderWords(line.provider))})` : (line.name || "");
     return [name, asstSetNumber(line.tokens), asstSetNumber(line.calls)];
   }
 
@@ -224,7 +324,9 @@
     const names = Object.fromEntries((answer.connections || []).map(c => [c.id, c.name]));
     const on = (answer.places || Object.keys(ASST_SET_PLACES))
       .filter(p => answer.uses && answer.uses[p] && answer.uses[p].on)
-      .map(p => `${asstSetPlaceWords(p).label} (${names[answer.uses[p].connection]}, ${answer.uses[p].modelInUse})`);
+      // The place is the page's own word and goes in translated; the connection and the model are names and do not
+      // (ADR-349 §5: a capitalised value is left as written, so the label is translated before it is joined in).
+      .map(p => `${asstSetInLanguage(asstSetPlaceWords(p).label)} (${names[answer.uses[p].connection]}, ${answer.uses[p].modelInUse})`);
     if (on.length === 0) {
       return (answer.connections || []).length === 0
         ? "Off. Members do not see an assistant anywhere."
@@ -234,9 +336,9 @@
   }
 
   const pure = {
-    asstSetProviderWords, asstSetPlaceWords, asstSetKeyHome, asstSetKeyWords, asstSetOutWords, asstSetConnectionLine,
+    asstSetProviderWords, asstSetPlaceWords, asstSetKeyHome, asstSetKeySteps, asstSetKeptWords, asstSetRefusedWords, asstSetKeyWords, asstSetOutWords, asstSetConnectionLine,
     asstSetNewId, asstSetCheckConnection, asstSetCheck, asstSetStateWords, asstSetSendsWords, asstSetModelHintWords, asstSetRemovedWords,
-    asstSetBudgetRead, asstSetBudgetWords, asstSetUsageMonthNow, asstSetUsageSummary, asstSetUsageRow, asstSetNumber,
+    asstSetBudgetRead, asstSetBudgetSays, asstSetBudgetWords, asstSetUsageMonthNow, asstSetUsageSummary, asstSetUsageRow, asstSetNumber,
   };
   if (typeof module === "object" && module.exports) { module.exports = pure; return; }
 
@@ -282,6 +384,13 @@
   }
 
   /** The budget fields' shared error, under them and named by both (empty clears it). */
+  function asstSetDrawBudgetSays() {
+    for (const id of ["asstSetBudgetOrg", "asstSetBudgetMember"]) {
+      const line = $(id + "Says");
+      if (line && $(id)) line.textContent = asstSetBudgetSays($(id).value);
+    }
+  }
+
   function asstSetBudgetError(message, which) {
     const line = $("asstSetBudgetError");
     if (!line) return;
@@ -438,6 +547,7 @@
     $("asstSetBudgetOrg").value = asstSetDraft.budgetOrg;
     $("asstSetBudgetMember").value = asstSetDraft.budgetMember;
     asstSetBudgetError("");
+    asstSetDrawBudgetSays();
     $("asstSetConnForm").hidden = true;
     $("asstSetAdmin").checked = asstSetDraft.admin;
     $("asstSetState").textContent = asstSetStateWords(answer);
@@ -466,6 +576,20 @@
     $("asstSetEndpointRow").hidden = provider !== "compatible";
     $("asstSetKeyHint").textContent = asstSetKeyWords(before, provider, endpoint);
     $("asstSetOut").textContent = asstSetOutWords(provider, endpoint);
+    // How to get a key: offered while there is none for this provider, not over a key already set.
+    const steps = asstSetKeySteps(provider);
+    const box = $("asstSetGetKey");
+    if (box) {
+      const hasKey = before && before.provider === provider && before.keySet;
+      box.hidden = !steps || !!hasKey;
+      if (steps && !hasKey) {
+        const link = $("asstSetGetKeyLink");
+        link.href = steps.url;
+        link.textContent = `${steps.link} (opens in a new tab)`;
+        const list = $("asstSetGetKeySteps");
+        list.replaceChildren(...steps.steps.map(text => { const li = document.createElement("li"); li.textContent = text; return li; }));
+      }
+    }
   }
 
   function asstSetOpenConnection(id) {
@@ -492,7 +616,8 @@
     (target && !target.hidden ? target : $("asstSetAdd"))?.focus();
   }
 
-  function asstSetKeepConnection() {
+  async function asstSetKeepConnection() {
+    if (asstSetBusy) return;
     const before = asstSetEditing && asstSetEditing.id ? asstSetDraft.connections.find(c => c.id === asstSetEditing.id) : null;
     for (const f of ["name", "key", "endpoint"]) asstSetFieldError(f, "");
     const checked = asstSetCheckConnection({
@@ -507,6 +632,39 @@
       return;
     }
     const kept = checked.connection;
+    // A new key, or a server at a new address, is tried here, beside the field it was typed in, rather than at Save
+    // (owner, 2026-12-12: the key is tried at once). Save does not ask again for what was tried here.
+    const fresh = !!kept.newKey || (kept.provider === "compatible"
+      && !(before && before.provider === "compatible" && before.endpoint === kept.endpoint && before.keyChecked !== false));
+    let models = null;
+    if (fresh) {
+      const field = kept.newKey ? "key" : "endpoint";
+      const editing = asstSetEditing;
+      asstSetBusy = true;
+      asstSetTrying(true);
+      asstSetConnSay(`Trying ${kept.name}… This takes up to 15 seconds.`);
+      try {
+        const listed = await root.api("/admin/settings/assistant/models", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider: kept.provider, key: kept.newKey, endpoint: kept.endpoint }),
+        });
+        if (asstSetEditing !== editing) return;
+        models = listed.models || [];
+        kept.keyChecked = true;
+      } catch (refused) {
+        // Cancelled while it was being tried: the answer belongs to a form that is gone.
+        if (asstSetEditing !== editing) return;
+        asstSetConnSay("");
+        asstSetFieldError(field, refused && typeof refused.status === "number"
+          ? asstSetRefusedWords(kept.provider, kept.endpoint, refused)
+          : "This server could not be reached. Try again.");
+        $(field === "key" ? "asstSetKey" : "asstSetEndpoint")?.focus();
+        return;
+      } finally {
+        asstSetBusy = false;
+        asstSetTrying(false);
+      }
+    }
     if (before) {
       kept.id = before.id;
       asstSetDraft.connections = asstSetDraft.connections.map(c => (c.id === before.id ? kept : c));
@@ -522,9 +680,10 @@
         }
       }
     }
+    if (models) asstSetModelLists[kept.id] = models;
     asstSetDrawPlaces();
     asstSetCloseConnection(kept.id);
-    asstSetConnSay(`${kept.name} is in the list. Save to keep it.`);
+    asstSetConnSay(asstSetKeptWords(kept.name, models));
   }
 
   function asstSetRemoveConnection(id) {
@@ -589,7 +748,7 @@
     try {
       // A new key is tried before it is kept, so the setting never says On for a key the provider refuses
       // (ux review 2026-12-12: every member would have met the refusal on their first message instead).
-      for (const connection of asstSetDraft.connections.filter(c => c.newKey || (c.provider === "compatible" && !c.keySet && !asstSetLast?.connections?.some(o => o.id === c.id && o.endpoint === c.endpoint)))) {
+      for (const connection of asstSetDraft.connections.filter(c => !c.keyChecked && (c.newKey || (c.provider === "compatible" && !c.keySet && !asstSetLast?.connections?.some(o => o.id === c.id && o.endpoint === c.endpoint))))) {
         asstSetSay(`Checking ${connection.name}…`);
         try {
           const listed = await root.api("/admin/settings/assistant/models", {
@@ -682,7 +841,7 @@
       asstSetPlaceError(target.dataset.asstModel, "");
       asstSetDrawPlace(target.dataset.asstModel);
     }
-    else if (target.id === "asstSetBudgetOrg" || target.id === "asstSetBudgetMember") asstSetBudgetError("");
+    else if (target.id === "asstSetBudgetOrg" || target.id === "asstSetBudgetMember") { asstSetBudgetError(""); asstSetDrawBudgetSays(); }
   });
 
   document.addEventListener("submit", event => {
@@ -702,7 +861,11 @@
     else if (remove) asstSetRemoveConnection(remove.dataset.asstRemove);
     else if (target.closest("#asstSetUndoRemove")) asstSetUndoRemove();
     else if (target.closest("#asstSetConnDone")) asstSetKeepConnection();
-    else if (target.closest("#asstSetConnCancel")) asstSetCloseConnection(asstSetEditing && asstSetEditing.id);
+    else if (target.closest("#asstSetConnCancel")) {
+      asstSetCloseConnection(asstSetEditing && asstSetEditing.id);
+      asstSetTrying(false);
+      asstSetConnSay("Not kept.");
+    }
     else if (list) asstSetList(list.dataset.asstList);
   });
 

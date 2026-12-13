@@ -2,6 +2,8 @@
 <html lang="en" data-asst-place="map">
 <head>
 <meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Map · Graticula</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -80,14 +82,14 @@
   #brand .mark svg { width: 28px; height: 28px; display: block; }
   #brand .name { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
   #brand .surf { font-size: 14px; font-weight: 500; color: var(--muted); }
-  #studioNav { display: flex; gap: 2px; margin-left: 12px; min-width: 0; }
+  #studioNav { display: flex; gap: 2px; margin-inline-start: 12px; min-width: 0; }
   #studioNav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); font-size: 15px;
                  font-weight: 500; text-decoration: none; white-space: nowrap;
                  border-bottom: 2px solid transparent; margin-bottom: -1px; }
   #studioNav a:hover { color: var(--ink); }
   #studioNav a[aria-current="page"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
   #studioNav a:focus-visible { outline-offset: -4px; }
-  #studioBar .end { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+  #studioBar .end { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 
   /* The map's own line: what it is, whether it is saved, and what the last action did. */
   #maphead { display: flex; align-items: center; gap: 4px 12px; padding: 8px 20px; min-width: 0; min-height: 50px;
@@ -116,7 +118,7 @@
   #frameAll[aria-disabled="true"] { opacity: .45; cursor: default; }
   a { color: var(--accent-ink); }
   #status { font-size: 13px; color: var(--muted); flex: 1 1 0; min-width: 0; overflow: hidden;
-            text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+            text-overflow: ellipsis; white-space: nowrap; text-align: end; }
   #studio { flex: none; display: inline-flex; align-items: center; min-height: 36px; font-size: 14px;
             color: var(--ink); text-decoration: none; padding: 0 14px; border: 1px solid var(--rule-strong);
             border-radius: var(--round); white-space: nowrap; background: var(--surface); }
@@ -130,12 +132,12 @@
   @media (min-width: 761px) { body.lclosed #panel { display: none; } }
   body.ropen #body { --rw: 340px; }
   #side { grid-column: 4; grid-row: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0;
-          background: var(--surface); border-left: 1px solid var(--rule); }
-  #side .sidehead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 16px; }
+          background: var(--surface); border-inline-start: 1px solid var(--rule); }
+  #side .sidehead { display: flex; align-items: center; gap: 8px; padding-block: 10px 0; padding-inline: 16px 10px; }
   #side .sidehead h2 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
   #sideClose { width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 20px; flex: none; }
   #rtools { grid-column: 5; grid-row: 1; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; min-height: 0;
-            overflow: auto; background: var(--surface); border-left: 1px solid var(--rule); }
+            overflow: auto; background: var(--surface); border-inline-start: 1px solid var(--rule); }
   #rtools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
                    min-height: 58px; padding: 6px 2px; border: 0; border-radius: 0; background: none; flex: none;
                    font: inherit; font-size: 11.5px; color: var(--muted); cursor: pointer; }
@@ -151,7 +153,7 @@
   #rtools[hidden] { display: none; }
   /* The selected layer's settings, given the whole panel rather than the room under a card. */
   #layerTool .lstyle { margin-top: 0; padding: 0; border: 0; }
-  #layerTool .lfilter, #layerTool .lctl, #layerTool .lstate { margin-left: 0; }
+  #layerTool .lfilter, #layerTool .lctl, #layerTool .lstate { margin-inline-start: 0; }
   #layerTool .lfilter { margin-top: 0; }
   #layerTool .lprops > * + * { margin-top: 12px; }
   #layerTool .lprops input[type="range"] { width: 100%; }
@@ -160,7 +162,7 @@
   #layerSwitch button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink);
                                           font-weight: 600; }
   #tabs { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; background: var(--surface);
-          border-right: 1px solid var(--rule); min-height: 0; overflow: auto; }
+          border-inline-end: 1px solid var(--rule); min-height: 0; overflow: auto; }
   #tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
                  min-height: 62px; padding: 6px 2px; border: 0; border-radius: 0; background: none;
                  font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
@@ -169,11 +171,11 @@
                                        box-shadow: inset 3px 0 0 var(--accent); }
   #tabs button:focus-visible { outline-offset: -3px; }
   #panel { display: flex; flex-direction: column; min-height: 0; background: var(--surface);
-           border-right: 1px solid var(--rule); }
+           border-inline-end: 1px solid var(--rule); }
   /* Placed, not flowed: a map that is not there hides the rail, and the panel must not slide into its column. */
   #tabs { grid-column: 1; grid-row: 1; } #panel { grid-column: 2; grid-row: 1; } #mapWrap { grid-column: 3; grid-row: 1; }
   /* The left panel names its tool, as the right one does (UX review of ADR-259: a phone sheet had no title). */
-  #panel .panelhead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 16px; }
+  #panel .panelhead { display: flex; align-items: center; gap: 8px; padding-block: 10px 0; padding-inline: 16px 10px; }
   #panel .panelhead h2 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
   #sheetClose { width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 20px; flex: none; }
   #notFound { overflow-wrap: anywhere; }
@@ -218,9 +220,9 @@
      (its live part must be in the page before its words arrive) and takes no room while it has nothing to say; it says
      what it is in words and with a mark, not by its colour alone (design review 2026-11-22, findings 5 and 10). */
   .said.cvwarn { color: var(--ink); background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 4px;
-    padding: 6px 8px 6px 30px; position: relative; }
+    padding-block: 6px; padding-inline: 30px 8px; position: relative; }
   .said.cvwarn:not(.on) { min-height: 0; margin: 0; padding: 0; border: 0; background: none; }
-  .said.cvwarn.on::before { content: "!" / ""; position: absolute; left: 8px; top: 7px; width: 16px; height: 16px;
+  .said.cvwarn.on::before { content: "!" / ""; position: absolute; inset-inline-start: 8px; top: 7px; width: 16px; height: 16px;
     border-radius: 50%; background: var(--warn); color: var(--surface); font: 700 11px/16px system-ui, sans-serif;
     text-align: center; }
   .said.cvwarn .cvlead b { color: var(--warn); }
@@ -238,8 +240,8 @@
   :has(> select:focus) > label .cvsuffix, label:has(+ select:focus) .cvsuffix { display: inline-block; }
   /* A table cell whose row holds a combination the layer does not list (contingent-editor.js). */
   #tableGrid td.celledit[data-cv] { background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn-line); position: relative;
-    padding-right: 20px; }
-  #tableGrid td.celledit[data-cv]::after { content: "!" / ""; position: absolute; right: 3px; top: 50%; margin-top: -7px;
+    padding-inline-end: 20px; }
+  #tableGrid td.celledit[data-cv]::after { content: "!" / ""; position: absolute; inset-inline-end: 3px; top: 50%; margin-top: -7px;
     width: 14px; height: 14px; border-radius: 50%; background: var(--warn); color: var(--surface);
     font: 700 10px/14px system-ui, sans-serif; text-align: center; pointer-events: none; }
   #tableGrid option[data-cv-state] { color: var(--muted); }
@@ -280,7 +282,7 @@
   .ruleargs input[type=text] { min-width: 12rem; font-family: ui-monospace, monospace; }
   .lslegend { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; flex-basis: 100%; order: 10; }
   .popfields { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
-  .popfields th, .popfields td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--rule); }
+  .popfields th, .popfields td { text-align: start; padding: 3px 4px; border-bottom: 1px solid var(--rule); }
   .popfields input[type=text] { width: 100%; box-sizing: border-box; }
   /* ADR-118: a field's format sits under its label, so the label keeps the cell's width (design review 2026-10-01). */
   .popfields th:nth-child(2) { width: 35%; }
@@ -293,7 +295,7 @@
   /* D-552: which of a pop-up's expressions were not calculated, and why. */
   .pnote { margin: 6px 12px 8px; font-size: 12px; color: var(--muted); }
   .pnote p { margin: 0 0 2px; }
-  .pnote ul { margin: 0; padding-left: 18px; }
+  .pnote ul { margin: 0; padding-inline-start: 18px; }
   .pnote li { overflow-wrap: anywhere; }
   .pimage { display: block; max-width: 100%; max-height: 220px; margin-top: 6px; border-radius: 4px; }
   .popmode-fields .poptextpart, .popmode-fields .poptexthead { display: none; }
@@ -324,16 +326,16 @@
   #layerList > li.sel.off { background: var(--accent-soft); }
   .lhead input[type="checkbox"] { margin-top: 3px; flex: none; }
   .lhead .lname { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
-                  padding: 0; border: 0; background: none; text-align: left; color: var(--ink); font: inherit;
+                  padding: 0; border: 0; background: none; text-align: start; color: var(--ink); font: inherit;
                   overflow-wrap: anywhere; }
   .lhead .lname:hover { color: var(--accent-ink); border: 0; }
   .lhead .lname .lkind { white-space: normal; }
   .lhead .lmore { flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted);
                   font-size: 18px; line-height: 1; border-radius: var(--round); }
   .lhead .lmore[aria-expanded="true"], .lhead .lmore:hover { background: var(--surface-3); color: var(--ink); }
-  .lmenu { display: flex; flex-direction: column; margin: 6px 0 2px 22px; padding: 4px; background: var(--surface);
+  .lmenu { display: flex; flex-direction: column; margin-block: 6px 2px; margin-inline: 22px 0; padding: 4px; background: var(--surface);
            border: 1px solid var(--rule-strong); border-radius: var(--round-lg); box-shadow: var(--float); }
-  .lmenu button { border: 0; border-radius: var(--round); background: none; text-align: left; padding: 6px 8px; }
+  .lmenu button { border: 0; border-radius: var(--round); background: none; text-align: start; padding: 6px 8px; }
   .lmenu button:hover:not(:disabled) { background: var(--surface-2); border: 0; }
   .lmenu button[aria-pressed="true"] { font-weight: 600; color: var(--accent-ink); }
   .lmenu hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 2px; }
@@ -341,7 +343,7 @@
   /* A hint written as a paragraph wraps; nowrap is for the short labels beside a control (ADR-079's review: the pop-up
      panel's "…starts with http:// or https://" was cut at the panel's edge). */
   p.lkind { white-space: normal; }
-  .lstate { font-size: 12px; color: var(--muted); margin: 3px 0 0 22px; }
+  .lstate { font-size: 12px; color: var(--muted); margin-block: 3px 0; margin-inline: 22px 0; }
   .lstate.bad { color: var(--alert); }
   .lstate.warn { color: var(--warn); }
   /* The legend swatch before a layer's title, in the colours its renderer draws with. */
@@ -353,13 +355,13 @@
   .lfilter input[aria-invalid="true"] { border-color: var(--alert); }
   .warnnote { color: var(--warn); font-size: 12.5px; margin: 6px 0 0; }
   #measureLive { font-family: var(--mono); font-size: 12.5px; min-height: 1.2em; margin: 6px 0 0; }
-  .lctl { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; margin: 6px 0 0 22px; }
-  .lctl [data-act="remove"] { margin-left: auto; }
+  .lctl { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; margin-block: 6px 0; margin-inline: 22px 0; }
+  .lctl [data-act="remove"] { margin-inline-start: auto; }
   .lctl [data-act="pixels"][aria-pressed="true"] { font-weight: 600; }
   img.swatch { object-fit: cover; }
-  table.pixel td { text-align: right; font-variant-numeric: tabular-nums; }
+  table.pixel td { text-align: end; font-variant-numeric: tabular-nums; }
   .lctl input[type="range"] { width: 90px; }
-  .lfilter { margin: 7px 0 0 22px; }
+  .lfilter { margin-block: 7px 0; margin-inline: 22px 0; }
   .lfilter input { font-family: var(--mono); font-size: 12px; }
   .lfilter .active { font-family: var(--mono); font-size: 11.5px; color: var(--accent-ink);
                      overflow-wrap: anywhere; }
@@ -369,7 +371,7 @@
   #addFind .segs { display: flex; border: 1px solid var(--control-edge); border-radius: var(--round); overflow: hidden; }
   #addFind .segs button { flex: 1 1 0; border: 0; border-radius: 0; background: var(--surface); min-height: 32px;
                           font-size: 13px; }
-  #addFind .segs button + button { border-left: 1px solid var(--control-edge); }
+  #addFind .segs button + button { border-inline-start: 1px solid var(--control-edge); }
   /* The segments clip what overflows them, so their focus ring is drawn inside (as #tabs does). */
   #addFind .segs button:focus-visible { outline-offset: -3px; }
   #addFind .segs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
@@ -402,7 +404,7 @@
                               width: 32px; height: 32px; border-radius: var(--round); }
   #addList .addmore summary::-webkit-details-marker { display: none; }
   #addList .addmore summary:hover { background: var(--surface-2); }
-  #addList .addmore[open] > button { position: absolute; right: 0; top: 34px; z-index: 2; white-space: nowrap;
+  #addList .addmore[open] > button { position: absolute; inset-inline-end: 0; top: 34px; z-index: 2; white-space: nowrap;
                                      background: var(--surface); border: 1px solid var(--rule-strong);
                                      box-shadow: 0 2px 8px rgba(0,0,0,.12); padding: 8px 12px; }
   #addList .onmap { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted);
@@ -412,7 +414,7 @@
   #searchResults, #measureList { list-style: none; margin: 8px 0 0; padding: 0; }
   #searchResults li.group { font-size: 12px; color: var(--muted); font-weight: 650;
                             letter-spacing: .03em; margin: 10px 0 3px; }
-  #searchResults button { width: 100%; text-align: left; border-color: transparent; padding: 4px 6px; }
+  #searchResults button { width: 100%; text-align: start; border-color: transparent; padding: 4px 6px; }
   #searchResults button:hover { border-color: var(--rule); }
   #measureList li { font-size: 13px; font-variant-numeric: tabular-nums; padding: 3px 0;
                     border-top: 1px solid var(--rule); }
@@ -447,7 +449,7 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #mapWrap.withtable #timeBar { bottom: calc(40% + 44px); }
   #mapWrap.withtable #strip { bottom: calc(40% + 12px); }
-  #tablePanel { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; z-index: 35; display: flex;
+  #tablePanel { position: absolute; inset-inline-start: 0; inset-inline-end: 0; bottom: 0; height: 40%; z-index: 35; display: flex;
     flex-direction: column; background: var(--surface); border-top: 1px solid var(--rule); }
   #tablePanel[hidden] { display: none; }
   /* `#tabs` has its own display, so `hidden` alone left the strip under a not-found page (ADR-079's review). */
@@ -458,7 +460,7 @@
   #tablePanel .tablehead .fill { flex: 1; }
   #tablePanel .tablescroll { overflow: auto; flex: 1; }
   #tableGrid { border-collapse: collapse; font-size: 12px; min-width: 100%; }
-  #tableGrid th, #tableGrid td { padding: 4px 8px; border-bottom: 1px solid var(--rule); text-align: left;
+  #tableGrid th, #tableGrid td { padding: 4px 8px; border-bottom: 1px solid var(--rule); text-align: start;
     white-space: nowrap; }
   #tableGrid thead th { position: sticky; top: 0; background: var(--surface); }
   #tableGrid tbody tr { cursor: pointer; }
@@ -474,7 +476,7 @@
     font: inherit; padding: 2px 4px; }
   #tableGrid td.changed { background: var(--warn-soft); box-shadow: inset 4px 0 0 var(--warn); }
   #tableGrid td.changed input, #tableGrid td.changed select { background: var(--warn-soft); }
-  #tableGrid td.num, #tableGrid th.num, #tableGrid td.num input { text-align: right; font-variant-numeric: tabular-nums; }
+  #tableGrid td.num, #tableGrid th.num, #tableGrid td.num input { text-align: end; font-variant-numeric: tabular-nums; }
   @media (max-width: 600px) {
     /* The title and the page buttons share the first row; the rest wrap below it, so the grid keeps its height. */
     #tablePanel .tablehead { gap: 4px; padding: 4px 6px; }
@@ -507,7 +509,7 @@
   #mapWrap.withtable.sketching::after { top: 30%; }
   @media (max-width: 600px) {
     /* At phone width the bar is one row along the bottom, its words in the status line, so the centre stays clear. */
-    #sketchBar { top: auto; bottom: 8px; left: 8px; right: 8px; transform: none; flex-wrap: nowrap; overflow-x: auto; }
+    #sketchBar { top: auto; bottom: 8px; inset-inline-start: 8px; inset-inline-end: 8px; transform: none; flex-wrap: nowrap; overflow-x: auto; }
     #sketchSays { display: none; }
   }
   #identify .feat + .feat { border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 8px; }
@@ -542,7 +544,7 @@
   #map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   /* What a click found, as a card over the map rather than a bubble: a card can hold many layers. */
-  #identify { position: absolute; z-index: 40; right: 12px; top: 12px; width: 320px; max-height: calc(100% - 24px);
+  #identify { position: absolute; z-index: 40; inset-inline-end: 12px; top: 12px; width: 320px; max-height: calc(100% - 24px);
               overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px;
               box-shadow: 0 10px 28px -18px rgba(0,0,0,.45); font-size: 12.5px; }
   #identify[hidden] { display: none; }
@@ -552,7 +554,7 @@
   #identify .top b { flex: 1; }
   #identify h3 { font-size: 12px; margin: 10px 10px 4px; color: var(--accent-ink); }
   #identify table { border-collapse: collapse; width: 100%; margin-bottom: 4px; }
-  #identify th, #identify td { text-align: left; padding: 3px 10px; border-top: 1px solid var(--rule);
+  #identify th, #identify td { text-align: start; padding: 3px 10px; border-top: 1px solid var(--rule);
                                vertical-align: top; }
   #identify th { color: var(--muted); font-weight: 600; white-space: nowrap; width: 38%; }
   /* Values in the reading face; a code or an id reads as well in it (UX sweep m3). */
@@ -565,7 +567,7 @@
     margin: 0; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface);
     color: var(--ink); font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.2); text-align: center; }
   #rangeNote[hidden] { display: none; }
-  #strip { position: absolute; z-index: 30; left: 12px; bottom: 12px; display: flex; gap: 12px;
+  #strip { position: absolute; z-index: 30; left: 12px; bottom: 12px; display: flex; gap: 12px; direction: ltr;
            align-items: center; padding: 5px 10px; border-radius: var(--round); background: var(--veil);
            border: 1px solid var(--rule-strong); font-size: 12px; color: var(--ink); }
   #strip .ol-scale-line, #strip .ol-mouse-position { position: static; background: none; padding: 0; margin: 0; }
@@ -576,7 +578,7 @@
   @media (hover: none) { #stripWhere { display: none; } }
 
   /* The map's own buttons, at least 40 px whatever the width (UX sweep M2: they were 19 by 19). */
-  .ol-zoom { top: 12px; left: 12px; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
+  .ol-zoom { top: 12px; left: 12px; right: auto; padding: 0; background: var(--surface); border: 1px solid var(--rule-strong);
              border-radius: var(--round); box-shadow: var(--lift); overflow: hidden; }
   .ol-zoom button { width: 40px; height: 40px; margin: 0; font-size: 22px; font-weight: 400; line-height: 1;
                     border-radius: 0; background: var(--surface); color: var(--ink); }
@@ -594,7 +596,7 @@
     #studioNav { display: none; }
     #studioBar { padding: 0 12px; }
     #maphead { flex-wrap: wrap; padding: 8px 12px; }
-    #status { order: 10; flex: 1 0 100%; text-align: left; white-space: normal; }
+    #status { order: 10; flex: 1 0 100%; text-align: start; white-space: normal; }
   }
 
   /*
@@ -605,20 +607,23 @@
   @media (max-width: 760px) {
     #body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
     #mapWrap { grid-row: 1; grid-column: 1; }
-    #tabs { grid-row: 2; grid-column: 1; flex-direction: row; padding: 0; border-right: 0;
+    #tabs { grid-row: 2; grid-column: 1; flex-direction: row; padding: 0; border-inline-end: 0;
             border-top: 1px solid var(--rule); overflow: visible; }
     #tabs button { flex: 1 1 0; min-width: 0; min-height: 56px; font-size: 11.5px; }
+    /* A label that is one word in English is two in Arabic and a long one in German (ADR-349 review): it may
+       take two lines, centred and tight, with room between it and the next tab's. */
+    #tabs button .tl { line-height: 1.15; text-align: center; padding-inline: 3px; overflow-wrap: break-word; }
     #tabs button[aria-selected="true"] { box-shadow: inset 0 3px 0 var(--accent); }
     body:not(.sheet) #tabs button[aria-selected="true"] { background: none; box-shadow: none; color: var(--muted);
                                                            font-weight: 500; }
-    #panel { position: absolute; z-index: 60; left: 0; right: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
-             border-right: 0; border-top: 1px solid var(--rule-strong); border-radius: 12px 12px 0 0;
+    #panel { position: absolute; z-index: 60; inset-inline-start: 0; inset-inline-end: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
+             border-inline-end: 0; border-top: 1px solid var(--rule-strong); border-radius: 12px 12px 0 0;
              box-shadow: var(--float); }
     body:not(.sheet) #panel { display: none; }
     /* The sheet is as tall as what it holds, up to its limit: a panel of basis nought had no height at all. */
     #panel .tabpanel { flex: 0 1 auto; }
     /* ADR-259 §3.5: the right toolbar is a column of icons at the map's edge, and its panel the same sheet as the left's. */
-    #rtools { position: absolute; z-index: 31; top: 12px; right: 12px; grid-column: auto; grid-row: auto; padding: 2px;
+    #rtools { position: absolute; z-index: 31; top: 12px; inset-inline-end: 12px; grid-column: auto; grid-row: auto; padding: 2px;
               max-height: calc(100% - 140px); border: 1px solid var(--rule-strong); border-radius: var(--round-lg);
               box-shadow: var(--lift); }
     #rtools button { width: 44px; min-height: 44px; padding: 0; }
@@ -629,16 +634,16 @@
     #layerSwitch button { min-height: 44px; flex: none; }
     /* Six settings in one row that scrolls sideways: wrapped to two rows they took the sheet's room (ADR-313 review, finding 8). */
     #layerSwitch { flex: none; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-    #side { position: absolute; z-index: 60; left: 0; right: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
-            border-left: 0; border-top: 1px solid var(--rule-strong); border-radius: 12px 12px 0 0; box-shadow: var(--float); }
+    #side { position: absolute; z-index: 60; inset-inline-start: 0; inset-inline-end: 0; bottom: 57px; max-height: 55%; grid-column: auto; grid-row: auto;
+            border-inline-start: 0; border-top: 1px solid var(--rule-strong); border-radius: 12px 12px 0 0; box-shadow: var(--float); }
     #side .tabpanel { flex: 0 1 auto; }
     #sideClose { width: 44px; height: 44px; font-size: 22px; }
-    .lhead .lmore { width: 44px; height: 44px; margin: -8px -6px -8px 0; }
+    .lhead .lmore { width: 44px; height: 44px; margin-block: -8px; margin-inline: 0 -6px; }
     .lmenu button { min-height: 44px; }
     .lhead .lname { min-height: 32px; }
     #sheetClose { width: 44px; height: 44px; font-size: 22px; }
     #panel .panelhead h2, #side .sidehead h2 { font-size: 16px; }
-    #timeBar { left: 8px; right: 8px; transform: none; bottom: 36px; gap: 4px; padding: 4px 6px; }
+    #timeBar { inset-inline-start: 8px; inset-inline-end: 8px; transform: none; bottom: 36px; gap: 4px; padding: 4px 6px; }
     #timeBar .timetrack, #timeBar .timetrack input[type="range"] { height: 44px; }
     #timeBar button { min-width: 44px; min-height: 44px; }
     #timeBar .timeends { display: none; }
@@ -648,7 +653,7 @@
     #mapWrap.withtable #strip { bottom: calc(60% + 12px); }
     #tablePanel { height: 60%; }
     #mapWrap.withtable #identify { max-height: calc(40% - 24px); }
-    #identify { left: 12px; width: auto; }
+    #identify { inset-inline-start: 12px; width: auto; }
     /* The status line stays, on a row of its own: it is where every result on this page is said. */
     #maphead h1 { font-size: 16px; }
     #brand .name { font-size: 14px; }
@@ -972,49 +977,49 @@
       the layers an analysis adds are webmap-assistant.js's.
     -->
     <aside id="asstPanel" class="asstpanel" role="dialog" aria-modal="false" aria-labelledby="asstTitle" hidden>
+      <!-- Owner, 2026-12-13: a chat panel's shape, the same as Studio's. Marking is two tools in the message box; what is
+           marked, and the steps of drawing, show above the box only while there is something to say. -->
       <div class="assthead">
-        <div>
-          <h2 id="asstTitle">Assistant</h2>
-          <p class="asstwho" id="asstWho"></p>
-        </div>
-        <button type="button" id="asstNew" aria-label="New conversation"><svg class="i" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New</button>
-        <button type="button" class="asstclose" id="asstClose" aria-label="Close the assistant">&times;</button>
+        <h2 id="asstTitle">Assistant</h2>
+        <span class="asstwho" id="asstWho"></span>
+        <button type="button" class="assticon" id="asstNew" aria-label="New conversation" title="New conversation"><svg class="i" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="assticon asstclose" id="asstClose" aria-label="Close the assistant" title="Close"><svg class="i" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <fieldset class="asstmode">
-        <legend>Changes</legend>
-        <label><input type="radio" name="asstMode" value="confirm" checked> Ask me first</label>
-        <label><input type="radio" name="asstMode" value="direct" aria-describedby="asstModeHint"> Make them directly</label>
-        <p class="hint asstmodehint" id="asstModeHint">Changes can include deleting and sharing, where your role allows it.</p>
-      </fieldset>
-      <!-- Saying "here": a point or a shape drawn on a layer of its own, which is not saved with the map. -->
-      <fieldset class="asstmark">
-        <legend>Mark on the map</legend>
-        <div class="asstmarkrow">
-          <button type="button" id="asstMarkPoint" aria-pressed="false">Mark a point</button>
-          <button type="button" id="asstMarkShape" aria-pressed="false">Draw a shape</button>
-          <button type="button" id="asstMarkClear" disabled>Clear mark</button>
-        </div>
-        <div class="asstmarkrow" id="asstMarkDrawing" hidden>
-          <button type="button" id="asstMarkCentre">Mark the center</button>
-          <button type="button" id="asstMarkFinish" hidden>Finish the shape</button>
-          <button type="button" id="asstMarkCancel">Cancel</button>
-        </div>
-        <p class="hint asstmarksays" id="asstMarkSays" role="status" aria-live="polite">Nothing marked.</p>
-      </fieldset>
       <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
       <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
       <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
       <!-- What the assistant did to the map, said here because asstStatus is rewritten at the end of every turn. -->
       <p id="asstMapSays" class="hint asststatus asstmapsays" role="status" aria-live="polite"></p>
       <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>
+      <!-- Saying "here": a point or a shape drawn on a layer of its own, which is not saved with the map. -->
+      <div class="asstmark">
+        <p class="hint asstmarksays" id="asstMarkSays" role="status" aria-live="polite"></p>
+        <div class="asstmarkrow" id="asstMarkDrawing" hidden>
+          <button type="button" id="asstMarkCentre">Mark the center</button>
+          <button type="button" id="asstMarkFinish" hidden>Finish the shape</button>
+          <button type="button" id="asstMarkCancel">Cancel</button>
+        </div>
+      </div>
+      <div class="asstmode">
+        <label class="asstswitch"><input type="checkbox" role="switch" id="asstAsk" checked aria-describedby="asstModeHint"> Ask before making changes</label>
+        <p class="hint asstmodehint" id="asstModeHint">Off: changes, deleting and sharing included where your role allows them, are made without asking.</p>
+      </div>
       <form id="asstForm" class="asstform">
         <label class="sr-only" for="asstInput">Message to the assistant</label>
-        <textarea id="asstInput" rows="3" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
+        <textarea id="asstInput" rows="2" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
         <div class="asstactions">
-          <button type="button" id="asstAttach" aria-describedby="asstAttachHint">Attach data</button>
+          <button type="button" class="assticon" id="asstAttach" aria-label="Attach data" title="Attach data: a CSV or GeoJSON file" aria-describedby="asstAttachHint"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></svg></button>
+          <button type="button" class="assticon" id="asstMarkPoint" aria-pressed="false" aria-label="Mark a point" title="Mark a point on the map"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z"/><circle cx="12" cy="10" r="2.2"/></svg></button>
+          <button type="button" class="assticon" id="asstMarkShape" aria-pressed="false" aria-label="Draw a shape" title="Draw a shape on the map"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 8 12 4l7 5-2 10H7L5 8Z"/></svg></button>
+          <button type="button" class="asstclearmark" id="asstMarkClear" disabled>Clear mark</button>
           <input type="file" id="asstAttachFile" accept=".csv,.geojson,.json,text/csv,application/geo+json" hidden>
-          <button type="submit" class="primary" id="asstSend">Send</button>
+          <button type="submit" class="primary assticon asstsend" id="asstSend" aria-label="Send" title="Send"><svg class="i" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
         </div>
         <p class="hint sr-only" id="asstAttachHint">A CSV or GeoJSON file, published as a layer private to you.</p>
       </form>

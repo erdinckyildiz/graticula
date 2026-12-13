@@ -1,0 +1,532 @@
+/*
+  The pages' words in the reader's language — ADR-349.
+
+  Loaded first in every page's <head>, before anything that writes words. It chooses a language — the reader's own
+  choice kept in this browser, else the first of the browser's languages that Graticula has, else English — loads that
+  language's words (locales/<lang>.js) before the page's other scripts run, and from then on translates what the page
+  shows: text, and the title, placeholder, aria-label and alt a person reads, as it is written and whenever it changes.
+
+  A key is the English text with its white space made single. A key may hold values, {0} {1} …, which match whatever
+  the page wrote there and are carried into the translation; a translation may choose between a singular and a plural
+  with {0#one|other}. What has no translation stays English, so a missing word is never an empty one.
+
+  Nothing a person wrote is translated: an element marked translate="no" — a title, a name, a field's value, a form's
+  question — and what is inside it is left as it is, and so are inputs' values, code and scripts.
+*/
+(function (root) {
+  "use strict";
+
+  var LANGUAGES = { en: "English", tr: "Türkçe", de: "Deutsch", es: "Español", hi: "हिन्दी", ar: "العربية" };
+  /** The languages written right to left: the page is turned, a map is not. */
+  var RIGHT_TO_LEFT = { ar: true };
+  var STORE = "graticula-lang";
+  /**
+   * How numbers are written, chosen apart from the language (owner, 2026-12-14): a Turkish reader may want 1,234.5 and
+   * an English one 1.234,5. Each style is the locale that writes it; "auto" is the page's language, as dates are.
+   */
+  var NUMBERS = "graticula-numbers";
+  var NUMBER_STYLES = { comma: "en-US", dot: "de-DE", space: "fr-FR" };
+  var NUMBER_SAMPLES = { comma: "1,234.5", dot: "1.234,5", space: "1 234,5" };
+  // The browser's own, kept before numbersInStyle changes it, so the default option can show what it writes.
+  var ownNumber = Number.prototype.toLocaleString;
+  var ATTRIBUTES = ["title", "placeholder", "aria-label", "alt", "aria-roledescription", "label"];
+  // Drawn by a style sheet's content: attr(…), and matched by its selectors in English: the translation is written
+  // to data-…-t beside it, which the sheets prefer when it is there (console.css, 2026-12-13).
+  var DRAWN = ["data-l", "data-label", "data-note"];
+  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+
+  /** The language this page is in: the stored choice, the browser's first one Graticula has, or English. */
+  function choose() {
+    var kept = null;
+    try { kept = root.localStorage && root.localStorage.getItem(STORE); } catch (e) { kept = null; }
+    if (kept && LANGUAGES[kept]) return kept;
+    var said = (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
+    for (var i = 0; i < said.length; i++) {
+      var code = String(said[i] || "").toLowerCase().split("-")[0];
+      if (LANGUAGES[code]) return code;
+    }
+    return "en";
+  }
+
+  var squash = function (text) { return String(text).replace(/\s+/g, " ").trim(); };
+  var escapeRe = function (text) { return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+
+  /**
+   * A language's words made ready: the exact ones in a map, the ones with values as patterns, each found by a word of
+   * its own text, so a text node is matched against the few patterns that could fit it rather than all of them.
+   */
+  function compile(words) {
+    var exact = Object.create(null), byWord = Object.create(null), count = 0;
+    for (var key in words) {
+      if (!Object.prototype.hasOwnProperty.call(words, key)) continue;
+      var value = words[key];
+      if (typeof value !== "string" || !value) continue;
+      if (!/\{\d+\}/.test(key)) { exact[key] = value; continue; }
+      var order = [];
+      var source = "^" + key.split(/(\{\d+\})/).map(function (part) {
+        var m = /^\{(\d+)\}$/.exec(part);
+        // Empty is a value too: English's plural {1} is "" for one ("1 item").
+        if (m) { order.push(Number(m[1])); return "([\\s\\S]*?)"; }
+        return escapeRe(part);
+      }).join("") + "$";
+      // A word of the key's own, not one a value is written against ("membership{1}" is "memberships" on the page).
+      var literal = key.split(" ").filter(function (w) { return !/\{\d+\}/.test(w) && /[A-Za-z]{2}/.test(w); });
+      // The longest is the one least shared with other keys; a key with none is tried against every text.
+      var anchor = literal.length ? literal.sort(function (a, b) { return b.length - a.length; })[0].toLowerCase() : "*";
+      // How much of the key is its own words: when two keys fit a text, the one that says more of it is the one
+      // meant — "{0} layer{1} from {2}.{3}" over "{0} from {1}." (ux review 2026-12-13).
+      var weight = key.replace(/\{\d+\}/g, "").length;
+      (byWord[anchor] = byWord[anchor] || []).push({ re: new RegExp(source), order: order, value: value, weight: weight });
+      count++;
+    }
+    return { exact: exact, byWord: byWord, patterns: count };
+  }
+
+  var lang = choose();
+  var ready = null;
+  var plural = null;
+
+  /**
+   * A value as the number it was written from, in the page's number style: "1.000" is a thousand where the point groups
+   * and "1,5" one and a half where the comma is the decimal, so a plural is chosen for the number the reader sees.
+   */
+  var decimalMark = null;
+  function readNumber(v) {
+    if (decimalMark === null) decimalMark = /[,.]/.exec((1.5).toLocaleString()) ? /[,.]/.exec((1.5).toLocaleString())[0] : ".";
+    var text = String(v).replace(/[\u2212]/g, "-");
+    var kept = "";
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ch >= "0" && ch <= "9" || ch === "-") kept += ch;
+      else if (ch === decimalMark) kept += ".";
+    }
+    return Number(kept);
+  }
+
+  function words() {
+    if (ready) return ready;
+    var all = root.GRATICULA_I18N && root.GRATICULA_I18N[lang];
+    if (!all) return null;
+    ready = compile(all);
+    try { plural = new Intl.PluralRules(lang); } catch (e) { plural = null; }
+    return ready;
+  }
+
+  /**
+   * A translation with its values put back: {0} is the first value. {0#one|other} chooses between two forms by it, and
+   * {0#one=…|two=…|few=…|many=…|zero=…|other=…} names the forms of a language that has more (Arabic has six).
+   */
+  function fill(template, values, rules) {
+    rules = rules === undefined ? plural : rules;
+    var out = "", i = 0, text = String(template);
+    while (i < text.length) {
+      var open = text.indexOf("{", i);
+      if (open < 0) { out += text.slice(i); break; }
+      out += text.slice(i, open);
+      var m = /^\{(\d+)(#|\})/.exec(text.slice(open));
+      if (!m) { out += "{"; i = open + 1; continue; }
+      var v = values[Number(m[1])];
+      if (m[2] === "}") { out += v === undefined ? m[0] : v; i = open + m[0].length; continue; }
+      // A choice: read to its own closing brace, counting the braces of the values written inside its forms.
+      var depth = 1, j = open + m[0].length, body = "";
+      for (; j < text.length; j++) {
+        if (text[j] === "{") depth++;
+        else if (text[j] === "}" && --depth === 0) break;
+        body += text[j];
+      }
+      i = j + 1;
+      if (v === undefined) { out += text.slice(open, i); continue; }
+      var forms = [], cur = "", d = 0;
+      for (var k = 0; k < body.length; k++) {
+        var ch = body[k];
+        if (ch === "{") d++; else if (ch === "}") d--;
+        if (ch === "|" && d === 0) { forms.push(cur); cur = ""; } else cur += ch;
+      }
+      forms.push(cur);
+      var number = readNumber(v);
+      var form = rules && isFinite(number) ? rules.select(number) : (number === 1 ? "one" : "other");
+      var chosen;
+      if (/^(zero|one|two|few|many|other)=/.test(forms[0])) {
+        var named = {};
+        for (var f = 0; f < forms.length; f++) {
+          var eq = forms[f].indexOf("=");
+          named[forms[f].slice(0, eq)] = forms[f].slice(eq + 1);
+        }
+        chosen = named[form] !== undefined ? named[form] : named.other !== undefined ? named.other : "";
+      } else {
+        chosen = form === "one" ? forms[0] : (forms[1] !== undefined ? forms[1] : forms[0]);
+      }
+      out += fill(chosen, values, rules);
+    }
+    return out;
+  }
+
+  /** The words of one text in this language, or null when there are none for it. */
+  function translateCore(core) { return match(words(), core, plural); }
+
+  /** The words of one text among compiled words, or null: an exact key first, then the patterns its words point to. */
+  function match(w, core, rules) {
+    if (!w || !core) return null;
+    if (w.exact[core] !== undefined) return w.exact[core];
+    if (!w.patterns) return null;
+    // Every pattern a word of the text points to is tried, and the one with the most words of its own wins.
+    var seen = Object.create(null), best = null, found = null;
+    var tokens = core.toLowerCase().split(" ").concat("*");
+    for (var i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
+      if (!token || seen[token]) continue;
+      seen[token] = true;
+      var list = w.byWord[token];
+      if (!list) continue;
+      for (var j = 0; j < list.length; j++) {
+        if (best && list[j].weight <= best.weight) continue;
+        var m = list[j].re.exec(core);
+        if (m) { best = list[j]; found = m; }
+      }
+    }
+    if (!best) return null;
+    var values = [];
+    for (var k = 0; k < best.order.length; k++) {
+      // A value that is itself one of the page's own words in lower case — "this month", "it is", "minutes" — is
+      // translated too, or the reader's sentence carries an English phrase in its middle. A capitalised value is left
+      // alone: that is where a name goes, and a layer called "Content" is not the word Content. A count with its word
+      // — "6 places" — is matched as a text of its own. The value is shorter than the text it came from, so this ends.
+      var v = found[k + 1];
+      if (v && v.length < core.length && (/^[a-z]/.test(v) || /^\d[\d,.]* [a-z]/.test(v))) {
+        var inner = match(w, v, rules);
+        if (inner !== null) v = inner;
+      } else if (v && /\S \S/.test(v) && /[.!?…]\s*$/.test(v)) {
+        // A whole sentence of ours added at the end — " Not saved yet." — is ours even with its capital; a name is
+        // not several words ending in a full stop.
+        var said = v.replace(/^\s+|\s+$/g, "");
+        if (w.exact[said] !== undefined) v = v.replace(said, w.exact[said]);
+      }
+      values[best.order[k]] = v;
+    }
+    return fill(best.value, values, rules);
+  }
+
+  /** A text with its own white space kept around the translated words; the text itself when nothing fits. */
+  function translate(text) {
+    if (lang === "en" || text == null) return text;
+    var s = String(text);
+    var core = squash(s);
+    if (!core || !/[A-Za-z]/.test(core)) return s;
+    var out = translateCore(core);
+    if (out === null) return s;
+    var lead = /^\s*/.exec(s)[0], tail = /\s*$/.exec(s)[0];
+    return lead + out + tail;
+  }
+
+  /** For a script that builds a sentence itself: t("{0} of {1}", a, b) in the reader's language. */
+  function t(key) {
+    var values = Array.prototype.slice.call(arguments, 1);
+    var w = lang === "en" ? null : words();
+    var template = w && w.exact[key] !== undefined ? w.exact[key] : null;
+    if (template === null && w && /\{\d+\}/.test(key)) {
+      var all = root.GRATICULA_I18N[lang];
+      template = all && typeof all[key] === "string" ? all[key] : null;
+    }
+    return fill(template === null ? key : template, values.map(String));
+  }
+
+  // ------------------------------------------------------------------------------------------------ the page itself
+  var written = typeof WeakMap === "function" ? new WeakMap() : null;
+
+  /**
+   * A list's name cell is marked whole, but only its name is a person's words: the cell's own text and its link, bold
+   * name, name button or description. The rest of it — "1 layer", a type, "Stopped" — is ours, and stayed English in
+   * every language until 2026-12-13.
+   */
+  var NAME_TAGS = { A: 1, B: 1, STRONG: 1, CODE: 1 };
+  function nameInCell(element, cell) {
+    if (element === cell) return true;
+    for (var e = element; e && e !== cell; e = e.parentNode) {
+      if (NAME_TAGS[e.nodeName]) return true;
+      // A button there is ours ("Owner only") unless it is the row's name.
+      if (e.nodeName === "BUTTON") return e.classList.contains("rowname");
+      if (e.classList && (e.classList.contains("svcdesc") || e.classList.contains("gtile") || e.classList.contains("who")))
+        return true;
+    }
+    return false;
+  }
+
+  function leftAlone(element) {
+    for (var e = element; e && e.nodeType === 1; e = e.parentNode) {
+      if (SKIP[e.nodeName]) return true;
+      // A hint is ours even inside a person's words (a name cell's "off: nobody can sign in with it").
+      if (e.classList && e.classList.contains("hint")) return false;
+      var no = e.getAttribute("translate");
+      if (no === "no") return e.nodeName === "TD" && e.classList.contains("name") ? nameInCell(element, e) : true;
+      if (no === "yes") return false;
+      if (e.isContentEditable && e.getAttribute("contenteditable") !== null) return true;
+    }
+    return false;
+  }
+
+  function doText(node) {
+    var parent = node.parentNode;
+    if (!parent || parent.nodeType !== 1 || leftAlone(parent)) return;
+    var value = node.nodeValue;
+    if (written && written.get(node) === value) return;
+    var out = translate(value);
+    if (out === value) return;
+    // An option with no value attribute has its words for a value, and those are what a form or a script sends:
+    // "Point" became "Nokta" on its way to the server. The English is kept as the value before the words change.
+    if (parent.nodeName === "OPTION" && !parent.hasAttribute("value")) parent.setAttribute("value", parent.text);
+    node.nodeValue = out;
+    if (written) written.set(node, out);
+  }
+
+  function doAttributes(element) {
+    if (leftAlone(element.nodeName === "TEXTAREA" ? element.parentNode : element)) return;
+    for (var i = 0; i < ATTRIBUTES.length; i++) {
+      var name = ATTRIBUTES[i];
+      if (name === "label" && element.nodeName !== "OPTION" && element.nodeName !== "OPTGROUP" && element.nodeName !== "TRACK") continue;
+      var value = element.getAttribute(name);
+      if (!value) continue;
+      var out = translate(value);
+      if (out !== value) element.setAttribute(name, out);
+    }
+    for (var d = 0; d < DRAWN.length; d++) {
+      var drawn = element.getAttribute(DRAWN[d]);
+      if (!drawn) continue;
+      var shown = translate(drawn);
+      if (shown !== drawn) element.setAttribute(DRAWN[d] + "-t", shown);
+      else element.removeAttribute(DRAWN[d] + "-t");
+    }
+  }
+
+  function doTree(top) {
+    if (!top) return;
+    if (top.nodeType === 3) { doText(top); return; }
+    if (top.nodeType !== 1 && top.nodeType !== 9 && top.nodeType !== 11) return;
+    if (top.nodeType === 1) { if (leftAlone(top)) return; doAttributes(top); }
+    var doc = top.ownerDocument || top;
+    var walker = doc.createTreeWalker(top, 1 | 4, {
+      acceptNode: function (n) {
+        if (n.nodeType === 1) {
+          if (SKIP[n.nodeName]) { if (n.nodeName === "TEXTAREA") doAttributes(n); return 2; }
+          return n.getAttribute("translate") === "no" ? 3 : 1;
+        }
+        return 1;
+      }
+    });
+    var n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeType === 3) doText(n); else doAttributes(n);
+    }
+  }
+
+  function watch() {
+    if (lang === "en" || !words()) return;
+    // A page whose own words are a person's (a form's questions) asks for each of ours with t() instead.
+    if (document.documentElement.getAttribute("data-i18n") === "manual") return;
+    doTree(document.documentElement);
+    sheetWords();
+    root.addEventListener && root.addEventListener("load", sheetWords);
+    if (typeof MutationObserver !== "function") return;
+    new MutationObserver(function (records) {
+      // A page may turn translation off while it shows something in another language of its own choosing.
+      if (document.documentElement.getAttribute("data-i18n") === "off") return;
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (r.type === "childList") { for (var j = 0; j < r.addedNodes.length; j++) doTree(r.addedNodes[j]); }
+        else if (r.type === "characterData") doText(r.target);
+        else if (r.type === "attributes" && r.target.nodeType === 1) doAttributes(r.target);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES.concat(DRAWN) });
+  }
+
+  /**
+   * Words a style sheet writes itself — `content: "Select all"` — are out of the observer's reach. Each such rule is
+   * written again, translated, in a sheet of our own placed after the page's: same selector, so it wins by order.
+   * Run once the sheets are in, and again when the page has loaded in case one came late.
+   */
+  function sheetWords() {
+    var css = [];
+    function walk(rules, wrap) {
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.cssRules && r.media) { walk(r.cssRules, "@media " + r.media.mediaText); continue; }
+        if (!r.style || !r.selectorText) continue;
+        var content = r.style.getPropertyValue("content");
+        var m = /^"((?:[^"\\]|\\.)*)"$/.exec(content || "");
+        if (!m || !/[A-Za-z]{2}/.test(m[1])) continue;
+        var text = m[1].replace(/\\(.)/g, "$1");
+        var out = translate(text);
+        if (out === text) continue;
+        var rule = r.selectorText + " { content: " + JSON.stringify(out) + "; }";
+        css.push(wrap ? wrap + " { " + rule + " }" : rule);
+      }
+    }
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      var sheet = document.styleSheets[i];
+      if (sheet.ownerNode && sheet.ownerNode.id === "graticula-i18n-sheet") continue;
+      try { walk(sheet.cssRules, ""); } catch (e) { /* a sheet from elsewhere does not let us read it */ }
+    }
+    var mine = document.getElementById("graticula-i18n-sheet");
+    if (!mine) {
+      mine = document.createElement("style");
+      mine.id = "graticula-i18n-sheet";
+      mine.setAttribute("translate", "no");
+    }
+    mine.textContent = css.join("\n");
+    (document.head || document.documentElement).appendChild(mine);
+  }
+
+  // A dialog the browser draws says the page's words too.
+  function wrapDialogs() {
+    if (lang === "en") return;
+    ["alert", "confirm", "prompt"].forEach(function (name) {
+      var original = root[name];
+      if (typeof original !== "function") return;
+      root[name] = function (message) {
+        var args = Array.prototype.slice.call(arguments);
+        if (args.length) args[0] = translate(message);
+        return original.apply(root, args);
+      };
+    });
+  }
+
+  /** Keeps a choice of language for this browser and shows the page in it. "auto" follows the browser again. */
+  function setLanguage(code) {
+    try {
+      if (!code || code === "auto") root.localStorage.removeItem(STORE);
+      else if (LANGUAGES[code]) root.localStorage.setItem(STORE, code);
+    } catch (e) { /* storage refused: the choice lasts this page */ }
+    root.location.reload();
+  }
+
+  function chosen() {
+    try { return root.localStorage.getItem(STORE) || "auto"; } catch (e) { return "auto"; }
+  }
+
+  /** The number style kept for this browser: comma, dot, space, or "auto" for the language's own. */
+  function numberStyle() {
+    var kept = null;
+    try { kept = root.localStorage && root.localStorage.getItem(NUMBERS); } catch (e) { kept = null; }
+    return kept && NUMBER_STYLES[kept] ? kept : "auto";
+  }
+
+  function setNumberStyle(style) {
+    try {
+      if (!style || style === "auto" || !NUMBER_STYLES[style]) root.localStorage.removeItem(NUMBERS);
+      else root.localStorage.setItem(NUMBERS, style);
+    } catch (e) { /* storage refused: the choice lasts this page */ }
+    root.location.reload();
+  }
+
+  /** The locale numbers are written in, or null for the browser's own (English with no choice made: as before). */
+  function numberLocale(style, language) {
+    if (NUMBER_STYLES[style]) return NUMBER_STYLES[style];
+    if (language === "en") return null;
+    return language === "ar" ? "ar-u-nu-latn" : language;
+  }
+
+  root.GraticulaI18n = {
+    lang: lang, languages: LANGUAGES, t: t, translate: translate, setLanguage: setLanguage, chosen: chosen,
+    numberStyle: numberStyle, setNumberStyle: setNumberStyle,
+    _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
+  };
+
+  /** Every select marked data-language-pick: the choices, the reader's current one, and a change that keeps it. */
+  function wirePickers() {
+    var pickers = document.querySelectorAll("select[data-language-pick]");
+    for (var i = 0; i < pickers.length; i++) {
+      var select = pickers[i];
+      if (select.getAttribute("data-wired")) continue;
+      select.setAttribute("data-wired", "1");
+      var auto = document.createElement("option");
+      auto.value = "auto";
+      auto.textContent = "Browser's language";
+      select.appendChild(auto);
+      for (var code in LANGUAGES) {
+        var option = document.createElement("option");
+        option.value = code;
+        option.textContent = LANGUAGES[code];
+        // A language's own name is the same in every language.
+        option.setAttribute("translate", "no");
+        option.setAttribute("lang", code);
+        select.appendChild(option);
+      }
+      select.value = chosen();
+      select.addEventListener("change", function (event) { setLanguage(event.target.value); });
+    }
+    var numberPickers = document.querySelectorAll("select[data-number-pick]");
+    for (var n = 0; n < numberPickers.length; n++) {
+      var pick = numberPickers[n];
+      if (pick.getAttribute("data-wired")) continue;
+      pick.setAttribute("data-wired", "1");
+      var own = document.createElement("option");
+      own.value = "auto";
+      var plain = numberLocale("auto", lang);
+      own.textContent = t("Default ({0})", ownNumber.call(1234.5, plain || undefined));
+      pick.appendChild(own);
+      for (var style in NUMBER_SAMPLES) {
+        var sample = document.createElement("option");
+        sample.value = style;
+        sample.textContent = NUMBER_SAMPLES[style];
+        sample.setAttribute("translate", "no");
+        pick.appendChild(sample);
+      }
+      pick.value = numberStyle();
+      pick.addEventListener("change", function (event) { setNumberStyle(event.target.value); });
+    }
+  }
+
+  /**
+   * A number the code writes "however the page writes numbers" — toLocaleString() with no locale, or "en-US", which
+   * scripts name so that a sentence reads the same under test — is written in the reader's number style. A locale a
+   * script names for a reason of its own (a dashboard widget's format) is kept. Display only: no script reads a number
+   * back from the page's text, and a typed number is read by ntParseNumber, which takes either mark (ADR-312).
+   */
+  function numbersInStyle() {
+    var locale = numberLocale(numberStyle(), lang);
+    if (!locale) return;
+    var mine = function (locales) { return locales === undefined || locales === "en-US" ? locale : locales; };
+    var own = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (locales, options) { return own.call(this, mine(locales), options); };
+    if (root.Intl && root.Intl.NumberFormat) {
+      var Format = root.Intl.NumberFormat;
+      var Styled = function NumberFormat(locales, options) { return new Format(mine(locales), options); };
+      Styled.prototype = Format.prototype;
+      Styled.supportedLocalesOf = Format.supportedLocalesOf;
+      root.Intl.NumberFormat = Styled;
+    }
+  }
+
+  /**
+   * A date the code writes "in the browser's language" — toLocaleDateString(undefined, …) — is written in the
+   * reader's chosen one, or a German page said "Dec 12, 2026" in an English browser. Numbers have a choice of their
+   * own (numbersInStyle).
+   */
+  function datesInLanguage() {
+    // Arabic dates keep the digits every other number on the page is written in.
+    var locale = lang === "ar" ? "ar-u-nu-latn" : lang;
+    var D = Date.prototype;
+    ["toLocaleDateString", "toLocaleTimeString", "toLocaleString"].forEach(function (name) {
+      var own = D[name];
+      D[name] = function (locales, options) {
+        return own.call(this, locales === undefined ? locale : locales, options);
+      };
+    });
+  }
+
+  if (typeof document === "undefined") return;
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wirePickers);
+  else wirePickers();
+  document.documentElement.setAttribute("lang", lang);
+  numbersInStyle();
+  if (RIGHT_TO_LEFT[lang]) document.documentElement.setAttribute("dir", "rtl");
+  if (lang !== "en") {
+    // The words are loaded before the page's own scripts run, so nothing is drawn in English first.
+    var me = document.currentScript && document.currentScript.src;
+    var base = me ? me.replace(/i18n\.js(\?.*)?$/, "") : "";
+    document.write('<script src="' + base + "locales/" + lang + '.js"><\/script>');
+    wrapDialogs();
+    datesInLanguage();
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+    else watch();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this);

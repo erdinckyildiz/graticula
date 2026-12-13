@@ -6,6 +6,9 @@
      the page loads by a relative path is found beside the surface at any depth: /studio/user/root loads
      /studio/console.js. -->
 <base href="/studio/">
+<!-- First script: the reader's language is chosen and its words loaded before anything writes one (ADR-349). After
+     <base>, or /studio/item/… asked for /studio/item/i18n.js and every deep page stayed English (ux review 2026-12-13). -->
+<script src="i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graticula console</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -131,7 +134,7 @@
         focusable="false"><path d="M15 5l-7 7 7 7"/></svg></a>
       <a id="brand" href="" aria-label="Graticula home">
         <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><g fill="none"><circle class="m-a" cx="16" cy="16" r="13.5" stroke="#1565d8" stroke-width="2"/><ellipse class="m-b" cx="16" cy="16" rx="6.5" ry="13.5" stroke="#8fb4ea" stroke-width="1.2"/><path class="m-b" d="M2.5 16h27M4.3 9.3h23.4M4.3 22.7h23.4" stroke="#8fb4ea" stroke-width="1.2"/><path class="m-a" d="M3.4 20.6 28.6 11.4" stroke="#1565d8" stroke-width="2"/></g></svg></span>
-        <span class="name">Graticula</span>
+        <span class="name" translate="no" lang="en">Graticula</span>
         <span class="badge" id="surfaceBadge"></span>
       </a>
       <!--
@@ -163,7 +166,7 @@
       -->
       <div id="navDrawer">
       <div class="drawerhead">
-        <span class="drawername"><b>Graticula</b> <span id="drawerSurface"></span></span>
+        <span class="drawername"><b translate="no" lang="en">Graticula</b> <span id="drawerSurface"></span></span>
         <button type="button" class="barbtn" id="menuClose" aria-label="Close menu"><svg viewBox="0 0 24 24" fill="none"
           stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
@@ -203,14 +206,19 @@
           stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Assistant</button>
         <details class="menu usermenu" id="userMenu">
           <summary aria-label="Your account"><span class="initial" id="userInitial" aria-hidden="true"></span><span
-            id="userName"></span><span class="caret" aria-hidden="true">▾</span></summary>
+            id="userName" translate="no"></span><span class="caret" aria-hidden="true">▾</span></summary>
           <div class="sheet">
+            <!-- Not translate="no" as a whole: the name inside is marked, and the role line under it is words. -->
             <div id="who"></div>
             <!-- Dark or light, chosen by the reader and remembered (ADR-187 step 4); the words name what it turns on. -->
             <a id="myProfile" href="/studio/" hidden>My profile</a>
             <!-- Where the two-step notice's "Not now" leaves it: set up while the account has none (the phone layout fix of 2026-11-02). -->
             <a id="accountTwoStep" href="/studio/" hidden>Set up two-step sign-in</a>
             <button id="themeToggle" type="button">Dark mode</button>
+            <!-- ADR-349: the reader's language, kept in this browser; i18n.js fills and answers every such select. -->
+            <label class="langpick"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select data-language-pick></select></label>
+            <!-- How numbers are written, apart from the language (2026-12-14): 1,234.5 or 1.234,5; kept in this browser. -->
+            <label class="langpick numpick">Number format <select data-number-pick></select></label>
             <button id="signout" style="display:none">Sign out</button>
           </div>
         </details>
@@ -235,37 +243,38 @@
       The conversation runs on the server with the organization's key; assistant-studio.js draws it.
     -->
     <aside id="asstPanel" class="asstpanel" role="dialog" aria-modal="false" aria-labelledby="asstTitle" hidden>
+      <!-- Owner, 2026-12-13: a chat panel's shape. The header is the name and the model; the tools are in the message box;
+           the choice about changes is one switch whose warning shows when it is off. -->
       <div class="assthead">
-        <div>
-          <h2 id="asstTitle">Assistant</h2>
-          <p class="asstwho" id="asstWho"></p>
-        </div>
-        <button type="button" id="asstNew" aria-label="New conversation"><svg viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New</button>
-        <button type="button" class="asstclose" id="asstClose" aria-label="Close the assistant"><svg viewBox="0 0 24 24"
+        <h2 id="asstTitle">Assistant</h2>
+        <span class="asstwho" id="asstWho"></span>
+        <button type="button" class="assticon" id="asstNew" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="assticon asstclose" id="asstClose" aria-label="Close the assistant" title="Close"><svg viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <fieldset class="asstmode">
-        <legend>Changes</legend>
-        <label><input type="radio" name="asstMode" value="confirm" checked> Ask me first</label>
-        <label><input type="radio" name="asstMode" value="direct" aria-describedby="asstModeHint"> Make them directly</label>
-        <p class="hint asstmodehint" id="asstModeHint">Changes can include deleting and sharing, where your role allows it.</p>
-      </fieldset>
       <div id="asstLog" class="asstlog" role="log" aria-label="Conversation" tabindex="0"></div>
       <div id="asstPending" class="asstpending" role="group" aria-labelledby="asstPendingHead" hidden></div>
       <p id="asstStatus" class="hint asststatus" role="status" aria-live="polite"></p>
       <p id="asstBudget" class="hint asstbudget" role="status" aria-live="polite" hidden></p>
+      <div class="asstmode">
+        <label class="asstswitch"><input type="checkbox" role="switch" id="asstAsk" checked aria-describedby="asstModeHint"> Ask before making changes</label>
+        <p class="hint asstmodehint" id="asstModeHint">Off: changes, deleting and sharing included where your role allows them, are made without asking.</p>
+      </div>
       <form id="asstForm" class="asstform">
         <label class="sr-only" for="asstInput">Message to the assistant</label>
-        <textarea id="asstInput" rows="3" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
+        <textarea id="asstInput" rows="2" placeholder="Describe what you need" aria-describedby="asstNote asstBudget"></textarea>
         <div class="asstactions">
-          <button type="button" id="asstAttach" aria-describedby="asstAttachHint">Attach data</button>
+          <button type="button" class="assticon" id="asstAttach" aria-label="Attach data" title="Attach data: a CSV or GeoJSON file" aria-describedby="asstAttachHint"><svg viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></svg></button>
           <input type="file" id="asstAttachFile" accept=".csv,.geojson,.json,text/csv,application/geo+json" hidden>
-          <button type="submit" class="primary" id="asstSend">Send</button>
+          <button type="submit" class="primary assticon asstsend" id="asstSend" aria-label="Send" title="Send"><svg viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
         </div>
         <p class="hint sr-only" id="asstAttachHint">A CSV or GeoJSON file, published as a layer private to you.</p>
       </form>
-      <p class="hint asstnote" id="asstNote"></p>
+      <details class="asstnotewrap"><summary>What is sent, and where?</summary>
+        <p class="hint asstnote" id="asstNote"></p></details>
     </aside>
 
 <div id="signin" class="wrap">
@@ -310,7 +319,7 @@
     <svg class="signin-watermark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="none" stroke="#8fb4ea"><circle cx="16" cy="16" r="13.5" stroke-width=".25"/><ellipse cx="16" cy="16" rx="6.5" ry="13.5" stroke-width=".18"/><ellipse cx="16" cy="16" rx="10.5" ry="13.5" stroke-width=".12"/><path d="M16 2.5v27" stroke-width=".18"/><path d="M2.5 16h27M4.3 9.3h23.4M4.3 22.7h23.4M7.6 5.2h16.8M7.6 26.8h16.8" stroke-width=".15"/></g></svg>
     <div class="signin-logo">
       <svg class="signin-mark" viewBox="0 0 32 32" role="img" aria-label="Graticula"><g fill="none"><circle cx="16" cy="16" r="13.5" stroke="#ffffff" stroke-width="2"/><ellipse cx="16" cy="16" rx="6.5" ry="13.5" stroke="#8fb4ea" stroke-width="1.2"/><path d="M2.5 16h27M4.3 9.3h23.4M4.3 22.7h23.4" stroke="#8fb4ea" stroke-width="1.2"/><path d="M3.4 20.6 28.6 11.4" stroke="#ffffff" stroke-width="2"/></g></svg>
-      <span class="signin-wordmark">GRATICULA</span>
+      <span class="signin-wordmark" translate="no" lang="en">GRATICULA</span>
     </div>
     <div class="signin-pitch">
       <p class="signin-line">Your maps, your data, your server.</p>
@@ -435,6 +444,7 @@
     -->
     <p class="signin-stranger" id="signinStranger">No account? What this server shares publicly is in its
       <a href="/rest/services?f=html">services directory</a>, open without signing in.</p>
+    <label class="langpick signin-lang"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select data-language-pick></select></label>
   </form>
 </div>
 
@@ -693,13 +703,10 @@
       <button type="button" class="phonebtn" id="contentScopeBtn" aria-haspopup="dialog" aria-expanded="false"
         aria-controls="contentSide"><span id="contentScopeName">Everything</span><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>
       <!--
-        <b>New map beside New item, 2026-09-30.</b> It was at the foot of a second table under every
-        service, so the way to start a map moved further away with each thing published — the design
-        review measured it as a scroll that grows with the content. Maps are rows of the one list now.
+        <b>No New map or New scene here, since 2026-12-13.</b> They were beside New item from 2026-09-30, when the way to
+        start a map was at the foot of a table that grew with the content. The top bar's Map and Scene start one now, as
+        ArcGIS Portal's do, and the owner found the second way unnecessary.
       -->
-      <div class="right"><button class="ghost" id="newMap" type="button"><span
-        class="plus" aria-hidden="true">+</span>New map</button><!-- ADR-269: a scene beside a map. --><button class="ghost"
-        id="newScene" type="button"><span class="plus" aria-hidden="true">+</span>New scene</button></div>
     </div>
 
     <!--
@@ -1310,6 +1317,142 @@
       <p class="hint" id="orgCommentsSays" role="status" aria-live="polite"></p>
     </div>
 
+    <div class="panel pad settingcard" id="orgAddressCard">
+      <h4>Where its people sign in</h4>
+      <ul class="orghosts" id="orgHosts"></ul>
+      <p class="hint" id="orgProfileNote"></p>
+    </div>
+  </section>
+
+  <!--
+    Organization › Settings › AI assistants — 2026-12-14, owner: the assistant's settings out of General onto a page of their own.
+    AI clients (MCP) came with them: the assistant uses MCP's tools and its card names them, and the two are the
+    organization's whole answer to "what may AI do here" (INFERRED, listed for the owner). Only for whoever holds
+    admin:manageServer, as both cards were; General is every member's page.
+  -->
+  <section class="view" id="view-orgai">
+    <div class="pagehead">
+      <div>
+        <h1>AI assistants</h1>
+        <p>The assistant members use in Studio and Map Viewer, and the AI clients that connect over MCP.</p>
+      </div>
+    </div>
+
+    <!-- ADR-346 §5.3, ADR-348 §3: the assistant's connections and where each is used (assistant-settings.js). -->
+    <div class="panel pad settingcard" id="asstSetCard" hidden>
+      <h4>Assistant</h4>
+      <p class="hint" id="asstSetHint">Members describe what they need and the assistant does it with their own rights,
+        using the same tools as AI clients (MCP). Small helpers beside forms, Arcade expressions, filters and item details
+        write a first draft to check. Add your organization's own connections, then choose which one each place uses.</p>
+      <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
+      <form id="asstSetForm" class="asstsetform" novalidate>
+        <h5 class="asstset-head" id="asstSetConnHead">Connections</h5>
+        <ul class="asstset-conns" id="asstSetConns" aria-labelledby="asstSetConnHead"></ul>
+        <p class="hint" id="asstSetNoConns" hidden>No connections yet. Add one with an API key from Anthropic or OpenAI,
+          or the address of a compatible server such as Azure OpenAI or Ollama.</p>
+        <button type="button" id="asstSetAdd">Add a connection</button>
+        <p class="hint" id="asstSetFull" hidden>Eight connections is the most. Remove one to add another.</p>
+
+        <fieldset class="asstset-conn" id="asstSetConnForm" hidden>
+          <legend id="asstSetConnLegend">New connection</legend>
+          <label class="mcpset-label" for="asstSetConnName">Name</label>
+          <input id="asstSetConnName" type="text" maxlength="60" autocomplete="off"
+            aria-describedby="asstSetConnNameError">
+          <p class="hint bad-inline asstset-error" id="asstSetConnNameError" hidden></p>
+          <label class="mcpset-label" for="asstSetProvider">Provider</label>
+          <select id="asstSetProvider">
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai">OpenAI</option>
+            <option value="compatible">OpenAI-compatible server (Azure OpenAI, Ollama, vLLM)</option>
+          </select>
+          <div id="asstSetEndpointRow" hidden>
+            <label class="mcpset-label" for="asstSetEndpoint">Address</label>
+            <input id="asstSetEndpoint" type="url" autocomplete="off" spellcheck="false"
+              placeholder="https://name.openai.azure.com/openai/v1"
+              aria-describedby="asstSetEndpointError asstSetEndpointHint">
+            <p class="hint bad-inline asstset-error" id="asstSetEndpointError" hidden></p>
+            <p class="hint" id="asstSetEndpointHint">The server's address up to and including its version, such as
+              http://localhost:11434/v1 for Ollama. An address inside your network works only if the server's
+              administrator has allowed it.</p>
+          </div>
+          <div class="asstset-getkey" id="asstSetGetKey" hidden>
+            <p class="hint"><a id="asstSetGetKeyLink" target="_blank" rel="noopener noreferrer"></a></p>
+            <ol class="hint" id="asstSetGetKeySteps"></ol>
+          </div>
+          <label class="mcpset-label" for="asstSetKey">API key</label>
+          <input id="asstSetKey" type="password" autocomplete="off" spellcheck="false"
+            aria-describedby="asstSetKeyError asstSetKeyHint asstSetGetKeySteps">
+          <p class="hint bad-inline asstset-error" id="asstSetKeyError" hidden></p>
+          <p class="hint" id="asstSetKeyHint"></p>
+          <p class="hint asstset-out" id="asstSetOut"></p>
+          <div class="asstset-connbuttons">
+            <button type="button" class="primary" id="asstSetConnDone">Keep this connection</button>
+            <button type="button" id="asstSetConnCancel">Cancel</button>
+          </div>
+        </fieldset>
+        <div class="asstset-connsays">
+          <p class="hint" id="asstSetConnSays" role="status" aria-live="polite"></p>
+          <button type="button" id="asstSetUndoRemove" hidden>Undo</button>
+        </div>
+
+        <h5 class="asstset-head" id="asstSetPlacesHead">Where each is used</h5>
+        <p class="hint" id="asstSetPlacesHint">Each place below uses one of the connections above. A place with no
+          connection has no assistant: its button is not shown.</p>
+        <div class="asstset-places" id="asstSetPlaces" role="group" aria-labelledby="asstSetPlacesHead"></div>
+        <label class="check"><input type="checkbox" id="asstSetAdmin" aria-describedby="asstSetAdminHint"> Offer
+          administration tools in conversations</label>
+        <p class="hint" id="asstSetAdminHint">Publish, share and delete items, manage members and groups. Only members
+          whose role allows it can use them.</p>
+        <p class="hint" id="asstSetRoleHint">Who may use the assistant is set by role: the privilege is <em>Use the
+          assistant</em>, held by every built-in role but Viewer.</p>
+
+        <h5 class="asstset-head" id="asstSetBudgetHead">Monthly budget</h5>
+        <p class="hint" id="asstSetBudgetHint">Tokens are what a provider bills by: the text sent to the model plus the text it
+          writes back. When a limit is reached the assistant stops answering until the first of next month (UTC); a
+          conversation that has already begun finishes its current turn. Leave a field empty for no limit.</p>
+        <label class="mcpset-label" for="asstSetBudgetOrg">Whole organization, tokens per month</label>
+        <input id="asstSetBudgetOrg" type="text" inputmode="numeric" spellcheck="false"
+          autocomplete="off" aria-describedby="asstSetBudgetOrgSays asstSetBudgetHint asstSetBudgetError">
+        <p class="hint asstset-says" id="asstSetBudgetOrgSays"></p>
+        <label class="mcpset-label" for="asstSetBudgetMember">Each member, tokens per month</label>
+        <input id="asstSetBudgetMember" type="text" inputmode="numeric" spellcheck="false"
+          autocomplete="off" aria-describedby="asstSetBudgetMemberSays asstSetBudgetHint asstSetBudgetError">
+        <p class="hint asstset-says" id="asstSetBudgetMemberSays"></p>
+        <p class="hint bad-inline asstset-error" id="asstSetBudgetError" hidden></p>
+
+        <button type="submit" class="primary" id="asstSetSave">Save</button>
+        <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
+      </form>
+
+      <section class="asstset-usage" aria-labelledby="asstSetUsageHead">
+        <h5 class="asstset-head" id="asstSetUsageHead">Usage</h5>
+        <label class="mcpset-label" for="asstSetUsageMonth">Month</label>
+        <input id="asstSetUsageMonth" type="month" autocomplete="off" aria-describedby="asstSetUsageHint">
+        <p class="hint" id="asstSetUsageHint">Counted from what the provider reports. A server that reports nothing counts as zero.</p>
+        <p id="asstSetUsageTotal"></p>
+        <progress id="asstSetUsageBar" max="100" value="0" hidden aria-labelledby="asstSetUsageTotal"></progress>
+        <div class="tablewrap asstset-scroll" id="asstSetUsageMembersWrap" role="region" tabindex="0" aria-label="Usage by member" hidden>
+          <table class="rowblocks">
+            <caption class="sr-only">Tokens used by member this month, most first</caption>
+            <thead><tr><th scope="col">Member</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <tbody id="asstSetUsageMembers"></tbody>
+          </table>
+        </div>
+        <div class="tablewrap asstset-scroll" id="asstSetUsagePlacesWrap" role="region" tabindex="0" aria-label="Usage by place" hidden>
+          <table class="rowblocks">
+            <caption class="sr-only">Tokens used by place this month, most first</caption>
+            <thead><tr><th scope="col">Place</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <tbody id="asstSetUsagePlaces"></tbody>
+          </table>
+        </div>
+        <div class="tablewrap asstset-scroll" id="asstSetUsageModelsWrap" role="region" tabindex="0" aria-label="Usage by model" hidden>
+          <table class="rowblocks">
+            <caption class="sr-only">Tokens used by model this month, most first</caption>
+            <thead><tr><th scope="col">Model</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
+            <tbody id="asstSetUsageModels"></tbody>
+          </table>
+        </div>
+    
     <div class="panel pad settingcard" id="mcpSetCard" hidden>
       <h4>AI clients (MCP)</h4>
       <label class="check"><input type="checkbox" id="mcpSetOn" aria-describedby="mcpSetHint mcpSetState"> Answer AI
@@ -1370,122 +1513,7 @@
       <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
       <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
     </div>
-
-    <!-- ADR-346 §5.3, ADR-348 §3: the assistant's connections and where each is used (assistant-settings.js). -->
-    <div class="panel pad settingcard" id="asstSetCard" hidden>
-      <h4>Assistant</h4>
-      <p class="hint" id="asstSetHint">Members describe what they need and the assistant does it with their own rights,
-        using the same tools as AI clients (MCP). Small helpers beside forms, Arcade expressions, filters and item details
-        write a first draft to check. Add your organization's own connections, then choose which one each place uses.</p>
-      <p class="hint mcpset-now"><strong>Now:</strong> <span id="asstSetState"></span></p>
-      <form id="asstSetForm" class="asstsetform" novalidate>
-        <h5 class="asstset-head" id="asstSetConnHead">Connections</h5>
-        <ul class="asstset-conns" id="asstSetConns" aria-labelledby="asstSetConnHead"></ul>
-        <p class="hint" id="asstSetNoConns" hidden>No connections yet. Add one with an API key from Anthropic or OpenAI,
-          or the address of a compatible server such as Azure OpenAI or Ollama.</p>
-        <button type="button" id="asstSetAdd">Add a connection</button>
-        <p class="hint" id="asstSetFull" hidden>Eight connections is the most. Remove one to add another.</p>
-
-        <fieldset class="asstset-conn" id="asstSetConnForm" hidden>
-          <legend id="asstSetConnLegend">New connection</legend>
-          <label class="mcpset-label" for="asstSetConnName">Name</label>
-          <input id="asstSetConnName" type="text" maxlength="60" autocomplete="off"
-            aria-describedby="asstSetConnNameError">
-          <p class="hint bad-inline asstset-error" id="asstSetConnNameError" hidden></p>
-          <label class="mcpset-label" for="asstSetProvider">Provider</label>
-          <select id="asstSetProvider">
-            <option value="anthropic">Anthropic (Claude)</option>
-            <option value="openai">OpenAI</option>
-            <option value="compatible">OpenAI-compatible server (Azure OpenAI, Ollama, vLLM)</option>
-          </select>
-          <div id="asstSetEndpointRow" hidden>
-            <label class="mcpset-label" for="asstSetEndpoint">Address</label>
-            <input id="asstSetEndpoint" type="url" autocomplete="off" spellcheck="false"
-              placeholder="https://name.openai.azure.com/openai/v1"
-              aria-describedby="asstSetEndpointError asstSetEndpointHint">
-            <p class="hint bad-inline asstset-error" id="asstSetEndpointError" hidden></p>
-            <p class="hint" id="asstSetEndpointHint">The server's address up to and including its version, such as
-              http://localhost:11434/v1 for Ollama. An address inside your network works only if the server's
-              administrator has allowed it.</p>
-          </div>
-          <label class="mcpset-label" for="asstSetKey">API key</label>
-          <input id="asstSetKey" type="password" autocomplete="off" spellcheck="false"
-            aria-describedby="asstSetKeyError asstSetKeyHint">
-          <p class="hint bad-inline asstset-error" id="asstSetKeyError" hidden></p>
-          <p class="hint" id="asstSetKeyHint"></p>
-          <p class="hint asstset-out" id="asstSetOut"></p>
-          <div class="asstset-connbuttons">
-            <button type="button" class="primary" id="asstSetConnDone">Keep this connection</button>
-            <button type="button" id="asstSetConnCancel">Cancel</button>
-          </div>
-        </fieldset>
-        <div class="asstset-connsays">
-          <p class="hint" id="asstSetConnSays" role="status" aria-live="polite"></p>
-          <button type="button" id="asstSetUndoRemove" hidden>Undo</button>
-        </div>
-
-        <h5 class="asstset-head" id="asstSetPlacesHead">Where each is used</h5>
-        <p class="hint" id="asstSetPlacesHint">Each place below uses one of the connections above. A place with no
-          connection has no assistant: its button is not shown.</p>
-        <div class="asstset-places" id="asstSetPlaces" role="group" aria-labelledby="asstSetPlacesHead"></div>
-        <label class="check"><input type="checkbox" id="asstSetAdmin" aria-describedby="asstSetAdminHint"> Offer
-          administration tools in conversations</label>
-        <p class="hint" id="asstSetAdminHint">Publish, share and delete items, manage members and groups. Only members
-          whose role allows it can use them.</p>
-        <p class="hint" id="asstSetRoleHint">Who may use the assistant is set by role: the privilege is <em>Use the
-          assistant</em>, held by every built-in role but Viewer.</p>
-
-        <h5 class="asstset-head" id="asstSetBudgetHead">Monthly budget</h5>
-        <p class="hint" id="asstSetBudgetHint">Tokens are what a provider bills by: the text sent to the model plus the text it
-          writes back. When a limit is reached the assistant stops answering until the first of next month (UTC); a
-          conversation that has already begun finishes its current turn. Leave a field empty for no limit.</p>
-        <label class="mcpset-label" for="asstSetBudgetOrg">Whole organization, tokens per month</label>
-        <input id="asstSetBudgetOrg" type="text" inputmode="numeric" spellcheck="false"
-          autocomplete="off" aria-describedby="asstSetBudgetHint asstSetBudgetError">
-        <label class="mcpset-label" for="asstSetBudgetMember">Each member, tokens per month</label>
-        <input id="asstSetBudgetMember" type="text" inputmode="numeric" spellcheck="false"
-          autocomplete="off" aria-describedby="asstSetBudgetHint asstSetBudgetError">
-        <p class="hint bad-inline asstset-error" id="asstSetBudgetError" hidden></p>
-
-        <button type="submit" class="primary" id="asstSetSave">Save</button>
-        <p class="hint" id="asstSetSays" role="status" aria-live="polite"></p>
-      </form>
-
-      <section class="asstset-usage" aria-labelledby="asstSetUsageHead">
-        <h5 class="asstset-head" id="asstSetUsageHead">Usage</h5>
-        <label class="mcpset-label" for="asstSetUsageMonth">Month</label>
-        <input id="asstSetUsageMonth" type="month" autocomplete="off" aria-describedby="asstSetUsageHint">
-        <p class="hint" id="asstSetUsageHint">Counted from what the provider reports. A server that reports nothing counts as zero.</p>
-        <p id="asstSetUsageTotal"></p>
-        <progress id="asstSetUsageBar" max="100" value="0" hidden aria-labelledby="asstSetUsageTotal"></progress>
-        <div class="tablewrap asstset-scroll" id="asstSetUsageMembersWrap" role="region" tabindex="0" aria-label="Usage by member" hidden>
-          <table class="rowblocks">
-            <caption class="sr-only">Tokens used by member this month, most first</caption>
-            <thead><tr><th scope="col">Member</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
-            <tbody id="asstSetUsageMembers"></tbody>
-          </table>
-        </div>
-        <div class="tablewrap asstset-scroll" id="asstSetUsagePlacesWrap" role="region" tabindex="0" aria-label="Usage by place" hidden>
-          <table class="rowblocks">
-            <caption class="sr-only">Tokens used by place this month, most first</caption>
-            <thead><tr><th scope="col">Place</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
-            <tbody id="asstSetUsagePlaces"></tbody>
-          </table>
-        </div>
-        <div class="tablewrap asstset-scroll" id="asstSetUsageModelsWrap" role="region" tabindex="0" aria-label="Usage by model" hidden>
-          <table class="rowblocks">
-            <caption class="sr-only">Tokens used by model this month, most first</caption>
-            <thead><tr><th scope="col">Model</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Calls</th></tr></thead>
-            <tbody id="asstSetUsageModels"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <div class="panel pad settingcard" id="orgAddressCard">
-      <h4>Where its people sign in</h4>
-      <ul class="orghosts" id="orgHosts"></ul>
-      <p class="hint" id="orgProfileNote"></p>
+  </section>
     </div>
   </section>
 
@@ -2268,7 +2296,7 @@
     <div class="pagehead" id="mapPagehead" data-tab="overview">
       <div id="mapThumb"></div>
       <div class="herotext">
-        <h1 id="mapTitle"></h1>
+        <h1 id="mapTitle" translate="no"></h1>
         <p id="mapSub"></p>
       </div>
       <div class="itemactions" id="mapActions"></div>

@@ -18,7 +18,7 @@ your organization's own Anthropic or OpenAI key, and the MCP switch below does n
 ## 1. Turn it on
 
 MCP is on by default with the **read** tools only. An administrator with `admin:manageServer` changes this in
-Studio, at **Organization › General › AI clients (MCP)** (`/studio/general`), or through the API:
+Studio, at **Organization › Settings › AI assistants › AI clients (MCP)** (`/studio/orgai`), or through the API:
 
 ```text
 GET /admin/settings/mcp
@@ -106,7 +106,7 @@ A remote connector sends no header: it asks `/mcp`, is told where to sign in, an
 page ([ADR-342](adr/ADR-342-a-remote-mcp-connector-signs-a-member-in-through-oauth.md)). It is **off** until an administrator
 switches it on.
 
-**What the administrator switches on**, in Studio under *Organization › General › AI clients (MCP)*:
+**What the administrator switches on**, in Studio under *Organization › Settings › AI assistants › AI clients (MCP)*:
 
 1. **Answer AI clients at the MCP endpoint** (the card's first box), and the tiers wanted. A connector can read and, if *edit* is on,
    edit as the member who signs in. It cannot use the administration tools.

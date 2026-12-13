@@ -6,7 +6,7 @@
 .wmf-editor input[type=number], .wmf-editor input[type=date] { max-width: 10rem; }
 
 .wmf-list { list-style: none; margin: 0; padding: 0; }
-.wmf-list.wmf-inner { margin: 4px 0 2px 18px; padding-left: 8px; border-left: 2px solid var(--rule); }
+.wmf-list.wmf-inner { margin-block: 4px 2px; margin-inline: 18px 0; padding-inline-start: 8px; border-inline-start: 2px solid var(--rule); }
 .wmf-row { border: 1px solid var(--rule); border-radius: 4px; padding: 4px 6px; margin-bottom: 5px; background: var(--surface); }
 /* Chosen: the whole border and a tint, not a bar on one side (house rule; ADR-313 review, finding 12). */
 .wmf-row.chosen { border-color: var(--accent); background: var(--accent-soft); }
@@ -15,7 +15,7 @@
 .wmf-rowhead .tiny { min-width: 24px; min-height: 24px; }
 .wmf-rowhead { display: flex; align-items: center; gap: 4px; }
 .wmf-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 2px 4px;
-  border: 0; background: none; text-align: left; color: var(--ink); font: inherit; overflow-wrap: anywhere; }
+  border: 0; background: none; text-align: start; color: var(--ink); font: inherit; overflow-wrap: anywhere; }
 .wmf-pick .lkind { white-space: normal; }
 .wmf-pick[aria-pressed="true"] .wmf-name { font-weight: 600; color: var(--accent-ink); }
 .wmf-add { margin: 10px 0; padding: 8px; border: 1px dashed var(--rule-strong); border-radius: 4px; }
@@ -27,10 +27,10 @@
 .wmf-answer.bad, .wmf-said.bad, .wmf-tested .bad { color: var(--alert); }
 .wmf-sample { margin: 12px 0; }
 .wmf-sample summary { cursor: pointer; font-size: 13px; }
-.wmf-tested { margin: 4px 0; padding-left: 18px; font-size: 12.5px; }
-.wmf-problems ul { margin: 2px 0 6px; padding-left: 18px; color: var(--alert); font-size: 12.5px; }
+.wmf-tested { margin: 4px 0; padding-inline-start: 18px; font-size: 12.5px; }
+.wmf-problems ul { margin: 2px 0 6px; padding-inline-start: 18px; color: var(--alert); font-size: 12.5px; }
 .wmf-acts { margin-top: 6px; }
-.wmf-warnings ul { margin: 2px 0 6px; padding-left: 18px; font-size: 12.5px; }
+.wmf-warnings ul { margin: 2px 0 6px; padding-inline-start: 18px; font-size: 12.5px; }
 .wmf-top { margin-bottom: 4px; }
 .wmf-top .wmf-said:empty { display: none; }
 .wmf-settings { margin-bottom: 8px; }
@@ -142,9 +142,9 @@
 /* A calculated text is one line that does not resize; a value waiting for its layer says so in its tag. */
 #identify .wmf-form textarea.wmf-fixed { resize: none; min-height: 0; }
 #identify .wmf-form [aria-busy="true"] .wmf-calc { font-style: italic; }
-#identify .wmf-form .wmf-exprsays .tiny { margin-left: 4px; }
+#identify .wmf-form .wmf-exprsays .tiny { margin-inline-start: 4px; }
 /* A column the form sets in every row carries its tag in the header (M7). */
-#tableGrid th .wmtf-tag { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--muted);
+#tableGrid th .wmtf-tag { display: inline-block; margin-inline-start: 4px; font-size: 11px; font-weight: 400; color: var(--muted);
   border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
 
 /* D-477: an attachment question's files, in the card and the designer's preview. */

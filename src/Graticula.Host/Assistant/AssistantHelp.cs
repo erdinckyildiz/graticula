@@ -157,7 +157,7 @@ internal static class AssistantHelp
         try
         {
             step = await model.NextAsync(
-                new AssistantRequest(modelName, instructions, [new AssistantEntry(AssistantEntry.User, question)], [], MostTokens),
+                new AssistantRequest(modelName, instructions + " " + AssistantEndpoints.Today(), [new AssistantEntry(AssistantEntry.User, question)], [], MostTokens),
                 cancellation).ConfigureAwait(false);
         }
         catch (AssistantProviderException failed)

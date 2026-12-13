@@ -59,8 +59,8 @@ body {
   font: 16px/1.45 var(--sans);
 }
 
-.skip { position: absolute; left: -9999px; }
-.skip:focus { left: 16px; top: 8px; z-index: 10; background: var(--surface); padding: 8px 12px; }
+.skip { position: absolute; inset-inline-start: -9999px; }
+.skip:focus { inset-inline-start: 16px; top: 8px; z-index: 10; background: var(--surface); padding: 8px 12px; }
 
 .bar {
   display: flex;
@@ -121,7 +121,7 @@ h2.page-title, .group > h2, .group > h3, .repeat > h2, .repeat > h3 { margin: 24
 .question fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .question > label.choice { display: flex; font-weight: 400; margin-bottom: 0; }
 .question > .hint, .question fieldset > .hint { margin: -2px 0 8px; }
-.question .required-mark { color: var(--alert); margin-left: 2px; }
+.question .required-mark { color: var(--alert); margin-inline-start: 2px; }
 .question .error { color: var(--alert); font-size: 14px; margin: 6px 0 0; }
 .question .error:empty { display: none; }
 .question.note { background: var(--surface-2); }
@@ -183,7 +183,7 @@ button[aria-disabled="true"] { opacity: 0.55; cursor: progress; }
 .inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .pair label { font-size: 14px; color: var(--muted); display: grid; gap: 4px; }
-.vertices { margin: 8px 0 0; padding-left: 20px; font-family: var(--mono); font-size: 14px; }
+.vertices { margin: 8px 0 0; padding-inline-start: 20px; font-family: var(--mono); font-size: 14px; }
 
 .files { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .files li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -224,11 +224,11 @@ button[aria-disabled="true"] { opacity: 0.55; cursor: progress; }
 .repeat-instance > .instance-head h3, .repeat-instance > .instance-head h4 { margin: 0; font-size: 16px; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 24px; }
-.actions #back { margin-right: auto; }
+.actions #back { margin-inline-end: auto; }
 
 .summary { margin-top: 16px; padding: 12px 14px; background: var(--alert-soft); color: var(--alert); border-radius: 8px; outline: none; }
 .summary h2 { margin: 0 0 6px; font-size: 16px; }
-.summary ul { margin: 0; padding-left: 20px; }
+.summary ul { margin: 0; padding-inline-start: 20px; }
 .summary li { padding: 3px 0; }
 .summary a { color: inherit; }
 
@@ -253,7 +253,7 @@ input[type=range]:not([data-set])::-webkit-slider-thumb { opacity: 0; }
 input[type=range]:not([data-set])::-moz-range-thumb { opacity: 0; }
 /* The photo and file control as a 44 px target, as the rest of the page's controls are. */
 input[type=file] { min-height: 44px; font: inherit; width: 100%; max-width: 100%; }
-input[type=file]::file-selector-button { min-height: 44px; padding: 0 16px; margin-right: 12px; font: inherit; border: 1px solid var(--rule); border-radius: 6px; background: var(--accent-soft); color: inherit; cursor: pointer; }
+input[type=file]::file-selector-button { min-height: 44px; padding: 0 16px; margin-inline-end: 12px; font: inherit; border: 1px solid var(--rule); border-radius: 6px; background: var(--accent-soft); color: inherit; cursor: pointer; }
 
 /* A location question's map (ADR-287 §5.15): the pointer's way to answer; the boxes under it stay. */
 .qmapwrap { margin: 0 0 8px; }
@@ -277,11 +277,11 @@ input[type=file]::file-selector-button { min-height: 44px; padding: 0 16px; marg
 /* A disclosure, not a second field: link weight with a caret that turns; the 44 px target is kept. */
 button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0; background: none; border-color: transparent; color: var(--accent-ink); }
 .guidance-toggle::after {
-  content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; vertical-align: 3px;
-  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-inline-start: 8px; vertical-align: 3px;
+  border-inline-end: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
 }
 .guidance-toggle[aria-expanded=true]::after { transform: rotate(-135deg); vertical-align: -1px; }
-.guidance { margin: 0 0 8px; padding: 8px 12px; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: 4px; }
+.guidance { margin: 0 0 8px; padding: 8px 12px; background: var(--surface-2); border-inline-start: 3px solid var(--accent); border-radius: 4px; }
 .guidance p { margin: 0; white-space: pre-wrap; }
 
 /* table-list (ADR-287 §5.10): a group of selects as a table. It scrolls sideways on a narrow screen rather than squeezing. */
@@ -291,19 +291,19 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .matrix { border-collapse: collapse; min-width: 100%; }
 .matrix th, .matrix td { padding: 8px 10px; text-align: center; border-top: 1px solid var(--rule); vertical-align: middle; }
 .matrix thead th { border-top: 0; padding: 8px 4px; font-size: 13px; font-weight: 600; }
-.matrix tbody th { text-align: left; font-weight: 600; min-width: 10em; overflow-wrap: anywhere; }
+.matrix tbody th { text-align: start; font-weight: 600; min-width: 10em; overflow-wrap: anywhere; }
 .matrix tr.invalid th { color: var(--alert); }
 .matrix input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .matrix td { padding: 0 2px; }
 .matrix .cell-hit { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
-@media (max-width: 480px) { .matrix tbody th { min-width: 7em; padding-right: 6px; } }
+@media (max-width: 480px) { .matrix tbody th { min-width: 7em; padding-inline-end: 6px; } }
 .matrix .error { font-weight: 400; }
 
 /* Link parameters (ADR-287 §5.10): hide=header|navbar|offline. The title stays for screen readers. */
 .hide-header #form-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hide-navbar .bar-tools { display: none; }
 .hide-offline #offline-panel { display: none; }
-#link-notices ul { margin: 4px 0 8px; padding-left: 20px; overflow-wrap: anywhere; }
+#link-notices ul { margin: 4px 0 8px; padding-inline-start: 20px; overflow-wrap: anywhere; }
 #link-notices p { margin: 0; font-weight: 600; }
 
 /* The thank-you screen's way on (graticula:redirect). */
@@ -320,15 +320,15 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 /* Survey123's own widgets (ADR-287 §5.19). */
 /* compact / minimal on a group or a repeat: the heading is a button that shows and hides what is under it. */
 .collapse-toggle {
-  display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left;
+  display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 44px; padding: 8px 12px; text-align: start;
   font-size: inherit; font-weight: 600; color: var(--ink); background: var(--surface); border-color: var(--rule);
 }
 .collapse-toggle::before {
-  content: ""; flex: none; width: 7px; height: 7px; margin-right: 12px;
-  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg);
+  content: ""; flex: none; width: 7px; height: 7px; margin-inline-end: 12px;
+  border-inline-end: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg);
 }
 .collapse-toggle[aria-expanded=true]::before { transform: rotate(45deg); }
-.collapse-flag { color: var(--alert); font-weight: 400; margin-left: 6px; }
+.collapse-flag { color: var(--alert); font-weight: 400; margin-inline-start: 6px; }
 .group > h2:has(> .collapse-toggle), .group > h3:has(> .collapse-toggle), .group > h4:has(> .collapse-toggle),
 .group > h5:has(> .collapse-toggle), .group > h6:has(> .collapse-toggle) { margin: 12px 0 4px; font-size: 16px; }
 .repeat-instance > .instance-head h3:has(> .collapse-toggle), .repeat-instance > .instance-head h4:has(> .collapse-toggle),
@@ -378,8 +378,8 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .compare-scroll { overflow-x: auto; margin: 8px 0; }
 .compare-scroll:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .compare-table { border-collapse: collapse; width: 100%; }
-.compare-table caption { text-align: left; font-weight: 600; padding: 4px 0; }
-.compare-table th, .compare-table td { padding: 8px; text-align: left; vertical-align: top; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.compare-table caption { text-align: start; font-weight: 600; padding: 4px 0; }
+.compare-table th, .compare-table td { padding: 8px; text-align: start; vertical-align: top; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
 .compare-table thead th { border-top: 0; font-size: 14px; color: var(--muted); }
 .compare-table tr.differs th, .compare-table tr.differs td { background: var(--warn-soft); }
 .differs-flag { color: var(--warn); font-weight: 400; }
@@ -390,6 +390,7 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
   .compare-table tr { display: block; border-top: 1px solid var(--rule); padding: 6px 0; }
   .compare-table th, .compare-table td { display: block; border-top: 0; padding: 2px 4px; }
   .compare-table td::before { content: attr(data-label) ": "; color: var(--muted); font-size: 14px; }
+  .compare-table td[data-label-t]::before { content: attr(data-label-t) ": "; }
 }
 .answers-list { margin: 8px 0 0; }
 .answers-list dt { font-weight: 600; margin-top: 8px; overflow-wrap: anywhere; }
@@ -420,7 +421,7 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .recorder { margin-top: 8px; }
 .recorder .recording-clock { font-variant-numeric: tabular-nums; }
 .sound audio, .choice-sound audio { width: 100%; max-width: 360px; height: 40px; }
-.choice-sound { margin: 0 0 6px 34px; }
+.choice-sound { margin-block: 0 6px; margin-inline: 34px 0; }
 .grid-group { display: grid; column-gap: 16px; align-items: stretch; }
 .grid-group > * { min-width: 0; }
 .grid-fixed > .question[hidden] { display: block; visibility: hidden; }

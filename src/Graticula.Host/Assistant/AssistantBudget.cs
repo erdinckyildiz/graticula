@@ -35,8 +35,8 @@ internal sealed record AssistantBudgetState(string Scope, long Used, long Limit,
             : $"You have used your monthly assistant allowance ({Used:N0} of {Limit:N0} tokens).")
         + $" It resets on {Resets.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)} (UTC)."
         + (Scope == AssistantBudgetScope.Organisation
-            ? " An administrator can raise it in Organization › Settings › Assistant."
-            : " An administrator can raise it in Organization › Settings › Assistant, or you can wait for the reset.");
+            ? " An administrator can raise it in Organization › Settings › AI assistants › Assistant."
+            : " An administrator can raise it in Organization › Settings › AI assistants › Assistant, or you can wait for the reset.");
 }
 
 /// <summary>

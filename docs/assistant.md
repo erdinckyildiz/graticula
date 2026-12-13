@@ -15,16 +15,17 @@ The design is [ADR-346](adr/ADR-346-an-assistant-inside-studio.md) and
 The assistant uses your organization's own API key, or a model server that you run. Graticula does not include a key.
 
 1. Get an API key from the provider:
-   - Anthropic (Claude): console.anthropic.com
-   - OpenAI: platform.openai.com
+   - Anthropic (Claude): platform.claude.com/settings/keys, in the Claude Console
+   - OpenAI: platform.openai.com/api-keys
    - An OpenAI-compatible server (Azure OpenAI, Ollama, vLLM, LM Studio): its address, and a key if it asks for one.
 
    A Claude or ChatGPT subscription is not an API key. The provider bills API use separately, to the account that owns
-   the key.
-2. In Studio, go to **Organization › Settings › Assistant**.
+   the key. The connection form links to the provider's keys page and lists the steps, so you can also start there.
+   No username and password can take the place of the key: neither provider gives a key for them.
+2. In Studio, go to **Organization › Settings › AI assistants › Assistant**.
 3. Under **Connections**, click **Add a connection**. Give it a name, choose the provider, and paste the key. For a
    compatible server, also give its address, for example `http://ollama.internal:11434/v1`. Click **Keep this
-   connection**.
+   connection**. The key is tried at once, and a key the provider refuses is said beside the field.
 4. Under **Where each is used**, choose a connection and a model for each place:
    - **Studio conversation**: the Assistant panel in Studio.
    - **Map Viewer conversation**: the Assistant panel in Map Viewer.
@@ -74,7 +75,7 @@ A connection that is sent without `key` keeps the key it has, if its provider an
 
 ## A monthly budget
 
-An administrator can cap what the assistant spends (ADR-348 §5.8). In **Organization › Settings › Assistant**, *Monthly
+An administrator can cap what the assistant spends (ADR-348 §5.8). In **Organization › Settings › AI assistants › Assistant**, *Monthly
 budget* has two fields: tokens per month for the whole organization, and tokens per month for each member. Tokens are what
 a provider bills by — the text sent to the model plus the text it writes back — as the provider reports them; a compatible
 server that reports none counts as zero. An empty field is no limit. The same two numbers are `monthlyTokens` and
@@ -93,12 +94,13 @@ server that reports none counts as zero. An empty field is no limit. The same tw
 1. Click **Assistant** in the top bar. On a phone, it is the speech-bubble button.
 2. Write what you need and press Enter. Shift+Enter starts a new line. An empty panel offers a few questions that fit
    the page you are on.
-3. Choose how changes are made:
-   - **Ask me first** (the default): before the assistant makes or changes anything, it shows the change with
-     **Approve** and **Decline**. It finds and reads things without asking.
-   - **Make them directly**: it makes changes without asking.
+3. Choose how changes are made with the **Ask before making changes** switch above the message box:
+   - **On** (the default): before the assistant makes or changes anything, it shows the change with **Approve** and
+     **Decline**. It finds and reads things without asking.
+   - **Off**: it makes changes without asking. A warning under the switch says so while it is off.
 
-   This browser remembers your choice.
+   This browser remembers your choice. The icons in the message box attach data and, on a map, mark a point or draw a
+   shape. Their names show when you point at them.
 4. Each step shows the tool the assistant used. Open it to see its inputs, for example the where clause of a query.
 5. **Undo** under a step puts back what it changed. An item it made goes to the recycle bin. The next message tells the
    assistant what you undid.
