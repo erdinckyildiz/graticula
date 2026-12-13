@@ -47,6 +47,7 @@
       border: 1px solid var(--rule-strong, #cfd7e3); border-radius: var(--round, 4px);
       box-shadow: var(--float, 0 8px 24px rgba(0,0,0,.18)); padding: 8px; }
     #aplSheet[hidden] { display: none; }
+    @media (max-width: 720px) { #aplOpen { width: 44px; height: 44px; } #aplWrap { padding: 0 !important; border: 0 !important; } }
     #aplSheet h2 { font-size: 12.5px; font-weight: 600; color: var(--muted, #566275); margin: 4px 8px 8px; }
     #aplSheet ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
     #aplSheet a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px;
@@ -84,16 +85,27 @@
   }
   const button = wrap.querySelector("#aplOpen");
 
-  /** Where the button goes: beside the account on Content, first in the bar's end on the other pages. */
+  /**
+   * Where the button goes: beside the account on Content, first in the bar's end on the other pages. On Content's phone
+   * bar (720 pixels and below) the account line is inside the drawer and hidden there, so the button is in the bar
+   * itself, before the search, where ArcGIS's phone header keeps it.
+   */
+  const aplPhone = window.matchMedia("(max-width: 720px)");
   function aplPlace() {
     const account = document.getElementById("userMenu");
-    if (account && account.parentElement) { account.parentElement.insertBefore(wrap, account); return true; }
+    const search = document.getElementById("barSearch");
+    if (account && account.parentElement) {
+      if (aplPhone.matches && search) search.parentElement.insertBefore(wrap, search);
+      else account.parentElement.insertBefore(wrap, account);
+      return true;
+    }
     const end = document.querySelector("#studioBar .end");
     if (end) { end.insertBefore(wrap, end.firstChild); return true; }
     return false;
   }
   if (!aplPlace()) return;
   document.body.appendChild(sheet);
+  aplPhone.addEventListener("change", () => { aplClose(false); aplPlace(); });
 
   /** On Content the bar is shared with Server and System, and the apps are Studio's. */
   function aplShowFor() {
