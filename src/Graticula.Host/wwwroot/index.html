@@ -217,6 +217,8 @@
             <button id="themeToggle" type="button">Dark mode</button>
             <!-- ADR-349: the reader's language, kept in this browser; i18n.js fills and answers every such select. -->
             <label class="langpick"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select data-language-pick></select></label>
+            <!-- How numbers are written, apart from the language (2026-12-14): 1,234.5 or 1.234,5; kept in this browser. -->
+            <label class="langpick numpick">Number format <select data-number-pick></select></label>
             <button id="signout" style="display:none">Sign out</button>
           </div>
         </details>
@@ -1315,65 +1317,25 @@
       <p class="hint" id="orgCommentsSays" role="status" aria-live="polite"></p>
     </div>
 
-    <div class="panel pad settingcard" id="mcpSetCard" hidden>
-      <h4>AI clients (MCP)</h4>
-      <label class="check"><input type="checkbox" id="mcpSetOn" aria-describedby="mcpSetHint mcpSetState"> Answer AI
-        clients at the MCP endpoint</label>
-      <p class="hint" id="mcpSetHint">MCP (Model Context Protocol) lets AI assistants such as Claude work with this
-        organization's content for a member. Each assistant acts as the member who signed it in, with exactly that
-        member's rights. The <span id="mcpSetReadCount"></span> for reading come with this switch. Changes save at once.
-        Turning this off also withdraws the edit and administration tools.</p>
-      <div id="mcpSetTiers" hidden>
-        <label class="check"><input type="checkbox" id="mcpSetEdit" aria-describedby="mcpSetEditHint"> Offer edit
-          tools</label>
-        <p class="hint" id="mcpSetEditHint">Add, change and delete features and attachments, make forms,
-          web maps and dashboards, and run geoprocessing tasks (<span id="mcpSetEditCount"></span>).</p>
-        <label class="check"><input type="checkbox" id="mcpSetAdmin" aria-describedby="mcpSetAdminHint"> Offer
-          administration tools</label>
-        <p class="hint" id="mcpSetAdminHint">Publish, start and stop services, share and delete items, manage members
-          and groups (<span id="mcpSetAdminCount"></span>). Only a member signed in with their own password can use
-          them, not an API key.</p>
+    <div class="panel pad settingcard" id="orgAddressCard">
+      <h4>Where its people sign in</h4>
+      <ul class="orghosts" id="orgHosts"></ul>
+      <p class="hint" id="orgProfileNote"></p>
+    </div>
+  </section>
+
+  <!--
+    Organization › Settings › AI assistants — 2026-12-14, owner: the assistant's settings out of General onto a page of their own.
+    AI clients (MCP) came with them: the assistant uses MCP's tools and its card names them, and the two are the
+    organization's whole answer to "what may AI do here" (INFERRED, listed for the owner). Only for whoever holds
+    admin:manageServer, as both cards were; General is every member's page.
+  -->
+  <section class="view" id="view-orgai">
+    <div class="pagehead">
+      <div>
+        <h1>AI assistants</h1>
+        <p>The assistant members use in Studio and Map Viewer, and the AI clients that connect over MCP.</p>
       </div>
-      <div id="mcpSetSign" hidden>
-        <h5 class="mcpset-sub">Sign-in for remote connectors</h5>
-        <label class="check"><input type="checkbox" id="mcpSetSignIn" aria-describedby="mcpSetSignInHint"> Let remote
-          connectors sign in</label>
-        <p class="hint" id="mcpSetSignInHint">Remote connectors such as claude.ai's custom connectors send the member to
-          this server's sign-in page and then act as that member. They can read, and edit where edit tools are
-          offered, but cannot use administration tools. Turning this off also turns off the two registration switches
-          below.</p>
-        <p class="hint" id="mcpSetSignInStep">Add the connector first under Organization › Apps, with this return
-          address:</p>
-        <div class="copyrow mcpset-return">
-          <input id="mcpSetReturn" type="text" readonly spellcheck="false" autocomplete="off"
-            value="https://claude.ai/api/mcp/auth_callback" aria-label="Return address for claude.ai">
-          <button type="button" id="mcpSetReturnCopy" data-copy="https://claude.ai/api/mcp/auth_callback"
-            data-copied="The return address is on the clipboard." aria-label="Copy the return address">Copy</button>
-        </div>
-        <div id="mcpSetRegister" hidden>
-          <label class="check"><input type="checkbox" id="mcpSetDynamic" aria-describedby="mcpSetDynamicHint"> Let a
-            connector register itself</label>
-          <p class="hint" id="mcpSetDynamicHint">Anyone who can reach this server can add a connector without asking
-            you, and the name it chooses is shown on the sign-in page, so a misleading name could fool a member. Leave
-            this off if you can add the connector yourself under Organization › Apps. Unused connectors are removed
-            after an hour.</p>
-          <label class="check"><input type="checkbox" id="mcpSetMetadata" aria-describedby="mcpSetMetadataHint"> Let a
-            connector identify itself by its web address</label>
-          <p class="hint" id="mcpSetMetadataHint">Instead of being added here, the connector names a web page that
-            describes it, and this server fetches that page. Leave this off unless your AI tool's instructions ask for
-            it. A member still has to sign in and agree.</p>
-        </div>
-      </div>
-      <label class="mcpset-label" for="mcpSetEndpoint">MCP address</label>
-      <div class="copyrow">
-        <input id="mcpSetEndpoint" type="text" readonly spellcheck="false" autocomplete="off">
-        <button type="button" id="mcpSetCopy" data-copied="The MCP address is on the clipboard."
-          aria-label="Copy the MCP address">Copy</button>
-      </div>
-      <p class="hint"><a href="https://github.com/erdinckyildiz/graticula/blob/main/docs/mcp.md" target="_blank"
-        rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
-      <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
-      <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
     </div>
 
     <!-- ADR-346 §5.3, ADR-348 §3: the assistant's connections and where each is used (assistant-settings.js). -->
@@ -1490,13 +1452,68 @@
             <tbody id="asstSetUsageModels"></tbody>
           </table>
         </div>
-      </section>
+    
+    <div class="panel pad settingcard" id="mcpSetCard" hidden>
+      <h4>AI clients (MCP)</h4>
+      <label class="check"><input type="checkbox" id="mcpSetOn" aria-describedby="mcpSetHint mcpSetState"> Answer AI
+        clients at the MCP endpoint</label>
+      <p class="hint" id="mcpSetHint">MCP (Model Context Protocol) lets AI assistants such as Claude work with this
+        organization's content for a member. Each assistant acts as the member who signed it in, with exactly that
+        member's rights. The <span id="mcpSetReadCount"></span> for reading come with this switch. Changes save at once.
+        Turning this off also withdraws the edit and administration tools.</p>
+      <div id="mcpSetTiers" hidden>
+        <label class="check"><input type="checkbox" id="mcpSetEdit" aria-describedby="mcpSetEditHint"> Offer edit
+          tools</label>
+        <p class="hint" id="mcpSetEditHint">Add, change and delete features and attachments, make forms,
+          web maps and dashboards, and run geoprocessing tasks (<span id="mcpSetEditCount"></span>).</p>
+        <label class="check"><input type="checkbox" id="mcpSetAdmin" aria-describedby="mcpSetAdminHint"> Offer
+          administration tools</label>
+        <p class="hint" id="mcpSetAdminHint">Publish, start and stop services, share and delete items, manage members
+          and groups (<span id="mcpSetAdminCount"></span>). Only a member signed in with their own password can use
+          them, not an API key.</p>
+      </div>
+      <div id="mcpSetSign" hidden>
+        <h5 class="mcpset-sub">Sign-in for remote connectors</h5>
+        <label class="check"><input type="checkbox" id="mcpSetSignIn" aria-describedby="mcpSetSignInHint"> Let remote
+          connectors sign in</label>
+        <p class="hint" id="mcpSetSignInHint">Remote connectors such as claude.ai's custom connectors send the member to
+          this server's sign-in page and then act as that member. They can read, and edit where edit tools are
+          offered, but cannot use administration tools. Turning this off also turns off the two registration switches
+          below.</p>
+        <p class="hint" id="mcpSetSignInStep">Add the connector first under Organization › Apps, with this return
+          address:</p>
+        <div class="copyrow mcpset-return">
+          <input id="mcpSetReturn" type="text" readonly spellcheck="false" autocomplete="off"
+            value="https://claude.ai/api/mcp/auth_callback" aria-label="Return address for claude.ai">
+          <button type="button" id="mcpSetReturnCopy" data-copy="https://claude.ai/api/mcp/auth_callback"
+            data-copied="The return address is on the clipboard." aria-label="Copy the return address">Copy</button>
+        </div>
+        <div id="mcpSetRegister" hidden>
+          <label class="check"><input type="checkbox" id="mcpSetDynamic" aria-describedby="mcpSetDynamicHint"> Let a
+            connector register itself</label>
+          <p class="hint" id="mcpSetDynamicHint">Anyone who can reach this server can add a connector without asking
+            you, and the name it chooses is shown on the sign-in page, so a misleading name could fool a member. Leave
+            this off if you can add the connector yourself under Organization › Apps. Unused connectors are removed
+            after an hour.</p>
+          <label class="check"><input type="checkbox" id="mcpSetMetadata" aria-describedby="mcpSetMetadataHint"> Let a
+            connector identify itself by its web address</label>
+          <p class="hint" id="mcpSetMetadataHint">Instead of being added here, the connector names a web page that
+            describes it, and this server fetches that page. Leave this off unless your AI tool's instructions ask for
+            it. A member still has to sign in and agree.</p>
+        </div>
+      </div>
+      <label class="mcpset-label" for="mcpSetEndpoint">MCP address</label>
+      <div class="copyrow">
+        <input id="mcpSetEndpoint" type="text" readonly spellcheck="false" autocomplete="off">
+        <button type="button" id="mcpSetCopy" data-copied="The MCP address is on the clipboard."
+          aria-label="Copy the MCP address">Copy</button>
+      </div>
+      <p class="hint"><a href="https://github.com/erdinckyildiz/graticula/blob/main/docs/mcp.md" target="_blank"
+        rel="noopener">How to connect Claude Code or Claude Desktop (MCP guide)</a></p>
+      <p class="hint mcpset-now"><strong>Now:</strong> <span id="mcpSetState"></span></p>
+      <p class="hint" id="mcpSetSays" role="status" aria-live="polite"></p>
     </div>
-
-    <div class="panel pad settingcard" id="orgAddressCard">
-      <h4>Where its people sign in</h4>
-      <ul class="orghosts" id="orgHosts"></ul>
-      <p class="hint" id="orgProfileNote"></p>
+  </section>
     </div>
   </section>
 

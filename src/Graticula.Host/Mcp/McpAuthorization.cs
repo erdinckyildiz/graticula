@@ -556,7 +556,7 @@ internal static class McpAuth
         if (tiers == McpTiers.None || (signIn & (McpSignIn.SignIn | McpSignIn.Dynamic)) != (McpSignIn.SignIn | McpSignIn.Dynamic))
         {
             await Results.Json(
-                new { error = "registration_not_supported", error_description = "This server does not let a client register itself. An administrator can allow it in Studio, Organization › General, AI clients (MCP)." },
+                new { error = "registration_not_supported", error_description = "This server does not let a client register itself. An administrator can allow it in Studio, Organization › Settings › AI assistants, AI clients (MCP)." },
                 statusCode: StatusCodes.Status404NotFound).ExecuteAsync(context).ConfigureAwait(false);
             return;
         }

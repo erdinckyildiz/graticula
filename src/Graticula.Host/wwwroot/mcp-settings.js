@@ -1,5 +1,5 @@
 /*
-  Organization › General › AI clients (MCP) — ADR-341 §5.7. The administrator decides here whether the server answers
+  Organization › Settings › AI assistants › AI clients (MCP) — ADR-341 §5.7. The administrator decides here whether the server answers
   MCP clients at /mcp, and which tiers of tools it offers them. The switch is the one GET/PUT /admin/settings/mcp
   stores; nothing here is a second way to keep it. ADR-342 adds three more to it: whether a remote connector (claude.ai's
   custom connector) may sign a member in through OAuth, and, under that, whether a client may register itself or be a web

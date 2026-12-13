@@ -604,7 +604,7 @@ internal static class AssistantEndpoints
 
         if (setting.For(place) is not { } reached)
         {
-            return (null, null, 404, "The assistant is not turned on here in this organization. An administrator turns it on in Organization › Settings › General › Assistant.");
+            return (null, null, 404, "The assistant is not turned on here in this organization. An administrator turns it on in Organization › Settings › AI assistants › Assistant.");
         }
 
         string? key = reached.Connection.SealedKey is null ? null : Unsealed(reached.Connection, protector);
@@ -847,9 +847,9 @@ internal static class AssistantEndpoints
 
         return failed.Status switch
         {
-            401 or 403 when mayFix => "The provider refused your organization's API key. Check or replace it in Organization › Settings › General › Assistant in Studio.",
-            401 or 403 => "The assistant can't work right now: your organization's API key was refused. Tell an administrator (Organization › Settings › General › Assistant in Studio).",
-            404 => "The assistant's model was not found at the provider. An administrator chooses another in Organization › Settings › General › Assistant in Studio.",
+            401 or 403 when mayFix => "The provider refused your organization's API key. Check or replace it in Organization › Settings › AI assistants › Assistant in Studio.",
+            401 or 403 => "The assistant can't work right now: your organization's API key was refused. Tell an administrator (Organization › Settings › AI assistants › Assistant in Studio).",
+            404 => "The assistant's model was not found at the provider. An administrator chooses another in Organization › Settings › AI assistants › Assistant in Studio.",
             429 => "The provider is busy, or your organization has reached its limit. Try again in a minute.",
             >= 500 => "The provider is busy. Try again in a minute.",
             400 or 413 => "The provider could not take this conversation. Start a new one.",

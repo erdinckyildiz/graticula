@@ -139,3 +139,22 @@ test("a sentence of ours added as a value is translated; a one-word capitalised 
   const w = I._compile({ "{0} layer from {1}.{2}": "{1} kaynağından {0} katman.{2}", "Not saved yet.": "Henüz kaydedilmedi." });
   assert.equal(I._match(w, "1 layer from hosted/x. Not saved yet."), "hosted/x kaynağından 1 katman. Henüz kaydedilmedi.");
 });
+
+test("the number style is the reader's choice apart from the language, and English with no choice is the browser's", () => {
+  assert.equal(I._numberLocale("comma", "tr"), "en-US");
+  assert.equal(I._numberLocale("dot", "en"), "de-DE");
+  assert.equal(I._numberLocale("space", "ar"), "fr-FR");
+  assert.equal(I._numberLocale("auto", "de"), "de");
+  assert.equal(I._numberLocale("auto", "ar"), "ar-u-nu-latn");
+  assert.equal(I._numberLocale("auto", "en"), null);
+  assert.equal((1234.5).toLocaleString(I._numberLocale("dot", "en")), "1.234,5");
+  assert.equal((1234.5).toLocaleString(I._numberLocale("comma", "de")), "1,234.5");
+});
+
+test("a plural is chosen for the number as written, grouping marks and all", () => {
+  // Node writes 1.5 with a point, so the point is the decimal mark here and a comma groups.
+  assert.equal(I._readNumber("1,000"), 1000);
+  assert.equal(I._readNumber("1.5"), 1.5);
+  assert.equal(I._readNumber("−3"), -3);
+  assert.equal(I._fill("{0} {0#Element|Elemente}", ["1,000"]), "1,000 Elemente");
+});

@@ -20,6 +20,15 @@
   /** The languages written right to left: the page is turned, a map is not. */
   var RIGHT_TO_LEFT = { ar: true };
   var STORE = "graticula-lang";
+  /**
+   * How numbers are written, chosen apart from the language (owner, 2026-12-14): a Turkish reader may want 1,234.5 and
+   * an English one 1.234,5. Each style is the locale that writes it; "auto" is the page's language, as dates are.
+   */
+  var NUMBERS = "graticula-numbers";
+  var NUMBER_STYLES = { comma: "en-US", dot: "de-DE", space: "fr-FR" };
+  var NUMBER_SAMPLES = { comma: "1,234.5", dot: "1.234,5", space: "1 234,5" };
+  // The browser's own, kept before numbersInStyle changes it, so the default option can show what it writes.
+  var ownNumber = Number.prototype.toLocaleString;
   var ATTRIBUTES = ["title", "placeholder", "aria-label", "alt", "aria-roledescription", "label"];
   // Drawn by a style sheet's content: attr(…), and matched by its selectors in English: the translation is written
   // to data-…-t beside it, which the sheets prefer when it is there (console.css, 2026-12-13).
@@ -77,6 +86,23 @@
   var ready = null;
   var plural = null;
 
+  /**
+   * A value as the number it was written from, in the page's number style: "1.000" is a thousand where the point groups
+   * and "1,5" one and a half where the comma is the decimal, so a plural is chosen for the number the reader sees.
+   */
+  var decimalMark = null;
+  function readNumber(v) {
+    if (decimalMark === null) decimalMark = /[,.]/.exec((1.5).toLocaleString()) ? /[,.]/.exec((1.5).toLocaleString())[0] : ".";
+    var text = String(v).replace(/[\u2212]/g, "-");
+    var kept = "";
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ch >= "0" && ch <= "9" || ch === "-") kept += ch;
+      else if (ch === decimalMark) kept += ".";
+    }
+    return Number(kept);
+  }
+
   function words() {
     if (ready) return ready;
     var all = root.GRATICULA_I18N && root.GRATICULA_I18N[lang];
@@ -117,7 +143,7 @@
         if (ch === "|" && d === 0) { forms.push(cur); cur = ""; } else cur += ch;
       }
       forms.push(cur);
-      var number = Number(String(v).replace(/[^\d.\-]/g, ""));
+      var number = readNumber(v);
       var form = rules && isFinite(number) ? rules.select(number) : (number === 1 ? "one" : "other");
       var chosen;
       if (/^(zero|one|two|few|many|other)=/.test(forms[0])) {
@@ -376,9 +402,32 @@
     try { return root.localStorage.getItem(STORE) || "auto"; } catch (e) { return "auto"; }
   }
 
+  /** The number style kept for this browser: comma, dot, space, or "auto" for the language's own. */
+  function numberStyle() {
+    var kept = null;
+    try { kept = root.localStorage && root.localStorage.getItem(NUMBERS); } catch (e) { kept = null; }
+    return kept && NUMBER_STYLES[kept] ? kept : "auto";
+  }
+
+  function setNumberStyle(style) {
+    try {
+      if (!style || style === "auto" || !NUMBER_STYLES[style]) root.localStorage.removeItem(NUMBERS);
+      else root.localStorage.setItem(NUMBERS, style);
+    } catch (e) { /* storage refused: the choice lasts this page */ }
+    root.location.reload();
+  }
+
+  /** The locale numbers are written in, or null for the browser's own (English with no choice made: as before). */
+  function numberLocale(style, language) {
+    if (NUMBER_STYLES[style]) return NUMBER_STYLES[style];
+    if (language === "en") return null;
+    return language === "ar" ? "ar-u-nu-latn" : language;
+  }
+
   root.GraticulaI18n = {
     lang: lang, languages: LANGUAGES, t: t, translate: translate, setLanguage: setLanguage, chosen: chosen,
-    _compile: compile, _fill: fill, _match: match
+    numberStyle: numberStyle, setNumberStyle: setNumberStyle,
+    _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
   };
 
   /** Every select marked data-language-pick: the choices, the reader's current one, and a change that keeps it. */
@@ -404,12 +453,53 @@
       select.value = chosen();
       select.addEventListener("change", function (event) { setLanguage(event.target.value); });
     }
+    var numberPickers = document.querySelectorAll("select[data-number-pick]");
+    for (var n = 0; n < numberPickers.length; n++) {
+      var pick = numberPickers[n];
+      if (pick.getAttribute("data-wired")) continue;
+      pick.setAttribute("data-wired", "1");
+      var own = document.createElement("option");
+      own.value = "auto";
+      var plain = numberLocale("auto", lang);
+      own.textContent = t("Default ({0})", ownNumber.call(1234.5, plain || undefined));
+      pick.appendChild(own);
+      for (var style in NUMBER_SAMPLES) {
+        var sample = document.createElement("option");
+        sample.value = style;
+        sample.textContent = NUMBER_SAMPLES[style];
+        sample.setAttribute("translate", "no");
+        pick.appendChild(sample);
+      }
+      pick.value = numberStyle();
+      pick.addEventListener("change", function (event) { setNumberStyle(event.target.value); });
+    }
+  }
+
+  /**
+   * A number the code writes "however the page writes numbers" — toLocaleString() with no locale, or "en-US", which
+   * scripts name so that a sentence reads the same under test — is written in the reader's number style. A locale a
+   * script names for a reason of its own (a dashboard widget's format) is kept. Display only: no script reads a number
+   * back from the page's text, and a typed number is read by ntParseNumber, which takes either mark (ADR-312).
+   */
+  function numbersInStyle() {
+    var locale = numberLocale(numberStyle(), lang);
+    if (!locale) return;
+    var mine = function (locales) { return locales === undefined || locales === "en-US" ? locale : locales; };
+    var own = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (locales, options) { return own.call(this, mine(locales), options); };
+    if (root.Intl && root.Intl.NumberFormat) {
+      var Format = root.Intl.NumberFormat;
+      var Styled = function NumberFormat(locales, options) { return new Format(mine(locales), options); };
+      Styled.prototype = Format.prototype;
+      Styled.supportedLocalesOf = Format.supportedLocalesOf;
+      root.Intl.NumberFormat = Styled;
+    }
   }
 
   /**
    * A date the code writes "in the browser's language" — toLocaleDateString(undefined, …) — is written in the
-   * reader's chosen one, or a German page said "Dec 12, 2026" in an English browser. Only dates: a number written
-   * by locale can be read back by a script, and ADR-312 keeps one way of reading numbers on every screen.
+   * reader's chosen one, or a German page said "Dec 12, 2026" in an English browser. Numbers have a choice of their
+   * own (numbersInStyle).
    */
   function datesInLanguage() {
     // Arabic dates keep the digits every other number on the page is written in.
@@ -427,6 +517,7 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wirePickers);
   else wirePickers();
   document.documentElement.setAttribute("lang", lang);
+  numbersInStyle();
   if (RIGHT_TO_LEFT[lang]) document.documentElement.setAttribute("dir", "rtl");
   if (lang !== "en") {
     // The words are loaded before the page's own scripts run, so nothing is drawn in English first.

@@ -64,8 +64,14 @@ The page is translated where it stands, so:
 - **Prefer whole sentences.** A sentence glued from English pieces (`${n === 1 ? "is" : "are"}`) cannot be translated
   well. A value that is itself one of our words in lower case (*this month*, *6 places*), or a whole sentence of ours
   (*Not saved yet.*), is translated where it stands; a verb or a pronoun is not.
-- **Dates** written with `toLocaleDateString(undefined, …)` follow the chosen language. Numbers do not, on purpose:
-  ADR-312 reads numbers one way on every screen.
+- **A capitalised value is left as written**, because it is usually a name. When you join one of our own capitalised
+  words into a sentence (a place's label, a provider's name), pass it through `GraticulaI18n.t(word)` first. A
+  sentence whose only word between values is a short one (`${a} at ${b}`) is not extracted; write it out
+  (`${a} at the address ${b}`).
+- **Dates** written with `toLocaleDateString(undefined, …)` follow the chosen language. **Numbers** written with
+  `toLocaleString()`, `toLocaleString("en-US")` or `new Intl.NumberFormat()` follow the reader's number style (the
+  user menu's *Numbers*). Name another locale only when the number's format is the user's own setting, as a dashboard
+  widget's is. Never read a number back from the page.
 - **Right to left.** Write `margin-inline-start`, `inset-inline-end`, `text-align: start`. A four-value `margin` or
   `padding` whose right and left differ keeps a side, too. `python tools/logical-css.py` converts them;
   `i18n.test.js` fails on them.

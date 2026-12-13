@@ -877,7 +877,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 :root[data-surface="server"] #view-service dd a:not(.btn), :root[data-surface="system"] #view-service dd a:not(.btn),
 #view-operations p a:not(.btn), #view-sources p a:not(.btn), #view-sources .managed a, #view-utilities p a:not(.btn),
 #view-settings p a:not(.btn), #view-logs p a:not(.btn), #view-orgsettings p a:not(.btn), #view-services .rowwhy a,
-#view-general p a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
+:is(#view-general, #view-orgai) p a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--gap-5); max-width: 580px; }
 .grid2 label { display: flex; align-items: center; gap: var(--gap-2); padding: 5px 0;
@@ -6778,6 +6778,9 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
     text-decoration: none; cursor: pointer;
   }
   #drawerAccount #myProfile[hidden] { display: none; }
+  /* The two pickers keep the drawer's inline padding, as its other entries do. */
+  #drawerAccount .langpick { padding-inline: 16px; min-height: 48px; }
+  #drawerAccount .langpick.numpick { padding-inline-start: calc(32px + var(--gap-2)); }
   #drawerAccount #signout[style*="display: none"], #drawerAccount #signout[style*="display:none"] { display: none; }
   #drawerAccount #myProfile:hover, #drawerAccount #themeToggle:hover, #drawerAccount #signout:hover { background: var(--surface-2); }
   #utilbar #userMenu { display: none; }
@@ -7202,7 +7205,7 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   #view-content .pagehead p, #view-groups .pagehead p, #view-members .pagehead p, #view-roles .pagehead p,
   #view-orgsettings .pagehead p { display: none; }
   /* Server and System: the same, on the screens whose mockups draw a title and its controls only. */
-  :is(#view-services, #view-operations, #view-machines, #view-utilities, #view-backups, #view-general, #view-logs,
+  :is(#view-services, #view-operations, #view-machines, #view-utilities, #view-backups, #view-general, #view-orgai, #view-logs,
       #view-organizations, #view-sources, #view-publish) > .pagehead > div > p { display: none; }
   .pagehead { margin-bottom: var(--gap-4); align-items: center; }
   .pagehead h1 { font-size: 24px; line-height: 1.25; margin: 0; }
@@ -8616,7 +8619,9 @@ button.primary.asstsend { padding: 0; }
 /* The one control a reader who cannot read the page must still find: a globe, and "Language" in English
    beside the translated word, which says nothing new when the page is English (ADR-349 review finding 11). */
 .langpick .langglobe { width: 16px; height: 16px; flex: none; color: var(--muted); }
-.langpick select { margin-inline-start: auto; }
+.langpick select { margin-inline-start: auto; inline-size: 12rem; max-inline-size: 60%; }
+/* No icon of its own, so its words start where Language's start after the globe (UX review 2026-12-14). */
+.langpick.numpick { padding-inline-start: calc(16px + var(--gap-2)); }
 :root[lang="en"] .langen, :root:not([lang]) .langen { display: none; }
 .langen { color: var(--muted); }
 

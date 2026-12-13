@@ -183,7 +183,7 @@ test("the card says a subscription is not a key, where the data goes, and where 
     places: ["chat", "arcade"], connections: [{ id: "a", name: "Claude" }],
     uses: { chat: { connection: "a", modelInUse: "claude-opus-5-5", on: true }, arcade: { connection: "a", on: false } },
   }), "On in 1 place: Studio conversation (Claude, claude-opus-5-5).");
-  assert.match(S.asstSetConnectionLine({ provider: "compatible", endpoint: "http://gpu.local:11434/v1" }), /at gpu\.local:11434$/);
+  assert.match(S.asstSetConnectionLine({ provider: "compatible", endpoint: "http://gpu.local:11434/v1" }), /at the address gpu\.local:11434$/);
   assert.notEqual(S.asstSetNewId(["c0"], () => 0), "c0");
 });
 

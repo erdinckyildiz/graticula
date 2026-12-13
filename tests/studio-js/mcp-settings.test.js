@@ -1,4 +1,4 @@
-// Organization › General › AI clients (MCP), ADR-341 §5.7: the body the switch sends and what the card says.
+// Organization › Settings › AI assistants › AI clients (MCP), ADR-341 §5.7: the body the switch sends and what the card says.
 // Run: node --test tests/studio-js
 "use strict";
 

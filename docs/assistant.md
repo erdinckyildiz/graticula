@@ -22,7 +22,7 @@ The assistant uses your organization's own API key, or a model server that you r
    A Claude or ChatGPT subscription is not an API key. The provider bills API use separately, to the account that owns
    the key. The connection form links to the provider's keys page and lists the steps, so you can also start there.
    No username and password can take the place of the key: neither provider gives a key for them.
-2. In Studio, go to **Organization › Settings › General › Assistant**.
+2. In Studio, go to **Organization › Settings › AI assistants › Assistant**.
 3. Under **Connections**, click **Add a connection**. Give it a name, choose the provider, and paste the key. For a
    compatible server, also give its address, for example `http://ollama.internal:11434/v1`. Click **Keep this
    connection**. The key is tried at once, and a key the provider refuses is said beside the field.
@@ -75,7 +75,7 @@ A connection that is sent without `key` keeps the key it has, if its provider an
 
 ## A monthly budget
 
-An administrator can cap what the assistant spends (ADR-348 §5.8). In **Organization › Settings › General › Assistant**, *Monthly
+An administrator can cap what the assistant spends (ADR-348 §5.8). In **Organization › Settings › AI assistants › Assistant**, *Monthly
 budget* has two fields: tokens per month for the whole organization, and tokens per month for each member. Tokens are what
 a provider bills by — the text sent to the model plus the text it writes back — as the provider reports them; a compatible
 server that reports none counts as zero. An empty field is no limit. The same two numbers are `monthlyTokens` and

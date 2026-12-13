@@ -363,8 +363,11 @@ def from_itself(catalog):
     path = os.path.join(WWW, "i18n.js")
     with open(path, encoding="utf-8") as f:
         source = f.read()
-    for m in re.finditer(r"\.textContent\s*=\s*\"([^\"\\]+)\"", source):
+    for m in re.finditer(r"(?:\.textContent\s*=\s*|\bt\()\"([^\"\\]+)\"", source):
         line = source.count("\n", 0, m.start()) + 1
+        before = source[source.rfind("\n", 0, m.start()) + 1:m.start()]
+        if "//" in before or "/*" in before or before.lstrip().startswith("*"):
+            continue  # an example in a comment, not a word on the page
         catalog.setdefault(m.group(1), set()).add(f"i18n.js:{line}")
 
 

@@ -52,7 +52,7 @@ internal static partial class OAuthEndpoints
 
         if (app is { Kind: not OAuthClientKind.Registered } && !await McpAllowsAsync(context, app.Kind, cancellation).ConfigureAwait(false))
         {
-            return (null, "This server does not accept self-registered clients at the moment. An administrator allows them in Studio, Organization › General, AI clients (MCP).");
+            return (null, "This server does not accept self-registered clients at the moment. An administrator allows them in Studio, Organization › Settings › AI assistants, AI clients (MCP).");
         }
 
         return (app, null);
@@ -83,7 +83,7 @@ internal static partial class OAuthEndpoints
     {
         if (!await McpAllowsAsync(context, OAuthClientKind.Metadata, cancellation).ConfigureAwait(false))
         {
-            return (null, "This server does not accept clients that identify themselves by a metadata document at the moment. An administrator allows them in Studio, Organization › General, AI clients (MCP).");
+            return (null, "This server does not accept clients that identify themselves by a metadata document at the moment. An administrator allows them in Studio, Organization › Settings › AI assistants, AI clients (MCP).");
         }
 
         OAuthApp? held = await store.FindAppAsync(clientId, cancellation).ConfigureAwait(false);
@@ -162,7 +162,7 @@ internal static partial class OAuthEndpoints
         if (tiers == McpTiers.None || (signIn & McpSignIn.SignIn) == 0)
         {
             Redirect(context, request, ("error", "access_denied"),
-                ("error_description", "MCP sign-in is turned off on this server. An administrator turns it on in Studio, Organization › General, AI clients (MCP)."));
+                ("error_description", "MCP sign-in is turned off on this server. An administrator turns it on in Studio, Organization › Settings › AI assistants, AI clients (MCP)."));
             return false;
         }
 

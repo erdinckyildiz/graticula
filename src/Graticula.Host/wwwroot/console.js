@@ -3593,8 +3593,8 @@ const SUBPAGES = {
   // Utility services left on 2026-10-26 (ADR-221 §5.3): its one setting, the geometry service clients use, is the
   // server's, and it is System's Utility services page now.
   // Geocoding (D-529): the organization's locator order, after Map as Portal's Utility services follow its Map settings.
-  members: [["members", "Members"], ["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["roles", "Member roles"],
-    ["signin", "Security"], ["collaborations", "Collaborations"], ["apps", "Apps"], ["webhooks", "Webhooks"]],
+  members: [["members", "Members"], ["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["orgai", "AI assistants"],
+    ["roles", "Member roles"], ["signin", "Security"], ["collaborations", "Collaborations"], ["apps", "Apps"], ["webhooks", "Webhooks"]],
 };
 
 /**
@@ -3605,8 +3605,9 @@ const SUBPAGES = {
  * Organization › Settings › General has them, and the one page here every member reads.
  */
 // Webhooks last (ADR-266 condition 2), as Portal for ArcGIS lists them after its other settings.
-const ORG_SETTINGS = [["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["roles", "Member roles"], ["signin", "Security"],
-  ["collaborations", "Collaborations"], ["webhooks", "Webhooks"]];
+// AI assistants (2026-12-14, the name ArcGIS Online gives its page): the assistant and AI clients (MCP), which were General's last two cards.
+const ORG_SETTINGS = [["general", "General"], ["orgsettings", "Map"], ["orggeocoding", "Geocoding"], ["orgai", "AI assistants"], ["roles", "Member roles"],
+  ["signin", "Security"], ["collaborations", "Collaborations"], ["webhooks", "Webhooks"]];
 
 /**
  * Whether this reader administers anything in Organization — the reader the tab was for until ADR-221 gave every
@@ -3703,6 +3704,8 @@ const SCREEN_SURFACE = {
   orgsettings: "studio",
   // D-529: the organization's locator order (locator-order.js).
   orggeocoding: "studio",
+  // The assistant and AI clients (assistant-settings.js, mcp-settings.js), out of General since 2026-12-14.
+  orgai: "studio",
   collaborations: "studio",
   webhooks: "studio",
   search: "studio",
@@ -4429,7 +4432,9 @@ function drawOrgNav(view, screen) {
   side.innerHTML = ORG_SETTINGS.filter(([name]) => (name === "general" || orgAdminReader())
     && !(name === "collaborations" && !isOrgAdministrator())
     // Webhooks only for whoever the portal's webhooks API answers (ADR-266 §7).
-    && !(name === "webhooks" && !mayManageWebhooks())).map(([name, label]) =>
+    && !(name === "webhooks" && !mayManageWebhooks())
+    // AI assistants only for whoever the assistant's and MCP's settings answer, as their cards on General were.
+    && !(name === "orgai" && !may("admin:manageServer"))).map(([name, label]) =>
     `<a href="#/${name}"${name === screen ? ' aria-current="page"' : ""}>${h(label)}</a>`).join("");
 
   // On a phone the column is a strip that scrolls sideways, and the page being read may be past its right edge.
@@ -4548,6 +4553,8 @@ function openScreen(surface, screen, folder) {
   if (screen === "organizations") section("organizations", loadTenants, "tnRows");
   if (screen === "general") {
     section("organization", loadOrganizationProfile); loadOrgComments();
+  }
+  if (screen === "orgai") {
     if (typeof mcpSetLoad === "function") mcpSetLoad(may("admin:manageServer"));
     if (typeof asstSetLoad === "function") asstSetLoad(may("admin:manageServer"));
   }
@@ -43859,7 +43866,7 @@ async function showToolbox(name) {
         <input type="checkbox" id="tbMcp" aria-describedby="tbMcpHint"${(t.tags || []).some(x => x.toLowerCase() === "mcp") ? " checked" : ""}>
         <label for="tbMcp">Offer its tools to AI clients</label>
         <p class="hint" id="tbMcpHint">AI assistants connected to this server (MCP clients) can run these tools for the person who
-          connected them, with that person's permissions. Requires <a href="#/general">Organization › General › AI clients</a> › Offer edit tools.</p>
+          connected them, with that person's permissions. Requires <a href="#/orgai">Organization › Settings › AI assistants › AI clients</a> › Offer edit tools.</p>
       </div>
       <p id="tbMcpSays" role="status" aria-live="polite"></p>
     </section>` : ""}

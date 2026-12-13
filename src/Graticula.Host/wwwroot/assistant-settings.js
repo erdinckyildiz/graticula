@@ -1,5 +1,5 @@
 /*
-  Organization › Settings › General › Assistant in Studio — ADR-346 §5.3, ADR-348 §3. The administrator adds connections (an
+  Organization › Settings › AI assistants › Assistant in Studio — ADR-346 §5.3, ADR-348 §3. The administrator adds connections (an
   Anthropic or OpenAI key, or an OpenAI-compatible server's address) and chooses which one each place uses: Studio's
   conversation, Map Viewer's, and the form, Arcade, filter and item-details helpers. A place with no connection has no
   assistant. The setting is the one GET/PUT /admin/settings/assistant stores, sent whole. A key is write-only: the server
@@ -143,7 +143,10 @@
     const what = asstSetInLanguage(asstSetProviderWords(connection.provider));
     if (connection.provider === "compatible") {
       const host = asstSetHost(connection.endpoint);
-      return `${what} at ${host || "an address not set"}${connection.keySet ? ", with a key" : ""}`;
+      // Each form a whole sentence: "{0} at {1}{2}" had only "at" for words, which no catalog takes, and stayed English
+      // in every language (ADR-349 review, 2026-12-14).
+      if (!host) return `${what}, no address set`;
+      return connection.keySet ? `${what} at the address ${host}, with a key` : `${what} at the address ${host}`;
     }
     if (connection.newKey) return `${what}, new key to be checked when you save`;
     if (!connection.keySet) return `${what}, no key set`;

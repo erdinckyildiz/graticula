@@ -138,12 +138,16 @@ Item titles and names elsewhere are not yet all marked (condition 3).
   place's label, a provider's name) passes it through `GraticulaI18n.t` first, and a list of words that each stand
   alone (a member's roles) puts each in an element of its own. A list joined with *and* is written out whole, one
   literal per combination, because the join is English grammar no catalogue holds.
-- **Numbers are still written the English way** (*2,000*), in every language. German and Spanish write *2.000*,
-  Turkish *2.000*, Hindi and Arabic group differently again. Dates follow the reader's language (`i18n.js` gives
-  `toLocale…String` the chosen language when a script names none); numbers do not, because most are formatted with
-  `toLocaleString()` on a server-supplied figure in sentences whose English the tests compare. **Open, recommended:**
-  the same wrapper for `Number.prototype.toLocaleString`, with Arabic's digits kept Latin (`ar-u-nu-latn`) as dates'
-  are, once a reader confirms the digit grouping reads right in each language.
+- **Numbers are written in a style the reader chooses, apart from the language** (owner, 2026-12-14: *"Sayılar için
+  nokta ile mi ayrılır virgülle mi seçeneğini bir yere koyalım"*). The user menu's *Numbers* has *As the language
+  writes them* (the default), *1,234.5*, *1.234,5* and *1 234,5*, kept in this browser as `graticula-numbers` beside
+  the language. `i18n.js` gives `Number.prototype.toLocaleString` and `Intl.NumberFormat` that style wherever a
+  script names no locale or names `en-US` — which scripts name so that a sentence they build reads the same under
+  test — and keeps a locale a script names for a reason of its own (a dashboard widget's format). Arabic's digits
+  stay Latin (`ar-u-nu-latn`), as its dates' do. English with no choice made is the browser's own, as before.
+  A plural is chosen from the number as written in that style, so *1.000 Elemente* is a thousand. Display only: no
+  script reads a number back from the page, and a typed number is read by `ntParseNumber`, which takes either mark
+  (ADR-312), so the choice changes nothing that is stored or sent.
 
 ## 7. Assumptions this decision rests on
 
@@ -194,4 +198,4 @@ None recorded. The owner chose the outcome and delegated the means.
    Arabic, and the drawers, switches and map controls that opened from the wrong side in Arabic. After the fixes no
    English is left on those screens but names, product names (Studio, MCP, Claude) and the fixture's own model names,
    and no script errors. **What is open:** Scene, Dashboards, the form app, the Server pages and the dark theme have
-   not been shot in any of the five; numbers (§6).
+   not been shot in any of the five.
