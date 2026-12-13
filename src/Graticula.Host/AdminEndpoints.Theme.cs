@@ -39,14 +39,13 @@ internal static partial class AdminEndpoints
         app.MapGet("/admin/settings/theme", ThemeSettingAsync);
         app.MapPut("/admin/settings/theme", SetThemeSettingAsync);
 
-        // Under every surface, as surface.js is, because the console's page names its surface in <base href>; only
-        // Studio's answers with a theme (ADR-350 §3). No file of either name exists in wwwroot, so the file server
-        // falls through to these.
+        // Under every surface, as surface.js is, because the console's page names its surface in <base href>. The same
+        // bytes under each (ADR-034 condition 2, which OneCopyAcrossSurfacesTests holds): the rules keep themselves off
+        // Server and System by their selectors (ADR-350 §5.3), not by which address answered. No file of either name
+        // exists in wwwroot, so the file server falls through to these.
         foreach (string surface in (string[])["/server", "/studio", "/system"])
         {
-            bool studio = surface == "/studio";
-            app.MapGet($"{surface}/org-theme.css", (HttpContext context, IServerSettingStore store, CancellationToken cancellation) =>
-                ThemeCssAsync(context, store, studio, cancellation));
+            app.MapGet($"{surface}/org-theme.css", ThemeCssAsync);
             app.MapGet($"{surface}/org-logo.img", ThemeLogoAsync);
         }
     }
@@ -148,27 +147,18 @@ internal static partial class AdminEndpoints
     /// The stylesheet every Studio page loads: empty for Graticula's own theme, the organisation's colours otherwise.
     /// Asked about on every page load and answered 304 when nothing changed, as the console's own stylesheet is.
     /// </summary>
-    private static async Task ThemeCssAsync(HttpContext context, IServerSettingStore store, bool studio, CancellationToken cancellation)
+    private static async Task ThemeCssAsync(HttpContext context, IServerSettingStore store, CancellationToken cancellation)
     {
-        string css;
+        StoredSetting? stored = await store.ReadAsync(OrganizationTheme.Setting, cancellation).ConfigureAwait(false);
+        StoredSetting? logo = await store.ReadAsync(OrganizationTheme.LogoSetting, cancellation).ConfigureAwait(false);
+        (string, int)? shown = null;
 
-        if (!studio)
+        if (logo is not null && OrganizationTheme.CheckLogo(logo.Value, out _, out _, out int width) is null)
         {
-            css = "/* Server and System keep the product's own look (ADR-350 section 3). */\n";
+            shown = ($"/studio/org-logo.img?v={logo.ChangedAt.ToUnixTimeMilliseconds()}", width);
         }
-        else
-        {
-            StoredSetting? stored = await store.ReadAsync(OrganizationTheme.Setting, cancellation).ConfigureAwait(false);
-            StoredSetting? logo = await store.ReadAsync(OrganizationTheme.LogoSetting, cancellation).ConfigureAwait(false);
-            (string, int)? shown = null;
 
-            if (logo is not null && OrganizationTheme.CheckLogo(logo.Value, out _, out _, out int width) is null)
-            {
-                shown = ($"/studio/org-logo.img?v={logo.ChangedAt.ToUnixTimeMilliseconds()}", width);
-            }
-
-            css = OrganizationTheme.Css(OrganizationTheme.Read(stored?.Value), shown, ThemeRules.Value);
-        }
+        string css = OrganizationTheme.Css(OrganizationTheme.Read(stored?.Value), shown, ThemeRules.Value);
 
         string tag = $"\"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(css)))[..16]}\"";
         context.Response.Headers.CacheControl = "no-cache";

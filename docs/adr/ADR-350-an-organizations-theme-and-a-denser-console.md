@@ -124,8 +124,12 @@ identity, not of density. The map pages (Map Viewer, Scene Viewer, Dashboards) k
 ### 5.3 Studio only
 
 The theme is drawn on Studio's pages — the console under `/studio/`, Map Viewer, Scene Viewer and Dashboards — and not on
-Server or System. `/server/org-theme.css` and `/system/org-theme.css` answer nothing, and the rules are scoped away from
-`[data-surface="server"]` and `[data-surface="system"]`. **INFERRED**, listed for the owner: ArcGIS's organization theme
+Server or System. The rules are scoped away from `[data-surface="server"]` and `[data-surface="system"]`; the stylesheet
+is the same bytes under `/server/`, `/studio/` and `/system/`, because ADR-034 condition 2 holds the console's assets to
+one copy across surfaces and `OneCopyAcrossSurfacesTests` checks it. That test's count of the page's own stylesheets
+names `org-theme.css` as its one exception: it is not a second copy of the product's stylesheet but the server's rendering
+of an organization's data. (The first version answered nothing under `/server/` and `/system/`; CI's conformance suite
+refused it.) **INFERRED**, listed for the owner: ArcGIS's organization theme
 dresses the portal and not Server Manager; System is the deployment's, not an organization's; and two looks tell the
 operator which surface they are in.
 
