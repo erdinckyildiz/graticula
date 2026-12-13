@@ -163,20 +163,20 @@ internal sealed partial class InstallationReport : BackgroundService
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information,
+        [LoggerMessage(EventId = 3155, Level = LogLevel.Information,
             Message = "Installation report: on. Once a week this server sends a random id and its version to {Host}; GRATICULA_TELEMETRY=off turns it off (ADR-352).")]
         public static partial void On(ILogger logger, string host);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Installation report: off.")]
+        [LoggerMessage(EventId = 3156, Level = LogLevel.Information, Message = "Installation report: off.")]
         public static partial void Off(ILogger logger);
 
-        [LoggerMessage(Level = LogLevel.Debug, Message = "Installation report sent to {Host}.")]
+        [LoggerMessage(EventId = 3157, Level = LogLevel.Debug, Message = "Installation report sent to {Host}.")]
         public static partial void Reported(ILogger logger, string host);
 
-        [LoggerMessage(Level = LogLevel.Debug, Message = "Installation report answered {Status} by {Host}. Tried again tomorrow.")]
+        [LoggerMessage(EventId = 3158, Level = LogLevel.Debug, Message = "Installation report answered {Status} by {Host}. Tried again tomorrow.")]
         public static partial void Answered(ILogger logger, int status, string host);
 
-        [LoggerMessage(Level = LogLevel.Debug, Message = "Installation report not sent: {Reason}. Tried again tomorrow.")]
+        [LoggerMessage(EventId = 3159, Level = LogLevel.Debug, Message = "Installation report not sent: {Reason}. Tried again tomorrow.")]
         public static partial void Failed(ILogger logger, string reason);
     }
 }
