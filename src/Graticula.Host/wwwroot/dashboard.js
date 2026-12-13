@@ -1066,6 +1066,19 @@
   }
   window.addEventListener("hashchange", () => { if (!state.designing) followAddress(false); });
 
+  /** Takes the URL parameters this dashboard reads out of the address, without a reload or a history entry. */
+  function dropAddressFilters() {
+    const names = new Set([...((state.model && state.model.urlSources) || new Map()).values()].map(s => s.label.toLowerCase()));
+    if (!names.size) return;
+    const keep = text => text.replace(/^[?#]/, "").split("&").filter(p => p && !names.has(decodeURIComponent(p.split("=")[0] || "").toLowerCase())).join("&");
+    const url = new URL(location.href);
+    const hash = keep(url.hash);
+    const search = keep(url.search);
+    url.hash = hash ? `#${hash}` : "";
+    url.search = search ? `?${search}` : "";
+    if (url.href !== location.href) history.replaceState(history.state, "", url.href);
+  }
+
   // --------------------------------------------------------------------------------------------- downloads
 
   const DOWNLOAD_CAP = 50000;
@@ -2699,6 +2712,7 @@
       await letGoOnMap(id);
       await redrawTargets(id);
     }
+    dropAddressFilters();
     say(Object.keys(defaults).length ? "Selections reset to their defaults." : "Every selection was cleared.");
     $("dbRefresh").focus();
   });

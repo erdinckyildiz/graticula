@@ -314,3 +314,18 @@ and showed the links behind its header menu. Two differences were seen and are l
 
 - ArcGIS fills the area under a `lineSeries` that has no `fillSymbol`; Graticula draws the line alone.
 - ArcGIS shows the side panel's selectors collapsed, each a line naming its placeholder; Graticula shows them open.
+
+**Reviewed by the UX lead the same night** (verdict *rework*). Fixed and checked again on the fixture:
+
+- *Clear* also removes the URL parameters from the address, so a cleared dashboard stays cleared after reloading.
+- The Arcade *Check* runs the expression on a row of the layer, with that layer's fields, and marks a failing
+  expression as invalid.
+- The named-periods hint lists the periods viewers choose from and says which one is chosen on opening.
+- On a phone the selector options use the full height and width, with 44 px targets.
+- The download bar's border and the error style use the page tokens, so they hold in the dark theme.
+
+One finding was **not taken**: the review asked that a URL parameter show its value inside the selector it filters.
+ArcGIS keeps a URL parameter as a separate source, combined with the selector by *and*. Graticula does the same,
+and the *Filtered by* line names it. Showing it in the selector would make it look like a choice the viewer can undo
+there, which it is not. Left as minor: an error per line for header links, the meaning of *Columns*, where focus
+goes after a widget's *Clear*, and part of the copy notes.

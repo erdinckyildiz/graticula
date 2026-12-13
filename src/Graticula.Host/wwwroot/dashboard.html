@@ -339,7 +339,7 @@
   .dbSelector fieldset > .dbSearch, .dbSelector fieldset > .opts { flex: 1 1 100%; }
   .dbSearch input { width: 100%; min-height: 32px; box-sizing: border-box; padding: 4px 8px; font: inherit; font-size: 13px; }
   .dbDownloads { flex: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding-top: 4px; }
-  .dbDownloads button { min-height: 28px; padding: 2px 10px; font: inherit; font-size: 12.5px; border: 1px solid var(--rule); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
+  .dbDownloads button { min-height: 28px; padding: 2px 10px; font: inherit; font-size: 12.5px; border: 1px solid var(--control-edge, var(--rule)); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
   .dbDownloads button:disabled { opacity: .6; cursor: progress; }
   .dbSelector select[multiple] { min-height: 90px; }
 
@@ -377,6 +377,7 @@
   #dbDesign button.danger:hover { background: var(--alert-soft); color: var(--alert); border-color: var(--alert); }
   .ddPhoneOnly { display: none; }
   #dbDesignSays.bad { color: var(--alert); }
+  #dbDesign .ddBad { color: var(--alert); }
   #dbDesign .ddErr { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: var(--alert); }
   #dbDesign .ddWarn { flex-basis: 100%; }
   #dbDesign [aria-invalid="true"] { border-color: var(--alert); }
@@ -406,6 +407,9 @@
     html, body { height: auto; }
     #dbMain { padding: 8px 12px; overflow: visible; }
     #dbLayout { display: block; min-height: 0; }
+    #dbHeaderSelectors .dbSelector .opts { max-height: none; }
+    #dbHeaderSelectors .dbWidget, #dbHeaderSelectors .dbSelector, #dbHeaderSelectors .dbSearch { width: 100%; }
+    .dbButtonBar button, .dbDownloads button { min-height: 44px; }
     .dbStack { display: flex; flex-direction: column !important; }
     .dbCell { flex: none !important; }
     .dbCell.fixed > .dbWidget, .dbCell.fixed > .dbTabs { height: var(--phone-h, 220px); }
