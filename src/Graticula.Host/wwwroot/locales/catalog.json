@@ -144,7 +144,7 @@
 "console.js:35591"
 ],
 "(max-width: 720px)": [
-"console.js:44403"
+"console.js:44417"
 ],
 "(max-width: 760px)": [
 "console.js:4086",
@@ -201,8 +201,8 @@
 "console.js:21125"
 ],
 "(schema {0})": [
-"console.js:44269",
-"console.js:44270"
+"console.js:44283",
+"console.js:44284"
 ],
 "(shown when online)": [
 "forms/fill.js:414",
@@ -379,10 +379,10 @@
 "webmap.js:3924"
 ],
 "1 machine, not serving": [
-"console.js:44101"
+"console.js:44115"
 ],
 "1 machine, serving": [
-"console.js:44101"
+"console.js:44115"
 ],
 "1 model": [
 "assistant-settings.js:121",
@@ -630,7 +630,7 @@
 "console.js:17402"
 ],
 "A collaboration starts with an invitation to another organization on this server, by its address. Once its administrator accepts, each of your groups that admits partner organizations can take its members, and its groups can take yours.": [
-"console.js:42447"
+"console.js:42461"
 ],
 "A color per value": [
 "webmap.js:1474"
@@ -675,7 +675,7 @@
 "form-related.js:89"
 ],
 "A feature service has at most ten webhooks. Delete one to create another.": [
-"console.js:43099"
+"console.js:43113"
 ],
 "A feature was read into the sample.": [
 "webmap-form.js:697"
@@ -745,7 +745,7 @@
 "console.js:32156"
 ],
 "A host name no organization lists is refused.": [
-"console.js:41886"
+"console.js:41900"
 ],
 "A host, or a host and a port after a comma — db.example.org or db.example.org,5433 — as Pro shows it in the connection's properties.": [
 "console.js:26342"
@@ -777,10 +777,10 @@
 "console.js:11658"
 ],
 "A layer's contingent values changed": [
-"console.js:42858"
+"console.js:42872"
 ],
 "A layer's fields changed": [
-"console.js:42857"
+"console.js:42871"
 ],
 "A layer, drawn on a map": [
 "console.js:29665"
@@ -1080,7 +1080,7 @@
 "console.js:12743"
 ],
 "A service may have ten.": [
-"console.js:43113"
+"console.js:43127"
 ],
 "A service needs a name. Every layer you ticked goes inside it, and it becomes part of the": [
 "console.js:30694"
@@ -1113,7 +1113,7 @@
 "analysis.js:201"
 ],
 "A stopped machine answers": [
-"console.js:44162"
+"console.js:44176"
 ],
 "A stopped service draws nothing. Its picture comes back when it is started.": [
 "console.js:10410"
@@ -1180,7 +1180,7 @@
 "console.js:31289"
 ],
 "A toolbox written against grapy,": [
-"console.js:43669"
+"console.js:43683"
 ],
 "A unique-value renderer is the list of a field's distinct values and a class-breaks renderer is a set of bounds computed from its distribution. This form knew how to draw a class and not how to find one: it made one class whose value was the empty string, or one bound of zero and an \"Add a class\" button that added one to it. The values were always a query away and nothing asked. -->": [
 "console.js:11924"
@@ -1204,10 +1204,10 @@
 "console.js:28431"
 ],
 "A webhook posts a message to another system whenever an item, group, member or role of this organization changes, so an integration can act on it instead of asking again and again.": [
-"console.js:43111"
+"console.js:43125"
 ],
 "A webhook posts a message to another system whenever features of this service are created, updated or deleted, naming the layer and the object IDs.": [
-"console.js:43112"
+"console.js:43126"
 ],
 "A while condition": [
 "arcade.js:1005"
@@ -1260,10 +1260,10 @@
 "index.html:1424"
 ],
 "AI assistants connected to this server (MCP clients) can run these tools for the person who connected them, with that person's permissions. Requires": [
-"console.js:43849"
+"console.js:43863"
 ],
 "AI clients": [
-"console.js:43849"
+"console.js:43863"
 ],
 "AI clients (MCP)": [
 "index.html:1545"
@@ -1312,20 +1312,20 @@
 "index.html:1672"
 ],
 "Accept {0}'s invitation": [
-"console.js:42460",
-"console.js:42560"
+"console.js:42474",
+"console.js:42574"
 ],
 "Accepted when": [
 "form-designer.js:937"
 ],
 "Accepting lets your groups and theirs take each other's members. Declining removes the invitation; they can": [
-"console.js:42457"
+"console.js:42471"
 ],
 "Accepting lets your groups and theirs take each other's members. Declining removes the invitation; they can send another.": [
-"console.js:42457"
+"console.js:42471"
 ],
 "Accept…": [
-"console.js:42460"
+"console.js:42474"
 ],
 "Access constraints": [
 "console.js:40319"
@@ -1356,7 +1356,7 @@
 "console.js:2418"
 ],
 "Account{0}": [
-"console.js:44537"
+"console.js:44551"
 ],
 "Accurate to": [
 "forms/fill.js:3113"
@@ -1394,12 +1394,12 @@
 "console.js:21346"
 ],
 "Activate": [
-"console.js:43144"
+"console.js:43158"
 ],
 "Active": [
-"console.js:41867",
-"console.js:42324",
-"console.js:43127"
+"console.js:41881",
+"console.js:42338",
+"console.js:43141"
 ],
 "Active: send messages from now on": [
 "index.html:4228"
@@ -1421,7 +1421,7 @@
 "console.js:40089"
 ],
 "Add a comment": [
-"console.js:44986"
+"console.js:45000"
 ],
 "Add a condition": [
 "form-designer.js:989"
@@ -1517,7 +1517,7 @@
 "scene.html:499"
 ],
 "Add comment": [
-"console.js:44986"
+"console.js:45000"
 ],
 "Add favorite": [
 "console.js:10641",
@@ -1648,7 +1648,7 @@
 "Added": [
 "assistant-studio.js:47",
 "console.js:20567",
-"console.js:42843"
+"console.js:42857"
 ],
 "Added an attachment": [
 "assistant-studio.js:186"
@@ -1777,14 +1777,14 @@
 "arcade.js:3378"
 ],
 "All changes": [
-"console.js:42901"
+"console.js:42915"
 ],
 "All classes": [
 "console.js:11924"
 ],
 "All events": [
-"console.js:42904",
-"console.js:43281"
+"console.js:42918",
+"console.js:43295"
 ],
 "All groups": [
 "console.js:561",
@@ -1851,7 +1851,7 @@
 "mcp-catalog-studio.js:137"
 ],
 "Also kept as it is:": [
-"console.js:43277"
+"console.js:43291"
 ],
 "Also members of any organization on this server": [
 "console.js:1313"
@@ -2025,16 +2025,16 @@
 "arcade.js:1113"
 ],
 "An organization may have {0} that have not ended. Invitations to this organization appear here too, for you to accept or decline.": [
-"console.js:42447"
+"console.js:42461"
 ],
 "An organization needs a key: it names it to this server.": [
-"console.js:41984"
+"console.js:41998"
 ],
 "An organization needs a name: it is what its people see at the top of every page.": [
-"console.js:41963"
+"console.js:41977"
 ],
 "An organization's webhooks are managed by an administrator who may manage its security and view all of its content.": [
-"console.js:43184"
+"console.js:43198"
 ],
 "An override can draw icons with icon-image only from this sheet, and the server checks each against the other, so the two sit together at the foot of the rail and fold the same way. Stamped with the service's name by drawSymStrip, like the override above. -->": [
 "console.js:11924"
@@ -2540,7 +2540,7 @@
 "form-attachments.js:136"
 ],
 "Attachments added": [
-"console.js:42856"
+"console.js:42870"
 ],
 "Attachments are off.": [
 "console.js:21557"
@@ -2549,22 +2549,22 @@
 "console.js:21557"
 ],
 "Attachments deleted": [
-"console.js:42857"
+"console.js:42871"
 ],
 "Attachments replaced": [
-"console.js:42856"
+"console.js:42870"
 ],
 "Attachments:": [
 "console.js:11597"
 ],
 "AttachmentsCreated": [
-"console.js:42856"
+"console.js:42870"
 ],
 "AttachmentsDeleted": [
-"console.js:42857"
+"console.js:42871"
 ],
 "AttachmentsUpdated": [
-"console.js:42856"
+"console.js:42870"
 ],
 "Attribute that lists their groups": [
 "console.js:2636"
@@ -2662,7 +2662,7 @@
 "console.js:32854"
 ],
 "Back to {0}": [
-"console.js:44515"
+"console.js:44529"
 ],
 "Back to {0} in the services directory": [
 "map.js:74",
@@ -3260,7 +3260,7 @@
 "locator-studio.js:664"
 ],
 "Change {0}": [
-"console.js:41896"
+"console.js:41910"
 ],
 "Change “{0}”": [
 "console.js:28203"
@@ -3339,7 +3339,7 @@
 "webmap.js:1532"
 ],
 "Change…": [
-"console.js:41853"
+"console.js:41867"
 ],
 "Changing a record from the Inbox:": [
 "forms/fill.js:5361"
@@ -3463,7 +3463,7 @@
 ],
 "Choose a layer": [
 "analysis.js:192",
-"console.js:43819",
+"console.js:43833",
 "dashboard-designer.js:542"
 ],
 "Choose a line layer": [
@@ -3544,7 +3544,7 @@
 "console.js:9911"
 ],
 "Choose at least one of the events listed.": [
-"console.js:43334"
+"console.js:43348"
 ],
 "Choose at least one tool besides the {0} every catalog includes.": [
 "mcp-catalog-studio.js:225"
@@ -3857,10 +3857,10 @@
 "Collaborations": [
 "console.js:3597",
 "console.js:3611",
-"console.js:43599"
+"console.js:43613"
 ],
 "Collaborations that have not ended, of the most an organization may have": [
-"console.js:42433"
+"console.js:42447"
 ],
 "Collapse": [
 "console.js:24507"
@@ -3926,25 +3926,25 @@
 "form-info.js:45"
 ],
 "Comment deleted": [
-"console.js:42845"
+"console.js:42859"
 ],
 "Comment edited": [
-"console.js:42845"
+"console.js:42859"
 ],
 "Commented on": [
-"console.js:42845"
+"console.js:42859"
 ],
 "Comments": [
-"console.js:44921"
+"console.js:44935"
 ],
 "Comments are turned off in this organization.": [
-"console.js:44985"
+"console.js:44999"
 ],
 "Comments on items": [
 "index.html:1314"
 ],
 "Comments{0}": [
-"console.js:44993"
+"console.js:45007"
 ],
 "Common name (CN) in the subject — as ArcGIS's Subject": [
 "console.js:2712"
@@ -4223,7 +4223,7 @@
 "console.js:17352"
 ],
 "Could not read its deliveries: {0}": [
-"console.js:43063"
+"console.js:43077"
 ],
 "Could not read its layers while it is stopped. Start it to see what deleting removes.": [
 "console.js:11334"
@@ -4235,17 +4235,17 @@
 "store-ha.js:264"
 ],
 "Could not read this organization's collaborations: {0}": [
-"console.js:42420"
+"console.js:42434"
 ],
 "Could not read whether it is kept warm: {0}": [
 "console.js:22696"
 ],
 "Could not read your layers: {0}.": [
 "analysis.js:190",
-"console.js:43822"
+"console.js:43836"
 ],
 "Could not read {0} webhooks: {1}": [
-"console.js:43104"
+"console.js:43118"
 ],
 "Could not sign out: {0}. The session is still open — the": [
 "console.js:35130"
@@ -4392,10 +4392,10 @@
 "locator-studio.js:364"
 ],
 "Create one with its payload URL and the events it is for. {0}": [
-"console.js:43108"
+"console.js:43122"
 ],
 "Create organization": [
-"console.js:41897",
+"console.js:41911",
 "index.html:2166"
 ],
 "Create report": [
@@ -4422,11 +4422,11 @@
 ],
 "Create webhook": [
 "console.js:12743",
-"console.js:43380",
-"console.js:43381"
+"console.js:43394",
+"console.js:43395"
 ],
 "Create webhook for {0}": [
-"console.js:43380"
+"console.js:43394"
 ],
 "CreateBuffers": [
 "analysis.js:33",
@@ -4436,7 +4436,7 @@
 "Created": [
 "console.js:30285",
 "console.js:36390",
-"console.js:42846"
+"console.js:42860"
 ],
 "Created by": [
 "console.js:20881"
@@ -4457,7 +4457,7 @@
 "scene.js:1508"
 ],
 "Creating…": [
-"console.js:41998",
+"console.js:42012",
 "dashboard-studio.js:49",
 "mcp-catalog-studio.js:232"
 ],
@@ -4659,7 +4659,7 @@
 ],
 "Dates": [
 "console.js:28131",
-"console.js:42355"
+"console.js:42369"
 ],
 "Day": [
 "arcade.js:1888",
@@ -4676,10 +4676,10 @@
 "console.js:1816"
 ],
 "Deactivate": [
-"console.js:43144"
+"console.js:43158"
 ],
 "Deactivated by server": [
-"console.js:43128"
+"console.js:43142"
 ],
 "Dec": [
 "forms/xlsform-eval.js:680"
@@ -4695,16 +4695,16 @@
 ],
 "Decline": [
 "assistant-studio.js:924",
-"console.js:42755"
+"console.js:42769"
 ],
 "Decline {0}'s invitation": [
-"console.js:42461"
+"console.js:42475"
 ],
 "Decline {0}'s invitation?": [
-"console.js:42753"
+"console.js:42767"
 ],
 "Decline…": [
-"console.js:42461"
+"console.js:42475"
 ],
 "Decode": [
 "arcade.js:1405",
@@ -4718,9 +4718,9 @@
 "forms/fill.js:375"
 ],
 "Default": [
+"console.js:41778",
 "form-designer.js:827",
-"forms/fill.js:6421",
-"org-theme.js:95"
+"forms/fill.js:6421"
 ],
 "Default (12/21/1997 6:00 PM)": [
 "webmap-popup-designer.js:228",
@@ -4780,7 +4780,7 @@
 "assistant-studio.js:195"
 ],
 "Delete comment": [
-"console.js:45118"
+"console.js:45132"
 ],
 "Delete everything": [
 "index.html:4341"
@@ -4819,10 +4819,10 @@
 "console.js:28264"
 ],
 "Delete the ended collaboration with {0}": [
-"console.js:42477"
+"console.js:42491"
 ],
 "Delete the ended collaboration with {0}?": [
-"console.js:42746"
+"console.js:42760"
 ],
 "Delete the field \"{0}\" from {1}?\\n\\n": [
 "console.js:9661"
@@ -4852,10 +4852,10 @@
 "console.js:31955"
 ],
 "Delete the toolbox {0}? It and its service go to the recycle bin": [
-"console.js:43940"
+"console.js:43954"
 ],
 "Delete the webhook {0}?": [
-"console.js:43225"
+"console.js:43239"
 ],
 "Delete their own groups": [
 "console.js:3391"
@@ -4864,7 +4864,7 @@
 "console.js:6847"
 ],
 "Delete this comment?": [
-"console.js:45115"
+"console.js:45129"
 ],
 "Delete this group": [
 "console.js:1228"
@@ -4886,10 +4886,10 @@
 "console.js:36792"
 ],
 "Delete webhook": [
-"console.js:43227"
+"console.js:43241"
 ],
 "Delete your comment?": [
-"console.js:45115"
+"console.js:45129"
 ],
 "Delete {0}": [
 "console.js:18189"
@@ -4913,7 +4913,7 @@
 "console.js:5589"
 ],
 "Delete {0}'s comment?": [
-"console.js:45115"
+"console.js:45129"
 ],
 "Delete {0}?": [
 "console.js:18187",
@@ -4948,8 +4948,8 @@
 ],
 "Delete…": [
 "console.js:36115",
-"console.js:42477",
-"console.js:43129"
+"console.js:42491",
+"console.js:43143"
 ],
 "Deleting": [
 "console.js:36486",
@@ -4991,10 +4991,10 @@
 "console.js:922"
 ],
 "Delivered": [
-"console.js:43048"
+"console.js:43062"
 ],
 "Deliveries": [
-"console.js:43129"
+"console.js:43143"
 ],
 "Densify": [
 "arcade.js:2963",
@@ -5116,7 +5116,7 @@
 "console.js:7331"
 ],
 "Disabled": [
-"console.js:42848",
+"console.js:42862",
 "index.html:3143"
 ],
 "Disabling tasks…": [
@@ -5304,7 +5304,7 @@
 "console.js:28051"
 ],
 "Down": [
-"console.js:44080",
+"console.js:44094",
 "webmap-popup-designer.js:248",
 "webmap-popup-designer.js:284"
 ],
@@ -5336,7 +5336,7 @@
 "forms/fill.js:368"
 ],
 "Download metadata": [
-"console.js:44963"
+"console.js:44977"
 ],
 "Download the answers the filter shows as": [
 "console.js:37750"
@@ -5510,7 +5510,7 @@
 "form-designer.js:93"
 ],
 "Dropped": [
-"console.js:43051"
+"console.js:43065"
 ],
 "Dropping the scratch database": [
 "backups-restore.js:44"
@@ -5578,7 +5578,7 @@
 "console.js:24877"
 ],
 "Each machine keeps its own server directories:": [
-"console.js:44187"
+"console.js:44201"
 ],
 "Each member edits only what they put in.": [
 "index.html:2305"
@@ -5593,7 +5593,7 @@
 "index.html:1505"
 ],
 "Each message names the layer and the object IDs that changed.": [
-"console.js:43291"
+"console.js:43305"
 ],
 "Each of the three opens with *this* layer, and it took a revision to say so.": [
 "console.js:9078"
@@ -5672,7 +5672,7 @@
 "mcp-catalog-studio.js:139"
 ],
 "Edit webhook {0}": [
-"console.js:43379"
+"console.js:43393"
 ],
 "Edit {0}": [
 "assistant-settings.js:599",
@@ -5737,7 +5737,7 @@
 ],
 "Edit…": [
 "console.js:26209",
-"console.js:43129"
+"console.js:43143"
 ],
 "Eight connections is the most. Remove one to add another.": [
 "index.html:1442"
@@ -5851,7 +5851,7 @@
 "console.js:7348"
 ],
 "Enabled": [
-"console.js:42849",
+"console.js:42863",
 "console.js:7084"
 ],
 "End": [
@@ -5860,7 +5860,7 @@
 "console.js:25678"
 ],
 "End collaboration": [
-"console.js:42727",
+"console.js:42741",
 "index.html:1715"
 ],
 "End of the time window": [
@@ -5870,26 +5870,26 @@
 "index.html:1702"
 ],
 "End the collaboration with {0}": [
-"console.js:42469"
+"console.js:42483"
 ],
 "End the collaboration with {0}?": [
-"console.js:42682"
+"console.js:42696"
 ],
 "Ended": [
-"console.js:42327",
-"console.js:42474"
+"console.js:42341",
+"console.js:42488"
 ],
 "Ended on": [
-"console.js:42348"
+"console.js:42362"
 ],
 "Ending…": [
-"console.js:42715"
+"console.js:42729"
 ],
 "Endpoint": [
 "console.js:27282"
 ],
 "End…": [
-"console.js:42469"
+"console.js:42483"
 ],
 "English": [
 "console.js:40262"
@@ -5950,13 +5950,13 @@
 "console.js:35027"
 ],
 "Enter the full address, starting with https://, in at most 2,048 characters.": [
-"console.js:43330"
+"console.js:43344"
 ],
 "Enter the full address, starting with https://.": [
-"console.js:43416"
+"console.js:43430"
 ],
 "Enter the payload URL its messages are posted to.": [
-"console.js:43409"
+"console.js:43423"
 ],
 "Enter the server's address, starting with https:// or http://.": [
 "assistant-settings.js:196"
@@ -6033,12 +6033,12 @@
 "console.js:38536"
 ],
 "Event": [
-"console.js:43067"
+"console.js:43081"
 ],
 "Events": [
-"console.js:43116",
-"console.js:43281",
-"console.js:43291"
+"console.js:43130",
+"console.js:43295",
+"console.js:43305"
 ],
 "Every address this server answers has a rule that decides who may reach it. The figure to watch is": [
 "index.html:1975"
@@ -6050,7 +6050,7 @@
 "mcp-catalog-studio.js:150"
 ],
 "Every change this server reports to items, groups, members and roles.": [
-"console.js:43281"
+"console.js:43295"
 ],
 "Every column of every log is already on screen; what is left is a JSON object whose keys differ per source, and a panel that reformatted it per source would be three renderers for something a reader opens once in fifty rows. -->": [
 "console.js:35731"
@@ -6087,7 +6087,7 @@
 "webmap-form.js:173"
 ],
 "Every host name no other organization lists": [
-"console.js:41847"
+"console.js:41861"
 ],
 "Every image already has a date.": [
 "console.js:39933"
@@ -6120,7 +6120,7 @@
 "locator-order.js:129"
 ],
 "Every machine now runs version {0}; the rolling upgrade is complete.": [
-"console.js:44319"
+"console.js:44333"
 ],
 "Every machine of the site stops answering until it is done; the database is restored into a new one and swapped in, and the one it replaces is kept under a name that says so. With the server stopped,": [
 "index.html:1265"
@@ -6229,13 +6229,13 @@
 "console.js:40528"
 ],
 "Everyone who can open this item reads it. Up to {0} characters.": [
-"console.js:44986"
+"console.js:45000"
 ],
 "Everyone {0} puts in this group becomes an administrator here at their next sign-in.": [
 "console.js:2879"
 ],
 "Everything": [
-"console.js:44651",
+"console.js:44665",
 "console.js:5479",
 "console.js:6030"
 ],
@@ -6343,7 +6343,7 @@
 ],
 "Failed": [
 "backups-restore.js:118",
-"console.js:43049"
+"console.js:43063"
 ],
 "Failover is automatic: the standby is promoted when it and every machine of the site agree the primary is lost.": [
 "store-ha.js:247"
@@ -6444,7 +6444,7 @@
 "console.js:23050"
 ],
 "FeatureServiceDefinitionChanged": [
-"console.js:42859"
+"console.js:42873"
 ],
 "FeatureSet": [
 "arcade-featureset.js:276",
@@ -6499,37 +6499,37 @@
 "console.js:7375"
 ],
 "Features created": [
-"console.js:42854"
+"console.js:42868"
 ],
 "Features deleted": [
-"console.js:42855"
+"console.js:42869"
 ],
 "Features drawn in this browser, in a style chosen here rather than the layer's": [
 "view.js:835"
 ],
 "Features edited (any of the three)": [
-"console.js:42855"
+"console.js:42869"
 ],
 "Features per page": [
 "console.js:12743"
 ],
 "Features updated": [
-"console.js:42854"
+"console.js:42868"
 ],
 "FeaturesCreated": [
-"console.js:42854",
-"console.js:43369"
+"console.js:42868",
+"console.js:43383"
 ],
 "FeaturesDeleted": [
-"console.js:42855",
-"console.js:43369"
+"console.js:42869",
+"console.js:43383"
 ],
 "FeaturesEdited": [
-"console.js:42855"
+"console.js:42869"
 ],
 "FeaturesUpdated": [
-"console.js:42854",
-"console.js:43369"
+"console.js:42868",
+"console.js:43383"
 ],
 "Feb": [
 "forms/xlsform-eval.js:680"
@@ -6690,7 +6690,7 @@
 "webmap.js:1394"
 ],
 "Filters": [
-"console.js:44655",
+"console.js:44669",
 "dashboard.html:415",
 "dashboard.js:1860"
 ],
@@ -7201,7 +7201,7 @@
 "raster-save.js:67"
 ],
 "Give it at least one host name: it is the only way its people reach it.": [
-"console.js:41969"
+"console.js:41983"
 ],
 "Give it media of its own": [
 "webmap-popup-designer.js:369"
@@ -7254,10 +7254,10 @@
 "stream-core.js:103"
 ],
 "Give the webhook a name of at most 256 characters.": [
-"console.js:43328"
+"console.js:43342"
 ],
 "Give the webhook a name.": [
-"console.js:43408"
+"console.js:43422"
 ],
 "Give them an account with the role below. {0}": [
 "console.js:2457"
@@ -7266,7 +7266,7 @@
 "console.js:18004"
 ],
 "Given to another owner": [
-"console.js:42844"
+"console.js:42858"
 ],
 "Global — the whole earth": [
 "scene.html:608"
@@ -7333,7 +7333,7 @@
 "console.js:16447"
 ],
 "Graticula:ServerDirectories": [
-"console.js:44187"
+"console.js:44201"
 ],
 "Graticula__ClientCertificates__Authorities": [
 "console.js:2717",
@@ -7491,10 +7491,10 @@
 "console.js:7563"
 ],
 "Groups that admit partner organizations take members of these while the collaboration is active. Suspended": [
-"console.js:42463"
+"console.js:42477"
 ],
 "Groups that admit partner organizations take members of these while the collaboration is active. Suspended keeps who is in and lets nobody new in.": [
-"console.js:42463"
+"console.js:42477"
 ],
 "Groups this changes": [
 "index.html:1707"
@@ -8072,10 +8072,10 @@
 "webmap-form.js:272"
 ],
 "In {0} you see only what it shares with you: through its groups, with every organization on this server, or publicly.": [
-"console.js:41818"
+"console.js:41832"
 ],
 "Inactive": [
-"console.js:43128"
+"console.js:43142"
 ],
 "Inbox": [
 "console.js:37323",
@@ -8133,7 +8133,7 @@
 "analysis.js:366"
 ],
 "Input": [
-"console.js:43871",
+"console.js:43885",
 "webmap-form.js:356"
 ],
 "Inputs": [
@@ -8197,19 +8197,19 @@
 "scene.js:302"
 ],
 "Invitation sent to {0}. It waits until their administrator accepts it": [
-"console.js:42542"
+"console.js:42556"
 ],
 "Invitation sent to {0}. It waits until their administrator accepts it{1}, in Organization › Settings › Collaborations.": [
-"console.js:42542"
+"console.js:42556"
 ],
 "Invitations to you": [
-"console.js:42456"
-],
-"Invitations you sent": [
 "console.js:42470"
 ],
+"Invitations you sent": [
+"console.js:42484"
+],
 "Invited {0}{1}": [
-"console.js:42346"
+"console.js:42360"
 ],
 "Irish": [
 "console.js:40264"
@@ -8295,7 +8295,7 @@
 "dashboard-designer.js:712"
 ],
 "It is at schema {0}; every machine runs a build for schema {1}, which still reads it. A newer build's migration has run. {2}": [
-"console.js:44298"
+"console.js:44312"
 ],
 "It is in the dashboard's header, which keeps its selectors in a row.": [
 "dashboard-designer.js:423"
@@ -8317,7 +8317,7 @@
 "console.js:36491"
 ],
 "It is removed from both organizations' lists. Nothing else changes: group memberships changed when it ended.": [
-"console.js:42747"
+"console.js:42761"
 ],
 "It is still running; this line says when it has finished.": [
 "raster-save.js:547"
@@ -8454,16 +8454,16 @@
 "console.js:9297"
 ],
 "Item shared with it": [
-"console.js:42847"
+"console.js:42861"
 ],
 "Item type": [
 "index.html:762"
 ],
 "Item unshared from it": [
-"console.js:42847"
+"console.js:42861"
 ],
 "Items": [
-"console.js:42843",
+"console.js:42857",
 "index.html:2325"
 ],
 "Its": [
@@ -8503,7 +8503,7 @@
 "dashboard.js:946"
 ],
 "Its host names stop answering.": [
-"console.js:42134"
+"console.js:42148"
 ],
 "Its layer does not exist, or is not shared with you.": [
 "dashboard.js:341"
@@ -8594,10 +8594,10 @@
 "scene-tiles.js:40"
 ],
 "Its tool is": [
-"console.js:43900"
+"console.js:43914"
 ],
 "Its tools run on this server in a process of their own, with no network and limits on memory and time.": [
-"console.js:43846"
+"console.js:43860"
 ],
 "Its values": [
 "console.js:40822"
@@ -8624,7 +8624,7 @@
 "console.js:40323"
 ],
 "Its {0} tools are": [
-"console.js:43900"
+"console.js:43914"
 ],
 "Jan": [
 "forms/xlsform-eval.js:680"
@@ -8818,7 +8818,7 @@
 "index.html:3294"
 ],
 "Kept so either organization can see what was. Deleting one removes it from both organizations' lists.": [
-"console.js:42475"
+"console.js:42489"
 ],
 "Kept warm": [
 "console.js:12743",
@@ -8840,7 +8840,7 @@
 ],
 "Key": [
 "console.js:1793",
-"console.js:41905",
+"console.js:41919",
 "index.html:2139"
 ],
 "Key created": [
@@ -8966,10 +8966,10 @@
 "index.html:2064"
 ],
 "Last delivery failed": [
-"console.js:42997"
+"console.js:43011"
 ],
 "Last delivery failed, retrying": [
-"console.js:42997"
+"console.js:43011"
 ],
 "Last failover {0}: {1} to {2}, {3}{4}.": [
 "store-ha.js:241"
@@ -9075,10 +9075,10 @@
 "view.html:9"
 ],
 "LayerDefinitionChanged": [
-"console.js:42858"
+"console.js:42872"
 ],
 "LayerSchemaChanged": [
-"console.js:42857"
+"console.js:42871"
 ],
 "Layers": [
 "console.js:11648",
@@ -9109,7 +9109,7 @@
 "webmap.html:810"
 ],
 "Least used": [
-"console.js:44650"
+"console.js:44664"
 ],
 "Least used (30 days)": [
 "index.html:817"
@@ -9154,7 +9154,7 @@
 "dashboard.js:422"
 ],
 "Leave the user name and password out of the address; the receiver checks the signature instead.": [
-"console.js:43418"
+"console.js:43432"
 ],
 "Leave this group": [
 "console.js:935"
@@ -9214,10 +9214,10 @@
 "index.html:1683"
 ],
 "Let them search for ours": [
-"console.js:42382"
+"console.js:42396"
 ],
 "Let {0} search for our members": [
-"console.js:42381"
+"console.js:42395"
 ],
 "Letters, digits, _ and -, starting with a letter or digit": [
 "console.js:39483"
@@ -9226,7 +9226,7 @@
 "analysis.js:129"
 ],
 "Letters, digits, _ and -, up to 40: the address its tools are run at.": [
-"console.js:43669"
+"console.js:43683"
 ],
 "Letters, digits, _ and -. It is part of the address.": [
 "network-studio.js:199"
@@ -9481,7 +9481,7 @@
 "scene.html:555"
 ],
 "Lower-case letters, digits and underscores, starting with a letter. It names the organization to this server and cannot be changed later.": [
-"console.js:41939"
+"console.js:41953"
 ],
 "Lowest": [
 "console.js:37593",
@@ -9541,8 +9541,11 @@
 "Made from": [
 "console.js:36319"
 ],
+"Main organization": [
+"console.js:41780"
+],
 "Maintenance": [
-"console.js:44124"
+"console.js:44138"
 ],
 "Major road": [
 "console.js:14818"
@@ -9892,17 +9895,17 @@
 "console.js:17658"
 ],
 "Member visibility": [
-"console.js:42355",
+"console.js:42369",
 "index.html:1650",
 "index.html:1678"
 ],
 "Members": [
 "console.js:3596",
 "console.js:41354",
-"console.js:42848"
+"console.js:42862"
 ],
 "Members added": [
-"console.js:42846"
+"console.js:42860"
 ],
 "Members can comment on items they can open": [
 "index.html:1315"
@@ -9914,10 +9917,10 @@
 "index.html:1432"
 ],
 "Members leave groups limited to partner organizations. In groups open to any organization they stay, and": [
-"console.js:42696"
+"console.js:42710"
 ],
 "Members leave groups limited to partner organizations. In groups open to any organization they stay, and managers from the other organization become members.": [
-"console.js:42696"
+"console.js:42710"
 ],
 "Members may": [
 "index.html:2324"
@@ -9956,7 +9959,7 @@
 "index.html:2303"
 ],
 "Members removed": [
-"console.js:42847"
+"console.js:42861"
 ],
 "Members who could join": [
 "console.js:32246"
@@ -9968,7 +9971,7 @@
 "console.js:1147"
 ],
 "Menu": [
-"console.js:44814",
+"console.js:44828",
 "dashboard.html:396",
 "index.html:132"
 ],
@@ -10000,11 +10003,11 @@
 "form-designer.js:933"
 ],
 "Messages ({0})": [
-"console.js:44031"
+"console.js:44045"
 ],
 "Metadata": [
-"console.js:44921",
-"console.js:44940"
+"console.js:44935",
+"console.js:44954"
 ],
 "Metadata record": [
 "console.js:40319"
@@ -10099,18 +10102,18 @@
 "More": [
 "console.js:36093",
 "console.js:36208",
-"console.js:44743"
+"console.js:44757"
 ],
 "More actions": [
 "console.js:26209",
 "console.js:36208",
-"console.js:43129"
+"console.js:43143"
 ],
 "More actions for this document": [
 "console.js:36208"
 ],
 "More actions for this item": [
-"console.js:44743",
+"console.js:44757",
 "console.js:9286"
 ],
 "More actions for this map": [
@@ -10295,7 +10298,7 @@
 "console.js:21830"
 ],
 "Name its first administrator: nobody else can sign in to it until they do.": [
-"console.js:41989"
+"console.js:42003"
 ],
 "Name shown": [
 "console.js:17668"
@@ -10530,7 +10533,7 @@
 "network-studio.js:157"
 ],
 "New organization": [
-"console.js:41896",
+"console.js:41910",
 "index.html:2110",
 "index.html:2130"
 ],
@@ -10562,7 +10565,7 @@
 "console.js:8672"
 ],
 "Newest": [
-"console.js:44650"
+"console.js:44664"
 ],
 "Newest first": [
 "index.html:814"
@@ -10648,7 +10651,7 @@
 "console.js:1807"
 ],
 "No comments yet.": [
-"console.js:44982"
+"console.js:44996"
 ],
 "No connections yet. Add one with an API key from Anthropic or OpenAI, or the address of a compatible server such as Azure OpenAI or Ollama.": [
 "index.html:1439"
@@ -10666,7 +10669,7 @@
 "console.js:26105"
 ],
 "No deliveries yet. A message is sent when one of its events happens{0}.": [
-"console.js:43065"
+"console.js:43079"
 ],
 "No description yet.": [
 "console.js:10559",
@@ -10763,7 +10766,7 @@
 "form-designer.js:1046"
 ],
 "No group changes. Neither organization has members of the other in a group limited to partner organizations, and nobody of either manages a group of the other.": [
-"console.js:42689"
+"console.js:42703"
 ],
 "No group layers in {0} yet.": [
 "console.js:19557"
@@ -10773,7 +10776,7 @@
 "console.js:41412"
 ],
 "No group membership changed.": [
-"console.js:42735"
+"console.js:42749"
 ],
 "No groups on this server yet.": [
 "console.js:552"
@@ -10870,7 +10873,7 @@
 "console.js:36776"
 ],
 "No machine has registered with this site yet. A server registers itself when it starts; if this one did not, its log says why.": [
-"console.js:44108"
+"console.js:44122"
 ],
 "No map": [
 "webmap.js:4350"
@@ -10892,10 +10895,10 @@
 "console.js:7194"
 ],
 "No metadata yet.": [
-"console.js:44961"
+"console.js:44975"
 ],
 "No metadata yet. Upload an ArcGIS, ISO 19139 or FGDC XML document, such as one exported from ArcGIS Pro.": [
-"console.js:44960"
+"console.js:44974"
 ],
 "No microphone was found. Choose a recording instead.": [
 "forms/fill.js:357",
@@ -10926,7 +10929,7 @@
 "console.js:32798"
 ],
 "No partnered collaborations yet": [
-"console.js:42447"
+"console.js:42461"
 ],
 "No place uses a connection yet, so members do not see an assistant anywhere.": [
 "assistant-settings.js:333"
@@ -11051,7 +11054,7 @@
 "console.js:20270"
 ],
 "No toolbox '{0}' is visible to you.": [
-"console.js:43805"
+"console.js:43819"
 ],
 "No unsaved changes": [
 "console.js:1147",
@@ -11076,7 +11079,7 @@
 "console.js:35913"
 ],
 "No webhooks yet": [
-"console.js:43108"
+"console.js:43122"
 ],
 "No widgets yet.": [
 "dashboard-designer.js:311"
@@ -11095,10 +11098,10 @@
 "console.js:2201"
 ],
 "Nobody can sign in to {0} or read anything it publishes until it is resumed: every request to its": [
-"console.js:42101"
+"console.js:42115"
 ],
 "Nobody can sign in to {0} or read anything it publishes until it is resumed: every request to its host names is refused. Nothing is deleted.": [
-"console.js:42101"
+"console.js:42115"
 ],
 "Nobody from another organization can be added.": [
 "console.js:1309"
@@ -11122,10 +11125,10 @@
 "console.js:2254"
 ],
 "Nobody new from {0} joins your groups that admit partner organizations, and nobody of yours joins theirs,": [
-"console.js:42624"
+"console.js:42638"
 ],
 "Nobody new from {0} joins your groups that admit partner organizations, and nobody of yours joins theirs, until one of you resumes it. Members already in groups stay, with the roles they have. Either organization can resume it.": [
-"console.js:42624"
+"console.js:42638"
 ],
 "Nobody yet.": [
 "console.js:1044"
@@ -11168,7 +11171,7 @@
 "console.js:28917"
 ],
 "None of the site's jobs": [
-"console.js:44141"
+"console.js:44155"
 ],
 "None of the {0} choices has a code the field can hold.": [
 "form-info.js:333"
@@ -11229,7 +11232,7 @@
 ],
 "Not added: {0}": [
 "console.js:37168",
-"console.js:45100",
+"console.js:45114",
 "scene.js:2482"
 ],
 "Not added: {0} {1} changing in the workbook. Nothing was kept — change {2} and choose the file again.": [
@@ -11337,7 +11340,7 @@
 ],
 "Not deleted: {0}": [
 "console.js:36803",
-"console.js:45137",
+"console.js:45151",
 "webmap.js:4153"
 ],
 "Not downloaded: the connection to the server was lost. Try again.": [
@@ -11449,14 +11452,14 @@
 "console.js:39704"
 ],
 "Not published: choose the toolbox's file.": [
-"console.js:43730"
+"console.js:43744"
 ],
 "Not published: the service name takes letters, digits, _ and -, up to 40, starting with a letter or digit.": [
-"console.js:43723"
+"console.js:43737"
 ],
 "Not published: {0}": [
 "console.js:37439",
-"console.js:43753"
+"console.js:43767"
 ],
 "Not read yet.": [
 "index.html:672"
@@ -11515,14 +11518,14 @@
 ],
 "Not run: the server did not start the job.": [
 "analysis.js:475",
-"console.js:43990"
+"console.js:44004"
 ],
 "Not run: {0}": [
 "analysis.js:469",
-"console.js:44035"
+"console.js:44049"
 ],
 "Not run: {0} is required.": [
-"console.js:43962"
+"console.js:43976"
 ],
 "Not run: {0}{1}": [
 "analysis.js:450"
@@ -11586,10 +11589,10 @@
 "dashboard-designer.js:935"
 ],
 "Not searchable by them": [
-"console.js:42313"
+"console.js:42327"
 ],
 "Not searchable by us": [
-"console.js:42316"
+"console.js:42330"
 ],
 "Not sent": [
 "forms/fill.js:257",
@@ -11632,7 +11635,7 @@
 "console.js:5493"
 ],
 "Not signed": [
-"console.js:43130"
+"console.js:43144"
 ],
 "Not started: {0}": [
 "backups-restore.js:354"
@@ -11656,10 +11659,10 @@
 "console.js:36974"
 ],
 "Not uploaded: {0} is {1}, and an item's metadata is at most 4 MB.": [
-"console.js:45045"
+"console.js:45059"
 ],
 "Not uploaded: {0}: {1}": [
-"console.js:45066"
+"console.js:45080"
 ],
 "Not {0}": [
 "console.js:6375"
@@ -11826,7 +11829,7 @@
 "console.js:6038"
 ],
 "Nothing more is sent to {0}, and its delivery history goes with it. It cannot be restored.": [
-"console.js:43226"
+"console.js:43240"
 ],
 "Nothing on this server can retrieve it again — closing this without copying it means issuing another one.": [
 "index.html:4298"
@@ -12026,7 +12029,7 @@
 "index.html:1553"
 ],
 "Offer its tools to AI clients": [
-"console.js:43849"
+"console.js:43863"
 ],
 "Offer “No value”": [
 "webmap-form.js:372"
@@ -12156,13 +12159,13 @@
 "console.js:38006"
 ],
 "Once you accept, your groups that admit partner organizations can take members of": [
-"console.js:42561"
+"console.js:42575"
 ],
 "Once you accept, your groups that admit partner organizations can take members of {0}, and theirs can take yours. {1}": [
-"console.js:42561"
+"console.js:42575"
 ],
 "One .pyt or .py file, up to 512 KB.": [
-"console.js:43669"
+"console.js:43683"
 ],
 "One answer differs.": [
 "forms/fill.js:5658"
@@ -12351,7 +12354,7 @@
 "console.js:3324"
 ],
 "Only those ticked below.": [
-"console.js:43281"
+"console.js:43295"
 ],
 "Only types that store an answer the same way, so nothing already written is lost.": [
 "form-designer.js:789"
@@ -12573,10 +12576,10 @@
 "console.js:12743"
 ],
 "Optional for the server's own organization. While it lists none it answers every host name no other": [
-"console.js:41909"
+"console.js:41923"
 ],
 "Optional for the server's own organization. While it lists none it answers every host name no other organization lists; once it lists some, a host name nobody lists is refused.": [
-"console.js:41909"
+"console.js:41923"
 ],
 "Optional. If you answer, {0}.": [
 "form-multichoice.js:81"
@@ -12633,7 +12636,7 @@
 "webmap.html:836"
 ],
 "Organization › Settings › AI assistants › AI clients": [
-"console.js:43849",
+"console.js:43863",
 "mcp-catalog-studio.js:114"
 ],
 "Organization:": [
@@ -12676,7 +12679,7 @@
 "index.html:1683"
 ],
 "Our members:": [
-"console.js:42317"
+"console.js:42331"
 ],
 "Ours, not a CDN": [
 "console.js:34677"
@@ -12702,7 +12705,7 @@
 "console.js:14874"
 ],
 "Output": [
-"console.js:43872"
+"console.js:43886"
 ],
 "Outside the crumb, because the crumb is the thing that abbreviates.": [
 "console.js:11924"
@@ -12757,7 +12760,7 @@
 "Owner — only you": [
 "console.js:11406",
 "console.js:36874",
-"console.js:43851"
+"console.js:43865"
 ],
 "PMTiles uses the Web Mercator grid only, and this service is tiled on {0}.": [
 "console.js:20318"
@@ -12794,7 +12797,7 @@
 "dashboard-designer.js:745"
 ],
 "Pages": [
-"console.js:44589"
+"console.js:44603"
 ],
 "Pages already open keep the old list until they are reloaded.": [
 "console.js:28970"
@@ -12821,13 +12824,13 @@
 "index.html:1617"
 ],
 "Partnered collaborations are made and changed by this organization's administrator.": [
-"console.js:42408"
+"console.js:42422"
 ],
 "Partners": [
-"console.js:42462"
+"console.js:42476"
 ],
 "Partners since": [
-"console.js:42348"
+"console.js:42362"
 ],
 "Password": [
 "console.js:27282",
@@ -12881,7 +12884,7 @@
 "console.js:41511"
 ],
 "Payload URL": [
-"console.js:43116",
+"console.js:43130",
 "index.html:4205"
 ],
 "Pen colour": [
@@ -13148,7 +13151,7 @@
 "webmap.js:6630"
 ],
 "Privileges changed": [
-"console.js:42850"
+"console.js:42864"
 ],
 "Pro's layers at this address are matched to this source when the database and the user are the same. This server keeps reading it at {0}.": [
 "console.js:26348"
@@ -13161,7 +13164,7 @@
 "index.html:3316"
 ],
 "Profile updated": [
-"console.js:42848"
+"console.js:42862"
 ],
 "Profile visibility": [
 "console.js:17668"
@@ -13191,7 +13194,7 @@
 "console.js:1147"
 ],
 "Protected from deletion": [
-"console.js:42844",
+"console.js:42858",
 "console.js:7608"
 ],
 "Protected from deletion.": [
@@ -13213,7 +13216,7 @@
 "console.js:30667"
 ],
 "Publish a Python toolbox": [
-"console.js:43668"
+"console.js:43682"
 ],
 "Publish a layer into this service and name {0} as the parent to put it inside this group.": [
 "console.js:30206"
@@ -13265,8 +13268,8 @@
 ],
 "Published": [
 "console.js:30155",
-"console.js:42844",
-"console.js:43649"
+"console.js:42858",
+"console.js:43663"
 ],
 "Published again: {0} new {1} in {2}. People filling it in now get this version.": [
 "console.js:37456"
@@ -13323,7 +13326,7 @@
 "arcade.js:3379"
 ],
 "Put": [
-"console.js:44331"
+"console.js:44345"
 ],
 "Put a token in": [
 "stream.html:155"
@@ -13366,18 +13369,18 @@
 "backups-restore.js:48"
 ],
 "Putting under maintenance": [
-"console.js:44337"
+"console.js:44351"
 ],
 "Pyramids are built for any image that has none, so it draws quickly zoomed out. A large image, or many tiles, takes a few minutes. Keep this window open.": [
 "console.js:39581"
 ],
 "Python toolbox": [
 "console.js:29453",
-"console.js:43627",
-"console.js:43652"
+"console.js:43641",
+"console.js:43666"
 ],
 "Python toolbox · {0} · {1} tool{2}": [
-"console.js:43811"
+"console.js:43825"
 ],
 "QR code to scan with the authenticator app": [
 "console.js:34732"
@@ -13609,7 +13612,7 @@
 "console.js:12475"
 ],
 "Reading the comments…": [
-"console.js:44921"
+"console.js:44935"
 ],
 "Reading the database hosts…": [
 "index.html:1184"
@@ -13697,10 +13700,10 @@
 "index.html:1923"
 ],
 "Reading the toolbox — it is run once,": [
-"console.js:43739"
+"console.js:43753"
 ],
 "Reading the toolbox…": [
-"console.js:43792"
+"console.js:43806"
 ],
 "Reading the tools AI clients are offered…": [
 "mcp-catalog-studio.js:95"
@@ -13794,7 +13797,7 @@
 "store-ha.js:134"
 ],
 "Recent deliveries": [
-"console.js:43080"
+"console.js:43094"
 ],
 "Reclaim a worker left unused for longer than:": [
 "index.html:3720"
@@ -13919,7 +13922,7 @@
 "console.js:6762"
 ],
 "Refresh": [
-"console.js:43060",
+"console.js:43074",
 "console.js:6804",
 "dashboard.html:419"
 ],
@@ -14155,13 +14158,13 @@
 "console.js:36178"
 ],
 "Remove with everything": [
-"console.js:42214",
+"console.js:42228",
 "index.html:2226"
 ],
 "Remove {0}": [
 "console.js:11664",
 "console.js:25606",
-"console.js:42131"
+"console.js:42145"
 ],
 "Remove {0} empty service{1}? Nothing is": [
 "console.js:31706"
@@ -14179,7 +14182,7 @@
 "webmap-form.js:284"
 ],
 "Remove {0} from this site? Do this only for a machine that is gone for good. If it starts again, it joins the site again.": [
-"console.js:44360"
+"console.js:44374"
 ],
 "Remove {0} {1} and its answers?": [
 "forms/fill.js:1968"
@@ -14214,7 +14217,7 @@
 ],
 "Removed": [
 "console.js:27770",
-"console.js:42848"
+"console.js:42862"
 ],
 "Removed from your favorites.": [
 "console.js:10657"
@@ -14248,8 +14251,8 @@
 ],
 "Remove…": [
 "console.js:26209",
-"console.js:41857",
-"console.js:44121"
+"console.js:41871",
+"console.js:44135"
 ],
 "Removing": [
 "console.js:12909"
@@ -14264,10 +14267,10 @@
 "console.js:7340"
 ],
 "Removing {0}…": [
-"console.js:44361"
+"console.js:44375"
 ],
 "Removing…": [
-"console.js:42200"
+"console.js:42214"
 ],
 "Rename": [
 "console.js:24219",
@@ -14327,7 +14330,7 @@
 "console.js:25180"
 ],
 "Replace metadata…": [
-"console.js:44965"
+"console.js:44979"
 ],
 "Replace with {0}": [
 "console.js:25221"
@@ -14438,7 +14441,7 @@
 "contingent-studio.js:53"
 ],
 "Result": [
-"console.js:43067"
+"console.js:43081"
 ],
 "Result layer name": [
 "analysis.js:129",
@@ -14455,10 +14458,10 @@
 "Resume": [
 "console.js:26195",
 "console.js:41509",
-"console.js:41855"
+"console.js:41869"
 ],
 "Resume the collaboration with {0}": [
-"console.js:42468"
+"console.js:42482"
 ],
 "Retired": [
 "contingent-studio.js:241",
@@ -14534,7 +14537,7 @@
 "index.html:1182"
 ],
 "Role changed": [
-"console.js:42849"
+"console.js:42863"
 ],
 "Role for a new account": [
 "console.js:2602"
@@ -14549,12 +14552,12 @@
 "index.html:3084"
 ],
 "Roles": [
-"console.js:42850"
+"console.js:42864"
 ],
 "Rolling upgrade in progress.": [
-"console.js:44277",
-"console.js:44287",
-"console.js:44293"
+"console.js:44291",
+"console.js:44301",
+"console.js:44307"
 ],
 "Romanian": [
 "console.js:40265"
@@ -14610,7 +14613,7 @@
 ],
 "Run": [
 "analysis.js:153",
-"console.js:43867"
+"console.js:43881"
 ],
 "Run ANALYZE on the source table and reload.": [
 "console.js:5310"
@@ -14623,7 +14626,7 @@
 ],
 "Running {0}…": [
 "analysis.js:481",
-"console.js:43996"
+"console.js:44010"
 ],
 "Running…": [
 "raster-save.js:144"
@@ -14704,7 +14707,7 @@
 "Save changes": [
 "console.js:1147",
 "console.js:39849",
-"console.js:41897"
+"console.js:41911"
 ],
 "Save classes": [
 "console.js:40089"
@@ -14749,7 +14752,7 @@
 "index.html:1251"
 ],
 "Save sharing": [
-"console.js:43849"
+"console.js:43863"
 ],
 "Save style sources": [
 "index.html:1806"
@@ -14862,7 +14865,7 @@
 "console.js:28880"
 ],
 "Saved. Members can comment on items.": [
-"console.js:45205"
+"console.js:45219"
 ],
 "Saved. Members see the new theme the next time they open a page.": [
 "org-theme.js:176"
@@ -14877,19 +14880,19 @@
 "console.js:40449"
 ],
 "Saved. Nobody can add a comment now; those already left stay.": [
-"console.js:45205"
+"console.js:45219"
 ],
 "Saved. Nobody is required to use two-step sign-in.": [
 "console.js:2301"
 ],
 "Saved. This group admits members of any organization on this server. Add them on Members.": [
-"console.js:43556"
+"console.js:43570"
 ],
 "Saved. This group admits members of partner organizations. Add them on Members.": [
-"console.js:43555"
+"console.js:43569"
 ],
 "Saved. This group admits members of this organization only.": [
-"console.js:43554"
+"console.js:43568"
 ],
 "Saved. This is not an INSPIRE service.": [
 "console.js:40413"
@@ -15161,10 +15164,10 @@
 "scene.js:2390"
 ],
 "Searchable by them": [
-"console.js:42313"
+"console.js:42327"
 ],
 "Searchable by us": [
-"console.js:42316"
+"console.js:42330"
 ],
 "Searched with everything below it — DC=contoso,DC=com searches the whole domain.": [
 "console.js:2525"
@@ -15235,7 +15238,7 @@
 "console.js:9398"
 ],
 "Selected events": [
-"console.js:43281"
+"console.js:43295"
 ],
 "Selected items": [
 "index.html:839"
@@ -15261,7 +15264,7 @@
 "webmap.html:1024"
 ],
 "Send invitation": [
-"console.js:42551",
+"console.js:42565",
 "index.html:1665"
 ],
 "Send it as an ArcGIS token:": [
@@ -15291,7 +15294,7 @@
 "console.js:36951"
 ],
 "Sending…": [
-"console.js:42529",
+"console.js:42543",
 "forms/fill.js:262",
 "forms/fill.js:4514"
 ],
@@ -15356,7 +15359,7 @@
 "console.js:28637"
 ],
 "Server directories at": [
-"console.js:44182"
+"console.js:44196"
 ],
 "Server health: {0}. Open System status.": [
 "console.js:29220"
@@ -15629,7 +15632,7 @@
 "console.js:6520"
 ],
 "Shared": [
-"console.js:42843",
+"console.js:42857",
 "console.js:6427",
 "console.js:6428"
 ],
@@ -15695,8 +15698,8 @@
 "webmap.js:1627"
 ],
 "Show all": [
-"console.js:44971",
-"console.js:45161",
+"console.js:44985",
+"console.js:45175",
 "scene.html:560"
 ],
 "Show all ({0})": [
@@ -15723,7 +15726,7 @@
 "webmap.js:4756"
 ],
 "Show less": [
-"console.js:45161"
+"console.js:45175"
 ],
 "Show members": [
 "index.html:3159"
@@ -15767,7 +15770,7 @@
 "form-designer.js:984"
 ],
 "Show {0}": [
-"console.js:44658"
+"console.js:44672"
 ],
 "Show {0} more": [
 "webmap.js:2529"
@@ -15779,7 +15782,7 @@
 "webmap.js:1263"
 ],
 "Showing the first {0} of {1}; the rest are read through the portal's comments.": [
-"console.js:44980"
+"console.js:44994"
 ],
 "Showing the last version that passed the check: {0} {1} changing.": [
 "form-designer.js:1092"
@@ -15860,7 +15863,7 @@
 "assistant-settings.js:53"
 ],
 "Sign in to Graticula": [
-"console.js:41793",
+"console.js:41807",
 "index.html:335"
 ],
 "Sign in to Studio to save this map.": [
@@ -15884,7 +15887,7 @@
 "forms/fill.js:4573"
 ],
 "Sign in to {0}": [
-"console.js:41793"
+"console.js:41807"
 ],
 "Sign in with {0}": [
 "console.js:35214"
@@ -15928,7 +15931,7 @@
 "console.js:35370"
 ],
 "Signed with a secret": [
-"console.js:43130"
+"console.js:43144"
 ],
 "Signed-in members leave comments on an item's page. Turning this off keeps the comments already left; nobody can add one until it is on again. Changes save at once.": [
 "index.html:1317"
@@ -16142,7 +16145,7 @@
 "webmap-popup-elements.js:185"
 ],
 "Some of these are not raised by this server yet.": [
-"console.js:43123"
+"console.js:43137"
 ],
 "Some of this service's tables are this server's and some are not": [
 "console.js:9385"
@@ -16347,13 +16350,13 @@
 "Started": [
 "console.js:18215",
 "console.js:18676",
-"console.js:44084"
+"console.js:44098"
 ],
 "Started {0}.": [
 "backups-restore.js:116"
 ],
 "Starting": [
-"console.js:44337"
+"console.js:44351"
 ],
 "Starting the export…": [
 "console.js:9921"
@@ -16397,7 +16400,7 @@
 "console.js:3517"
 ],
 "Status code": [
-"console.js:43067"
+"console.js:43081"
 ],
 "Status:": [
 "change-tracking-studio.js:116"
@@ -16464,7 +16467,7 @@
 "console.js:10134"
 ],
 "Stop them searching for ours": [
-"console.js:42382"
+"console.js:42396"
 ],
 "Stop upload": [
 "console.js:39600"
@@ -16473,7 +16476,7 @@
 "console.js:18184"
 ],
 "Stop {0} searching for our members": [
-"console.js:42381"
+"console.js:42395"
 ],
 "Stop {0}?": [
 "console.js:18180"
@@ -16504,12 +16507,12 @@
 "console.js:28814"
 ],
 "Stopping": [
-"console.js:44337"
+"console.js:44351"
 ],
 "Stopping…": [
 "analysis.js:557",
 "console.js:22921",
-"console.js:43922"
+"console.js:43936"
 ],
 "Stops counting the moment the query returns, so a slow download never trips it.": [
 "console.js:12743"
@@ -16754,28 +16757,28 @@
 "index.html:193"
 ],
 "Suspend": [
-"console.js:42103",
-"console.js:42627"
+"console.js:42117",
+"console.js:42641"
 ],
 "Suspend the collaboration with {0}": [
-"console.js:42467"
+"console.js:42481"
 ],
 "Suspend the collaboration with {0}?": [
-"console.js:42623"
+"console.js:42637"
 ],
 "Suspend {0}?": [
-"console.js:42100"
+"console.js:42114"
 ],
 "Suspended": [
-"console.js:41866",
-"console.js:42325"
+"console.js:41880",
+"console.js:42339"
 ],
 "Suspended since": [
-"console.js:42348"
+"console.js:42362"
 ],
 "Suspend…": [
-"console.js:41856",
-"console.js:42467"
+"console.js:41870",
+"console.js:42481"
 ],
 "Swedish": [
 "console.js:40265"
@@ -16954,7 +16957,7 @@
 "index.html:1732"
 ],
 "Tell {0}'s administrator before you end it.": [
-"console.js:42684"
+"console.js:42698"
 ],
 "Temizle": [
 "forms/fill.js:248"
@@ -17015,7 +17018,7 @@
 "form-designer.js:1049"
 ],
 "That address reaches {0} once DNS points": [
-"console.js:42065"
+"console.js:42079"
 ],
 "That answer has no features to show.": [
 "webmap-assistant.js:479"
@@ -17330,10 +17333,10 @@
 "console.js:34818"
 ],
 "The collaboration with {0} has ended. {1}": [
-"console.js:42734"
+"console.js:42748"
 ],
 "The collaboration with {0} is active again.": [
-"console.js:42642"
+"console.js:42656"
 ],
 "The colour at the high end": [
 "console.js:11924"
@@ -17366,13 +17369,13 @@
 "console.js:21515"
 ],
 "The comment": [
-"console.js:45117"
+"console.js:45131"
 ],
 "The comment is deleted.": [
-"console.js:45132"
+"console.js:45146"
 ],
 "The comments could not be read.": [
-"console.js:44982"
+"console.js:44996"
 ],
 "The connection": [
 "assistant-settings.js:716",
@@ -17418,7 +17421,7 @@
 "console.js:9662"
 ],
 "The database is ahead of these machines.": [
-"console.js:44298"
+"console.js:44312"
 ],
 "The database is failing over.": [
 "store-ha.js:260"
@@ -17461,7 +17464,7 @@
 "arcade.js:500"
 ],
 "The ended collaboration with {0} is deleted.": [
-"console.js:42748"
+"console.js:42762"
 ],
 "The expression answered {0}, not a Boolean.": [
 "form-info.js:406"
@@ -17541,10 +17544,10 @@
 "forms/fill.js:5313"
 ],
 "The first is the address its people sign in at. Each needs a DNS record that points at this server, and a": [
-"console.js:41911"
+"console.js:41925"
 ],
 "The first is the address its people sign in at. Each needs a DNS record that points at this server, and a certificate that covers it.": [
-"console.js:41911",
+"console.js:41925",
 "index.html:2149"
 ],
 "The first {0} are listed; search to narrow them.": [
@@ -17661,10 +17664,10 @@
 "console.js:11924"
 ],
 "The invitation is removed. {0} can send another later.": [
-"console.js:42754"
+"console.js:42768"
 ],
 "The invitation to {0} is withdrawn.": [
-"console.js:42752"
+"console.js:42766"
 ],
 "The item {0} has no service address.": [
 "dashboard.js:142"
@@ -18005,7 +18008,7 @@
 "console.js:26015"
 ],
 "The organization": [
-"console.js:42060"
+"console.js:42074"
 ],
 "The organization has no content categories yet.": [
 "console.js:17039"
@@ -18278,7 +18281,7 @@
 "console.js:11924"
 ],
 "The secret is at most 256 characters.": [
-"console.js:43332"
+"console.js:43346"
 ],
 "The secret is sealed when it is saved and is never shown again, here or anywhere.": [
 "console.js:27365"
@@ -18347,13 +18350,13 @@
 "index.html:2910"
 ],
 "The server listed no organizations, which it cannot hold: its own is always there. Reload the page; if it stays empty, the server's log says why.": [
-"console.js:41841"
+"console.js:41855"
 ],
 "The server made {0} but its answer did not arrive, so the first administrator's": [
-"console.js:42038"
+"console.js:42052"
 ],
 "The server made {0} but its answer did not arrive, so the first administrator's password never reached this page. Remove {1} with everything it owns, then make it again.": [
-"console.js:42038"
+"console.js:42052"
 ],
 "The server picks the password, not you.": [
 "index.html:3100"
@@ -18364,10 +18367,10 @@
 "The server refused it.": [
 "change-tracking-studio.js:157",
 "change-tracking-studio.js:74",
-"console.js:42933"
+"console.js:42947"
 ],
 "The server refused one of the webhook's delivery settings.": [
-"console.js:43336"
+"console.js:43350"
 ],
 "The server refused the answers:": [
 "forms/fill.js:455",
@@ -18457,7 +18460,7 @@
 "console.js:33680"
 ],
 "The service's definition changed": [
-"console.js:42859"
+"console.js:42873"
 ],
 "The service's metadata record in your CSW catalog, for example {0}": [
 "console.js:40319"
@@ -18677,7 +18680,7 @@
 ],
 "The {0} is copied.": [
 "console.js:2040",
-"console.js:42086"
+"console.js:42100"
 ],
 "The {0} the filter shows, with {1} repeats' answers. Clear the filter to download all {2}.": [
 "console.js:37760"
@@ -18693,7 +18696,7 @@
 "console.js:2461"
 ],
 "Their choice when they accept": [
-"console.js:42315"
+"console.js:42329"
 ],
 "Their group": [
 "console.js:2855"
@@ -18706,7 +18709,7 @@
 "console.js:2613"
 ],
 "Their members:": [
-"console.js:42317"
+"console.js:42331"
 ],
 "Their organization's key, a backslash, then the name they sign in with there, as in": [
 "console.js:32252"
@@ -18824,7 +18827,7 @@
 "console.js:1183"
 ],
 "They can search for your members.": [
-"console.js:42595"
+"console.js:42609"
 ],
 "They can't open {0} ({1}), {2}": [
 "locator-studio.js:167"
@@ -18833,7 +18836,7 @@
 "console.js:4187"
 ],
 "They cannot search for your members.": [
-"console.js:42596"
+"console.js:42610"
 ],
 "They could not be shown: {0}": [
 "webmap-assistant.js:498"
@@ -18932,10 +18935,10 @@
 "console.js:1147"
 ],
 "This cannot be undone. To work together again, one of you sends a new invitation.": [
-"console.js:42683"
+"console.js:42697"
 ],
 "This cannot be undone. To work together again, one of you sends a new invitation. Tell {0}'s administrator before you end it.": [
-"console.js:42683"
+"console.js:42697"
 ],
 "This chart has no category field yet.": [
 "dashboard.js:1038",
@@ -18954,7 +18957,7 @@
 "index.html:393"
 ],
 "This console is {0}'s": [
-"console.js:41785"
+"console.js:41799"
 ],
 "This dashboard has no widgets yet.": [
 "dashboard.js:505"
@@ -19042,8 +19045,8 @@
 "dashboard-designer.js:440"
 ],
 "This is not an empty list: the request was refused.": [
-"console.js:42420",
-"console.js:43104"
+"console.js:42434",
+"console.js:43118"
 ],
 "This is the biggest decision on the page and the three answers look different from each other — one colour, a colour per value, a ramp — so they are shown rather than named behind a click. Radio inputs, so the arrow keys move between them and a screen reader is told it is one choice of three; the sentence each one used to carry is its *title* attribute, which is where the handoff puts a hint that no longer has room to be body text. -->": [
 "console.js:11924"
@@ -19058,7 +19061,7 @@
 "console.js:5677"
 ],
 "This item has a metadata document — ArcGIS, ISO 19139 or FGDC XML — that ArcGIS Pro and other clients read.": [
-"console.js:44958"
+"console.js:44972"
 ],
 "This item is a {0}, not a dashboard.": [
 "dashboard.js:386"
@@ -19278,13 +19281,13 @@
 "assistant-studio.js:942"
 ],
 "This organization has no active partner yet:": [
-"console.js:43598"
+"console.js:43612"
 ],
 "This organization has {0} active partner{1} (": [
-"console.js:43599"
+"console.js:43613"
 ],
 "This organization has {0}, the most it may have. End one to start another.": [
-"console.js:42435"
+"console.js:42449"
 ],
 "This page closes for you as soon as you change it.": [
 "console.js:16856"
@@ -19365,10 +19368,10 @@
 "console.js:324"
 ],
 "This server holds one organization, so there is no other to partner with. Collaborations appear here once the": [
-"console.js:42409"
+"console.js:42423"
 ],
 "This server holds only its own organization, so every host name reaches it. A new organization is reached only at the host names you give it. Once there are two, Server answers only the system administrator; each organization's own administrators keep Studio.": [
-"console.js:41880"
+"console.js:41894"
 ],
 "This server is not set up for Windows sign-in": [
 "console.js:2749"
@@ -19389,7 +19392,7 @@
 "console.js:33130"
 ],
 "This server runs its tools without the sandbox: an operator switched it off for development (Graticula:Tools:UnsafeUnfenced).": [
-"console.js:43847"
+"console.js:43861"
 ],
 "This server runs no services of its own.": [
 "console.js:41472"
@@ -19482,7 +19485,7 @@
 "console.js:28915"
 ],
 "This site has one machine. Another server started on the same database with the same key and settings joins it and appears here; a load balancer in front sends each request to one of them.": [
-"console.js:44160"
+"console.js:44174"
 ],
 "This sliced the ISO string, so the page said 2026-09-29 in UTC while My content said Sep 30 in local time for the same save. -->": [
 "console.js:10437"
@@ -19560,7 +19563,7 @@
 "webmap.js:4920"
 ],
 "Tick at least one event.": [
-"console.js:43421"
+"console.js:43435"
 ],
 "Tick at least one field.": [
 "contingent-studio.js:322"
@@ -19745,7 +19748,7 @@
 "assistant-studio.js:47"
 ],
 "Toolbox": [
-"console.js:43669"
+"console.js:43683"
 ],
 "Tools": [
 "scene.html:643"
@@ -20045,7 +20048,7 @@
 "console.js:32506"
 ],
 "Type the other organization's host name, such as maps.acme.example, or its key.": [
-"console.js:42521"
+"console.js:42535"
 ],
 "Type to narrow the choices.": [
 "forms/fill.js:391"
@@ -20079,8 +20082,8 @@
 "scene.js:488"
 ],
 "Under maintenance": [
-"console.js:44081",
-"console.js:44162"
+"console.js:44095",
+"console.js:44176"
 ],
 "Underline": [
 "webmap-popup-rich.js:18"
@@ -20153,7 +20156,7 @@
 "analysis.js:277"
 ],
 "Unknown": [
-"console.js:43052",
+"console.js:43066",
 "contingent.js:17",
 "contingent.js:55"
 ],
@@ -20269,8 +20272,8 @@
 ],
 "Updated": [
 "console.js:36390",
-"console.js:42843",
-"console.js:42846"
+"console.js:42857",
+"console.js:42860"
 ],
 "Updated {0}": [
 "console.js:10451",
@@ -20280,7 +20283,7 @@
 "console.js:33556"
 ],
 "Upgrade one machine at a time: put it under Maintenance here, install the new build and restart its server, then press Start on its row.": [
-"console.js:44256"
+"console.js:44270"
 ],
 "Upload": [
 "console.js:11924",
@@ -20307,7 +20310,7 @@
 "console.js:33116"
 ],
 "Upload metadata…": [
-"console.js:44965"
+"console.js:44979"
 ],
 "Upload stopped": [
 "console.js:39677"
@@ -20331,10 +20334,10 @@
 "console.js:39581"
 ],
 "Uploading…": [
-"console.js:45056"
+"console.js:45070"
 ],
 "Uploads, exports, backups and the tile cache are in the site's server directories at": [
-"console.js:44171"
+"console.js:44185"
 ],
 "Upper": [
 "arcade.js:1515",
@@ -20391,7 +20394,7 @@
 "console.js:463"
 ],
 "Use lower-case letters, digits and underscores": [
-"console.js:41938"
+"console.js:41952"
 ],
 "Use my location": [
 "forms/fill.js:232",
@@ -20491,7 +20494,7 @@
 "console.js:16696"
 ],
 "User type changed": [
-"console.js:42849"
+"console.js:42863"
 ],
 "User type, which caps whatever the role grants:": [
 "index.html:3086"
@@ -20722,7 +20725,7 @@
 "console.js:31558"
 ],
 "Waiting": [
-"console.js:42326"
+"console.js:42340"
 ],
 "Waiting for a connection.": [
 "forms/fill.js:268",
@@ -20744,10 +20747,10 @@
 "console.js:9952"
 ],
 "Waiting for the other organization's administrator to accept them, in their own Collaborations page.": [
-"console.js:42471"
+"console.js:42485"
 ],
 "Waiting to be sent": [
-"console.js:43050"
+"console.js:43064"
 ],
 "Waiting to be sent.": [
 "forms/fill.js:269",
@@ -21027,7 +21030,7 @@
 "index.html:1283"
 ],
 "What this organization shares with you: through its groups, with every organization, or publicly.": [
-"console.js:41814"
+"console.js:41828"
 ],
 "What this server and its studio have been doing.": [
 "index.html:2017"
@@ -21076,7 +21079,7 @@
 "console.js:5549"
 ],
 "What you own, and what other people have shared with you.": [
-"console.js:41815",
+"console.js:41829",
 "index.html:698"
 ],
 "What you write, and what the assistant reads to answer you, is sent to {0} under your organization's account. It can do only what you can do.": [
@@ -21181,10 +21184,10 @@
 "index.html:2250"
 ],
 "Which groups this changes could not be read: {0} Ending still removes members of {1} from your groups": [
-"console.js:42693"
+"console.js:42707"
 ],
 "Which groups this changes could not be read: {0} Ending still removes members of {1} from your groups limited to partner organizations, and yours from theirs, and makes managers from the other organization members.": [
-"console.js:42693"
+"console.js:42707"
 ],
 "Which groups this is shared with is the owner's answer, and you are neither its owner nor an administrator. You can see it because of how it reached you.": [
 "console.js:10103"
@@ -21250,7 +21253,7 @@
 "console.js:6328"
 ],
 "Who can run it": [
-"console.js:43849"
+"console.js:43863"
 ],
 "Who can see it": [
 "console.js:24897"
@@ -21357,16 +21360,16 @@
 "console.js:33598"
 ],
 "Withdraw": [
-"console.js:42752"
+"console.js:42766"
 ],
 "Withdraw the invitation to {0}": [
-"console.js:42473"
+"console.js:42487"
 ],
 "Withdraw the invitation to {0}?": [
-"console.js:42750"
+"console.js:42764"
 ],
 "Withdraw…": [
-"console.js:42473"
+"console.js:42487"
 ],
 "Withholds nothing.": [
 "console.js:16805"
@@ -21452,7 +21455,7 @@
 "assistant-help.js:15"
 ],
 "Write the comment first.": [
-"console.js:45079"
+"console.js:45093"
 ],
 "Write the connection string instead": [
 "console.js:27282"
@@ -21606,10 +21609,10 @@
 "forms/fill.js:5282"
 ],
 "You are partners with {0}. {1}": [
-"console.js:42594"
+"console.js:42608"
 ],
 "You are signed in as a member of another organization.": [
-"console.js:41818"
+"console.js:41832"
 ],
 "You attached": [
 "assistant-studio.js:309"
@@ -21639,7 +21642,7 @@
 "console.js:37529"
 ],
 "You declined {0}'s invitation.": [
-"console.js:42755"
+"console.js:42769"
 ],
 "You declined: {0}": [
 "assistant-studio.js:221"
@@ -21651,7 +21654,7 @@
 "console.js:2332"
 ],
 "You have no hosted layer to give it.": [
-"console.js:43823"
+"console.js:43837"
 ],
 "You have no hosted layers": [
 "stream-studio.js:118"
@@ -21712,13 +21715,13 @@
 ],
 "Your": [
 "console.js:16901",
-"console.js:45116"
+"console.js:45130"
 ],
 "Your account": [
 "index.html:212"
 ],
 "Your account{0}": [
-"console.js:44538"
+"console.js:44552"
 ],
 "Your administrator account signs in with a password alone. Add two-step sign-in so a stolen password is not": [
 "console.js:17628"
@@ -21744,10 +21747,10 @@
 "forms/fill.js:6028"
 ],
 "Your choice when you accept": [
-"console.js:42312"
+"console.js:42326"
 ],
 "Your comment is added.": [
-"console.js:45094"
+"console.js:45108"
 ],
 "Your expression, worked out at every pixel and stretched from the lowest value in view to the highest.": [
 "console.js:40751"
@@ -21756,7 +21759,7 @@
 "index.html:760"
 ],
 "Your group": [
-"console.js:42650"
+"console.js:42664"
 ],
 "Your hosted layers could not be listed: {0}.": [
 "stream-studio.js:120"
@@ -21789,7 +21792,7 @@
 "Your organization": [
 "console.js:11406",
 "console.js:36874",
-"console.js:43851"
+"console.js:43865"
 ],
 "Your organization requires a code from an authenticator app each time": [
 "console.js:34893"
@@ -22012,7 +22015,7 @@
 "webmap-form.js:467"
 ],
 "a new layer": [
-"console.js:44024"
+"console.js:44038"
 ],
 "a number": [
 "webmap-popup-panel.js:96"
@@ -22072,7 +22075,7 @@
 "console.js:23600"
 ],
 "a.btn.primary, button.primary": [
-"console.js:44731"
+"console.js:44745"
 ],
 "a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])": [
 "console.js:17881"
@@ -22118,7 +22121,7 @@
 "form-designer.js:730"
 ],
 "after {0} attempts": [
-"console.js:43075"
+"console.js:43089"
 ],
 "again gives this console a token of its own.": [
 "console.js:35339"
@@ -22157,7 +22160,7 @@
 "console.js:24654"
 ],
 "an earlier build of {0}": [
-"console.js:44266"
+"console.js:44280"
 ],
 "an earlier version": [
 "console.js:20703"
@@ -22169,7 +22172,7 @@
 "scene.js:1750"
 ],
 "an image uploaded or an export written on one is missing on the others. Set": [
-"console.js:44187"
+"console.js:44201"
 ],
 "an imagery layer": [
 "webmap.js:788"
@@ -22183,7 +22186,7 @@
 "console.js:2254"
 ],
 "and active": [
-"console.js:43454"
+"console.js:43468"
 ],
 "and is listed first: {0}": [
 "console.js:38566"
@@ -22299,7 +22302,7 @@
 "webmap.js:1752"
 ],
 "are not shared:": [
-"console.js:44182"
+"console.js:44196"
 ],
 "are tables": [
 "console.js:10969"
@@ -22418,10 +22421,10 @@
 "dashboard-designer.js:621"
 ],
 "at this server and the server's certificate covers it.": [
-"console.js:42065"
+"console.js:42079"
 ],
 "attachment clean-up": [
-"console.js:44065"
+"console.js:44079"
 ],
 "attachments of {0}": [
 "console.js:30533"
@@ -22521,13 +22524,13 @@
 "webmap.js:2601"
 ],
 "button, a[href], input, select": [
-"console.js:44459"
+"console.js:44473"
 ],
 "by a privilege, so a viewer reads plenty and can change nothing.": [
 "console.js:18029"
 ],
 "by another organization.": [
-"console.js:41936"
+"console.js:41950"
 ],
 "by invitation": [
 "console.js:906"
@@ -22563,7 +22566,7 @@
 "console.js:33114"
 ],
 "certificate that covers it.": [
-"console.js:41912"
+"console.js:41926"
 ],
 "change on Sign-in": [
 "console.js:16722"
@@ -22775,7 +22778,7 @@
 "form-designer.js:295"
 ],
 "does the same, and tells another administrator reading this page that the machine is out for work, not by accident.": [
-"console.js:44162"
+"console.js:44176"
 ],
 "does the same.": [
 "index.html:1267"
@@ -22891,7 +22894,7 @@
 "console.js:2323"
 ],
 "every build here can read it": [
-"console.js:44276"
+"console.js:44290"
 ],
 "every column, a row a line": [
 "console.js:33616"
@@ -22910,7 +22913,7 @@
 "console.js:2323"
 ],
 "every organization": [
-"console.js:43899"
+"console.js:43913"
 ],
 "every organization on this server": [
 "console.js:10322",
@@ -23039,7 +23042,7 @@
 "view.js:1155"
 ],
 "for {0} days": [
-"console.js:43941"
+"console.js:43955"
 ],
 "form.editform [data-field]": [
 "webmap.js:5573",
@@ -23180,7 +23183,7 @@
 "console.js:11924"
 ],
 "hidden inert": [
-"console.js:43288"
+"console.js:43302"
 ],
 "hide={0} —": [
 "forms/fill.js:5875"
@@ -23203,7 +23206,7 @@
 "forms/fill.js:3525"
 ],
 "history clean-up": [
-"console.js:44064"
+"console.js:44078"
 ],
 "hold combinations": [
 "contingent-editor.js:345"
@@ -23218,7 +23221,7 @@
 "console.js:39401"
 ],
 "host names is refused. Nothing is deleted.": [
-"console.js:42102"
+"console.js:42116"
 ],
 "hosted tables and uploaded images, and so do the folders and their recycle bin. This cannot be undone.": [
 "console.js:31791"
@@ -23240,7 +23243,7 @@
 "console.js:27282"
 ],
 "image overviews": [
-"console.js:44067"
+"console.js:44081"
 ],
 "image service": [
 "console.js:40321",
@@ -23259,7 +23262,7 @@
 "console.js:39915"
 ],
 "import grapy as arcpy": [
-"console.js:43669"
+"console.js:43683"
 ],
 "imported tiles as the ground": [
 "console.js:4923"
@@ -23564,10 +23567,10 @@
 "popup-arcade.js:248"
 ],
 "its first administrator": [
-"console.js:42061"
+"console.js:42075"
 ],
 "its groups": [
-"console.js:43899"
+"console.js:43913"
 ],
 "its hash algorithm is not documented, and a hash that differs from ArcGIS's answers nothing a form can compare": [
 "arcade.js:3429"
@@ -23596,7 +23599,7 @@
 "console.js:37530"
 ],
 "its row": [
-"console.js:44294"
+"console.js:44308"
 ],
 "its service": [
 "console.js:37456"
@@ -23622,7 +23625,7 @@
 "console.js:22672"
 ],
 "keeps who is in and lets nobody new in.": [
-"console.js:42464"
+"console.js:42478"
 ],
 "kept for existing features, not offered for new edits.": [
 "contingent-studio.js:53"
@@ -23648,7 +23651,7 @@
 "forms/xlsform-eval.js:88"
 ],
 "last heard {0}{1}": [
-"console.js:44114"
+"console.js:44128"
 ],
 "last_edited_user and last_edited_date are added": [
 "console.js:21622"
@@ -23691,7 +23694,7 @@
 "console.js:23933"
 ],
 "limited to partner organizations, and yours from theirs, and makes managers from the other organization members.": [
-"console.js:42694"
+"console.js:42708"
 ],
 "limits what a column may hold: a list a client shows as a drop-down, or a range. It is enforced — an edit with any other value is refused, from every client.": [
 "console.js:12475"
@@ -23725,7 +23728,7 @@
 "console.js:41404"
 ],
 "lists no host names, so it answers every host name no other organization lists, this server's IP address included.": [
-"console.js:41884"
+"console.js:41898"
 ],
 "lists the layers you can read.": [
 "scene.js:265"
@@ -23743,7 +23746,7 @@
 "locator-studio.js:195"
 ],
 "log clean-up": [
-"console.js:44063"
+"console.js:44077"
 ],
 "lower case, no spaces": [
 "index.html:2730"
@@ -23767,7 +23770,7 @@
 "console.js:15478"
 ],
 "managers from the other organization become members.": [
-"console.js:42697"
+"console.js:42711"
 ],
 "map:{0}:{1}": [
 "dashboard-designer.js:544",
@@ -23818,10 +23821,10 @@
 "locator-studio.js:173"
 ],
 "menu itemmore": [
-"console.js:44742"
+"console.js:44756"
 ],
 "metadata.xml ({0}) is downloading — your browser shows its progress.": [
-"console.js:45150"
+"console.js:45164"
 ],
 "method, and an": [
 "map.js:386"
@@ -23883,7 +23886,7 @@
 "console.js:19301"
 ],
 "nav.menuopen a": [
-"console.js:44624"
+"console.js:44638"
 ],
 "needs a change": [
 "form-designer.js:536"
@@ -24124,7 +24127,7 @@
 "console.js:30488"
 ],
 "of yours": [
-"console.js:42651"
+"console.js:42665"
 ],
 "of {0} or a partner organization": [
 "console.js:32247"
@@ -24151,7 +24154,7 @@
 "console.js:983"
 ],
 "older build": [
-"console.js:44132"
+"console.js:44146"
 ],
 "older changes": [
 "console.js:20638"
@@ -24166,7 +24169,7 @@
 "console.js:6023"
 ],
 "on every machine.": [
-"console.js:44182"
+"console.js:44196"
 ],
 "on one (measured 2026-12-09, ADR-320): conditional * colour there is a script beside": [
 "dashboard-core.js:1054"
@@ -24228,7 +24231,7 @@
 "webmap.js:3813"
 ],
 "only you": [
-"console.js:43899",
+"console.js:43913",
 "console.js:6479"
 ],
 "only, so that a page on": [
@@ -24259,7 +24262,7 @@
 "console.js:29405"
 ],
 "organization lists; once it lists some, a host name nobody lists is refused.": [
-"console.js:41910"
+"console.js:41924"
 ],
 "organization on it.": [
 "console.js:28357"
@@ -24287,7 +24290,7 @@
 "forms/fill.js:3242"
 ],
 "panel pad": [
-"console.js:43108"
+"console.js:43122"
 ],
 "parentglobalid in (": [
 "forms/fill.js:5154"
@@ -24296,7 +24299,7 @@
 "forms/fill.js:5154"
 ],
 "password never reached this page. Remove {0} with everything it owns, then make it again.": [
-"console.js:42039"
+"console.js:42053"
 ],
 "pdEdit:{0}:{1}": [
 "webmap-popup-designer.js:592",
@@ -24332,7 +24335,7 @@
 "console.js:2859"
 ],
 "phonebtn navmenubtn": [
-"console.js:44567"
+"console.js:44581"
 ],
 "pick a connection first": [
 "console.js:29840",
@@ -24598,7 +24601,7 @@
 "forms/fill.js:5272"
 ],
 "recycle bin expiry": [
-"console.js:44066"
+"console.js:44080"
 ],
 "recycle bin for 14 days with their data, and can be restored. A registered layer's table and an image": [
 "console.js:6351"
@@ -24636,7 +24639,7 @@
 "console.js:19413"
 ],
 "resume it.": [
-"console.js:42626"
+"console.js:42640"
 ],
 "returns to the first screen; nothing is sent until you press": [
 "console.js:10172"
@@ -24654,7 +24657,7 @@
 "console.js:38038"
 ],
 "s a member": [
-"console.js:42654"
+"console.js:42668"
 ],
 "s address.": [
 "console.js:39389"
@@ -24692,8 +24695,8 @@
 "form-designer.js:482"
 ],
 "s were": [
-"console.js:42736",
-"console.js:42737"
+"console.js:42750",
+"console.js:42751"
 ],
 "said bad": [
 "scene.js:1224",
@@ -24722,7 +24725,7 @@
 "dashboard-core.js:774"
 ],
 "scheduled backup": [
-"console.js:44062"
+"console.js:44076"
 ],
 "schema only": [
 "console.js:30885"
@@ -24743,13 +24746,13 @@
 "webmap.js:2180"
 ],
 "send another.": [
-"console.js:42458"
+"console.js:42472"
 ],
 "sends one is refused from its next request. Turning it off instead can be undone.": [
 "console.js:2116"
 ],
 "server health: {0}": [
-"console.js:44534"
+"console.js:44548"
 ],
 "server's metadata now. The current key still decrypts until you make another, so update the provider before then.": [
 "console.js:33062"
@@ -24901,7 +24904,7 @@
 "console.js:11924"
 ],
 "start a collaboration": [
-"console.js:43598"
+"console.js:43612"
 ],
 "start=1 end=5 step=1": [
 "form-designer.js:49"
@@ -24937,7 +24940,7 @@
 "console.js:19292"
 ],
 "system administrator adds a second organization.": [
-"console.js:42410"
+"console.js:42424"
 ],
 "table is": [
 "console.js:40323"
@@ -25050,7 +25053,7 @@
 ],
 "the connection to the server was lost. Try again.": [
 "console.js:36124",
-"console.js:45148"
+"console.js:45162"
 ],
 "the connection was lost": [
 "console.js:39790"
@@ -25200,7 +25203,7 @@
 "contingent-studio.js:343"
 ],
 "the newer build of {0}": [
-"console.js:44266"
+"console.js:44280"
 ],
 "the nightly sync on gis-01": [
 "console.js:1795"
@@ -25209,7 +25212,7 @@
 "console.js:28715"
 ],
 "the other organization": [
-"console.js:42295"
+"console.js:42309"
 ],
 "the owner and its managers": [
 "console.js:909"
@@ -25304,7 +25307,7 @@
 ],
 "the server did not say why.": [
 "analysis.js:506",
-"console.js:44015"
+"console.js:44029"
 ],
 "the server gave no reason.": [
 "raster-save.js:153"
@@ -25395,7 +25398,7 @@
 "dashboard-core.js:1072"
 ],
 "their rows": [
-"console.js:44294"
+"console.js:44308"
 ],
 "their values are": [
 "webmap-popup-arcade.js:122"
@@ -25469,7 +25472,7 @@
 "locator-studio.js:664"
 ],
 "this machine": [
-"console.js:44133"
+"console.js:44147"
 ],
 "this map has no layer titled '{0}'.": [
 "webmap-form-featuresets.js:81"
@@ -25489,7 +25492,7 @@
 "console.js:35604"
 ],
 "this organization's": [
-"console.js:43102"
+"console.js:43116"
 ],
 "this page does not read attachments": [
 "popup-elements.js:393"
@@ -25516,13 +25519,13 @@
 "console.js:2485"
 ],
 "this service": [
-"console.js:43378"
+"console.js:43392"
 ],
 "this service holds no layers": [
 "console.js:9521"
 ],
 "this service's": [
-"console.js:43102"
+"console.js:43116"
 ],
 "through a group you are in": [
 "console.js:41305"
@@ -25578,10 +25581,10 @@
 "webmap.js:3824"
 ],
 "to list its tools…": [
-"console.js:43739"
+"console.js:43753"
 ],
 "to one shared path on every machine.": [
-"console.js:44187"
+"console.js:44201"
 ],
 "to see everybody.": [
 "console.js:16695"
@@ -25629,7 +25632,7 @@
 "console.js:4543"
 ],
 "two-step sign-in is off": [
-"console.js:44535"
+"console.js:44549"
 ],
 "type it again — a stored token is never shown": [
 "console.js:27316"
@@ -25657,7 +25660,7 @@
 "console.js:2090"
 ],
 "until one of you resumes it. Members already in groups stay, with the roles they have. Either organization can": [
-"console.js:42625"
+"console.js:42639"
 ],
 "until {0} — {1} by {2}": [
 "console.js:20709"
@@ -25784,11 +25787,11 @@
 "dashboard-core.js:1012"
 ],
 "where this is drawn on a phone": [
-"console.js:44781"
+"console.js:44795"
 ],
 "where this is drawn on a wide window": [
-"console.js:44420",
-"console.js:44753"
+"console.js:44434",
+"console.js:44767"
 ],
 "whether it is kept warm": [
 "console.js:11804"
@@ -25803,7 +25806,7 @@
 "console.js:25016"
 ],
 "with 503, so the load balancer sends it nothing new; the others take its share, and its once-only jobs pass to another machine.": [
-"console.js:44162"
+"console.js:44176"
 ],
 "with Start service above": [
 "console.js:22648"
@@ -25824,7 +25827,7 @@
 "console.js:6035"
 ],
 "with the keyboard.": [
-"console.js:42090"
+"console.js:42104"
 ],
 "with the one in the backup, taken by version {0}, and the uploaded imagery and the serving certificate with the backup's. The database it replaces is kept as": [
 "backups-restore.js:369"
@@ -25900,7 +25903,7 @@
 ],
 "your organization": [
 "console.js:10331",
-"console.js:43899",
+"console.js:43913",
 "console.js:6479"
 ],
 "your organization's model server": [
@@ -25981,7 +25984,7 @@
 "webmap.js:733"
 ],
 "{0} Its service:": [
-"console.js:43844"
+"console.js:43858"
 ],
 "{0} Its settings are shown for reading; only its owner or an administrator changes them.": [
 "console.js:19286"
@@ -26171,10 +26174,10 @@
 "webmap-form.js:1296"
 ],
 "{0} can no longer search for your members. Members of yours already in their groups stay.": [
-"console.js:42795"
+"console.js:42809"
 ],
 "{0} can now search for your members.": [
-"console.js:42794"
+"console.js:42808"
 ],
 "{0} cannot be used here.": [
 "console.js:25191"
@@ -26214,7 +26217,7 @@
 "console.js:31876"
 ],
 "{0} comment {1}, left {2},": [
-"console.js:45116"
+"console.js:45130"
 ],
 "{0} could mean {1} or {2}. Type {3}, or {4} for the decimal.": [
 "number-text.js:75"
@@ -26297,7 +26300,7 @@
 ],
 "{0} failed: {1}": [
 "analysis.js:506",
-"console.js:44015"
+"console.js:44029"
 ],
 "{0} failed{1}": [
 "console.js:20045"
@@ -26352,7 +26355,7 @@
 "webmap.js:4210"
 ],
 "{0} group membership{1} removed and {2} manager{3} made a member.": [
-"console.js:42736"
+"console.js:42750"
 ],
 "{0} groups": [
 "console.js:10328",
@@ -26406,7 +26409,7 @@
 "scene.js:357"
 ],
 "{0} has not ended after 35 minutes; the page stopped asking.": [
-"console.js:44006"
+"console.js:44020"
 ],
 "{0} holds at most {1} characters; the calculated value has {2}.": [
 "form-info.js:282"
@@ -26468,10 +26471,10 @@
 "console.js:5677"
 ],
 "{0} is active again.": [
-"console.js:42122"
+"console.js:42136"
 ],
 "{0} is active: its events are sent from now on.": [
-"console.js:43211"
+"console.js:43225"
 ],
 "{0} is added. It is yours alone until you share it; publish it to make the layer its answers go to.{1}": [
 "console.js:37159"
@@ -26507,13 +26510,13 @@
 "scene.js:523"
 ],
 "{0} is created": [
-"console.js:42060"
+"console.js:42074"
 ],
 "{0} is created.": [
-"console.js:42026"
+"console.js:42040"
 ],
 "{0} is created{1}.": [
-"console.js:43454"
+"console.js:43468"
 ],
 "{0} is deleted for good now rather than on {1}{2}. It cannot be restored afterwards.": [
 "console.js:5590"
@@ -26523,7 +26526,7 @@
 ],
 "{0} is deleted.": [
 "console.js:2129",
-"console.js:43239",
+"console.js:43253",
 "console.js:6862"
 ],
 "{0} is drawn again with the bands chosen.": [
@@ -26573,13 +26576,13 @@
 ],
 "{0} is in the recycle bin.": [
 "console.js:36799",
-"console.js:43945"
+"console.js:43959"
 ],
 "{0} is in {1}.": [
 "scene.js:1014"
 ],
 "{0} is inactive: nothing is sent until it is activated again. Events in between are not kept for it.": [
-"console.js:43212"
+"console.js:43226"
 ],
 "{0} is kept as {expression/{1}}. Apply to this map to use it.": [
 "webmap-popup-panel.js:298"
@@ -26690,7 +26693,7 @@
 "console.js:30866"
 ],
 "{0} is published, with {1} tool{2}.": [
-"console.js:43749"
+"console.js:43763"
 ],
 "{0} is published{1}": [
 "console.js:30274"
@@ -26711,21 +26714,21 @@
 "console.js:33218"
 ],
 "{0} is removed from this site.": [
-"console.js:44365"
+"console.js:44379"
 ],
 "{0} is removed only if it holds nothing: no members, groups or content.": [
-"console.js:42133"
+"console.js:42147"
 ],
 "{0} is removed only if it holds nothing: no members, groups or content. Its host names stop answering.": [
-"console.js:42133"
+"console.js:42147"
 ],
 "{0} is removed, with everything it owned. Tables it published to the datastore are still there.": [
-"console.js:42207"
+"console.js:42221"
 ],
 "{0} is removed.": [
 "console.js:33177",
 "console.js:33246",
-"console.js:42168"
+"console.js:42182"
 ],
 "{0} is required.": [
 "webmap-form.js:1581",
@@ -26738,7 +26741,7 @@
 "contingent.js:416"
 ],
 "{0} is saved.": [
-"console.js:42012"
+"console.js:42026"
 ],
 "{0} is saved. Press Check to see that this server can reach it, then": [
 "console.js:3060"
@@ -26747,19 +26750,19 @@
 "console.js:3059"
 ],
 "{0} is saved{1}{2}": [
-"console.js:43453"
+"console.js:43467"
 ],
 "{0} is served at {1}.": [
 "console.js:25284"
 ],
 "{0} is set to started. It takes requests again within ten seconds.": [
-"console.js:44347"
+"console.js:44361"
 ],
 "{0} is shared with {1}.": [
 "console.js:10328"
 ],
 "{0} is shared: {1}.": [
-"console.js:43933"
+"console.js:43947"
 ],
 "{0} is shown as its raw values.": [
 "webmap.js:2075"
@@ -26780,13 +26783,13 @@
 "analysis.js:543"
 ],
 "{0} is stopped. The load balancer sends it nothing new.": [
-"console.js:44350"
+"console.js:44364"
 ],
 "{0} is styled in this map. Save the map to keep it.": [
 "webmap.js:1933"
 ],
 "{0} is taken": [
-"console.js:41936"
+"console.js:41950"
 ],
 "{0} is taken.": [
 "console.js:461"
@@ -26804,13 +26807,13 @@
 "console.js:36831"
 ],
 "{0} is this item's metadata now.": [
-"console.js:45063"
+"console.js:45077"
 ],
 "{0} is turned off: its keys and secrets are refused.": [
 "console.js:2101"
 ],
 "{0} is under maintenance. It serves nothing new, as if stopped, and other administrators see why.": [
-"console.js:44349"
+"console.js:44363"
 ],
 "{0} is uploaded. It is {1}.{2}": [
 "console.js:36966"
@@ -26852,7 +26855,7 @@
 "console.js:17146"
 ],
 "{0} item{1}": [
-"console.js:44657",
+"console.js:44671",
 "console.js:5547",
 "console.js:5954"
 ],
@@ -26932,7 +26935,7 @@
 "console.js:27753"
 ],
 "{0} lets you search for its members.": [
-"console.js:42563"
+"console.js:42577"
 ],
 "{0} lines and {1} fields to choose from. Check the guesses, then publish.": [
 "network-studio.js:121"
@@ -26950,10 +26953,10 @@
 "console.js:16896"
 ],
 "{0} machines · {1} serving": [
-"console.js:44102"
+"console.js:44116"
 ],
 "{0} manager{1} {2} become{3}": [
-"console.js:42654"
+"console.js:42668"
 ],
 "{0} match{1} for “{2}”.": [
 "webmap.js:3182"
@@ -26976,7 +26979,7 @@
 "console.js:7561"
 ],
 "{0} member{1} {2} leave{3}": [
-"console.js:42653"
+"console.js:42667"
 ],
 "{0} member{1}, {2} of them able to manage it": [
 "console.js:1037"
@@ -27043,7 +27046,7 @@
 "webmap-form.js:1590"
 ],
 "{0} no longer offered to AI clients.": [
-"console.js:43903"
+"console.js:43917"
 ],
 "{0} not calculated, and {1} shown as a dash:": [
 "webmap-popup-arcade.js:122"
@@ -27061,7 +27064,7 @@
 "console.js:27717"
 ],
 "{0} of 10 webhooks": [
-"console.js:43095"
+"console.js:43109"
 ],
 "{0} of 255": [
 "webmap.js:5715"
@@ -27085,7 +27088,7 @@
 "console.js:41587"
 ],
 "{0} of {1} collaborations": [
-"console.js:42432"
+"console.js:42446"
 ],
 "{0} of {1} feature class{2} became layers in": [
 "console.js:30873"
@@ -27134,7 +27137,7 @@
 "assistant-settings.js:254"
 ],
 "{0} offered to the AI clients of whoever can run it (now: {1}).": [
-"console.js:43902"
+"console.js:43916"
 ],
 "{0} on each side. Scale it down first.": [
 "console.js:13628"
@@ -27146,7 +27149,7 @@
 "console.js:3281"
 ],
 "{0} organization{1}": [
-"console.js:41838"
+"console.js:41852"
 ],
 "{0} organization{1} on this server": [
 "console.js:18106"
@@ -27196,7 +27199,7 @@
 "network-studio.js:375"
 ],
 "{0} recent deliver{1}.": [
-"console.js:43258"
+"console.js:43272"
 ],
 "{0} refusing": [
 "console.js:18336"
@@ -27302,7 +27305,7 @@
 "console.js:18333"
 ],
 "{0} still holds {1}, so it was not removed.": [
-"console.js:42180"
+"console.js:42194"
 ],
 "{0} stopped": [
 "console.js:18335"
@@ -27412,10 +27415,10 @@
 "mcp-settings.js:89"
 ],
 "{0} tool{1}: {2}": [
-"console.js:43628"
+"console.js:43642"
 ],
 "{0} under maintenance": [
-"console.js:44332"
+"console.js:44346"
 ],
 "{0} user type, {1}, keeps {2} of the new role's privileges from working.": [
 "console.js:16901"
@@ -27494,10 +27497,10 @@
 "form-attachments.js:278"
 ],
 "{0} was not changed: {1}": [
-"console.js:43215"
+"console.js:43229"
 ],
 "{0} was not deleted: {1}": [
-"console.js:43242",
+"console.js:43256",
 "form-attachments.js:341",
 "network-studio.js:405"
 ],
@@ -27538,7 +27541,7 @@
 ],
 "{0} was stopped; nothing was made.": [
 "analysis.js:505",
-"console.js:44012"
+"console.js:44026"
 ],
 "{0} was taken out of the panel. Apply to this map to remove it from the pop-up.": [
 "webmap-popup-panel.js:269"
@@ -27547,7 +27550,7 @@
 "scene.js:1026"
 ],
 "{0} webhook{1}": [
-"console.js:43095"
+"console.js:43109"
 ],
 "{0} who hold{1} it — at once, and for": [
 "console.js:32744"
@@ -27559,7 +27562,7 @@
 "dashboard.js:526"
 ],
 "{0} will be removed for everyone who can open this item. This cannot be undone.": [
-"console.js:45116"
+"console.js:45130"
 ],
 "{0} won't see them: {1}.": [
 "webmap.js:3931"
@@ -27616,7 +27619,7 @@
 "backups-restore.js:91"
 ],
 "{0} {1} not responding, probably being restarted on the new build. {2}": [
-"console.js:44287"
+"console.js:44301"
 ],
 "{0} {1} not shared with everybody or not running, so people who cannot see {2} get the rest of the ground without {3}.": [
 "console.js:28884"
@@ -27634,13 +27637,13 @@
 "contingent-editor.js:345"
 ],
 "{0} {1} the new build and {2} still out of rotation. Press Start on {3} to finish.": [
-"console.js:44293"
+"console.js:44307"
 ],
 "{0} {1} the same database and paused with it.": [
 "console.js:26491"
 ],
 "{0} {1} to a different folder at that path, so uploads, exports and tiles written on one machine are missing on the others. Mount the same storage at": [
-"console.js:44182"
+"console.js:44196"
 ],
 "{0} {1} turned off above, so {2} served until {3} {4} turned on.": [
 "console.js:40383"
@@ -27652,13 +27655,13 @@
 "webmap-popup-designer.js:671"
 ],
 "{0} {1} {2} next. Migrations that drop something older builds still read are held back until every machine runs the newest build.": [
-"console.js:44277"
+"console.js:44291"
 ],
 "{0} {1}? It is the machine this page is served from. The load balancer stops sending it requests, and the site's other machines take them.": [
-"console.js:44334"
+"console.js:44348"
 ],
 "{0} {1}? It is the only machine serving this site. Every request will be answered 503 until you start it.": [
-"console.js:44333"
+"console.js:44347"
 ],
 "{0} · ArcGIS Pro": [
 "console.js:33606"
@@ -27718,7 +27721,7 @@
 "console.js:30821"
 ],
 "{0} — result layer name": [
-"console.js:43839"
+"console.js:43853"
 ],
 "{0} — {1} second{2}": [
 "console.js:30375"
@@ -27730,10 +27733,10 @@
 "webmap.js:2152"
 ],
 "{0}'s administrator can no longer accept it. You can send another later.": [
-"console.js:42751"
+"console.js:42765"
 ],
 "{0}'s group": [
-"console.js:42650"
+"console.js:42664"
 ],
 "{0}'s groups are saved. They apply at each person's next sign-in.": [
 "console.js:2947"
@@ -27757,7 +27760,7 @@
 "console.js:1427"
 ],
 "{0}, and theirs can take yours. {1}": [
-"console.js:42562"
+"console.js:42576"
 ],
 "{0}, but {1} was found.": [
 "arcade.js:254"
@@ -27766,7 +27769,7 @@
 "console.js:14179"
 ],
 "{0}, in Organization › Settings › Collaborations.": [
-"console.js:42543"
+"console.js:42557"
 ],
 "{0}, kept until {1}": [
 "console.js:20271"
@@ -27854,7 +27857,7 @@
 "console.js:34764"
 ],
 "{0}Says": [
-"console.js:43303"
+"console.js:43317"
 ],
 "{0}Status": [
 "console.js:1869"
@@ -27941,7 +27944,7 @@
 "console.js:29200"
 ],
 "· directories not shared": [
-"console.js:44199"
+"console.js:44213"
 ],
 "· disabled": [
 "console.js:16707",
@@ -27951,13 +27954,13 @@
 "console.js:37302"
 ],
 "· made {0}": [
-"console.js:43131"
+"console.js:43145"
 ],
 "· matched on": [
 "console.js:39468"
 ],
 "· on an older build, probably being upgraded": [
-"console.js:44116"
+"console.js:44130"
 ],
 "· perimeter {0}": [
 "webmap.js:3229"
@@ -27966,7 +27969,7 @@
 "console.js:10452"
 ],
 "· receiver answered {0}": [
-"console.js:42995"
+"console.js:43009"
 ],
 "· scroll sideways for all {0} columns": [
 "dashboard.js:1283"
@@ -27978,7 +27981,7 @@
 "console.js:29823"
 ],
 "· the server's own organization": [
-"console.js:41863"
+"console.js:41877"
 ],
 "· tiles": [
 "console.js:4892",
@@ -28230,7 +28233,7 @@
 "webmap-popup-rich.js:19"
 ],
 "› Offer edit tools.": [
-"console.js:43849"
+"console.js:43863"
 ],
 "← Content": [
 "stream.html:130"

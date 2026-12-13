@@ -1293,7 +1293,7 @@ function drawGroupTenants(one) {
   if (!isOrgAdministrator()) return "";
   const admits = groupAdmitsKnown(one);
   const value = admits === undefined ? "" : groupAdmitsValue(admits, one?.partnersOnly);
-  const ours = h(whoNow?.organisation?.name || whoNow?.organisation?.key || "this organization");
+  const ours = h(orgShownName(whoNow?.organisation) || "this organization");
   const option = (v, label, lede) => `
         <label class="pickrow"><input type="radio" name="gsAdmitsTo" value="${v}"${v === value ? " checked" : ""}>
           <span><b>${label}</b><span class="lede">${lede}</span></span></label>`;
@@ -6005,7 +6005,7 @@ function drawMyContentList() {
   // *New item*, as text, and the server's note above it said everything here belonged to somebody else.
   $("contentRows").innerHTML = total === 0 && isOutsider()
     ? `<tr><td colspan="6" class="empty">Nothing is shared with you here yet. What ${
-        h(whoNow?.organisation?.name || "this organization")}'s groups share with you, and what it shares with everyone,
+        h(orgShownName(whoNow?.organisation) || "this organization")}'s groups share with you, and what it shares with everyone,
         appears here.</td></tr>`
     : total === 0
     ? `<tr><td colspan="6" class="empty">${answer.note ? `${h(answer.note)} ` : "Nothing here yet. "}
@@ -32230,7 +32230,7 @@ async function handleClick(event) {
     // does not admit them says so in one sentence, with the way to the switch. Unknown counts as admitting: the
     // server checks, and its refusal is said beside the field.
     const admits = other && groupAdmitsKnown(groupNow) !== false;
-    const ours = whoNow?.organisation?.name || whoNow?.organisation?.key || "this organization";
+    const ours = orgShownName(whoNow?.organisation) || "this organization";
 
     // A real key where there is one to give: the main organization's, which is where most visitors come from.
     const example = `${whoNow?.organisation?.key === "default" ? "partner" : "default"}\\ali@firma.com`;
@@ -35606,7 +35606,7 @@ function drawLogControlsNow() {
     if ($("logHeadLede")) {
       $("logHeadLede").textContent = inSystem
         ? "What this server itself reported, for every organization on it."
-        : `What ${isMultiTenant() ? whoNow?.organisation?.name || "this organization" : "this server"} and its studio have been doing.`;
+        : `What ${isMultiTenant() ? orgShownName(whoNow?.organisation) || "this organization" : "this server"} and its studio have been doing.`;
     }
     if ($("logLede")) {
       $("logLede").innerHTML = inSystem
@@ -35619,7 +35619,7 @@ function drawLogControlsNow() {
           + (mayEnterSystem()
             ? ` What the server itself reported is in <a href="${surfaceHref("system", "logs")}">System › Logs</a>.`
             : isMultiTenant()
-              ? ` All three are ${h(whoNow?.organisation?.name || "this organization")}'s own; the server's own warnings`
+              ? ` All three are ${h(orgShownName(whoNow?.organisation) || "this organization")}'s own; the server's own warnings`
                 + " are its system administrator's, because they are about every organization on it."
               : "");
     }
@@ -41580,7 +41580,7 @@ function drawOrganizationProfile() {
     $("orgDescription").value = r.description || "";
     drawOrganizationCount();
   } else {
-    $("orgNameShown").textContent = r.name || r.key || "";
+    $("orgNameShown").textContent = orgShownName({ ...r, key: r.key || whoNow?.organisation?.key });
     $("orgDescShown").textContent = r.description || "No description yet.";
     $("orgDescShown").classList.toggle("faint", !r.description);
     $("orgReadWho").textContent = "Its administrator names and describes it.";
@@ -41781,6 +41781,20 @@ new MutationObserver(() => {
 }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "style", "aria-pressed"] });
 
 /**
+ * An organization's name as people read it. The default organization is seeded as "Default", a name nobody chose
+ * (ADR-221, which keeps it out of the portal's `name` for the same reason), and the bar read "Default" with no hint
+ * of what was default about it (owner, 2026-12-13). Until its administrator names it, it is the main organization —
+ * translated here, because a name put into a sentence such as "Sign in to {0}" is a value and the page's own
+ * translation passes values through unchanged.
+ */
+function orgShownName(org) {
+  if (!org) return "";
+  const seeded = (org.isDefault || org.key === "default") && (!org.name || org.name === "Default");
+  if (!seeded) return org.name || org.key || "";
+  return typeof GraticulaI18n !== "undefined" && GraticulaI18n.t ? GraticulaI18n.t("Main organization") : "Main organization";
+}
+
+/**
  * Which organization this console is, where the server holds more than one — in the bar and in the window's title, so
  * two tabs on two organizations cannot be taken for each other — and, to a member of another organization, what they
  * are looking at.
@@ -41788,7 +41802,7 @@ new MutationObserver(() => {
 function drawTenancy(me) {
   const org = me?.organisation;
   const several = !!org?.multiTenant;
-  const called = org?.name || org?.key || "";
+  const called = orgShownName(org);
 
   const badge = $("tenantName");
   if (badge) {
@@ -41873,7 +41887,7 @@ async function loadTenants() {
       ].join("");
 
       return `<tr data-tn="${h(t.key)}">
-        <td class="name" translate="no"><b>${h(t.name)}</b>
+        <td class="name" translate="no"><b>${h(orgShownName(t))}</b>
           <div class="rowmeta">key <code>${h(t.key)}</code>${t.isDefault ? " · the server's own organization" : ""}</div></td>
         <td data-l="Host names"><span>${hosts}</span></td>
         <td data-l="Status"><span>${t.suspended
@@ -42071,7 +42085,7 @@ function showTenantIssued(made) {
   const host = (t.hosts || [])[0] || "";
   const at = host ? `https://${host}${location.port ? `:${location.port}` : ""}/studio/` : "";
 
-  $("tnIssuedTitle").textContent = `${t.name || t.key || "The organization"} is created`;
+  $("tnIssuedTitle").textContent = `${orgShownName(t) || "The organization"} is created`;
   $("tnIssuedWho").textContent = who.name || "its first administrator";
   $("tnIssuedPassword").value = who.password || "";
   $("tnIssuedAt").value = at;

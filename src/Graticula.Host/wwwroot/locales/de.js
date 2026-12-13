@@ -2876,6 +2876,7 @@
 "Made a form": "Ein Formular erstellt",
 "Made a web map": "Eine Webkarte erstellt",
 "Made from": "Erstellt aus",
+"Main organization": "Hauptorganisation",
 "Maintenance": "Wartung",
 "Major road": "Hauptstraße",
 "Make a dashboard": "Ein Dashboard erstellen",

@@ -2876,6 +2876,7 @@
 "Made a form": "एक फ़ॉर्म बनाया",
 "Made a web map": "एक वेब मानचित्र बनाया",
 "Made from": "इससे बनाया गया",
+"Main organization": "मुख्य संगठन",
 "Maintenance": "रखरखाव",
 "Major road": "प्रमुख सड़क",
 "Make a dashboard": "एक डैशबोर्ड बनाएँ",
