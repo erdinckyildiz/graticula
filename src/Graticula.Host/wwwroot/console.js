@@ -3691,6 +3691,8 @@ const SCREEN_SURFACE = {
   utilities: "system",
   backups: "system",
   machines: "system",
+  // ADR-319 §5.10's Database screen: a System tab since v1.0.530 that this table missed, so its address fell through.
+  database: "system",
 
   // <b>`group` beside `groups`, and forgetting it is the silent failure the comment above records.</b>
   // A screen absent from this table falls through to its surface's home, so `/server/group/planning`
@@ -3943,6 +3945,13 @@ function route() {
   // addressed by folder and name — `#/service/turkiye/tr_ref`.
   if (rest[0] === "service" && rest[1]) {
     showService(rest.slice(1).join("/"));
+    return;
+  }
+
+  // <b>Studio's Forms and Dashboards apps — `#/forms`, `#/forms/shared`, `#/dashboards` (ADR-353)</b>, the galleries
+  // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
+  if ((rest[0] === "forms" || rest[0] === "dashboards") && surface === "studio" && typeof showAppGallery === "function") {
+    showAppGallery(rest[0], rest[1]);
     return;
   }
 
@@ -36137,7 +36146,8 @@ async function downloadDocument(id, says) {
 /** A document's item page. */
 async function showDocumentItem(id) {
   const again = docOpen?.id === id && $("view-document").classList.contains("on");
-  if (!again) docTab = hashQuery.get("tab") === "settings" ? "settings" : "overview";
+  // A form's tabs are addresses too (ADR-353); drawDocTabs takes back a tab the item does not have.
+  if (!again) docTab = DOC_TAB_NAMES.has(hashQuery.get("tab")) ? hashQuery.get("tab") : "overview";
 
   showView("view-document", "content");
   $("docCrumb").innerHTML = `<a href="#/content">Content</a> › <b>…</b>`;
@@ -36149,7 +36159,7 @@ async function showDocumentItem(id) {
   } catch (e) {
     $("docAbout").innerHTML = `<p class="bad">${h(e.message || e)}</p><p><a href="#/content">Back to Content</a></p>`;
     for (const one of ["docSide", "docActions", "docTabs", "docThumb", "docSettings", "docImc"]) $(one).innerHTML = "";
-    for (const one of ["docForm", "docFormResults"]) { $(one).innerHTML = ""; $(one).hidden = true; }
+    for (const one of ["docForm", "docFormResults", "docFormAnalyze", "docFormCollab"]) { $(one).innerHTML = ""; $(one).hidden = true; }
     $("docSettings").hidden = true;
     $("docOverview").hidden = false;
     return;
@@ -36159,7 +36169,14 @@ async function showDocumentItem(id) {
   const kind = DOC_KINDS[doc.kind] || doc.type || "Document";
   await folderOfItem(doc);
   if (docOpen !== doc) return;
-  $("docCrumb").innerHTML = contentCrumb(doc, doc.title);
+  // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
+  $("docCrumb").innerHTML = doc.kind === "form" || doc.kind === "dashboard"
+    ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
+    : contentCrumb(doc, doc.title);
+  // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
+  if (doc.kind === "form" || doc.kind === "dashboard") {
+    for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
+  }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
   $("docSub").textContent = [kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
     .filter(Boolean).join(" · ");
@@ -36203,8 +36220,6 @@ async function showDocumentItem(id) {
     ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
-    ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
-      pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
       : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}
@@ -36500,25 +36515,38 @@ function drawDocSettings() {
       ? " disabled" : ""}>Delete this ${docWords(doc).thing}</button>` : "";
 }
 
+/** Every tab an item page may have, for reading one from the address. */
+const DOC_TAB_NAMES = new Set(["overview", "analyze", "data", "collaborate", "settings"]);
+
 /** The tab strip, and which tab's panel shows. */
 function drawDocTabs() {
   const doc = docOpen;
   const strip = $("docTabs");
   if (!doc || !strip) return;
 
-  const tabs = [["overview", "Overview"], ...(doc.manages ? [["settings", "Settings"]] : [])];
-  if (!tabs.some(([key]) => key === docTab)) docTab = "overview";
+  // <b>A form's page has Survey123's tabs — ADR-353</b>: Overview, Design, Analyze, Data and Collaborate. Design is the
+  // designer's own page (`#/item/{id}/design`), so it is a link in the strip rather than a panel here; Collaborate is
+  // its owner's, as Survey123's is.
+  const form = doc.kind === "form";
+  const tabs = form
+    ? [["overview", "Overview"], ...(doc.manages ? [["design", "Design"]] : []), ["analyze", "Analyze"], ["data", "Data"],
+       ...(doc.manages ? [["collaborate", "Collaborate"], ["settings", "Settings"]] : [])]
+    : [["overview", "Overview"], ...(doc.manages ? [["settings", "Settings"]] : [])];
+  if (!tabs.some(([key]) => key === docTab) || docTab === "design") docTab = "overview";
 
   const had = document.activeElement?.dataset?.docTab;
-  strip.innerHTML = tabs.map(([key, label]) => `<a href="#" data-doc-tab="${key}"${
-    key === docTab ? ' aria-current="page"' : ""}>${label}</a>`).join("");
+  strip.innerHTML = tabs.map(([key, label]) => key === "design"
+    ? `<a href="${pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}" data-keep>${label}</a>`
+    : `<a href="#" data-doc-tab="${key}"${key === docTab ? ' aria-current="page"' : ""}>${label}</a>`).join("");
   if (had) strip.querySelector(`[data-doc-tab="${had}"]`)?.focus();
 
   $("docPagehead").dataset.tab = docTab;
-  $("docOverview").hidden = docTab !== "overview";
+  $("docOverview").hidden = docTab === "settings";
   $("docSettings").hidden = docTab !== "settings";
+  // Which of the form's panels the overview grid shows (console.css, "A form's tabs").
+  if (form) $("docOverview").dataset.formtab = docTab; else delete $("docOverview").dataset.formtab;
 
-  const path = `#/item/${encodeURIComponent(doc.id)}${docTab === "settings" ? "?tab=settings" : ""}`;
+  const path = `#/item/${encodeURIComponent(doc.id)}${docTab === "overview" ? "" : `?tab=${docTab}`}`;
   if (surfaceOfPath() === "studio" && routeHash() !== path) history.replaceState(null, "", pathOf(path));
 }
 
@@ -36700,6 +36728,8 @@ document.addEventListener("click", async event => {
   }
 
   if (t.closest("[data-doc-share-pill]")) { $("docShareOpen")?.click(); return; }
+  // Collaborate's way to the same dialog (ADR-353).
+  if (t.id === "formCollabShare") { $("docShareOpen")?.click(); return; }
 
   if (t.id === "docShareOpen") {
     const doc = docOpen;
@@ -37184,6 +37214,7 @@ async function drawDocForm(doc) {
   if (doc.kind !== "form") {
     box.hidden = true; box.innerHTML = "";
     results.hidden = true; results.innerHTML = "";
+    for (const one of ["docFormAnalyze", "docFormCollab"]) { $(one).hidden = true; $(one).innerHTML = ""; }
     formHere = null;
     return;
   }
@@ -37242,6 +37273,7 @@ async function drawDocFormForReader(doc) {
   if (docOpen !== doc) return;
   formHere = { id: doc.id, doc, reader: true, read: { publication: client?.publication || null, sharing: doc.sharing }, form: client?.form || null };
   drawFormResults();
+  drawFormCollab();
 }
 
 /**
@@ -37324,12 +37356,11 @@ function drawFormState() {
         keeps its field and its answers.</p>`
       : pub ? `<p class="hint">Change its questions in the designer; the changes reach the people filling it in when it is
         published again.</p>` : ""}
-    <div id="formPlan" hidden></div>
-    ${refusals.length ? "" : `<section id="formInbox" class="forminbox" aria-labelledby="formInboxHead">
-      <h5 id="formInboxHead">Inbox</h5><p class="hint">Reading the Inbox's settings…</p></section>`}`;
+    <div id="formPlan" hidden></div>`;
   box.hidden = false;
   if (had && $(had) && box.contains($(had))) $(had).focus();
-  if (!refusals.length) drawFormInbox(f, had);
+  // The Inbox is Collaborate's since ADR-353.
+  drawFormCollab(had);
   if (formPublishOnOpen && $("formPublishOpen")) {
     formPublishOnOpen = false;
     formShowPlan($("formPublishOpen"));
@@ -37508,15 +37539,33 @@ const FORM_NUMBER_TYPES = new Set(["integer", "decimal", "range"]);
  * Results (§5.7): how many answers, the latest twenty from the top layer, and a summary per question — counts per choice,
  * and the lowest, highest and average of a number. Read from the layer with the owner's token, as Data reads it; for a
  * reader who does not manage the form, from what they may query — the layer, else the form's Inbox view (formReaderSource).
+ *
+ * <b>Two tabs since ADR-353</b>, as Survey123 splits them: the count, the filter, the download, the map, the latest and
+ * the reports are Data's (`docFormResults`); the summary per question is Analyze's (`docFormAnalyze`). One reading draws
+ * both, so the filter set on Data is the one Analyze counts by.
  */
 async function drawFormResults() {
   const f = formHere;
   const box = $("docFormResults");
+  const analyze = $("docFormAnalyze");
   const pub = f.read.publication;
   const top = (pub?.layers || []).find(l => !l.repeat);
-  if (!pub || !top || !f.form) { box.hidden = true; box.innerHTML = ""; return; }
+  if (!pub || !top || !f.form) {
+    // Both tabs say why they are empty rather than showing nothing (ADR-353); Overview hides them either way.
+    const why = !pub ? "The form is not published yet. Once it is, the answers people send are here."
+      : "The form could not be read, so its answers cannot be shown.";
+    box.hidden = false;
+    box.innerHTML = `<h4 id="formResultsHead">Results</h4><p class="hint" id="formResultsNone">${why}</p>`;
+    analyze.hidden = false;
+    analyze.innerHTML = `<h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4><p class="hint">${why}</p>`;
+    return;
+  }
   if (!box.innerHTML) box.innerHTML = `<h4>Results</h4><p class="hint">Reading the answers…</p>`;
   box.hidden = false;
+  if (!analyze.innerHTML) analyze.innerHTML = `<h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4><p class="hint">Reading the answers…</p>`;
+  analyze.hidden = false;
+  // What Results says when it cannot show the answers, said on Analyze as well.
+  const analyzeSays = words => { analyze.innerHTML = `<h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4>${words}`; };
 
   // The owner reads the top layer itself; a reader, what they may read of it (owner decision 2026-11-17).
   let url = top.url;
@@ -37533,6 +37582,7 @@ async function drawFormResults() {
         ? "The answers could not be read: the server could not be reached. They are read from the server; open this page again when you are online."
         : h(`You cannot see this form's answers: they are not shared with you. To see them, ask ${f.doc?.owner
           ? `its owner, ${f.doc.owner},` : "its owner"} to share its results with you.`)}</p>`;
+      analyzeSays(box.querySelector("#formResultsSource").outerHTML.replace(' id="formResultsSource"', ""));
       return;
     }
     url = f.source.url;
@@ -37573,6 +37623,7 @@ async function drawFormResults() {
   } catch (e) {
     if (formHere !== f) return;
     box.innerHTML = `<h4>Results</h4><p class="bad">The answers could not be read: ${h(lowerFirst(e.message || String(e)))}</p>`;
+    analyzeSays(`<p class="bad">The answers could not be read: ${h(lowerFirst(e.message || String(e)))}</p>`);
     return;
   }
   if (formHere !== f) return;
@@ -37652,11 +37703,19 @@ async function drawFormResults() {
         }).join("")}</tr>`).join("")}</tbody>
       </table></div>
       ${total > rows.length ? `<p class="hint">The latest ${num(rows.length)} of ${num(total)}.</p>` : ""}
-      ${reportSection}
-      ${summarised.length ? `<h5>By question</h5><div class="formsums">${summarised.map((q, i) => summaryHtml(q, stats[i])).join("")}</div>` : ""}`}
+      ${reportSection}`}
     ${others.length && throughLayer ? `<p class="hint">Answers to repeats are in their own related ${others.length === 1 ? "table" : "tables"}: ${others.map(l =>
       `<a href="${servicePage(pub.service, "hosted")}?tab=data&layer=${encodeURIComponent(String(l.url).slice(String(l.url).lastIndexOf("/") + 1))}">${h(l.name)}</a>`).join(", ")}.</p>` : ""}
     ${total === 0 ? reportSection : ""}`;
+  analyze.hidden = false;
+  analyze.innerHTML = `
+    <h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4>
+    ${sourceSays ? `<p class="hint">${h(sourceSays)}</p>` : ""}
+    <p id="formAnalyzeCount"><b>${num(total)}</b> ${total === 1 ? "submission" : "submissions"}${filtered
+      ? `, of ${num(everything)}: the filter set on Data counts here too. <button type="button" class="linkbtn" data-doc-tab="data">Change it on Data</button>` : ""}</p>
+    ${total === 0 ? `<p class="hint">${filtered ? "No submission matches the filter." : "No answers yet. When someone sends the form, each question's answers are counted here."}</p>`
+      : summarised.length ? `<div class="formsums">${summarised.map((q, i) => summaryHtml(q, stats[i])).join("")}</div>`
+      : `<p class="hint">This form has no choice or number question to count; its answers are on Data.</p>`}`;
   formFilterFollows(asked, f.form);
   formDrawReports(f, rows);
   if (total && drawn) formDrawMap(url, where);
@@ -37948,16 +38007,47 @@ async function formDownloadWorkbook() {
   }
 }
 
+/** Who may open a form and send answers, as its Share dialog and its Collaborate tab both say it. */
+const FORM_SHARE_SCOPES = [
+  ["private", "Owner only", "Only you can open it and send answers."],
+  ["group", "Groups", "The members of the groups you choose can open it and send answers."],
+  ["organization", "Organization", "Everyone signed in to your organization can open it and send answers."],
+  ["public", "Everyone (public)", "Anyone with its address can open it and send answers, without signing in."],
+];
+
+/**
+ * A form's Collaborate tab — ADR-353, as Survey123's website keeps it: who fills the form in, with the Share dialog to
+ * change it, and the Inbox, which lets them download and change records that already exist. Its owner's alone: a
+ * reader's page has no such tab. Drawn with the form's state, so the Inbox is read once whichever tab is open.
+ */
+function drawFormCollab(had) {
+  const f = formHere;
+  const box = $("docFormCollab");
+  if (!box) return;
+  if (!f || f.reader || f.id !== docOpen?.id) { box.hidden = true; box.innerHTML = ""; return; }
+  const refusals = f.read.refusals || [];
+  const now = f.read.sharing || "private";
+  const said = FORM_SHARE_SCOPES.find(([value]) => value === now)?.[2] || "";
+  box.innerHTML = `
+    <h4 id="formCollabHead" tabindex="-1">Collaborate</h4>
+    <section class="formcollab" aria-labelledby="formCollabWhoHead">
+      <h5 id="formCollabWhoHead">Who can fill it in</h5>
+      <p>${pill(now)} ${h(said)}</p>
+      <p class="hint">Someone it is shared with also reads the answers on the Data and Analyze tabs: every answer when the
+        layer of the form is shared with them too, or else the records that its Inbox gives them.</p>
+      <p class="formact"><button type="button" id="formCollabShare">Change who can fill it in…</button></p>
+    </section>
+    ${refusals.length ? "" : `<section id="formInbox" class="forminbox" aria-labelledby="formInboxHead">
+      <h5 id="formInboxHead">Inbox</h5><p class="hint">Reading the Inbox's settings…</p></section>`}`;
+  box.hidden = false;
+  if (!refusals.length) drawFormInbox(f, had);
+}
+
 /** Share, for a form: three scopes, through the form's own route, which opens or closes the view answers arrive through. */
 function drawFormShare(doc) {
   const published = !!formHere?.read?.publication;
   const now = doc.sharing || "private";
-  const scopes = [
-    ["private", "Owner only", "Only you can open it and send answers."],
-    ["group", "Groups", "The members of the groups you choose can open it and send answers."],
-    ["organization", "Organization", "Everyone signed in to your organization can open it and send answers."],
-    ["public", "Everyone (public)", "Anyone with its address can open it and send answers, without signing in."],
-  ];
+  const scopes = FORM_SHARE_SCOPES;
   $("docShareBody").innerHTML = `<fieldset class="offered"><legend>Who can open and fill in this form</legend>
       ${scopes.map(([value, label, said]) => `<label class="check"><input type="radio" name="formShareScope" value="${value}"${
         value === now ? " checked" : ""} aria-describedby="formShareWhy"> <span><b>${h(label)}</b> <span class="hint">${h(said)}</span></span></label>`).join("")}

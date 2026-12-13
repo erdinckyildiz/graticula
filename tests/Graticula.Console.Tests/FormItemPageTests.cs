@@ -152,7 +152,9 @@ public sealed class FormItemPageTests : ConsoleTest
                 await Browser.EvaluateAsync<string>("document.getElementById('formServiceLink').getAttribute('href')"));
             Assert.False(await Browser.EvaluateAsync<bool>("!!document.getElementById('formPublishOpen')"),
                 "A published form still offers Publish.");
-            await WaitForAsync(Shown("#formResultCount"), "A published form shows no Results.");
+            // Results are on the Data tab (ADR-353 §5.4).
+            await ClickAsync("[data-doc-tab=data]");
+            await WaitForAsync(Shown("#formResultCount"), "A published form shows no Results on Data.");
 
             // ADR-287 §5.13: a draft saved since publishing is said on the page, and Publish again lists what it adds.
             (int read, string readBody) = await AdminAsync(HttpMethod.Get, $"/admin/forms/{item}");
@@ -215,7 +217,7 @@ public sealed class FormItemPageTests : ConsoleTest
                 Assert.True(answer.IsSuccessStatusCode && said.Contains("\"success\":true", StringComparison.Ordinal), $"The row was not added: {said}");
             }
 
-            await OpenAsync($"/studio/#/item/{item}", token, cookie);
+            await OpenAsync($"/studio/#/item/{item}?tab=data", token, cookie);
             await WaitForAsync(Shown("#formLatest"), "Results showed no table of submissions.");
             Assert.StartsWith("1 submission", await Browser.EvaluateAsync<string>("document.getElementById('formResultCount').textContent.trim()"));
             string[] cells = await Browser.EvaluateAsync<string[]>(
