@@ -495,12 +495,25 @@
     notes.textContent = notices.join(" ");
     notes.hidden = !notices.length;
 
-    // The header's selectors and the side panel's, drawn in the header.
+    // The header's selectors in the header. The side panel's at the side of a wide screen, as the app draws them; on a
+    // phone with the header's, behind its Filters button (D-509). Before 2026-12-14 they were always in the header, where
+    // three selectors took 300 px above the first widget (fixture check of 2026-12-14).
     const header = $("dbHeaderSelectors");
     header.innerHTML = "";
-    const headerIds = [...(m.header ? m.header.selectors : []), ...(m.side ? m.side.selectors : [])];
+    const sideHere = !!(m.side && m.side.selectors.length && !PHONE.matches);
+    const headerIds = [...(m.header ? m.header.selectors : []), ...(m.side && !sideHere ? m.side.selectors : [])];
     for (const id of headerIds) header.appendChild(frameFor(m.widgets.get(id), true));
-    state.headerIds = headerIds;
+    const side = $("dbSide");
+    side.innerHTML = "";
+    side.hidden = !sideHere;
+    $("dbMain").classList.toggle("withSide", sideHere);
+    if (sideHere) {
+      side.setAttribute("aria-label", D.stripTags(m.side.title) || "Filters");
+      if (m.side.caption) side.insertAdjacentHTML("beforeend", `<div class="dbSideCaption">${D.sanitizeHtml(m.side.caption)}</div>`);
+      for (const id of m.side.selectors) side.appendChild(frameFor(m.widgets.get(id), true));
+    }
+    // The phone's Filters button counts every selector it holds; a selector at the side counts too, for Clear.
+    state.headerIds = [...headerIds, ...(sideHere ? m.side.selectors : [])];
     $("dbFiltersToggle").hidden = !headerIds.length;
 
     const host = $("dbLayout");
@@ -616,7 +629,9 @@
   // A phone and a desktop are different views of a dashboard that has a mobile one: crossing the line redraws it. The
   // selections belong to the view's own widgets, so they start again.
   PHONE.addEventListener("change", () => {
-    if (!state.raw || !state.raw.mobileView || state.designing) return;
+    if (!state.raw || state.designing) return;
+    // A side panel moves between the side and the Filters button; its selections stay.
+    if (!state.raw.mobileView) { if (state.model && state.model.side) render(); return; }
     state.selections = {};
     state.extents = {};
     render();
@@ -1193,9 +1208,10 @@
       body.onclick = e => {
         const b = e.target.closest("button[data-v]");
         if (!b) return;
-        const v = b.dataset.v;
         // Pressing the pressed option lets it go when no option is required.
-        pick(b.getAttribute("aria-pressed") === "true" && named.none ? "" : v);
+        const v = b.getAttribute("aria-pressed") === "true" && named.none ? "" : b.dataset.v;
+        for (const x of body.querySelectorAll("button[data-v]")) x.setAttribute("aria-pressed", String(x.dataset.v === v));
+        pick(v);
       };
       return;
     }
@@ -1890,8 +1906,12 @@
         const pressed = b.getAttribute("aria-pressed") === "true";
         const f = fieldOf(info, fieldName);
         let picked;
-        if (multiple) picked = options.filter((o, j) => (j === i ? !pressed : chosen.has(valueKey(o.value)))).map(o => o.value);
+        const now = new Set([...body.querySelectorAll("button[aria-pressed=true]")].map(x => Number(x.dataset.v)));
+        if (multiple) picked = options.filter((o, j) => (j === i ? !pressed : now.has(j))).map(o => o.value);
         else picked = pressed ? (allowNone ? [] : [options[i].value]) : [options[i].value];
+        // A selector is not drawn again when it selects (its control already shows it), so the buttons say it here.
+        const on = new Set(picked.map(valueKey));
+        for (const x of body.querySelectorAll("button[data-v]")) x.setAttribute("aria-pressed", String(on.has(valueKey(options[Number(x.dataset.v)].value))));
         select(widget.id, picked.length ? { values: picked, fieldType: f ? f.type : undefined, field: fieldName } : null);
       };
       return;

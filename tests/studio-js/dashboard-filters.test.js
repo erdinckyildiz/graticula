@@ -161,3 +161,16 @@ test("CSV quotes what needs it and defuses a formula", () => {
   assert.equal(D.fileName("<b>Sales</b> / 2026", "csv"), "Sales  2026.csv");
   assert.equal(D.fileName("", "csv"), "data.csv");
 });
+
+// ------------------------------------------------------------------------------------------------- the side panel
+
+test("removing a widget takes it out of the side panel and out of the side panel's targets", () => {
+  const sel = { id: "s1", type: "categorySelectorWidget", events: [{ type: "selectionChanged", actions: [{ type: "filter", targets: [{ targetId: "t1#main" }] }] }] };
+  const raw = { version: "5.2.0", desktopView: { widgets: [{ id: "t1", type: "tableWidget" }], sidebar: { type: "sidebar", selectors: [sel, { id: "s2", type: "dateSelectorWidget" }] },
+    layout: { rootElement: { type: "stackLayoutElement", elements: [{ type: "itemLayoutElement", id: "t1" }] } } } };
+  D.removeWidget(raw, "t1");
+  // An event left with no action goes with it.
+  assert.deepEqual(raw.desktopView.sidebar.selectors[0].events, []);
+  D.removeWidget(raw, "s2");
+  assert.deepEqual(raw.desktopView.sidebar.selectors.map(w => w.id), ["s1"]);
+});

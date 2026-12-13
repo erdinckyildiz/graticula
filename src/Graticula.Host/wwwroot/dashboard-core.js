@@ -198,6 +198,8 @@
       side: left ? {
         selectors: list(left.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
         title: typeof left.accessibleName === "string" ? left.accessibleName : "",
+        // HTML above the selectors (`topCaption`), sanitised where it is drawn.
+        caption: typeof left.topCaption === "string" ? left.topCaption : "",
       } : null,
       layout,
       unplaced,
@@ -341,7 +343,9 @@
   // ------------------------------------------------------------------------------------------------ SQL
 
   /** A text value as a SQL literal. */
-  const quote = value => `'${String(value).replace(/'/g, "''")}'`;
+  // Joined with + rather than a template: a quote inside a template's ${} put tools/i18n.py's reader out of step for
+  // the hundred lines after it, and their comments were read as page words (2026-12-14).
+  const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
 
   /** A field name as the query takes it: a plain identifier only, so nothing from the JSON reaches the where clause as SQL. */
   function field(name) {
@@ -1921,8 +1925,11 @@
     if (at >= 0) widgets.splice(at, 1);
     const header = view.header || raw.headerPanel;
     if (isObject(header) && Array.isArray(header.selectors)) header.selectors = header.selectors.filter(w => w && w.id !== id);
+    // The side panel's selectors too (`sidebar`, `leftPanel`): before 2026-12-14 one was neither removed nor pruned.
+    const side = isObject(view.sidebar) ? view.sidebar : isObject(view.leftPanel) ? view.leftPanel : null;
+    if (side && Array.isArray(side.selectors)) side.selectors = side.selectors.filter(w => w && w.id !== id);
     pruneLayout(root, id);
-    const all = [...widgets, ...(isObject(header) ? list(header.selectors) : [])];
+    const all = [...widgets, ...(isObject(header) ? list(header.selectors) : []), ...(side ? list(side.selectors) : [])];
     for (const w of all) {
       for (const e of list(w.events)) {
         for (const a of list(e.actions)) {
