@@ -77,7 +77,7 @@ None yet beyond the tests named in §5; the condition below asks for the first w
    free city database, so the address is not sent on to anybody), keeps **the country, the city and its coordinates**
    with the id, the version and the first and last time seen, and **does not store the address**, not even in its log.
    A page for the owner only shows the installs on a map, how many reported in the last two weeks, and the versions.
-6. **INFERRED, for the owner to confirm:** the owner's own servers (the showcase, dev, local fixtures) are not
+6. **Confirmed by the owner 2026-12-14 (*"İkisi de doğru"*; recorded first as INFERRED):** the owner's own servers (the showcase, dev, local fixtures) are not
    counted: each runs with `GRATICULA_TELEMETRY=off`. The map page is private to the owner (basic authentication), not
    published on the site.
 
