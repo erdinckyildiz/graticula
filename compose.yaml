@@ -120,6 +120,11 @@ services:
       # MotherDuck's extension into the state volume the first time one is opened; the image
       # does not carry it, because MotherDuck's terms do not cover anybody redistributing it.
       Graticula__MotherDuck: ${GIS_MOTHERDUCK:-false}
+
+      # ADR-352: once a week this server tells graticula.com that it is running -- a random id made once and kept in
+      # the store, and its version; nothing else. Set GIS_TELEMETRY=off (in .env) and it sends nothing. The server's
+      # log says at every start which it is. What graticula.com keeps is in deploy/telemetry/README.md.
+      GRATICULA_TELEMETRY: ${GIS_TELEMETRY:-on}
     ports:
       - "${GIS_PORT:-8443}:8443"
     volumes:

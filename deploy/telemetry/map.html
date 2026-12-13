@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graticula installs</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #1b2430; }
+  header { padding: 12px 16px; display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid #dde3ea; }
+  h1 { font-size: 18px; margin: 0; }
+  .n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .k { color: #5b6878; }
+  #map { height: calc(100vh - 140px); }
+  footer { padding: 6px 16px; color: #5b6878; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Graticula installs</h1>
+  <span><span class="n" id="installs">…</span> <span class="k">installs reported</span></span>
+  <span><span class="n" id="running">…</span> <span class="k">reported in the last two weeks</span></span>
+  <span class="k" id="versions"></span>
+</header>
+<div id="map" role="region" aria-label="Where installs report from"></div>
+<footer>A lower bound: a server that cannot reach graticula.com, or runs with GRATICULA_TELEMETRY=off, is not here.
+  Places are a city at best, from the address the report came from; the address is not kept (ADR-352).
+  IP geolocation by <a href="https://db-ip.com">DB-IP</a>.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  const map = L.map("map", { worldCopyJump: true }).setView([25, 10], 2);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 12, attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+  const text = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  fetch("map.json", { credentials: "same-origin" }).then(r => r.json()).then(d => {
+    document.getElementById("installs").textContent = d.installs;
+    document.getElementById("running").textContent = d.running;
+    document.getElementById("versions").textContent = Object.entries(d.versions)
+      .sort((a, b) => b[1] - a[1]).map(([v, n]) => `${v}: ${n}`).join(" · ");
+    for (const p of d.points) {
+      if (p.lat == null || p.lon == null) continue;
+      L.circleMarker([p.lat, p.lon], {
+        radius: 6, weight: 1, color: "#0b3d91", fillColor: p.running ? "#1565d8" : "#9aa6b2", fillOpacity: 0.8,
+      }).bindPopup(`${text(p.city || "Unknown place")}, ${text(p.country || "")}<br>${text(p.version)}<br>` +
+        `first ${text(p.first.slice(0, 10))}, last ${text(p.last.slice(0, 10))}`).addTo(map);
+    }
+  });
+</script>
+</body>
+</html>

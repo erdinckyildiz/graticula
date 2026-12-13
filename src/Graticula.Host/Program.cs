@@ -1050,6 +1050,10 @@ public static class Program
         // window and says how much it swept.
         builder.Services.AddHostedService<LogRetention>();
 
+        // ADR-352: ten minutes after start and then weekly, a random id and the version to graticula.com, unless
+        // GRATICULA_TELEMETRY=off or CI is set. The one outbound request a server makes by itself; its log says so.
+        builder.Services.AddHostedService<InstallationReport>();
+
         // ADR-078 condition 3: a layer's history kept for so many days is pruned to them, on the datastore's pool —
         // the keyed one, whose search path reaches PostGIS and the hosted schema.
         builder.Services.AddHostedService(services => new HistoryRetention(

@@ -1218,3 +1218,19 @@ Measured on 1.17 with a member of a group, a member outside it, and a person who
 - The builder also asks this server for `oauth2/platformSelf`, `oauth2/exchangeToken` and a user's `resources`.
   Graticula answers these with 404. In 1.17 nothing stopped because of this (ADR-321 §5.6 d, D-504).
 - Only Developer Edition 1.17 was measured. A later release can ask for something new.
+
+## 10. The weekly report to graticula.com
+
+A server sends one request by itself: ten minutes after it first starts, and then once a week, it tells graticula.com
+that it is running ([ADR-352](adr/ADR-352-a-server-tells-graticula-com-it-is-running.md)).
+
+- **What it sends:** `POST https://graticula.com/telemetry/v1/ping` with a random id made once and kept in the platform
+  store (`install_id`, one for a site of several nodes), the server's version, and `install` or `running`. Nothing else:
+  no host name, no organisation, no counts, no configuration.
+- **What graticula.com keeps:** the id, the version, when it was first and last seen, and the country and city the
+  request's address is in. Not the address. The receiving code is in [deploy/telemetry](../deploy/telemetry/README.md).
+- **Turning it off:** `GIS_TELEMETRY=off` in `.env` with compose, or `GRATICULA_TELEMETRY=off` in the server's
+  environment otherwise (`false`, `0` and `no` also work). Off, the server sends nothing and makes no id. It is also off
+  wherever `CI` is set, so a pipeline that runs the server is not counted.
+- **Seeing which it is:** the server's log at every start says *Installation report: on* or *Installation report: off*.
+- **A network that blocks it** loses nothing: a failed report is tried the next day and logged only at debug level.

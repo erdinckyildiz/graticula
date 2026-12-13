@@ -6780,7 +6780,6 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   #drawerAccount #myProfile[hidden] { display: none; }
   /* The two pickers keep the drawer's inline padding, as its other entries do. */
   #drawerAccount .langpick { padding-inline: 16px; min-height: 48px; }
-  #drawerAccount .langpick.numpick { padding-inline-start: calc(32px + var(--gap-2)); }
   #drawerAccount #signout[style*="display: none"], #drawerAccount #signout[style*="display:none"] { display: none; }
   #drawerAccount #myProfile:hover, #drawerAccount #themeToggle:hover, #drawerAccount #signout:hover { background: var(--surface-2); }
   #utilbar #userMenu { display: none; }
@@ -7571,9 +7570,10 @@ html[data-session="none"]:root #main > header { display: none; }
   }
   :root #view-user #profileBody { display: contents; }
   :root #view-user .profilehead, :root #view-user .profilefacts, :root #view-user .profileform, :root #view-user #profileSecurity,
-  :root #view-user #profileBody > .profilebio, :root #view-user #profileBody > p {
+  :root #view-user #profilePrefs, :root #view-user #profileBody > .profilebio, :root #view-user #profileBody > p {
     background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); padding: var(--gap-4) var(--gap-5); margin: 0;
   }
+  :root #view-user #profilePrefs { grid-column: 1; grid-row: 3; }
   :root #view-user .profilehead { grid-column: 1; grid-row: 1; text-align: center; padding: var(--gap-5); border-bottom: 1px solid var(--rule); }
   :root #view-user .profilefacts { grid-column: 1; grid-row: 2; }
   :root #view-user .profileform { grid-column: 2; grid-row: 1 / span 2; }
@@ -7680,7 +7680,9 @@ html[data-session="none"]:root #main > header { display: none; }
   :root #view-user .profilefacts { grid-row: 2; }
   :root #view-user .profileform { grid-row: 3; }
   :root #view-user #profileSecurity { grid-row: 4; }
-  :root #view-user .profilehead, :root #view-user .profilefacts, :root #view-user .profileform, :root #view-user #profileSecurity {
+  :root #view-user #profilePrefs { grid-row: 5; }
+  :root #view-user .profilehead, :root #view-user .profilefacts, :root #view-user .profileform, :root #view-user #profileSecurity,
+  :root #view-user #profilePrefs {
     background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); padding: var(--gap-4); margin: 0;
   }
 
@@ -8621,7 +8623,14 @@ button.primary.asstsend { padding: 0; }
 .langpick .langglobe { width: 16px; height: 16px; flex: none; color: var(--muted); }
 .langpick select { margin-inline-start: auto; inline-size: 12rem; max-inline-size: 60%; }
 /* No icon of its own, so its words start where Language's start after the globe (UX review 2026-12-14). */
-.langpick.numpick { padding-inline-start: calc(16px + var(--gap-2)); }
+/* ADR-351: the label over its select, as the profile form's are, not beside it as in the account menu. */
+#view-user #profilePrefs .langpick { display: block; min-height: 0; }
+#view-user #profilePrefs select { display: block; inline-size: 100%; margin: var(--gap-1) 0 0; }
+#orgLocaleCard .row { margin-top: var(--gap-4); }
+#orgLocaleCard select { inline-size: 18rem; max-inline-size: 100%; }
+/* "Organization default (Türkçe)" is longer than the menu's row: the select goes under its label rather than cut it. */
+#userMenu .langpick { flex-wrap: wrap; }
+#userMenu .langpick select { min-inline-size: 13rem; }
 :root[lang="en"] .langen, :root:not([lang]) .langen { display: none; }
 .langen { color: var(--muted); }
 

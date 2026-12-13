@@ -1,8 +1,10 @@
 # Localization
 
 Graticula's pages are shown in English, Turkish, German, Spanish, Hindi or Arabic. A reader chooses the language under
-the account menu or under sign-in; otherwise the browser's language is used. The decision and its reasons are
-[ADR-349](adr/ADR-349-the-interface-in-the-reader-s-language.md).
+the account menu, under sign-in or in My profile, and the number format in My profile; otherwise the organization's
+default from Organization › Settings › General is used, and with none, the browser's language. The decisions and their
+reasons are [ADR-349](adr/ADR-349-the-interface-in-the-reader-s-language.md) and
+[ADR-351](adr/ADR-351-an-organizations-default-language-and-number-format.md).
 
 ## How a page is translated
 

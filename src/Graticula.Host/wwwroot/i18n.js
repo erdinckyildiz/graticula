@@ -2,7 +2,8 @@
   The pages' words in the reader's language — ADR-349.
 
   Loaded first in every page's <head>, before anything that writes words. It chooses a language — the reader's own
-  choice kept in this browser, else the first of the browser's languages that Graticula has, else English — loads that
+  choice kept in this browser, else the organization's default (org-locale.js, ADR-351), else the first of the
+  browser's languages that Graticula has, else English — loads that
   language's words (locales/<lang>.js) before the page's other scripts run, and from then on translates what the page
   shows: text, and the title, placeholder, aria-label and alt a person reads, as it is written and whenever it changes.
 
@@ -25,6 +26,8 @@
    * an English one 1.234,5. Each style is the locale that writes it; "auto" is the page's language, as dates are.
    */
   var NUMBERS = "graticula-numbers";
+  /** The select a reload was asked from, kept for the reloaded page (sessionStorage). */
+  var REFOCUS = "graticula-refocus";
   var NUMBER_STYLES = { comma: "en-US", dot: "de-DE", space: "fr-FR" };
   var NUMBER_SAMPLES = { comma: "1,234.5", dot: "1.234,5", space: "1 234,5" };
   // The browser's own, kept before numbersInStyle changes it, so the default option can show what it writes.
@@ -34,12 +37,24 @@
   // to data-…-t beside it, which the sheets prefer when it is there (console.css, 2026-12-13).
   var DRAWN = ["data-l", "data-label", "data-note"];
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+  /**
+   * The organization's defaults, written by org-locale.js just before this script (ADR-351): what a reader who has not
+   * chosen sees. Either may be missing, and so may the script, when the page is opened with no server behind it.
+   */
+  var ORG = (function () {
+    var given = root.GraticulaOrgLocale || {};
+    return {
+      language: LANGUAGES[given.language] ? given.language : null,
+      numbers: NUMBER_STYLES[given.numbers] ? given.numbers : null
+    };
+  })();
 
-  /** The language this page is in: the stored choice, the browser's first one Graticula has, or English. */
+  /** The language this page is in: the stored choice, the organization's, the browser's first one Graticula has, or English. */
   function choose() {
     var kept = null;
     try { kept = root.localStorage && root.localStorage.getItem(STORE); } catch (e) { kept = null; }
     if (kept && LANGUAGES[kept]) return kept;
+    if (ORG.language) return ORG.language;
     var said = (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
     for (var i = 0; i < said.length; i++) {
       var code = String(said[i] || "").toLowerCase().split("-")[0];
@@ -389,7 +404,7 @@
     });
   }
 
-  /** Keeps a choice of language for this browser and shows the page in it. "auto" follows the browser again. */
+  /** Keeps a choice of language for this browser and shows the page in it. "auto" follows the organization's again. */
   function setLanguage(code) {
     try {
       if (!code || code === "auto") root.localStorage.removeItem(STORE);
@@ -402,11 +417,17 @@
     try { return root.localStorage.getItem(STORE) || "auto"; } catch (e) { return "auto"; }
   }
 
-  /** The number style kept for this browser: comma, dot, space, or "auto" for the language's own. */
+  /** The number style kept for this browser: comma, dot, space, or "auto" for the organization's default. */
   function numberStyle() {
     var kept = null;
     try { kept = root.localStorage && root.localStorage.getItem(NUMBERS); } catch (e) { kept = null; }
     return kept && NUMBER_STYLES[kept] ? kept : "auto";
+  }
+
+  /** The style numbers are written in: the reader's, else the organization's, else "auto" for the language's own. */
+  function numberStyleInForce() {
+    var mine = numberStyle();
+    return mine !== "auto" ? mine : ORG.numbers || "auto";
   }
 
   function setNumberStyle(style) {
@@ -426,7 +447,7 @@
 
   root.GraticulaI18n = {
     lang: lang, languages: LANGUAGES, t: t, translate: translate, setLanguage: setLanguage, chosen: chosen,
-    numberStyle: numberStyle, setNumberStyle: setNumberStyle,
+    numberStyle: numberStyle, setNumberStyle: setNumberStyle, organization: ORG,
     _compile: compile, _fill: fill, _match: match, _numberLocale: numberLocale, _readNumber: readNumber
   };
 
@@ -439,7 +460,8 @@
       select.setAttribute("data-wired", "1");
       var auto = document.createElement("option");
       auto.value = "auto";
-      auto.textContent = "Browser's language";
+      // Not choosing is the organization's language when it has one (ADR-351), and the browser's otherwise.
+      auto.textContent = ORG.language ? t("Organization default ({0})", LANGUAGES[ORG.language]) : t("Browser's language");
       select.appendChild(auto);
       for (var code in LANGUAGES) {
         var option = document.createElement("option");
@@ -451,7 +473,7 @@
         select.appendChild(option);
       }
       select.value = chosen();
-      select.addEventListener("change", function (event) { setLanguage(event.target.value); });
+      committed(select, setLanguage);
     }
     var numberPickers = document.querySelectorAll("select[data-number-pick]");
     for (var n = 0; n < numberPickers.length; n++) {
@@ -460,8 +482,10 @@
       pick.setAttribute("data-wired", "1");
       var own = document.createElement("option");
       own.value = "auto";
-      var plain = numberLocale("auto", lang);
-      own.textContent = t("Default ({0})", ownNumber.call(1234.5, plain || undefined));
+      var plain = numberLocale(ORG.numbers || "auto", lang);
+      own.textContent = ORG.numbers
+        ? t("Organization default ({0})", NUMBER_SAMPLES[ORG.numbers])
+        : t("Default ({0})", ownNumber.call(1234.5, plain || undefined));
       pick.appendChild(own);
       for (var style in NUMBER_SAMPLES) {
         var sample = document.createElement("option");
@@ -471,8 +495,50 @@
         pick.appendChild(sample);
       }
       pick.value = numberStyle();
-      pick.addEventListener("change", function (event) { setNumberStyle(event.target.value); });
+      committed(pick, setNumberStyle);
     }
+    refocus();
+  }
+
+  /**
+   * A choice that reloads the page is made when the reader has made it, not on every step towards it (ux review
+   * 2026-12-14): an arrow key on a closed select changes it, and reloading then took the reader off the select after
+   * one step. A pointer's choice is applied at once; a key's when Enter is pressed or the reader leaves the select.
+   */
+  function committed(select, apply) {
+    var keyed = false;
+    var pending = false;
+    var go = function () {
+      if (!pending) return;
+      pending = false;
+      // The reloaded page puts the cursor back on this select, when it has an id to be found by.
+      if (select.id) { try { root.sessionStorage.setItem(REFOCUS, select.id); } catch (e) { /* refused: no refocus */ } }
+      apply(select.value);
+    };
+    select.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { go(); return; }
+      if (event.key !== "Tab" && event.key !== "Escape") keyed = true;
+    });
+    select.addEventListener("pointerdown", function () { keyed = false; });
+    select.addEventListener("change", function () {
+      pending = true;
+      if (!keyed) go();
+    });
+    select.addEventListener("blur", go);
+  }
+
+  /** After a reload a choice caused, the cursor goes back to the select it was made in, once that is on screen. */
+  function refocus() {
+    var id = null;
+    try { id = root.sessionStorage.getItem(REFOCUS); root.sessionStorage.removeItem(REFOCUS); } catch (e) { id = null; }
+    if (!id) return;
+    var tries = 0;
+    (function look() {
+      var select = document.getElementById(id);
+      // A profile is drawn after the page loads; its card is hidden until then.
+      if (select && select.offsetParent !== null) { select.focus(); return; }
+      if (++tries < 30) root.setTimeout(look, 100);
+    })();
   }
 
   /**
@@ -482,7 +548,7 @@
    * back from the page's text, and a typed number is read by ntParseNumber, which takes either mark (ADR-312).
    */
   function numbersInStyle() {
-    var locale = numberLocale(numberStyle(), lang);
+    var locale = numberLocale(numberStyleInForce(), lang);
     if (!locale) return;
     var mine = function (locales) { return locales === undefined || locales === "en-US" ? locale : locales; };
     var own = Number.prototype.toLocaleString;

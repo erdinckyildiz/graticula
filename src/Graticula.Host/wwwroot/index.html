@@ -8,6 +8,8 @@
 <base href="/studio/">
 <!-- First script: the reader's language is chosen and its words loaded before anything writes one (ADR-349). After
      <base>, or /studio/item/… asked for /studio/item/i18n.js and every deep page stayed English (ux review 2026-12-13). -->
+<!-- The organization's default language and number format, which i18n.js falls back to (ADR-351). -->
+<script src="org-locale.js"></script>
 <script src="i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graticula console</title>
@@ -218,9 +220,7 @@
             <a id="accountTwoStep" href="/studio/" hidden>Set up two-step sign-in</a>
             <button id="themeToggle" type="button">Dark mode</button>
             <!-- ADR-349: the reader's language, kept in this browser; i18n.js fills and answers every such select. -->
-            <label class="langpick"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select data-language-pick></select></label>
-            <!-- How numbers are written, apart from the language (2026-12-14): 1,234.5 or 1.234,5; kept in this browser. -->
-            <label class="langpick numpick">Number format <select data-number-pick></select></label>
+            <label class="langpick"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select id="menuLanguage" data-language-pick></select></label>
             <button id="signout" style="display:none">Sign out</button>
           </div>
         </details>
@@ -446,7 +446,7 @@
     -->
     <p class="signin-stranger" id="signinStranger">No account? What this server shares publicly is in its
       <a href="/rest/services?f=html">services directory</a>, open without signing in.</p>
-    <label class="langpick signin-lang"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select data-language-pick></select></label>
+    <label class="langpick signin-lang"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select id="signinLanguage" data-language-pick></select></label>
   </form>
 </div>
 
@@ -1317,6 +1317,25 @@
       <p class="hint" id="orgCommentsHint">Signed-in members leave comments on an item's page. Turning this off keeps
         the comments already left; nobody can add one until it is on again. Changes save at once.</p>
       <p class="hint" id="orgCommentsSays" role="status" aria-live="polite"></p>
+    </div>
+
+    <!--
+      ADR-351, owner 2026-12-14: the language and number format a member sees until they choose their own in My profile,
+      as Portal's Organization › Settings › General sets a default language and region. Drawn by locale-settings.js;
+      only for whoever holds admin:manageServer.
+    -->
+    <div class="panel pad settingcard" id="orgLocaleCard" hidden>
+      <h4>Language and number format</h4>
+      <p class="hint">What members see until they choose their own in My profile, and what the sign-in page and public
+        forms are shown in.</p>
+      <label class="q" for="olLanguage">Default language</label>
+      <select id="olLanguage"></select>
+      <label class="q" for="olNumbers">Default number format</label>
+      <select id="olNumbers"></select>
+      <div class="row">
+        <button type="button" class="primary" id="olSave" disabled>Save</button>
+      </div>
+      <p class="hint" id="olSays" role="status" aria-live="polite" tabindex="-1"></p>
     </div>
 
     <div class="panel pad settingcard" id="orgAddressCard">
@@ -3262,6 +3281,18 @@
         else's who lost it. Its own box rather than part of #profileBody, because Save profile redraws that one and
         would take a setup in progress with it.
       -->
+      <!--
+        ADR-351: a member's own language and number format, over the organization's default. Kept in this browser, as
+        the dark mode is; i18n.js fills and answers both selects. Shown on one's own profile only.
+      -->
+      <section class="profilesec" id="profilePrefs" aria-labelledby="pfPrefsTitle" hidden>
+        <h3 id="pfPrefsTitle">Language and number format</h3>
+        <label class="langpick" for="pfLanguage">Language</label>
+        <select id="pfLanguage" data-language-pick></select>
+        <label class="langpick" for="pfNumbers">Number format</label>
+        <select id="pfNumbers" data-number-pick></select>
+        <p class="hint">Kept in this browser. Until you choose, you see the organization's default.</p>
+      </section>
       <section class="profilesec" id="profileSecurity" aria-labelledby="pfSecTitle" hidden>
         <h3 id="pfSecTitle" tabindex="-1">Security</h3>
         <div id="pfSecond"></div>
@@ -4342,6 +4373,7 @@
 <script src="tiles-studio.js" defer></script>
 <script src="locator-order.js" defer></script>
 <script src="org-theme.js" defer></script>
+<script src="locale-settings.js" defer></script>
 <script src="stream-core.js" defer></script>
 <script src="stream-studio.js" defer></script>
 <script src="change-tracking-studio.js" defer></script>

@@ -65,9 +65,15 @@ Eight ArcGIS service types, plus the portal surface Pro, the Maps SDK and the AP
 | **Assistant in Studio** | partial | Members describe what they need in Studio's or Map Viewer's Assistant panel and it is done with their own rights, through the same tools as MCP: forms, web maps and dashboards made or changed, layers queried into a table or a chart, a marked point buffered and the result added to the map, a CSV or GeoJSON file attached and published; each change asked first unless the member chooses otherwise, and undone from the conversation. Small helpers beside the form designer, Arcade expressions, filters and item details write a first draft. An administrator adds connections — an Anthropic or OpenAI key, or an OpenAI-compatible server such as Ollama — chooses which one each place uses, and may set a monthly token budget for the organization and each member ([ADR-346](docs/adr/ADR-346-an-assistant-inside-studio.md), [ADR-348](docs/adr/ADR-348-the-assistant-in-every-place.md), [docs/assistant.md](docs/assistant.md)). Not yet tried with a real provider's key |
 
 **Studio in six languages:** English, Turkish, German, Spanish, Hindi and Arabic, right to left in Arabic, chosen
-by each reader with their own number format; the server's REST and ArcGIS answers stay English
+by each reader with their own number format, or set for everyone by the organization
+([ADR-351](docs/adr/ADR-351-an-organizations-default-language-and-number-format.md)); the server's REST and ArcGIS answers stay English
 ([ADR-349](docs/adr/ADR-349-the-interface-in-the-reader-s-language.md), [docs/localization.md](docs/localization.md)).
 The translations were made and reviewed by AI models; no native speaker has read them yet.
+
+**An organization's own colours:** the colour of Studio's bar and buttons, from four presets or chosen freely, and
+a logo on the bar, set under *Organization › Settings › Theme* and kept per organization; Graticula's blue stays
+the default. The theme reaches Map Viewer, Scene and Dashboards; the Server pages keep the product's look
+([ADR-350](docs/adr/ADR-350-an-organizations-theme-and-a-denser-console.md)).
 
 Around them: members, roles with editable privileges, groups and item sharing, with every
 mutation audited and the log queryable; **webhooks**, an organisation's and a feature service's, posted signed to an
@@ -250,7 +256,7 @@ is checked rather than remembered.
 ```bash
 # Optional: pin a release rather than following `latest`. Both images are on GHCR and
 # compose.yaml pulls them; with no network it builds from this repository instead.
-export GIS_TAG=2.0.10
+export GIS_TAG=2.0.11
 
 # 1. A key to seal registered data source credentials. There is no default, deliberately:
 #    a published default key would make every credential in every deployment that forgot
@@ -279,6 +285,12 @@ volume. It survives a container replacement; install a real one when you have on
 
 `docker compose down` and `up` keeps the platform database, your registrations, accounts,
 sessions and the serving certificate. Only `down -v` destroys it.
+
+**The server tells graticula.com that it is running.** Ten minutes after it first starts, and then once a week, it
+sends a random id (made once, kept in its database) and its version, and nothing else; graticula.com keeps the city
+the request came from, not the address. `GIS_TELEMETRY=off` in `.env` (`GRATICULA_TELEMETRY=off` outside compose) turns
+it off, and the log says at every start which it is
+([ADR-352](docs/adr/ADR-352-a-server-tells-graticula-com-it-is-running.md), [deploy/telemetry](deploy/telemetry/README.md)).
 
 ### Something to look at, with no database of your own
 
