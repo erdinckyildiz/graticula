@@ -2,13 +2,16 @@
 graticula.com's receiver for installation reports — ADR-352.
 
 A Graticula server POSTs {"id", "version", "event"} to /telemetry/v1/ping once, ten minutes after it first starts, and
-then weekly. This keeps, per id: the version, the first and last time seen, and the country, city and coordinates its
-address is in, looked up in a geolocation database on this machine. **The address itself is not stored and not
-logged.** /telemetry/map shows the installs to the owner, behind basic authentication.
+then weekly. This keeps, per id: the version, the first and last time seen, the country, city and coordinates its
+address is in, the network the address belongs to with its last part cut off (a /24 for IPv4, a /48 for IPv6) and the
+name of the provider that holds that network — both looked up in databases on this machine. **The whole address is not
+stored and not logged.** An install not seen for a year is deleted. /telemetry/map shows the installs to the owner,
+behind basic authentication. The network and provider are owner decision 2026-12-14 (ADR-352 §5.7).
 
 Standard library only, apart from `maxminddb` to read the database. Configuration, from the environment:
   TELEMETRY_DB        the SQLite file (default /data/installs.sqlite)
   TELEMETRY_GEO       the city database, MaxMind format (default /data/dbip-city-lite.mmdb)
+  TELEMETRY_ASN       the provider database, MaxMind format (default /data/dbip-asn-lite.mmdb)
   TELEMETRY_USER      the map page's user name
   TELEMETRY_PASSWORD  the map page's password; with none set, the page is not served
   TELEMETRY_PORT      the port to listen on (default 8080)
@@ -21,7 +24,7 @@ import os
 import re
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 try:
@@ -31,16 +34,21 @@ except ImportError:  # the page still answers; places are unknown
 
 DB = os.environ.get("TELEMETRY_DB", "/data/installs.sqlite")
 GEO = os.environ.get("TELEMETRY_GEO", "/data/dbip-city-lite.mmdb")
+ASN = os.environ.get("TELEMETRY_ASN", "/data/dbip-asn-lite.mmdb")
 USER = os.environ.get("TELEMETRY_USER", "")
 PASSWORD = os.environ.get("TELEMETRY_PASSWORD", "")
 # A ceiling, so a flood of made-up ids cannot fill the disk.
 MOST = 100_000
+# How long an install that has stopped reporting is kept: its network is personal data in some readings of the GDPR,
+# and a year is long enough to see a server that is only started now and then.
+KEPT_DAYS = 365
 ID = re.compile(r"^[0-9a-f]{32}$")
 VERSION = re.compile(r"^[0-9A-Za-z.\-]{1,40}$")
 EVENTS = {"install", "running"}
 
 lock = threading.Lock()
 geo = maxminddb.open_database(GEO) if maxminddb and os.path.exists(GEO) else None
+asn = maxminddb.open_database(ASN) if maxminddb and os.path.exists(ASN) else None
 
 
 def connect():
@@ -48,20 +56,45 @@ def connect():
     db.execute("""create table if not exists installs (
         id text primary key, version text not null, first_seen text not null, last_seen text not null,
         reports integer not null default 1, country text, city text, lat real, lon real)""")
+    have = {row[1] for row in db.execute("pragma table_info(installs)")}
+    for column, kind in (("network", "text"), ("provider", "text"), ("asn", "integer")):
+        if column not in have:
+            db.execute(f"alter table installs add column {column} {kind}")
     return db
+
+
+def public(address):
+    """The address as an ip_address when it is a public one, else None."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return None
+    return None if ip.is_private or ip.is_loopback or ip.is_link_local else ip
+
+
+def network(address):
+    """The network an address is in with its last part cut off: 85.105.12.0/24, 2a01:4f8:1::/48. Never the address."""
+    ip = public(address)
+    if ip is None:
+        return None
+    return str(ipaddress.ip_network(f"{ip}/{24 if ip.version == 4 else 48}", strict=False))
+
+
+def provider(address):
+    """The name and number of the autonomous system an address is in, or Nones."""
+    ip = public(address)
+    if asn is None or ip is None:
+        return None, None
+    found = asn.get(str(ip)) or {}
+    return found.get("autonomous_system_organization"), found.get("autonomous_system_number")
 
 
 def place(address):
     """Country code, city and coordinates for an address, or Nones; the address goes no further than this function."""
-    if geo is None or not address:
+    ip = public(address)
+    if geo is None or ip is None:
         return None, None, None, None
-    try:
-        ip = ipaddress.ip_address(address)
-        if ip.is_private or ip.is_loopback:
-            return None, None, None, None
-        found = geo.get(str(ip)) or {}
-    except ValueError:
-        return None, None, None, None
+    found = geo.get(str(ip)) or {}
     country = (found.get("country") or {}).get("iso_code")
     city = ((found.get("city") or {}).get("names") or {}).get("en")
     where = found.get("location") or {}
@@ -78,6 +111,8 @@ def record(body, address):
     if not (isinstance(id_, str) and ID.match(id_) and isinstance(version, str) and VERSION.match(version) and event in EVENTS):
         return 400
     country, city, lat, lon = place(address)
+    net = network(address)
+    held_by, number = provider(address)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with lock:
         db = connect()
@@ -85,12 +120,15 @@ def record(body, address):
             known = db.execute("select 1 from installs where id = ?", (id_,)).fetchone()
             if known:
                 db.execute("""update installs set version = ?, last_seen = ?, reports = reports + 1,
-                    country = coalesce(?, country), city = coalesce(?, city), lat = coalesce(?, lat), lon = coalesce(?, lon)
-                    where id = ?""", (version, now, country, city, lat, lon, id_))
+                    country = coalesce(?, country), city = coalesce(?, city), lat = coalesce(?, lat), lon = coalesce(?, lon),
+                    network = coalesce(?, network), provider = coalesce(?, provider), asn = coalesce(?, asn)
+                    where id = ?""", (version, now, country, city, lat, lon, net, held_by, number, id_))
             else:
                 if db.execute("select count(*) from installs").fetchone()[0] >= MOST:
                     return 503
-                db.execute("insert into installs values (?, ?, ?, ?, 1, ?, ?, ?, ?)", (id_, version, now, now, country, city, lat, lon))
+                db.execute("""insert into installs (id, version, first_seen, last_seen, reports, country, city, lat, lon,
+                    network, provider, asn) values (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)""",
+                    (id_, version, now, now, country, city, lat, lon, net, held_by, number))
             db.commit()
         finally:
             db.close()
@@ -101,18 +139,30 @@ def summary():
     with lock:
         db = connect()
         try:
-            rows = db.execute("select version, first_seen, last_seen, country, city, lat, lon from installs").fetchall()
+            cutoff = (datetime.now(timezone.utc) - timedelta(days=KEPT_DAYS)).isoformat(timespec="seconds")
+            db.execute("delete from installs where last_seen < ?", (cutoff,))
+            db.commit()
+            rows = db.execute("""select id, version, first_seen, last_seen, reports, country, city, lat, lon, network,
+                provider, asn from installs order by last_seen desc""").fetchall()
         finally:
             db.close()
     now = datetime.now(timezone.utc)
     points, versions, running = [], {}, 0
-    for version, first, last, country, city, lat, lon in rows:
+    providers, countries = {}, {}
+    for id_, version, first, last, reports, country, city, lat, lon, net, held_by, number in rows:
         recent = (now - datetime.fromisoformat(last)).days < 14
         running += recent
         versions[version] = versions.get(version, 0) + 1
-        points.append({"version": version, "first": first, "last": last, "country": country, "city": city,
-                       "lat": lat, "lon": lon, "running": recent})
-    return {"installs": len(rows), "running": running, "versions": versions, "points": points}
+        if held_by:
+            providers[held_by] = providers.get(held_by, 0) + 1
+        if country:
+            countries[country] = countries.get(country, 0) + 1
+        # The id's first eight characters tell two installs apart on the page; the whole of it is nobody's business there.
+        points.append({"id": id_[:8], "version": version, "first": first, "last": last, "reports": reports,
+                       "country": country, "city": city, "lat": lat, "lon": lon, "network": net,
+                       "provider": held_by, "asn": number, "running": recent})
+    return {"installs": len(rows), "running": running, "versions": versions, "providers": providers,
+            "countries": countries, "points": points}
 
 
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "map.html")
@@ -178,5 +228,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     connect().close()
     port = int(os.environ.get("TELEMETRY_PORT", "8080"))
-    print(f"listening on {port}; places {'from ' + os.path.basename(GEO) if geo else 'unknown (no database)'}", flush=True)
+    print(f"listening on {port}; places {'from ' + os.path.basename(GEO) if geo else 'unknown (no database)'}; "
+          f"providers {'from ' + os.path.basename(ASN) if asn else 'unknown (no database)'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

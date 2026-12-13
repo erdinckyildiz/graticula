@@ -20,10 +20,13 @@ log says at every start which it is.
 
 ## What is kept
 
-For each id: the version, when it was first and last seen, how many reports, and the **country, city and coordinates**
-the request's address is in, looked up in [DB-IP's free city database](https://db-ip.com/db/download/ip-to-city-lite)
-on the same machine. **The address is not stored and not written to the log.** The owner sees the installs on a map at
-`/telemetry/map`, behind a password.
+For each id: the version, when it was first and last seen, how many reports, the **country, city and coordinates**
+the request's address is in, the **network** it is in with its last part cut off (`85.105.12.0/24`; a /48 for IPv6),
+and the **provider** that holds that network with its AS number. The place comes from
+[DB-IP's free city database](https://db-ip.com/db/download/ip-to-city-lite) and the provider from
+[its free ASN database](https://db-ip.com/db/download/ip-to-asn-lite), both on the same machine. **The whole address is
+not stored and not written to the log.** An install not seen for a year is deleted. The owner sees every install at
+`/telemetry/map`, behind a password: a map, tallies by version, provider and country, and one row per install.
 
 ## Running it
 
@@ -36,9 +39,9 @@ on the same machine. **The address is not stored and not written to the log.** T
     read_only: true
     env_file: ./telemetry.env   # TELEMETRY_USER, TELEMETRY_PASSWORD; chmod 600, not in any repository
     volumes:
-      - ./telemetry-data:/data  # installs.sqlite and dbip-city-lite.mmdb
+      - ./telemetry-data:/data  # installs.sqlite, dbip-city-lite.mmdb and dbip-asn-lite.mmdb
 ```
 
-and the site's nginx passes `/telemetry/` on to it (`nginx-telemetry.conf`). The city database is replaced monthly
-from `https://download.db-ip.com/free/dbip-city-lite-YYYY-MM.mmdb.gz`; it is licensed CC BY 4.0, which is why the map
-names DB-IP.
+and the site's nginx passes `/telemetry/` on to it (`nginx-telemetry.conf`). Both databases are replaced monthly, from
+`https://download.db-ip.com/free/dbip-city-lite-YYYY-MM.mmdb.gz` and `.../dbip-asn-lite-YYYY-MM.mmdb.gz`; they are
+licensed CC BY 4.0, which is why the page names DB-IP. The receiver reads them at start, so restart it after a swap.

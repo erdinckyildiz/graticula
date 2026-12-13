@@ -288,7 +288,8 @@ sessions and the serving certificate. Only `down -v` destroys it.
 
 **The server tells graticula.com that it is running.** Ten minutes after it first starts, and then once a week, it
 sends a random id (made once, kept in its database) and its version, and nothing else; graticula.com keeps the city
-the request came from, not the address. `GIS_TELEMETRY=off` in `.env` (`GRATICULA_TELEMETRY=off` outside compose) turns
+the request came from, the network with its last part cut off (a /24) and who holds that network — never the whole
+address — and forgets an install it has not heard from for a year. `GIS_TELEMETRY=off` in `.env` (`GRATICULA_TELEMETRY=off` outside compose) turns
 it off, and the log says at every start which it is
 ([ADR-352](docs/adr/ADR-352-a-server-tells-graticula-com-it-is-running.md), [deploy/telemetry](deploy/telemetry/README.md)).
 
