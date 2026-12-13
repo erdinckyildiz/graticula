@@ -2890,6 +2890,7 @@
 "Made a form": "Creó un formulario",
 "Made a web map": "Creó un mapa web",
 "Made from": "Creado a partir de",
+"Main organization": "Organización principal",
 "Maintenance": "Mantenimiento",
 "Major road": "Carretera principal",
 "Make a dashboard": "Crear un panel",

@@ -2890,6 +2890,7 @@
 "Made a form": "Bir form oluşturdu",
 "Made a web map": "Bir web haritası oluşturdu",
 "Made from": "Kaynağı",
+"Main organization": "Ana kuruluş",
 "Maintenance": "Bakım",
 "Major road": "Ana yol",
 "Make a dashboard": "Bir pano oluştur",

@@ -2890,6 +2890,7 @@
 "Made a form": "إنشاء نموذج",
 "Made a web map": "إنشاء خريطة ويب",
 "Made from": "مصنوع من",
+"Main organization": "المؤسسة الرئيسية",
 "Maintenance": "الصيانة",
 "Major road": "طريق رئيسي",
 "Make a dashboard": "إنشاء لوحة معلومات",
