@@ -43,6 +43,7 @@ test("on-or-after and before take a day's or a period's whole range, never a com
   assert.equal(D.filterSql(rule("is_before", { type: "period", value: "lastYear" }), NOW), `t < ${ts(new Date(2025, 0, 1))}`);
   assert.equal(D.filterSql(rule("is_on_after", { type: "period", value: "today" }), NOW), `t >= ${ts(new Date(2026, 11, 14))}`);
   assert.equal(D.filterSql(rule("is_on_before", { type: "period", value: "tomorrow" }), NOW), `t < ${ts(new Date(2026, 11, 16))}`);
+  assert.equal(D.filterSql(rule("between", { type: "range", startValue: 5, endValue: 7 }, "esriFieldTypeInteger", "n"), NOW), "n BETWEEN 5 AND 7");
   // A plain value keeps its plain comparison.
   assert.equal(D.filterSql(rule("is_after", { value: 5 }, "esriFieldTypeInteger", "n"), NOW), "n > 5");
 });

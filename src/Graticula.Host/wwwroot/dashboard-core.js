@@ -134,7 +134,7 @@
     const urlSources = new Map();
     const params = current ? list(raw.desktopView.urlParameters) : list(raw.urlParameters);
     for (const p of params.filter(isObject)) {
-      // Named by `label` in some items and by `name` in others (7 of the corpus's 24 parameters).
+      // Named by `label` in some items and by `name` in others (7 of the corpus's 17 parameters).
       const label = typeof p.label === "string" && p.label.trim() ? p.label.trim() : typeof p.name === "string" ? p.name.trim() : "";
       if (!label || !/^[A-Za-z0-9_.-]+$/.test(label)) continue;
       const key = `url:${label}`;
@@ -482,8 +482,10 @@
       case "greater_or_equal": case "greater_than_or_equal": return `${f} >= ${one()}`;
       case "less": case "less_than": return `${f} < ${one()}`;
       case "less_or_equal": case "less_than_or_equal": return `${f} <= ${one()}`;
-      case "between": return `${f} BETWEEN ${literal(c.min ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? (list(c.values)[1]), type)}`;
-      case "not_between": return `${f} NOT BETWEEN ${literal(c.min ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? (list(c.values)[1]), type)}`;
+      // A range is written `min`/`max`, `values`, or `startValue`/`endValue` (6 rules of the 2026-12-14 corpus, which
+      // compared the field with NULL until then).
+      case "between": return `${f} BETWEEN ${literal(c.min ?? c.startValue ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? c.endValue ?? (list(c.values)[1]), type)}`;
+      case "not_between": return `${f} NOT BETWEEN ${literal(c.min ?? c.startValue ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? c.endValue ?? (list(c.values)[1]), type)}`;
       case "contains": return `${f} LIKE ${quote(`%${c.value}%`)}`;
       case "not_contains": return `${f} NOT LIKE ${quote(`%${c.value}%`)}`;
       case "starts_with": case "begins_with": return `${f} LIKE ${quote(`${c.value}%`)}`;
