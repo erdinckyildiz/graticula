@@ -65,9 +65,15 @@ Eight ArcGIS service types, plus the portal surface Pro, the Maps SDK and the AP
 | **Assistant in Studio** | partial | Members describe what they need in Studio's or Map Viewer's Assistant panel and it is done with their own rights, through the same tools as MCP: forms, web maps and dashboards made or changed, layers queried into a table or a chart, a marked point buffered and the result added to the map, a CSV or GeoJSON file attached and published; each change asked first unless the member chooses otherwise, and undone from the conversation. Small helpers beside the form designer, Arcade expressions, filters and item details write a first draft. An administrator adds connections — an Anthropic or OpenAI key, or an OpenAI-compatible server such as Ollama — chooses which one each place uses, and may set a monthly token budget for the organization and each member ([ADR-346](docs/adr/ADR-346-an-assistant-inside-studio.md), [ADR-348](docs/adr/ADR-348-the-assistant-in-every-place.md), [docs/assistant.md](docs/assistant.md)). Not yet tried with a real provider's key |
 
 **Studio in six languages:** English, Turkish, German, Spanish, Hindi and Arabic, right to left in Arabic, chosen
-by each reader with their own number format; the server's REST and ArcGIS answers stay English
+by each reader with their own number format, or set for everyone by the organization
+([ADR-351](docs/adr/ADR-351-an-organizations-default-language-and-number-format.md)); the server's REST and ArcGIS answers stay English
 ([ADR-349](docs/adr/ADR-349-the-interface-in-the-reader-s-language.md), [docs/localization.md](docs/localization.md)).
 The translations were made and reviewed by AI models; no native speaker has read them yet.
+
+**An organization's own colours:** the colour of Studio's bar and buttons, from four presets or chosen freely, and
+a logo on the bar, set under *Organization › Settings › Theme* and kept per organization; Graticula's blue stays
+the default. The theme reaches Map Viewer, Scene and Dashboards; the Server pages keep the product's look
+([ADR-350](docs/adr/ADR-350-an-organizations-theme-and-a-denser-console.md)).
 
 Around them: members, roles with editable privileges, groups and item sharing, with every
 mutation audited and the log queryable; **webhooks**, an organisation's and a feature service's, posted signed to an

@@ -90,7 +90,9 @@ Item titles and names elsewhere are not yet all marked (condition 3).
    never touched. **The ArcGIS-compatible REST surface stays English** — its messages, field names and errors are read
    by clients that compare them — and so do the server's logs and the repository's documents.
 4. **Languages:** English, Turkish (`tr`), German (`de`), Spanish (`es`), Hindi (`hi`) and Arabic (`ar`). A reader
-   chooses one under the account menu or under sign-in, or *Browser's language*.
+   chooses one under the account menu or under sign-in, or *Browser's language*. *(Since 2026-12-14 the organization
+   may set a default that comes before the browser's, and a member chooses in My profile too —
+   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md).)*
 4a. **Arabic is drawn right to left.** `i18n.js` sets `dir="rtl"` on the page, and every style sheet says start and end
    rather than left and right (`margin-inline-start`, `text-align: start`, `inset-inline-start`), which in a
    left-to-right page mean exactly what the physical properties meant, so English is drawn as before.
@@ -147,7 +149,9 @@ Item titles and names elsewhere are not yet all marked (condition 3).
   stay Latin (`ar-u-nu-latn`), as its dates' do. English with no choice made is the browser's own, as before.
   A plural is chosen from the number as written in that style, so *1.000 Elemente* is a thousand. Display only: no
   script reads a number back from the page, and a typed number is read by `ntParseNumber`, which takes either mark
-  (ADR-312), so the choice changes nothing that is stored or sent.
+  (ADR-312), so the choice changes nothing that is stored or sent. *(Moved out of the user menu on 2026-12-14, by owner
+  decision: a member chooses it in My profile, over the organization's default in Organization › Settings › General —
+  [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md).)*
 
 ## 7. Assumptions this decision rests on
 

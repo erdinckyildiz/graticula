@@ -82,11 +82,12 @@
 *Pattern:* Settings
 - **The reader's question:** What do I want to do with my account?
 - **Shown first:** Profile and sign-out. The active organization.
-- **On request:** Language, number format, appearance and security preferences.
+- **On request:** Language, appearance and security preferences; the number format is in the profile (ADR-351).
 - **Main action:** Open the profile or a preference.
 - **Rules:**
   - Keep the main navigation apart from the account preferences.
-  - Profile, security, appearance, language and number format are reached from the same account panel.
+  - Profile, security, appearance and language are reached from the same account panel; the number format is one step
+    on, in the profile, beside the language (ADR-351).
   - Sign-out stays visible.
 
 ### profile — Profile

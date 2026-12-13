@@ -110,16 +110,16 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>23c9b9fc</code> · 2026-12-13 11:28</p>
+<p class="stamp">Şu commit’ten üretildi: <code>a4d0d6bd</code> · 2026-12-13 14:51</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">322</div><div class="kpi-l">ADR</div><div class="kpi-n">96 koşulsuz kabul</div></div>
+<div class="kpi "><div class="kpi-v">323</div><div class="kpi-l">ADR</div><div class="kpi-n">97 koşulsuz kabul</div></div>
 <div class="kpi good"><div class="kpi-v">849/911</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">50 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">245 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">31</div><div class="kpi-l">açık borç</div><div class="kpi-n">428 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8272</div><div class="kpi-l">test</div><div class="kpi-n">862 kaynak dosya, 384,609 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8283</div><div class="kpi-l">test</div><div class="kpi-n">864 kaynak dosya, 384,815 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
@@ -502,6 +502,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">348</td><td>The assistant in every place: connections per place, the screen, helpers, undo, the map</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">HIGH that the server keeps the key and the address checks hold · MEDIUM for the defaults…</td><td class="num">1/7</td></tr>
 <tr><td class="id">349</td><td>The interface in the reader&#x27;s language: Turkish, German, Spanish, Hindi and Arabic</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/4</td></tr>
 <tr><td class="id">350</td><td>An organization&#x27;s theme, and a denser console</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">1/3</td></tr>
+<tr><td class="id">351</td><td>An organization&#x27;s default language and number format</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -664,13 +665,13 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3235</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.5%"></div></div><div class="bar-n">1214</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.8%"></div></div><div class="bar-n">1092</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.4%"></div></div><div class="bar-n">660</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3246</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.4%"></div></div><div class="bar-n">1214</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.6%"></div></div><div class="bar-n">1092</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.3%"></div></div><div class="bar-n">660</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.4%"></div></div><div class="bar-n">629</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.3%"></div></div><div class="bar-n">495</div></div>
-<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.6%"></div></div><div class="bar-n">245</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.2%"></div></div><div class="bar-n">495</div></div>
+<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.5%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.0%"></div></div><div class="bar-n">131</div></div>
 <div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.8%"></div></div><div class="bar-n">124</div></div>
 <div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.3%"></div></div><div class="bar-n">106</div></div>
@@ -727,6 +728,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>a4d0d6bd</code><time>2026-12-13</time><span>The organization&#x27;s stylesheet is one copy on every surface (ADR-034 condition 2, ADR-350 §5.3)</span></li>
+<li><code>f0f8659c</code><time>2026-12-13</time><span>An organization&#x27;s theme, a denser console, and a screen checklist (ADR-350)</span></li>
 <li><code>23c9b9fc</code><time>2026-12-13</time><span>D-646: it came again at Check, where the diagnostics do not reach (run 49084107252)</span></li>
 <li><code>b5a0a347</code><time>2026-12-13</time><span>README: Studio in six languages, and GIS_TAG 2.0.10 (ADR-349)</span></li>
 <li><code>6cf2ab30</code><time>2026-12-13</time><span>The server log waits ten seconds, not two, for its last lines on shutdown (D-300)</span></li>
@@ -739,8 +742,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>a9813acf</code><time>2026-12-12</time><span>README: the assistant in Studio and Map Viewer (ADR-346, ADR-348)</span></li>
 <li><code>fd2ddbb7</code><time>2026-12-12</time><span>Map Viewer&#x27;s assistant after its ux review; ADR-348 condition 3 partly discharged</span></li>
 <li><code>d34797dd</code><time>2026-12-12</time><span>The assistant&#x27;s screens after their ux reviews: panel, helpers, settings card (ADR-348)</span></li>
-<li><code>a8bd74df</code><time>2026-12-12</time><span>ADR-348 §5.9: a query&#x27;s table reads its answer past the server&#x27;s label</span></li>
-<li><code>3daf0ced</code><time>2026-12-12</time><span>ADR-348 §5.7: Map Viewer&#x27;s panel as built, and three more INFERRED defaults</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

@@ -33,6 +33,7 @@ public sealed class AnOrganisationsSettingIsKeptPerOrganisationTests
         ["/admin/settings/mcp"] = [McpEndpoints.Setting],
         ["/admin/settings/assistant"] = [Graticula.Host.Assistant.AssistantSettings.Name],
         ["/admin/settings/theme"] = [OrganizationTheme.Setting, OrganizationTheme.LogoSetting],
+        ["/admin/settings/locale"] = [OrganizationLocale.Setting],
     };
 
     [Fact]

@@ -4558,6 +4558,7 @@ function openScreen(surface, screen, folder) {
   if (screen === "organizations") section("organizations", loadTenants, "tnRows");
   if (screen === "general") {
     section("organization", loadOrganizationProfile); loadOrgComments();
+    if (typeof olLoad === "function") olLoad(may("admin:manageServer"));
   }
   if (screen === "orgtheme" && typeof otLoad === "function") section("theme", otLoad);
   if (screen === "orgai") {
@@ -17308,6 +17309,7 @@ async function showProfile(name) {
   }
   profileNow = p;
   drawProfile();
+  $("profilePrefs").hidden = !(signedInAs && p.name === signedInAs);
   $("profileName").focus({ preventScroll: true });
   await loadProfileSecurity(p);
 
