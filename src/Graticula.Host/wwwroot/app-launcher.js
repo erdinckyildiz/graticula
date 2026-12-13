@@ -185,7 +185,8 @@
     dashboard: () => aplNewItem("kindDashboard"),
     fieldmaps: () => {
       const facet = [...document.querySelectorAll("[data-kind-facet]")].find(e => /^web ?map$/i.test(e.dataset.kindFacet));
-      if (!aplSeen(facet)) return false;
+      // Present, not shown: on a phone the filters are in a sheet that is closed.
+      if (!facet) return false;
       if (!facet.checked) facet.click();
       const words = "Choose a map. Its Settings has its tasks and offline areas for ArcGIS Field Maps; the forms its layers show are set in the Map Viewer.";
       aplSay(words, "info");
