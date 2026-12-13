@@ -43,6 +43,10 @@
     headerPanel: "Header",
   };
 
+  /** The theme overrides a dashboard may carry (research/dashboards-corpus.md). */
+  const THEME_KEYS = new Set(["dashboardBackgroundColor", "elementOutlineColor", "elementBackgroundColor", "textColor",
+    "tabBorderColor", "activeTabBorderColor", "inactiveTabBorderColor", "inactiveTabTextColor"]);
+
   const SELECTORS = new Set(["categorySelectorWidget", "numberSelectorWidget", "numericSelectorWidget", "dateSelectorWidget"]);
 
   /** Whether a type is a number selector, by either name (D-500). */
@@ -66,17 +70,23 @@
    * The raw object is kept as `raw`, and every widget's own object as `widget.raw`: the designer edits those in place,
    * so whatever the reader does not understand is written back untouched.
    */
-  function read(json) {
+  function read(json, options = {}) {
     const raw = isObject(json) ? json : {};
     const current = isObject(raw.desktopView);
-    const view = current ? raw.desktopView : raw;
+    // A phone draws the dashboard's own mobile view when it has one (60 items of the 2026-12-14 corpus): its widgets
+    // are its own (no id is shared with the desktop's), its layout its own, and its selectors wait in a drawer. The
+    // header — title, links, logo — is the desktop's, which is the only one there is.
+    const mobile = current && options.mobile === true && isObject(raw.mobileView);
+    const view = mobile ? raw.mobileView : current ? raw.desktopView : raw;
     const notices = [];
 
-    const header = current ? (isObject(view.header) ? view.header : null) : (isObject(raw.headerPanel) ? raw.headerPanel : null);
+    const header = current ? (isObject(raw.desktopView.header) ? raw.desktopView.header : null) : (isObject(raw.headerPanel) ? raw.headerPanel : null);
     // The side panel of selectors: `desktopView.sidebar` in the current family (44 of 283 current items in the
     // corpus of 2026-12-14, research/dashboards-corpus.md), `leftPanel` in the classic one. Before 2026-12-14 only
     // `leftPanel` was read, and a current dashboard's sidebar selectors were dropped without a word.
-    const left = isObject(view.sidebar) ? view.sidebar : isObject(view.leftPanel) ? view.leftPanel : null;
+    const left = mobile ? (isObject(view.drawer) ? view.drawer : null)
+      : isObject(view.sidebar) ? view.sidebar : isObject(view.leftPanel) ? view.leftPanel : null;
+    const headerSelectors = mobile ? [] : list(header && header.selectors);
 
     const widgets = new Map();
     const order = [];
@@ -86,7 +96,7 @@
       order.push(w.id);
     };
     for (const w of list(view.widgets)) take(w, "body");
-    if (header) for (const w of list(header.selectors)) take(w, "header");
+    for (const w of headerSelectors) take(w, "header");
     if (left) for (const w of list(left.selectors)) take(w, "side");
 
     // A map's operational layers can be sources too: `mapWidget.layers[]` names a layer and the events a selection on
@@ -120,7 +130,7 @@
     if (layout && unplaced.length) notices.push(`${unplaced.length} widget(s) are not placed by the layout and are drawn after it.`);
 
     if (!current && raw.version === undefined) notices.push("This JSON has no version; it is read as the classic family.");
-    if (current && raw.mobileView) notices.push("Its mobile view is kept but not drawn: a phone stacks the desktop widgets (ADR-320 §5.10).");
+    if (mobile) notices.push("This is its mobile view, drawn because the screen is a phone's.");
 
     const theme = typeof raw.theme === "string" ? raw.theme : isObject(raw.theme) ? raw.theme.id : null;
 
@@ -132,9 +142,31 @@
       header: header ? {
         title: typeof header.title === "string" ? header.title : "",
         subtitle: typeof header.subtitle === "string" ? header.subtitle : "",
-        selectors: list(header.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
-        menuLinks: list(header.menuLinks || header.menuContents).filter(isObject),
+        selectors: headerSelectors.map(w => w && w.id).filter(id => widgets.has(id)),
+        // `menuLinks` (55 items) and `menuContents` (the name the current family writes; often beside an empty
+        // `menuLinks`), each `{ key, link }`: links only of a kind a page may open.
+        menuLinks: [...list(header.menuLinks), ...list(header.menuContents)].filter(isObject)
+          .map(l => ({ label: String(l.key || l.label || l.link || "").trim(), url: safeUrl(l.link || l.url) }))
+          .filter(l => l.label && l.url && /^(https?:|mailto:)/i.test(l.url)),
+        logo: header.logoImageURL && safeUrl(header.logoImageURL, true) && /^https?:/i.test(header.logoImageURL.trim())
+          ? { src: header.logoImageURL.trim(), href: header.logoURL && /^https?:/i.test(String(header.logoURL).trim()) ? String(header.logoURL).trim() : null }
+          : null,
+        colours: { background: typeof header.backgroundColor === "string" ? header.backgroundColor : null,
+          text: typeof header.textColor === "string" ? header.textColor : null,
+          title: typeof header.titleTextColor === "string" ? header.titleTextColor : null },
       } : null,
+      mobile,
+      // A note shown once as the dashboard opens (9 items): its title, its HTML (sanitised where it is drawn), its button.
+      splash: current && isObject(raw.desktopView.splashScreen) && (raw.desktopView.splashScreen.title || raw.desktopView.splashScreen.content) ? {
+        title: String(raw.desktopView.splashScreen.title || ""),
+        content: String(raw.desktopView.splashScreen.content || ""),
+        button: String(raw.desktopView.splashScreen.dismissButtonLabel || "") || "OK",
+        dontShowAgain: raw.desktopView.splashScreen.dontShowAgainOption === true,
+      } : null,
+      // The author's colours over the theme (67 items): only the keys the corpus shows, each a colour string.
+      themeOverrides: Object.fromEntries(Object.entries(isObject(raw.themeOverrides) ? raw.themeOverrides : {})
+        .filter(([k, v]) => THEME_KEYS.has(k) && typeof v === "string" && /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\))$/i.test(v.trim()))
+        .map(([k, v]) => [k, v.trim()])),
       side: left ? {
         selectors: list(left.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
         title: typeof left.accessibleName === "string" ? left.accessibleName : "",

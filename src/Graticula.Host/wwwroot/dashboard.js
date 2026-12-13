@@ -118,6 +118,23 @@
    * layer through the item's `url`; a map layer through the web map's operational layer.
    */
   async function layerFor(source) {
+    // A sublayer of a web map's layer (17 items of the 2026-12-14 corpus): a map image layer's sublayer, or a layer of
+    // a group, `sublayerId` naming it. Before, it fell through to "the item has no service address".
+    if (source.type === "sublayerDataSource") {
+      const webmap = await webmapOf(source.itemId);
+      const all = [];
+      const walk = layers => { for (const l of layers || []) { if (!l || typeof l !== "object") continue; all.push(l); if (Array.isArray(l.layers)) walk(l.layers); } };
+      walk(webmap && webmap.operationalLayers);
+      const op = all.find(l => l.id === source.layerId);
+      if (!op) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
+      const inner = Array.isArray(op.layers) ? op.layers.find(l => String(l.id) === String(source.sublayerId)) : null;
+      const base = (inner && inner.url) || op.url;
+      if (!base) throw new Error(`The map's layer "${op.title || source.layerId}" has no service address.`);
+      const u = String(base).replace(/\/+$/, "");
+      const url = inner && inner.url ? u : /\/(FeatureServer|MapServer)$/i.test(u) ? `${u}/${source.sublayerId ?? 0}` : u;
+      const def = ((inner && inner.layerDefinition) || {}).definitionExpression || "";
+      return { url, info: await layerInfoOf(url), definitionExpression: def, refreshInterval: Number(op.refreshInterval) || 0, title: (inner && inner.title) || op.title || "" };
+    }
     if (!source) throw new Error("This dataset names no data source.");
     // The Dashboards app writes `layerDataSource` for both a web map's layer (`itemId` the map's, `layerId` the operational
     // layer's id, a string) and a layer chosen with *Browse all layers* (`itemId` the feature layer item's, `layerId` its
@@ -449,7 +466,8 @@
     state.timers = [];
     state.drawn.clear();
     state.maps.clear();
-    state.model = D.read(state.raw);
+    // A phone draws the dashboard's mobile view if it has one; the designer always edits the desktop's.
+    state.model = D.read(state.raw, { mobile: PHONE.matches && !state.designing });
     state.wiring = D.wiring(state.model);
     for (const id of Object.keys(state.selections)) if (!state.model.widgets.has(id)) delete state.selections[id];
 
@@ -465,6 +483,9 @@
     const sub = m.header && m.header.subtitle ? D.stripTags(m.header.subtitle) : "";
     $("dbSubtitle").textContent = sub;
     $("dbSubtitle").hidden = !sub;
+    drawHeaderExtras(m);
+    applyThemeOverrides(m.themeOverrides || {});
+    if (!state.designing && m.splash && !state.splashShown) { state.splashShown = true; showSplash(m.splash); }
 
     // What the reader of the JSON should know is the author's business, not the viewer's (UX review R12).
     const notices = state.designing ? [...m.notices] : [];
@@ -517,6 +538,87 @@
     loadAll(all).then(results => say(loadedSentence(results), results.includes(false)));
     scheduleRefresh();
   }
+
+  /**
+   * The header as its author made it (research/dashboards-corpus.md): its colours (79 items), its logo with the link
+   * around it (68), and its menu of links (34), opened from a Links button rather than from a glyph nobody can name.
+   */
+  function drawHeaderExtras(m) {
+    const head = $("dbHead");
+    const colours = (m.header && m.header.colours) || {};
+    head.style.background = colours.background ? safeColour(colours.background) : "";
+    head.style.color = colours.text ? safeColour(colours.text) : "";
+    $("dbTitle").style.color = colours.title ? safeColour(colours.title) : "";
+    head.classList.toggle("authored", !!colours.background);
+    $("dbLogo")?.remove();
+    const logo = m.header && m.header.logo;
+    if (logo) {
+      const img = document.createElement("img");
+      img.src = logo.src;
+      img.alt = "";
+      img.className = "dbLogoImg";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => img.closest("#dbLogo")?.remove();
+      const holder = document.createElement(logo.href ? "a" : "span");
+      holder.id = "dbLogo";
+      if (logo.href) { holder.href = logo.href; holder.target = "_blank"; holder.rel = "noopener noreferrer"; holder.setAttribute("aria-label", "The dashboard's logo, opens its link in a new tab"); }
+      holder.appendChild(img);
+      $("dbTitleBox").before(holder);
+    }
+    $("dbLinks")?.remove();
+    const links = (m.header && m.header.menuLinks) || [];
+    if (links.length) {
+      const box = document.createElement("details");
+      box.id = "dbLinks";
+      box.innerHTML = `<summary class="btn">Links</summary><ul>${links.map(l => `<li><a href="${h(l.url)}" target="_blank" rel="noopener noreferrer">${h(l.label)}</a></li>`).join("")}</ul>`;
+      box.addEventListener("keydown", e => { if (e.key === "Escape" && box.open) { box.open = false; box.querySelector("summary").focus(); } });
+      $("dbActions").prepend(box);
+    }
+  }
+
+  /** The author's colours over the theme (67 items), as CSS variables the widget frames, page and tabs read. */
+  function applyThemeOverrides(o) {
+    const root = document.documentElement.style;
+    const map = { dashboardBackgroundColor: "--db-page", elementBackgroundColor: "--db-element", elementOutlineColor: "--db-outline",
+      textColor: "--db-text", tabBorderColor: "--db-tab-border", activeTabBorderColor: "--db-tab-active", inactiveTabBorderColor: "--db-tab-inactive",
+      inactiveTabTextColor: "--db-tab-text" };
+    for (const [key, name] of Object.entries(map)) {
+      if (o[key]) root.setProperty(name, safeColour(o[key])); else root.removeProperty(name);
+    }
+  }
+
+  /**
+   * A dashboard's splash screen (9 items): a dialog as the page opens, with the author's title, text and button. Its
+   * *don't show again* option is kept in this browser, per dashboard.
+   */
+  function showSplash(splash) {
+    const key = `graticula-dashboard-splash:${ITEM_ID}`;
+    try { if (splash.dontShowAgain && localStorage.getItem(key) === "1") return; } catch { /* storage refused: show it */ }
+    const dialog = document.createElement("dialog");
+    dialog.className = "dbSplash";
+    dialog.setAttribute("aria-labelledby", "dbSplashTitle");
+    dialog.innerHTML = `<h2 id="dbSplashTitle">${h(D.stripTags(splash.title) || "About this dashboard")}</h2>
+      <div class="dbSplashBody">${D.sanitizeHtml(splash.content)}</div>
+      ${splash.dontShowAgain ? `<label class="dbSplashAgain"><input type="checkbox" id="dbSplashNever"> Do not show this again</label>` : ""}
+      <form method="dialog"><button type="submit" class="primary">${h(D.stripTags(splash.button) || "OK")}</button></form>`;
+    dialog.addEventListener("close", () => {
+      try { if (dialog.querySelector("#dbSplashNever")?.checked) localStorage.setItem(key, "1"); } catch { /* not kept */ }
+      dialog.remove();
+      $("dbTitle").setAttribute("tabindex", "-1");
+      $("dbTitle").focus({ preventScroll: true });
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
+  // A phone and a desktop are different views of a dashboard that has a mobile one: crossing the line redraws it. The
+  // selections belong to the view's own widgets, so they start again.
+  PHONE.addEventListener("change", () => {
+    if (!state.raw || !state.raw.mobileView || state.designing) return;
+    state.selections = {};
+    state.extents = {};
+    render();
+  });
 
   /** What the page says once everything has answered: little when all is well, the problems when not (UX review R13). */
   function loadedSentence(results) {
@@ -844,10 +946,12 @@
     if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(source.type)) await drawWidget(source);
     for (const e of source.events) for (const a of e.actions) {
       if (e.type === "extentChanged") continue;
-      if (!["zoom", "pan", "flashGeometry"].includes(a.type) || empty || !geometries.length) continue;
+      // `identify` and `showPopup` open the map's pop-up on the selection (39 items); `panTo` is an older `pan`.
+      const how = { zoom: "zoom", pan: "pan", panTo: "pan", flashGeometry: "flash", identify: "identify", showPopup: "identify" }[a.type];
+      if (!how || empty || !geometries.length) continue;
       for (const t of a.targets) {
         const ctx = await state.maps.get(t.widgetId);
-        if (ctx) ctx[a.type === "flashGeometry" ? "flash" : a.type](geometries);
+        if (ctx && ctx[how]) ctx[how](geometries);
       }
     }
     const name = D.stripTags(source.caption) || source.name || D.typeName(source.type);
@@ -1736,7 +1840,8 @@
       const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
       const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
       const base = osm ? new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) }) : null;
-      const map = new ol.Map({ target, layers: [...(base ? [base] : []), ...vectorBase], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
+      const baseNow = [...(base ? [base] : []), ...vectorBase];
+      const map = new ol.Map({ target, layers: baseNow, view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
       // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
         for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
@@ -1761,7 +1866,7 @@
         stroke: new ol.style.Stroke({ color: "#ff00ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(255,0,255,.15)" }) }) });
       map.addLayer(flashLayer);
 
-      const ctx = { widget, map, layers, webmap,
+      const ctx = { widget, map, layers, webmap, baseNow,
         async refilter() {
           const filters = D.mapLayerConditions(state.model, widget.id, state.selections, { wiring: state.wiring });
           let refused = 0;
@@ -1824,13 +1929,12 @@
       map.updateSize();
       const viewport = target.querySelector(".ol-viewport");
       if (viewport) { viewport.tabIndex = 0; viewport.setAttribute("aria-label", "Map; use the zoom buttons to zoom"); }
-      if ((widget.raw.mapTools || []).some(t => t && t.type === "legendTool")) legendTool(ctx, target);
+      mapTools(ctx, target);
       followExtent(ctx);
       selectableLayers(ctx, target);
 
-      if (widget.raw.showPopup !== false) {
-        map.on("singleclick", e => {
-          const hit = map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 });
+      /** The pop-up of a feature drawn on this map: its layer's title and its fields. */
+      ctx.popup = hit => {
           target.querySelector(".dbPopup")?.remove();
           if (!hit || hit.layer === flashLayer || hit.layer === ctx.selectedLayer) return;
           const held = [...layers.values()].find(l => l.layer === hit.layer);
@@ -1845,7 +1949,23 @@
           card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
           target.appendChild(card);
           card.querySelector(".close").focus({ preventScroll: true });
-        });
+      };
+      /** An action's pop-up: the feature drawn here under the selection's middle, found as a click would find it. */
+      ctx.identify = geometries => {
+        const { extent } = ctx.geometriesToExtent(geometries);
+        if (ol.extent.isEmpty(extent)) return;
+        const centre = ol.extent.getCenter(extent);
+        const show = () => {
+          const pixel = map.getPixelFromCoordinate(centre);
+          if (!pixel) return;
+          ctx.popup(map.forEachFeatureAtPixel(pixel, (f, layer) => (layer === flashLayer || layer === ctx.selectedLayer ? undefined : { f, layer }), { hitTolerance: 6 }));
+        };
+        if (!map.getView().calculateExtent(map.getSize()) || !ol.extent.containsCoordinate(map.getView().calculateExtent(map.getSize()), centre)) {
+          map.getView().animate({ center: centre, duration: 250 }, () => show());
+        } else show();
+      };
+      if (widget.raw.showPopup !== false) {
+        map.on("singleclick", e => ctx.popup(map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 })));
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;
       if (problems) {
@@ -1955,33 +2075,260 @@
   }
 
   /**
-   * A map widget's legend tool (`mapTools: [{ type: "legendTool" }]`, which the designer writes): a Legend button on
-   * the map that opens the legend over it, closed again by the button or Escape (UX review of 2026-12-10).
+   * A map widget's tools, as its JSON names them (research/dashboards-corpus.md, 296 items with a map): `mapTools`
+   * entries — legend (191), bookmarks (142), search (113), basemap gallery (103), map contents (101) — and the
+   * `showMeasureTool` (46) and `showLocate` (44) switches. Each is a named button in one bar on the map that opens its
+   * panel over the map; one panel is open at a time, and Escape closes it back to its button. Before 2026-12-14 the
+   * legend was the only one drawn and the rest were dropped without a word.
    */
-  function legendTool(ctx, target) {
+  function mapTools(ctx, target) {
+    const raw = ctx.widget.raw;
+    const named = new Set((raw.mapTools || []).filter(t => t && t.type).map(t => t.type));
+    const wanted = [];
+    if (named.has("legendTool")) wanted.push(["Legend", legendPanel]);
+    if (named.has("mapContentsTool") || named.has("layerVisibilityTool")) wanted.push(["Layers", layersPanel]);
+    if (named.has("bookmarksTool") && (ctx.webmap.bookmarks || []).length) wanted.push(["Bookmarks", bookmarksPanel]);
+    if (named.has("basemapGalleryTool") || named.has("basemapSwitcherTool")) wanted.push(["Basemap", basemapPanel]);
+    if (named.has("searchTool")) wanted.push(["Search", searchPanel]);
+    if (raw.showMeasureTool === true) wanted.push(["Measure", measurePanel]);
+    if (raw.showLocate === true && navigator.geolocation) wanted.push(["My location", null]);
+    if (!wanted.length) return;
+    const bar = document.createElement("div");
+    bar.className = "dbMapTools";
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "Map tools");
+    target.appendChild(bar);
+    const open = { button: null, panel: null };
+    const close = (focus = false) => {
+      if (!open.panel) return;
+      open.panel.hidden = true;
+      open.button.setAttribute("aria-expanded", "false");
+      if (open.panel._onClose) open.panel._onClose();
+      if (focus) open.button.focus();
+      open.button = open.panel = null;
+    };
+    for (const [name, build] of wanted) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dbMapTool";
+      button.textContent = name;
+      bar.appendChild(button);
+      if (!build) { button.addEventListener("click", () => locate(ctx, button)); continue; }
+      const panel = document.createElement("div");
+      panel.className = "dbLegPanel";
+      panel.id = `dbTool-${Math.random().toString(36).slice(2, 8)}`;
+      panel.hidden = true;
+      panel.setAttribute("role", "region");
+      panel.setAttribute("aria-label", name);
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-controls", panel.id);
+      target.appendChild(panel);
+      let built = false;
+      button.addEventListener("click", async () => {
+        const was = open.panel === panel;
+        close();
+        if (was) return;
+        if (!built) { built = true; await build(ctx, panel); }
+        panel.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        open.button = button; open.panel = panel;
+        (panel.querySelector("input, button, a, [tabindex]") || panel).focus();
+      });
+      panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); close(true); } });
+      button.addEventListener("keydown", e => { if (e.key === "Escape" && open.button === button) close(); });
+    }
+  }
+
+  function legendPanel(ctx, panel) {
     const rows = legendRows(ctx);
-    if (!rows.length) return;
-    const id = `dbLegTool-${Math.random().toString(36).slice(2, 8)}`;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "dbMapTool";
-    button.textContent = "Legend";
-    button.setAttribute("aria-expanded", "false");
-    button.setAttribute("aria-controls", id);
-    const panel = document.createElement("div");
-    panel.className = "dbLegPanel";
-    panel.id = id;
-    panel.hidden = true;
     panel.tabIndex = 0;
-    panel.setAttribute("role", "region");
-    panel.setAttribute("aria-label", "Legend");
-    panel.innerHTML = `<ul class="dbList">${rows.join("")}</ul>`;
-    const toggle = open => { panel.hidden = !open; button.setAttribute("aria-expanded", String(open)); };
-    button.addEventListener("click", () => toggle(panel.hidden));
-    panel.addEventListener("keydown", e => { if (e.key === "Escape") { toggle(false); button.focus(); } });
-    button.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) toggle(false); });
-    target.appendChild(button);
-    target.appendChild(panel);
+    panel.innerHTML = rows.length ? `<ul class="dbList">${rows.join("")}</ul>` : `<p class="dbToolNote">This map has no layers with a legend.</p>`;
+  }
+
+  /** Map contents: each operational layer drawn here, with a box that shows or hides it. */
+  function layersPanel(ctx, panel) {
+    const held = [...ctx.layers.values()].filter(l => l.layer);
+    if (!held.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
+    panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${h(l.op.title || (l.info && l.info.name) || "Layer")}</label></li>`).join("")}</ul>`;
+    panel.addEventListener("change", e => {
+      const box = e.target.closest("input[data-layer]");
+      if (box) held[Number(box.dataset.layer)].layer.setVisible(box.checked);
+    });
+  }
+
+  /** An extent in its own spatial reference as one in the map's (Web Mercator). */
+  function extentInMap(extent) {
+    if (!extent || !Number.isFinite(extent.xmin)) return null;
+    const wkid = (extent.spatialReference && (extent.spatialReference.latestWkid || extent.spatialReference.wkid)) || 102100;
+    const from = wkid === 4326 ? "EPSG:4326" : "EPSG:3857";
+    const out = ol.proj.transformExtent([extent.xmin, extent.ymin, extent.xmax, extent.ymax], from, "EPSG:3857");
+    return out.every(Number.isFinite) ? out : null;
+  }
+
+  /** The web map's bookmarks, each a button that goes there. */
+  function bookmarksPanel(ctx, panel) {
+    const marks = (ctx.webmap.bookmarks || []).filter(b => b && (b.extent || (b.viewpoint && b.viewpoint.targetGeometry)));
+    panel.innerHTML = `<ul class="dbList">${marks.map((b, i) => `<li><button type="button" class="dbToolRow" data-mark="${i}">${h(b.name || `Bookmark ${i + 1}`)}</button></li>`).join("")}</ul>`;
+    panel.addEventListener("click", e => {
+      const b = e.target.closest("[data-mark]");
+      if (!b) return;
+      const mark = marks[Number(b.dataset.mark)];
+      const extent = extentInMap(mark.extent || mark.viewpoint.targetGeometry);
+      if (extent) ctx.map.getView().fit(extent, { duration: 300 });
+    });
+  }
+
+  /** The basemaps a viewer may choose: the portal's gallery (ADR-184, read as Map Viewer reads it), OpenStreetMap, none. */
+  async function basemapPanel(ctx, panel) {
+    panel.innerHTML = `<p class="dbToolNote">Loading the basemaps…</p>`;
+    const gallery = await loadGallery();
+    const choices = [...gallery, { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }];
+    panel.innerHTML = `<ul class="dbList">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="false">${h(c.title)}</button></li>`).join("")}</ul>`;
+    panel.addEventListener("click", e => {
+      const b = e.target.closest("[data-base]");
+      if (!b) return;
+      const choice = choices[Number(b.dataset.base)];
+      for (const l of ctx.baseNow) ctx.map.removeLayer(l);
+      let fresh = [];
+      if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      else if (choice.baseMap) {
+        const VT = window.GraticulaVectorTiles;
+        fresh = VT ? VT.basemapLayers(ol, choice.baseMap.baseMapLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
+        if (!fresh.length) fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      }
+      fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
+      ctx.baseNow = fresh;
+      for (const other of panel.querySelectorAll("[data-base]")) other.setAttribute("aria-pressed", String(other === b));
+      say(`Basemap: ${choice.title}.`);
+    });
+  }
+
+  let galleryRead = null;
+  /** The portal's basemap gallery, once per page: its group's web maps with a basemap. */
+  function loadGallery() {
+    if (galleryRead) return galleryRead;
+    galleryRead = (async () => {
+      try {
+        const self = await api("/sharing/rest/portals/self", { f: "json" });
+        const query = self && typeof self.basemapGalleryGroupQuery === "string" ? self.basemapGalleryGroupQuery : "";
+        if (!query) return [];
+        const groups = await api("/sharing/rest/community/groups", { q: query, num: "1", f: "json" });
+        const group = groups && groups.results && groups.results[0];
+        if (!group) return [];
+        const found = await api("/sharing/rest/search", { q: `group:${group.id} AND type:"Web Map"`, num: "100", f: "json" });
+        const read = await Promise.all(((found && found.results) || []).map(item => api(`/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { f: "json" })
+          .then(data => data && data.baseMap && (data.baseMap.baseMapLayers || []).length ? { id: item.id, title: item.title || data.baseMap.title || "Basemap", baseMap: data.baseMap } : null)
+          .catch(() => null)));
+        return read.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title));
+      } catch { return []; }
+    })();
+    return galleryRead;
+  }
+
+  /**
+   * Search the map's layers: the words looked for in each layer's display field (INFERRED: the Dashboards app searches
+   * what the web map's search settings name, else a geocoder; no geocoder is assumed here), up to five features a
+   * layer; a result goes to the feature and flashes it.
+   */
+  function searchPanel(ctx, panel) {
+    const id = `dbSearch-${Math.random().toString(36).slice(2, 8)}`;
+    panel.innerHTML = `<form class="dbSearch" role="search"><label for="${id}">Find in this map</label>
+      <div class="dbSearchRow"><input id="${id}" type="search" autocomplete="off"><button type="submit">Search</button></div></form>
+      <p class="dbToolNote" role="status" aria-live="polite"></p><ul class="dbList dbResults"></ul>`;
+    const note = panel.querySelector(".dbToolNote");
+    const out = panel.querySelector(".dbResults");
+    let found = [];
+    panel.querySelector("form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = panel.querySelector("input").value.trim();
+      out.innerHTML = "";
+      found = [];
+      if (!text) { note.textContent = "Type what to look for."; return; }
+      note.textContent = "Searching…";
+      const layers = [...ctx.layers.values()].filter(l => l.layer && l.info);
+      await Promise.all(layers.map(async l => {
+        const field = l.info.displayField && fieldOf(l.info, l.info.displayField)
+          || (l.info.fields || []).find(f => f.type === "esriFieldTypeString");
+        if (!field) return;
+        try {
+          const body = await api(`${l.url}/query`, { f: "json", where: `UPPER(${D.field(field.name)}) LIKE UPPER(${D.literal(`%${text}%`, "esriFieldTypeString")})`,
+            outFields: field.name, returnGeometry: "true", outSR: "4326", resultRecordCount: "5" });
+          for (const f of body.features || []) found.push({ label: String((f.attributes || {})[field.name] ?? ""), layer: l.op.title || l.info.name || "", geometry: f.geometry });
+        } catch { /* a layer that refuses this reader is left out */ }
+      }));
+      note.textContent = found.length ? `${found.length} found.` : "Nothing found.";
+      out.innerHTML = found.map((r, i) => `<li><button type="button" class="dbToolRow" data-hit="${i}">${h(r.label)} <span class="dbToolNote">${h(r.layer)}</span></button></li>`).join("");
+    });
+    out.addEventListener("click", e => {
+      const b = e.target.closest("[data-hit]");
+      if (!b) return;
+      const hit = found[Number(b.dataset.hit)];
+      if (hit && hit.geometry) { ctx.zoom([hit.geometry]); ctx.flash([hit.geometry]); }
+    });
+  }
+
+  /** Measure a distance or an area on the map, drawn and read on the sphere. */
+  function measurePanel(ctx, panel) {
+    panel.innerHTML = `<div class="dbMeasure" role="group" aria-label="Measure">
+      <button type="button" data-measure="LineString" aria-pressed="false">Distance</button>
+      <button type="button" data-measure="Polygon" aria-pressed="false">Area</button>
+      <button type="button" data-measure="clear">Clear</button></div>
+      <p class="dbToolNote" role="status" aria-live="polite">Choose Distance or Area, then click on the map; double-click to finish.</p>`;
+    const note = panel.querySelector(".dbToolNote");
+    const source = new ol.source.Vector();
+    const layer = new ol.layer.Vector({ source, zIndex: 60, style: new ol.style.Style({
+      stroke: new ol.style.Stroke({ color: "#d4002b", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(212,0,43,.12)" }),
+      image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: "#d4002b" }) }) }) });
+    ctx.map.addLayer(layer);
+    let draw = null;
+    const nf = (v, digits) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
+    const sayLength = m => (m >= 1000 ? `${nf(m / 1000, 2)} km` : `${nf(m, 0)} m`);
+    const sayArea = m2 => (m2 >= 1e6 ? `${nf(m2 / 1e6, 2)} km²` : `${nf(m2, 0)} m²`);
+    const stop = () => { if (draw) { ctx.map.removeInteraction(draw); draw = null; } for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false"); };
+    panel._onClose = stop;
+    panel.addEventListener("click", e => {
+      const b = e.target.closest("[data-measure]");
+      if (!b) return;
+      stop();
+      if (b.dataset.measure === "clear") { source.clear(); note.textContent = "Cleared."; return; }
+      source.clear();
+      b.setAttribute("aria-pressed", "true");
+      draw = new ol.interaction.Draw({ source, type: b.dataset.measure });
+      draw.on("drawstart", ev => {
+        ev.feature.getGeometry().on("change", g => {
+          const geom = g.target;
+          note.textContent = geom.getType() === "Polygon" ? `Area ${sayArea(ol.sphere.getArea(geom))}` : `Distance ${sayLength(ol.sphere.getLength(geom))}`;
+        });
+      });
+      draw.on("drawend", ev => {
+        const geom = ev.feature.getGeometry();
+        note.textContent = geom.getType() === "Polygon" ? `Area: ${sayArea(ol.sphere.getArea(geom))}.` : `Distance: ${sayLength(ol.sphere.getLength(geom))}.`;
+        stop();
+      });
+      ctx.map.addInteraction(draw);
+    });
+  }
+
+  /** Goes to where the browser says the reader is, once, and marks it. */
+  function locate(ctx, button) {
+    button.disabled = true;
+    say("Finding your location…");
+    navigator.geolocation.getCurrentPosition(pos => {
+      button.disabled = false;
+      const at = ol.proj.fromLonLat([pos.coords.longitude, pos.coords.latitude]);
+      if (!ctx.here) {
+        ctx.here = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 70, style: new ol.style.Style({ image: new ol.style.Circle({ radius: 7,
+          fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#ffffff", width: 2 }) }) }) });
+        ctx.map.addLayer(ctx.here);
+      }
+      ctx.here.getSource().clear();
+      ctx.here.getSource().addFeature(new ol.Feature(new ol.geom.Point(at)));
+      ctx.map.getView().animate({ center: at, zoom: Math.max(ctx.map.getView().getZoom() || 0, 14), duration: 300 });
+      say("The map is at your location.");
+    }, err => {
+      button.disabled = false;
+      say(err && err.code === 1 ? "Your browser did not allow this page to read your location." : "Your location could not be found.", true);
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
   }
 
   DRAW.legendWidget = async (widget, body) => {

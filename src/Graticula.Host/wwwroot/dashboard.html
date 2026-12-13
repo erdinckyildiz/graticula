@@ -128,6 +128,30 @@
                border-bottom: 1px solid var(--warn-line); }
 
   #dbMain { grid-column: 1; min-height: 0; min-width: 0; padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  /* The author's theme overrides (2026-12-14): the page behind the widgets and the tabs' borders and text. */
+  #dbMain { background: var(--db-page, transparent); }
+  .dbTabs [role="tablist"] { border-bottom-color: var(--db-tab-border, var(--rule)); }
+  .dbTabs [role="tab"] { color: var(--db-tab-text, var(--muted)); border-bottom-color: var(--db-tab-inactive, transparent); }
+  .dbTabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--db-tab-active, var(--accent)); }
+  /* The header as its author made it: logo, colours, a menu of links. */
+  #dbLogo { flex: none; display: inline-flex; align-items: center; }
+  .dbLogoImg { max-height: 40px; max-width: 160px; object-fit: contain; display: block; }
+  #dbHead.authored #dbSubtitle, #dbHead.authored #dbSays { color: inherit; opacity: .85; }
+  #dbLinks { position: relative; }
+  #dbLinks > summary { list-style: none; cursor: pointer; }
+  #dbLinks > summary::-webkit-details-marker { display: none; }
+  #dbLinks ul { position: absolute; inset-inline-end: 0; top: calc(100% + 4px); z-index: 30; margin: 0; padding: 6px 0; list-style: none;
+                min-width: 220px; max-width: min(360px, 90vw); background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong);
+                border-radius: var(--round); box-shadow: var(--lift); }
+  #dbLinks a { display: block; padding: 8px 14px; color: var(--accent-ink); text-decoration: none; overflow-wrap: anywhere; }
+  #dbLinks a:hover, #dbLinks a:focus-visible { background: var(--surface-2); text-decoration: underline; }
+  .dbSplash { max-width: min(560px, 92vw); border: 1px solid var(--rule-strong); border-radius: var(--round-lg); padding: 20px 22px;
+              background: var(--surface); color: var(--ink); box-shadow: var(--lift); }
+  .dbSplash::backdrop { background: rgba(10, 17, 32, .45); }
+  .dbSplash h2 { margin: 0 0 10px; font-size: 18px; }
+  .dbSplashBody { max-height: 60vh; overflow: auto; }
+  .dbSplash form { margin: 14px 0 0; text-align: end; }
+  .dbSplashAgain { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; }
   #dbLayout { flex: 1 1 auto; min-height: 520px; display: flex; flex-direction: column; gap: 8px; }
   #dbLayout > .dbStack:first-child { flex: 1 1 auto; }
   #dbLayout > .dbUnplaced { flex: 0 0 120px; }
@@ -157,7 +181,7 @@
   .dbTabs .dbTabPanel > .dbWidget { border: 0; box-shadow: none; border-radius: 0; }
 
   .dbWidget { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 10px 12px;
-              background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); box-shadow: var(--lift);
+              background: var(--db-element, var(--surface)); color: var(--db-text, inherit); border: 1px solid var(--db-outline, var(--rule)); border-radius: var(--round-lg); box-shadow: var(--lift);
               overflow: hidden; }
   /* A selector is a few controls, not a box of content: nothing in it is clipped, so its drop-down opens over what is
      below and its focus ring is whole (UX review R1, R7). */
@@ -215,7 +239,10 @@
   .esw-line { height: 0; }
   .dbLegRow { display: flex; align-items: center; gap: 6px; }
   /* The map widget's legend tool: a button on the map and the legend over it. */
-  .dbMapTool { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 3; min-height: 32px; padding: 4px 10px; border: 1px solid var(--rule);
+  /* A map's tools (2026-12-14): one bar of named buttons, each opening its panel over the map. */
+  .dbMapTools { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end;
+                gap: 4px; max-width: calc(100% - 60px); }
+  .dbMapTool { position: relative; min-height: 32px; padding: 4px 10px; border: 1px solid var(--rule);
     border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
   .dbMapTool[aria-expanded="true"] { background: var(--accent-soft, var(--surface)); }
   .dbLegPanel { position: absolute; top: 46px; inset-inline-end: 8px; z-index: 3; max-width: min(260px, calc(100% - 16px)); max-height: calc(100% - 56px);
@@ -224,6 +251,18 @@
   .dbLegPanel[hidden] { display: none; }
   .dbLegPanel .dbList { margin: 0; padding: 0; list-style: none; }
   .dbLegPanel .dbList > li { padding: 3px 0; }
+  .dbLegPanel { top: 48px; min-width: 200px; }
+  .dbToolNote { color: var(--muted); font-size: 12.5px; margin: 4px 0; }
+  .dbToolRow { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 4px; min-height: 32px; color: var(--ink); font: inherit; cursor: pointer; border-radius: 4px; }
+  .dbToolRow:hover, .dbToolRow:focus-visible { background: var(--surface-2); }
+  .dbToolRow[aria-pressed="true"] { font-weight: 650; }
+  .dbChecks label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
+  .dbSearch label { display: block; font-size: 12.5px; margin-bottom: 4px; }
+  .dbSearchRow { display: flex; gap: 6px; }
+  .dbSearchRow input { flex: 1 1 auto; min-width: 0; min-height: 32px; }
+  .dbMeasure { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dbMeasure button { min-height: 32px; }
+  .dbMeasure button[aria-pressed="true"] { background: var(--accent-soft, var(--surface-2)); font-weight: 650; }
 
   .dbList { list-style: none; margin: 0; padding: 0; }
   .dbList li + li { border-top: 1px solid var(--rule); }

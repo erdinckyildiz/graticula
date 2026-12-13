@@ -133,3 +133,47 @@ test("the value axis's guides are read from both families", () => {
     guides: [{ value: 100, label: "Target", lineColor: "#e60000" }] }, []);
   assert.deepEqual(old.spec.guides.map(g => [g.from, g.to, g.band, g.label, g.colour]), [[100, 100, false, "Target", "#e60000"]]);
 });
+
+// ------------------------------------------------------------------------------------------------- mobile view, header, theme
+
+test("a phone reads the dashboard's own mobile view, its drawer as the side panel, the desktop's header", () => {
+  const json = current([{ id: "d1", type: "indicatorWidget", datasets: [] }], {
+    header: { title: "Desk title", selectors: [{ id: "hs", type: "categorySelectorWidget", datasets: [] }] },
+  });
+  json.mobileView = { widgets: [{ id: "m1", type: "indicatorWidget", datasets: [] }],
+    drawer: { selectors: [{ id: "ms", type: "categorySelectorWidget", datasets: [] }] } };
+  const desk = D.read(json);
+  assert.equal(desk.mobile, false);
+  assert.ok(desk.widgets.has("d1") && desk.widgets.has("hs") && !desk.widgets.has("m1"));
+  const phone = D.read(json, { mobile: true });
+  assert.equal(phone.mobile, true);
+  assert.ok(phone.widgets.has("m1") && phone.widgets.has("ms") && !phone.widgets.has("d1") && !phone.widgets.has("hs"));
+  assert.deepEqual(phone.side.selectors, ["ms"]);
+  assert.equal(phone.header.title, "Desk title");
+  // A dashboard with no mobile view is read as it is, on a phone too.
+  assert.equal(D.read(current([]), { mobile: true }).mobile, false);
+});
+
+test("header links from both names are read, and only links a page may open survive", () => {
+  const model = D.read(current([], { header: { title: "T",
+    menuLinks: [{ key: "Docs", link: "https://example.com/docs" }, { key: "Bad", link: "javascript:alert(1)" }],
+    menuContents: [{ key: "Mail", link: "mailto:gis@example.com" }, { key: "", link: "https://example.com" }],
+    logoImageURL: "https://example.com/logo.png", logoURL: "javascript:void(0)" } }));
+  // A link with no name is named by its address rather than dropped.
+  assert.deepEqual(model.header.menuLinks.map(l => l.label), ["Docs", "Mail", "https://example.com"]);
+  assert.equal(model.header.logo.src, "https://example.com/logo.png");
+  assert.equal(model.header.logo.href, null);
+});
+
+test("theme overrides keep only known keys holding a colour", () => {
+  const json = current([]);
+  json.themeOverrides = { dashboardBackgroundColor: "#102030", textColor: "rgba(1,2,3,0.5)",
+    elementOutlineColor: "red; background:url(x)", somethingElse: "#fff" };
+  assert.deepEqual(D.read(json).themeOverrides, { dashboardBackgroundColor: "#102030", textColor: "rgba(1,2,3,0.5)" });
+});
+
+test("a splash screen is read with its button, and none without a title or content", () => {
+  const json = current([], { splashScreen: { title: "Welcome", content: "<p>Hi</p>", dontShowAgainOption: true } });
+  assert.deepEqual(D.read(json).splash, { title: "Welcome", content: "<p>Hi</p>", button: "OK", dontShowAgain: true });
+  assert.equal(D.read(current([], { splashScreen: { title: "" } })).splash, null);
+});
