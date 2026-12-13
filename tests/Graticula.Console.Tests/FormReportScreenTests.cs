@@ -110,7 +110,7 @@ public sealed class FormReportScreenTests : ConsoleTest
                 Assert.True(answer.IsSuccessStatusCode, await answer.Content.ReadAsStringAsync());
             }
 
-            await OpenAsync($"/studio/#/item/{item}", token, cookie);
+            await OpenAsync($"/studio/#/item/{item}?tab=data", token, cookie);
             await WaitForAsync("!!document.getElementById('formReportTemplate')", "Results offered no report templates.");
 
             // Nothing ticked: the button says so rather than failing.

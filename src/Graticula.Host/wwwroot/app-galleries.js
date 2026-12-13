@@ -82,6 +82,7 @@ function agInstall() {
     #view-apps .aghead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 16px; }
     #view-apps .aghead > div:first-child { flex: 1 1 20rem; }
     #view-apps .aghead h1 { margin: 0 0 4px; }
+    #view-apps .aghead h1:focus { outline: none; }
     #view-apps .aghead p { margin: 0; color: var(--muted); }
     #view-apps .agbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
     #view-apps .agbar input[type="search"] { flex: 1 1 16rem; max-width: 28rem; }
