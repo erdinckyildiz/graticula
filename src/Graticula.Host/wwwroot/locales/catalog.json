@@ -2241,9 +2241,9 @@
 "assistant-studio.js:924"
 ],
 "Apps": [
-"console.js:3597",
-"index.html:2803",
-"index.html:3001"
+"app-launcher.js:69",
+"app-launcher.js:76",
+"console.js:3597"
 ],
 "Apps cannot download changes yet: a layer below no longer keeps its edit history. Turn Keep history on for it.": [
 "change-tracking-studio.js:47"
@@ -3472,8 +3472,14 @@
 "Choose a line layer first.": [
 "network-studio.js:291"
 ],
+"Choose a map for ArcGIS Field Maps: its tasks and offline areas are in its Settings": [
+"app-launcher.js:30"
+],
 "Choose a map widget": [
 "dashboard-designer.js:392"
+],
+"Choose a map. Its Settings has its tasks and offline areas for ArcGIS Field Maps; the forms its layers show are set in the Map Viewer.": [
+"app-launcher.js:178"
 ],
 "Choose a member from the list, or type the name of somebody from another organization.": [
 "console.js:32505"
@@ -4562,6 +4568,9 @@
 ],
 "Dashboard: title changed. Not saved yet.": [
 "dashboard-designer.js:600"
+],
+"Dashboards": [
+"app-launcher.js:25"
 ],
 "Dashed boundary": [
 "console.js:14826"
@@ -6013,12 +6022,15 @@
 "console.js:35660"
 ],
 "Escape": [
-"assistant-help.js:256",
-"assistant-settings.js:873",
-"assistant-studio.js:1189"
+"app-launcher.js:133",
+"app-launcher.js:144",
+"assistant-help.js:256"
 ],
 "Esri JSON": [
 "console.js:33610"
+],
+"Esri's Developer Edition, signed in to this portal. Opens the setup guide in a new tab": [
+"app-launcher.js:34"
 ],
 "Estimate": [
 "console.js:20072"
@@ -6291,6 +6303,9 @@
 "arcade.js:3388",
 "arcade.js:3391"
 ],
+"Experience Builder": [
+"app-launcher.js:32"
+],
 "Expired {0}": [
 "console.js:1749"
 ],
@@ -6556,6 +6571,9 @@
 "console.js:11924",
 "console.js:29665",
 "console.js:37368"
+],
+"Field Maps": [
+"app-launcher.js:29"
 ],
 "Field Maps lists each mobile worker's assigned tasks, and lets them pick up, start and finish them. Enabling tasks adds the task fields to one layer of this map that you own; disabling them keeps those fields, and every task in them, on the layer.": [
 "console.js:7099"
@@ -6926,9 +6944,9 @@
 "console.js:22079"
 ],
 "Forms": [
+"app-launcher.js:27",
 "webmap.html:908",
-"webmap.html:931",
-"webmap.js:3522"
+"webmap.html:931"
 ],
 "Forms on this device": [
 "forms/fill.js:259",
@@ -9548,6 +9566,7 @@
 "console.js:14818"
 ],
 "Make a dashboard": [
+"app-launcher.js:25",
 "assistant-studio.js:193"
 ],
 "Make a field form for one of my layers": [
@@ -9558,6 +9577,9 @@
 ],
 "Make a form": [
 "assistant-studio.js:193"
+],
+"Make a form, blank or from an XLSForm": [
+"app-launcher.js:27"
 ],
 "Make a new encryption key for {0}? Its certificate replaces the current one in this": [
 "console.js:33061"
@@ -9579,6 +9601,9 @@
 ],
 "Make a web map with this layer": [
 "assistant-studio.js:445"
+],
+"Make and edit web maps": [
+"app-launcher.js:23"
 ],
 "Make default": [
 "console.js:11924"
@@ -9665,6 +9690,7 @@
 "webmap.js:2354"
 ],
 "Map Viewer": [
+"app-launcher.js:23",
 "webmap-assistant-core.js:103"
 ],
 "Map Viewer conversation": [
@@ -10560,6 +10586,9 @@
 "New style…": [
 "console.js:11924",
 "console.js:8672"
+],
+"New tab": [
+"app-launcher.js:79"
 ],
 "Newest": [
 "console.js:44650"
@@ -18760,6 +18789,9 @@
 "forms/fill.js:3182",
 "forms/fill.js:327"
 ],
+"There is no web map in your content to choose.": [
+"app-launcher.js:207"
+],
 "There is no zoom control here and the handoff drew one.": [
 "console.js:11924"
 ],
@@ -25682,9 +25714,9 @@
 "forms/xlsform-eval.js:496"
 ],
 "use strict": [
+"app-launcher.js:16",
 "arcade-featureset.js:35",
-"arcade.js:21",
-"assistant-help.js:12"
+"arcade.js:21"
 ],
 "user may select from, and Test is what checks the connection: Oracle names one database, its service.": [
 "console.js:26832"

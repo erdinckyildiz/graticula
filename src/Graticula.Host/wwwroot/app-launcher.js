@@ -1,0 +1,213 @@
+/*
+  Studio's apps behind one button at the top right, as ArcGIS Enterprise's app launcher keeps them — owner, 2026-12-13:
+  *"Aslında forms a studio içinden nasıl gidilir bilmiyorum. Arcgis sağ tarafta ilave uygulamalar için bir düğme
+  kullanıyor."* A form, a dashboard and a map's Field Maps settings were each a step inside Content's New item or an
+  item's Settings, and nothing on the bar said they existed.
+
+  The list is the owner's choice from Enterprise 2025.2's own launcher, read 2026-12-13: the apps Graticula has an
+  answer to — Map Viewer, Dashboards, Forms (for Survey123), Field Maps and Experience Builder. Scene Viewer was left
+  out by the owner; Scene is on the bar already. Where an app is a step and not a page, its link is
+  /studio/content?app=<name>, and Content, once drawn, presses the controls a person would: New item and the kind's
+  tile, or the Web map filter. Nothing here is a second copy of those screens.
+
+  Its own file, every name in it starts with `apl`: Studio's classic scripts share one namespace. It runs on Content
+  (index.html) and on the Map, Scene and Dashboard pages, and carries its own few style rules because their sheets differ.
+*/
+"use strict";
+
+(function aplInstall() {
+  /** Read before console.js routes, which may write the address again. */
+  const aplAsked = new URLSearchParams(location.search).get("app");
+
+  const APL_APPS = [
+    { key: "mapviewer", name: "Map Viewer", href: "/studio/webmap.html", says: "Make and edit web maps",
+      icon: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>' },
+    { key: "dashboard", name: "Dashboards", href: "/studio/content?app=dashboard", says: "Make a dashboard",
+      icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-5"/>' },
+    { key: "form", name: "Forms", href: "/studio/content?app=form", says: "Make a form, blank or from an XLSForm",
+      icon: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>' },
+    { key: "fieldmaps", name: "Field Maps", href: "/studio/content?app=fieldmaps",
+      says: "Choose a map for ArcGIS Field Maps: its tasks and offline areas are in its Settings",
+      icon: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7a2.5 2.5 0 0 1 2.5 2.5c0 2-2.5 4.5-2.5 4.5s-2.5-2.5-2.5-4.5A2.5 2.5 0 0 1 12 7z"/>' },
+    { key: "exb", name: "Experience Builder",
+      href: "https://github.com/erdinckyildiz/graticula/blob/main/docs/deployment.md#9-experience-builder-developer-edition-against-this-portal",
+      says: "Esri's Developer Edition, signed in to this portal. Opens the setup guide in a new tab", external: true,
+      icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>' },
+  ];
+
+  const style = document.createElement("style");
+  style.textContent = `
+    #aplWrap { position: relative; display: inline-flex; align-items: center; flex: none; }
+    #aplOpen { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
+      background: none; border: 1px solid transparent; border-radius: var(--round, 4px); color: var(--ink, #1b2430); cursor: pointer; }
+    #aplOpen:hover, #aplOpen[aria-expanded="true"] { background: var(--surface-2, rgba(0,0,0,.05)); }
+    #aplOpen:focus-visible { outline: 2px solid var(--accent, #1565d8); outline-offset: 2px; }
+    #aplSheet { position: fixed; z-index: 200; width: 312px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px);
+      overflow: auto; background: var(--surface, #fff); color: var(--ink, #1b2430);
+      border: 1px solid var(--rule-strong, #cfd7e3); border-radius: var(--round, 4px);
+      box-shadow: var(--float, 0 8px 24px rgba(0,0,0,.18)); padding: 8px; }
+    #aplSheet[hidden] { display: none; }
+    #aplSheet h2 { font-size: 12.5px; font-weight: 600; color: var(--muted, #566275); margin: 4px 8px 8px; }
+    #aplSheet ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    #aplSheet a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px;
+      min-height: 88px; border-radius: var(--round, 4px); color: var(--ink, #1b2430); text-decoration: none;
+      text-align: center; font-size: 13px; line-height: 1.25; }
+    #aplSheet a:hover { background: var(--surface-2, rgba(0,0,0,.05)); }
+    #aplSheet a:focus-visible { outline: 2px solid var(--accent, #1565d8); outline-offset: -2px; }
+    #aplSheet a[aria-current="page"] { font-weight: 650; }
+    #aplSheet .aplglyph { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+      border-radius: 8px; background: var(--surface-2, #f1f4f8); color: var(--accent-ink, #1257c2); }
+    #aplSheet .aplout { font-size: 11.5px; color: var(--muted, #566275); }
+  `;
+  document.head.appendChild(style);
+
+  const grid = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">'
+    + [5, 12, 19].map(y => [5, 12, 19].map(x => `<circle cx="${x}" cy="${y}" r="1.9"/>`).join("")).join("") + "</svg>";
+
+  const wrap = document.createElement("span");
+  wrap.id = "aplWrap";
+  wrap.innerHTML = `<button type="button" id="aplOpen" aria-label="Apps" title="Apps" aria-haspopup="true"
+      aria-expanded="false" aria-controls="aplSheet">${grid}</button>`;
+  const sheet = document.createElement("nav");
+  sheet.id = "aplSheet";
+  sheet.hidden = true;
+  sheet.setAttribute("aria-labelledby", "aplHead");
+  const here = location.pathname.replace(/\/+$/, "");
+  sheet.innerHTML = `<h2 id="aplHead">Apps</h2><ul>${APL_APPS.map(a => `<li><a href="${a.href}" data-apl="${a.key}" title="${a.says}"${!a.external && a.href === here ? ' aria-current="page"' : ""}>
+      <span class="aplglyph"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${a.icon}</svg></span>
+      <span>${a.name}</span>${a.external ? '<span class="aplout">New tab</span>' : ""}</a></li>`).join("")}</ul>`;
+  for (const out of sheet.querySelectorAll("a")) {
+    if (!APL_APPS.find(a => a.key === out.dataset.apl).external) continue;
+    out.target = "_blank";
+    out.rel = "noopener";
+  }
+  const button = wrap.querySelector("#aplOpen");
+
+  /** Where the button goes: beside the account on Content, first in the bar's end on the other pages. */
+  function aplPlace() {
+    const account = document.getElementById("userMenu");
+    if (account && account.parentElement) { account.parentElement.insertBefore(wrap, account); return true; }
+    const end = document.querySelector("#studioBar .end");
+    if (end) { end.insertBefore(wrap, end.firstChild); return true; }
+    return false;
+  }
+  if (!aplPlace()) return;
+  document.body.appendChild(sheet);
+
+  /** On Content the bar is shared with Server and System, and the apps are Studio's. */
+  function aplShowFor() {
+    // Until Content's router has said which surface this is, the address says it.
+    const surface = document.documentElement.dataset.surface
+      || (/^\/(server|system)(\/|$)/.test(location.pathname) ? "server" : "studio");
+    wrap.hidden = surface !== "studio";
+    if (wrap.hidden) aplClose(false);
+  }
+  new MutationObserver(aplShowFor).observe(document.documentElement, { attributes: true, attributeFilter: ["data-surface"] });
+
+  function aplPosition() {
+    const r = button.getBoundingClientRect();
+    const width = Math.min(312, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
+    sheet.style.left = `${left}px`;
+    sheet.style.top = `${Math.round(r.bottom + 6)}px`;
+  }
+
+  function aplOpen() {
+    aplPosition();
+    sheet.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    const first = sheet.querySelector("a");
+    if (first) first.focus();
+  }
+
+  function aplClose(refocus) {
+    if (sheet.hidden) return;
+    sheet.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (refocus) button.focus();
+  }
+
+  button.addEventListener("click", () => (sheet.hidden ? aplOpen() : aplClose(true)));
+  sheet.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); aplClose(true); return; }
+    // Arrows move through the grid as through ArcGIS's: three to a row.
+    const links = [...sheet.querySelectorAll("a")];
+    const at = links.indexOf(document.activeElement);
+    if (at < 0) return;
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[event.key];
+    if (!step) return;
+    const rtl = getComputedStyle(sheet).direction === "rtl" && Math.abs(step) === 1 ? -1 : 1;
+    const to = at + step * rtl;
+    if (to >= 0 && to < links.length) { event.preventDefault(); links[to].focus(); }
+  });
+  button.addEventListener("keydown", event => { if (event.key === "Escape") aplClose(true); });
+  sheet.addEventListener("focusout", event => {
+    if (!sheet.contains(event.relatedTarget) && event.relatedTarget !== button) aplClose(false);
+  });
+  document.addEventListener("click", event => {
+    if (!sheet.hidden && !sheet.contains(event.target) && !wrap.contains(event.target)) aplClose(false);
+  });
+  sheet.addEventListener("click", event => { if (event.target.closest("a")) aplClose(false); });
+  window.addEventListener("resize", () => { if (!sheet.hidden) aplPosition(); });
+  window.addEventListener("scroll", () => { if (!sheet.hidden) aplPosition(); }, true);
+
+  aplShowFor();
+
+  // ------------------------------------------------------------------------------- arriving at Content with ?app=
+
+  if (!aplAsked || !document.getElementById("userMenu")) return;
+  const aplSeen = el => !!el && el.getClientRects().length > 0;
+  const aplSay = (words, kind) => { if (typeof toast === "function") toast(words, kind); };
+
+  /** The address without ?app, so Back and a reload do not press the controls again. */
+  function aplForget() {
+    const url = new URL(location.href);
+    url.searchParams.delete("app");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  /** What each app presses once Content is there; true when done. */
+  const APL_ARRIVE = {
+    form: () => aplNewItem("kindForm"),
+    dashboard: () => aplNewItem("kindDashboard"),
+    fieldmaps: () => {
+      const facet = [...document.querySelectorAll("[data-kind-facet]")].find(e => /^web ?map$/i.test(e.dataset.kindFacet));
+      if (!aplSeen(facet)) return false;
+      if (!facet.checked) facet.click();
+      const words = "Choose a map. Its Settings has its tasks and offline areas for ArcGIS Field Maps; the forms its layers show are set in the Map Viewer.";
+      aplSay(words, "info");
+      return true;
+    },
+  };
+
+  function aplNewItem(tile) {
+    const add = document.getElementById("newLayer");
+    if (!aplSeen(add)) return false;
+    add.click();
+    const kind = document.getElementById(tile);
+    if (kind) kind.click();
+    return true;
+  }
+
+  const arrive = APL_ARRIVE[aplAsked];
+  if (!arrive) { aplForget(); return; }
+  const started = Date.now();
+  (function aplTry() {
+    if (document.documentElement.dataset.surface === "studio" && /^\/studio\/content\/?$/.test(location.pathname) && arrive()) {
+      aplForget();
+      return;
+    }
+    if (Date.now() - started > 20000) {
+      aplForget();
+      // Signed in, and the control is not on Content: this reader may not make items, or has no maps to choose. A
+      // reader still at the sign-in is told nothing; the app is one click away again once they are in.
+      // eslint-disable-next-line no-undef -- console.js's, shared through the classic scripts' one namespace.
+      if (typeof whoNow !== "undefined" && whoNow) {
+        aplSay(aplAsked === "fieldmaps" ? "There is no web map in your content to choose." : "Your role does not let you make items here.");
+      }
+      return;
+    }
+    setTimeout(aplTry, 200);
+  })();
+})();
