@@ -469,7 +469,9 @@
     // A phone draws the dashboard's mobile view if it has one; the designer always edits the desktop's.
     state.model = D.read(state.raw, { mobile: PHONE.matches && !state.designing });
     state.wiring = D.wiring(state.model);
-    for (const id of Object.keys(state.selections)) if (!state.model.widgets.has(id)) delete state.selections[id];
+    for (const id of Object.keys(state.selections)) if (!D.sourceOf(state.model, id)) delete state.selections[id];
+    // The page address's parameters (13 items of the corpus) select before anything draws, so nothing queries twice.
+    if (!state.designing) Object.assign(state.selections, addressNow().ready);
 
     const m = state.model;
     // <b>The dashboard's own theme wins</b> (UX review R6; INFERRED, ADR-320 §7 (l)): its author chose its colours for it,
@@ -535,7 +537,7 @@
     // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
     if (!all.length) { say(""); scheduleRefresh(); return; }
     say("Loading the dashboard…");
-    loadAll(all).then(results => say(loadedSentence(results), results.includes(false)));
+    loadAll(all).then(results => { say(loadedSentence(results), results.includes(false)); if (!state.designing) followAddress(true); });
     scheduleRefresh();
   }
 
@@ -769,6 +771,23 @@
       <div class="dbBody"><p class="dbState">Loading…</p></div>
       ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
+    // The downloads its dataset allows (ArcGIS writes them per dataset): the data, the summary, or both.
+    const allowed = inHeader ? { source: false, summary: false } : D.downloads(widget);
+    if (allowed.source || allowed.summary) {
+      const bar = document.createElement("div");
+      bar.className = "dbDownloads";
+      const add = (kind, text) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = text;
+        b.setAttribute("aria-label", `${text}, ${label}, as CSV`);
+        b.addEventListener("click", () => downloadCsv(widget, kind, b));
+        bar.appendChild(b);
+      };
+      if (allowed.source) add("source", "Download data");
+      if (allowed.summary) add("summary", "Download summary");
+      f.appendChild(bar);
+    }
     state.drawn.set(widget.id, { widget, frame: f, body });
     if (!inHeader) tooSmall.observe(f);
     if (state.designing) {
@@ -936,8 +955,7 @@
   async function select(sourceId, selection, geometries = [], options = {}) {
     const source = D.sourceOf(state.model, sourceId);
     if (!source) return;
-    const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
-      || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
+    const empty = D.emptySelection(selection);
     if (empty) delete state.selections[sourceId]; else state.selections[sourceId] = selection;
     updateClear();
     const count = await redrawTargets(sourceId);
@@ -947,7 +965,8 @@
     for (const e of source.events) for (const a of e.actions) {
       if (e.type === "extentChanged") continue;
       // `identify` and `showPopup` open the map's pop-up on the selection (39 items); `panTo` is an older `pan`.
-      const how = { zoom: "zoom", pan: "pan", panTo: "pan", flashGeometry: "flash", identify: "identify", showPopup: "identify" }[a.type];
+      // `setExtent` from a URL parameter's extent (1 item) is the map going there: a zoom.
+      const how = { zoom: "zoom", setExtent: "zoom", pan: "pan", panTo: "pan", flashGeometry: "flash", identify: "identify", showPopup: "identify" }[a.type];
       if (!how || empty || !geometries.length) continue;
       for (const t of a.targets) {
         const ctx = await state.maps.get(t.widgetId);
@@ -979,6 +998,216 @@
       for (const p of g.points || []) add(p[0], p[1]);
     }
     return box;
+  }
+
+  // --------------------------------------------------------------------------------------------- URL parameters
+
+  /**
+   * The address's selections now: `ready`, which need nothing more, and `features`, a feature parameter's id values,
+   * which need the layer (to know whether the id field holds numbers, and where the features are).
+   */
+  function addressNow() {
+    const all = D.urlSelections(state.model, location.href);
+    const ready = {}, features = {};
+    for (const [id, sel] of Object.entries(all)) (sel.feature ? features : ready)[id] = sel;
+    return { ready, features, all };
+  }
+
+  /** A feature parameter's values as a selection of its layer's own type, and the features' shapes for the map. */
+  async function featureSelection(source, sel) {
+    const ds = source.datasets.find(d => d.name === "main") || source.datasets[0];
+    if (!ds || !ds.source) return { selection: { values: sel.values, field: sel.idField, fieldType: "esriFieldTypeString", label: sel.label }, geometries: [] };
+    const layer = await layerFor(ds.source);
+    const f = fieldOf(layer.info, sel.idField);
+    if (!f) throw new Error(`its layer has no field ${sel.idField}`);
+    const numeric = /Integer|Double|Single|OID/.test(f.type);
+    const values = numeric ? sel.values.map(Number).filter(Number.isFinite) : sel.values;
+    const selection = { values, field: f.name, fieldType: f.type, label: sel.label };
+    if (!values.length) return { selection: null, geometries: [] };
+    const where = D.and(layer.definitionExpression, D.selectionPredicate(selection, { fieldMap: [] }, f.name));
+    const body = await api(`${layer.url}/query`, { f: "json", where, outFields: f.name, returnGeometry: "true", outSR: "4326", resultRecordCount: "200" });
+    return { selection, geometries: (body.features || []).map(x => x.geometry).filter(Boolean) };
+  }
+
+  /**
+   * Applies the address to the URL parameters: on opening (`first`), the feature parameters and the map actions of
+   * those already selected; on a later change of the fragment, every parameter, a removed one clearing its selection.
+   */
+  async function followAddress(first = false) {
+    if (!state.model || !state.model.urlSources || !state.model.urlSources.size) return;
+    const { ready, features } = addressNow();
+    for (const [id, source] of state.model.urlSources) {
+      try {
+        if (features[id]) {
+          const got = await featureSelection(source, features[id]);
+          await select(id, got.selection, got.geometries, { quiet: true });
+        } else if (ready[id]) {
+          if (first || JSON.stringify(state.selections[id]) !== JSON.stringify(ready[id])) await select(id, ready[id], ready[id].geometries || [], { quiet: true });
+        } else if (!first && state.selections[id]) await select(id, null, [], { quiet: true });
+      } catch (e) {
+        say(`The page address's ${source.label}: ${why(e)}`, true);
+      }
+    }
+  }
+  window.addEventListener("hashchange", () => { if (!state.designing) followAddress(false); });
+
+  // --------------------------------------------------------------------------------------------- downloads
+
+  const DOWNLOAD_CAP = 50000;
+
+  /** A value as a downloaded cell: a date field's as its ISO moment, anything else as the layer holds it. */
+  function cellValue(info, name, value) {
+    const f = fieldOf(info, name);
+    if (value !== null && value !== undefined && f && /Date|Timestamp/.test(f.type) && Number.isFinite(Number(value))) return new Date(Number(value)).toISOString();
+    return value;
+  }
+
+  /**
+   * Downloads a widget's data as CSV (the dataset's `allowSourceDownload`, 57 datasets of the corpus) or its summary
+   * (`allowSummaryDownload`, 65): the features under every filter on it now, or the rows the widget draws.
+   */
+  async function downloadCsv(widget, kind, button) {
+    const name = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
+    const was = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing…";
+    try {
+      const plan = D.plan(widget);
+      const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
+      if (!entry) throw new Error("this widget reads no data");
+      let columns, rows, capped = false;
+      if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
+        const got = await answer(widget, entry);
+        if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
+        const info = got.layer && got.layer.info;
+        rows = (got.rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cellValue(info, k, v)])));
+        columns = Object.keys(rows[0] || {}).map(k => ({ name: k, label: (fieldOf(info, k) || {}).alias || k }));
+      } else {
+        const ds = entry.dataset;
+        const layer = await layerFor(ds.source);
+        const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
+        if (condition.waiting) throw new Error(`choose something in ${condition.waiting} first`);
+        const where = D.and(layer.definitionExpression, condition.where);
+        const fields = ((layer.info && layer.info.fields) || []).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
+        const features = [];
+        for (let offset = 0; offset < DOWNLOAD_CAP;) {
+          const params = { f: "json", where, outFields: fields.map(f => f.name).join(",") || "*", returnGeometry: "false",
+            resultOffset: String(offset), resultRecordCount: String(Math.min(2000, DOWNLOAD_CAP - offset)),
+            orderByFields: (layer.info && layer.info.objectIdField) || "" };
+          Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
+          const page = await api(`${layer.url}/query`, params);
+          const got = page.features || [];
+          features.push(...got);
+          offset += got.length;
+          if (!page.exceededTransferLimit || !got.length) break;
+          if (offset >= DOWNLOAD_CAP) capped = true;
+        }
+        columns = fields.map(f => ({ name: f.name, label: f.alias || f.name }));
+        rows = features.map(x => Object.fromEntries(fields.map(f => [f.name, cellValue(layer.info, f.name, valueOf(x.attributes || {}, f.name))])));
+      }
+      // A byte-order mark, so a spreadsheet opens the file as UTF-8.
+      const blob = new Blob(["\ufeff", D.csv(columns, rows)], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = D.fileName(name, "csv");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      say(`${name}: ${rows.length.toLocaleString(LOCALE)} row${rows.length === 1 ? "" : "s"} downloaded${capped ? `, the first ${DOWNLOAD_CAP.toLocaleString(LOCALE)} of more` : ""}.`);
+    } catch (e) {
+      say(`${name}: the download failed; ${String((e && e.message) || e).replace(/\.+$/, "")}.`, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = was;
+    }
+  }
+
+  // --------------------------------------------------------------------------------------------- choices
+
+  /**
+   * A search box over a control's options or a list's rows (`showFilter`: 181 category selectors and 29 lists of the
+   * corpus). It hides what does not contain the text, keeps what it holds across a redraw, and says how many are shown.
+   */
+  function searchBox(widget, label) {
+    if (widget.raw.showFilter !== true) return "";
+    const held = state.drawn.get(widget.id);
+    const id = `dbsearch-${widget.id}`;
+    return `<div class="dbSearch"><label for="${h(id)}" class="vh">Search ${h(label)}</label><input type="search" id="${h(id)}" placeholder="Search" autocomplete="off" value="${h(held.search || "")}"><span class="vh" aria-live="polite" id="${h(id)}-said"></span></div>`;
+  }
+
+  function wireSearch(widget, body, itemSelector, onFiltered = null) {
+    const box = body.querySelector(".dbSearch input");
+    if (!box) return;
+    const held = state.drawn.get(widget.id);
+    const said = body.querySelector(".dbSearch [aria-live]");
+    const apply = announce => {
+      held.search = box.value;
+      const q = box.value.trim().toLocaleLowerCase();
+      const items = [...body.querySelectorAll(itemSelector)];
+      let shown = 0;
+      for (const el of items) { el.hidden = !!q && !el.textContent.toLocaleLowerCase().includes(q); if (!el.hidden) shown++; }
+      if (onFiltered) onFiltered(items);
+      if (announce && said) said.textContent = q ? `${shown} of ${items.length} shown.` : "";
+    };
+    box.addEventListener("input", () => apply(true));
+    apply(false);
+  }
+
+  /**
+   * A row of buttons for a selector (`displayType: "button_bar"`, 44 category selectors and 2 date selectors): each a
+   * toggle, `aria-pressed`, in a group named by the selector.
+   */
+  function buttonBar(id, label, items, isOn) {
+    return `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
+      <div class="dbButtonBar" role="group" aria-labelledby="${h(id)}-label">${items.map((o, i) =>
+        `<button type="button" data-v="${h(o.value)}" data-key="bb-${i}" aria-pressed="${isOn(o) ? "true" : "false"}">${h(o.label)}</button>`).join("")}</div></div>`;
+  }
+
+  /**
+   * A date selector's named options (`definedOptions`, 17 items): "Last 3 hours", "This year"… each a filter on the
+   * selector's field, chosen in a drop-down, a list or a button bar as the item says, the first applied on opening when
+   * the item says so. The filter is evaluated when the targets query, so "the last 3 hours" moves with the clock.
+   */
+  function drawDateOptions(widget, body, named, label) {
+    const id = `dbdate-${widget.id}`;
+    const held = state.drawn.get(widget.id);
+    const field = widget.raw.field || "filterField";
+    const selectionOf = o => ({ filter: o.filter, label: o.label, fieldType: "esriFieldTypeDate", field });
+    if (!held.defaulted && named.first && !state.selections[widget.id]) {
+      held.defaulted = true;
+      state.selections[widget.id] = selectionOf(named.options[0]);
+      (state.defaults = state.defaults || {})[widget.id] = JSON.parse(JSON.stringify(state.selections[widget.id]));
+      updateClear();
+      queueMicrotask(() => redrawTargets(widget.id));
+    }
+    const on = state.selections[widget.id] ? state.selections[widget.id].label : null;
+    const items = named.options.map((o, i) => ({ value: String(i), label: o.label }));
+    if (named.none) items[named.nonePlacement === "last" ? "push" : "unshift"]({ value: "", label: named.noneLabel });
+    const isOn = o => (o.value === "" ? on === null : named.options[Number(o.value)].label === on);
+    const pick = v => select(widget.id, v === "" ? null : selectionOf(named.options[Number(v)]));
+    body.onchange = null;
+    body.onclick = null;
+    if (named.display === "button_bar") {
+      fill(body, buttonBar(id, label, items, isOn));
+      body.onclick = e => {
+        const b = e.target.closest("button[data-v]");
+        if (!b) return;
+        const v = b.dataset.v;
+        // Pressing the pressed option lets it go when no option is required.
+        pick(b.getAttribute("aria-pressed") === "true" && named.none ? "" : v);
+      };
+      return;
+    }
+    if (named.display === "list") {
+      fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="opts">${items.map((o, i) =>
+        `<label><input type="radio" name="${h(id)}" id="${h(id)}-${i}" value="${h(o.value)}"${isOn(o) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div></fieldset></div>`);
+      body.onchange = e => { if (e.target.name === id) pick(e.target.value); };
+      return;
+    }
+    fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label><select id="${h(id)}">${items.map(o =>
+      `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""}>${h(o.label)}</option>`).join("")}</select></div>`);
+    body.onchange = e => { if (e.target.id === id) pick(e.target.value); };
   }
 
   // --------------------------------------------------------------------------------------------- widgets
@@ -1430,12 +1659,19 @@
         : `<li><div class="row"${style ? ` style="${style}"` : ""}>${html}</div></li>`;
     });
     const name = h(D.stripTags(widget.caption) || widget.name || "List");
-    fill(body, pickable
+    const search = searchBox(widget, D.stripTags(widget.caption) || widget.name || "list");
+    fill(body, search + (pickable
       ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""}>${rows.join("")}</ul>`
-      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`);
+      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`));
+    // A row the search hides gives its tab stop to the first one shown.
+    wireSearch(widget, body, ".dbList > li", items => {
+      if (!pickable) return;
+      const shown = items.filter(x => !x.hidden);
+      if (shown.length && !shown.some(x => x.tabIndex === 0)) { for (const x of items) x.tabIndex = -1; shown[0].tabIndex = 0; }
+    });
     if (pickable) {
       // One tab stop: the selected row, else the first; arrows, Home and End move, Enter and Space choose (UX review R9).
-      roving(body, "li.row", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
+      roving(body, "li.row:not([hidden])", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
         el => el.getAttribute("aria-selected") === "true");
     }
   };
@@ -1643,6 +1879,23 @@
       return;
     }
     const kind = multiple ? "checkbox" : "radio";
+    if (display === "button_bar") {
+      const items = options.map((o, i) => ({ value: String(i), label: o.label }));
+      fill(body, buttonBar(id, label, items, o => chosen.has(valueKey(options[Number(o.value)].value))));
+      body.onchange = null;
+      body.onclick = e => {
+        const b = e.target.closest("button[data-v]");
+        if (!b) return;
+        const i = Number(b.dataset.v);
+        const pressed = b.getAttribute("aria-pressed") === "true";
+        const f = fieldOf(info, fieldName);
+        let picked;
+        if (multiple) picked = options.filter((o, j) => (j === i ? !pressed : chosen.has(valueKey(o.value)))).map(o => o.value);
+        else picked = pressed ? (allowNone ? [] : [options[i].value]) : [options[i].value];
+        select(widget.id, picked.length ? { values: picked, fieldType: f ? f.type : undefined, field: fieldName } : null);
+      };
+      return;
+    }
     if (display === "dropdown") {
       // Several values from a drop-down: a disclosure holding the boxes, so a header selector stays one line high.
       // The closed control says what it filters by: the names, or "3 of 7" (UX review R2); it is named by its label and
@@ -1651,8 +1904,9 @@
       const held2 = state.drawn.get(widget.id);
       fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
         <details class="dbDrop"${held2.dropOpen ? " open" : ""}><summary id="${h(id)}-sum" aria-labelledby="${h(id)}-label ${h(id)}-sum">${h(D.selectionSummary(names, options.length))}</summary>
-        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
+        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${searchBox(widget, label)}${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
         </details></div>`);
+      wireSearch(widget, body, ".opts > label");
       const drop = body.querySelector("details.dbDrop");
       drop.addEventListener("toggle", () => { held2.dropOpen = drop.open; });
       body.onchange = e => {
@@ -1665,10 +1919,11 @@
       };
       return;
     }
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="opts">
-      ${!multiple && allowNone ? `<label><input type="radio" name="${h(id)}" id="${h(id)}-none" value=""${chosen.size ? "" : " checked"}> All</label>` : ""}
+    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>${searchBox(widget, label)}<div class="opts">
+      ${!multiple && allowNone ? `<label data-keep><input type="radio" name="${h(id)}" id="${h(id)}-none" value=""${chosen.size ? "" : " checked"}> All</label>` : ""}
       ${options.map((o, i) => `<label><input type="${kind}" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}
       </div></fieldset></div>`);
+    wireSearch(widget, body, ".opts > label:not([data-keep])");
     body.onchange = e => {
       if (e.target.name !== id) return;
       const picked = [...body.querySelectorAll(`input[name="${CSS.escape(id)}"]:checked`)].map(x => x.value).filter(v => v !== "").map(i => options[Number(i)].value);
@@ -1765,6 +2020,8 @@
     const raw = widget.raw;
     const option = raw.datePickerOption || {};
     const label = D.stripTags(widget.caption) || widget.name || "Date";
+    const named = D.dateOptions(raw);
+    if (named) { drawDateOptions(widget, body, named, label); return; }
     const id = `dbdate-${widget.id}`;
     const now = state.selections[widget.id] || {};
     const range = option.selectionType !== "single";

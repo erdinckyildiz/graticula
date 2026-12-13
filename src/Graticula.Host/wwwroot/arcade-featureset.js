@@ -78,7 +78,7 @@
       }
       const num = /^(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)/.exec(src.slice(i));
       if (num) { tokens.push({ k: "num", v: Number(num[1]) }); i += num[1].length; continue; }
-      const word = /^@?[A-Za-z_][A-Za-z0-9_.]*/.exec(src.slice(i));
+      const word = /^@?[\p{L}_][\p{L}\p{N}_.]*/u.exec(src.slice(i)); // letters of any script, as the server reads them
       if (word) { tokens.push({ k: word[0][0] === "@" ? "var" : "id", v: word[0][0] === "@" ? word[0].slice(1) : word[0] }); i += word[0].length; continue; }
       const op = ["<>", "!=", "<=", ">=", "||", "=", "<", ">", "+", "-", "*", "/", "(", ")", ","].find(o => src.startsWith(o, i));
       if (!op) throw new Error(`The SQL has a character it cannot read: '${c}'.`);
@@ -365,7 +365,7 @@
       return got;
     };
 
-    const PLAIN_FIELD = /^[A-Za-z_][A-Za-z0-9_]*$/;
+    const PLAIN_FIELD = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
     /**
      * D-536: the SQL with each @variable written as the literal it holds, so a Filter that names variables can still become

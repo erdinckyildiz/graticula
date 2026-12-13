@@ -99,6 +99,15 @@
     for (const w of headerSelectors) take(w, "header");
     if (left) for (const w of list(left.selectors)) take(w, "side");
 
+    // A source named by its map widget gets the web map's id, so it is "the same source" as anything else reading it.
+    for (const id of order) for (const ds of widgets.get(id).datasets) {
+      const src = ds.source;
+      if (src && src.type === "layerDataSource" && src.ownerId && !src.itemId) {
+        const owner = widgets.get(src.ownerId);
+        if (owner && owner.type === "mapWidget" && typeof owner.raw.itemId === "string") ds.source = { ...src, itemId: owner.raw.itemId };
+      }
+    }
+
     // A map's operational layers can be sources too: `mapWidget.layers[]` names a layer and the events a selection on
     // it fires (31 items of the corpus). Each becomes a source of its own, `{mapId}|{layerId}`, kept apart from the
     // widgets so nothing draws it; `sourceOf` finds either.
@@ -118,6 +127,25 @@
             groupBy: [], statistics: [], orderBy: [], filter: null, maxFeatures: 0, clientSide: false, refreshInterval: 0 }],
         });
       }
+    }
+
+    // URL parameters (13 items of the corpus, `desktopView.urlParameters` in the current family): each is a source whose
+    // selection comes from the page's address, `url:{label}`, and whose `parameterChanged` events are its actions.
+    const urlSources = new Map();
+    const params = current ? list(raw.desktopView.urlParameters) : list(raw.urlParameters);
+    for (const p of params.filter(isObject)) {
+      // Named by `label` in some items and by `name` in others (7 of the corpus's 24 parameters).
+      const label = typeof p.label === "string" && p.label.trim() ? p.label.trim() : typeof p.name === "string" ? p.name.trim() : "";
+      if (!label || !/^[A-Za-z0-9_.-]+$/.test(label)) continue;
+      const key = `url:${label}`;
+      if (urlSources.has(key)) continue;
+      const shell = normaliseWidget({ ...p, id: key, type: "urlParameter" }, "url");
+      for (const ds of shell.datasets) {
+        const owner = ds.source && ds.source.ownerId && !ds.source.itemId ? widgets.get(ds.source.ownerId) : null;
+        if (owner && owner.type === "mapWidget" && typeof owner.raw.itemId === "string") ds.source = { ...ds.source, itemId: owner.raw.itemId };
+      }
+      urlSources.set(key, { ...shell, id: key, type: "urlParameter", label, param: p, name: `${label} (from the page address)`,
+        drawn: false, selector: false, place: "url" });
     }
 
     const layoutRoot = isObject(view.layout) && isObject(view.layout.rootElement) ? view.layout.rootElement : null;
@@ -176,6 +204,7 @@
       widgets,
       order,
       layerSources,
+      urlSources,
       arcadeItems: new Map(list(raw.arcadeDataSourceItems).filter(isObject).map(a => [a.itemId, a])),
       prefixes: prefixesOf(raw.numberPrefixOverrides),
       maxPaginationRecords: Number((current ? raw.maxPaginationRecords : (raw.settings || {}).maxPaginationRecords)) || 50000,
@@ -221,12 +250,26 @@
     };
   }
 
+  /**
+   * A dataset's data source. The classic 27 form names a map's layer as `{ id: "{mapWidgetId}#{operationalLayerId}" }`
+   * with no type (204 datasets in 24 items of the 2026-12-14 corpus, every one pointing at a map widget); it is read as
+   * the `layerDataSource` it means, its map found by `ownerId` and given its web map's id once the widgets are read.
+   * Before, it reached the item lookup with no item id, and every such widget failed.
+   */
+  function sourceFromJson(source) {
+    if (!source.type && typeof source.id === "string" && source.id.includes("#")) {
+      const at = source.id.indexOf("#");
+      return { type: "layerDataSource", ownerId: source.id.slice(0, at), layerId: source.id.slice(at + 1) };
+    }
+    return source;
+  }
+
   function normaliseDataset(d) {
     return {
       name: typeof d.name === "string" ? d.name : "main",
       type: d.type === "staticDataset" ? "static" : "service",
       data: d.data,
-      source: isObject(d.dataSource) ? d.dataSource : null,
+      source: isObject(d.dataSource) ? sourceFromJson(d.dataSource) : null,
       filter: isObject(d.filter) ? d.filter : null,
       outFields: list(d.outFields).filter(f => typeof f === "string"),
       groupBy: list(d.groupByFields).filter(f => typeof f === "string"),
@@ -270,7 +313,7 @@
   /** Who points at whom: for each target key (`widget#dataset`, or `widget` for a map), the sources and actions. */
   function wiring(model) {
     const incoming = new Map();
-    const sources = [...model.widgets, ...(model.layerSources || new Map())];
+    const sources = [...model.widgets, ...(model.layerSources || new Map()), ...(model.urlSources || new Map())];
     for (const [sourceId, widget] of sources) {
       for (const event of widget.events) {
         for (const action of event.actions) {
@@ -289,7 +332,7 @@
 
   /** A source by id: a widget, or a map layer's selection source (`{mapId}|{layerId}`). */
   function sourceOf(model, id) {
-    return model.widgets.get(id) || (model.layerSources && model.layerSources.get(id)) || null;
+    return model.widgets.get(id) || (model.layerSources && model.layerSources.get(id)) || (model.urlSources && model.urlSources.get(id)) || null;
   }
 
   /** Whether an action pointed at a target comes from a map's extent rather than a selection. */
@@ -304,7 +347,9 @@
   function field(name) {
     const text = String(name || "");
     // An enterprise geodatabase names its shape measures with parentheses (`Shape.STLength()`), and ArcGIS sends them.
-    if (!/^[A-Za-z_][A-Za-z0-9_.]*(\(\))?$/.test(text)) throw new Error(`"${text}" is not a field name this dashboard can query.`);
+    // Letters of any script, as the server's own where-clause reader takes them (char.IsLetterOrDigit): a field named
+    // `año` or `確定日` (26 filters of the 2026-12-14 corpus) was refused here and its widget left empty.
+    if (!/^[\p{L}_][\p{L}\p{N}_.]*(\(\))?$/u.test(text)) throw new Error(`"${text}" is not a field name this dashboard can query.`);
     return text;
   }
 
@@ -351,8 +396,64 @@
       case "lastQuarter": { const q = Math.floor(m / 3) * 3; return [day(y, q - 3, 1), day(y, q, 1)]; }
       case "thisYear": return [day(y, 0, 1), day(y + 1, 0, 1)];
       case "lastYear": return [day(y - 1, 0, 1), day(y, 0, 1)];
+      case "tomorrow": return [day(y, m, d + 1), day(y, m, d + 2)];
+      // The to-date periods end now, not at the period's end (2 items of the 2026-12-14 corpus write yearToDate).
+      case "weekToDate": return [weekStart, now];
+      case "monthToDate": return [day(y, m, 1), now];
+      case "quarterToDate": return [day(y, Math.floor(m / 3) * 3, 1), now];
+      case "yearToDate": return [day(y, 0, 1), now];
       default: return null;
     }
+  }
+
+  /**
+   * A `date` constraint's moment. The corpus of 2026-12-14 writes it three ways: `value` (epoch or text), `date` as text
+   * (`"2020-03-01"`), or the parts — `year`, `month` counted from 0, `date`, `hours`… (`month: 2, date: 26` beside a
+   * sibling item's `"2020-03-26"`). Before, only `value` was read, and a rule naming its day the other two ways compared
+   * the field with NULL. A day written without a time is the viewer's local day, as the date selector's is.
+   */
+  function constraintMoment(c) {
+    if (c.value !== undefined && c.value !== null && c.value !== "") {
+      const n = Number(c.value);
+      return new Date(Number.isFinite(n) ? n : Date.parse(c.value));
+    }
+    if (typeof c.date === "string") {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.date.trim());
+      return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(Date.parse(c.date));
+    }
+    if (Number.isFinite(Number(c.year)) && Number.isFinite(Number(c.date))) {
+      return new Date(Number(c.year), Number(c.month) || 0, Number(c.date), Number(c.hours) || 0, Number(c.minutes) || 0,
+        Number(c.seconds) || 0, Number(c.milliSeconds) || 0);
+    }
+    return null;
+  }
+
+  /** `now` moved by a relative constraint's span, back (`sign` -1) or forward: `{ unit: "day" | "d" | "week" …, value }`. */
+  function shifted(now, c, sign) {
+    const n = Number(c.value);
+    if (!Number.isFinite(n)) throw new Error(`"${c.value}" is not a number of ${c.unit || "units"}.`);
+    const d = new Date(now.getTime());
+    const by = sign * n;
+    switch (String(c.unit || "").toLowerCase()) {
+      case "s": case "second": case "seconds": d.setSeconds(d.getSeconds() + by); break;
+      case "min": case "minute": case "minutes": d.setMinutes(d.getMinutes() + by); break;
+      case "h": case "hour": case "hours": d.setHours(d.getHours() + by); break;
+      case "d": case "day": case "days": d.setDate(d.getDate() + by); break;
+      case "w": case "week": case "weeks": d.setDate(d.getDate() + 7 * by); break;
+      case "m": case "month": case "months": d.setMonth(d.getMonth() + by); break;
+      case "y": case "year": case "years": d.setFullYear(d.getFullYear() + by); break;
+      default: throw new Error(`The unit "${c.unit}" is not one this runtime knows.`);
+    }
+    return d;
+  }
+
+  /** A `date` or `period` constraint as the range of time it names: a period's own, or the day of a date. */
+  function constraintRange(c, now) {
+    if (c.type === "period") return period(c.value, now);
+    const at = constraintMoment(c);
+    if (!at || Number.isNaN(at.getTime())) return null;
+    if (c.includeTime === true) return [at, at];
+    return [new Date(at.getFullYear(), at.getMonth(), at.getDate()), new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)];
   }
 
   /** One filter rule as SQL (format note §5). Operators not observed are read by their names' plain meaning. */
@@ -381,18 +482,33 @@
       case "not_between": return `${f} NOT BETWEEN ${literal(c.min ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? (list(c.values)[1]), type)}`;
       case "contains": return `${f} LIKE ${quote(`%${c.value}%`)}`;
       case "not_contains": return `${f} NOT LIKE ${quote(`%${c.value}%`)}`;
-      case "starts_with": return `${f} LIKE ${quote(`${c.value}%`)}`;
+      case "starts_with": case "begins_with": return `${f} LIKE ${quote(`${c.value}%`)}`;
+      case "is_empty": return `(${f} IS NULL OR ${f} = '')`;
+      case "is_not_empty": return `(${f} IS NOT NULL AND ${f} <> '')`;
       case "ends_with": return `${f} LIKE ${quote(`%${c.value}`)}`;
       case "is_on": case "is_not_on": {
-        let range;
-        if (c.type === "period") range = period(c.value, now);
-        else if (c.value !== undefined) { const at = new Date(Number(c.value) || Date.parse(c.value)); range = [new Date(at.getFullYear(), at.getMonth(), at.getDate()), new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)]; }
-        if (!range) throw new Error(`The period "${c.value}" is not one this runtime knows.`);
+        const range = constraintRange(c, now);
+        if (!range) throw new Error(`The period "${c.value ?? c.date}" is not one this runtime knows.`);
         const inside = `${f} >= ${timestamp(range[0])} AND ${f} < ${timestamp(range[1])}`;
         return rule.operator === "is_on" ? `(${inside})` : `NOT (${inside})`;
       }
-      case "is_before": return `${f} < ${one()}`;
-      case "is_after": return `${f} > ${one()}`;
+      // Before and after a day or a period: outside its whole range. "On or before" and "on or after" take the range in.
+      // Before 2026-12-14 these four read only `value`, and `is_on_after` and `is_on_before` (72 rules of the corpus)
+      // were refused, which left the widget empty with an error.
+      case "is_before": case "is_after": case "is_on_before": case "is_on_after": {
+        const range = c.type === "period" || c.type === "date" || c.date !== undefined || c.year !== undefined ? constraintRange(c, now) : null;
+        if (!range) return `${f} ${rule.operator === "is_before" ? "<" : rule.operator === "is_after" ? ">" : rule.operator === "is_on_before" ? "<=" : ">="} ${one()}`;
+        if (rule.operator === "is_before") return `${f} < ${timestamp(range[0])}`;
+        if (rule.operator === "is_after") return `${f} >= ${timestamp(range[1])}`;
+        if (rule.operator === "is_on_before") return `${f} < ${timestamp(range[1])}`;
+        return `${f} >= ${timestamp(range[0])}`;
+      }
+      // Relative to now (`relativeDate`, 98 rules of the corpus): the last n units up to now, before them, the next n
+      // units, after them.
+      case "is_within_last": return `${f} >= ${timestamp(shifted(now, c, -1))} AND ${f} <= ${timestamp(now)}`;
+      case "is_before_last": return `${f} < ${timestamp(shifted(now, c, -1))}`;
+      case "is_within_next": return `${f} >= ${timestamp(now)} AND ${f} <= ${timestamp(shifted(now, c, 1))}`;
+      case "is_after_next": return `${f} > ${timestamp(shifted(now, c, 1))}`;
       default: throw new Error(`The filter operator "${rule.operator}" is not one this runtime knows.`);
     }
   }
@@ -568,6 +684,9 @@
       return `${field(mapped(selection.idField || "OBJECTID"))} IN (${selection.objectIds.map(n => literal(n, "esriFieldTypeOID")).join(", ")})`;
     }
     const f = field(mapped(sourceField));
+    // A named filter chosen in a date selector, or a URL parameter's operator: its rules are about `filterField`, the
+    // name the app writes for "the field this selector filters", which becomes the target's field here.
+    if (selection.filter) return filterSql(renamedFilter(selection.filter, f), selection.now || new Date()) || null;
     if (selection.values) {
       if (!selection.values.length) return null;
       const nulls = selection.values.some(v => v === null);
@@ -583,6 +702,20 @@
     if (has(selection.min)) return `${f} >= ${literal(selection.min, selection.fieldType)}`;
     if (has(selection.max)) return `${f} <= ${literal(selection.max, selection.fieldType)}`;
     return null;
+  }
+
+  /** A filter tree with every rule's field renamed to `name`, so a selector's rules land on a target's field. */
+  function renamedFilter(node, name) {
+    if (!isObject(node)) return node;
+    if (node.type === "filterRule") return { ...node, field: { ...(isObject(node.field) ? node.field : {}), name } };
+    return { ...node, rules: list(node.rules).map(r => renamedFilter(r, name)) };
+  }
+
+  /** Whether a selection holds nothing: no values, no features, no range, no filter. */
+  function emptySelection(selection) {
+    return !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
+      || (!selection.values && !selection.objectIds && !selection.filter && !selection.extent
+        && (selection.min ?? "") === "" && (selection.max ?? "") === "");
   }
 
   /**
@@ -612,9 +745,7 @@
         continue;
       }
       const selection = selections ? selections[link.sourceId] : null;
-      const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
-        || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
-      if (empty) {
+      if (emptySelection(selection)) {
         if (link.requiresSelection && !waiting) waiting = source.caption ? stripTags(source.caption) : source.name || typeName(source.type);
         continue;
       }
@@ -642,7 +773,8 @@
   /** A data source as one comparable string. */
   function sourceKey(source) {
     if (!source) return "";
-    if (source.type === "layerDataSource") return `map:${source.ownerId || source.itemId || ""}:${source.layerId}`;
+    // The web map's id before the map widget's: the same layer of the same web map is one source, whichever widget names it.
+    if (source.type === "layerDataSource") return `map:${source.itemId || source.ownerId || ""}:${source.layerId}`;
     if (source.type === "arcadeDataSource") return `arcade:${source.itemId}`;
     return `item:${source.itemId}:${source.layerId}`;
   }
@@ -1215,6 +1347,8 @@
   /** A selection in a few words, or "" for none. `labels` maps a value to how it is shown; `format` formats a bound. */
   function selectionText(selection, labels = null, format = v => String(v)) {
     if (!selection) return "";
+    // A named date option or a URL parameter's operator, and an address's extent, say what they were called.
+    if (selection.filter || selection.extent) return typeof selection.label === "string" ? selection.label : "";
     if (selection.values) {
       if (!selection.values.length) return "";
       const names = selection.values.map(v => (labels && labels[v === null ? "\u0000null" : String(v)]) || (v === null ? "Null" : String(v)));
@@ -1853,6 +1987,155 @@
 
   // ------------------------------------------------------------------------------------------------ exports
 
+
+  // ------------------------------------------------------------------------------------------------ URL parameters
+
+  /**
+   * The `name=value` pairs of a page address, the fragment's over the query's: the app reads its parameters after `#`
+   * (ArcGIS Dashboards documentation, *URL parameters*), and a query string is read too so a link that used one still
+   * works (INFERRED). Values are percent-decoded; a pair that does not decode is left out.
+   */
+  function addressValues(href) {
+    const out = {};
+    let url;
+    try { url = new URL(String(href || ""), "https://x.invalid/"); } catch { return out; }
+    const take = text => {
+      for (const pair of String(text || "").replace(/^[?#]/, "").split("&")) {
+        if (!pair) continue;
+        const at = pair.indexOf("=");
+        if (at <= 0) continue;
+        try { out[decodeURIComponent(pair.slice(0, at))] = decodeURIComponent(pair.slice(at + 1).replace(/\+/g, " ")); } catch { /* not decodable */ }
+      }
+    };
+    take(url.search);
+    take(url.hash);
+    return out;
+  }
+
+  const WEB_MERCATOR = new Set([102100, 102113, 3857, 900913]);
+
+  /** A parameter's text as a selection, or null when it does not read as one of its kind. */
+  function urlSelection(param, text) {
+    const t = String(text ?? "").trim();
+    if (!t) return null;
+    const parts = t.split(",").map(x => x.trim()).filter(x => x !== "");
+    if (!parts.length) return null;
+    const numbers = parts.map(Number);
+    const allNumbers = numbers.every(Number.isFinite);
+    switch (param.type) {
+      case "category": {
+        const numeric = /^(number|numeric|integer|double)$/i.test(String(param.dataType || ""));
+        if (numeric && !allNumbers) return null;
+        return { values: numeric ? numbers : parts, field: "filterField", fieldType: numeric ? "esriFieldTypeDouble" : "esriFieldTypeString", label: parts.join(", ") };
+      }
+      case "numeric": {
+        if (!allNumbers) return null;
+        if (param.valueType === "range" || parts.length === 2) return { min: numbers[0], max: numbers[1] ?? "", field: "filterField", fieldType: "esriFieldTypeDouble", label: parts.join(" – ") };
+        const operator = String(param.operator || "equal");
+        return { filter: { type: "filterRule", field: { name: "filterField", type: "esriFieldTypeDouble" }, operator, constraint: { value: numbers[0] } }, label: t };
+      }
+      case "date": {
+        const moment = x => (/^-?\d+$/.test(x) ? new Date(Number(x)) : /^\d{4}-\d{2}-\d{2}$/.test(x)
+          ? (([y, m, d]) => new Date(y, m - 1, d))(x.split("-").map(Number)) : new Date(Date.parse(x)));
+        const days = parts.map(moment);
+        if (days.some(d => Number.isNaN(d.getTime()))) return null;
+        const dayOnly = x => /^\d{4}-\d{2}-\d{2}$/.test(x);
+        const endOf = (d, x) => (dayOnly(x) ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - 1000 : d.getTime());
+        const min = days[0].getTime();
+        const max = days.length > 1 ? endOf(days[1], parts[1]) : endOf(days[0], parts[0]);
+        return { min, max, fieldType: "esriFieldTypeDate", field: "filterField", label: parts.join(" – ") };
+      }
+      case "geometry": {
+        if (!allNumbers || numbers.length < 4) return null;
+        let [xmin, ymin, xmax, ymax] = numbers;
+        const wkid = numbers[4] || 4326;
+        if (WEB_MERCATOR.has(wkid)) {
+          const lon = x => (x / 6378137) * (180 / Math.PI);
+          const lat = y => (Math.atan(Math.exp(y / 6378137)) * 2 - Math.PI / 2) * (180 / Math.PI);
+          [xmin, ymin, xmax, ymax] = [lon(xmin), lat(ymin), lon(xmax), lat(ymax)];
+        } else if (wkid !== 4326) return null;
+        if (xmin > xmax) [xmin, xmax] = [xmax, xmin];
+        if (ymin > ymax) [ymin, ymax] = [ymax, ymin];
+        const extent = { xmin, ymin, xmax, ymax };
+        return { extent, geometries: [{ rings: [[[xmin, ymin], [xmin, ymax], [xmax, ymax], [xmax, ymin], [xmin, ymin]]], spatialReference: { wkid: 4326 } }], label: t };
+      }
+      case "feature": {
+        const idField = typeof param.idFieldName === "string" && param.idFieldName ? param.idFieldName : null;
+        if (!idField) return null;
+        return { values: parts, field: idField, idField, feature: true, label: parts.join(", ") };
+      }
+      default: return null;
+    }
+  }
+
+  /** The selections a page address gives a dashboard's URL parameters: `{ "url:{label}": selection }`. */
+  function urlSelections(model, href) {
+    const values = addressValues(href);
+    const lower = Object.fromEntries(Object.entries(values).map(([k, v]) => [k.toLowerCase(), v]));
+    const out = {};
+    for (const [id, source] of model.urlSources || new Map()) {
+      const text = Object.prototype.hasOwnProperty.call(values, source.label) ? values[source.label] : lower[source.label.toLowerCase()];
+      const selection = urlSelection(source.param, text);
+      if (selection) out[id] = selection;
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------------------ date shortcuts
+
+  /**
+   * A date selector's named options (`definedOptions`, 17 items of the corpus): `{ options: [{ label, filter }], none,
+   * noneLabel, nonePlacement, first, display }`, or null for a picker. Each option's filter is about `filterField`.
+   */
+  function dateOptions(raw) {
+    const d = isObject(raw) && isObject(raw.definedOptions) ? raw.definedOptions : null;
+    if (!d) return null;
+    const options = list(d.namedFilters).filter(n => isObject(n) && isObject(n.filter))
+      .map(n => ({ label: String(n.displayName || "").trim() || "Option", filter: n.filter }));
+    if (!options.length) return null;
+    return {
+      options,
+      none: d.allowNone === true && d.requiredSelection !== true,
+      noneLabel: typeof d.noneLabel === "string" && d.noneLabel.trim() ? d.noneLabel.trim() : "All",
+      nonePlacement: d.noneLabelPlacement === "last" ? "last" : "first",
+      first: d.defaultSelection === "first",
+      display: d.displayType === "button_bar" ? "button_bar" : d.displayType === "list" ? "list" : "dropdown",
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ downloads
+
+  /** Which downloads a widget's main dataset allows (the dataset's `allowSourceDownload`, `allowSummaryDownload`). */
+  function downloads(widget) {
+    const main = list(widget && widget.raw && widget.raw.datasets).find(d => isObject(d) && d.name === "main")
+      || list(widget && widget.raw && widget.raw.datasets).find(isObject) || {};
+    return { source: main.allowSourceDownload === true, summary: main.allowSummaryDownload === true };
+  }
+
+  /**
+   * Rows as CSV text (RFC 4180): every value quoted when it holds a comma, a quote or a line break. A text value that
+   * begins with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so a spreadsheet does not run
+   * it as a formula (OWASP, *CSV Injection*); a number is written as it is.
+   */
+  function csv(columns, rows) {
+    const cellText = v => {
+      if (v === null || v === undefined) return "";
+      if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
+      let t = String(v);
+      if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+      return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const lines = [columns.map(c => cellText(c.label)).join(",")];
+    for (const row of list(rows)) lines.push(columns.map(c => cellText(row[c.name])).join(","));
+    return `${lines.join("\r\n")}\r\n`;
+  }
+
+  /** A file name from a widget's name: letters, digits, spaces, dashes and underscores, never empty. */
+  function fileName(text, extension) {
+    const base = String(text || "").replace(/<[^>]*>/g, "").replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 80) || "data";
+    return `${base}.${extension}`;
+  }
+
   const api = {
     DRAWN, KNOWN_NOT_DRAWN, typeName, isDrawn,
     read, layoutIds, wiring, sourceKey, sourceOf,
@@ -1865,6 +2148,7 @@
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
+    emptySelection, renamedFilter, constraintMoment, shifted, addressValues, urlSelection, urlSelections, dateOptions, downloads, csv, fileName,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
   };
 
