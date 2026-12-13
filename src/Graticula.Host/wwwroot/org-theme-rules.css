@@ -1,0 +1,58 @@
+/*
+  The organization's theme — ADR-350. No page loads this file: the server sends its sections in /studio/org-theme.css,
+  after the custom properties it computes from the organization's two colours (OrganizationTheme.Css), and sends
+  nothing at all for Graticula's own theme with no logo. The section below `@bar` is sent only when a theme is set and
+  the one below `@logo` only when there is a logo, so every rule may assume its properties are set:
+
+    --org-bar, --org-bar-ink, --org-bar-muted, --org-bar-hover, --org-bar-line, --org-bar-on, --org-bar-current,
+    --org-mark-a, --org-mark-b
+        on Studio's pages, for both themes (on the dark one they are the dark theme's own unless the bar is dark);
+    --org-logo, --org-logo-w
+        on Studio's pages, when there is a logo.
+
+  The console's bar is `#main > header`; Map Viewer's, Scene Viewer's and Dashboards' is `#studioBar`. The phone's
+  drawer and every menu that opens off the bar keep the page's own colours: they are panels, not the bar.
+*/
+
+/* @bar */
+#main > header, #studioBar { background: var(--org-bar); border-bottom-color: var(--org-bar-line); }
+:is(#main > header, #studioBar) #brand, :is(#main > header, #studioBar) #brand .name { color: var(--org-bar-ink); }
+:is(#main > header, #studioBar) #brand :is(.badge, .surf) { color: var(--org-bar-muted); }
+:root :is(#main > header, #studioBar) #brand .mark .m-a { stroke: var(--org-mark-a); }
+:root :is(#main > header, #studioBar) #brand .mark .m-b { stroke: var(--org-mark-b); }
+
+/* The console's sections across the bar, above 720 pixels; below, they are in the drawer. */
+@media (min-width: 721px) {
+  :root #main > header #tabs a[data-tab], :root #main > header #tabs a[data-link] { color: var(--org-bar-muted); }
+  :root #main > header #tabs a[data-tab]:hover, :root #main > header #tabs a[data-link]:hover { color: var(--org-bar-ink); }
+  :root #main > header #tabs a[data-tab][aria-current="page"], :root #main > header #tabs a[data-link][aria-current="page"] {
+    color: var(--org-bar-current); border-bottom-color: var(--org-bar-on);
+  }
+  :root #main > header #utilbar > #tenantName { color: var(--org-bar-muted); }
+  :root #main > header .usermenu > summary, :root #main > header .usermenu > summary .caret { color: var(--org-bar-ink); }
+  :root #main > header .asstopen { color: var(--org-bar-ink); background: transparent; border-color: var(--org-bar-muted); }
+  :root #main > header .asstopen:hover { background: var(--org-bar-hover); }
+}
+
+/* The viewers' sections, which are always across the bar. */
+:root #studioNav a { color: var(--org-bar-muted); }
+:root #studioNav a:hover { color: var(--org-bar-ink); }
+:root #studioNav a[aria-current="page"] { color: var(--org-bar-current); border-bottom-color: var(--org-bar-on); }
+:root #studioBar .end > a, :root #studioBar .end > button:not(.primary) { color: var(--org-bar-ink); }
+/* The viewers' phone menu (#dbNavMenu and its kin) is a <details> on the bar; its sheet keeps the page's colours
+   (ux review 2026-12-13: on Forest the summary was 1.17:1). */
+:root #studioBar details > summary { color: var(--org-bar-ink); border-color: var(--org-bar-muted); }
+:root #studioBar details > summary:hover { background: var(--org-bar-hover); }
+
+/* The phone's bar: its buttons and the name. The drawer they open keeps the page's colours. */
+@media (max-width: 720px) {
+  :root #main > header .barbtn { color: var(--org-bar-ink); }
+  :root #main > header .barbtn:hover { background: var(--org-bar-hover); }
+}
+
+/* @logo */
+/* The organization's logo stands in for the graticule mark, at the bar's height and in its own proportions. */
+:root :is(#main > header, #studioBar) #brand .mark {
+  width: var(--org-logo-w); background: var(--org-logo) left center / contain no-repeat;
+}
+:root :is(#main > header, #studioBar) #brand .mark svg { visibility: hidden; }

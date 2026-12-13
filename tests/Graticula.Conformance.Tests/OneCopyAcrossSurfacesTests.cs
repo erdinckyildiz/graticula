@@ -109,7 +109,12 @@ public sealed class OneCopyAcrossSurfacesTests : ArcGisClient
         [
             .. Regex.Matches(page, "<link[^>]+rel=\"stylesheet\"[^>]*>")
                 .Select(m => m.Value)
-                .Where(link => !link.Contains("://", StringComparison.Ordinal)),
+                .Where(link => !link.Contains("://", StringComparison.Ordinal))
+
+                // ADR-350: the organization's theme is not a second copy of the product's stylesheet but the server's
+                // rendering of an organization's two colours and logo, the same bytes on every surface (the test above
+                // holds that). It is named here so that it is the only exception.
+                .Where(link => !link.Contains("href=\"org-theme.css\"", StringComparison.Ordinal)),
         ];
 
         Assert.True(
