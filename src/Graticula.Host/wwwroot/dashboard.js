@@ -71,6 +71,7 @@
     me: null,             // /rest/whoami
     manages: false,       // may change the item
     selections: {},       // source widget id -> selection
+    extents: {},          // map widget id -> its visible area in WGS84, for `extentChanged` filters
     drawn: new Map(),     // widget id -> { widget, body, frame, draw }
     maps: new Map(),      // map widget id -> map context (promise)
     timers: [],
@@ -163,7 +164,7 @@
     if (entry.kind === "static") return { rows: [{ value: Number(ds.data) }], static: true };
     if (entry.kind === "arcade") return answerArcade(widget, entry);
     const layer = await layerFor(ds.source);
-    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring });
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
     if (condition.waiting) return { waiting: condition.waiting, layer };
     const where = D.and(layer.definitionExpression, condition.where);
     if (entry.kind === "stat" && !ds.clientSide) {
@@ -249,7 +250,7 @@
     } catch (e) {
       throw new Error(`Its data expression could not run: ${e.message || e}`);
     }
-    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring });
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
     if (condition.waiting) return { waiting: condition.waiting };
     const info = { fields: got.fields, objectIdField: (got.fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "ROW__ID" };
     const layer = { url: null, info, definitionExpression: "", refreshInterval: 0, title: "" };
@@ -723,6 +724,14 @@
     if (hadFocus) (note.querySelector("button") || held.frame).focus({ preventScroll: true });
   }
 
+  /** A map layer's selection is outlined on its map; when the selection goes, so does the outline. */
+  async function letGoOnMap(sourceId) {
+    const layerSource = state.model.layerSources && state.model.layerSources.get(sourceId);
+    if (!layerSource) return;
+    const ctx = await state.maps.get(layerSource.mapId);
+    if (ctx && ctx.clearSelection) ctx.clearSelection();
+  }
+
   /**
    * Clears the selections that filter one widget (D-509): each source back to its default, its own widget and every
    * widget it filters drawn again. Focus stays on the widget: its Clear if it is still filtered, else its frame.
@@ -742,9 +751,10 @@
     for (const id of sources) {
       const held = state.drawn.get(id);
       if (held) await drawWidget(held.widget);
+      await letGoOnMap(id);
       await redrawTargets(id);
     }
-    const names = sources.map(id => { const w = state.model.widgets.get(id); return w ? (D.stripTags(w.caption) || w.name || D.typeName(w.type)) : id; });
+    const names = sources.map(id => { const w = D.sourceOf(state.model, id); return w ? (D.stripTags(w.caption) || w.name || D.typeName(w.type)) : id; });
     say(`${names.length === 1 ? `The selection in ${names[0]} was` : `The selections in ${names.join(", ")} were`} cleared${
       sources.some(id => defaults[id]) ? " back to their defaults" : ""}.`);
     const again = frame && frame.querySelector(".dbFilterNote:not([hidden]) button");
@@ -791,13 +801,17 @@
     }
   }
 
-  /** Redraws the widgets an action points at, and refilters the maps whose layers it points at. */
-  async function redrawTargets(sourceId) {
-    const source = state.model.widgets.get(sourceId);
+  /**
+   * Redraws the widgets an action points at, and refilters the maps whose layers it points at. `event` chooses which of
+   * the source's events: a selection's by default, `extentChanged` when a map moved.
+   */
+  async function redrawTargets(sourceId, event = "selectionChanged") {
+    const source = D.sourceOf(state.model, sourceId);
+    if (!source) return 0;
     const widgets = new Set();
     const maps = new Set();
     for (const e of source.events) for (const a of e.actions) {
-      if (a.type !== "filter") continue;
+      if (a.type !== "filter" || (e.type === "extentChanged") !== (event === "extentChanged")) continue;
       for (const t of a.targets) {
         const w = state.model.widgets.get(t.widgetId);
         if (!w) continue;
@@ -818,7 +832,7 @@
    * done on their maps. `geometries` are the selected features' shapes in WGS84, for the map actions.
    */
   async function select(sourceId, selection, geometries = [], options = {}) {
-    const source = state.model.widgets.get(sourceId);
+    const source = D.sourceOf(state.model, sourceId);
     if (!source) return;
     const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
       || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
@@ -829,6 +843,7 @@
     // already shows it.
     if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(source.type)) await drawWidget(source);
     for (const e of source.events) for (const a of e.actions) {
+      if (e.type === "extentChanged") continue;
       if (!["zoom", "pan", "flashGeometry"].includes(a.type) || empty || !geometries.length) continue;
       for (const t of a.targets) {
         const ctx = await state.maps.get(t.widgetId);
@@ -1030,71 +1045,149 @@
     body._dbObserver = o;
   }
 
+  /** A smooth path through points: a Catmull-Rom spline as cubic Béziers, which passes through every point. */
+  function smoothPath(pts) {
+    if (pts.length < 3) return pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+    }
+    return d;
+  }
+
+  /**
+   * A serial chart (research/dashboards-corpus.md): every series, each drawn as its kind says — bars side by side or
+   * stacked (to 100 % too), lines, smooth lines and areas over them — with the value axis's guides, a legend when the
+   * chart asks for one or has more than one series, and a date axis cut into its period. Before 2026-12-14 only the
+   * first series was drawn and always as bars, a field chart drew nothing, and a date axis printed raw timestamps.
+   */
   DRAW.serialChartWidget = async (widget, body, plan) => {
     const main = await chartData(widget, plan);
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const spec = D.chartSpec(widget);
     if (!spec.categoryField) { fill(body, stateLine("This chart has no category field yet.")); return; }
-    const points = D.chartPoints(main.result.rows, spec);
-    if (!points.length) { fill(body, noData(widget)); return; }
+    const mainDs = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+    const statType = String((mainDs && mainDs.statistics[0] && mainDs.statistics[0].statisticType) || "sum").toLowerCase();
+    const timeZone = (state.raw && state.raw.timeZone) || undefined;
+    const table = D.chartTable(main.result.rows, spec, { statistic: statType === "count" ? "sum" : statType, timeZone, locale: LOCALE });
+    const categories = table.categories;
+    if (!categories.length || !table.series.length) { fill(body, noData(widget)); return; }
+    const series = table.series.map((x, i) => ({ ...x, colour: safeColour(x.colour || PALETTE[i % PALETTE.length]),
+      name: x.name || (table.series.length > 1 ? `Series ${i + 1}` : "") }));
     const info = main.result.layer && main.result.layer.info;
     const pickable = isSource(widget);
-    const categories = [...new Map(points.map(p => [valueKey(p.category), p])).values()];
-    const series = spec.splitField ? [...new Set(points.map(p => valueKey(p.series)))] : ["\u0000one"];
-    const colourOf = (i, cat) => spec.colours.get(cat === null ? null : String(cat)) || (spec.splitField ? PALETTE[i % PALETTE.length] : safeColour(spec.seriesColour || "var(--c1)"));
     const fmt = v => D.formatNumber(v, spec.valueFormat, state.model.prefixes, LOCALE);
     const named = markNamer(widget, info, spec, fmt);
-    const selected = selectedValues(widget);
+    const bars = series.filter(x => x.kind === "bar");
+    const lines = series.filter(x => x.kind !== "bar");
+    const stacked = spec.stacking !== "side" && bars.length > 0;
+    const hundred = spec.stacking === "stacked100";
+    const spans = stacked ? categories.map(c => D.stackedSpans(c, bars.map(b => b.key), spec.stacking)) : null;
+    // A date chart's selection is the period's moments; any other is its category values.
+    const sel = state.selections[widget.id] || {};
+    const picked = spec.dateAxis
+      ? new Set(sel.min !== undefined && sel.min !== null && sel.min !== "" ? [D.periodKey(Number(sel.min), spec.dateAxis.period, timeZone)] : [])
+      : selectedValues(widget);
+    const showLegend = spec.legend || series.length > 1;
+    const legend = showLegend ? `<ul class="dbLegend" aria-label="Series">${series.map(x => `<li><span><span class="dbSwatch${x.kind === "bar" ? "" : " line"}" style="background:${x.colour}"></span> ${h(x.name)}</span></li>`).join("")}</ul>` : "";
 
-    sized(body, (W, H) => {
-      // A scale from zero with round ticks and gridlines, bars no thicker than 56 px, values on the bars when they fit,
-      // and category labels thinned so they never overlap (UX review R10, D6).
-      const flat = spec.rotate;
+    sized(body, (W, Hall) => {
+      // The legend takes its rows off the plot, so the plot is not stretched under it.
+      const legendRows = showLegend ? Math.max(1, Math.ceil(series.reduce((t, x) => t + x.name.length * 6.5 + 34, 0) / Math.max(120, W))) : 0;
+      const H = Math.max(60, Hall - legendRows * 24 - (showLegend ? 6 : 0));
+      const flat = spec.rotate && !lines.length;
       const longest = Math.min(18, Math.max(...categories.map(c => c.label.length)));
-      const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
-      const whole = points.every(p => Number.isInteger(p.value)) || !!(main && main.statistics.some(st => /^count$/i.test(st.statisticType)));
-      const scaleTicks = D.ticks(Math.min(0, ...points.map(p => p.value)), Math.max(0, ...points.map(p => p.value)), flat ? 3 : 4, whole);
-      const tickText = scaleTicks.map(fmt);
+      const all = [];
+      for (const [ci, c] of categories.entries()) {
+        if (stacked) for (const b of bars) { const sp = spans[ci][b.key]; all.push(sp.base, sp.top); }
+        else for (const b of bars) if (b.key in c.values) all.push(c.values[b.key]);
+        for (const l of lines) if (l.key in c.values) all.push(c.values[l.key]);
+      }
+      for (const g of spec.guides) all.push(g.from, g.to);
+      const whole = !hundred && (all.every(v => Number.isInteger(v)) || statType === "count");
+      const scaleTicks = D.ticks(Math.min(0, ...all), Math.max(hundred ? 100 : 0, ...all), flat ? 3 : 4, whole);
+      const tickText = scaleTicks.map(v => (hundred ? `${Math.round(v)} %` : fmt(v)));
       const padL = flat ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8);
-      // Room above the tallest bar for its value (second design review).
       const padB = flat ? 22 : 34, padT = flat ? 10 : 20, padR = flat ? 40 : 14;
       const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
       const lo = scaleTicks[0], hi = scaleTicks[scaleTicks.length - 1];
       const span = hi - lo || 1;
       const band = (flat ? ih : iw) / categories.length;
-      const inner = Math.min(56, band * 0.78) / series.length;
-      const offset = (band - inner * series.length) / 2;
+      const slots = stacked ? 1 : Math.max(1, bars.length);
+      const inner = Math.min(56, band * 0.78) / slots;
+      const offset = (band - inner * slots) / 2;
       const scale = v => ((v - lo) / span) * (flat ? iw : ih);
+      const yOf = v => padT + ih - scale(v);
       let grid = "";
       scaleTicks.forEach((t, i) => {
         const at = scale(t);
         grid += flat
           ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${(padL + at).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h(tickText[i])}</text>`
-          : `<line x1="${padL}" x2="${padL + iw}" y1="${(padT + ih - at).toFixed(1)}" y2="${(padT + ih - at).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(padT + ih - at + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
+          : `<line x1="${padL}" x2="${padL + iw}" y1="${yOf(t).toFixed(1)}" y2="${yOf(t).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(yOf(t) + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
       });
+      // Guides: a line at a value or a band between two, under the marks, with its label at the left.
+      let guides = "";
+      for (const g of spec.guides) {
+        if (flat) {
+          const a = padL + scale(Math.min(g.from, g.to)), b = padL + scale(Math.max(g.from, g.to));
+          guides += g.band ? `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}" fill="${safeColour(g.colour)}"/>`
+            : `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(g.colour)}" stroke-width="1.5"/>`;
+        } else {
+          const a = yOf(Math.max(g.from, g.to)), b = yOf(Math.min(g.from, g.to));
+          guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}"/>`
+            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+          if (g.label) guides += `<text x="${padL + 4}" y="${(a - 3).toFixed(1)}">${h(g.label)}</text>`;
+        }
+      }
       let marks = "";
+      const valueLabels = bars.length === 1 && !stacked && !lines.length;
       categories.forEach((c, ci) => {
-        series.forEach((s, si) => {
-          const p = points.find(q => valueKey(q.category) === valueKey(c.category) && (!spec.splitField || valueKey(q.series) === s));
-          if (!p) return;
-          const len = Math.abs(scale(p.value) - scale(0));
-          const at = ci * band + offset + si * inner;
-          const x = flat ? padL + Math.min(scale(p.value), scale(0)) : padL + at;
-          const y = flat ? padT + at : padT + ih - Math.max(scale(p.value), scale(0));
+        const key = spec.dateAxis ? String(c.category) : valueKey(c.category);
+        const pressed = picked.has(key);
+        const dim = picked.size && !pressed;
+        bars.forEach((b, bi) => {
+          if (!(b.key in c.values)) return;
+          const v = c.values[b.key];
+          const from = stacked ? spans[ci][b.key].base : 0, to = stacked ? spans[ci][b.key].top : v;
+          const len = Math.abs(scale(to) - scale(from));
+          const at = ci * band + offset + (stacked ? 0 : bi * inner);
+          const x = flat ? padL + Math.min(scale(to), scale(from)) : padL + at;
+          const y = flat ? padT + at : padT + ih - Math.max(scale(to), scale(from));
           const w = flat ? len : inner;
           const hh = flat ? inner : len;
-          const pressed = selected.has(valueKey(c.category));
-          const dim = selected.size && !pressed;
-          const label = named(c.label, p.value, spec.splitField ? ` (${s === "\u0000null" ? "null" : s})` : "");
-          const value = fmt(p.value);
-          const fits = flat ? inner >= 14 && W - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y > 14;
+          const label = named(c.label, v, b.name ? ` (${b.name})` : "");
+          const value = fmt(v);
+          const fits = valueLabels && (flat ? inner >= 14 && W - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y > 14);
           const valueMark = !fits ? "" : flat
             ? `<text class="val" x="${(x + w + 4).toFixed(1)}" y="${(y + hh / 2 + 4).toFixed(1)}">${h(value)}</text>`
             : `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle">${h(value)}</text>`;
-          marks += `<g class="bar${dim ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="bar-${ci}-${si}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}">
-            <title>${h(label)}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${Math.max(1, hh).toFixed(1)}" fill="${colourOf(si, c.category)}" rx="1.5"/>${valueMark}</g>`;
+          marks += `<g class="bar${dim ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="bar-${ci}-${bi}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}">
+            <title>${h(label)}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${Math.max(1, hh).toFixed(1)}" fill="${b.colour}" rx="1.5"/>${valueMark}</g>`;
         });
+      });
+      // Lines, smooth lines and areas over the bars, each point at its category's middle.
+      const dots = categories.length <= 60;
+      lines.forEach((l, li) => {
+        const pts = [];
+        categories.forEach((c, ci) => { if (l.key in c.values) pts.push([padL + ci * band + band / 2, yOf(c.values[l.key]), ci]); });
+        if (!pts.length) return;
+        const path = l.kind === "smooth" ? smoothPath(pts) : pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
+        if (l.kind === "area") {
+          const base = yOf(Math.max(lo, Math.min(hi, 0))).toFixed(1);
+          marks += `<path d="${path}L${pts[pts.length - 1][0].toFixed(1)},${base}L${pts[0][0].toFixed(1)},${base}Z" fill="${l.colour}" fill-opacity=".25" stroke="none"/>`;
+        }
+        marks += `<path d="${path}" fill="none" stroke="${l.colour}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+        if (dots || pickable) for (const [x, y, ci] of pts) {
+          const c = categories[ci];
+          const key = spec.dateAxis ? String(c.category) : valueKey(c.category);
+          const pressed = picked.has(key);
+          const label = named(c.label, c.values[l.key], l.name ? ` (${l.name})` : "");
+          marks += `<g class="bar${picked.size && !pressed ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="pt-${ci}-${li}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}"><title>${h(label)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dots ? 3 : 2}" fill="${l.colour}"/></g>`;
+        }
       });
       const step = flat ? D.labelStep(categories.length, ih, 1, 14) : D.labelStep(categories.length, iw, longest);
       const labels = categories.map((c, ci) => {
@@ -1106,11 +1199,23 @@
           ? `<text x="${padL - 6}" y="${(padT + mid + 4).toFixed(1)}" text-anchor="end"><title>${h(c.label)}</title>${h(text)}</text>`
           : `<text x="${(padL + mid).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle"><title>${h(c.label)}</title>${h(text)}</text>`;
       }).join("");
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${marks}${labels}</svg></div>`);
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${guides}${marks}${labels}</svg>${legend}</div>`);
     });
 
     if (pickable) {
-      const pick = target => { const g = target.closest(".bar[data-cat]"); if (g) toggleCategory(widget, categories[Number(g.dataset.cat)].category, info, spec.categoryField); };
+      const pick = async target => {
+        const g = target.closest(".bar[data-cat]");
+        if (!g) return;
+        const c = categories[Number(g.dataset.cat)];
+        if (!spec.dateAxis) { await toggleCategory(widget, c.category, info, spec.categoryField); return; }
+        // A period of a date chart selects its moments, from its first to its last (INFERRED: the Dashboards app's
+        // selection on a date axis was not observed; a range is what a period means).
+        const was = state.selections[widget.id];
+        const [from, to] = D.periodRange(String(c.category), spec.dateAxis.period, timeZone);
+        const same = was && Number(was.min) === from;
+        const f = fieldOf(info, spec.categoryField);
+        await select(widget.id, same ? null : { min: from, max: to, fieldType: f ? f.type : "esriFieldTypeDate", field: spec.categoryField, label: c.label });
+      };
       body.onclick = e => pick(e.target);
       body.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".bar")) { e.preventDefault(); pick(e.target); } };
     }
@@ -1534,7 +1639,7 @@
 
   /** What a source's filter targets show now, in a few words: "Table (1): 1 row; Indicator (1): 6". */
   function targetSummary(sourceId) {
-    const source = state.model.widgets.get(sourceId);
+    const source = D.sourceOf(state.model, sourceId);
     const parts = [];
     for (const e of (source && source.events) || []) for (const a of e.actions) {
       if (a.type !== "filter") continue;
@@ -1720,12 +1825,14 @@
       const viewport = target.querySelector(".ol-viewport");
       if (viewport) { viewport.tabIndex = 0; viewport.setAttribute("aria-label", "Map; use the zoom buttons to zoom"); }
       if ((widget.raw.mapTools || []).some(t => t && t.type === "legendTool")) legendTool(ctx, target);
+      followExtent(ctx);
+      selectableLayers(ctx, target);
 
       if (widget.raw.showPopup !== false) {
         map.on("singleclick", e => {
           const hit = map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 });
           target.querySelector(".dbPopup")?.remove();
-          if (!hit || hit.layer === flashLayer) return;
+          if (!hit || hit.layer === flashLayer || hit.layer === ctx.selectedLayer) return;
           const held = [...layers.values()].find(l => l.layer === hit.layer);
           const props = { ...hit.f.getProperties() };
           delete props.geometry;
@@ -1753,6 +1860,87 @@
     state.maps.set(widget.id, made.catch(() => null));
     await made;
   };
+
+  /** A map's visible area in WGS84, clamped to the world, as an Esri envelope. */
+  function visibleArea(map) {
+    const size = map.getSize();
+    if (!size) return null;
+    const [x0, y0, x1, y1] = ol.proj.transformExtent(map.getView().calculateExtent(size), "EPSG:3857", "EPSG:4326");
+    if (![x0, y0, x1, y1].every(Number.isFinite)) return null;
+    // A view wider than the world is the whole world; a wrapped one is clamped rather than sent past ±180.
+    const whole = x1 - x0 >= 360;
+    return { xmin: whole ? -180 : Math.max(-180, x0), ymin: Math.max(-90, y0), xmax: whole ? 180 : Math.min(180, x1), ymax: Math.min(90, y1) };
+  }
+
+  /**
+   * A map whose `extentChanged` event has actions (53 items of the 2026-12-14 corpus): its visible area filters the
+   * widgets it points at — *filter by map extent*, the most common way a dashboard ties its numbers to its map — and a
+   * `setExtent` action keeps another map showing the same place. Once framed, and again a moment after each move.
+   */
+  function followExtent(ctx) {
+    const extentEvents = ctx.widget.events.filter(e => e.type === "extentChanged");
+    if (!extentEvents.length) return;
+    const filters = extentEvents.some(e => e.actions.some(a => a.type === "filter" && a.targets.length));
+    const followers = extentEvents.flatMap(e => e.actions.filter(a => a.type === "setExtent").flatMap(a => a.targets.map(t => t.widgetId)));
+    let timer = 0;
+    const moved = async () => {
+      if (ctx.following) return; // moved by another map's setExtent: it does not answer back
+      const area = visibleArea(ctx.map);
+      if (!area) return;
+      state.extents[ctx.widget.id] = area;
+      for (const id of followers) {
+        const other = await state.maps.get(id);
+        if (!other || other === ctx) continue;
+        other.following = true;
+        other.map.getView().setCenter(ctx.map.getView().getCenter());
+        other.map.getView().setResolution(ctx.map.getView().getResolution());
+        other.map.once("moveend", () => { other.following = false; });
+      }
+      if (filters) await redrawTargets(ctx.widget.id, "extentChanged");
+    };
+    ctx.map.on("moveend", () => { clearTimeout(timer); timer = setTimeout(moved, 350); });
+    moved();
+  }
+
+  /**
+   * A map's layers that are selection sources (`mapWidget.layers[].events`, 31 items of the corpus): a click on one of
+   * their features selects it, its actions run as a widget's would, and the feature is outlined until the selection is
+   * cleared — by clicking it again, by clicking where there is nothing, or by the dashboard's Clear selections.
+   */
+  function selectableLayers(ctx, target) {
+    const keys = new Map();
+    for (const [key, source] of state.model.layerSources || []) if (source.mapId === ctx.widget.id) keys.set(source.layerId, key);
+    if (!keys.size) return;
+    ctx.selectedLayer = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 50, style: new ol.style.Style({
+      image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }) }),
+      stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.12)" }) }) });
+    ctx.map.addLayer(ctx.selectedLayer);
+    ctx.map.on("singleclick", async e => {
+      let hit = null;
+      ctx.map.forEachFeatureAtPixel(e.pixel, (f, layer) => {
+        const held = [...ctx.layers.values()].find(l => l.layer === layer);
+        if (held && keys.has(held.op.id) && !hit) hit = { f, held };
+      }, { hitTolerance: 4 });
+      const chosen = ctx.selectedLayer.getSource().getFeatures()[0];
+      ctx.selectedLayer.getSource().clear();
+      // Every other layer of this map lets go of what it had selected: one selection on a map at a time, as ArcGIS does.
+      for (const [layerId, key] of keys) {
+        if (!hit || hit.held.op.id !== layerId || (chosen && chosen.get("__of") === hit.f)) {
+          if (state.selections[key]) await select(key, null, [], { quiet: !!hit });
+        }
+      }
+      if (!hit || (chosen && chosen.get("__of") === hit.f)) return;
+      const idField = (hit.held.info && hit.held.info.objectIdField) || "OBJECTID";
+      const oid = valueOf(hit.f.getProperties(), idField);
+      const geometry = ESRI.writeGeometryObject(hit.f.getGeometry(), { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" });
+      const outline = new ol.Feature(hit.f.getGeometry().clone());
+      outline.set("__of", hit.f);
+      ctx.selectedLayer.getSource().addFeature(outline);
+      await select(keys.get(hit.held.op.id), { objectIds: oid === null ? [] : [oid], idField, geometries: [geometry],
+        extent: extentOf([geometry]), label: hit.held.op.title || "A feature" }, [geometry]);
+    });
+    ctx.clearSelection = () => ctx.selectedLayer.getSource().clear();
+  }
 
   /**
    * A map's legend as list items: a layer of one symbol on one line with its swatch, a layer of classes as its title and
@@ -1884,6 +2072,7 @@
     for (const id of sources) {
       const held = state.drawn.get(id);
       if (held) await drawWidget(held.widget);
+      await letGoOnMap(id);
       await redrawTargets(id);
     }
     say(Object.keys(defaults).length ? "Selections reset to their defaults." : "Every selection was cleared.");

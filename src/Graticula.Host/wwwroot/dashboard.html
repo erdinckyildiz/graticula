@@ -207,6 +207,8 @@
   .dbLegend button { border: 0; background: none; padding: 2px 4px; min-height: 24px; display: inline-flex; align-items: center; gap: 6px; }
   .dbLegend button[aria-pressed="true"] { font-weight: 650; text-decoration: underline; }
   .dbSwatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; flex: none; }
+  /* A line series' swatch is a short line, so a legend tells lines from bars (2026-12-14). */
+  .dbSwatch.line { height: 3px; width: 16px; border-radius: 2px; vertical-align: middle; }
   /* A legend's swatch drawn from the symbol (esri-symbols.js swatchHtml): a picture class shows its picture. */
   .esw { width: 14px; height: 14px; box-sizing: border-box; border-radius: 2px; display: inline-block; flex: none; vertical-align: middle; }
   .esw-pic { width: 16px; height: 16px; object-fit: contain; border-radius: 0; }

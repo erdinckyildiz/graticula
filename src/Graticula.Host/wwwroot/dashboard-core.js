@@ -73,7 +73,10 @@
     const notices = [];
 
     const header = current ? (isObject(view.header) ? view.header : null) : (isObject(raw.headerPanel) ? raw.headerPanel : null);
-    const left = isObject(view.leftPanel) ? view.leftPanel : null;
+    // The side panel of selectors: `desktopView.sidebar` in the current family (44 of 283 current items in the
+    // corpus of 2026-12-14, research/dashboards-corpus.md), `leftPanel` in the classic one. Before 2026-12-14 only
+    // `leftPanel` was read, and a current dashboard's sidebar selectors were dropped without a word.
+    const left = isObject(view.sidebar) ? view.sidebar : isObject(view.leftPanel) ? view.leftPanel : null;
 
     const widgets = new Map();
     const order = [];
@@ -85,6 +88,27 @@
     for (const w of list(view.widgets)) take(w, "body");
     if (header) for (const w of list(header.selectors)) take(w, "header");
     if (left) for (const w of list(left.selectors)) take(w, "side");
+
+    // A map's operational layers can be sources too: `mapWidget.layers[]` names a layer and the events a selection on
+    // it fires (31 items of the corpus). Each becomes a source of its own, `{mapId}|{layerId}`, kept apart from the
+    // widgets so nothing draws it; `sourceOf` finds either.
+    const layerSources = new Map();
+    for (const id of order) {
+      const map = widgets.get(id);
+      if (map.type !== "mapWidget") continue;
+      for (const l of list(map.raw.layers).filter(isObject)) {
+        const events = list(l.events).filter(isObject).map(normaliseEvent);
+        if (!events.length || typeof l.layerId !== "string") continue;
+        const key = `${id}|${l.layerId}`;
+        layerSources.set(key, {
+          id: key, type: "mapLayer", mapId: id, layerId: l.layerId, name: map.name, caption: map.caption, description: "",
+          drawn: false, selector: false, place: "map", multiple: true, raw: l, events,
+          datasets: [{ name: "main", type: "service", // The web map's id, as a widget reading the same layer names it, so a selection here is "the same source" there.
+          source: { type: "layerDataSource", itemId: map.raw.itemId, layerId: l.layerId },
+            groupBy: [], statistics: [], orderBy: [], filter: null, maxFeatures: 0, clientSide: false, refreshInterval: 0 }],
+        });
+      }
+    }
 
     const layoutRoot = isObject(view.layout) && isObject(view.layout.rootElement) ? view.layout.rootElement : null;
     const layout = layoutRoot ? normaliseLayout(layoutRoot) : null;
@@ -111,11 +135,15 @@
         selectors: list(header.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
         menuLinks: list(header.menuLinks || header.menuContents).filter(isObject),
       } : null,
-      side: left ? { selectors: list(left.selectors).map(w => w && w.id).filter(id => widgets.has(id)) } : null,
+      side: left ? {
+        selectors: list(left.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
+        title: typeof left.accessibleName === "string" ? left.accessibleName : "",
+      } : null,
       layout,
       unplaced,
       widgets,
       order,
+      layerSources,
       arcadeItems: new Map(list(raw.arcadeDataSourceItems).filter(isObject).map(a => [a.itemId, a])),
       prefixes: prefixesOf(raw.numberPrefixOverrides),
       maxPaginationRecords: Number((current ? raw.maxPaginationRecords : (raw.settings || {}).maxPaginationRecords)) || 50000,
@@ -210,19 +238,30 @@
   /** Who points at whom: for each target key (`widget#dataset`, or `widget` for a map), the sources and actions. */
   function wiring(model) {
     const incoming = new Map();
-    for (const [sourceId, widget] of model.widgets) {
+    const sources = [...model.widgets, ...(model.layerSources || new Map())];
+    for (const [sourceId, widget] of sources) {
       for (const event of widget.events) {
         for (const action of event.actions) {
           for (const target of action.targets) {
             const key = target.dataset ? `${target.widgetId}#${target.dataset}` : target.widgetId;
             if (!incoming.has(key)) incoming.set(key, []);
-            incoming.get(key).push({ sourceId, action: action.type, ...target });
+            // `event` tells a map's extent (`extentChanged`) from a selection: an extent filter reads the map's
+            // visible area, never a selection, and is never waiting (research/dashboards-corpus.md: 40 items).
+            incoming.get(key).push({ sourceId, action: action.type, event: event.type || "selectionChanged", ...target });
           }
         }
       }
     }
     return incoming;
   }
+
+  /** A source by id: a widget, or a map layer's selection source (`{mapId}|{layerId}`). */
+  function sourceOf(model, id) {
+    return model.widgets.get(id) || (model.layerSources && model.layerSources.get(id)) || null;
+  }
+
+  /** Whether an action pointed at a target comes from a map's extent rather than a selection. */
+  const isExtentLink = link => link.event === "extentChanged";
 
   // ------------------------------------------------------------------------------------------------ SQL
 
@@ -532,8 +571,14 @@
 
     for (const link of incoming) {
       if (link.action !== "filter") continue;
-      const source = model.widgets.get(link.sourceId);
+      const source = sourceOf(model, link.sourceId);
       if (!source) continue;
+      if (isExtentLink(link)) {
+        // The map's visible area, in WGS84, once the map has one; before that, no condition (the map is still loading).
+        const extent = options.extents ? options.extents[link.sourceId] : null;
+        if (extent) boxes.push(extent);
+        continue;
+      }
       const selection = selections ? selections[link.sourceId] : null;
       const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
         || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
@@ -585,8 +630,8 @@
       if (wid !== mapWidgetId || !layerId) continue;
       const parts = [];
       for (const link of incoming) {
-        if (link.action !== "filter" || link.by === "geometry") continue;
-        const source = model.widgets.get(link.sourceId);
+        if (link.action !== "filter" || link.by === "geometry" || isExtentLink(link)) continue;
+        const source = sourceOf(model, link.sourceId);
         const selection = selections ? selections[link.sourceId] : null;
         if (!source || !selection) continue;
         const predicate = selectionPredicate(selection, link, selectionField(source) || selection.field);
@@ -663,8 +708,21 @@
       }
     }
     const seriesColour = colourOf(first && first.fillSymbol && first.fillSymbol.color) || (graphs[0] && graphs[0].lineColor) || null;
+    // Every series, not the first only (research/dashboards-corpus.md: 76 items have several), and for a split chart
+    // the statistic's own field: the series' `y` there names a split value ("F", "M"), not a column of the answer.
+    const statistic = main && main.statistics[0] && main.statistics[0].outStatisticFieldName;
+    const seriesList = chartSeries(w, cfg, series, graphs, splitField);
+    const fields = (w.categoryType === "fields" && main) ? main.statistics.map(st => ({ field: st.onStatisticField, out: st.outStatisticFieldName })) : [];
     return {
-      categoryField, valueField, splitField, kind,
+      categoryField: w.categoryType === "fields" ? "category" : categoryField,
+      valueField: splitField && statistic ? statistic : (w.categoryType === "fields" ? "value" : valueField),
+      splitField, kind,
+      series: seriesList,
+      fields,
+      stacking: chartStacking(w, cfg),
+      guides: chartGuides(w, cfg),
+      legend: !!((cfg && isObject(cfg.legend) && cfg.legend.visible) || (isObject(w.legend) && w.legend.enabled)),
+      dateAxis: chartDateAxis(w),
       rotate: w.rotate === true || (cfg && cfg.rotated === true),
       colours, seriesColour,
       category: isObject(w.category) ? w.category : {},
@@ -676,8 +734,247 @@
     };
   }
 
+  /** A series kind from either family's type: `bar`, `line`, `smooth` or `area`. */
+  function seriesKind(type, fillAlphas) {
+    const t = String(type || "");
+    if (/smooth/i.test(t)) return Number(fillAlphas) > 0 ? "area" : "smooth";
+    if (/line|step/i.test(t)) return Number(fillAlphas) > 0 ? "area" : "line";
+    if (/area/i.test(t)) return "area";
+    return "bar";
+  }
+
+  /**
+   * A serial chart's series: `{ key, name, kind, colour, field }`, `field` the answer's column the series reads. A split
+   * chart's series are its split values and are found in the data (`key` null here: `chartTable` names them); its
+   * kind and colours come from the series written for each value, or from the split template.
+   */
+  function chartSeries(w, cfg, series, graphs, splitField) {
+    if (cfg) {
+      const own = series.filter(x => x.id !== "__split-by-template__");
+      if (splitField) {
+        const template = isObject(w.splitBy) && isObject(w.splitBy.missingSeriesTemplate) ? w.splitBy.missingSeriesTemplate : own[0] || {};
+        return [{ key: null, split: true, kind: seriesKind(template.type),
+          colours: new Map(own.map(x => [String(x.y), colourOf((x.fillSymbol || x.lineSymbol || {}).color)]).filter(e => e[1])),
+          names: new Map(own.map(x => [String(x.y), x.name || String(x.y)])) }];
+      }
+      return own.map((x, i) => ({ key: `s${i}`, name: typeof x.name === "string" ? x.name : "", kind: seriesKind(x.type),
+        colour: colourOf(((seriesKind(x.type) === "bar" ? x.fillSymbol : x.lineSymbol) || x.fillSymbol || x.lineSymbol || {}).color),
+        field: x.y || null }));
+    }
+    if (splitField) {
+      const props = isObject(w.splitBy) ? list(w.splitBy.seriesProperties).filter(isObject) : [];
+      const common = isObject(w.commonGraphProperties) ? w.commonGraphProperties : {};
+      return [{ key: null, split: true, kind: seriesKind(common.type, common.fillAlphas),
+        colours: new Map(props.map(x => [String(x.value), x.lineColor || x.fillColors || null]).filter(e => e[1])),
+        names: new Map(props.map(x => [String(x.value), x.title || String(x.value)])) }];
+    }
+    return graphs.map((g, i) => ({ key: `s${i}`, name: typeof g.title === "string" ? g.title : "", kind: seriesKind(g.type || "column", g.fillAlphas),
+      colour: typeof g.lineColor === "string" ? g.lineColor : (typeof g.fillColors === "string" ? g.fillColors : null), field: g.valueField || null }));
+  }
+
+  /** `side` (side by side), `stacked` or `stacked100`, from either family. */
+  function chartStacking(w, cfg) {
+    const current = cfg && typeof cfg.stackedType === "string" ? cfg.stackedType : "";
+    if (current === "stacked" || current === "stacked100") return current;
+    const axis = isObject(w.valueAxis) ? w.valueAxis.stackType : "";
+    const common = isObject(w.commonGraphProperties) ? w.commonGraphProperties.stackType : "";
+    const classic = String(axis || common || "");
+    if (classic === "regular") return "stacked";
+    if (classic === "100%") return "stacked100";
+    return "side";
+  }
+
+  /**
+   * The value axis's guides (reference lines and bands): `{ from, to, label, colour, band }`. The current family keeps
+   * them on its second axis as `chartGuide` with `start`/`end`; the classic one as `guides` with `value`/`toValue`.
+   */
+  function chartGuides(w, cfg) {
+    const out = [];
+    if (cfg) {
+      const axis = list(cfg.axes)[1];
+      for (const g of list(axis && axis.guides).filter(isObject)) {
+        if (g.visible === false) continue;
+        const from = Number(g.start), to = g.end === undefined || g.end === null ? from : Number(g.end);
+        if (!Number.isFinite(from)) continue;
+        const colour = colourOf((g.style || {}).color) || "rgba(120, 120, 120, 0.6)";
+        out.push({ from, to: Number.isFinite(to) ? to : from, label: (isObject(g.label) && g.label.text) || g.name || "", colour, band: Number.isFinite(to) && to !== from });
+      }
+      return out;
+    }
+    for (const g of list(w.guides).filter(isObject)) {
+      const from = Number(g.value);
+      if (!Number.isFinite(from)) continue;
+      const to = g.toValue === undefined || g.toValue === null ? from : Number(g.toValue);
+      out.push({ from, to: Number.isFinite(to) ? to : from, label: typeof g.label === "string" ? g.label : "",
+        colour: g.lineColor || g.color || g.fillColor || "rgba(120, 120, 120, 0.6)", band: Number.isFinite(to) && to !== from });
+    }
+    return out;
+  }
+
+  /** A date category axis: `{ period }` in amCharts' letters (`YYYY`, `MM`, `DD`, `hh`, `mm`, `ss`), or null. */
+  function chartDateAxis(w) {
+    const axis = isObject(w.categoryAxis) ? w.categoryAxis : {};
+    if (!(w.parseDates === true || axis.parseDates === true)) return null;
+    const period = String(w.minPeriod || axis.minPeriod || "DD");
+    return { period: /^(YYYY|MM|WW|DD|hh|mm|ss|fff)$/.test(period) ? period : "DD" };
+  }
+
+  /** A moment's parts in a time zone (the dashboard's, else the viewer's). */
+  function zoned(ms, timeZone) {
+    const parts = {};
+    try {
+      for (const p of new Intl.DateTimeFormat("en-US", { timeZone: timeZone || undefined, hourCycle: "h23", year: "numeric",
+        month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms))) parts[p.type] = Number(p.value);
+    } catch { return zoned(ms, undefined); }
+    return parts;
+  }
+
+  /**
+   * The start of the period a moment falls in, as a sortable key: `2026-03`, `2026-03-14`, `2026-03-14 09:00`. A
+   * chart grouped by a date field asks the server for each distinct moment and bins them here by its period, as the
+   * Dashboards app's chart does (research/dashboards-corpus.md: 94 grouped date charts).
+   */
+  function periodKey(ms, period, timeZone) {
+    const z = zoned(ms, timeZone);
+    const p2 = n => String(n).padStart(2, "0");
+    if (period === "YYYY") return `${z.year}`;
+    if (period === "MM") return `${z.year}-${p2(z.month)}`;
+    if (period === "DD" || period === "WW") return `${z.year}-${p2(z.month)}-${p2(z.day)}`;
+    if (period === "hh") return `${z.year}-${p2(z.month)}-${p2(z.day)} ${p2(z.hour)}:00`;
+    return `${z.year}-${p2(z.month)}-${p2(z.day)} ${p2(z.hour)}:${p2(z.minute)}`;
+  }
+
+  /** The UTC moment a wall-clock time in a time zone is. */
+  function zonedToUtc(y, m, d, hh, mm, timeZone) {
+    const guess = Date.UTC(y, m - 1, d, hh, mm);
+    const z = zoned(guess, timeZone);
+    const shown = Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute, z.second || 0);
+    return guess - (shown - guess);
+  }
+
+  /** A period key's first and last millisecond, in the time zone it was cut in: `[from, to]`. */
+  function periodRange(key, period, timeZone) {
+    const [date, time] = key.split(" ");
+    const [y, m = 1, d = 1] = date.split("-").map(Number);
+    const [hh = 0, mm = 0] = (time || "").split(":").map(Number);
+    const from = zonedToUtc(y, m, d, hh, mm, timeZone);
+    const next = period === "YYYY" ? zonedToUtc(y + 1, 1, 1, 0, 0, timeZone)
+      : period === "MM" ? zonedToUtc(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 1, 0, 0, timeZone)
+      : period === "DD" || period === "WW" ? zonedToUtc(y, m, d + 1, 0, 0, timeZone)
+      : period === "hh" ? from + 3600000 : from + 60000;
+    return [from, next - 1];
+  }
+
+  /** A period key as the reader reads it, in their language. */
+  function periodLabel(key, period, locale) {
+    const [date, time] = key.split(" ");
+    const [y, m = 1, d = 1] = date.split("-").map(Number);
+    const [hh = 0, mm = 0] = (time || "").split(":").map(Number);
+    const at = new Date(Date.UTC(y, m - 1, d, hh, mm));
+    const opts = period === "YYYY" ? { year: "numeric" }
+      : period === "MM" ? { month: "short", year: "numeric" }
+      : period === "DD" || period === "WW" ? { day: "numeric", month: "short", year: "numeric" }
+      : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+    try { return new Intl.DateTimeFormat(locale, { ...opts, timeZone: "UTC" }).format(at); } catch { return key; }
+  }
+
+  /** A number of the answer by column name, whatever case the server answered it in. */
+  function cell(a, name) {
+    if (!name) return undefined;
+    if (Object.prototype.hasOwnProperty.call(a, name)) return a[name];
+    const key = Object.keys(a).find(k => k.toLowerCase() === String(name).toLowerCase());
+    return key === undefined ? undefined : a[key];
+  }
+
+  /**
+   * A serial chart's answer as a table: `{ categories: [{ category, label, values: { seriesKey: number } }], series:
+   * [{ key, name, kind, colour }] }`, one row per category in the answer's order (by period for a date axis). A split
+   * chart's series are its split values; a field chart's categories are its statistics' fields. `options.statistic`
+   * says how values falling in one period are joined (`sum`, `min`, `max`, `avg`), `options.timeZone` and `locale`
+   * how periods are cut and named.
+   */
+  function chartTable(rows, spec, options = {}) {
+    const answer = list(rows).map(r => r.attributes || r);
+    const series = [];
+    let categories = [];
+    const order = new Map();
+    const at = (category, label) => {
+      const k = category === null || category === undefined ? "\u0000null" : String(category);
+      if (!order.has(k)) { order.set(k, categories.length); categories.push({ category, label, values: {}, counts: {} }); }
+      return categories[order.get(k)];
+    };
+    const put = (row, key, v) => {
+      if (!Number.isFinite(v)) return;
+      const how = options.statistic || "sum";
+      if (!(key in row.values)) { row.values[key] = v; row.counts[key] = 1; return; }
+      row.counts[key]++;
+      row.values[key] = how === "min" ? Math.min(row.values[key], v) : how === "max" ? Math.max(row.values[key], v)
+        : row.values[key] + v; // sum, count; an average is divided once all are in
+    };
+    const date = spec.dateAxis;
+    const categoryOf = a => {
+      const raw = cell(a, spec.categoryField);
+      if (date && raw !== null && raw !== undefined && Number.isFinite(Number(raw))) {
+        const key = periodKey(Number(raw), date.period, options.timeZone);
+        return { category: key, label: periodLabel(key, date.period, options.locale) };
+      }
+      return { category: raw ?? null, label: categoryLabel(raw ?? null, spec.category) };
+    };
+
+    if (spec.fields.length) {
+      const a = answer[0] || {};
+      const only = spec.series[0] || { key: "s0", name: "", kind: "bar", colour: null };
+      series.push({ ...only, key: "s0" });
+      for (const f of spec.fields) at(f.field, categoryLabel(f.field, spec.category)).values.s0 = Number(cell(a, f.out)) || 0;
+    } else if (spec.splitField) {
+      const split = spec.series[0] || { kind: "bar", colours: new Map(), names: new Map() };
+      const seen = new Map();
+      for (const a of answer) {
+        const value = cell(a, spec.splitField);
+        const key = `v:${value === null || value === undefined ? "\u0000null" : String(value)}`;
+        if (!seen.has(key)) {
+          seen.set(key, true);
+          const name = split.names && split.names.get(String(value)) || (value === null || value === undefined ? "Null" : String(value));
+          series.push({ key, name, kind: split.kind, colour: (split.colours && split.colours.get(String(value))) || null, value });
+        }
+        const c = categoryOf(a);
+        put(at(c.category, c.label), key, Number(cell(a, spec.valueField)));
+      }
+    } else {
+      const own = spec.series.length ? spec.series : [{ key: "s0", name: "", kind: spec.kind || "bar", colour: spec.seriesColour, field: spec.valueField }];
+      for (const x of own) series.push({ key: x.key, name: x.name, kind: x.kind, colour: x.colour });
+      for (const a of answer) {
+        const c = categoryOf(a);
+        const row = at(c.category, c.label);
+        for (const x of own) put(row, x.key, Number(cell(a, x.field || spec.valueField)));
+      }
+    }
+    if (options.statistic === "avg") for (const row of categories) for (const k of Object.keys(row.values)) row.values[k] /= row.counts[k];
+    if (date) categories = categories.slice().sort((a, b) => String(a.category).localeCompare(String(b.category)));
+    for (const row of categories) delete row.counts;
+    return { categories, series };
+  }
+
+  /** Each category's bars stacked: `{ base, top }` per series key, cumulative and, for `stacked100`, as percentages. */
+  function stackedSpans(row, keys, mode) {
+    const total = keys.reduce((t, k) => t + Math.abs(row.values[k] || 0), 0) || 1;
+    let up = 0, down = 0;
+    const out = {};
+    for (const k of keys) {
+      let v = row.values[k] || 0;
+      if (mode === "stacked100") v = (v / total) * 100;
+      if (v >= 0) { out[k] = { base: up, top: up + v }; up += v; } else { out[k] = { base: down, top: down + v }; down += v; }
+    }
+    return out;
+  }
+
   /** Rows of a statistic answer as chart points: `{ category, label, value, series }`. */
   function chartPoints(rows, spec) {
+    // A pie of fields (19 items of the corpus): one slice a statistic, named by its field's label override.
+    if (spec.fields && spec.fields.length) {
+      const a = (list(rows)[0] && (list(rows)[0].attributes || list(rows)[0])) || {};
+      return spec.fields.map(f => ({ category: f.field, label: categoryLabel(f.field, spec.category), value: Number(cell(a, f.out)) || 0, series: null }));
+    }
     return list(rows).map(r => {
       const a = r.attributes || r;
       const category = a[spec.categoryField] ?? a[String(spec.categoryField || "").toLowerCase()] ?? null;
@@ -864,9 +1161,9 @@
     for (const [key, incoming] of links) {
       if (key.split("#")[0] !== widgetId) continue;
       for (const link of incoming) {
-        if (link.action !== "filter" || seen.has(link.sourceId)) continue;
+        if (link.action !== "filter" || seen.has(link.sourceId) || isExtentLink(link)) continue;
         const selection = selections ? selections[link.sourceId] : null;
-        const source = model.widgets.get(link.sourceId);
+        const source = sourceOf(model, link.sourceId);
         // The field the selection filters, as the target names it: a formatter told it writes a year range as
         // 1970 – 2000 rather than 1,970 – 2,000 (UX review of 2026-12-10).
         const own = source ? selectionField(source) : null;
@@ -1526,13 +1823,13 @@
 
   const api = {
     DRAWN, KNOWN_NOT_DRAWN, typeName, isDrawn,
-    read, layoutIds, wiring, sourceKey,
+    read, layoutIds, wiring, sourceKey, sourceOf,
     filterSql, ruleSql, period, timestamp, literal, and, field,
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
     runFormatting, formattingScript,
     selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
-    plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
+    plan, colourOf, categoryLabel, chartSpec, chartPoints, chartTable, stackedSpans, periodKey, periodLabel, periodRange, seriesKind, gaugeSpec, indicatorSpec, tableColumns,
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
