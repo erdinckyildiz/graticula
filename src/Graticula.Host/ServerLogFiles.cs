@@ -97,7 +97,10 @@ internal sealed class ServerLogFiles : IDisposable
     public void Dispose()
     {
         _lines.Writer.TryComplete();
-        _writer.Wait(TimeSpan.FromSeconds(2));
+        // Ten seconds, inside the host's thirty to stop, and not two: on a busy machine the writer had not drained
+        // the last lines in two, and the lines lost were the ones written just before the restart — the ones D-300
+        // keeps the log for (CI, 2026-12-14: two entries written, none read back after a 2 s wait).
+        _writer.Wait(TimeSpan.FromSeconds(10));
     }
 
     private async Task WriteAsync()
