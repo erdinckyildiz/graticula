@@ -54,6 +54,7 @@ internal static partial class AdminEndpoints
         MapBasemapGallery(app);
         app.MapGet("/admin/settings/item-comments", ItemCommentsSettingAsync);
         app.MapPut("/admin/settings/item-comments", SetItemCommentsSettingAsync);
+        MapOrganizationTheme(app);  // ADR-350 — AdminEndpoints.Theme.cs
     }
 
     /// <summary>Whether this organisation's members may comment on items — ADR-267; on until an administrator turns it off.</summary>

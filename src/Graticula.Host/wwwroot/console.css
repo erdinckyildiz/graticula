@@ -8634,3 +8634,99 @@ button.primary.asstsend { padding: 0; }
 [dir="rtl"] [translate="no"] { unicode-bidi: isolate; }
 .langpick select { min-height: 32px; }
 .signin-lang { justify-content: flex-start; margin-top: var(--gap-3); color: var(--muted); font-size: 13.5px; }
+
+/* ═══════════════════════════════════════════ Compact density — ADR-350 §2 (owner, 2026-12-13: "üçünü de yap") */
+/*
+  <b>The density half of the outside review's "compact" proposal, and not its colours.</b> The proposal was a token
+  layer over this stylesheet; the owner took its density and kept Graticula's blue (the colours became the
+  organization's choice, Organization › Settings › Theme). What changes, all in tokens where a token exists:
+
+  - the type steps down a half to a whole pixel (body 15 → 14, a section head 17 → 16), so a working screen holds more
+    rows; the page title stays 26 and labels go up to 12, because 11.5 was the smallest text on the screen;
+  - the larger gaps close (12/16/22/32 → 10/14/18/24); the two smallest, which space a control's own parts, stay;
+  - surfaces lose their shadow: a panel is told from the page by its rule, which the shadow only repeated;
+  - table cells use tabular figures, so a column of counts or dates lines up digit under digit;
+  - a table's rows and Content's media rows are shorter, and Content's picture is 72 × 48 instead of 104 × 70;
+  - a page head's controls are 36 pixels tall on a wide screen (44 on a phone, as before), one height beside another.
+
+  Measured rather than judged: --faint and --muted are unchanged, so every contrast ratio recorded above still holds.
+*/
+:root {
+  --t-head: 16px;
+  --t-body: 14px;
+  --t-small: 13px;
+  --t-label: 12px;
+  --gap-3: 10px;
+  --gap-4: 14px;
+  --gap-5: 18px;
+  --gap-6: 24px;
+  --lift: none;
+  --lift-2: none;
+}
+:root[data-theme="dark"] { --lift: none; --lift-2: none; }
+:is(td, th) { font-variant-numeric: tabular-nums; }
+th { padding: 10px var(--gap-4) 9px; }
+td { padding: 10px var(--gap-4); }
+/* Above 720 pixels only: on a phone each row is a card with its own grid, and these widened its cells (ux review). */
+@media (min-width: 721px) {
+  :root #contentRows tr.mediarow td { padding: 10px 14px; }
+  :root #contentRows tr.mediarow td.tick { padding-top: 14px; }
+  :root #contentRows tr.mediarow .thumb { width: 72px; height: 48px; border-radius: var(--round); }
+  :root #services tr.svcrow td { padding: 10px 14px; }
+}
+/* German "Alle auswählen" wrapped and squeezed the narrow Select all to 18 pixels (ux review). */
+label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
+@media (min-width: 721px) {
+  #app .pagehead :is(button, .btn, select, input[type="search"], input[type="text"]),
+  #app .toolbar :is(button, .btn, select, input[type="search"], input[type="text"]) { min-height: 36px; box-sizing: border-box; }
+}
+
+/* ═══════════════════════════════════════════ Organization › Settings › Theme — ADR-350 (org-theme.js) */
+.otgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap-6); align-items: start; }
+#otForm fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+#otForm legend, .otlabel { padding: 0; margin: 0 0 var(--gap-2); font-size: var(--t-body); font-weight: 600; color: var(--ink); }
+.otpresets { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.otpreset {
+  display: flex; align-items: center; gap: var(--gap-3); min-height: 44px; padding: 0 var(--gap-2);
+  border-bottom: 1px solid var(--rule); cursor: pointer;
+}
+.otpreset:has(input:checked) { background: var(--accent-soft); }
+.otpreset input { margin: 0; }
+.otswatch { display: inline-flex; flex: none; border: 1px solid var(--control-edge); border-radius: 3px; overflow: hidden; }
+.otswatch i { display: block; width: 18px; height: 18px; }
+.otswatch-custom { width: 36px; height: 18px; background: linear-gradient(90deg, #20344b 0 33%, #0f6d5f 33% 66%, #b8402e 66%); }
+.otcustom { display: flex; flex-direction: column; gap: var(--gap-2); margin-top: var(--gap-3); }
+.otcolour { display: flex; align-items: center; gap: var(--gap-3); min-height: 44px; }
+.otcolour input[type="color"] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--control-edge); border-radius: var(--round); background: var(--surface); cursor: pointer; }
+.otcolour .hint { font-family: var(--mono); margin-inline-start: var(--gap-2); }
+
+/* The preview is of the light theme whatever this page is in: the action colour is the light theme's (ADR-350 §5.1). */
+.otpreview { border: 1px solid var(--rule-strong); border-radius: var(--round); overflow: hidden; background: #ffffff; }
+.otbar {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; background: var(--otbar); color: var(--otbar-ink);
+  border-bottom: 1px solid var(--rule); font-size: 13px; overflow: hidden; white-space: nowrap;
+}
+.otmark { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--oton); }
+.otbar img { height: 20px; max-width: 100px; object-fit: contain; flex: none; }
+.otname { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.otsurf { opacity: .8; margin-inline-end: 6px; }
+.ottab { align-self: stretch; display: flex; align-items: center; padding: 0 6px; border-bottom: 3px solid transparent; opacity: .85; }
+.ottab-on { border-bottom-color: var(--oton); opacity: 1; font-weight: 600; }
+.otpage { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 12px; }
+.otlink { color: var(--otaction); font-weight: 600; }
+.otbtn { padding: 6px 12px; border-radius: var(--round); background: var(--otaction); color: #fff; font-weight: 600; font-size: 13px; }
+#otForm .otlogo { margin-top: var(--gap-5); padding-top: var(--gap-4); border-top: 1px solid var(--rule); }
+.otlogo .row { align-items: center; flex-wrap: wrap; }
+.otlogonow { height: 28px; max-width: 140px; object-fit: contain; padding: 4px 8px; border: 1px solid var(--rule); border-radius: var(--round); background: var(--surface); }
+#otForm > .row { margin-top: var(--gap-5); }
+@media (max-width: 720px) {
+  .otgrid { grid-template-columns: minmax(0, 1fr); gap: var(--gap-5); }
+}
+
+/* <b>Sign out back inside the phone's screen</b> (2026-12-13). The language and number pickers (ADR-349) made the drawer's
+   account part seven 48-pixel rows, and Sign out ended 28 pixels below an 844-pixel phone — PhoneLayoutTests found it, the
+   console suite being off CI. 44 pixels is still the touch target; the rows lose four pixels each, not a control. */
+@media (max-width: 720px) {
+  #drawerAccount #myProfile, #drawerAccount #themeToggle, #drawerAccount #signout, #drawerAccount .langpick { min-height: 44px; }
+  :root #navDrawer #tabs a[data-tab], :root #navDrawer #tabs a[data-link] { min-height: 44px; }
+}

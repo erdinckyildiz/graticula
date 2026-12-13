@@ -74,6 +74,8 @@
 -->
 
 <link rel="stylesheet" href="console.css">
+<!-- ADR-350: the organization's theme, last so it wins; empty for Graticula's own, and Studio's only (the server answers the other surfaces with nothing). -->
+<link rel="stylesheet" href="org-theme.css">
 </head>
 <body>
 <!-- First focusable element: "Skip to content" (the UI sweep of 2026-11-02); console.js moves focus to main. -->
@@ -1322,6 +1324,73 @@
       <ul class="orghosts" id="orgHosts"></ul>
       <p class="hint" id="orgProfileNote"></p>
     </div>
+  </section>
+
+  <!--
+    Organization › Settings › Theme — ADR-350, owner 2026-12-13: the bar's colour, the buttons' colour and the logo that
+    Studio's pages, Map Viewer, Scene Viewer and Dashboards wear for this organization, as an ArcGIS Online administrator
+    sets the organization's logo and colours. Graticula's own look is the default and stores nothing. Drawn by
+    org-theme.js; only for whoever holds admin:manageServer, as the other settings pages are.
+  -->
+  <section class="view" id="view-orgtheme">
+    <div class="pagehead">
+      <div>
+        <h1>Theme</h1>
+        <p>The colours and logo members see on Studio's pages, Map Viewer, Scene Viewer and Dashboards.</p>
+      </div>
+    </div>
+
+    <form class="panel pad settingcard" id="otForm" novalidate hidden>
+      <div class="otgrid">
+        <fieldset class="otcolours">
+          <legend>Colours</legend>
+          <div class="otpresets" id="otPresets"></div>
+          <div class="otcustom" id="otCustom" hidden>
+            <label class="otcolour" for="otHeader"><input type="color" id="otHeader" aria-describedby="otHeaderHex">
+              <span>Bar <span class="hint" id="otHeaderHex"></span></span></label>
+            <label class="otcolour" for="otAction"><input type="color" id="otAction" aria-describedby="otActionHex otActionCheck">
+              <span>Buttons and links <span class="hint" id="otActionHex"></span></span></label>
+            <p class="hint" id="otActionCheck" aria-live="polite"></p>
+          </div>
+        </fieldset>
+
+        <div class="otpreviewwrap">
+          <p class="otlabel" id="otPreviewLabel">Preview, light theme</p>
+          <div class="otpreview" id="otPreview" role="img" aria-labelledby="otPreviewLabel otPreviewSays">
+            <div class="otbar">
+              <span class="otmark" id="otPreviewMark"></span>
+              <img id="otPreviewLogo" alt="" hidden>
+              <b class="otname" translate="no" lang="en">Graticula</b><span class="otsurf">Studio</span>
+              <span class="ottab ottab-on">Content</span><span class="ottab">Map</span><span class="ottab">Groups</span>
+            </div>
+            <div class="otpage">
+              <span class="otlink">Road maintenance</span>
+              <span class="otbtn">New item</span>
+            </div>
+          </div>
+          <p class="hint" id="otPreviewSays"></p>
+        </div>
+      </div>
+
+      <fieldset class="otlogo">
+        <legend>Logo</legend>
+        <p class="hint" id="otLogoHint">Shown in place of the Graticula mark on wide screens, 28 pixels tall and at most 140
+          wide, on the bar's colour: use a version that reads on it. PNG, JPEG or WebP, up to 256 KB.</p>
+        <div class="row">
+          <img id="otLogoNow" class="otlogonow" alt="The organization's logo" hidden>
+          <button type="button" id="otLogoPick" aria-describedby="otLogoHint">Choose an image&hellip;</button>
+          <input type="file" id="otLogoFile" accept="image/png,image/jpeg,image/webp" hidden>
+          <button type="button" id="otLogoRemove" hidden>Remove logo</button>
+        </div>
+        <p class="hint" id="otLogoState"></p>
+      </fieldset>
+
+      <div class="row">
+        <button type="submit" class="primary" id="otSave" disabled>Save theme</button>
+        <button type="button" id="otDiscard" disabled>Discard changes</button>
+      </div>
+      <p class="hint" id="otSays" role="status" aria-live="polite"></p>
+    </form>
   </section>
 
   <!--
@@ -4272,6 +4341,7 @@
 <script src="locator-studio.js" defer></script>
 <script src="tiles-studio.js" defer></script>
 <script src="locator-order.js" defer></script>
+<script src="org-theme.js" defer></script>
 <script src="stream-core.js" defer></script>
 <script src="stream-studio.js" defer></script>
 <script src="change-tracking-studio.js" defer></script>

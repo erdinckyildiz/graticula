@@ -53,7 +53,7 @@ public sealed class PostgresServerSettingStore : IServerSettingStore
     /// </remarks>
     private static readonly HashSet<string> Organisational = new(StringComparer.Ordinal)
     {
-        "basemap_gallery", "default_basemap", "secondFactor.required", "item_comments", "mcp", "locator_order", "assistant",
+        "basemap_gallery", "default_basemap", "secondFactor.required", "item_comments", "mcp", "locator_order", "assistant", "theme", "theme_logo",
     };
 
     /// <summary>The name a setting is stored under for the tenant of the work in progress.</summary>
