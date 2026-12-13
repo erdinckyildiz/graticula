@@ -256,7 +256,7 @@ is checked rather than remembered.
 ```bash
 # Optional: pin a release rather than following `latest`. Both images are on GHCR and
 # compose.yaml pulls them; with no network it builds from this repository instead.
-export GIS_TAG=2.0.10
+export GIS_TAG=2.0.11
 
 # 1. A key to seal registered data source credentials. There is no default, deliberately:
 #    a published default key would make every credential in every deployment that forgot
@@ -285,6 +285,12 @@ volume. It survives a container replacement; install a real one when you have on
 
 `docker compose down` and `up` keeps the platform database, your registrations, accounts,
 sessions and the serving certificate. Only `down -v` destroys it.
+
+**The server tells graticula.com that it is running.** Ten minutes after it first starts, and then once a week, it
+sends a random id (made once, kept in its database) and its version, and nothing else; graticula.com keeps the city
+the request came from, not the address. `GIS_TELEMETRY=off` in `.env` (`GRATICULA_TELEMETRY=off` outside compose) turns
+it off, and the log says at every start which it is
+([ADR-352](docs/adr/ADR-352-a-server-tells-graticula-com-it-is-running.md), [deploy/telemetry](deploy/telemetry/README.md)).
 
 ### Something to look at, with no database of your own
 

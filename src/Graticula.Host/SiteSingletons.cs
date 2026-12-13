@@ -40,8 +40,11 @@ internal sealed partial class SiteSingletons : IAsyncDisposable
     /// <summary>The sweeps that run once per site, by the name each is locked under.</summary>
     public static readonly IReadOnlyList<string> Names =
     [
-        Backup, LogRetention, HistoryRetention, AttachmentSweep, RecycleBinExpiry, CoveragePyramids, SceneRebuilds, ScenePackageFiles, MapAreaPackageFiles, MapAreaRefresh,
+        Backup, LogRetention, HistoryRetention, AttachmentSweep, RecycleBinExpiry, CoveragePyramids, SceneRebuilds, ScenePackageFiles, MapAreaPackageFiles, MapAreaRefresh, InstallationReport,
     ];
+
+    /// <summary>The weekly report to graticula.com (ADR-352): one per site, not one per node.</summary>
+    public const string InstallationReport = "installation-report";
 
     /// <summary>Scene layer package files nothing names any more (D-389).</summary>
     public const string ScenePackageFiles = "scene-package-files";

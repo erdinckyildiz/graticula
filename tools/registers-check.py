@@ -1589,6 +1589,11 @@ def a_serving_assembly_that_reaches_for_the_network():
         # server URL that person configured (GRATICULA_URL). A separate program, not the serving process -- the server
         # itself answers /mcp and reaches nowhere.
         "src/Graticula.Mcp.Stdio/Program.cs",
+        # ADR-352, owner decision 2026-12-14: **the one connection nobody configured.** Ten minutes after start and then
+        # weekly, a random id and the version to graticula.com, on by default, off with GRATICULA_TELEMETRY=off and off
+        # wherever CI is set; the log says which at every start. It reverses Q-15's "telemetry is none" for a default
+        # install, and Q-15's checklist now says an air-gapped deployment sets it off. A blocked report changes nothing.
+        "src/Graticula.Host/InstallationReport.cs",
     }
 
     # **Target-typed `new(` too** -- found 2026-09-24 writing that file: `HttpClient Http = new(...)` is the
