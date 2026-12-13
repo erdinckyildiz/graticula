@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>e786a804</code> · 2026-12-13 16:28</p>
+<p class="stamp">Şu commit’ten üretildi: <code>5df77a92</code> · 2026-12-13 21:52</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">324</div><div class="kpi-l">ADR</div><div class="kpi-n">97 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">849/913</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">52 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi "><div class="kpi-v">325</div><div class="kpi-l">ADR</div><div class="kpi-n">97 koşulsuz kabul</div></div>
+<div class="kpi good"><div class="kpi-v">849/916</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">55 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">245 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">31</div><div class="kpi-l">açık borç</div><div class="kpi-n">428 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
@@ -126,7 +126,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">87 madde</span></div><p><b>52 ADR conditions</b> outstanding across 32 decisions — the largest commitment on this page.</p><p><b>31 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">90 madde</span></div><p><b>55 ADR conditions</b> outstanding across 33 decisions — the largest commitment on this page.</p><p><b>31 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -135,6 +135,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-347 · MCP changes existing items</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
+<div class="bar"><div class="bar-l">ADR-353 · Studio has apps: an app launcher, </div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">2</div></div>
@@ -505,6 +506,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">350</td><td>An organization&#x27;s theme, and a denser console</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">1/3</td></tr>
 <tr><td class="id">351</td><td>An organization&#x27;s default language and number format</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">352</td><td>A server tells graticula.com that it is running</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/2</td></tr>
+<tr><td class="id">353</td><td>Studio has apps: an app launcher, and Forms and Dashboards as Survey123&#x27;s website and Dashboards&#x27; home</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the shape is read from ArcGIS Enterprise 2025.2&#x27;s own launcher, Survey123&#x27;s…</td><td class="num">0/3</td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -730,20 +732,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
-<li><code>e786a804</code><time>2026-12-13</time><span>The installation report&#x27;s log lines have event ids of their own (3155-3159)</span></li>
-<li><code>700e272e</code><time>2026-12-13</time><span>A server tells graticula.com once a week that it is running, unless told not to (ADR-352)</span></li>
-<li><code>fc0c4204</code><time>2026-12-13</time><span>An organization&#x27;s default language and number format; the number format moves to My profile (ADR-351)</span></li>
-<li><code>a4d0d6bd</code><time>2026-12-13</time><span>The organization&#x27;s stylesheet is one copy on every surface (ADR-034 condition 2, ADR-350 §5.3)</span></li>
-<li><code>f0f8659c</code><time>2026-12-13</time><span>An organization&#x27;s theme, a denser console, and a screen checklist (ADR-350)</span></li>
-<li><code>23c9b9fc</code><time>2026-12-13</time><span>D-646: it came again at Check, where the diagnostics do not reach (run 49084107252)</span></li>
-<li><code>b5a0a347</code><time>2026-12-13</time><span>README: Studio in six languages, and GIS_TAG 2.0.10 (ADR-349)</span></li>
-<li><code>6cf2ab30</code><time>2026-12-13</time><span>The server log waits ten seconds, not two, for its last lines on shutdown (D-300)</span></li>
-<li><code>c6279201</code><time>2026-12-13</time><span>A number format of the reader&#x27;s choosing, and AI assistants as a settings page of its own</span></li>
-<li><code>c2466fc1</code><time>2026-12-13</time><span>Studio in the reader&#x27;s language: Turkish, German, Spanish, Hindi and Arabic (ADR-349)</span></li>
-<li><code>85c0e1a0</code><time>2026-12-13</time><span>The assistant after its first real key: today&#x27;s date, drawn markdown, a chat panel&#x27;s shape (ADR-348)</span></li>
-<li><code>87572995</code><time>2026-12-12</time><span>ux review of the key steps and Attach data: pictures repainted, the row holds its place, Keep shows it is trying</span></li>
-<li><code>3b929a3b</code><time>2026-12-12</time><span>Getting a key is one link and three steps, and Keep tries it at once (owner, 2026-12-12)</span></li>
-<li><code>4589c24c</code><time>2026-12-12</time><span>The assistant&#x27;s attached file shows at once and Content lists it; errors name the real settings page (ADR-348 condition 7)</span></li>
+<li><code>5df77a92</code><time>2026-12-13</time><span>Studio&#x27;s Forms and Dashboards apps, as Survey123&#x27;s website and ArcGIS Dashboards&#x27; home: galleries at /studio/forms and /studio/dashboards, and a form&#x27;s page with Overview, Design, Analyze, Data and Collaborate</span></li>
+<li><code>a660ebd5</code><time>2026-12-13</time><span>Field Maps finds the Web map filter on a phone, where the filters are in a closed sheet</span></li>
+<li><code>f2290729</code><time>2026-12-13</time><span>The app launcher sits in the phone bar beside search, where the account line is hidden</span></li>
+<li><code>b2ee55f9</code><time>2026-12-13</time><span>Studio has an app launcher at the top right, as ArcGIS Enterprise does: Map Viewer, Dashboards, Forms, Field Maps, Experience Builder</span></li>
+<li><code>e0384bc8</code><time>2026-12-13</time><span>v2.0.12: an organization&#x27;s language, and a weekly report to graticula.com</span></li>
+<li><code>7ff4867c</code><time>2026-12-13</time><span>v2.0.11: an organization&#x27;s theme and a denser console</span></li>
+<li><code>ab5bc5dc</code><time>2026-12-13</time><span>v2.0.10: Studio in six languages</span></li>
+<li><code>51d34a33</code><time>2026-12-12</time><span>v2.0.9: an assistant in Studio and Map Viewer</span></li>
+<li><code>c4f6b55a</code><time>2026-12-12</time><span>v2.0.8: MCP makes forms, web maps and dashboards</span></li>
+<li><code>e8f9a2a8</code><time>2026-12-12</time><span>v2.0.7: MCP catalogs made and shown as ArcGIS Enterprise&#x27;s</span></li>
+<li><code>3bc19fa8</code><time>2026-12-12</time><span>v2.0.6: layer definition webhooks, a rich-text pop-up editor, and variables in a pushed-down Filter</span></li>
+<li><code>79459d06</code><time>2026-12-12</time><span>v2.0.5: a replayed refresh token or code signs the stolen sign-in out at once</span></li>
+<li><code>5f196da1</code><time>2026-12-11</time><span>v2.0.4: README at 2.0.3</span></li>
+<li><code>f5418399</code><time>2026-12-11</time><span>v2.0.3: MCP grows into maps, places, routes, toolboxes and catalogs, in every organisation, and speaks MCP 2026-07-28</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

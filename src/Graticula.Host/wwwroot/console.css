@@ -4652,7 +4652,7 @@ details.removelayer .row { display: flex; flex-wrap: wrap; gap: 6px; margin: var
   Survey123's do. A panel the page left `hidden` (Results before the form is published) stays hidden on its tab too.
 */
 #docOverview[data-formtab="overview"] .mapmain > :is(#docFormResults, #docFormAnalyze, #docFormCollab) { display: none; }
-#docOverview[data-formtab]:not([data-formtab="overview"]) { grid-template-columns: minmax(0, 1fr); }
+:root #docOverview.mapitem[data-formtab]:not([data-formtab="overview"]) { grid-template-columns: minmax(0, 1fr); }
 #docOverview[data-formtab]:not([data-formtab="overview"]) > #docSide,
 #docOverview[data-formtab]:not([data-formtab="overview"]) .mapmain > :not(#docFormResults, #docFormAnalyze, #docFormCollab) { display: none; }
 #docOverview[data-formtab="analyze"] .mapmain > :is(#docFormResults, #docFormCollab),
@@ -8017,7 +8017,7 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
 .scenesource code { font-family: var(--mono); font-size: .95em; }
 
 /* ADR-287 §5.7: a form's item page — its state and publishing, and its answers. Padded as the about panel is. */
-#docForm, #docFormResults { padding: var(--gap-3) var(--gap-4); }
+#docForm, #docFormResults, #docFormAnalyze, #docFormCollab { padding: var(--gap-3) var(--gap-4); }
 .formpanel h5 { margin: 18px 0 8px; font-size: 15px; }
 .formpanel h6 { margin: 14px 0 6px; font-size: 14px; }
 /* Links in running text are told apart by more than colour (WCAG 1.4.1; design review 2026-11-09). */
