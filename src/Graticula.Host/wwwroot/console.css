@@ -4645,6 +4645,20 @@ details.removelayer .row { display: flex; flex-wrap: wrap; gap: 6px; margin: var
 /* One column on a narrow screen, with the actions first: stacked after the description and the layers, Open in Map
    Viewer was below the fold at 390 px (ADR-079 condition 2's review, 2026-10-14). */
 @media (max-width: 900px) { .mapitem { grid-template-columns: minmax(0, 1fr); } }
+
+/*
+  <b>A form's tabs — ADR-353.</b> One grid holds every panel of a form's page; the tab says which of them shows. Overview is
+  the item's information and the form's state, as before; Analyze, Data and Collaborate take the whole width, as
+  Survey123's do. A panel the page left `hidden` (Results before the form is published) stays hidden on its tab too.
+*/
+#docOverview[data-formtab="overview"] .mapmain > :is(#docFormResults, #docFormAnalyze, #docFormCollab) { display: none; }
+#docOverview[data-formtab]:not([data-formtab="overview"]) { grid-template-columns: minmax(0, 1fr); }
+#docOverview[data-formtab]:not([data-formtab="overview"]) > #docSide,
+#docOverview[data-formtab]:not([data-formtab="overview"]) .mapmain > :not(#docFormResults, #docFormAnalyze, #docFormCollab) { display: none; }
+#docOverview[data-formtab="analyze"] .mapmain > :is(#docFormResults, #docFormCollab),
+#docOverview[data-formtab="data"] .mapmain > :is(#docFormAnalyze, #docFormCollab),
+#docOverview[data-formtab="collaborate"] .mapmain > :is(#docFormResults, #docFormAnalyze) { display: none; }
+.formcollab p { margin: 0 0 var(--gap-2); }
 #mapAbout, #mapLayers, #docAbout { padding: var(--gap-3) var(--gap-4); }
 
 /* A button that reads as a link, beside a fact it changes (Change owner…). */

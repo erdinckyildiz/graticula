@@ -6,9 +6,9 @@
 
   The list is the owner's choice from Enterprise 2025.2's own launcher, read 2026-12-13: the apps Graticula has an
   answer to — Map Viewer, Dashboards, Forms (for Survey123), Field Maps and Experience Builder. Scene Viewer was left
-  out by the owner; Scene is on the bar already. Where an app is a step and not a page, its link is
-  /studio/content?app=<name>, and Content, once drawn, presses the controls a person would: New item and the kind's
-  tile, or the Web map filter. Nothing here is a second copy of those screens.
+  out by the owner; Scene is on the bar already. Forms and Dashboards are galleries of their own (app-galleries.js,
+  ADR-353). Field Maps has no page here: its link is /studio/content?app=fieldmaps, and Content, once drawn, presses the
+  control a person would, the Web map filter. Nothing here is a second copy of a screen.
 
   Its own file, every name in it starts with `apl`: Studio's classic scripts share one namespace. It runs on Content
   (index.html) and on the Map, Scene and Dashboard pages, and carries its own few style rules because their sheets differ.
@@ -22,9 +22,9 @@
   const APL_APPS = [
     { key: "mapviewer", name: "Map Viewer", href: "/studio/webmap.html", says: "Make and edit web maps",
       icon: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>' },
-    { key: "dashboard", name: "Dashboards", href: "/studio/content?app=dashboard", says: "Make a dashboard",
+    { key: "dashboard", name: "Dashboards", href: "/studio/dashboards", says: "Your dashboards, and a new one",
       icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-5"/>' },
-    { key: "form", name: "Forms", href: "/studio/content?app=form", says: "Make a form, blank or from an XLSForm",
+    { key: "form", name: "Forms", href: "/studio/forms", says: "Your forms, and a new one",
       icon: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>' },
     { key: "fieldmaps", name: "Field Maps", href: "/studio/content?app=fieldmaps",
       says: "Choose a map for ArcGIS Field Maps: its tasks and offline areas are in its Settings",
@@ -169,7 +169,6 @@
   // ------------------------------------------------------------------------------- arriving at Content with ?app=
 
   if (!aplAsked || !document.getElementById("userMenu")) return;
-  const aplSeen = el => !!el && el.getClientRects().length > 0;
   const aplSay = (words, kind) => { if (typeof toast === "function") toast(words, kind); };
 
   /** The address without ?app, so Back and a reload do not press the controls again. */
@@ -179,12 +178,10 @@
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
-  /** What each app presses once Content is there; true when done. */
+  /** What each app presses once Content is there: true when done, false to look again. */
   const APL_ARRIVE = {
-    form: () => aplNewItem("kindForm"),
-    dashboard: () => aplNewItem("kindDashboard"),
     fieldmaps: () => {
-      const facet = [...document.querySelectorAll("[data-kind-facet]")].find(e => /^web ?map$/i.test(e.dataset.kindFacet));
+      const facet = aplFacet("Web map");
       // Present, not shown: on a phone the filters are in a sheet that is closed.
       if (!facet) return false;
       if (!facet.checked) facet.click();
@@ -194,14 +191,8 @@
     },
   };
 
-  function aplNewItem(tile) {
-    const add = document.getElementById("newLayer");
-    if (!aplSeen(add)) return false;
-    add.click();
-    const kind = document.getElementById(tile);
-    if (kind) kind.click();
-    return true;
-  }
+  const aplFacet = type => [...document.querySelectorAll("[data-kind-facet]")]
+    .find(e => e.dataset.kindFacet.toLowerCase() === type.toLowerCase()) || null;
 
   const arrive = APL_ARRIVE[aplAsked];
   if (!arrive) { aplForget(); return; }
@@ -217,7 +208,7 @@
       // reader still at the sign-in is told nothing; the app is one click away again once they are in.
       // eslint-disable-next-line no-undef -- console.js's, shared through the classic scripts' one namespace.
       if (typeof whoNow !== "undefined" && whoNow) {
-        aplSay(aplAsked === "fieldmaps" ? "There is no web map in your content to choose." : "Your role does not let you make items here.");
+        aplSay("There is no web map in your content to choose.");
       }
       return;
     }

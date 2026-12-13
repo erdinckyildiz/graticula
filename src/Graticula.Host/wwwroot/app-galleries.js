@@ -1,0 +1,341 @@
+/*
+  Studio's Forms and Dashboards apps: a gallery of the reader's own and of those shared with them, as Survey123's website
+  and ArcGIS Dashboards' home keep them — owner, 2026-12-13, after the app launcher: *"Hayır arcgis in survey123 ü gibi
+  bir yapıdan bahsetmiştim"*, and asked whether dashboards should have the same, *"Evet, Forms ile birlikte"*.
+  ADR-353.
+
+  /studio/forms and /studio/dashboards. A card opens the item's own page, where a form shows Survey123's tabs (Overview,
+  Design, Analyze, Data, Collaborate — console.js's drawDocTabs) and a dashboard its Open and Edit; nothing a card offers
+  is a second copy of those pages. New form is Survey123's New survey page cut to what this server makes: a blank form
+  in the designer, an XLSForm workbook, or the assistant. New dashboard is New item's dashboard step.
+
+  Its own file, every name in it starts with `ag`: console.js's classic scripts share one namespace. It reads the
+  helpers console.js declares (api, h, day, pill, num, pathOf, showView, navigateTo) when it is called, never before.
+*/
+"use strict";
+
+/** What differs between the two apps; the rest is one gallery. */
+const AG_APPS = {
+  forms: {
+    kind: "form", title: "Forms", one: "form", many: "forms",
+    mine: "My forms", shared: "Shared with me",
+    about: "Forms people fill in, online or offline, and the answers they send.",
+    make: "New form",
+    none: "You have no forms yet.", noneShared: "No form is shared with you.",
+    glyph: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  },
+  dashboards: {
+    kind: "dashboard", title: "Dashboards", one: "dashboard", many: "dashboards",
+    mine: "My dashboards", shared: "Shared with me",
+    about: "Indicators, charts, lists and maps that filter one another.",
+    make: "New dashboard",
+    none: "You have no dashboards yet.", noneShared: "No dashboard is shared with you.",
+    glyph: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-5"/>',
+  },
+};
+
+/** The gallery's state: which app, whose, what is typed, the order, how many are shown. */
+const agState = { app: "forms", scope: "mine", filter: "", sort: "modified", shown: 24, docs: null, mayCreate: true };
+const AG_PAGE = 24;
+
+/** Opens an app's gallery — `/studio/forms` or `/studio/dashboards` (console.js route). */
+async function showAppGallery(app, scope) {
+  const changed = agState.app !== app;
+  agState.app = AG_APPS[app] ? app : "forms";
+  if (changed) { agState.filter = ""; agState.shown = AG_PAGE; }
+  agState.scope = scope === "shared" ? "shared" : "mine";
+  agInstall();
+  showView("view-apps", null);
+  const a = AG_APPS[agState.app];
+  const forms = agState.app === "forms";
+  document.title = `${a.title} · Graticula Studio`;
+  $("agTitle").textContent = a.title;
+  $("agAbout").textContent = a.about;
+  $("agNew").textContent = a.make;
+  $("agFilter").value = agState.filter;
+  // Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js).
+  const search = forms ? "Search forms" : "Search dashboards";
+  $("agFilter").setAttribute("aria-label", search);
+  $("agFilter").placeholder = search;
+  $("agSort").value = agState.sort;
+  agDrawScopes();
+  $("agGrid").innerHTML = "";
+  $("agSays").textContent = forms ? "Reading your forms…" : "Reading your dashboards…";
+  $("agTitle").focus();
+  try {
+    const answer = await api("/content/documents");
+    agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind);
+    agState.mayCreate = answer?.mayCreate !== false;
+  } catch (e) {
+    agState.docs = null;
+    $("agSays").textContent = forms ? `Your forms could not be read: ${e.message || e}` : `Your dashboards could not be read: ${e.message || e}`;
+    return;
+  }
+  agDraw();
+}
+
+/** The view, written once into the page beside the others. */
+function agInstall() {
+  if ($("view-apps")) return;
+  const style = document.createElement("style");
+  style.textContent = `
+    #view-apps .aghead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 16px; }
+    #view-apps .aghead > div:first-child { flex: 1 1 20rem; }
+    #view-apps .aghead h1 { margin: 0 0 4px; }
+    #view-apps .aghead p { margin: 0; color: var(--muted); }
+    #view-apps .agbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+    #view-apps .agbar input[type="search"] { flex: 1 1 16rem; max-width: 28rem; }
+    #view-apps .agbar label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    #view-apps #agSays { margin: 0 0 12px; color: var(--muted); }
+    #agGrid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+    #agGrid > li { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule-strong);
+      border-radius: var(--round); overflow: hidden; }
+    #agGrid .agthumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
+      background: var(--surface-2); color: var(--accent-ink); }
+    #agGrid .agthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #agGrid .agbody { padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; }
+    #agGrid .agbody h2 { font-size: 15px; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
+    #agGrid .agbody h2 a { color: var(--ink); text-decoration: none; }
+    #agGrid .agbody h2 a:hover { text-decoration: underline; }
+    #agGrid .agbody h2 a::after { content: ""; position: absolute; inset: 0; }
+    #agGrid > li { position: relative; }
+    #agGrid .agmeta { margin: 0; font-size: 12.5px; color: var(--muted); }
+    #agGrid .agstate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    #agGrid .agacts { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 6px 8px 10px; border-top: 1px solid var(--rule);
+      position: relative; z-index: 1; background: var(--surface); }
+    #agGrid .agacts a { font-size: 13px; padding: 6px 8px; border-radius: var(--round); color: var(--accent-ink);
+      text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+    #agGrid .agacts a:hover { background: var(--surface-2); text-decoration: underline; }
+    #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #agGrid > li:focus-within a:focus-visible { outline: none; text-decoration: underline; }
+    #view-apps .agempty { padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
+      border-radius: var(--round); }
+    #view-apps .agempty p { margin: 0 0 12px; }
+    #view-apps #agMore { margin-top: 16px; text-align: center; }
+    #view-apps .agchoices { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    #view-apps .agchoices button { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start;
+      gap: 8px; padding: 16px; text-align: start; background: var(--surface); border: 1px solid var(--rule-strong);
+      border-radius: var(--round); color: var(--ink); cursor: pointer; font: inherit; }
+    #view-apps .agchoices button:hover { border-color: var(--accent); }
+    #view-apps .agchoices button b { font-size: 15px; }
+    #view-apps .agchoices button span { color: var(--muted); font-size: 13px; }
+    #view-apps .agchoices .agglyph { color: var(--accent-ink); }
+    @media (max-width: 720px) {
+      #agGrid { grid-template-columns: 1fr; }
+      #view-apps .aghead { align-items: stretch; }
+    }
+  `;
+  document.head.appendChild(style);
+
+  const view = document.createElement("section");
+  view.className = "view";
+  view.id = "view-apps";
+  view.setAttribute("aria-labelledby", "agTitle");
+  view.innerHTML = `
+    <div class="aghead">
+      <div><h1 id="agTitle" tabindex="-1"></h1><p id="agAbout"></p></div>
+      <button type="button" class="primary" id="agNew"></button>
+    </div>
+    <div id="agList">
+      <div class="agbar">
+        <nav class="segmented" id="agScopes" aria-label="Whose"></nav>
+        <input type="search" id="agFilter" autocomplete="off" spellcheck="false">
+        <label for="agSort">Sort by <select id="agSort">
+          <option value="modified">Last changed</option>
+          <option value="created">Newest</option>
+          <option value="title">Title</option>
+        </select></label>
+      </div>
+      <p id="agSays" role="status" aria-live="polite"></p>
+      <ul id="agGrid" aria-labelledby="agTitle"></ul>
+      <div id="agMore"></div>
+    </div>
+    <div id="agMake" hidden></div>`;
+  const anchor = $("view-content");
+  anchor.parentElement.insertBefore(view, anchor);
+
+  $("agFilter").addEventListener("input", () => { agState.filter = $("agFilter").value; agState.shown = AG_PAGE; agDraw(); });
+  $("agSort").addEventListener("change", () => { agState.sort = $("agSort").value; agDraw(); });
+  view.addEventListener("click", agClick);
+  view.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("agMake").hidden) { event.preventDefault(); agCloseMake(); }
+  });
+  // An item the assistant made, or one deleted elsewhere, is in the list the next time the reader looks.
+  const before = typeof window.asstContentChanged === "function" ? window.asstContentChanged : null;
+  window.asstContentChanged = () => {
+    if (before) try { before(); } catch { /* the page's own step */ }
+    if ($("view-apps").classList.contains("on")) showAppGallery(agState.app, agState.scope);
+  };
+}
+
+/** Mine and Shared with me, as Survey123's My surveys and Organization. Links, so each is an address. */
+function agDrawScopes() {
+  const a = AG_APPS[agState.app];
+  const base = `#/${agState.app}`;
+  $("agScopes").innerHTML = [["mine", a.mine], ["shared", a.shared]].map(([key, label]) =>
+    `<a href="${pathOf(key === "mine" ? base : `${base}/shared`)}" data-ag-scope="${key}"${
+      key === agState.scope ? ' aria-current="page"' : ""}>${h(label)}</a>`).join("");
+}
+
+/** Which of the app's items the gallery shows now. */
+function agChosen() {
+  const needle = agState.filter.trim().toLowerCase();
+  const list = (agState.docs || [])
+    .filter(d => agState.scope === "mine" ? d.mine : !d.mine)
+    .filter(d => !needle || [d.title, d.snippet, d.owner, ...(d.tags || [])].some(v => String(v || "").toLowerCase().includes(needle)));
+  const by = agState.sort;
+  list.sort((x, y) => by === "title"
+    ? String(x.title || "").localeCompare(String(y.title || ""), undefined, { sensitivity: "base" })
+    : String(y[by] || "").localeCompare(String(x[by] || "")));
+  return list;
+}
+
+function agDraw() {
+  const a = AG_APPS[agState.app];
+  const list = agChosen();
+  const shown = list.slice(0, agState.shown);
+  const had = document.activeElement?.dataset?.agFocus;
+
+  if (!list.length) {
+    const searching = agState.filter.trim() !== "";
+    const typed = agState.filter.trim();
+    $("agSays").textContent = !searching ? "" : a.kind === "form" ? `No form matches “${typed}”.` : `No dashboard matches “${typed}”.`;
+    $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none : a.noneShared)}</p>${
+      agState.scope === "mine" && agState.mayCreate ? `<button type="button" class="primary" data-ag-new>${h(a.make)}</button>` : ""}</li>`;
+    $("agMore").innerHTML = "";
+    return;
+  }
+
+  $("agSays").textContent = a.kind === "form"
+    ? (list.length === 1 ? "1 form" : `${num(list.length)} forms`)
+    : (list.length === 1 ? "1 dashboard" : `${num(list.length)} dashboards`);
+  $("agGrid").innerHTML = shown.map(d => agCard(d)).join("");
+  $("agMore").innerHTML = list.length > shown.length
+    ? `<button type="button" id="agShowMore">Show ${num(Math.min(AG_PAGE, list.length - shown.length))} more</button>` : "";
+  if (had) document.querySelector(`[data-ag-focus="${CSS.escape(had)}"]`)?.focus();
+}
+
+/** One card: the picture, the title that opens it, who and when, and the app's own ways in. */
+function agCard(d) {
+  const a = AG_APPS[agState.app];
+  const id = encodeURIComponent(d.id);
+  const item = pathOf(`#/item/${id}`);
+  const tab = t => pathOf(`#/item/${id}?tab=${t}`);
+  const picture = d.thumbnail
+    ? `<img src="${h(d.thumbnail)}" alt="" loading="lazy">`
+    : `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true" focusable="false">${a.glyph}</svg>`;
+  const published = a.kind === "form" ? (d.url ? "Published" : "Not published") : "";
+  const ways = a.kind === "form"
+    ? [["Overview", item, "o"], ...(d.manages ? [["Design", pathOf(`#/item/${id}/design`), "d"]] : []),
+       ["Analyze", tab("analyze"), "a"], ["Data", tab("data"), "t"], ...(d.manages ? [["Collaborate", tab("collaborate"), "c"]] : [])]
+    : [["Open", `/studio/dashboard.html?id=${id}`, "o"], ...(d.manages ? [["Edit", `/studio/dashboard.html?id=${id}#mode=edit`, "e"]] : []),
+       ["Details", item, "i"]];
+  const title = d.title || "Untitled";
+  return `<li>
+    <div class="agthumb">${picture}</div>
+    <div class="agbody">
+      <h2><a href="${a.kind === "form" ? item : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
+      <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
+      <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}</div>
+    </div>
+    <nav class="agacts" aria-label="${h(title)}">${ways.map(([label, href, key]) =>
+      `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${label}</a>`).join("")}</nav>
+  </li>`;
+}
+
+function agClick(event) {
+  const t = event.target instanceof Element ? event.target : null;
+  if (!t) return;
+  const scope = t.closest("[data-ag-scope]");
+  if (scope) {
+    event.preventDefault();
+    navigateTo(scope.getAttribute("href"));
+    return;
+  }
+  if (t.closest("#agShowMore")) {
+    const first = agState.shown;
+    agState.shown += AG_PAGE;
+    agDraw();
+    // The first new card, so a keyboard reader goes on from where the list grew.
+    $("agGrid").children[first]?.querySelector("h2 a")?.focus();
+    return;
+  }
+  if (t.closest("#agNew, [data-ag-new]")) {
+    if (agState.app === "dashboards") { agNewItem("kindDashboard"); return; }
+    agOpenMake();
+    return;
+  }
+  const choice = t.closest("[data-ag-make]");
+  if (choice) agMake(choice.dataset.agMake);
+  if (t.closest("#agMakeBack")) agCloseMake();
+}
+
+/** New item, on a kind's step: the dialog Content uses, opened here. */
+function agNewItem(tile) {
+  if (typeof openAddItem !== "function") return;
+  openAddItem();
+  $(tile)?.click();
+}
+
+/**
+ * New form: Survey123's New survey page, with the ways this server makes one. Feature layer (a form from a layer's
+ * fields) is not offered yet: the server makes it only through the assistant's create_form, and the page would have to
+ * repeat that rule (ADR-353 §4).
+ */
+function agOpenMake() {
+  const assistant = $("asstOpen") && !$("asstOpen").hidden;
+  $("agList").hidden = true;
+  $("agNew").hidden = true;
+  const make = $("agMake");
+  make.hidden = false;
+  const glyph = path => `<svg class="agglyph" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+    stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
+  make.innerHTML = `
+    <h2 id="agMakeHead" tabindex="-1">New form</h2>
+    <ul class="agchoices" aria-labelledby="agMakeHead">
+      <li><button type="button" data-ag-make="blank">${glyph('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 9v6M9 12h6"/>')}
+        <b>Blank form</b><span>Start from nothing and add questions one at a time in the designer.</span></button></li>
+      ${assistant ? `<li><button type="button" data-ag-make="assistant">${glyph('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>')}
+        <b>With the assistant</b><span>Say what the form is for and the assistant writes the questions for you to approve.</span></button></li>` : ""}
+      <li><button type="button" data-ag-make="xlsform">${glyph('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12l4 5M13 12l-4 5"/>')}
+        <b>XLSForm workbook</b><span>Upload a form made in Survey123 Connect or any spreadsheet, and publish it as it is.</span></button></li>
+    </ul>
+    <p><button type="button" class="ghost" id="agMakeBack">Back to forms</button></p>`;
+  $("agMakeHead").focus();
+}
+
+function agCloseMake() {
+  $("agMake").hidden = true;
+  $("agMake").innerHTML = "";
+  $("agList").hidden = false;
+  $("agNew").hidden = false;
+  $("agNew").focus();
+}
+
+function agMake(how) {
+  if (how === "blank" || how === "xlsform") {
+    agNewItem("kindForm");
+    // The form step asks how to start; the choice made here is made there too.
+    const radio = $(how === "blank" ? "formPathBlank" : "formPathUpload") || document.querySelector(
+      `input[name="formPath"][value="${how === "blank" ? "blank" : "upload"}"]`);
+    if (radio && !radio.checked) radio.click();
+    return;
+  }
+  if (how === "assistant" && typeof window.asstShow === "function") {
+    window.asstShow();
+    const input = $("asstInput");
+    if (input && !input.value) {
+      // In the reader's language, as everything they type to the assistant is: the value of a box is not translated
+      // by i18n.js, so it is asked for the words.
+      const words = "Make a form for";
+      const said = window.GraticulaI18n && typeof window.GraticulaI18n.translate === "function"
+        ? window.GraticulaI18n.translate(words) || words : words;
+      input.value = `${said} `;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+}
