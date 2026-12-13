@@ -4659,6 +4659,10 @@ details.removelayer .row { display: flex; flex-wrap: wrap; gap: 6px; margin: var
 #docOverview[data-formtab="data"] .mapmain > :is(#docFormAnalyze, #docFormCollab),
 #docOverview[data-formtab="collaborate"] .mapmain > :is(#docFormResults, #docFormAnalyze) { display: none; }
 .formcollab p { margin: 0 0 var(--gap-2); }
+/* The tab names the panel, so its own heading is for a screen reader only: shown, it would say the tab's name twice. */
+:is(#docFormResults, #docFormAnalyze, #docFormCollab) > h4:first-child {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 #mapAbout, #mapLayers, #docAbout { padding: var(--gap-3) var(--gap-4); }
 
 /* A button that reads as a link, beside a fact it changes (Change owner…). */

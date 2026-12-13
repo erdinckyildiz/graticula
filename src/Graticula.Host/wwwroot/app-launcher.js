@@ -65,7 +65,7 @@
   const grid = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">'
     + [5, 12, 19].map(y => [5, 12, 19].map(x => `<circle cx="${x}" cy="${y}" r="1.9"/>`).join("")).join("") + "</svg>";
 
-  const wrap = document.createElement("span");
+  const wrap = document.createElement("div");
   wrap.id = "aplWrap";
   wrap.innerHTML = `<button type="button" id="aplOpen" aria-label="Apps" title="Apps" aria-haspopup="true"
       aria-expanded="false" aria-controls="aplSheet">${grid}</button>`;
@@ -103,8 +103,10 @@
     if (end) { end.insertBefore(wrap, end.firstChild); return true; }
     return false;
   }
+  // The sheet is the button's next sibling, so Tab and Shift+Tab go from one to the other (WCAG 2.4.3); it is fixed,
+  // so where it sits in the page does not move it.
+  wrap.appendChild(sheet);
   if (!aplPlace()) return;
-  document.body.appendChild(sheet);
   aplPhone.addEventListener("change", () => { aplClose(false); aplPlace(); });
 
   /** On Content the bar is shared with Server and System, and the apps are Studio's. */
@@ -120,7 +122,9 @@
   function aplPosition() {
     const r = button.getBoundingClientRect();
     const width = Math.min(312, window.innerWidth - 16);
-    const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
+    // Under the button's outer edge: its right in a left-to-right page, its left in Arabic.
+    const rtl = getComputedStyle(button).direction === "rtl";
+    const left = Math.max(8, Math.min(rtl ? r.left : r.right - width, window.innerWidth - width - 8));
     sheet.style.left = `${left}px`;
     sheet.style.top = `${Math.round(r.bottom + 6)}px`;
   }
@@ -147,6 +151,11 @@
     const links = [...sheet.querySelectorAll("a")];
     const at = links.indexOf(document.activeElement);
     if (at < 0) return;
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      links[event.key === "Home" ? 0 : links.length - 1].focus();
+      return;
+    }
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[event.key];
     if (!step) return;
     const rtl = getComputedStyle(sheet).direction === "rtl" && Math.abs(step) === 1 ? -1 : 1;

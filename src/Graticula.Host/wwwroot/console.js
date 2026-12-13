@@ -36171,6 +36171,10 @@ async function showDocumentItem(id) {
   $("docCrumb").innerHTML = doc.kind === "form" || doc.kind === "dashboard"
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
+  // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
+  if (doc.kind === "form" || doc.kind === "dashboard") {
+    for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
+  }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
   $("docSub").textContent = [kind, doc.link ? docHost(doc) : definitionDoc(doc) ? "" : fileSize(doc.size), doc.owner ? `owner ${doc.owner}` : ""]
     .filter(Boolean).join(" · ");
@@ -36214,8 +36218,6 @@ async function showDocumentItem(id) {
     ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
-    ${doc.kind === "form" && doc.manages ? `<a class="btn" id="formDesign" data-keep href="${
-      pathOf(`#/item/${encodeURIComponent(doc.id)}/design`)}">Design</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")
       : (doc.app && !doc.size) || doc.kind === "locator" || docIsNet(doc) ? "" : `<button type="button" class="${doc.url || doc.kind === "slpk" || doc.kind === "3tz" || doc.kind === "dashboard" || doc.kind === "streamservice" ? "" : "primary"}" id="docDownload">${doc.kind === "streamservice" ? "Download definition" : "Download"}</button>`}
     ${doc.manages ? `<button type="button" id="docShareOpen"${docIsNet(doc) ? ` class="primary"` : ""}>Share</button>` : ""}

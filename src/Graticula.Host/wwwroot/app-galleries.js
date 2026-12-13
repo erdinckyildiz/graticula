@@ -86,15 +86,18 @@ function agInstall() {
     #view-apps .aghead p { margin: 0; color: var(--muted); }
     #view-apps .agbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
     #view-apps .agbar input[type="search"] { flex: 1 1 16rem; max-width: 28rem; }
+    #view-apps .agbar [hidden] { display: none; }
     #view-apps .agbar label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
     #view-apps #agSays { margin: 0 0 12px; color: var(--muted); }
     #agGrid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
     #agGrid > li { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule-strong);
       border-radius: var(--round); overflow: hidden; }
     #agGrid .agthumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
       background: var(--surface-2); color: var(--accent-ink); }
     #agGrid .agthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    /* Without a picture the glyph needs a band, not a 16:9 box: a phone would show one card per screen. */
+    #agGrid .agthumb.agnopic { aspect-ratio: auto; height: 72px; }
     #agGrid .agbody { padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; }
     #agGrid .agbody h2 { font-size: 15px; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
     #agGrid .agbody h2 a { color: var(--ink); text-decoration: none; }
@@ -110,7 +113,7 @@ function agInstall() {
     #agGrid .agacts a:hover { background: var(--surface-2); text-decoration: underline; }
     #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     #agGrid > li:focus-within a:focus-visible { outline: none; text-decoration: underline; }
-    #view-apps .agempty { padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
+    #view-apps .agempty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
       border-radius: var(--round); }
     #view-apps .agempty p { margin: 0 0 12px; }
     #view-apps #agMore { margin-top: 16px; text-align: center; }
@@ -126,6 +129,7 @@ function agInstall() {
     @media (max-width: 720px) {
       #agGrid { grid-template-columns: 1fr; }
       #view-apps .aghead { align-items: stretch; }
+      #agGrid .agacts a { min-height: 44px; }
     }
   `;
   document.head.appendChild(style);
@@ -199,8 +203,11 @@ function agDraw() {
   const shown = list.slice(0, agState.shown);
   const had = document.activeElement?.dataset?.agFocus;
 
+  const searching = agState.filter.trim() !== "";
+  // Search and sort over nothing are noise: the bar is shown once the scope holds something, or while a search is typed.
+  $("agFilter").parentElement.querySelector("label").hidden = !list.length && !searching;
+  $("agFilter").hidden = !list.length && !searching;
   if (!list.length) {
-    const searching = agState.filter.trim() !== "";
     const typed = agState.filter.trim();
     $("agSays").textContent = !searching ? "" : a.kind === "form" ? `No form matches “${typed}”.` : `No dashboard matches “${typed}”.`;
     $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none : a.noneShared)}</p>${
@@ -236,7 +243,7 @@ function agCard(d) {
        ["Details", item, "i"]];
   const title = d.title || "Untitled";
   return `<li>
-    <div class="agthumb">${picture}</div>
+    <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}</div>
     <div class="agbody">
       <h2><a href="${a.kind === "form" ? item : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
