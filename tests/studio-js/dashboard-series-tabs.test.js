@@ -100,6 +100,31 @@ test("a line is drawn as ArcGIS draws it: an area when showArea is on or not wri
   assert.equal(D.currentSeriesKind({ type: "barSeries" }), "bar");
 });
 
+test("a split chart's stacking is on every series and the template, and survives a new split", () => {
+  // ArcGIS Dashboards stacked a split chart only with stackedType on its series (measured 2026-12-15).
+  const w = D.setStacking(D.splitChart(grouped(), "status", ["Open", "Closed"]), "stacked");
+  assert.deepEqual(w.chartConfig.series.map(x => x.stackedType), ["stacked", "stacked"]);
+  assert.equal(w.splitBy.missingSeriesTemplate.stackedType, "stacked");
+  D.splitChart(w, "priority", ["High", "Low", "None"]);
+  assert.deepEqual(w.chartConfig.series.map(x => x.stackedType), ["stacked", "stacked", "stacked"]);
+  assert.equal(w.splitBy.missingSeriesTemplate.stackedType, "stacked");
+});
+
+test("stacking goes back to side by side when the chart can no longer be stacked", () => {
+  const w = D.setStacking(D.splitChart(grouped(), "status", ["Open", "Closed"]), "stacked100");
+  D.setSeriesKind(w, "line");
+  assert.equal(D.stackingOf(w), "sideBySide");
+  assert.equal(w.splitBy.missingSeriesTemplate.stackedType, "sideBySide");
+  D.setSeriesKind(w, "bar");
+  D.setStacking(w, "stacked");
+  D.splitChart(w, "", []);
+  assert.equal(D.stackingOf(w), "sideBySide");
+  const f = D.featureSeries(grouped(), "name", [{ field: "a", kind: "bar" }, { field: "b", kind: "bar" }]);
+  D.setStacking(f, "stacked");
+  D.featureSeries(f, "name", [{ field: "a", kind: "bar" }]);
+  assert.equal(D.stackingOf(f), "sideBySide");
+});
+
 test("stacking is written on the chart and on every series that carries its own", () => {
   const w = D.setStacking(grouped(), "stacked100");
   assert.equal(w.chartConfig.stackedType, "stacked100");

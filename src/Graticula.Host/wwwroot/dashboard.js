@@ -703,6 +703,7 @@
     box.className = "dbTabs";
     const strip = document.createElement("div");
     strip.setAttribute("role", "tablist");
+    strip.setAttribute("aria-label", "Tabs");
     box.appendChild(strip);
     const tabId = `dbtabs-${Math.random().toString(36).slice(2, 8)}`;
     node.children.forEach((child, i) => {

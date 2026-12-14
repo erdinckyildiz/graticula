@@ -2098,15 +2098,14 @@
       main.groupByFields = category ? [category] : [];
       main.orderByFields = category ? [`${y} DESC`] : [];
       cfg.series = [seriesJson(kind, "main", "main", category, y, seriesColour(0))];
-      return w;
+      return settleStacking(w);
     }
     main.groupByFields = category ? [category, field] : [field];
     main.orderByFields = category ? [`${category} asc`] : [];
     w.splitBy = { fieldName: field, missingSeriesTemplate: seriesJson(kind, SPLIT_TEMPLATE, SPLIT_TEMPLATE, category, y, [140, 140, 140]) };
     cfg.series = list(values).filter(v => v !== null && v !== undefined && v !== "").slice(0, MAX_SPLIT_SERIES)
       .map((v, i) => seriesJson(kind, String(v), String(v), category, String(v), seriesColour(i)));
-    if (!cfg.stackedType) cfg.stackedType = "sideBySide";
-    return w;
+    return settleStacking(w);
   }
 
   /**
@@ -2164,8 +2163,7 @@
     const idFor = field => { let id = field; for (let n = 2; ids.has(id); n++) id = `${field}_${n}`; ids.add(id); return id; };
     cfg.series = list(series).filter(x => isObject(x) && x.field)
       .map((x, i) => seriesJson(x.kind === "line" ? "line" : "bar", idFor(x.field), x.name || x.field, category, x.field, seriesColour(i)));
-    if (!cfg.stackedType) cfg.stackedType = "sideBySide";
-    return w;
+    return settleStacking(w);
   }
 
   /** A features chart's series as the designer lists them: `{ field, name, kind }`. */
@@ -2185,7 +2183,7 @@
     main.groupByFields = category ? [category] : [];
     main.orderByFields = category ? [`${statistic.outStatisticFieldName} DESC`] : [];
     cfg.series = [seriesJson(kind, "main", "main", category, statistic.outStatisticFieldName, seriesColour(0))];
-    return w;
+    return settleStacking(w);
   }
 
   /** Draws every series (and the split template) as bars or as a line, keeping each one's colour. */
@@ -2198,15 +2196,19 @@
       for (const k of ["fillSymbol", "lineSymbol", "showArea", "lineSmoothed", "markerVisible", "areaColor", "markerSymbol"]) delete x[k];
       Object.assign(x, fresh, { id: x.id, name: x.name });
     }
-    return w;
+    return settleStacking(w);
   }
 
-  /** `sideBySide`, `stacked` or `stacked100`, on the chart and on every series that writes its own. */
+  /**
+   * `sideBySide`, `stacked` or `stacked100`, on the chart, on every series and on the split template. ArcGIS
+   * Dashboards was measured on 2026-12-15 to stack a split chart only when its series carry it too — written on the
+   * chart alone, the bars stayed side by side — so it goes everywhere.
+   */
   function setStacking(w, value) {
     const v = value === "stacked" || value === "stacked100" ? value : "sideBySide";
     const cfg = chartConfigOf(w);
     cfg.stackedType = v;
-    for (const x of [...cfg.series, ...(isObject(w.splitBy) ? [w.splitBy.missingSeriesTemplate] : [])]) if (isObject(x) && "stackedType" in x) x.stackedType = v;
+    for (const x of [...cfg.series, ...(isObject(w.splitBy) ? [w.splitBy.missingSeriesTemplate] : [])]) if (isObject(x) && x.type !== "pieSeries") x.stackedType = v;
     return w;
   }
 
@@ -2219,6 +2221,15 @@
     const all = list(chartConfigOf(w).series).filter(x => isObject(x) && x.id !== SPLIT_TEMPLATE);
     if (mode === "split") return seriesDrawnAs(all[0] || w.splitBy.missingSeriesTemplate) === "bar";
     return mode === "features" && all.filter(x => seriesDrawnAs(x) === "bar").length > 1;
+  }
+
+  /**
+   * After the series change: the chart's stacking written again on every series, or put back to side by side when the
+   * chart can no longer be stacked — a choice the form no longer shows must not go on drawing (a split at 100 %
+   * turned into lines stayed at 100 %, found in review 2026-12-15).
+   */
+  function settleStacking(w) {
+    return setStacking(w, stackable(w) ? chartConfigOf(w).stackedType : "sideBySide");
   }
 
   /** The chart's stacking as the designer shows it. */

@@ -507,11 +507,11 @@
     html += `</fieldset>
       <fieldset><legend>Place</legend>
         ${headerOne ? `<p class="hint">It is in the dashboard's header or side panel, which keep their selectors in order. A wide screen shows the side panel at the side; a phone shows both behind Filters.</p>` : `
-        ${tab ? `<div class="field"><label for="ddTabName">Tab name</label><input id="ddTabName" type="text" maxlength="120" value="${h(tab.tab.tabName || "")}" aria-describedby="ddTabHint">
-          <p class="hint" id="ddTabHint">It is tab ${tab.index + 1} of ${tab.tabs.elements.length}. Viewers see one tab at a time.</p></div>` : ""}
+        ${tab ? `<div class="field"><label for="ddTabName">Tab name</label><input id="ddTabName" type="text" maxlength="120" value="${h(tab.tab.tabName || "")}" placeholder="${h(w.name || D.typeName(w.type))}" aria-describedby="ddTabHint">
+          <p class="hint" id="ddTabHint">It is tab ${tab.index + 1} of ${tab.tabs.elements.length}. Viewers see one tab at a time. Left empty, the tab shows the widget's name.</p></div>` : ""}
         <div class="row">
-          <button type="button" id="ddEarlier">${tab ? "Move tab left" : `Move ${across === "row" ? "up" : "left"}`}</button><button type="button" id="ddLater">${tab ? "Move tab right" : `Move ${across === "row" ? "down" : "right"}`}</button>
-          ${across ? `<button type="button" id="ddWider">${grow}</button><button type="button" id="ddNarrower">${shrink}</button>` : ""}
+          <button type="button" id="ddEarlier"${tab && tab.index === 0 ? ` aria-disabled="true"` : ""}>${tab ? "Move tab left" : `Move ${across === "row" ? "up" : "left"}`}</button><button type="button" id="ddLater"${tab && tab.index === tab.tabs.elements.length - 1 ? ` aria-disabled="true"` : ""}>${tab ? "Move tab right" : `Move ${across === "row" ? "down" : "right"}`}</button>
+          ${across ? `<button type="button" id="ddWider">${tab ? (across === "row" ? "Tabs taller" : "Tabs wider") : grow}</button><button type="button" id="ddNarrower">${tab ? (across === "row" ? "Tabs shorter" : "Tabs narrower") : shrink}</button>` : ""}
           ${tab ? `<button type="button" id="ddUntab">Take out of the tabs</button>` : ""}
         </div>
         ${tabChoices.length ? `<div class="field"><label for="ddTabOther">${tab ? "Add a tab with" : "Show as tabs with"}</label>
@@ -561,19 +561,22 @@
     } else {
       const category = (series[0] && series[0].x) || String((main.orderByFields || [])[0] || "").split(" ")[0];
       const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !identifier(f));
-      const plain = fields.filter(f => !/Geometry|Blob|Raster/.test(f.type));
+      const plain = fields.filter(f => !/Geometry|Blob|Raster|GlobalID|GUID|OID/.test(f.type) && !identifier(f));
       html += `<div class="field"><label for="ddFeatCat">Category field</label><select id="ddFeatCat"><option value="">Choose a field</option>${plain.map(f => `<option value="${h(f.name)}"${f.name === category ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
         <fieldset><legend>Series</legend>`;
-      D.featureSeriesOf(w).forEach((x, i) => {
+      const drawn = D.featureSeriesOf(w);
+      const count = drawn.length;
+      const full = numeric.length > 0 && numeric.every(f => drawn.some(x => x.field === f.name));
+      drawn.forEach((x, i) => {
         const label = x.name || x.field || `${i + 1}`;
         html += `<div class="ddSeries" role="group" aria-labelledby="ddSerHead-${i}"><p class="ddSeriesHead" id="ddSerHead-${i}">Series ${i + 1}</p>
           <div class="row"><div class="field"><label for="ddSerField-${i}">Field</label><select id="ddSerField-${i}" data-ser-field="${i}">${numeric.map(f => `<option value="${h(f.name)}"${f.name === x.field ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
           <div class="field"><label for="ddSerName-${i}">Name</label><input id="ddSerName-${i}" data-ser-name="${i}" type="text" maxlength="120" value="${h(x.name)}"></div>
           <div class="field"><label for="ddSerKind-${i}">Drawn as</label><select id="ddSerKind-${i}" data-ser-kind="${i}">${kindOptions(x.kind)}</select></div></div>
-          <button type="button" id="ddSerRemove-${i}" data-ser-remove="${i}" aria-label="Remove series ${i + 1}, ${h(label)}">Remove</button></div>`;
+          ${count > 1 ? `<button type="button" id="ddSerRemove-${i}" data-ser-remove="${i}" aria-label="Remove series ${i + 1}, ${h(label)}">Remove</button>` : ""}</div>`;
       });
-      html += `<button type="button" id="ddSerAdd"${numeric.length ? "" : " disabled"}>Add a series</button>
-        ${numeric.length ? "" : `<p class="hint">This layer has no number field to draw.</p>`}</fieldset>`;
+      html += `<button type="button" id="ddSerAdd"${numeric.length && !full ? "" : " disabled"}${full ? ` aria-describedby="ddSerFull"` : ""}>Add a series</button>
+        ${numeric.length ? "" : `<p class="hint">This layer has no number field to draw.</p>`}${full ? `<p class="hint" id="ddSerFull">Every number field of the layer is drawn. A series' Field can still be changed.</p>` : ""}</fieldset>`;
     }
     if (D.stackable(w)) {
       const stacking = D.stackingOf(w);
@@ -835,9 +838,13 @@
       changed(`${made.name} added ${place}.${DATA.has(type) ? " Choose its data below." : ""} Not saved yet.`);
       draw().then(() => $("ddName")?.focus());
     });
-    panel.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { chosen = b.dataset.pick; markChosen(); draw(); }));
+    panel.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => {
+      if (b.dataset.pick !== chosen && stateSaid.bad) { stateSaid.text = ""; stateSaid.bad = false; }
+      chosen = b.dataset.pick; markChosen(); draw();
+    }));
     if (!w) return;
-    const edit = what => changed(`${w.name}: ${what}. Not saved yet.`);
+    const stackedBefore = w.type === "serialChartWidget" && D.stackingOf(w) !== "sideBySide";
+    const edit = what => changed(`${w.name}: ${what}${stackedBefore && D.stackingOf(w) === "sideBySide" && !D.stackable(w) ? ". Fewer than two series are drawn as bars, so they are no longer stacked" : ""}. Not saved yet.`);
 
     on("ddName", "change", e => { w.name = e.target.value.trim() || w.name; edit("changed"); draw(); });
     on("ddCaption", "change", e => { const t = e.target.value.trim(); w.caption = t ? `<h3>${h(t)}</h3>` : ""; edit("changed"); });
@@ -1025,8 +1032,8 @@
       const fields = await fieldsOf(main && main.dataSource);
       const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !/^(objectid|fid)$/i.test(f.name));
       const used = new Set(list.map(x => x.field));
-      const next = numeric.find(f => !used.has(f.name)) || numeric[0];
-      if (!next) return;
+      const next = numeric.find(f => !used.has(f.name));
+      if (!next) { tell(`${w.name}: every number field of the layer is drawn already.`); return; }
       list.push({ field: next.name, name: next.alias || next.name, kind: list.length ? list[list.length - 1].kind : "bar" });
       writeFeatures(list);
       edit(`series ${list.length} added: ${next.alias || next.name}`);

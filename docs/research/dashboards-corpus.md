@@ -70,3 +70,21 @@ The things below were counted and left alone tonight. Each has a row in
 The scripts are kept with the downloaded items, outside the repository: `analyze.js`, `keys.js`, `probe2.js`–`probe4.js`,
 `measure_filters.js` and `sweep.js`. Anyone can rebuild such a corpus from ArcGIS Online's public search
 (`type:"Dashboard" AND access:public`). The counts move with whatever is public on the day.
+
+## 6. Series, stacking, tabs and groups (2026-12-15)
+
+Measured for ADR-320 §13 with `measure_series_tabs.py` over the same 521 items.
+
+| What | Count |
+|---|---|
+| Serial charts | 403 |
+| Split by a second field (`splitBy`), all `groupByValues` | 74 |
+| Two or more series without a split, all `categoryType: "features"` | 25 (11 mix bars and a line) |
+| Stacked (`stacked` or `stacked100`) | 40, of which 38 bars |
+| Series that write their own `stackedType` | 27 of 779 |
+| Items with tabs / tab sets / children with a `tabName` | 105 / 175 / 645 of 658 |
+| Items with `groupLayoutElement` / groups | 71 / 423 |
+| Layout cells missing before groups were read / after | 735 / 13 (one item) |
+
+Every `lineSeries` writes `showArea` (127 of 127), so the corpus does not say what a line without it looks like;
+ArcGIS was asked (ADR-320 §13), and fills it.

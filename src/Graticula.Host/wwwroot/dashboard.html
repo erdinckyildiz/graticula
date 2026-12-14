@@ -137,6 +137,7 @@
   #dbLogo { flex: none; display: inline-flex; align-items: center; }
   .dbLogoImg { max-height: 40px; max-width: 160px; object-fit: contain; display: block; }
   #dbHead.authored #dbSubtitle, #dbHead.authored #dbSays { color: inherit; opacity: .85; }
+  #dbHead.authored button:not(.primary) { color: var(--ink); }
   #dbLinks { position: relative; }
   #dbLinks > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px;
                        border: 1px solid var(--control-edge, var(--rule)); border-radius: var(--round, 4px); }
@@ -187,6 +188,7 @@
   .dbTabs [role="tab"] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted);
                          padding: 6px 10px; white-space: nowrap; }
   .dbTabs [role="tab"][aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .dbTabs [role="tab"]:focus-visible { outline-offset: -2px; }
   .dbTabs .dbTabPanel { flex: 1 1 auto; min-height: 0; display: flex; }
   .dbTabs .dbTabPanel > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
   .dbTabs .dbTabPanel > .dbWidget { border: 0; box-shadow: none; border-radius: 0; }
@@ -239,7 +241,8 @@
   .dbChart .bar[aria-pressed="true"] rect, .dbChart .bar[aria-pressed="true"] path { stroke: var(--ink); stroke-width: 2.5px; }
   .dbChart .dim { opacity: .35; }
   .dbLegend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; }
-  .dbLegend button { border: 0; background: none; padding: 2px 4px; min-height: 24px; display: inline-flex; align-items: center; gap: 6px; }
+  .dbLegend button { border: 0; background: none; padding: 2px 4px; min-height: 24px; display: inline-flex; align-items: center; gap: 6px;
+                     max-width: 100%; text-align: start; overflow-wrap: anywhere; }
   .dbLegend button[aria-pressed="true"] { font-weight: 650; text-decoration: underline; }
   .dbSwatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; flex: none; }
   /* A line series' swatch is a short line, so a legend tells lines from bars (2026-12-14). */
