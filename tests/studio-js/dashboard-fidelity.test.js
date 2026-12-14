@@ -70,7 +70,7 @@ function chart(raw, rows, options) {
 test("every series of a chart is read with its kind, not the first as bars", () => {
   const { spec, table } = chart({ categoryType: "features", datasets: [statDs([])], chartConfig: { stackedType: "sideBySide", series: [
     { type: "barSeries", x: "day", y: "cases", name: "New cases", fillSymbol: { color: [190, 210, 255, 255] } },
-    { type: "lineSeries", x: "day", y: "avg7", name: "7-day average", lineSymbol: { color: [0, 112, 255, 255] } },
+    { type: "lineSeries", x: "day", y: "avg7", name: "7-day average", lineSymbol: { color: [0, 112, 255, 255] }, showArea: false },
   ], axes: [] } }, [{ day: "a", cases: 3, avg7: 2.5 }, { day: "b", cases: 5, avg7: 3 }]);
   assert.deepEqual(spec.series.map(x => x.kind), ["bar", "line"]);
   assert.deepEqual(table.series.map(x => x.name), ["New cases", "7-day average"]);

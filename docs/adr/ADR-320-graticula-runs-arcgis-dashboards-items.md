@@ -330,3 +330,91 @@ ArcGIS keeps a URL parameter as a separate source, combined with the selector by
 and the *Filtered by* line names it. Showing it in the selector would make it look like a choice the viewer can undo
 there, which it is not. Left as minor: an error per line for header links, the meaning of *Columns*, where focus
 goes after a widget's *Clear*, and part of the copy notes.
+
+## 13. Amendment of 2026-12-15 — a chart's second series, stacking and tabs in the designer
+
+The owner said on 2026-12-15 *"devam et, ikinci seri ve sekmelerle başla : gece"* — go on, start with the second
+series and tabs, overnight. That is the largest part of D-501 still open after §12. Measured against the same 521
+items first ([research/dashboards-corpus.md](../research/dashboards-corpus.md) §6):
+
+- **Series.** 403 serial charts. 74 split one statistic by a second field (`splitBy`), and every split chart is
+  `groupByValues`. 25 draw two or more series without a split, and every one of those is `categoryType: "features"`:
+  no statistic and no grouping, ordered by the category, each series a numeric field. 11 of them mix bars and a line.
+  No chart draws two statistics of a grouped dataset side by side, so the designer does not offer it.
+- **Stacking.** 40 charts stack; 38 of them are bars.
+- **Tabs.** 105 items use 175 tab sets; 645 of their 658 children carry a `tabName`.
+- **Groups.** 71 items use 423 `groupLayoutElement`s, which the runtime did not read. A widget inside one had no cell:
+  735 cells were missing across the corpus, desktop and phone. A group is now read as a stack, which ArcGIS was
+  observed to draw it as, and 13 cells are missing, all in one item whose layout names widgets it does not have.
+  This was a runtime fault, found by measuring for the designer, and it is fixed in the runtime.
+
+What the designer edits now:
+
+1. **A chart's mode.** *One statistic per category* (grouped), the same *split by* a second field, or *several fields
+   per feature*. A chart of fields keeps its own shape and is not edited here.
+2. **A split.** The designer asks the layer for the split field's values, most frequent first, and writes a series
+   for each, up to 12. A value beyond them is drawn by the template `splitBy.missingSeriesTemplate`, in grey, which is
+   the shape all 74 split charts write.
+3. **Several fields.** A category field and a list of series, each a numeric field with its name and its kind (bars or
+   a line), added and removed in the form. Two series may read the same field; each keeps an id of its own.
+4. **Stacking.** Side by side, stacked or 100 %, offered when two or more series are drawn as bars, or a split is.
+5. **Tabs.** *Show as tabs with* another widget, from either widget's *Place* section, or *As a tab beside* when a
+   widget is added. In tabs, a widget's *Place* names its tab and moves it left or right, and *Take out of the tabs*
+   puts it back after them. The designer opens a hidden tab when the widget in it is chosen.
+
+**Checked:** Node tests (`dashboard-series-tabs.test.js`, 15 tests). On the local fixture, in headless Chrome at 1440
+and 390 px: a split, then a features chart of two series, stacked; a date category drawn as dates; tabs made, renamed,
+moved and taken apart; a widget added as a tab; saved and opened in the viewer without an error. A corpus item with
+groups drew with no widget unplaced, where the runtime before this drew 22 widgets as unplaced.
+
+**ArcGIS opens what the designer now writes.** Checked on the test portal (Enterprise 2025.2), headless Chrome, items
+tagged `graticula-test` and deleted after. The dashboard was built by `dashboard-core.js` itself: a split chart,
+stacked; a features chart of two bar series, stacked; a line series written with `showArea: false`; the second and third
+in a `tabsLayoutElement` with tab names. The Dashboards app drew it without an error, showed both tabs and switched
+between them. Three things were learned there and are acted on:
+
+- **ArcGIS stacked the split chart only when `stackedType` was on its series and its template**, not on the chart
+  alone; with the chart alone its bars stayed side by side, and `stacked100` too. The features chart stacked either
+  way. The designer now writes it on all three. 25 split charts of the corpus write it on the chart alone, so ArcGIS
+  may draw them side by side; Graticula's viewer stacks them as written, and that is left as it is, because this was
+  seen on one version and the corpus's charts carry a newer `chartConfig` version than the portal writes.
+- **A `lineSeries` without `showArea` is filled to the axis and drawn with point markers**, and one with
+  `showArea: false` is a line alone. This replaces §12's reading, which had put the fill down to a missing
+  `fillSymbol`. The viewer now fills such a line; the markers are not drawn, and are left in D-647.
+- The designer writes `showArea: false`, `lineSmoothed: false` and `markerVisible: false` on a line, which is what an
+  author who chose *line* expects.
+
+**INFERRED, for confirmation:**
+
+1. Stacking is offered only for bars (38 of 40 stacked charts are bars; the other two are in one item).
+2. A split writes at most 12 series; the rest are drawn grey by the template.
+3. A new tab is named after its widget.
+4. *Take out of the tabs* places the widget after the tab set, at the tab set's size.
+5. A features chart starts on the layer's first date field as its category, or its first text field if it has none, with
+   its first number field as the one series.
+6. Where an author's header text or title colour would be unreadable on the colour Graticula actually draws behind it
+   (a white title meant for a background image this page does not draw), the theme's ink is used instead, at 4.5:1 for
+   text and 3:1 for a title.
+
+**Reviewed by the UX lead the same night** (verdict *rework*; keyboard only, 1440 and 390 px, light and dark; focus and
+the live region held through every redraw). Fixed and checked again on the fixture:
+
+- **A stacking choice outlived its control.** Stacked to 100 %, then drawn as a line, a split chart kept a 0–100 % axis
+  with its readings plotted as per cent, and the control that would undo it was gone. Any change that leaves fewer
+  than two series drawn as bars now puts the chart back to side by side, and the designer says so.
+- Under an author's header colours, the header's buttons took the author's white text on their white ground; they
+  keep the theme's ink.
+- *Add a series* repeated a field once every number field was drawn; it is now off, with a hint saying why.
+- *Remove* is not offered on the only series; an error about one widget is cleared when another is chosen; a long
+  series name wraps in the legend; a tab's focus ring is no longer cut by the tab strip; an empty tab name shows the
+  widget's name as its placeholder; the first and last tab's move buttons say they cannot move; the size buttons of a
+  tab set say they size the tabs; the tab strip has a name; identifier fields are not offered as a category.
+
+Two findings were **not taken**:
+
+- That the viewer draw a chart stacked with fewer than two bar series as side by side, since saved items may carry
+  it. The viewer draws what an item says, and what ArcGIS draws for one series stacked to 100 % was not measured;
+  making that guess here would make the viewer disagree with the item it reads. The designer can no longer write it.
+- That *Split into series by* leave out whole-number fields. The designer cannot tell a measure from a code — a year,
+  a class, a count of floors are whole numbers that are good to split by — and the preview shows a poor split at once.
+

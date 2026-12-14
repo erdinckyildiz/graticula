@@ -520,8 +520,13 @@
     selected folder's services on the right, and layers only when a service is opened. What is
     not taken is the parts that describe a product we are not — no thumbnails, no instance
     counts, because there is no instance pool (ADR-031 §2a).
+
+    <b>Not `on` in the markup — 2026-12-14, the owner:</b> *"Groups'a geçince services bir saniyeliğine
+    görünüyor."* No view is shown until `route()` chooses one. The boot shows `#app` and then waits for
+    the health check and the catalogue before routing, so a static `on` here put Server's Services in
+    front of every full page load for that wait — Studio's Groups included, a surface with no Services.
   -->
-  <section class="view on" id="view-services">
+  <section class="view" id="view-services">
     <!--
       <b>A page says what it is.</b> Owner brief 2026-08-17: a strong heading and a secondary line.
       It earns its space here — this console had eight screens distinguishable only by which table

@@ -214,16 +214,26 @@
     };
   }
 
-  /** A layout element as the model holds it: stack (`dir` col | row), tabs, or item. */
+  /**
+   * A layout element as the model holds it: stack (`dir` col | row), tabs, or item. A `groupLayoutElement` is a stack:
+   * the Dashboards app writes one where several widgets share a tab or a cell (71 of 521 items, 423 groups; before
+   * 2026-12-15 each was drawn as a missing widget). Any element a tab holds may carry the tab's name.
+   */
   function normaliseLayout(e) {
     const size = { width: Number(e.width) || 1, height: Number(e.height) || 1 };
-    if (e.type === "stackLayoutElement") {
-      return { kind: "stack", dir: e.orientation === "row" ? "row" : "col", ...size, children: list(e.elements).filter(isObject).map(normaliseLayout), raw: e };
+    const tabName = typeof e.tabName === "string" ? e.tabName : null;
+    if (isStackType(e.type)) {
+      return { kind: "stack", dir: e.orientation === "row" ? "row" : "col", tabName, ...size, children: list(e.elements).filter(isObject).map(normaliseLayout), raw: e };
     }
     if (e.type === "tabsLayoutElement") {
-      return { kind: "tabs", ...size, children: list(e.elements).filter(isObject).map(normaliseLayout), raw: e };
+      return { kind: "tabs", tabName, ...size, children: list(e.elements).filter(isObject).map(normaliseLayout), raw: e };
     }
-    return { kind: "item", id: typeof e.id === "string" ? e.id : null, tabName: typeof e.tabName === "string" ? e.tabName : null, ...size, raw: e };
+    return { kind: "item", id: typeof e.id === "string" ? e.id : null, tabName, ...size, raw: e };
+  }
+
+  /** A layout element that lays its children side by side or one under another. */
+  function isStackType(type) {
+    return type === "stackLayoutElement" || type === "groupLayoutElement";
   }
 
   /** Every widget id a layout places, in reading order: a column's children left to right, a row's top to bottom. */
@@ -904,6 +914,19 @@
     };
   }
 
+  /**
+   * A current-family series' kind. A `lineSeries` is an area when `showArea` is on and its `areaColor` is not fully
+   * transparent, and when `showArea` is not written at all: ArcGIS Dashboards filled the area under such a line
+   * (seen 2026-12-14, D-647; every line of the corpus writes `showArea`, the designer before 2026-12-15 did not).
+   * `lineSmoothed` makes it a smooth line.
+   */
+  function currentSeriesKind(x) {
+    if (!isObject(x) || x.type !== "lineSeries") return seriesKind(isObject(x) ? x.type : "");
+    const clear = Array.isArray(x.areaColor) && x.areaColor.length > 3 && Number(x.areaColor[3]) === 0;
+    if (x.showArea === undefined || (x.showArea === true && !clear)) return "area";
+    return x.lineSmoothed === true ? "smooth" : "line";
+  }
+
   /** A series kind from either family's type: `bar`, `line`, `smooth` or `area`. */
   function seriesKind(type, fillAlphas) {
     const t = String(type || "");
@@ -923,12 +946,12 @@
       const own = series.filter(x => x.id !== "__split-by-template__");
       if (splitField) {
         const template = isObject(w.splitBy) && isObject(w.splitBy.missingSeriesTemplate) ? w.splitBy.missingSeriesTemplate : own[0] || {};
-        return [{ key: null, split: true, kind: seriesKind(template.type),
+        return [{ key: null, split: true, kind: currentSeriesKind(template),
           colours: new Map(own.map(x => [String(x.y), colourOf((x.fillSymbol || x.lineSymbol || {}).color)]).filter(e => e[1])),
           names: new Map(own.map(x => [String(x.y), x.name || String(x.y)])) }];
       }
-      return own.map((x, i) => ({ key: `s${i}`, name: typeof x.name === "string" ? x.name : "", kind: seriesKind(x.type),
-        colour: colourOf(((seriesKind(x.type) === "bar" ? x.fillSymbol : x.lineSymbol) || x.fillSymbol || x.lineSymbol || {}).color),
+      return own.map((x, i) => ({ key: `s${i}`, name: typeof x.name === "string" ? x.name : "", kind: currentSeriesKind(x),
+        colour: colourOf(((currentSeriesKind(x) === "bar" ? x.fillSymbol : x.lineSymbol) || x.fillSymbol || x.lineSymbol || {}).color),
         field: x.y || null }));
     }
     if (splitField) {
@@ -1887,7 +1910,7 @@
     const dir = side === "above" || side === "below" ? "row" : "col";
     const after = side === "right" || side === "below";
     const parent = hit.parent;
-    if (parent.type === "stackLayoutElement" && parent.orientation === dir) {
+    if (isStackType(parent.type) && parent.orientation === dir) {
       const along = dir === "row" ? "height" : "width";
       const half = (Number(hit.node[along]) || 1 / parent.elements.length) / 2;
       hit.node[along] = half;
@@ -1950,14 +1973,15 @@
     for (const child of node.elements) pruneLayout(child, id);
     node.elements = node.elements.filter(e => e.type === "itemLayoutElement" || list(e.elements).length);
     node.elements = node.elements.map(e => {
-      if (e.type === "stackLayoutElement" && e.elements.length === 1) {
+      if (isStackType(e.type) && e.elements.length === 1) {
         const only = e.elements[0];
         only.width = e.width; only.height = e.height;
+        if (typeof e.tabName === "string" && typeof only.tabName !== "string") only.tabName = e.tabName;
         return only;
       }
       return e;
     });
-    if (node.type === "stackLayoutElement") normaliseFractions(node);
+    if (isStackType(node.type)) normaliseFractions(node);
   }
 
   /** Moves a widget one place earlier (-1) or later (+1) among its siblings. */
@@ -1980,7 +2004,7 @@
     const { root } = containers(raw);
     let hit = findElement(root, id);
     if (hit && hit.parent && hit.parent.type === "tabsLayoutElement") hit = findParentOf(root, hit.parent);
-    if (!hit || !hit.parent || hit.parent.type !== "stackLayoutElement" || hit.parent.elements.length < 2) return false;
+    if (!hit || !hit.parent || !isStackType(hit.parent.type) || hit.parent.elements.length < 2) return false;
     const along = hit.parent.orientation === "row" ? "height" : "width";
     normaliseFractions(hit.parent);
     const others = hit.parent.elements.filter(e => e !== hit.node);
@@ -1991,6 +2015,329 @@
     hit.node[along] = next;
     for (const e of others) e[along] = Math.max(0.05, e[along] - change * (room > 0 ? e[along] / room : 1 / others.length));
     normaliseFractions(hit.parent);
+    return true;
+  }
+
+  // ------------------------------------------------------------------------------------------------ chart series (designer)
+
+  /** Colours for series in turn; the designer's own, chosen to stay apart for colour-blind readers. */
+  const SERIES_COLOURS = [[31, 95, 168], [184, 66, 46], [47, 122, 85], [146, 98, 13], [107, 63, 160], [11, 97, 87], [196, 110, 20], [90, 90, 90]];
+  /** The most series the designer writes for a split: ArcGIS draws the rest from the template, in one colour. */
+  const MAX_SPLIT_SERIES = 12;
+  const SPLIT_TEMPLATE = "__split-by-template__";
+
+  function mainDataset(w) {
+    if (!Array.isArray(w.datasets)) w.datasets = [];
+    let main = w.datasets.find(d => isObject(d) && d.name === "main");
+    if (!main) { main = { type: "serviceDataset", name: "main", groupByFields: [], orderByFields: [], statisticDefinitions: [], outFields: ["*"] }; w.datasets.push(main); }
+    return main;
+  }
+
+  function chartConfigOf(w) {
+    if (!isObject(w.chartConfig)) w.chartConfig = { version: "9.7.0", type: "chart", series: [] };
+    if (!Array.isArray(w.chartConfig.series)) w.chartConfig.series = [];
+    return w.chartConfig;
+  }
+
+  /**
+   * How a serial chart's series are made, as the designer edits it: `grouped` (one statistic per category value),
+   * `split` (one series per value of a second field), `features` (each feature a category, each series a numeric
+   * field) or `fields` (each field a category; read, not edited). Measured 2026-12-15: every current-family chart with
+   * several series and no split is a `features` chart.
+   */
+  function chartMode(w) {
+    if (w.categoryType === "features") return "features";
+    if (w.categoryType === "fields") return "fields";
+    return isObject(w.splitBy) && w.splitBy.fieldName ? "split" : "grouped";
+  }
+
+  /** `bar` or `line`, from a series the chart has. */
+  function seriesDrawnAs(x) {
+    return isObject(x) && x.type === "lineSeries" ? "line" : "bar";
+  }
+
+  /**
+   * A current-family series as the designer writes it. A line writes `showArea: false`, because ArcGIS fills under a
+   * line that does not say (D-647), and `lineSmoothed: false`; the corpus writes both on every line.
+   */
+  function seriesJson(kind, id, name, x, y, rgb) {
+    const color = [...rgb.slice(0, 3), 255];
+    const out = { type: kind === "line" ? "lineSeries" : "barSeries", id: String(id), name: String(name), x: String(x || ""), y: String(y || ""),
+      dataTooltipVisible: true, dataTooltipReverseColor: true };
+    if (kind === "line") Object.assign(out, { lineSymbol: { type: "esriSLS", style: "esriSLSSolid", width: 2, color }, showArea: false, lineSmoothed: false, markerVisible: false });
+    else out.fillSymbol = { type: "esriSFS", style: "esriSFSSolid", color, outline: { type: "esriSLS", style: "esriSLSSolid", color, width: 1 } };
+    return out;
+  }
+
+  function seriesColour(i) {
+    return SERIES_COLOURS[i % SERIES_COLOURS.length];
+  }
+
+  /** The statistic's output name a grouped or split chart draws. */
+  function statisticOut(w) {
+    const stat = list(mainDataset(w).statisticDefinitions)[0];
+    return stat && stat.outStatisticFieldName ? stat.outStatisticFieldName : "value";
+  }
+
+  /**
+   * Splits a grouped chart into one series per value of `field` (`values` the field's values, as the layer answered),
+   * or, with no field, makes it one series again. The dataset groups by the category and then the field, the series
+   * are named and keyed by the value, and `splitBy.missingSeriesTemplate` draws a value the list does not have — the
+   * shape all 74 split charts of the corpus write.
+   */
+  function splitChart(w, field, values = []) {
+    const main = mainDataset(w);
+    const cfg = chartConfigOf(w);
+    const category = list(main.groupByFields)[0] || "";
+    const y = statisticOut(w);
+    const before = cfg.series.find(x => isObject(x) && x.id !== SPLIT_TEMPLATE) || (isObject(w.splitBy) ? w.splitBy.missingSeriesTemplate : null);
+    const kind = seriesDrawnAs(before);
+    w.categoryType = "groupByValues";
+    if (!field) {
+      delete w.splitBy;
+      main.groupByFields = category ? [category] : [];
+      main.orderByFields = category ? [`${y} DESC`] : [];
+      cfg.series = [seriesJson(kind, "main", "main", category, y, seriesColour(0))];
+      return settleStacking(w);
+    }
+    main.groupByFields = category ? [category, field] : [field];
+    main.orderByFields = category ? [`${category} asc`] : [];
+    w.splitBy = { fieldName: field, missingSeriesTemplate: seriesJson(kind, SPLIT_TEMPLATE, SPLIT_TEMPLATE, category, y, [140, 140, 140]) };
+    cfg.series = list(values).filter(v => v !== null && v !== undefined && v !== "").slice(0, MAX_SPLIT_SERIES)
+      .map((v, i) => seriesJson(kind, String(v), String(v), category, String(v), seriesColour(i)));
+    return settleStacking(w);
+  }
+
+  /**
+   * A date category is read as dates: `parseDates`, binned by `minPeriod` (a day unless the chart says otherwise), as
+   * the corpus's 94 grouped date charts and its features charts over a date write it. Another field is not.
+   */
+  function dateCategory(w, isDate) {
+    if (isDate) { w.parseDates = true; if (!w.minPeriod) w.minPeriod = "DD"; }
+    else w.parseDates = false;
+  }
+
+  /** A grouped or split chart's category field, in the dataset, every series and the split template. */
+  function setChartCategory(w, field, isDate = false) {
+    dateCategory(w, isDate);
+    const main = mainDataset(w);
+    const split = chartMode(w) === "split" ? w.splitBy.fieldName : null;
+    main.groupByFields = field ? (split ? [field, split] : [field]) : (split ? [split] : []);
+    main.orderByFields = field ? (split ? [`${field} asc`] : [`${statisticOut(w)} DESC`]) : [];
+    for (const x of chartConfigOf(w).series) if (isObject(x)) x.x = field || "";
+    if (split && isObject(w.splitBy.missingSeriesTemplate)) w.splitBy.missingSeriesTemplate.x = field || "";
+    return w;
+  }
+
+  /**
+   * After the statistic is renamed: a grouped chart's one series reads it; a split chart's series read their values,
+   * so only the template does.
+   */
+  function renameChartStatistic(w, before, after) {
+    const cfg = chartConfigOf(w);
+    if (chartMode(w) === "split") {
+      if (isObject(w.splitBy.missingSeriesTemplate)) w.splitBy.missingSeriesTemplate.y = after;
+    } else if (cfg.series[0]) cfg.series[0].y = after;
+    const main = mainDataset(w);
+    main.orderByFields = list(main.orderByFields).map(o => String(o).split(" ")[0] === before ? String(o).replace(before, after) : o);
+    return w;
+  }
+
+  /**
+   * Makes a chart of features: each feature a category on `category`, each of `series` (`{ field, name, kind }`) a
+   * numeric field drawn as bars or a line. The dataset asks for the features, ordered by the category, as the
+   * corpus's 25 such charts do.
+   */
+  function featureSeries(w, category, series, isDate = false) {
+    const main = mainDataset(w);
+    const cfg = chartConfigOf(w);
+    w.categoryType = "features";
+    dateCategory(w, isDate);
+    delete w.splitBy;
+    main.groupByFields = [];
+    main.statisticDefinitions = [];
+    main.outFields = ["*"];
+    main.orderByFields = category ? [`${category} asc`] : [];
+    // Each series keeps an id of its own: two series may read one field (a bar and a line of it).
+    const ids = new Set();
+    const idFor = field => { let id = field; for (let n = 2; ids.has(id); n++) id = `${field}_${n}`; ids.add(id); return id; };
+    cfg.series = list(series).filter(x => isObject(x) && x.field)
+      .map((x, i) => seriesJson(x.kind === "line" ? "line" : "bar", idFor(x.field), x.name || x.field, category, x.field, seriesColour(i)));
+    return settleStacking(w);
+  }
+
+  /** A features chart's series as the designer lists them: `{ field, name, kind }`. */
+  function featureSeriesOf(w) {
+    return list(chartConfigOf(w).series).filter(isObject).map(x => ({ field: x.y || "", name: typeof x.name === "string" ? x.name : "", kind: seriesDrawnAs(x) }));
+  }
+
+  /** Makes a chart grouped again: one statistic per value of `category`. */
+  function groupedChart(w, category, statistic, isDate = false) {
+    const main = mainDataset(w);
+    const cfg = chartConfigOf(w);
+    const kind = seriesDrawnAs(cfg.series[0]);
+    w.categoryType = "groupByValues";
+    dateCategory(w, isDate);
+    delete w.splitBy;
+    main.statisticDefinitions = [statistic];
+    main.groupByFields = category ? [category] : [];
+    main.orderByFields = category ? [`${statistic.outStatisticFieldName} DESC`] : [];
+    cfg.series = [seriesJson(kind, "main", "main", category, statistic.outStatisticFieldName, seriesColour(0))];
+    return settleStacking(w);
+  }
+
+  /** Draws every series (and the split template) as bars or as a line, keeping each one's colour. */
+  function setSeriesKind(w, kind) {
+    const all = [...chartConfigOf(w).series, ...(isObject(w.splitBy) && isObject(w.splitBy.missingSeriesTemplate) ? [w.splitBy.missingSeriesTemplate] : [])];
+    for (const x of all) {
+      if (!isObject(x) || x.type === "pieSeries") continue;
+      const colour = (x.fillSymbol && x.fillSymbol.color) || (x.lineSymbol && x.lineSymbol.color) || [...seriesColour(0), 255];
+      const fresh = seriesJson(kind, x.id, x.name, x.x, x.y, colour);
+      for (const k of ["fillSymbol", "lineSymbol", "showArea", "lineSmoothed", "markerVisible", "areaColor", "markerSymbol"]) delete x[k];
+      Object.assign(x, fresh, { id: x.id, name: x.name });
+    }
+    return settleStacking(w);
+  }
+
+  /**
+   * `sideBySide`, `stacked` or `stacked100`, on the chart, on every series and on the split template. ArcGIS
+   * Dashboards was measured on 2026-12-15 to stack a split chart only when its series carry it too — written on the
+   * chart alone, the bars stayed side by side — so it goes everywhere.
+   */
+  function setStacking(w, value) {
+    const v = value === "stacked" || value === "stacked100" ? value : "sideBySide";
+    const cfg = chartConfigOf(w);
+    cfg.stackedType = v;
+    for (const x of [...cfg.series, ...(isObject(w.splitBy) ? [w.splitBy.missingSeriesTemplate] : [])]) if (isObject(x) && x.type !== "pieSeries") x.stackedType = v;
+    return w;
+  }
+
+  /**
+   * Whether stacking is worth offering: two bar series or more. Stacking stacks bars, and lines are drawn over them —
+   * 38 of the corpus's 40 stacked charts are bars (INFERRED for the other two, both in one item, which stack lines).
+   */
+  function stackable(w) {
+    const mode = chartMode(w);
+    const all = list(chartConfigOf(w).series).filter(x => isObject(x) && x.id !== SPLIT_TEMPLATE);
+    if (mode === "split") return seriesDrawnAs(all[0] || w.splitBy.missingSeriesTemplate) === "bar";
+    return mode === "features" && all.filter(x => seriesDrawnAs(x) === "bar").length > 1;
+  }
+
+  /**
+   * After the series change: the chart's stacking written again on every series, or put back to side by side when the
+   * chart can no longer be stacked — a choice the form no longer shows must not go on drawing (a split at 100 %
+   * turned into lines stayed at 100 %, found in review 2026-12-15).
+   */
+  function settleStacking(w) {
+    return setStacking(w, stackable(w) ? chartConfigOf(w).stackedType : "sideBySide");
+  }
+
+  /** The chart's stacking as the designer shows it. */
+  function stackingOf(w) {
+    const v = isObject(w.chartConfig) ? w.chartConfig.stackedType : "";
+    return v === "stacked" || v === "stacked100" ? v : "sideBySide";
+  }
+
+  // ------------------------------------------------------------------------------------------------ tabs (designer)
+
+  /** The elements from the root to the item holding `id`, or null. */
+  function pathTo(node, id, trail = []) {
+    if (!isObject(node)) return null;
+    const here = [...trail, node];
+    if (node.type === "itemLayoutElement" && node.id === id) return here;
+    for (const child of list(node.elements)) {
+      const hit = pathTo(child, id, here);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  /** The tabs a widget is in: `{ tabs, tab, index }`, `tab` the element the tabs hold (the item or its group), or null. */
+  function tabOf(raw, id) {
+    const path = pathTo(containers(raw).root, id);
+    if (!path) return null;
+    for (let i = path.length - 2; i >= 0; i--) {
+      if (path[i].type === "tabsLayoutElement") return { tabs: path[i], tab: path[i + 1], index: path[i].elements.indexOf(path[i + 1]) };
+    }
+    return null;
+  }
+
+  /**
+   * Shows `otherId` as a tab beside `id`: as the last tab of the tabs `id` is in, or in new tabs at `id`'s place that
+   * hold the two. The other widget leaves its place. `names` gives each new tab its name (a widget's own name, by the
+   * designer). Answers false when either is not in the layout or they are already in the same tabs.
+   */
+  function tabWith(raw, id, otherId, names = {}, random = Math.random) {
+    if (!id || !otherId || id === otherId) return false;
+    const { root } = containers(raw);
+    if (!findElement(root, id) || !findElement(root, otherId)) return false;
+    const mine = tabOf(raw, id);
+    const theirs = tabOf(raw, otherId);
+    if (mine && theirs && mine.tabs === theirs.tabs) return false;
+    pruneLayout(root, otherId);
+    const item = { type: "itemLayoutElement", id: otherId, width: 1, height: 1, tabName: String(names[otherId] || "") };
+    const now = tabOf(raw, id);
+    if (now) { now.tabs.elements.push(item); return true; }
+    const hit = findElement(root, id);
+    if (!hit || !hit.parent) return false;
+    const tabs = { type: "tabsLayoutElement", id: newId(random), width: hit.node.width, height: hit.node.height, elements: [hit.node, item] };
+    hit.node.width = 1; hit.node.height = 1;
+    if (typeof hit.node.tabName !== "string" || !hit.node.tabName) hit.node.tabName = String(names[id] || "");
+    hit.parent.elements.splice(hit.index, 1, tabs);
+    return true;
+  }
+
+  /** Names the tab a widget is in. */
+  function renameTab(raw, id, name) {
+    const t = tabOf(raw, id);
+    if (!t) return false;
+    t.tab.tabName = String(name || "");
+    return true;
+  }
+
+  /** Moves the tab a widget is in one place earlier (-1) or later (+1). */
+  function moveTab(raw, id, by) {
+    const t = tabOf(raw, id);
+    if (!t) return false;
+    const to = t.index + by;
+    if (to < 0 || to >= t.tabs.elements.length) return false;
+    t.tabs.elements.splice(t.index, 1);
+    t.tabs.elements.splice(to, 0, t.tab);
+    return true;
+  }
+
+  /**
+   * Takes a widget out of its tabs and places it right after them, in the tabs' own parent. Tabs left with one tab
+   * become that tab's content; tabs left with none are removed.
+   */
+  function untab(raw, id) {
+    const t = tabOf(raw, id);
+    if (!t) return false;
+    const { root } = containers(raw);
+    const tabs = t.tabs;
+    pruneLayout(root, id);
+    let holder = findParentOf(root, tabs);
+    const item = { type: "itemLayoutElement", id, width: 1, height: 1 };
+    if (!holder || !holder.parent) {
+      // The tabs were the root's only content and are gone, or never had a parent: the widget goes to the root.
+      if (!Array.isArray(root.elements)) root.elements = [];
+      root.elements.push(item);
+      rebalance(root);
+      return true;
+    }
+    const parent = holder.parent;
+    let at = holder.index;
+    if (tabs.elements.length === 1) {
+      const only = tabs.elements[0];
+      delete only.tabName;
+      only.width = tabs.width; only.height = tabs.height;
+      parent.elements.splice(at, 1, only);
+    }
+    const along = parent.orientation === "row" ? "height" : "width";
+    item[along] = 1 / (parent.elements.length + 1);
+    item[along === "height" ? "width" : "height"] = 1;
+    parent.elements.splice(at + 1, 0, item);
+    if (isStackType(parent.type)) normaliseFractions(parent);
     return true;
   }
 
@@ -2159,6 +2506,9 @@
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     emptySelection, renamedFilter, constraintMoment, shifted, addressValues, urlSelection, urlSelections, dateOptions, downloads, csv, fileName,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
+    isStackType, currentSeriesKind, chartMode, seriesDrawnAs, seriesJson, splitChart, setChartCategory, renameChartStatistic,
+    featureSeries, featureSeriesOf, groupedChart, setSeriesKind, setStacking, stackingOf, stackable, MAX_SPLIT_SERIES,
+    tabOf, tabWith, renameTab, moveTab, untab, findParentOf,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;
