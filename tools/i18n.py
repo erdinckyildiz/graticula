@@ -61,6 +61,9 @@ def is_word(text, markup=False):
     # Code the reader mistook for text, where a regular expression or a quote in a comment put it out of step.
     if not markup and re.search(r"\$\{|\)\s*;|;\s*else\b|\.push\(|\.has\(|^\W*[\)\];,]|\(UX sweep|\bADR-\d+\b.*\bfinding\b|^\"\]|\|\|$", t):
         return False
+    # A field and a direction, as an orderByFields clause writes them ("N DESC", "COUNT_KIND ASC"): a query's, never read.
+    if re.fullmatch(r"[A-Z_][A-Z0-9_]* (ASC|DESC)", t):
+        return False
     letters = sum(ch.isalpha() for ch in t)
     if letters < 2:
         return False

@@ -214,7 +214,17 @@
 
   function markChosen() {
     for (const f of document.querySelectorAll(".dbWidget.selected-in-designer")) f.classList.remove("selected-in-designer");
-    if (chosen) document.querySelector(`.dbWidget[data-widget="${CSS.escape(chosen)}"]`)?.classList.add("selected-in-designer");
+    const frame = chosen ? document.querySelector(`.dbWidget[data-widget="${CSS.escape(chosen)}"]`) : null;
+    if (!frame) return;
+    frame.classList.add("selected-in-designer");
+    // A widget in a tab that is not shown: its tab is opened, outer tabs first, so the author sees what they chose.
+    for (let hidden = frame.closest(".dbTabPanel[hidden]"), guard = 0; hidden && guard < 8; hidden = frame.closest(".dbTabPanel[hidden]"), guard++) {
+      let outer = hidden;
+      for (let up = hidden.parentElement && hidden.parentElement.closest(".dbTabPanel[hidden]"); up; up = up.parentElement && up.parentElement.closest(".dbTabPanel[hidden]")) outer = up;
+      const tab = document.getElementById(outer.getAttribute("aria-labelledby"));
+      if (!tab) break;
+      tab.click();
+    }
   }
 
   /** Something changed: the dashboard is drawn again and the panel says it is unsaved. */
@@ -365,7 +375,7 @@
   /** The places a widget of this kind can be added (UX review D9): selectors in the header or the layout, others in the layout. */
   function whereOptions(type, w) {
     const beside = w && !SELECTOR.has(w.type) && !isHeaderWidget(w.id)
-      ? `<option value="right">Right of “${h(w.name)}”</option><option value="below">Below “${h(w.name)}”</option>` : "";
+      ? `<option value="right">Right of “${h(w.name)}”</option><option value="below">Below “${h(w.name)}”</option><option value="tab">As a tab beside “${h(w.name)}”</option>` : "";
     // The side panel is offered in the current family, which names it `sidebar` (44 items of the corpus).
     const side = page && page.state.raw.desktopView ? `<option value="side">In the side panel</option>` : "";
     return SELECTOR.has(type)
@@ -401,19 +411,14 @@
 
     if (DATA.has(w.type)) html += await sourceField(raw, source);
 
-    if (["indicatorWidget", "gaugeWidget", "serialChartWidget", "pieChartWidget"].includes(w.type) && source) {
+    if (["indicatorWidget", "gaugeWidget", "pieChartWidget"].includes(w.type) && source) {
       html += `<div class="field"><label for="ddStat">Statistic</label><select id="ddStat">${STATISTICS.map(([k, l]) => `<option value="${k}"${stat && stat.statisticType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="field"><label for="ddStatField">Of the field</label><select id="ddStatField">${fieldOptions("stat", !(stat && stat.statisticType === "count") && !!stat, stat ? stat.onStatisticField : "")}</select></div>`;
     }
-    if (["serialChartWidget", "pieChartWidget", "categorySelectorWidget"].includes(w.type) && source) {
+    if (["pieChartWidget", "categorySelectorWidget"].includes(w.type) && source) {
       html += `<div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, (main.groupByFields || [])[0] || "")}</select></div>`;
     }
-    if (w.type === "serialChartWidget" && source) {
-      // Bars or lines: the two series types the current family writes (756 and 141 series of the corpus). Smoothed
-      // lines and areas exist only in the classic family's graphs, so the designer does not write them (INFERRED).
-      const kind = ((w.chartConfig && w.chartConfig.series) || []).some(x => x && x.type === "lineSeries") ? "line" : "bar";
-      html += `<div class="field"><label for="ddSeriesKind">Drawn as</label><select id="ddSeriesKind"><option value="bar"${kind === "bar" ? " selected" : ""}>Bars</option><option value="line"${kind === "line" ? " selected" : ""}>A line</option></select></div>`;
-    }
+    if (w.type === "serialChartWidget" && source) html += chartForm(w, fields, fieldOptions, identifier, stat);
     if (w.type === "categorySelectorWidget") {
       const shown = w.displayType === "button_bar" ? "button_bar" : w.presentationMode === "dropdown" || !w.displayType ? "dropdown" : "list";
       html += `<div class="field"><label for="ddCatShow">Shown as</label><select id="ddCatShow">${[["dropdown", "A drop-down"], ["list", "A list"], ["button_bar", "A row of buttons"]].map(([k, l]) => `<option value="${k}"${shown === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
@@ -489,19 +494,113 @@
     if (SOURCE_CAPABLE.has(w.type)) html += await targetsField(raw, w);
 
     const headerOne = isHeaderWidget(w.id);
-    const holder = headerOne ? null : D.findElement(D.containers(raw).root, w.id);
-    const across = holder && holder.parent && holder.parent.type === "stackLayoutElement" ? holder.parent.orientation : null;
+    const { root } = D.containers(raw);
+    const holder = headerOne ? null : D.findElement(root, w.id);
+    const tab = headerOne ? null : D.tabOf(raw, w.id);
+    // Sizes are the tabs' own when the widget is a tab of its own; in a tab with others, its place among them.
+    const sized = holder && holder.parent && holder.parent.type === "tabsLayoutElement" ? D.findParentOf(root, holder.parent) : holder;
+    const across = sized && sized.parent && D.isStackType(sized.parent.type) ? sized.parent.orientation : null;
     const [grow, shrink] = across === "row" ? ["Taller", "Shorter"] : ["Wider", "Narrower"];
+    const layoutIds = new Set(D.layoutIds(D.read(raw).layout));
+    const sameTabs = id => { const t = D.tabOf(raw, id); return !!(tab && t && t.tabs === tab.tabs); };
+    const tabChoices = allWidgets(raw).filter(x => x.id !== w.id && layoutIds.has(x.id) && !sameTabs(x.id));
     html += `</fieldset>
       <fieldset><legend>Place</legend>
-        ${headerOne ? `<p class="hint">It is in the dashboard's header or side panel, which keep their selectors in order. A wide screen shows the side panel at the side; a phone shows both behind Filters.</p>` : `<div class="row">
-          <button type="button" id="ddEarlier">Move ${across === "row" ? "up" : "left"}</button><button type="button" id="ddLater">Move ${across === "row" ? "down" : "right"}</button>
+        ${headerOne ? `<p class="hint">It is in the dashboard's header or side panel, which keep their selectors in order. A wide screen shows the side panel at the side; a phone shows both behind Filters.</p>` : `
+        ${tab ? `<div class="field"><label for="ddTabName">Tab name</label><input id="ddTabName" type="text" maxlength="120" value="${h(tab.tab.tabName || "")}" aria-describedby="ddTabHint">
+          <p class="hint" id="ddTabHint">It is tab ${tab.index + 1} of ${tab.tabs.elements.length}. Viewers see one tab at a time.</p></div>` : ""}
+        <div class="row">
+          <button type="button" id="ddEarlier">${tab ? "Move tab left" : `Move ${across === "row" ? "up" : "left"}`}</button><button type="button" id="ddLater">${tab ? "Move tab right" : `Move ${across === "row" ? "down" : "right"}`}</button>
           ${across ? `<button type="button" id="ddWider">${grow}</button><button type="button" id="ddNarrower">${shrink}</button>` : ""}
+          ${tab ? `<button type="button" id="ddUntab">Take out of the tabs</button>` : ""}
         </div>
+        ${tabChoices.length ? `<div class="field"><label for="ddTabOther">${tab ? "Add a tab with" : "Show as tabs with"}</label>
+          <div class="row"><select id="ddTabOther" aria-describedby="ddTabOtherHint"><option value="">Choose a widget</option>${tabChoices.map(x => `<option value="${h(x.id)}">${h(x.name || D.typeName(x.type))}</option>`).join("")}</select>
+          <button type="button" id="ddTabAdd">${tab ? "Add the tab" : "Make tabs"}</button></div>
+          <p class="hint" id="ddTabOtherHint">The widget you choose leaves its place and becomes a tab here.</p></div>` : ""}
         <p class="hint ddPhoneOnly">Sizes apply on a wide screen; a phone stacks the widgets one under another.</p>`}
         <button type="button" class="danger" id="ddRemove">Remove this widget</button>
       </fieldset>`;
     return html;
+  }
+
+
+  /** Bars or a line, as a select's options. */
+  function kindOptions(kind) {
+    return `<option value="bar"${kind === "bar" ? " selected" : ""}>Bars</option><option value="line"${kind === "line" ? " selected" : ""}>A line</option>`;
+  }
+
+  /**
+   * A serial chart's data and series (ADR-320 §13). Bars or lines: the two series types the current family writes.
+   * Smoothed lines and areas exist only in the classic family's graphs, so the designer does not write them (INFERRED,
+   * §12). Categories come from grouped values — split into a series per value of a second field, or not — or from
+   * each feature, with a series per number field: the two ways the corpus's charts with several series are made.
+   */
+  function chartForm(w, fields, fieldOptions, identifier, stat) {
+    const mode = D.chartMode(w);
+    if (mode === "fields") {
+      return `<p class="hint">Its categories are fields of the layer, as ArcGIS writes them. This designer keeps them as they are.</p>`;
+    }
+    const features = mode === "features";
+    const main = (w.datasets || []).find(d => d.name === "main") || {};
+    const series = (w.chartConfig && w.chartConfig.series) || [];
+    let html = `<div class="field"><label for="ddChartMode">Categories from</label><select id="ddChartMode" aria-describedby="ddChartModeHint">
+        <option value="grouped"${features ? "" : " selected"}>Grouped values</option><option value="features"${features ? " selected" : ""}>Each feature</option></select>
+      <p class="hint" id="ddChartModeHint">${features ? "Each feature is a category; each series draws one of its number fields." : "Each value of a field is a category, with a statistic of its features."}</p></div>`;
+    if (!features) {
+      const category = (main.groupByFields || [])[0] || "";
+      const split = mode === "split" ? w.splitBy.fieldName : "";
+      const splitChoices = fields.filter(f => /String|SmallInteger|Integer/.test(f.type) && !identifier(f) && f.name !== category);
+      const kind = D.seriesDrawnAs(series.find(x => x && x.id !== "__split-by-template__") || (w.splitBy && w.splitBy.missingSeriesTemplate));
+      html += `<div class="field"><label for="ddStat">Statistic</label><select id="ddStat">${STATISTICS.map(([k, l]) => `<option value="${k}"${stat && stat.statisticType === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field"><label for="ddStatField">Of the field</label><select id="ddStatField">${fieldOptions("stat", !(stat && stat.statisticType === "count") && !!stat, stat ? stat.onStatisticField : "")}</select></div>
+        <div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, category)}</select></div>
+        <div class="field"><label for="ddSplit">Split into series by</label><select id="ddSplit" aria-describedby="ddSplitHint"><option value="">No split: one series</option>${splitChoices.map(f => `<option value="${h(f.name)}"${f.name === split ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
+          <p class="hint" id="ddSplitHint">${split ? `A series for each value of this field, up to ${D.MAX_SPLIT_SERIES}. A value added to the layer later is drawn in grey.` : "Each value of the field you choose becomes a series of its own, in its own colour."}</p></div>
+        <div class="field"><label for="ddSeriesKind">Drawn as</label><select id="ddSeriesKind">${kindOptions(kind)}</select></div>`;
+    } else {
+      const category = (series[0] && series[0].x) || String((main.orderByFields || [])[0] || "").split(" ")[0];
+      const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !identifier(f));
+      const plain = fields.filter(f => !/Geometry|Blob|Raster/.test(f.type));
+      html += `<div class="field"><label for="ddFeatCat">Category field</label><select id="ddFeatCat"><option value="">Choose a field</option>${plain.map(f => `<option value="${h(f.name)}"${f.name === category ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
+        <fieldset><legend>Series</legend>`;
+      D.featureSeriesOf(w).forEach((x, i) => {
+        const label = x.name || x.field || `${i + 1}`;
+        html += `<div class="ddSeries" role="group" aria-labelledby="ddSerHead-${i}"><p class="ddSeriesHead" id="ddSerHead-${i}">Series ${i + 1}</p>
+          <div class="row"><div class="field"><label for="ddSerField-${i}">Field</label><select id="ddSerField-${i}" data-ser-field="${i}">${numeric.map(f => `<option value="${h(f.name)}"${f.name === x.field ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
+          <div class="field"><label for="ddSerName-${i}">Name</label><input id="ddSerName-${i}" data-ser-name="${i}" type="text" maxlength="120" value="${h(x.name)}"></div>
+          <div class="field"><label for="ddSerKind-${i}">Drawn as</label><select id="ddSerKind-${i}" data-ser-kind="${i}">${kindOptions(x.kind)}</select></div></div>
+          <button type="button" id="ddSerRemove-${i}" data-ser-remove="${i}" aria-label="Remove series ${i + 1}, ${h(label)}">Remove</button></div>`;
+      });
+      html += `<button type="button" id="ddSerAdd"${numeric.length ? "" : " disabled"}>Add a series</button>
+        ${numeric.length ? "" : `<p class="hint">This layer has no number field to draw.</p>`}</fieldset>`;
+    }
+    if (D.stackable(w)) {
+      const stacking = D.stackingOf(w);
+      html += `<div class="field"><label for="ddStack">Series are drawn</label><select id="ddStack">${[["sideBySide", "Side by side"], ["stacked", "Stacked"], ["stacked100", "Stacked to 100%"]].map(([k, l]) => `<option value="${k}"${stacking === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+    }
+    return html;
+  }
+
+  /** The distinct values of a field, most frequent first, as the layer answers; empty when it does not. */
+  async function valuesOf(source, field) {
+    try {
+      const layer = await page.layerFor(source);
+      const body = await page.api(`${layer.url}/query`, { f: "json", where: "1=1", returnGeometry: "false", groupByFieldsForStatistics: field,
+        outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: field, outStatisticFieldName: "N" }]), orderByFields: "N DESC" });
+      return (body.features || []).map(x => {
+        const a = x.attributes || {};
+        return a[field] ?? a[Object.keys(a).find(k => k.toLowerCase() === field.toLowerCase())];
+      }).filter(v => v !== null && v !== undefined && v !== "");
+    } catch {
+      return [];
+    }
+  }
+
+  /** The widget's statistic's name, as ArcGIS writes it, after its kind and field. */
+  function countOf(fields) {
+    const oid = (fields.find(f => f.type === "esriFieldTypeOID") || { name: "OBJECTID" }).name;
+    return { statisticType: "count", onStatisticField: oid, outStatisticFieldName: statName("count", oid) };
   }
 
   /**
@@ -724,11 +823,15 @@
         const header = raw.desktopView ? (view.header = view.header || { type: "header", title: page.state.item.title, selectors: [] }) : (raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] });
         header.selectors = header.selectors || [];
         header.selectors.push(made);
+      } else if (where === "tab" && chosen) {
+        D.addWidget(raw, made, null, "end");
+        const beside = widgetById(raw, chosen);
+        D.tabWith(raw, chosen, made.id, { [chosen]: beside ? beside.name : "", [made.id]: made.name });
       } else {
         D.addWidget(raw, made, where === "right" || where === "below" ? chosen : null, where);
       }
       chosen = made.id;
-      const place = where === "side" ? "to the side panel" : where === "header" ? "to the header" : where === "right" ? "to the right" : where === "below" ? "below" : "at the end of the layout";
+      const place = where === "side" ? "to the side panel" : where === "header" ? "to the header" : where === "right" ? "to the right" : where === "below" ? "below" : where === "tab" ? "as a tab" : "at the end of the layout";
       changed(`${made.name} added ${place}.${DATA.has(type) ? " Choose its data below." : ""} Not saved yet.`);
       draw().then(() => $("ddName")?.focus());
     });
@@ -766,6 +869,15 @@
     on("ddGroup", "change", e => {
       const main = w.datasets.find(d => d.name === "main");
       const f = e.target.value;
+      if (w.type === "serialChartWidget") {
+        fieldsOf(main.dataSource).then(fields => {
+          D.setChartCategory(w, f, /Date/.test((fields.find(x => x.name === f) || {}).type || ""));
+          if (w.category) w.category.fieldName = f;
+          edit("changed");
+          draw();
+        });
+        return;
+      }
       main.groupByFields = f ? [f] : [];
       main.orderByFields = f ? (w.type === "categorySelectorWidget" ? [`${f} asc`] : [`${statOf(w).outStatisticFieldName} DESC`]) : [];
       if (w.chartConfig && w.chartConfig.series && w.chartConfig.series[0]) w.chartConfig.series[0].x = f;
@@ -823,13 +935,102 @@
       draw();
     });
     on("ddSeriesKind", "change", e => {
-      for (const x of (w.chartConfig && w.chartConfig.series) || []) {
-        if (!x || x.type === "pieSeries") continue;
-        const colour = (x.fillSymbol && x.fillSymbol.color) || (x.lineSymbol && x.lineSymbol.color) || [31, 95, 168, 255];
-        if (e.target.value === "line") { x.type = "lineSeries"; x.lineSymbol = { type: "esriSLS", style: "esriSLSSolid", width: 2, color: colour }; }
-        else { x.type = "barSeries"; x.fillSymbol = x.fillSymbol || { type: "esriSFS", style: "esriSFSSolid", color: colour }; delete x.lineSymbol; }
-      }
+      D.setSeriesKind(w, e.target.value);
       edit(e.target.value === "line" ? "drawn as a line" : "drawn as bars");
+      // Stacking is offered with bars only, so the form is drawn again.
+      draw();
+    });
+    on("ddChartMode", "change", async e => {
+      const main = w.datasets.find(d => d.name === "main");
+      const fields = await fieldsOf(main && main.dataSource);
+      if (e.target.value === "features") {
+        const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !/^(objectid|fid)$/i.test(f.name));
+        const date = fields.find(f => /Date/.test(f.type));
+        const category = (date || fields.find(f => /String/.test(f.type)) || fields.find(f => !/Geometry|OID/.test(f.type)) || { name: "" }).name;
+        const kind = D.seriesDrawnAs(((w.chartConfig && w.chartConfig.series) || [])[0]);
+        D.featureSeries(w, category, numeric.slice(0, 1).map(f => ({ field: f.name, name: f.alias || f.name, kind })), !!date && date.name === category);
+        edit(numeric.length ? "each feature is a category" : "each feature is a category. This layer has no number field to draw");
+      } else {
+        const group = main && main.dataSource ? await groupFieldOf(main.dataSource, fields) : null;
+        D.groupedChart(w, group || "", countOf(fields), false);
+        edit(group ? "categories are grouped values" : "categories are grouped values. Choose a category field");
+      }
+      draw().then(() => $("ddChartMode")?.focus());
+    });
+    on("ddSplit", "change", async e => {
+      const main = w.datasets.find(d => d.name === "main");
+      const field = e.target.value;
+      const values = field ? await valuesOf(main.dataSource, field) : [];
+      D.splitChart(w, field, values);
+      // Counts after a colon, so no plural is built from pieces a translation cannot follow.
+      edit(!field ? "one series" : values.length > D.MAX_SPLIT_SERIES
+        ? `series for each value: ${D.MAX_SPLIT_SERIES} drawn in colour, the other ${values.length - D.MAX_SPLIT_SERIES} in grey`
+        : `series for each value: ${values.length}`);
+      draw().then(() => $("ddSplit")?.focus());
+    });
+    on("ddStack", "change", e => {
+      D.setStacking(w, e.target.value);
+      edit(e.target.value === "stacked" ? "series stacked" : e.target.value === "stacked100" ? "series stacked to 100%" : "series side by side");
+    });
+    const featureCategory = () => { const s0 = ((w.chartConfig && w.chartConfig.series) || [])[0]; return (s0 && s0.x) || ""; };
+    // The category's kind does not change with a series, so a series edit keeps the chart's own parseDates.
+    const writeFeatures = (list, category = featureCategory(), isDate = w.parseDates === true) => D.featureSeries(w, category, list, isDate);
+    on("ddFeatCat", "change", async e => {
+      const main = w.datasets.find(d => d.name === "main");
+      const fields = await fieldsOf(main && main.dataSource);
+      writeFeatures(D.featureSeriesOf(w), e.target.value, /Date/.test((fields.find(x => x.name === e.target.value) || {}).type || ""));
+      edit("category changed");
+    });
+    panel.querySelectorAll("[data-ser-field]").forEach(sel => sel.addEventListener("change", async () => {
+      const i = Number(sel.dataset.serField);
+      const list = D.featureSeriesOf(w);
+      const main = w.datasets.find(d => d.name === "main");
+      const fields = await fieldsOf(main && main.dataSource);
+      const was = fields.find(f => f.name === list[i].field);
+      const now = fields.find(f => f.name === sel.value);
+      // A name that was the old field's own follows the field; a name the author wrote stays.
+      if (!list[i].name || list[i].name === list[i].field || (was && list[i].name === was.alias)) list[i].name = now ? (now.alias || now.name) : sel.value;
+      list[i].field = sel.value;
+      writeFeatures(list);
+      edit(`series ${i + 1} now reads ${list[i].name}`);
+      draw();
+    }));
+    panel.querySelectorAll("[data-ser-name]").forEach(box => box.addEventListener("change", () => {
+      const i = Number(box.dataset.serName);
+      const list = D.featureSeriesOf(w);
+      list[i].name = box.value.trim() || list[i].field;
+      writeFeatures(list);
+      edit(`series ${i + 1} renamed`);
+    }));
+    panel.querySelectorAll("[data-ser-kind]").forEach(sel => sel.addEventListener("change", () => {
+      const i = Number(sel.dataset.serKind);
+      const list = D.featureSeriesOf(w);
+      list[i].kind = sel.value;
+      writeFeatures(list);
+      edit(sel.value === "line" ? `series ${i + 1} drawn as a line` : `series ${i + 1} drawn as bars`);
+      draw();
+    }));
+    panel.querySelectorAll("[data-ser-remove]").forEach(b => b.addEventListener("click", () => {
+      const i = Number(b.dataset.serRemove);
+      const list = D.featureSeriesOf(w);
+      if (list.length < 2) { tell(`${w.name}: a chart draws at least one series. Choose another field instead.`, true); return; }
+      const [gone] = list.splice(i, 1);
+      writeFeatures(list);
+      edit(`series “${gone.name || gone.field}” removed`);
+      draw().then(() => $("ddSerAdd")?.focus());
+    }));
+    on("ddSerAdd", "click", async () => {
+      const list = D.featureSeriesOf(w);
+      const main = w.datasets.find(d => d.name === "main");
+      const fields = await fieldsOf(main && main.dataSource);
+      const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !/^(objectid|fid)$/i.test(f.name));
+      const used = new Set(list.map(x => x.field));
+      const next = numeric.find(f => !used.has(f.name)) || numeric[0];
+      if (!next) return;
+      list.push({ field: next.name, name: next.alias || next.name, kind: list.length ? list[list.length - 1].kind : "bar" });
+      writeFeatures(list);
+      edit(`series ${list.length} added: ${next.alias || next.name}`);
+      draw().then(() => $(`ddSerField-${list.length - 1}`)?.focus());
     });
     on("ddCatShow", "change", e => {
       const v = e.target.value;
@@ -880,8 +1081,29 @@
       else tell(`${w.name}: a colour band needs fixing before it is used.`, true);
     }));
 
-    on("ddEarlier", "click", e => { if (D.moveWidget(raw, w.id, -1)) edit(e.target.textContent.replace("Move ", "moved ")); else tell("It is already first where it is."); });
-    on("ddLater", "click", e => { if (D.moveWidget(raw, w.id, 1)) edit(e.target.textContent.replace("Move ", "moved ")); else tell("It is already last where it is."); });
+    on("ddEarlier", "click", e => {
+      if (D.tabOf(raw, w.id)) { if (D.moveTab(raw, w.id, -1)) { edit("tab moved left"); draw(); } else tell("It is already the first tab."); return; }
+      if (D.moveWidget(raw, w.id, -1)) edit(e.target.textContent.replace("Move ", "moved ")); else tell("It is already first where it is.");
+    });
+    on("ddLater", "click", e => {
+      if (D.tabOf(raw, w.id)) { if (D.moveTab(raw, w.id, 1)) { edit("tab moved right"); draw(); } else tell("It is already the last tab."); return; }
+      if (D.moveWidget(raw, w.id, 1)) edit(e.target.textContent.replace("Move ", "moved ")); else tell("It is already last where it is.");
+    });
+    on("ddTabName", "change", e => { D.renameTab(raw, w.id, e.target.value.trim()); edit("tab renamed"); });
+    on("ddTabAdd", "click", () => {
+      const other = $("ddTabOther").value;
+      if (!other) { tell("Choose the widget to show as a tab.", true); $("ddTabOther").focus(); return; }
+      const them = widgetById(raw, other);
+      const hadTabs = !!D.tabOf(raw, w.id);
+      if (!D.tabWith(raw, w.id, other, { [w.id]: w.name, [other]: them ? them.name : "" })) { tell("These two cannot be shown as tabs together.", true); return; }
+      edit(hadTabs ? `tab added: ${them ? them.name : other}` : `shown as tabs with ${them ? them.name : other}`);
+      draw().then(() => $("ddTabName")?.focus());
+    });
+    on("ddUntab", "click", () => {
+      if (!D.untab(raw, w.id)) return;
+      edit("taken out of the tabs, and placed after them");
+      draw().then(() => $("ddEarlier")?.focus());
+    });
     on("ddWider", "click", e => { if (D.resizeWidget(raw, w.id, 0.1)) edit(`made ${e.target.textContent.toLowerCase()}`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
     on("ddNarrower", "click", e => { if (D.resizeWidget(raw, w.id, -0.1)) edit(`made ${e.target.textContent.toLowerCase()}`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
     on("ddRemove", "click", () => {
@@ -897,7 +1119,7 @@
   }
 
   /** The selects whose choice re-asks the server or resets other settings, which commit only once settled. */
-  const SETTLING = new Set(["ddSource", "ddLayer", "ddGroup", "ddStat", "ddStatField", "ddWebmap", "ddLegendMap", "ddOrder"]);
+  const SETTLING = new Set(["ddSource", "ddLayer", "ddGroup", "ddStat", "ddStatField", "ddWebmap", "ddLegendMap", "ddOrder", "ddSplit", "ddChartMode", "ddFeatCat"]);
 
   /**
    * A choice made with a pointer commits at once; one made with the keyboard on a closed select, where every arrow key
@@ -940,6 +1162,11 @@
     const stat = statOf(w);
     const before = stat.outStatisticFieldName;
     stat.outStatisticFieldName = statName(stat.statisticType, stat.onStatisticField);
+    if (w.type === "serialChartWidget") {
+      D.renameChartStatistic(w, before, stat.outStatisticFieldName);
+      thresholdExpression(w);
+      return;
+    }
     const series = w.chartConfig && Array.isArray(w.chartConfig.series) ? w.chartConfig.series[0] : null;
     if (series) { if (w.type === "gaugeWidget") series.x = stat.outStatisticFieldName; else series.y = stat.outStatisticFieldName; }
     const main = w.datasets.find(d => d.name === "main");
@@ -1012,6 +1239,10 @@
       if (w.type === "tableWidget") setColumns(w, fields.filter(f => !/Geometry|OID|GlobalID/.test(f.type)).slice(0, 6).map(f => f.name), fields);
     }
     w.datasets = [...rest, main];
+    if (w.type === "serialChartWidget") {
+      const g = (main.groupByFields || [])[0] || "";
+      D.groupedChart(w, g, main.statisticDefinitions[0], /Date/.test((fields.find(x => x.name === g) || {}).type || ""));
+    }
   }
 
   /** Colours for a pie's slices, in turn; the designer's own, chosen to stay apart for colour-blind readers. */

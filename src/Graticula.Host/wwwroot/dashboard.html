@@ -163,6 +163,8 @@
   .dbSplashAgain { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; }
   #dbLayout { flex: 1 1 auto; min-height: 520px; display: flex; flex-direction: column; gap: 8px; }
   #dbLayout > .dbStack:first-child { flex: 1 1 auto; }
+  /* Tabs at the layout's root fill the page as a stack there does (a corpus item's root may be tabs). */
+  #dbLayout > .dbTabs:first-child { flex: 1 1 auto; }
   #dbLayout > .dbUnplaced { flex: 0 0 120px; }
   .dbDropLabel { font-size: 12.5px; color: var(--muted); }
   .dbDrop { position: relative; }
@@ -378,6 +380,11 @@
   .ddPhoneOnly { display: none; }
   #dbDesignSays.bad { color: var(--alert); }
   #dbDesign .ddBad { color: var(--alert); }
+  /* A features chart's series, one block each (ADR-320 §13). */
+  #dbDesign .ddSeries { border-block-start: 1px solid var(--rule); padding-block: 6px; display: grid; gap: 4px; justify-items: start; }
+  #dbDesign .ddSeries:first-of-type { border-block-start: 0; }
+  #dbDesign .ddSeriesHead { margin: 0; font-weight: 600; }
+  #dbDesign .ddSeries .row .field { flex: 1 1 8rem; min-width: 0; }
   #dbDesign .ddErr { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: var(--alert); }
   #dbDesign .ddWarn { flex-basis: 100%; }
   #dbDesign [aria-invalid="true"] { border-color: var(--alert); }

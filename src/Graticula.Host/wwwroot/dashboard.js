@@ -562,8 +562,17 @@
     const head = $("dbHead");
     const colours = (m.header && m.header.colours) || {};
     head.style.background = colours.background ? safeColour(colours.background) : "";
-    head.style.color = colours.text ? safeColour(colours.text) : "";
-    $("dbTitle").style.color = colours.title ? safeColour(colours.title) : "";
+    // An author's text colour is kept where it reads on the header as drawn here. A white title written over a
+    // background image (which this page does not draw) would be white on white: below 4.5:1 for text and 3:1 for the
+    // title it falls back to the theme's ink, the rule widgets follow (UX review R6).
+    let ground = "";
+    for (let el = head; el && !ground; el = el.parentElement) {
+      const c = getComputedStyle(el).backgroundColor;
+      if (c && !/^rgba\([^)]*,\s*0\)$/.test(c) && c !== "transparent") ground = c;
+    }
+    const readable = (colour, minimum) => (colour ? D.readableColour(safeColour(colour), ground || "rgb(255, 255, 255)", "", minimum) : "");
+    head.style.color = readable(colours.text, 4.5);
+    $("dbTitle").style.color = readable(colours.title, 3);
     head.classList.toggle("authored", !!colours.background);
     $("dbLogo")?.remove();
     const logo = m.header && m.header.logo;
