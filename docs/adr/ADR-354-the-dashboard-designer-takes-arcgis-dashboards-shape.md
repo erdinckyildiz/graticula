@@ -103,8 +103,9 @@ saved JSON.
 4. **A strip on each widget**, in its top far corner. It shows on hover, on focus or when the widget is selected.
    Otherwise it is transparent and takes no clicks, but Tab still reaches it. It is absent while adding or moving. A
    selector's control fills its frame, so its strip goes outside the control: under a header selector, and above a
-   side-panel selector, which is given room for it. It holds Move (drag, or Enter and then a + target from the keyboard; Escape
-   cancels), Configure, Duplicate and Delete. The last delete can be undone from the status message. A double click
+   side-panel selector, which is given room for it. It holds Move, Configure, Duplicate and Delete. Move works by
+   dragging with a mouse, by dragging with a finger (the page scrolls when the finger is near its top or bottom
+   edge), or by Enter and then a + target from the keyboard; Escape cancels. The last delete can be undone from the status message. A double click
    also opens Configure.
 5. **Configure is a dialog.** It has a section nav (Data, Chart or Appearance, Series, General, Actions, Layout), the
    settings, and a live preview of the widget, with Cancel, Done and Delete widget. Cancel restores the dashboard
@@ -218,4 +219,22 @@ None recorded.
      - On a phone, a + reached by keyboard scrolls clear of the sheet.
    - **Answered, not changed.** "Dashboard loaded." stays under the title while designing, because that line also
      carries a widget that could not read its data.
+
+   **What neither round tested** was then tested as well:
+   - **A finger drag on a phone.** The browser's drag and drop never fires for touch, so Move now follows the pointer
+     itself, and the page scrolls when the finger is near the top or bottom edge. Tested with real CDP touch input at
+     390 px:
+     - a drag to a + that starts off the screen moved the widget, and the status announced it;
+     - a drop off every target said "Not moved.";
+     - a tap on Move followed by a tap on a + still moves the widget;
+     - the page still scrolls under a finger outside the handle.
+   - **Right-to-left placement** is now pure code (`treeSide`, `sharedGapSide` in `dashboard-core.js`) with unit
+     tests.
+   - **What a screen reader is given.** Read from Chrome's accessibility tree:
+     - every rail, pane, strip, target, picker and configure control has a role and a name;
+     - both dialogs are modal and named;
+     - focus returns where it should;
+     - the live status said each step in order: move, moved, duplicated, deleted, back.
+     NVDA itself was not run: starting a downloaded copy on this machine was refused by the session's permission check,
+     and that is left to the owner.
 2. **The owner confirms or rejects the ten `INFERRED` points of §5.**

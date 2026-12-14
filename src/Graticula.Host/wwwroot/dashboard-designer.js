@@ -516,7 +516,50 @@
       frameButton("ddDel", id).addEventListener("click", () => remove(id));
       const mover = frameButton("ddMove", id);
       if (mover) {
-        mover.addEventListener("click", () => startMove(id));
+        let afterDrag = false;   // a finger drag ends in a click on Move, which must not start a second move
+        mover.addEventListener("click", () => { if (afterDrag) { afterDrag = false; return; } startMove(id); });
+        // A finger drags too: a touch or a pen never fires the page's drag and drop, so Move follows the pointer itself.
+        // A tap (no travel) stays a tap, and starts the move a + then finishes (second UX round of ADR-354).
+        mover.addEventListener("pointerdown", e => {
+          if (e.pointerType === "mouse") return;
+          const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+          let dragging = false, over = null, lastX = x0, lastY = y0, edge = 0, timer = 0;
+          // The page scrolls under a finger held near its top or bottom, so a + off the screen can be reached.
+          const scroller = (() => { for (let n = frame.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; })();
+          const hover = () => {
+            const t = document.elementFromPoint(lastX, lastY)?.closest(".ddTarget:not(.inline)") || null;
+            if (t !== over) { over?.classList.remove("over"); over = t; over?.classList.add("over"); }
+          };
+          const tick = () => { if (!edge) { timer = 0; return; } scroller.scrollBy(0, edge); hover(); timer = requestAnimationFrame(tick); };
+          const onMove = ev => {
+            if (ev.pointerId !== pid) return;
+            if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { dragging = true; moving = id; dropped = false; showTargets(); }
+            if (!dragging) return;
+            ev.preventDefault();
+            lastX = ev.clientX; lastY = ev.clientY;
+            const top = Math.max(0, scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top);
+            const bar = $("dbDesign")?.getBoundingClientRect();
+            const bottom = bar && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
+            edge = lastY < top + 56 ? -12 : lastY > bottom - 56 ? 12 : 0;
+            if (edge && !timer) timer = requestAnimationFrame(tick);
+            hover();
+          };
+          const onUp = ev => {
+            if (ev.pointerId !== pid) return;
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            edge = 0;
+            if (!dragging) return;
+            afterDrag = true;
+            setTimeout(() => { afterDrag = false; }, 500);
+            if (over && ev.type === "pointerup") over.click();
+            else { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
+          };
+          window.addEventListener("pointermove", onMove, { passive: false });
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
         mover.addEventListener("dragstart", e => {
           moving = id;
           dropped = false;
@@ -563,10 +606,9 @@
       const prev = cell && cell.previousElementSibling && cell.previousElementSibling.classList.contains("dbCell") ? cell.previousElementSibling : null;
       const stack = cell && cell.parentElement;
       const rtl = getComputedStyle(box).direction === "rtl";
-      const logical = side => (rtl && side === "left" ? "right" : rtl && side === "right" ? "left" : side);
-      // The next one in a row stack is drawn after this one: to its right, or to its left on a right-to-left page.
-      const shared = prev && !(movingFrame && prev.contains(movingFrame)) && stack
-        ? (stack.classList.contains("row") ? "above" : stack.classList.contains("col") ? (rtl ? "right" : "left") : null) : null;
+      const logical = side => D.treeSide(side, rtl);
+      const orientation = stack && stack.classList.contains("row") ? "row" : stack && stack.classList.contains("col") ? "col" : null;
+      const shared = D.sharedGapSide(orientation, !!prev && !(movingFrame && prev.contains(movingFrame)), rtl);
       for (const side of ["above", "below", "left", "right"]) {
         if (side === shared) continue;
         const b = document.createElement("button");

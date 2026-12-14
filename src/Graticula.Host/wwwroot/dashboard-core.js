@@ -1948,6 +1948,28 @@
    * `side` of `nextTo`. The widget and every link to it stay as they are — removing it would drop the actions that
    * target it. A false answer changed nothing: the widget is not in the layout, or is the one it would go beside.
    */
+  /**
+   * The side the layout tree means for a + drawn on a side of the screen. The tree's left and right are before and
+   * after, which a right-to-left page draws the other way round; above and below do not turn (ADR-354 §5.7).
+   */
+  function treeSide(screenSide, rtl) {
+    if (rtl && screenSide === "left") return "right";
+    if (rtl && screenSide === "right") return "left";
+    return screenSide;
+  }
+
+  /**
+   * The screen side of a widget whose + is not drawn because the widget before it in the same stack already has one
+   * for that gap: below the one before, in a stack of rows; beside it, in a stack of columns — on its left, or on its
+   * right on a right-to-left page. Null when nothing is shared.
+   */
+  function sharedGapSide(stackOrientation, hasPrevious, rtl) {
+    if (!hasPrevious) return null;
+    if (stackOrientation === "row") return "above";
+    if (stackOrientation === "col") return rtl ? "right" : "left";
+    return null;
+  }
+
   function placeWidget(raw, id, nextTo, side, random = Math.random) {
     const { root } = containers(raw);
     if (!id || id === nextTo || !findElement(root, id) || (nextTo && !findElement(root, nextTo))) return false;
@@ -2569,7 +2591,7 @@
     prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     emptySelection, renamedFilter, constraintMoment, shifted, addressValues, urlSelection, urlSelections, dateOptions, downloads, csv, fileName,
-    newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement, placeWidget, duplicateWidget,
+    newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement, placeWidget, duplicateWidget, treeSide, sharedGapSide,
     isStackType, currentSeriesKind, chartMode, seriesDrawnAs, seriesJson, splitChart, setChartCategory, renameChartStatistic,
     featureSeries, featureSeriesOf, groupedChart, setSeriesKind, setStacking, stackingOf, stackable, MAX_SPLIT_SERIES,
     tabOf, tabWith, renameTab, moveTab, untab, findParentOf,

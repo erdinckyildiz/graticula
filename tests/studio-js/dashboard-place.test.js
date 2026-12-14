@@ -1,4 +1,4 @@
-// Placing, moving and copying widgets on the designer's canvas (ADR-354, 2026-12-15). Run: node --test tests/studio-js
+// Placing, moving and copying widgets on the designer's canvas (ADR-354, 2026-12-14). Run: node --test tests/studio-js
 "use strict";
 
 const test = require("node:test");
@@ -78,4 +78,32 @@ test("adding beside a widget still works after the layout code was shared with m
   assert.deepEqual(ids(root(raw)), ["a", "stack(b,d)", "c"]);
   D.addWidget(raw, w("e"), null, "end", seq);
   assert.equal(ids(root(raw)).at(-1), "e");
+});
+
+test("a + on the screen's left or right means the other tree side on a right-to-left page; above and below do not turn", () => {
+  assert.equal(D.treeSide("left", false), "left");
+  assert.equal(D.treeSide("right", false), "right");
+  assert.equal(D.treeSide("left", true), "right");
+  assert.equal(D.treeSide("right", true), "left");
+  for (const rtl of [false, true]) {
+    assert.equal(D.treeSide("above", rtl), "above");
+    assert.equal(D.treeSide("below", rtl), "below");
+  }
+});
+
+test("right-to-left: placing by the + drawn on b's left puts the widget after b in the tree, which is drawn further left", () => {
+  // a | b | c in a stack of columns: a right-to-left page draws b on the left of a.
+  const raw = dash();
+  assert.ok(D.placeWidget(raw, "a", "b", D.treeSide("left", true)));
+  const order = raw.desktopView.layout.rootElement.elements.map(e => e.id);
+  assert.deepEqual(order, ["b", "a", "c"]);
+});
+
+test("a gap two widgets share in one stack draws one +: the later widget's above, or its screen-side beside the earlier", () => {
+  assert.equal(D.sharedGapSide("row", true, false), "above");
+  assert.equal(D.sharedGapSide("row", true, true), "above");
+  assert.equal(D.sharedGapSide("col", true, false), "left");
+  assert.equal(D.sharedGapSide("col", true, true), "right");
+  assert.equal(D.sharedGapSide("col", false, false), null);
+  assert.equal(D.sharedGapSide(null, true, false), null);
 });
