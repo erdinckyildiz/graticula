@@ -277,7 +277,8 @@ still the runtime and designer over the item's own JSON. It changes how much of 
   named date periods, map tools, header links, Arcade formatting for lists and tables (with a Check that runs it), and
   places selectors in the side panel. D-501 is narrowed by these.
 
-**INFERRED, listed for the owner's confirmation** (decided overnight without asking, as instructed):
+**INFERRED, listed for the owner's confirmation** (decided overnight without asking, as instructed). *(Confirmed
+by the owner on 2026-12-14, all eleven as written: "kararları onaylıyorum". They are decisions now, not inferences.)*
 
 1. **Search on a map** searches the display field of each layer (`LIKE`, five matches a layer). It does not use a
    geocoder, which the ArcGIS widget can.
