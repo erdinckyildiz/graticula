@@ -77,6 +77,8 @@
     timers: [],
     designing: false,
     onSelectWidget: null, // the designer's hook: a widget frame clicked while designing
+    onRendered: null,     // the designer's hook: the canvas was drawn again, to put its controls on it (ADR-354)
+    onAddFirst: null,     // the designer's hook: Add on an empty canvas
   };
 
   const items = new Map();
@@ -536,12 +538,14 @@
       if (!state.onlyResize) { state.onlyResize = true; window.addEventListener("resize", () => { const o = $("dbLayout").querySelector(".dbOnly"); if (o) o.style.setProperty("--db-top", `${Math.max(0, o.getBoundingClientRect().top + window.scrollY)}px`); }); }
     }
     // A new dashboard's layout is an empty stack, so emptiness is no widget at all (second design review D12).
-    if (!m.widgets.size) {
+    // While designing, a body emptied of widgets also gets the Add, even with selectors left in the header or side panel.
+    if (!m.widgets.size || (state.designing && !host.querySelector(".dbWidget, .dbTabs"))) {
       host.innerHTML = state.designing
-        ? `<div class="dbEmpty"><p>This dashboard is empty.</p><button type="button" class="primary" id="dbEmptyAdd">Add a widget</button></div>`
+        ? `<div class="dbEmpty"><p>${m.widgets.size ? "Nothing in the body of this dashboard yet." : "This dashboard is empty."}</p><button type="button" class="primary" id="dbEmptyAdd">Add a widget</button></div>`
         : `<p class="dbState">This dashboard has no widgets yet.</p>`;
-      $("dbEmptyAdd")?.addEventListener("click", () => { const k = $("ddAddType"); if (k) { k.scrollIntoView({ block: "center" }); k.focus(); } });
+      $("dbEmptyAdd")?.addEventListener("click", e => { if (typeof state.onAddFirst === "function") state.onAddFirst(e.currentTarget); });
     }
+    if (state.designing && typeof state.onRendered === "function") state.onRendered();
 
     $("dbRefresh").hidden = !m.widgets.size;
     updateClear();
@@ -818,7 +822,7 @@
     if (state.designing) {
       f.tabIndex = -1;
       f.addEventListener("click", e => {
-        if (typeof state.onSelectWidget === "function" && !e.target.closest("a, input, select, textarea")) state.onSelectWidget(widget.id);
+        if (typeof state.onSelectWidget === "function" && !e.target.closest("a, input, select, textarea, .ddStrip, .ddTarget")) state.onSelectWidget(widget.id);
       }, true);
     }
     return f;
@@ -2729,8 +2733,22 @@
 
   // --------------------------------------------------------------------------------------------- for the designer
 
+  /**
+   * One widget drawn on its own into `host`, for the designer's configuration preview (ADR-354). It replaces the
+   * canvas's frame of that widget in what the page keeps drawn, until the next render puts the canvas's back.
+   */
+  function preview(id, host) {
+    const widget = state.model && state.model.widgets.get(id);
+    host.innerHTML = "";
+    if (!widget) return null;
+    const frame = frameFor(widget, (state.headerIds || []).includes(id));
+    host.appendChild(frame);
+    drawWidget(widget);
+    return frame;
+  }
+
   const page = {
-    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl,
+    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;

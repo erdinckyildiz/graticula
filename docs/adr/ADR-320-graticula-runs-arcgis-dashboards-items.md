@@ -162,7 +162,8 @@ the other map pages use.
 [ADR-079](ADR-079-a-web-map-is-a-saved-document.md) (the web map a map widget draws),
 [ADR-288](ADR-288-offline-sync-is-in.md) (the method: format by observation).
 
-**Depended on by**: —
+**Depended on by**: [ADR-354](ADR-354-the-dashboard-designer-takes-arcgis-dashboards-shape.md) (the designer's layout:
+a rail, + targets and a configure dialog, over the same JSON).
 
 ## 9. Revisit triggers
 

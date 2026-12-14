@@ -1899,13 +1899,22 @@
   function addWidget(raw, widget, nextTo = null, side = "right", random = Math.random) {
     const { root, widgets } = containers(raw);
     widgets.push(widget);
-    const item = { type: "itemLayoutElement", id: widget.id, width: 1, height: 1 };
+    insertItem(root, { type: "itemLayoutElement", id: widget.id, width: 1, height: 1 }, nextTo, side, random);
+    return widget;
+  }
+
+  /**
+   * Puts a layout item beside the widget `nextTo` — `left`, `right`, `above` or `below` it — or at the end of the layout
+   * when there is none. Beside a widget in tabs, it goes beside the tab set: a tab is made with *Show as tabs* (ADR-320
+   * §13), not by dropping.
+   */
+  function insertItem(root, item, nextTo, side, random = Math.random) {
     const hit = nextTo ? findElement(root, nextTo) : null;
     if (!hit || !hit.parent) {
       if (!Array.isArray(root.elements)) root.elements = [];
       root.elements.push(item);
       rebalance(root);
-      return widget;
+      return item;
     }
     const dir = side === "above" || side === "below" ? "row" : "col";
     const after = side === "right" || side === "below";
@@ -1918,7 +1927,7 @@
       item[dir === "row" ? "width" : "height"] = 1;
       parent.elements.splice(after ? hit.index + 1 : hit.index, 0, item);
       normaliseFractions(parent);
-      return widget;
+      return item;
     }
     const holder = parent.type === "tabsLayoutElement" ? findParentOf(root, parent) : null;
     const target = holder ? holder : hit;
@@ -1931,7 +1940,62 @@
     rebalance(stack);
     wrapParent.elements.splice(wrapIndex, 1, stack);
     void target;
-    return widget;
+    return item;
+  }
+
+  /**
+   * Moves a widget of the layout beside another (ADR-354): out of its place, which closes up behind it, and in at
+   * `side` of `nextTo`. The widget and every link to it stay as they are — removing it would drop the actions that
+   * target it. A false answer changed nothing: the widget is not in the layout, or is the one it would go beside.
+   */
+  function placeWidget(raw, id, nextTo, side, random = Math.random) {
+    const { root } = containers(raw);
+    if (!id || id === nextTo || !findElement(root, id) || (nextTo && !findElement(root, nextTo))) return false;
+    if (!["left", "right", "above", "below"].includes(side)) return false;
+    pruneLayout(root, id);
+    collapseLoneTabs(root);
+    insertItem(root, { type: "itemLayoutElement", id, width: 1, height: 1 }, nextTo, side, random);
+    return true;
+  }
+
+  /** A tab set left with one tab, after its other widget moved out, becomes that widget alone. */
+  function collapseLoneTabs(node) {
+    if (!isObject(node) || !Array.isArray(node.elements)) return;
+    node.elements = node.elements.map(e => {
+      if (isObject(e) && e.type === "tabsLayoutElement" && list(e.elements).length === 1) {
+        const only = e.elements[0];
+        only.width = e.width; only.height = e.height;
+        delete only.tabName;
+        return only;
+      }
+      return e;
+    });
+    for (const child of node.elements) collapseLoneTabs(child);
+  }
+
+  /**
+   * A copy of a widget beside it (ADR-354), named "… (copy)" (INFERRED: ArcGIS's own name for a copy was not read), with
+   * an id of its own. A selector of the header or the side panel is copied after itself there.
+   */
+  function duplicateWidget(raw, id, random = Math.random) {
+    const { view, root, widgets } = containers(raw);
+    const header = view.header || raw.headerPanel;
+    const side = isObject(view.sidebar) ? view.sidebar : isObject(view.leftPanel) ? view.leftPanel : null;
+    const lists = [widgets, isObject(header) ? header.selectors : null, side ? side.selectors : null].filter(Array.isArray);
+    for (const at of lists) {
+      const index = at.findIndex(w => w && w.id === id);
+      if (index < 0) continue;
+      const copy = JSON.parse(JSON.stringify(at[index]));
+      copy.id = newId(random);
+      copy.name = `${at[index].name || typeName(at[index].type)} (copy)`;
+      if (at === widgets) {
+        widgets.push(copy);
+        if (findElement(root, id)) insertItem(root, { type: "itemLayoutElement", id: copy.id, width: 1, height: 1 }, id, "right", random);
+        else insertItem(root, { type: "itemLayoutElement", id: copy.id, width: 1, height: 1 }, null, "right", random);
+      } else at.splice(index + 1, 0, copy);
+      return copy;
+    }
+    return null;
   }
 
   function findParentOf(node, child, parent = null) {
@@ -2505,7 +2569,7 @@
     prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
     emptySelection, renamedFilter, constraintMoment, shifted, addressValues, urlSelection, urlSelections, dateOptions, downloads, csv, fileName,
-    newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
+    newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement, placeWidget, duplicateWidget,
     isStackType, currentSeriesKind, chartMode, seriesDrawnAs, seriesJson, splitChart, setChartCategory, renameChartStatistic,
     featureSeries, featureSeriesOf, groupedChart, setSeriesKind, setStacking, stackingOf, stackable, MAX_SPLIT_SERIES,
     tabOf, tabWith, renameTab, moveTab, untab, findParentOf,
