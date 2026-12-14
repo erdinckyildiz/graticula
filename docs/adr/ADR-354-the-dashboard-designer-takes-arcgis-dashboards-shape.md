@@ -98,9 +98,12 @@ saved JSON.
    "Selector in the side panel" target. Choosing one opens a picker of element kinds. The header and the side panel
    offer selectors only, because that is all ADR-320's format lets them hold.
 3. **Layout** has the tabs Body, Header and Side panel. Each shows an outline of its widgets, grouped as Row, Column or
-   Tabs. An entry selects its widget, and its gear opens Configure.
-4. **A strip on each widget**, in its top far corner. It shows on hover, on focus or when the widget is selected, and
-   it is absent while adding or moving. It holds Move (drag, or Enter and then a + target from the keyboard; Escape
+   Tabs and starting from the root. An entry gives the widget's name and type, and also the title the dashboard draws
+   when it differs from the name. An entry selects its widget, and its gear opens Configure.
+4. **A strip on each widget**, in its top far corner. It shows on hover, on focus or when the widget is selected.
+   Otherwise it is transparent and takes no clicks, but Tab still reaches it. It is absent while adding or moving. A
+   selector's control fills its frame, so its strip goes outside the control: under a header selector, and above a
+   side-panel selector, which is given room for it. It holds Move (drag, or Enter and then a + target from the keyboard; Escape
    cancels), Configure, Duplicate and Delete. The last delete can be undone from the status message. A double click
    also opens Configure.
 5. **Configure is a dialog.** It has a section nav (Data, Chart or Appearance, Series, General, Actions, Layout), the
@@ -109,6 +112,10 @@ saved JSON.
 6. **The editing code is unchanged.** `placeWidget` and `duplicateWidget` are new in `dashboard-core.js`. They change
    the layout tree and nothing else: a moved widget keeps its id, actions and links, and a tab set left with one tab
    becomes that widget.
+
+7. **A + is drawn on a physical side.** On a right-to-left page, the layout code's "left" (before) is drawn on the
+   right, so the designer gives the layout code the mirrored side. The label and the message keep the side the author
+   saw.
 
 `INFERRED`, listed for confirmation:
 
@@ -195,4 +202,20 @@ None recorded.
      - Undo restores the last delete only. ArcGIS's designer has no undo at all, and a stack is not worth its state
        here.
      - Native `<select>` controls stay. They are accessible, and every other Studio form uses them.
+
+   **A second round, the same day,** covered what the first could not: a header selector, a real pointer drag, Arabic,
+   and the phone's Filters sheet. Its verdict was also *rework*, for three findings. Each was fixed, and the reviewer's
+   own probes were run again against the fixed page:
+   - **Arabic: the + on the left put the widget on the right.** It now lands on the side the + is on (measured: new
+     x=8, Observations x=321).
+   - **Tab did not reach the strip.** This was a regression from the first round's fix. The strip is now transparent and
+     click-through instead of hidden. Tab reaches all 25 strip buttons, and still no strip that is not shown takes a
+     click.
+   - **A header selector's strip covered its own control.** The strip is now under the control. On a phone, the Filters
+     sheet's selectors are given room above their control.
+   - **Minor findings.**
+     - A drag dropped off every target now says "Not moved." and gives focus back to Move.
+     - On a phone, a + reached by keyboard scrolls clear of the sheet.
+   - **Answered, not changed.** "Dashboard loaded." stays under the title while designing, because that line also
+     carries a widget that could not read its data.
 2. **The owner confirms or rejects the ten `INFERRED` points of §5.**

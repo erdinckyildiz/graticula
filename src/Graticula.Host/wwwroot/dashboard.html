@@ -415,6 +415,8 @@
   .ddOutGroup { display: block; font-size: 12px; color: var(--muted); padding: 6px 0 2px; }
   .ddOutItem { display: flex; align-items: center; gap: 2px; }
   .ddOutItem > button:first-child { flex: 1 1 auto; min-width: 0; text-align: start; border-color: transparent; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ddOutItem > button:first-child { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding-block: 4px; }
+  .ddOutName, .ddOutTitle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ddOutItem > button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
   #ddLayoutAdd, #ddAddEnd { align-self: flex-start; }
   /* The Theme pane's tiles. */
@@ -435,8 +437,13 @@
   /* The strip sits in the widget's top far corner, where a title is not, and is absent until shown: a transparent
      strip still took the clicks meant for the selector values under it (UX review of ADR-354, finding 1). */
   .ddStrip { position: absolute; z-index: 20; top: 0; inset-inline-end: 0; display: flex; flex-direction: row; background: #1565d8;
-             border-end-start-radius: 4px; visibility: hidden; pointer-events: none; }
-  .ddFrame:hover > .ddStrip, .ddFrame:focus-within > .ddStrip, .ddFrame.selected-in-designer > .ddStrip { visibility: visible; pointer-events: auto; }
+             border-end-start-radius: 4px; opacity: 0; pointer-events: none; }
+  /* Transparent and click-through, not hidden: a hidden strip could not be reached with Tab (second UX round). */
+  .ddFrame:hover > .ddStrip, .ddFrame:focus-within > .ddStrip, .ddFrame.selected-in-designer > .ddStrip { opacity: 1; pointer-events: auto; }
+  /* A selector is small and its control fills it, so its strip goes outside it: under a header selector, and over a
+     side-panel one, which is given room for it (second UX round, findings 3 and 4). */
+  #dbHeaderSelectors .ddStrip { top: 100%; z-index: 30; border-radius: 0 0 4px 4px; }
+  body.designing #dbSide .ddFrame { padding-top: 32px; }
   body.ddPlacing .ddStrip { visibility: hidden !important; pointer-events: none !important; }
   .ddStrip .ddIcon { color: #fff; min-width: 32px; min-height: 32px; border: 0; border-radius: 0; }
   .ddStrip .ddIcon:hover { background: rgba(255, 255, 255, .18); color: #fff; }
@@ -525,6 +532,12 @@
     .ddRailGap { display: none; }
     #ddPane { width: auto; max-height: 55dvh; border-inline-end: 0; border-top: 1px solid var(--rule); box-shadow: 0 -8px 20px -12px rgba(0, 0, 0, .4); }
     body.designing #dbMain { padding-bottom: 72px; }
+    /* On a phone the header's selectors are a stack in the Filters sheet: a strip under one would sit on the next. */
+    body.designing #dbHeaderSelectors .ddFrame { padding-top: 32px; }
+    #dbHeaderSelectors .ddStrip { top: 0; border-radius: 0; border-end-start-radius: 4px; }
+    /* With the sheet open, the page can scroll its last widgets above it, and a focused + stops clear of it. */
+    body.designing:has(#ddPane:not([hidden])) #dbMain { padding-bottom: calc(55dvh + 72px); }
+    body:has(#ddPane:not([hidden])) .ddTarget { scroll-margin-bottom: calc(55dvh + 80px); }
     .ddStatus { bottom: 64px; }
     .ddStatus { position: static; transform: none; max-width: none; border-radius: 0; box-shadow: none; border-inline: 0; border-bottom: 0; }
     .ddStatus:has(#dbDesignSays:empty):has(#ddUndo[hidden]) { height: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; }

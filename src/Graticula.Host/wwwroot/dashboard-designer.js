@@ -211,6 +211,7 @@
   let pane = null;          // the open pane of the rail, or none
   let layoutTab = "body";   // the Layout pane's tab
   let moving = null;        // the widget being moved, while the places it can go are shown
+  let dropped = false;      // a drag that ended on a + (else dragend says Not moved)
   let config = null;        // the open configuration: { id, json, dirty, opener, isNew } — what Cancel goes back to
 
   function open(p) {
@@ -426,7 +427,10 @@
       const side = sideOf(raw);
       const tabs = [["body", "Body"], ["header", "Header"], ...(raw.desktopView || side ? [["side", "Side panel"]] : [])];
       if (!tabs.some(([k]) => k === layoutTab)) layoutTab = "body";
-      const entry = w => `<li><div class="ddOutItem"><button type="button" id="ddPick-${h(w.id)}" data-pick="${h(w.id)}" aria-current="${w.id === chosen}">${h(nameOf(w))} <span class="hint">${h(D.typeName(w.type))}</span></button>
+      // The outline names a widget as the designer does and shows the title the dashboard draws when it differs, so the
+      // entry and the widget on the page can be matched (second UX round of ADR-354).
+      const shown = w => { const t = D.stripTags(w.caption || "").trim(); return t && t !== nameOf(w) ? t : ""; };
+      const entry = w => `<li><div class="ddOutItem"><button type="button" id="ddPick-${h(w.id)}" data-pick="${h(w.id)}" aria-current="${w.id === chosen}"><span class="ddOutName">${h(nameOf(w))} <span class="hint">${h(D.typeName(w.type))}</span></span>${shown(w) ? `<span class="hint ddOutTitle">${h(shown(w))}</span>` : ""}</button>
         <button type="button" class="ddIcon" id="ddOutCfg-${h(w.id)}" data-configure="${h(w.id)}" aria-label="Configure “${h(nameOf(w))}”" title="Configure">${ICON.gear}</button></div></li>`;
       const selectors = list => (list || []).filter(w => w && w.id);
       let body = "";
@@ -439,7 +443,8 @@
           const label = n.type === "tabsLayoutElement" ? "Tabs" : n.orientation === "row" ? "Column" : "Row";
           return kids ? `<li><span class="ddOutGroup">${label}</span><ul>${kids}</ul></li>` : "";
         };
-        const tree = root ? (root.elements || []).map(node).join("") : "";
+        // The root is drawn as what it is (a Row or a Column), as ArcGIS's outline starts from it.
+        const tree = root ? ((root.elements || []).length > 1 ? node(root) : (root.elements || []).map(node).join("")) : "";
         body = tree ? `<ul class="ddOutline">${tree}</ul>` : `<p class="hint">The layout is empty. Add an element to start.</p>`;
       } else {
         const list = selectors(layoutTab === "header" ? header && header.selectors : side && side.selectors);
@@ -514,12 +519,16 @@
         mover.addEventListener("click", () => startMove(id));
         mover.addEventListener("dragstart", e => {
           moving = id;
+          dropped = false;
           e.dataTransfer.effectAllowed = "move";
           e.dataTransfer.setData("text/plain", id);
           // Shown on the next frame: changing the page while a drag starts cancels it in some browsers.
           requestAnimationFrame(showTargets);
         });
-        mover.addEventListener("dragend", () => { if (moving) { moving = null; showTargets(); } });
+        mover.addEventListener("dragend", () => {
+          if (moving && !dropped) { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
+          dropped = false;
+        });
       }
       frame.addEventListener("dblclick", e => { if (!e.target.closest(".ddStrip, .ddTarget, a, input, select, textarea, button")) openConfig(id, frameButton("ddCfg", id)?.id); });
     }
@@ -553,8 +562,11 @@
       const cell = box.parentElement && box.parentElement.classList.contains("dbCell") ? box.parentElement : null;
       const prev = cell && cell.previousElementSibling && cell.previousElementSibling.classList.contains("dbCell") ? cell.previousElementSibling : null;
       const stack = cell && cell.parentElement;
+      const rtl = getComputedStyle(box).direction === "rtl";
+      const logical = side => (rtl && side === "left" ? "right" : rtl && side === "right" ? "left" : side);
+      // The next one in a row stack is drawn after this one: to its right, or to its left on a right-to-left page.
       const shared = prev && !(movingFrame && prev.contains(movingFrame)) && stack
-        ? (stack.classList.contains("row") ? "above" : stack.classList.contains("col") ? "left" : null) : null;
+        ? (stack.classList.contains("row") ? "above" : stack.classList.contains("col") ? (rtl ? "right" : "left") : null) : null;
       for (const side of ["above", "below", "left", "right"]) {
         if (side === shared) continue;
         const b = document.createElement("button");
@@ -563,10 +575,12 @@
         b.className = `ddTarget ${side}`;
         b.innerHTML = `<span aria-hidden="true">+</span>`;
         b.setAttribute("aria-label", kind === "add" ? SAY_SIDE.addLabel(side, refName) : SAY_SIDE.moveLabel(side, movingName, refName));
-        b.addEventListener("click", () => (kind === "add" ? openPicker({ where: side, ref }, b.id) : place(moving, ref, side)));
+        b.addEventListener("click", () => (kind === "add" ? openPicker({ where: side, ref, core: logical(side) }, b.id) : place(moving, ref, side, logical(side))));
+        // On a phone the sheet covers the bottom of the page: a + reached by keyboard is scrolled clear of it.
+        b.addEventListener("focus", () => b.scrollIntoView({ block: "nearest", inline: "nearest" }));
         b.addEventListener("dragover", e => { if (moving) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; b.classList.add("over"); } });
         b.addEventListener("dragleave", () => b.classList.remove("over"));
-        b.addEventListener("drop", e => { e.preventDefault(); if (moving) place(moving, ref, side); });
+        b.addEventListener("drop", e => { e.preventDefault(); if (moving) { dropped = true; place(moving, ref, side, logical(side)); } });
         box.appendChild(b);
       }
     }
@@ -597,11 +611,11 @@
     first.focus();
   }
 
-  function place(id, ref, side) {
+  function place(id, ref, side, coreSide = side) {
     const raw = page.state.raw;
     const w = widgetById(raw, id);
     moving = null;
-    if (!D.placeWidget(raw, id, ref, side)) { showTargets(); tell("It cannot go there.", true); return; }
+    if (!D.placeWidget(raw, id, ref, coreSide)) { showTargets(); tell("It cannot go there.", true); return; }
     chosen = id;
     changed(SAY_SIDE.moved(side, nameOf(w), nameOf(widgetById(raw, ref))));
     frameButton("ddMove", id)?.focus();
@@ -694,7 +708,7 @@
       header.selectors = header.selectors || [];
       header.selectors.push(made);
     } else {
-      D.addWidget(raw, made, where.ref || null, where.ref ? where.where : "end");
+      D.addWidget(raw, made, where.ref || null, where.ref ? (where.core || where.where) : "end");
     }
     chosen = made.id;
     if (pane === "add") pane = null;
