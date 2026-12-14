@@ -249,7 +249,7 @@
 "forms/fill.js:414"
 ],
 "). Only a member signed in with their own password can use them, not an API key.": [
-"index.html:1560"
+"index.html:1565"
 ],
 "* (kind \"datastore\", 2026-12-10): the layers and tables of the feature service": [
 "arcade-featureset.js:612"
@@ -278,31 +278,31 @@
 "webmap.js:6615"
 ],
 ", a custom scheme such as": [
-"index.html:3026"
+"index.html:3031"
 ],
 ", and the ArcGIS API for Python as": [
-"index.html:2921"
+"index.html:2926"
 ],
 ", as ArcGIS app credentials are, and sends the token it gets back. The secret itself is not a token.": [
-"index.html:2948"
+"index.html:2953"
 ],
 ", held by every built-in role but Viewer.": [
-"index.html:1495"
+"index.html:1500"
 ],
 ", of a receiver on the internet. An address on this server's own network (private, loopback or link-local) is refused unless the administrator allows such addresses with": [
-"index.html:4214"
+"index.html:4219"
 ],
 ", open without signing in.": [
 "index.html:448"
 ],
 ", or": [
-"index.html:3027"
+"index.html:3032"
 ],
 ", which every service document gives. Larger pages mean fewer requests and heavier responses. A service that sets its own page size in its Parameters tab keeps it; empty here means the server's default.": [
-"index.html:1767"
+"index.html:1772"
 ],
 ", which should be zero.": [
-"index.html:1976"
+"index.html:1981"
 ],
 ", with your organization's key before the backslash.": [
 "index.html:371"
@@ -326,16 +326,16 @@
 "forms/fill.js:2937"
 ],
 ". A code is never sent anywhere else.": [
-"index.html:3028"
+"index.html:3033"
 ],
 ". It has to be changed the first time they sign in.": [
-"index.html:2181"
+"index.html:2186"
 ],
 ". The Maps SDK takes it as": [
-"index.html:2920"
+"index.html:2925"
 ],
 ". With none chosen, OpenStreetMap's public tiles are drawn. People who chose their own ground in the viewer keep it.": [
-"index.html:1835"
+"index.html:1840"
 ],
 "0 is none at all and 10 is the most.": [
 "forms/fill.js:363",
@@ -406,7 +406,7 @@
 "dashboard.js:1767"
 ],
 "1 to 365. After each scheduled backup the older ones are deleted. Backups you took by hand count too.": [
-"index.html:1247"
+"index.html:1252"
 ],
 "1 tool": [
 "mcp-settings.js:89"
@@ -471,7 +471,7 @@
 "console.js:40338"
 ],
 "3857, or a definition pasted whole": [
-"index.html:4059"
+"index.html:4064"
 ],
 "3D analysis": [
 "scene.js:2083"
@@ -547,7 +547,7 @@
 "stream.html:155"
 ],
 "; plain": [
-"index.html:4216"
+"index.html:4221"
 ],
 "? It is empty.": [
 "console.js:39493"
@@ -587,7 +587,7 @@
 "console.js:27267"
 ],
 "A PostGIS database this server reads from, or a folder of GeoParquet files it reads in place. Registering a database stores the credential, sealed, because the server connects again every time somebody opens a map on it; a folder stores only its path. Nothing is published by registering: you choose the tables or files afterwards, in": [
-"index.html:992"
+"index.html:997"
 ],
 "A Turkish form's buttons are in Turkish.": [
 "form-designer.js:1015"
@@ -602,7 +602,7 @@
 "arcade.js:65"
 ],
 "A backup on this server's own disk is lost with the disk. Download it, or set": [
-"index.html:1259"
+"index.html:1264"
 ],
 "A built-in role, shared by every organization on this server,": [
 "console.js:3310"
@@ -938,7 +938,7 @@
 "console.js:2460"
 ],
 "A new account, made inside the organization. The name must not be in use anywhere on this server. The server picks the password and shows it to you once.": [
-"index.html:2156"
+"index.html:2161"
 ],
 "A new certificate sign-in": [
 "console.js:2459"
@@ -1109,7 +1109,7 @@
 "console.js:30703"
 ],
 "A set of members, and the services shared with them. What is shared with a group is readable by its members and by nobody else.": [
-"index.html:2242"
+"index.html:2247"
 ],
 "A shape of {0} corners is marked.": [
 "webmap-assistant.js:165"
@@ -1277,7 +1277,7 @@
 "AI assistants": [
 "console.js:3596",
 "console.js:3610",
-"index.html:1424"
+"index.html:1429"
 ],
 "AI assistants connected to this server (MCP clients) can run these tools for the person who connected them, with that person's permissions. Requires": [
 "console.js:43953"
@@ -1286,14 +1286,14 @@
 "console.js:43953"
 ],
 "AI clients (MCP)": [
-"index.html:1545"
+"index.html:1550"
 ],
 "AI clients are turned off in this organization, so there are no tools to choose. An administrator turns them on in": [
 "mcp-catalog-studio.js:114"
 ],
 "API key": [
-"index.html:1470",
-"index.html:2915"
+"index.html:1475",
+"index.html:2920"
 ],
 "API keys": [
 "console.js:1793"
@@ -1310,7 +1310,7 @@
 "webmap.js:4321"
 ],
 "About these logs": [
-"index.html:2030"
+"index.html:2035"
 ],
 "About this dashboard": [
 "dashboard.js:624"
@@ -1329,10 +1329,10 @@
 "arcade.js:3405"
 ],
 "Accept": [
-"index.html:1692"
+"index.html:1697"
 ],
 "Accept the invitation": [
-"index.html:1672"
+"index.html:1677"
 ],
 "Accept {0}'s invitation": [
 "console.js:42564",
@@ -1361,7 +1361,7 @@
 ],
 "Account": [
 "index.html:238",
-"index.html:2870"
+"index.html:2875"
 ],
 "Account that searches the directory": [
 "console.js:2525"
@@ -1370,10 +1370,10 @@
 "console.js:34784"
 ],
 "Accounts": [
-"index.html:2984"
+"index.html:2989"
 ],
 "Accounts for scripts and integrations, which sign in with an API key or an OAuth client secret instead of a person's password. One never owns anything and never administers; what it signs in with opens the ArcGIS services and the portal, not this administration API.": [
-"index.html:2857"
+"index.html:2862"
 ],
 "Accounts sign in with it. Turn it off instead.": [
 "console.js:2418"
@@ -1391,7 +1391,7 @@
 "form-designer.js:46"
 ],
 "Acme Surveying": [
-"index.html:2136"
+"index.html:2141"
 ],
 "Acos": [
 "arcade.js:1309",
@@ -1425,7 +1425,7 @@
 "console.js:43231"
 ],
 "Active: send messages from now on": [
-"index.html:4231"
+"index.html:4236"
 ],
 "Add": [
 "console.js:17169",
@@ -1450,7 +1450,7 @@
 "form-designer.js:989"
 ],
 "Add a connection": [
-"index.html:1441"
+"index.html:1446"
 ],
 "Add a corner at the center": [
 "webmap-assistant.js:176"
@@ -1480,8 +1480,8 @@
 ],
 "Add a provider": [
 "console.js:2452",
-"index.html:2968",
-"index.html:2973"
+"index.html:2973",
+"index.html:2978"
 ],
 "Add a series": [
 "dashboard-designer.js:578"
@@ -1496,7 +1496,7 @@
 "dashboard-designer.js:517"
 ],
 "Add a table to publish": [
-"index.html:887"
+"index.html:892"
 ],
 "Add a template": [
 "console.js:38363"
@@ -1580,7 +1580,7 @@
 ],
 "Add item": [
 "console.js:983",
-"index.html:2553"
+"index.html:2558"
 ],
 "Add items": [
 "console.js:1450",
@@ -1604,8 +1604,8 @@
 ],
 "Add member": [
 "console.js:1044",
-"index.html:2488",
-"index.html:2586"
+"index.html:2493",
+"index.html:2591"
 ],
 "Add my position": [
 "forms/fill.js:250",
@@ -1634,7 +1634,7 @@
 "webmap-form.js:163"
 ],
 "Add the connector first under Organization › Apps, with this return address:": [
-"index.html:1571"
+"index.html:1576"
 ],
 "Add the tab": [
 "dashboard-designer.js:519"
@@ -1672,10 +1672,10 @@
 "console.js:1452"
 ],
 "Add, change and delete features and attachments, make forms, web maps and dashboards, and run geoprocessing tasks (": [
-"index.html:1555"
+"index.html:1560"
 ],
 "Add, rename or delete categories": [
-"index.html:3138"
+"index.html:3143"
 ],
 "Added": [
 "assistant-studio.js:47",
@@ -1747,7 +1747,7 @@
 "dashboard-designer.js:450"
 ],
 "Address name": [
-"index.html:2292"
+"index.html:2297"
 ],
 "Address point": [
 "locator-studio.js:41"
@@ -1760,7 +1760,7 @@
 "console.js:22461"
 ],
 "Addresses it may be returned to": [
-"index.html:3023"
+"index.html:3028"
 ],
 "Administration": [
 "console.js:35525",
@@ -1823,7 +1823,7 @@
 ],
 "All groups": [
 "console.js:561",
-"index.html:2251"
+"index.html:2256"
 ],
 "All locators": [
 "locator-studio.js:639"
@@ -1836,7 +1836,7 @@
 ],
 "All organizations": [
 "console.js:299",
-"index.html:3387",
+"index.html:3392",
 "locator-studio.js:151"
 ],
 "All organizations on this server": [
@@ -1858,7 +1858,7 @@
 ],
 "All types": [
 "console.js:18677",
-"index.html:595"
+"index.html:600"
 ],
 "All you can read": [
 "webmap.html:749"
@@ -1873,7 +1873,7 @@
 "console.js:11641"
 ],
 "Allowed origins, one a line": [
-"index.html:1800"
+"index.html:1805"
 ],
 "Already on the server. These cannot be changed or removed here; new files are added beside them.": [
 "forms/fill.js:415",
@@ -1946,7 +1946,7 @@
 "arcade.js:568"
 ],
 "An EPSG code, or a reference definition pasted whole — WKT 1, WKT 2 or a PROJ string": [
-"index.html:4059"
+"index.html:4064"
 ],
 "An XLSForm expression, such as": [
 "form-designer.js:819",
@@ -1962,7 +1962,7 @@
 "console.js:2746"
 ],
 "An address must be": [
-"index.html:3026"
+"index.html:3031"
 ],
 "An administrator can always see it.": [
 "console.js:1190"
@@ -2111,7 +2111,7 @@
 "contingent-studio.js:320"
 ],
 "Another geometry service's address:": [
-"index.html:1108"
+"index.html:1113"
 ],
 "Another layer or table in this service is already called {0}.": [
 "console.js:24389"
@@ -2120,7 +2120,7 @@
 "index.html:493"
 ],
 "Answer AI clients at the MCP endpoint": [
-"index.html:1546"
+"index.html:1551"
 ],
 "Answer the waiting change first.": [
 "assistant-studio.js:1179"
@@ -2155,7 +2155,7 @@
 ],
 "Anthropic (Claude)": [
 "assistant-settings.js:15",
-"index.html:1452"
+"index.html:1457"
 ],
 "Any": [
 "arcade.js:1642",
@@ -2167,25 +2167,25 @@
 ],
 "Any group": [
 "console.js:16675",
-"index.html:3158"
+"index.html:3163"
 ],
 "Any member": [
 "console.js:1187",
 "console.js:1190"
 ],
 "Any member edits any layer shared here — what ArcGIS calls a shared update group, and what a Field Maps task layer needs.": [
-"index.html:2307"
+"index.html:2312"
 ],
 "Any of them": [
 "form-designer.js:985"
 ],
 "Any status": [
 "console.js:18685",
-"index.html:596"
+"index.html:601"
 ],
 "Any time": [
 "dashboard-designer.js:934",
-"index.html:3150"
+"index.html:3155"
 ],
 "Any user type can hold this role.": [
 "console.js:3326"
@@ -2230,7 +2230,7 @@
 "console.js:2594"
 ],
 "Anyone who can reach this server can add a connector without asking you, and the name it chooses is shown on the sign-in page, so a misleading name could fool a member. Leave this off if you can add the connector yourself under Organization › Apps. Unused connectors are removed after an hour.": [
-"index.html:1582"
+"index.html:1587"
 ],
 "Anyone who can sign in at this provider gets in": [
 "console.js:2599"
@@ -2245,11 +2245,11 @@
 "assistant-help.js:18"
 ],
 "App": [
-"index.html:3048"
+"index.html:3053"
 ],
 "App ID": [
-"index.html:3030",
-"index.html:3048"
+"index.html:3035",
+"index.html:3053"
 ],
 "Appearance": [
 "form-designer.js:827",
@@ -2286,7 +2286,7 @@
 "change-tracking-studio.js:47"
 ],
 "Apps that sign people in to this server through OAuth — a web app with an app ID, ArcGIS Field Maps, or an AI connector such as claude.ai's. A person signs in on this server's own page, and the app receives a code only at an address registered here.": [
-"index.html:3005"
+"index.html:3010"
 ],
 "Apr": [
 "forms/xlsform-eval.js:680"
@@ -2358,7 +2358,7 @@
 "arcade.js:28"
 ],
 "Are you sure?": [
-"index.html:4174"
+"index.html:4179"
 ],
 "Area": [
 "arcade.js:2679",
@@ -2521,7 +2521,7 @@
 "console.js:7046"
 ],
 "Assistant": [
-"index.html:1431",
+"index.html:1436",
 "index.html:210",
 "index.html:232"
 ],
@@ -2529,7 +2529,7 @@
 "assistant-studio.js:808"
 ],
 "At": [
-"index.html:1240"
+"index.html:1245"
 ],
 "At each sign-in, their role here becomes the highest role their {0} groups give ({1}). With none of these groups, it becomes {2}.": [
 "console.js:2855"
@@ -2695,7 +2695,7 @@
 "console.js:31970"
 ],
 "Back to the form's page": [
-"index.html:3230"
+"index.html:3235"
 ],
 "Back to the map": [
 "console.js:11107"
@@ -2721,7 +2721,7 @@
 ],
 "Backups": [
 "console.js:3528",
-"index.html:1203"
+"index.html:1208"
 ],
 "Band arithmetic": [
 "console.js:40851",
@@ -2751,7 +2751,7 @@
 "console.js:9340"
 ],
 "Bar": [
-"index.html:1369"
+"index.html:1374"
 ],
 "Bar chart": [
 "popup-elements-author.js:46",
@@ -2767,11 +2767,11 @@
 "Basemap": [
 "dashboard.js:2391",
 "dashboard.js:2520",
-"index.html:3641"
+"index.html:3646"
 ],
 "Basemap gallery": [
 "dashboard-designer.js:36",
-"index.html:1023"
+"index.html:1028"
 ],
 "Basemap layer": [
 "webmap.js:731"
@@ -2805,7 +2805,7 @@
 "map.js:345"
 ],
 "Before you rely on one": [
-"index.html:1257"
+"index.html:1262"
 ],
 "Behind the scenes": [
 "form-designer.js:62",
@@ -2898,7 +2898,7 @@
 "i18n.js:464"
 ],
 "Browse…": [
-"index.html:3327"
+"index.html:3332"
 ],
 "Bu cevap kabul edilmiyor.": [
 "forms/fill.js:224"
@@ -2983,7 +2983,7 @@
 "console.js:15204"
 ],
 "Buttons and links": [
-"index.html:1371"
+"index.html:1376"
 ],
 "By": [
 "console.js:20615"
@@ -3001,7 +3001,7 @@
 "scene.js:471"
 ],
 "By owner, largest first": [
-"index.html:1963"
+"index.html:1968"
 ],
 "By ranges of a number": [
 "console.js:11933"
@@ -3041,7 +3041,7 @@
 "console.js:20116"
 ],
 "Caches": [
-"index.html:1953"
+"index.html:1958"
 ],
 "Caching, Maintenance and Endpoints are a different subject — they are about the layer as a published thing, not about how it draws — and putting them beside Symbology said that choosing a colour and deleting the layer are two of a kind. The service's own tabs are what a reader arriving from a list was on a moment ago, so this is the strip they already know. -->": [
 "console.js:11933"
@@ -3082,8 +3082,8 @@
 ],
 "Calls": [
 "assistant-settings.js:437",
-"index.html:1525",
-"index.html:1532"
+"index.html:1530",
+"index.html:1537"
 ],
 "Came registered with this server": [
 "console.js:3083",
@@ -3107,7 +3107,7 @@
 "console.js:16776"
 ],
 "Can join": [
-"index.html:2253"
+"index.html:2258"
 ],
 "Can publish": [
 "console.js:27852"
@@ -3178,14 +3178,14 @@
 "Categories": [
 "console.js:10581",
 "console.js:17673",
-"index.html:3137"
+"index.html:3142"
 ],
 "Categories from": [
 "dashboard-designer.js:547"
 ],
 "Categorize": [
 "console.js:10579",
-"index.html:3177"
+"index.html:3182"
 ],
 "Categorize {0}": [
 "console.js:17041",
@@ -3273,7 +3273,7 @@
 ],
 "Change owner": [
 "console.js:7669",
-"index.html:3884"
+"index.html:3889"
 ],
 "Change owner…": [
 "console.js:6682",
@@ -3285,7 +3285,7 @@
 "Change role": [
 "console.js:16797",
 "console.js:16842",
-"index.html:3356"
+"index.html:3361"
 ],
 "Change role…": [
 "console.js:16741"
@@ -3620,7 +3620,7 @@
 "forms/fill.js:2726"
 ],
 "Choose an image…": [
-"index.html:1400"
+"index.html:1405"
 ],
 "Choose another picture: PNG or JPEG, at most 256 KB and 512 × 512 pixels": [
 "console.js:15901"
@@ -3755,7 +3755,7 @@
 "forms/fill.js:3874"
 ],
 "Clear filters": [
-"index.html:3159"
+"index.html:3164"
 ],
 "Clear mark": [
 "webmap.html:1022"
@@ -3836,14 +3836,14 @@
 ],
 "Client ID": [
 "console.js:2561",
-"index.html:2937"
+"index.html:2942"
 ],
 "Client secret": [
 "console.js:2561",
-"index.html:2942"
+"index.html:2947"
 ],
 "Client secret created": [
-"index.html:2931"
+"index.html:2936"
 ],
 "Client secret {0} is live for {1}.": [
 "console.js:2029"
@@ -3989,7 +3989,7 @@
 ],
 "Colours": [
 "console.js:40933",
-"index.html:1365"
+"index.html:1370"
 ],
 "Colours run from brown, water and bare ground, through yellow to green, dense vegetation.": [
 "console.js:41061"
@@ -4037,7 +4037,7 @@
 "console.js:45089"
 ],
 "Comments on items": [
-"index.html:1314"
+"index.html:1319"
 ],
 "Comments{0}": [
 "console.js:45097"
@@ -4066,7 +4066,7 @@
 "console.js:35595"
 ],
 "Compose a service from tables in the databases this server is pointed at, then publish it. Nothing is served until you press Publish, and a service is published whole — its layers and its groups arrive together or not at all.": [
-"index.html:867"
+"index.html:872"
 ],
 "Computed from the first {0} records of its layer; the layer has more.": [
 "dashboard.js:938"
@@ -4102,13 +4102,13 @@
 "Connection": [
 "assistant-settings.js:472",
 "console.js:29849",
-"index.html:972"
+"index.html:977"
 ],
 "Connection string": [
 "console.js:27291"
 ],
 "Connections": [
-"index.html:1437"
+"index.html:1442"
 ],
 "Console": [
 "arcade.js:1770",
@@ -4142,7 +4142,7 @@
 ],
 "Contents": [
 "console.js:19422",
-"index.html:895"
+"index.html:900"
 ],
 "Continent": [
 "scene.js:529",
@@ -4215,10 +4215,10 @@
 "scene.js:2639"
 ],
 "Copies inspections to the archive every night": [
-"index.html:2888"
+"index.html:2893"
 ],
 "Copies of this server's whole database — every organization, its content and its settings — with its imagery and its certificate, taken while it serves.": [
-"index.html:1204"
+"index.html:1209"
 ],
 "Copy": [
 "console.js:22475",
@@ -4242,10 +4242,10 @@
 "console.js:34757"
 ],
 "Copy it and give it to": [
-"index.html:2180"
+"index.html:2185"
 ],
 "Copy it elsewhere.": [
-"index.html:1259"
+"index.html:1264"
 ],
 "Copy key": [
 "console.js:34674"
@@ -4260,7 +4260,7 @@
 "stream.html:152"
 ],
 "Copy the MCP address": [
-"index.html:1596"
+"index.html:1601"
 ],
 "Copy the item ID": [
 "console.js:36405"
@@ -4370,7 +4370,7 @@
 "console.js:18122"
 ],
 "Counted from what the provider reports. A server that reports nothing counts as zero.": [
-"index.html:1519"
+"index.html:1524"
 ],
 "Counting began {0}. Idle services show here from {1}.": [
 "console.js:6006"
@@ -4473,7 +4473,7 @@
 "console.js:31260"
 ],
 "Create group": [
-"index.html:2317"
+"index.html:2322"
 ],
 "Create group layer": [
 "console.js:29927"
@@ -4492,16 +4492,16 @@
 ],
 "Create organization": [
 "console.js:42001",
-"index.html:2166"
+"index.html:2171"
 ],
 "Create report": [
 "console.js:38335"
 ],
 "Create role": [
-"index.html:2745"
+"index.html:2750"
 ],
 "Create scene layer": [
-"index.html:3857"
+"index.html:3862"
 ],
 "Create scene layer…": [
 "console.js:9283"
@@ -4514,7 +4514,7 @@
 ],
 "Create view": [
 "console.js:9278",
-"index.html:3847"
+"index.html:3852"
 ],
 "Create webhook": [
 "console.js:12752",
@@ -4614,7 +4614,7 @@
 "console.js:11933"
 ],
 "Daily schedule": [
-"index.html:1236"
+"index.html:1241"
 ],
 "Daire 4": [
 "locator-studio.js:19"
@@ -4694,7 +4694,7 @@
 "Data sources": [
 "console.js:26114",
 "console.js:3500",
-"index.html:953"
+"index.html:958"
 ],
 "Database": [
 "console.js:26824",
@@ -4702,19 +4702,19 @@
 "console.js:3525"
 ],
 "Database connection": [
-"index.html:4245"
+"index.html:4250"
 ],
 "Database on disk": [
 "console.js:29088"
 ],
 "Databases": [
-"index.html:937"
+"index.html:942"
 ],
 "Databases and folders this server reads layers from. Only administrators register one, because a source holds the credentials to someone else's database.": [
-"index.html:954"
+"index.html:959"
 ],
 "Datastore": [
-"index.html:1961"
+"index.html:1966"
 ],
 "Date": [
 "arcade.js:1820",
@@ -4838,7 +4838,7 @@
 ],
 "Default basemap": [
 "console.js:28437",
-"index.html:1038"
+"index.html:1043"
 ],
 "Default language": [
 "form-designer.js:1017",
@@ -4846,7 +4846,7 @@
 "form-designer.js:867"
 ],
 "Default number format": [
-"index.html:1333"
+"index.html:1338"
 ],
 "Default value": [
 "form-designer.js:813",
@@ -4890,7 +4890,7 @@
 "console.js:45222"
 ],
 "Delete everything": [
-"index.html:4344"
+"index.html:4349"
 ],
 "Delete features": [
 "console.js:11594"
@@ -4983,7 +4983,7 @@
 "Delete this service": [
 "console.js:33711",
 "console.js:33741",
-"index.html:3778"
+"index.html:3783"
 ],
 "Delete this style": [
 "console.js:8703"
@@ -5048,7 +5048,7 @@
 "assistant-studio.js:188"
 ],
 "Deleted for good": [
-"index.html:796"
+"index.html:801"
 ],
 "Deleted {0}.": [
 "console.js:9680"
@@ -5069,7 +5069,7 @@
 "console.js:6702"
 ],
 "Deleting this service": [
-"index.html:3773"
+"index.html:3778"
 ],
 "Deleting this service removes it; an image uploaded for it goes with it.": [
 "console.js:11340"
@@ -5168,8 +5168,8 @@
 "dashboard-designer.js:299"
 ],
 "Designer tools": [
-"index.html:3248",
-"index.html:3249"
+"index.html:3253",
+"index.html:3254"
 ],
 "Details": [
 "app-galleries.js:243",
@@ -5225,7 +5225,7 @@
 ],
 "Disabled": [
 "console.js:42952",
-"index.html:3146"
+"index.html:3151"
 ],
 "Disabling tasks…": [
 "console.js:7349"
@@ -5238,7 +5238,7 @@
 "Discard changes": [
 "contingent-studio.js:198",
 "contingent-studio.js:408",
-"index.html:1409"
+"index.html:1414"
 ],
 "Discard the draft": [
 "webmap-form.js:147"
@@ -5521,7 +5521,7 @@
 "forms/fill.js:4809"
 ],
 "Drag and drop a JPG, PNG or GIF file.": [
-"index.html:3325"
+"index.html:3330"
 ],
 "Drag and drop files here": [
 "console.js:29414"
@@ -5580,7 +5580,7 @@
 "forms/fill.js:3864"
 ],
 "Drawing order, top first": [
-"index.html:1846"
+"index.html:1851"
 ],
 "Drawing quality": [
 "scene.html:538"
@@ -5707,7 +5707,7 @@
 "console.js:44291"
 ],
 "Each member edits only what they put in.": [
-"index.html:2305"
+"index.html:2310"
 ],
 "Each member may use {0} tokens a month.": [
 "assistant-settings.js:277"
@@ -5716,7 +5716,7 @@
 "locale-settings.js:54"
 ],
 "Each member, tokens per month": [
-"index.html:1505"
+"index.html:1510"
 ],
 "Each message names the layer and the object IDs that changed.": [
 "console.js:43395"
@@ -5725,10 +5725,10 @@
 "console.js:9087"
 ],
 "Each organization is a portal of its own on this server, with its own members, groups and content, reached at its own host name. A host name works once DNS points it at this server and the server's certificate covers it.": [
-"index.html:2104"
+"index.html:2109"
 ],
 "Each place below uses one of the connections above. A place with no connection has no assistant: its button is not shown.": [
-"index.html:1487"
+"index.html:1492"
 ],
 "Each row shows": [
 "dashboard-designer.js:435"
@@ -5760,7 +5760,7 @@
 "console.js:3385"
 ],
 "Edit categories": [
-"index.html:3138"
+"index.html:3143"
 ],
 "Edit dashboard": [
 "console.js:36211"
@@ -5770,7 +5770,7 @@
 "console.js:6638"
 ],
 "Edit every item in the group (shared update)": [
-"index.html:2307"
+"index.html:2312"
 ],
 "Edit features": [
 "assistant-studio.js:194",
@@ -5791,7 +5791,7 @@
 "console.js:17046"
 ],
 "Edit the items they shared themselves": [
-"index.html:2305"
+"index.html:2310"
 ],
 "Edit title and details": [
 "console.js:10546",
@@ -5872,10 +5872,10 @@
 "console.js:43233"
 ],
 "Eight connections is the most. Remove one to add another.": [
-"index.html:1442"
+"index.html:1447"
 ],
 "Either choice can be changed later, here.": [
-"index.html:1686"
+"index.html:1691"
 ],
 "Ek kabul edilmedi.": [
 "forms/fill.js:277"
@@ -5930,10 +5930,10 @@
 "console.js:2636"
 ],
 "Empty services": [
-"index.html:660"
+"index.html:665"
 ],
 "Empty services…": [
-"index.html:620"
+"index.html:625"
 ],
 "Empty text: write it in its properties.": [
 "webmap-form.js:1352"
@@ -5993,13 +5993,13 @@
 ],
 "End collaboration": [
 "console.js:42831",
-"index.html:1715"
+"index.html:1720"
 ],
 "End of the time window": [
 "webmap.html:876"
 ],
 "End the collaboration": [
-"index.html:1702"
+"index.html:1707"
 ],
 "End the collaboration with {0}": [
 "console.js:42573"
@@ -6176,7 +6176,7 @@
 "console.js:43395"
 ],
 "Every address this server answers has a rule that decides who may reach it. The figure to watch is": [
-"index.html:1975"
+"index.html:1980"
 ],
 "Every catalog includes this tool.": [
 "mcp-catalog-studio.js:383"
@@ -6246,7 +6246,7 @@
 "console.js:25024"
 ],
 "Every layer is drawn and served in this. Leave it empty and the service serves each layer in whatever its own table is stored in.": [
-"index.html:4074"
+"index.html:4079"
 ],
 "Every layer you tick becomes a layer inside this one service, at": [
 "console.js:30497"
@@ -6258,7 +6258,7 @@
 "console.js:44423"
 ],
 "Every machine of the site stops answering until it is done; the database is restored into a new one and swapped in, and the one it replaces is kept under a name that says so. With the server stopped,": [
-"index.html:1265"
+"index.html:1270"
 ],
 "Every map and client of this layer draws it this way: the vector tiles, the map image, WMS and what ArcGIS Pro reads": [
 "console.js:11933"
@@ -6291,10 +6291,10 @@
 "webmap-form.js:191"
 ],
 "Every route": [
-"index.html:1987"
+"index.html:1992"
 ],
 "Every route this server answers": [
-"index.html:1986"
+"index.html:1991"
 ],
 "Every row (no filter)": [
 "console.js:38877"
@@ -6381,7 +6381,7 @@
 "backups-restore.js:362"
 ],
 "Everything in Studio you can see: content by its title, tags, description, owner or item id; groups; and, for whoever manages members, members.": [
-"index.html:3374"
+"index.html:3379"
 ],
 "Everything of yours is in a folder.": [
 "console.js:6026"
@@ -6480,7 +6480,7 @@
 "network-studio.js:250"
 ],
 "Facts": [
-"index.html:2523"
+"index.html:2528"
 ],
 "Failed": [
 "backups-restore.js:118",
@@ -6900,10 +6900,10 @@
 "arcade.js:3393"
 ],
 "First administrator’s user name": [
-"index.html:2153"
+"index.html:2158"
 ],
 "First sign-in": [
-"index.html:2984"
+"index.html:2989"
 ],
 "Fixed now that people have signed in: changing it would make them new people here.": [
 "console.js:2635"
@@ -6940,9 +6940,9 @@
 "webmap.js:2507"
 ],
 "Folders": [
-"index.html:538",
-"index.html:555",
-"index.html:559"
+"index.html:543",
+"index.html:560",
+"index.html:564"
 ],
 "Folders only organise your content. Moving changes no address and no sharing.": [
 "console.js:6320"
@@ -6972,7 +6972,7 @@
 "console.js:27291"
 ],
 "For best results, the image should be 200 × 200 pixels, and at most a megabyte.": [
-"index.html:3326"
+"index.html:3331"
 ],
 "For data that already lives in a PostGIS database this server can reach.": [
 "console.js:29849"
@@ -6991,7 +6991,7 @@
 "forms/fill.js:373"
 ],
 "For how many minutes": [
-"index.html:4112"
+"index.html:4117"
 ],
 "For layers in the datastore or in GeoParquet files.": [
 "console.js:12752",
@@ -7027,7 +7027,7 @@
 "forms/fill.js:266"
 ],
 "Form designer": [
-"index.html:3231"
+"index.html:3236"
 ],
 "Form expression failed:": [
 "forms/fill.js:1446"
@@ -7182,7 +7182,7 @@
 "console.js:30560"
 ],
 "Gallery group": [
-"index.html:1028"
+"index.html:1033"
 ],
 "Gauge": [
 "dashboard-core.js:24"
@@ -7278,7 +7278,7 @@
 "Geocoding": [
 "console.js:3596",
 "console.js:3610",
-"index.html:1065"
+"index.html:1070"
 ],
 "Geocoding Service": [
 "console.js:10389",
@@ -7426,7 +7426,7 @@
 "forms/fill.js:368"
 ],
 "Go on": [
-"index.html:4182"
+"index.html:4187"
 ],
 "Go to Add an element": [
 "webmap-popup-designer.js:466"
@@ -7574,7 +7574,7 @@
 "console.js:29925"
 ],
 "Group layers…": [
-"index.html:618"
+"index.html:623"
 ],
 "Group layer{0}:": [
 "console.js:23035"
@@ -7651,7 +7651,7 @@
 "console.js:42567"
 ],
 "Groups this changes": [
-"index.html:1707"
+"index.html:1712"
 ],
 "Groups — {0}": [
 "console.js:2855"
@@ -7888,13 +7888,13 @@
 "console.js:25512"
 ],
 "Host": [
-"index.html:1182"
+"index.html:1187"
 ],
 "Host names": [
-"index.html:2119"
+"index.html:2124"
 ],
 "Host names, one per line": [
-"index.html:2146"
+"index.html:2151"
 ],
 "Host=…;Port=5432;Database=…;Username=…;Password=…": [
 "console.js:27291"
@@ -7945,7 +7945,7 @@
 "console.js:11933"
 ],
 "How many features a query returns when it does not ask for a number, and the most it returns when it does — ArcGIS's": [
-"index.html:1766"
+"index.html:1771"
 ],
 "How many of these features, and how much of their length or area, fall in each polygon or bin.": [
 "analysis.js:30"
@@ -7970,10 +7970,10 @@
 "console.js:558"
 ],
 "How people sign in to this organization, and which apps may sign them in.": [
-"index.html:2794"
+"index.html:2799"
 ],
 "How people sign in, and whether they also need a code from an authenticator app, is set once for the whole organization in Studio, under Organization › Settings › Security. Server and System use the same sign-in, so they have no security settings of their own.": [
-"index.html:1887"
+"index.html:1892"
 ],
 "How steep the ground is, in degrees.": [
 "console.js:40836"
@@ -7991,10 +7991,10 @@
 "console.js:11933"
 ],
 "How to add a standby (deployment guide, 1.6)": [
-"index.html:1174"
+"index.html:1179"
 ],
 "How to connect Claude Code or Claude Desktop (MCP guide)": [
-"index.html:1600"
+"index.html:1605"
 ],
 "How wide this stroke is, in points": [
 "console.js:15921"
@@ -8009,12 +8009,12 @@
 "assistant-studio.js:347"
 ],
 "I have copied it": [
-"index.html:2197",
-"index.html:2926",
-"index.html:2954"
+"index.html:2202",
+"index.html:2931",
+"index.html:2959"
 ],
 "I have it": [
-"index.html:4305"
+"index.html:4310"
 ],
 "I have saved my recovery codes": [
 "console.js:34757"
@@ -8076,7 +8076,7 @@
 "console.js:2583"
 ],
 "If the store goes down, layers shared with everyone keep answering for a while and everything else is refused.": [
-"index.html:1941"
+"index.html:1946"
 ],
 "If this form is shared with your organization, sign in and open this link again.": [
 "forms/fill.js:461",
@@ -8176,7 +8176,7 @@
 "console.js:11667"
 ],
 "In UTC, the server's clock; your own time is beside it. A day that already has a backup is skipped.": [
-"index.html:1242"
+"index.html:1247"
 ],
 "In force": [
 "console.js:22224"
@@ -8196,7 +8196,7 @@
 "console.js:11667"
 ],
 "In other organizations": [
-"index.html:2342"
+"index.html:2347"
 ],
 "In other organizations{0}": [
 "console.js:41466"
@@ -8214,13 +8214,13 @@
 "dashboard-designer.js:382"
 ],
 "In the last 30 days": [
-"index.html:3152"
+"index.html:3157"
 ],
 "In the last 7 days": [
-"index.html:3151"
+"index.html:3156"
 ],
 "In the last 90 days": [
-"index.html:3153"
+"index.html:3158"
 ],
 "In the side panel": [
 "dashboard-designer.js:380"
@@ -8323,13 +8323,13 @@
 "webmap-popup-designer.js:205"
 ],
 "Inspections map": [
-"index.html:3021"
+"index.html:3026"
 ],
 "Instance": [
 "console.js:27291"
 ],
 "Instead of being added here, the connector names a web page that describes it, and this server fetches that page. Leave this off unless your AI tool's instructions ask for it. A member still has to sign in and agree.": [
-"index.html:1588"
+"index.html:1593"
 ],
 "Integer": [
 "console.js:20897",
@@ -8504,10 +8504,10 @@
 "network-studio.js:386"
 ],
 "It is the server's, so every organization on it uses the same one.": [
-"index.html:1105"
+"index.html:1110"
 ],
 "It is the server's, so it is the ground of every organization on it.": [
-"index.html:1837"
+"index.html:1842"
 ],
 "It is up to date with the layer.": [
 "console.js:36339"
@@ -8555,7 +8555,7 @@
 ],
 "It starts granting nothing; its privileges are chosen beside the list once it is made, or copied from another role there.": [
 "console.js:33277",
-"index.html:2737"
+"index.html:2742"
 ],
 "It starts with {0}'s {1} privilege{2}, which you can change once": [
 "console.js:33275"
@@ -8641,14 +8641,14 @@
 "console.js:42951"
 ],
 "Item type": [
-"index.html:762"
+"index.html:767"
 ],
 "Item unshared from it": [
 "console.js:42951"
 ],
 "Items": [
 "console.js:42947",
-"index.html:2325"
+"index.html:2330"
 ],
 "Its": [
 "console.js:33738"
@@ -8714,7 +8714,7 @@
 "dashboard.js:2638"
 ],
 "Its members, groups, content, roles and settings are deleted, and this cannot be undone. Tables it published to this server's datastore stay there.": [
-"index.html:2215"
+"index.html:2220"
 ],
 "Its metadata URL": [
 "console.js:2482"
@@ -8753,8 +8753,8 @@
 "webmap.js:4419"
 ],
 "Its sharing": [
-"index.html:2575",
-"index.html:2642"
+"index.html:2580",
+"index.html:2647"
 ],
 "Its signing certificate expires in {0} day{1}": [
 "console.js:2773"
@@ -8826,7 +8826,7 @@
 "analysis.js:26"
 ],
 "Join group": [
-"index.html:2477"
+"index.html:2482"
 ],
 "Join group adds you": [
 "console.js:892"
@@ -8841,7 +8841,7 @@
 "analysis.js:357"
 ],
 "Joined": [
-"index.html:2600"
+"index.html:2605"
 ],
 "Joining": [
 "console.js:884"
@@ -8922,8 +8922,8 @@
 "assistant-settings.js:724"
 ],
 "Keep our members out of their search": [
-"index.html:1652",
-"index.html:1680"
+"index.html:1657",
+"index.html:1685"
 ],
 "Keep polygons with no points, counted 0": [
 "analysis.js:267"
@@ -8935,7 +8935,7 @@
 "console.js:21550"
 ],
 "Keep the newest": [
-"index.html:1244"
+"index.html:1249"
 ],
 "Keep the old versions of {0} for {1} days? Versions replaced or deleted longer ago than that are": [
 "console.js:21611"
@@ -8958,7 +8958,7 @@
 ],
 "Keep this connection": [
 "assistant-settings.js:105",
-"index.html:1477"
+"index.html:1482"
 ],
 "Keep this layer's features that match nothing": [
 "analysis.js:277"
@@ -9002,7 +9002,7 @@
 "webmap.js:1245"
 ],
 "Kept in this browser. Until you choose, you see the organization's default.": [
-"index.html:3297"
+"index.html:3302"
 ],
 "Kept so either organization can see what was. Deleting one removes it from both organizations' lists.": [
 "console.js:42579"
@@ -9028,10 +9028,10 @@
 "Key": [
 "console.js:1793",
 "console.js:42009",
-"index.html:2139"
+"index.html:2144"
 ],
 "Key created": [
-"index.html:2910"
+"index.html:2915"
 ],
 "Key {0} is live for {1}.": [
 "console.js:2053"
@@ -9124,8 +9124,8 @@
 "forms/fill.js:494"
 ],
 "Language and number format": [
-"index.html:1328",
-"index.html:3292"
+"index.html:1333",
+"index.html:3297"
 ],
 "Largest": [
 "analysis.js:227",
@@ -9142,20 +9142,20 @@
 ],
 "Last 30 days": [
 "dashboard-designer.js:44",
-"index.html:2066"
+"index.html:2071"
 ],
 "Last 7 days": [
 "dashboard-designer.js:43"
 ],
 "Last change": [
-"index.html:2642"
+"index.html:2647"
 ],
 "Last changed": [
 "app-galleries.js:141",
 "forms/fill.js:5323"
 ],
 "Last day": [
-"index.html:2064"
+"index.html:2069"
 ],
 "Last delivery failed": [
 "console.js:43101"
@@ -9167,7 +9167,7 @@
 "store-ha.js:241"
 ],
 "Last hour": [
-"index.html:2063"
+"index.html:2068"
 ],
 "Last line undone.": [
 "forms/fill.js:3781",
@@ -9175,14 +9175,14 @@
 ],
 "Last login": [
 "console.js:17667",
-"index.html:3148",
-"index.html:3149"
+"index.html:3153",
+"index.html:3154"
 ],
 "Last login, newest first": [
-"index.html:3191"
+"index.html:3196"
 ],
 "Last login, oldest first": [
-"index.html:3192"
+"index.html:3197"
 ],
 "Last pre-built": [
 "console.js:20116"
@@ -9205,7 +9205,7 @@
 "console.js:10531"
 ],
 "Last week": [
-"index.html:2065"
+"index.html:2070"
 ],
 "Latest": [
 "webmap-form.js:380"
@@ -9214,7 +9214,7 @@
 "console.js:37689"
 ],
 "Latest, any age": [
-"index.html:2062"
+"index.html:2067"
 ],
 "Latitude": [
 "forms/fill.js:230",
@@ -9304,7 +9304,7 @@
 "console.js:44754"
 ],
 "Least used (30 days)": [
-"index.html:817"
+"index.html:822"
 ],
 "Least used first. Maps count no requests and are listed last.": [
 "console.js:6002"
@@ -9313,7 +9313,7 @@
 "console.js:32401"
 ],
 "Leave a box empty to follow the server's configured value. A change applies from the next operation; nothing restarts.": [
-"index.html:3709"
+"index.html:3714"
 ],
 "Leave a box empty to follow the server. A value typed here applies to every layer in this service, and is held down to the server's own limit rather than refused.": [
 "console.js:12752"
@@ -9326,13 +9326,13 @@
 "console.js:39179"
 ],
 "Leave empty to keep the current secret.": [
-"index.html:4223"
+"index.html:4228"
 ],
 "Leave empty to start with no filter. A starting value filters as soon as the dashboard opens.": [
 "dashboard-designer.js:471"
 ],
 "Leave group": [
-"index.html:2478"
+"index.html:2483"
 ],
 "Leave it empty to use the service name.": [
 "network-studio.js:199"
@@ -9390,20 +9390,20 @@
 "arcade.js:3344"
 ],
 "Let a connector identify itself by its web address": [
-"index.html:1586"
+"index.html:1591"
 ],
 "Let a connector register itself": [
-"index.html:1580"
+"index.html:1585"
 ],
 "Let remote connectors sign in": [
-"index.html:1565"
+"index.html:1570"
 ],
 "Let the camera go below the ground": [
 "scene.html:554"
 ],
 "Let them search for our members": [
-"index.html:1655",
-"index.html:1683"
+"index.html:1660",
+"index.html:1688"
 ],
 "Let them search for ours": [
 "console.js:42486"
@@ -9546,7 +9546,7 @@
 "stream.html:135"
 ],
 "Live keys and secrets": [
-"index.html:2870"
+"index.html:2875"
 ],
 "Loading the basemaps…": [
 "dashboard.js:2483"
@@ -9620,15 +9620,15 @@
 "arcade.js:3405"
 ],
 "Log entries": [
-"index.html:2077"
+"index.html:2082"
 ],
 "Logo": [
-"index.html:1395"
+"index.html:1400"
 ],
 "Logs": [
 "console.js:3502",
 "console.js:3529",
-"index.html:2016"
+"index.html:2021"
 ],
 "Longest answer, in characters": [
 "form-designer.js:942"
@@ -9647,10 +9647,10 @@
 "scene.js:480"
 ],
 "Look for them": [
-"index.html:665"
+"index.html:670"
 ],
 "Look for them first": [
-"index.html:667"
+"index.html:672"
 ],
 "Look things up: services, layers, features, maps, places, routes and task descriptions.": [
 "mcp-catalog-studio.js:28"
@@ -9699,14 +9699,14 @@
 "webmap.js:2428"
 ],
 "MCP (Model Context Protocol) lets AI assistants such as Claude work with this organization's content for a member. Each assistant acts as the member who signed it in, with exactly that member's rights. The": [
-"index.html:1548"
+"index.html:1553"
 ],
 "MCP Catalog": [
 "console.js:36004",
 "mcp-catalog-studio.js:251"
 ],
 "MCP address": [
-"index.html:1593"
+"index.html:1598"
 ],
 "MCP catalog": [
 "console.js:29414",
@@ -9719,11 +9719,11 @@
 "forms/fill.js:79"
 ],
 "Machine": [
-"index.html:1146"
+"index.html:1151"
 ],
 "Machines": [
 "console.js:3523",
-"index.html:1130"
+"index.html:1135"
 ],
 "Made": [
 "console.js:1820",
@@ -9853,7 +9853,7 @@
 ],
 "Manage services": [
 "console.js:3590",
-"index.html:551"
+"index.html:556"
 ],
 "Manage the server": [
 "console.js:3399"
@@ -9902,7 +9902,7 @@
 ],
 "Map ground": [
 "form-designer.js:1045",
-"index.html:1833",
+"index.html:1838",
 "scene.js:1625"
 ],
 "Map ground in System": [
@@ -9948,7 +9948,7 @@
 "form-designer.js:53"
 ],
 "Map properties": [
-"index.html:4053",
+"index.html:4058",
 "webmap.js:3399"
 ],
 "Map properties…": [
@@ -10091,8 +10091,8 @@
 "scene.html:541"
 ],
 "Member": [
-"index.html:1525",
-"index.html:2600"
+"index.html:1530",
+"index.html:2605"
 ],
 "Member categories": [
 "console.js:17145"
@@ -10103,15 +10103,15 @@
 "Member roles": [
 "console.js:3597",
 "console.js:3610",
-"index.html:2714"
+"index.html:2719"
 ],
 "Member since": [
 "console.js:17667"
 ],
 "Member visibility": [
 "console.js:42459",
-"index.html:1650",
-"index.html:1678"
+"index.html:1655",
+"index.html:1683"
 ],
 "Members": [
 "console.js:3596",
@@ -10122,13 +10122,13 @@
 "console.js:42950"
 ],
 "Members can comment on items they can open": [
-"index.html:1315"
+"index.html:1320"
 ],
 "Members choose for themselves, on their profile. Signing in with a password alone keeps working.": [
 "console.js:2201"
 ],
 "Members describe what they need and the assistant does it with their own rights, using the same tools as AI clients (MCP). Small helpers beside forms, Arcade expressions, filters and item details write a first draft to check. Add your organization's own connections, then choose which one each place uses.": [
-"index.html:1432"
+"index.html:1437"
 ],
 "Members leave groups limited to partner organizations. In groups open to any organization they stay, and": [
 "console.js:42800"
@@ -10137,7 +10137,7 @@
 "console.js:42800"
 ],
 "Members may": [
-"index.html:2324"
+"index.html:2329"
 ],
 "Members may edit every item shared with it": [
 "console.js:1203"
@@ -10170,7 +10170,7 @@
 "console.js:1309"
 ],
 "Members open and query what is shared. The usual choice.": [
-"index.html:2303"
+"index.html:2308"
 ],
 "Members removed": [
 "console.js:42951"
@@ -10233,7 +10233,7 @@
 "webmap.js:1490"
 ],
 "Methods": [
-"index.html:1989"
+"index.html:1994"
 ],
 "Metres per unit": [
 "scene.js:693"
@@ -10289,7 +10289,7 @@
 ],
 "Model": [
 "assistant-settings.js:472",
-"index.html:1539"
+"index.html:1544"
 ],
 "Modified": [
 "console.js:36099",
@@ -10305,13 +10305,13 @@
 "Month": [
 "arcade.js:1886",
 "arcade.js:3382",
-"index.html:1517"
+"index.html:1522"
 ],
 "Month and year": [
 "form-designer.js:92"
 ],
 "Monthly budget": [
-"index.html:1497"
+"index.html:1502"
 ],
 "More": [
 "console.js:36102",
@@ -10344,7 +10344,7 @@
 "webmap.js:2518"
 ],
 "More: group layers, refresh the list, empty services": [
-"index.html:616"
+"index.html:621"
 ],
 "Most characters ({0})": [
 "webmap-form.js:369"
@@ -10354,7 +10354,7 @@
 "scene.js:750"
 ],
 "Most recently shared": [
-"index.html:2560"
+"index.html:2565"
 ],
 "Most tiles in one export:": [
 "console.js:20307"
@@ -10489,14 +10489,14 @@
 "app-galleries.js:21"
 ],
 "My groups": [
-"index.html:2252"
+"index.html:2257"
 ],
 "My location": [
 "dashboard-designer.js:456",
 "dashboard.js:2394"
 ],
 "My organization": [
-"index.html:3386"
+"index.html:3391"
 ],
 "My profile": [
 "index.html:218"
@@ -10534,10 +10534,10 @@
 "console.js:28144"
 ],
 "Name A–Z": [
-"index.html:815"
+"index.html:820"
 ],
 "Name and description": [
-"index.html:1288"
+"index.html:1293"
 ],
 "Name each value and give it a colour. The image is drawn in these colours, ArcGIS clients' identify returns the name as ClassName, and the legend lists them — ArcGIS's raster attribute table. Values without a class, and classes without a colour, are not drawn.{0}": [
 "console.js:40179"
@@ -10562,7 +10562,7 @@
 ],
 "Name they sign in with:": [
 "console.js:21839",
-"index.html:3077"
+"index.html:3082"
 ],
 "Name this scene": [
 "scene.html:603"
@@ -10571,10 +10571,10 @@
 "webmap.html:798"
 ],
 "Name, A to Z": [
-"index.html:3189"
+"index.html:3194"
 ],
 "Name, Z to A": [
-"index.html:3190"
+"index.html:3195"
 ],
 "NameID": [
 "console.js:2638"
@@ -10680,10 +10680,10 @@
 "Never": [
 "console.js:16583",
 "console.js:1829",
-"index.html:3155"
+"index.html:3160"
 ],
 "Never the administrator role: a machine does not administer. Whatever its role says, it cannot create content, publish, register data or make groups.": [
-"index.html:2896"
+"index.html:2901"
 ],
 "New MCP catalog": [
 "mcp-catalog-studio.js:94"
@@ -10696,7 +10696,7 @@
 ],
 "New connection": [
 "assistant-settings.js:599",
-"index.html:1445"
+"index.html:1450"
 ],
 "New conversation": [
 "index.html:253",
@@ -10709,7 +10709,7 @@
 "New domain": [
 "console.js:27999",
 "console.js:28212",
-"index.html:3311"
+"index.html:3316"
 ],
 "New expression": [
 "webmap-popup-panel.js:102",
@@ -10733,7 +10733,7 @@
 ],
 "New folder": [
 "console.js:31258",
-"index.html:557"
+"index.html:562"
 ],
 "New form": [
 "app-galleries.js:23",
@@ -10745,8 +10745,8 @@
 ],
 "New group": [
 "console.js:551",
-"index.html:2261",
-"index.html:2278"
+"index.html:2266",
+"index.html:2283"
 ],
 "New item": [
 "console.js:29405",
@@ -10779,24 +10779,24 @@
 "console.js:28463"
 ],
 "New member": [
-"index.html:3072",
-"index.html:3178"
+"index.html:3077",
+"index.html:3183"
 ],
 "New network analysis service": [
 "network-studio.js:157"
 ],
 "New organization": [
 "console.js:42000",
-"index.html:2110",
-"index.html:2130"
+"index.html:2115",
+"index.html:2135"
 ],
 "New owner": [
 "console.js:7660"
 ],
 "New role": [
 "console.js:33273",
-"index.html:2722",
-"index.html:2728"
+"index.html:2727",
+"index.html:2733"
 ],
 "New scene": [
 "scene.html:442",
@@ -10807,8 +10807,8 @@
 "console.js:3485"
 ],
 "New service account": [
-"index.html:2863",
-"index.html:2879"
+"index.html:2868",
+"index.html:2884"
 ],
 "New stream service": [
 "stream-studio.js:37"
@@ -10825,7 +10825,7 @@
 "console.js:44754"
 ],
 "Newest first": [
-"index.html:814"
+"index.html:819"
 ],
 "Next": [
 "console.js:29592",
@@ -10915,7 +10915,7 @@
 "console.js:45086"
 ],
 "No connections yet. Add one with an API key from Anthropic or OpenAI, or the address of a compatible server such as Azure OpenAI or Ollama.": [
-"index.html:1439"
+"index.html:1444"
 ],
 "No contingent values yet.": [
 "contingent-studio.js:257"
@@ -11288,7 +11288,7 @@
 "store-ha.js:131"
 ],
 "No standby is configured": [
-"index.html:1169"
+"index.html:1174"
 ],
 "No stream service is named. Open one from its item page in Content.": [
 "stream.js:362"
@@ -11668,7 +11668,7 @@
 "console.js:6320"
 ],
 "Not in the last 90 days": [
-"index.html:3154"
+"index.html:3159"
 ],
 "Not in the services directory while the service is stopped.": [
 "console.js:23019"
@@ -11740,7 +11740,7 @@
 "console.js:43857"
 ],
 "Not read yet.": [
-"index.html:672"
+"index.html:677"
 ],
 "Not ready to save: {0}": [
 "webmap.js:5894"
@@ -12113,7 +12113,7 @@
 "console.js:43330"
 ],
 "Nothing on this server can retrieve it again — closing this without copying it means issuing another one.": [
-"index.html:4301"
+"index.html:4306"
 ],
 "Nothing reported. The viewer sends a row only when something fails in a browser — a script error, or a layer that would not draw — so an empty list here is the good outcome.": [
 "console.js:35927"
@@ -12192,8 +12192,8 @@
 "form-designer.js:1444"
 ],
 "Now:": [
-"index.html:1435",
-"index.html:1601"
+"index.html:1440",
+"index.html:1606"
 ],
 "Now: role": [
 "console.js:16818"
@@ -12223,7 +12223,7 @@
 "dashboard-designer.js:473"
 ],
 "Number format": [
-"index.html:3295"
+"index.html:3300"
 ],
 "Number of times": [
 "form-designer.js:834",
@@ -12302,13 +12302,13 @@
 "console.js:29414"
 ],
 "Offer administration tools": [
-"index.html:1557"
+"index.html:1562"
 ],
 "Offer administration tools in conversations": [
-"index.html:1490"
+"index.html:1495"
 ],
 "Offer edit tools": [
-"index.html:1553"
+"index.html:1558"
 ],
 "Offer its tools to AI clients": [
 "console.js:43953"
@@ -12345,7 +12345,7 @@
 "forms/fill.js:336"
 ],
 "Older": [
-"index.html:2090"
+"index.html:2095"
 ],
 "Older changes": [
 "console.js:20628"
@@ -12549,7 +12549,7 @@
 "network-studio.js:419"
 ],
 "Only a server with the same key can restore it, so store the key separately and as safely.": [
-"index.html:1261"
+"index.html:1266"
 ],
 "Only a single-band image can be an elevation layer; this one has {0} bands.": [
 "console.js:40677"
@@ -12561,7 +12561,7 @@
 "arcade.js:400"
 ],
 "Only failures": [
-"index.html:2071"
+"index.html:2076"
 ],
 "Only features in view": [
 "webmap.html:888"
@@ -12573,7 +12573,7 @@
 "console.js:40409"
 ],
 "Only items not used in 30 days": [
-"index.html:825"
+"index.html:830"
 ],
 "Only its members": [
 "console.js:1168"
@@ -12686,7 +12686,7 @@
 "console.js:1301"
 ],
 "Open Security in Studio": [
-"index.html:1890"
+"index.html:1895"
 ],
 "Open Studio": [
 "webmap.js:3825"
@@ -12796,7 +12796,7 @@
 "assistant-settings.js:17"
 ],
 "OpenAI-compatible server (Azure OpenAI, Ollama, vLLM)": [
-"index.html:1454"
+"index.html:1459"
 ],
 "OpenID Connect": [
 "console.js:2691"
@@ -12848,7 +12848,7 @@
 "scene.js:2362"
 ],
 "Opens the form's page with what publishing does, for confirming.": [
-"index.html:3236"
+"index.html:3241"
 ],
 "Opens when the image is clicked (optional)": [
 "webmap-popup-designer.js:276"
@@ -12895,8 +12895,8 @@
 ],
 "Order": [
 "assistant-studio.js:44",
-"index.html:2558",
-"index.html:813"
+"index.html:2563",
+"index.html:818"
 ],
 "OrderBy": [
 "arcade.js:3394",
@@ -12908,10 +12908,10 @@
 "console.js:298"
 ],
 "Organization ID": [
-"index.html:2119"
+"index.html:2124"
 ],
 "Organization created": [
-"index.html:2177"
+"index.html:2182"
 ],
 "Organization default ({0})": [
 "i18n.js:464",
@@ -12933,7 +12933,7 @@
 "Organizations": [
 "console.js:18118",
 "console.js:3520",
-"index.html:2103"
+"index.html:2108"
 ],
 "Organizations in an active partnered collaboration with {0}. If a collaboration ends, its members leave this group.": [
 "console.js:1311"
@@ -12952,7 +12952,7 @@
 "console.js:41469"
 ],
 "Other servers a vector tile style may fetch tiles, fonts or icons from, such as a basemap vendor. A style is fetched by every viewer's browser, so only an administrator decides where it may send them. Write each as": [
-"index.html:1794"
+"index.html:1799"
 ],
 "Other tools can change this layer's data without this server knowing; their changes show once the tiles expire.": [
 "console.js:12663"
@@ -12961,10 +12961,10 @@
 "dashboard.js:2114"
 ],
 "Our members appear in the list their group managers pick from, once the collaboration is active.": [
-"index.html:1655"
+"index.html:1660"
 ],
 "Our members appear in the list their group managers pick from.": [
-"index.html:1683"
+"index.html:1688"
 ],
 "Our members:": [
 "console.js:42421"
@@ -13070,7 +13070,7 @@
 ],
 "Page size": [
 "console.js:8349",
-"index.html:1772"
+"index.html:1777"
 ],
 "Page {0} of": [
 "forms/fill.js:4133"
@@ -13106,10 +13106,10 @@
 "console.js:1314"
 ],
 "Partner with another organization on this server so that your groups and theirs can take each other's members. Each organization keeps its own members and content, and each decides whether the other may search for its members.": [
-"index.html:1618"
+"index.html:1623"
 ],
 "Partnered collaborations": [
-"index.html:1617"
+"index.html:1622"
 ],
 "Partnered collaborations are made and changed by this organization's administrator.": [
 "console.js:42512"
@@ -13122,7 +13122,7 @@
 ],
 "Password": [
 "console.js:27291",
-"index.html:2182",
+"index.html:2187",
 "index.html:372"
 ],
 "Paste a CIM renderer, a MapLibre style or an Esri": [
@@ -13150,10 +13150,10 @@
 "webmap.js:6281"
 ],
 "Pause a database": [
-"index.html:4105"
+"index.html:4110"
 ],
 "Pause it": [
-"index.html:4124"
+"index.html:4129"
 ],
 "Pause it in System": [
 "console.js:26213"
@@ -13173,7 +13173,7 @@
 ],
 "Payload URL": [
 "console.js:43220",
-"index.html:4208"
+"index.html:4213"
 ],
 "Pen colour": [
 "forms/fill.js:3766",
@@ -13234,7 +13234,7 @@
 ],
 "Place": [
 "dashboard-designer.js:507",
-"index.html:1532",
+"index.html:1537",
 "locator-studio.js:41"
 ],
 "Place at map center": [
@@ -13251,7 +13251,7 @@
 ],
 "Platform store": [
 "console.js:29018",
-"index.html:1939"
+"index.html:1944"
 ],
 "Platform:": [
 "console.js:27262"
@@ -13402,8 +13402,8 @@
 ],
 "Preview": [
 "form-designer.js:643",
-"index.html:3253",
-"index.html:885"
+"index.html:3258",
+"index.html:890"
 ],
 "Preview form": [
 "console.js:36213",
@@ -13413,7 +13413,7 @@
 "org-theme.js:124"
 ],
 "Preview, light theme": [
-"index.html:1377"
+"index.html:1382"
 ],
 "Previews": [
 "webmap-popup-designer.js:376"
@@ -13452,7 +13452,7 @@
 "arcade.js:3406"
 ],
 "Profile photo": [
-"index.html:3319"
+"index.html:3324"
 ],
 "Profile updated": [
 "console.js:42952"
@@ -13495,8 +13495,8 @@
 "console.js:36806"
 ],
 "Provider": [
-"index.html:1450",
-"index.html:2984"
+"index.html:1455",
+"index.html:2989"
 ],
 "Public": [
 "console.js:5492"
@@ -13514,8 +13514,8 @@
 ],
 "Publish a service": [
 "console.js:3590",
-"index.html:552",
-"index.html:866"
+"index.html:1001",
+"index.html:557"
 ],
 "Publish a table this server can reach": [
 "console.js:29282"
@@ -13552,10 +13552,10 @@
 "mcp-catalog-studio.js:30"
 ],
 "Publish, share and delete items, manage members and groups. Only members whose role allows it can use them.": [
-"index.html:1492"
+"index.html:1497"
 ],
 "Publish, start and stop services, share and delete items, manage members and groups (": [
-"index.html:1559"
+"index.html:1564"
 ],
 "Published": [
 "app-galleries.js:238",
@@ -13609,8 +13609,8 @@
 ],
 "Publish…": [
 "console.js:37343",
-"index.html:3235",
-"index.html:888"
+"index.html:3240",
+"index.html:893"
 ],
 "Push": [
 "arcade.js:1695",
@@ -13694,7 +13694,7 @@
 "console.js:11641"
 ],
 "Query results": [
-"index.html:1765"
+"index.html:1770"
 ],
 "QueryGraph": [
 "arcade.js:3403"
@@ -13766,7 +13766,7 @@
 "console.js:29044"
 ],
 "Reaching members": [
-"index.html:2519"
+"index.html:2524"
 ],
 "Read": [
 "mcp-catalog-studio.js:28"
@@ -13778,7 +13778,7 @@
 "assistant-studio.js:181"
 ],
 "Read again": [
-"index.html:1918"
+"index.html:1923"
 ],
 "Read an analysis tool": [
 "assistant-studio.js:184"
@@ -13814,13 +13814,13 @@
 "console.js:13857"
 ],
 "Read the log again": [
-"index.html:2042"
+"index.html:2047"
 ],
 "Read the values": [
 "console.js:13856"
 ],
 "Read them": [
-"index.html:2303"
+"index.html:2308"
 ],
 "Read {0} rows on Data": [
 "console.js:10980"
@@ -13895,7 +13895,7 @@
 "popup-elements.js:395"
 ],
 "Reading the backups…": [
-"index.html:1230"
+"index.html:1235"
 ],
 "Reading the catalog…": [
 "mcp-catalog-studio.js:295"
@@ -13907,7 +13907,7 @@
 "console.js:45025"
 ],
 "Reading the database hosts…": [
-"index.html:1184"
+"index.html:1189"
 ],
 "Reading the domains…": [
 "console.js:27999"
@@ -13954,10 +13954,10 @@
 "network-studio.js:158"
 ],
 "Reading the locators…": [
-"index.html:1069"
+"index.html:1074"
 ],
 "Reading the machines…": [
-"index.html:1149"
+"index.html:1154"
 ],
 "Reading the members…": [
 "console.js:7660"
@@ -13989,7 +13989,7 @@
 "console.js:12661"
 ],
 "Reading the services…": [
-"index.html:1923"
+"index.html:1928"
 ],
 "Reading the toolbox — it is run once,": [
 "console.js:43843"
@@ -14007,16 +14007,16 @@
 "console.js:6702"
 ],
 "Reading this organization's collaborations…": [
-"index.html:1630"
+"index.html:1635"
 ],
 "Reading this organization's webhooks…": [
-"index.html:1743"
+"index.html:1748"
 ],
 "Reading this server's own services…": [
-"index.html:1092"
+"index.html:1097"
 ],
 "Reading this server's tile services…": [
-"index.html:1853"
+"index.html:1858"
 ],
 "Reading this service's webhooks…": [
 "console.js:12752"
@@ -14098,7 +14098,7 @@
 "console.js:43184"
 ],
 "Reclaim a worker left unused for longer than:": [
-"index.html:3723"
+"index.html:3728"
 ],
 "Record": [
 "forms/fill.js:347",
@@ -14175,7 +14175,7 @@
 "Recycle bin": [
 "console.js:5497",
 "console.js:5548",
-"index.html:786"
+"index.html:791"
 ],
 "Red": [
 "console.js:40918",
@@ -14225,7 +14225,7 @@
 "dashboard.html:494"
 ],
 "Refresh the list": [
-"index.html:619"
+"index.html:624"
 ],
 "Refreshed{0}.": [
 "dashboard.js:2683"
@@ -14234,7 +14234,7 @@
 "dashboard.js:2678"
 ],
 "Refuse work above this many candidate segment pairs:": [
-"index.html:3720"
+"index.html:3725"
 ],
 "Refused": [
 "console.js:30445",
@@ -14265,14 +14265,14 @@
 ],
 "Register": [
 "console.js:27439",
-"index.html:3039"
+"index.html:3044"
 ],
 "Register a source…": [
-"index.html:958"
+"index.html:963"
 ],
 "Register an app": [
-"index.html:3009",
-"index.html:3015"
+"index.html:3014",
+"index.html:3020"
 ],
 "Register data stores": [
 "console.js:3383"
@@ -14339,7 +14339,7 @@
 "mcp-settings.js:52"
 ],
 "Remote connectors such as claude.ai's custom connectors send the member to this server's sign-in page and then act as that member. They can read, and edit where edit tools are offered, but cannot use administration tools. Turning this off also turns off the two registration switches below.": [
-"index.html:1567"
+"index.html:1572"
 ],
 "Remove": [
 "assistant-settings.js:452",
@@ -14350,7 +14350,7 @@
 "console.js:11671"
 ],
 "Remove a member": [
-"index.html:4322"
+"index.html:4327"
 ],
 "Remove a table…": [
 "console.js:11671"
@@ -14365,7 +14365,7 @@
 "console.js:40119"
 ],
 "Remove it with everything it owns.": [
-"index.html:2215"
+"index.html:2220"
 ],
 "Remove labels": [
 "webmap.js:4783"
@@ -14381,7 +14381,7 @@
 "webmap-popup-rich.js:44"
 ],
 "Remove logo": [
-"index.html:1402"
+"index.html:1407"
 ],
 "Remove manager role": [
 "console.js:1079"
@@ -14390,12 +14390,12 @@
 "console.js:16705"
 ],
 "Remove organization": [
-"index.html:2208"
+"index.html:2213"
 ],
 "Remove photo": [
 "forms/fill.js:3764",
 "forms/fill.js:3861",
-"index.html:3333"
+"index.html:3338"
 ],
 "Remove point": [
 "forms/fill.js:3364"
@@ -14434,7 +14434,7 @@
 "console.js:17466"
 ],
 "Remove them": [
-"index.html:666"
+"index.html:671"
 ],
 "Remove this class": [
 "console.js:15565"
@@ -14457,7 +14457,7 @@
 ],
 "Remove with everything": [
 "console.js:42318",
-"index.html:2226"
+"index.html:2231"
 ],
 "Remove {0}": [
 "console.js:11673",
@@ -14559,7 +14559,7 @@
 "console.js:11671"
 ],
 "Removing a member asks what happens to what they own; disabling stops their sign-in and leaves everything they own where it is.": [
-"index.html:3212"
+"index.html:3217"
 ],
 "Removing the task settings…": [
 "console.js:7349"
@@ -14573,7 +14573,7 @@
 "Rename": [
 "console.js:24228",
 "console.js:39484",
-"index.html:4130"
+"index.html:4135"
 ],
 "Rename folder": [
 "console.js:39299"
@@ -14643,7 +14643,7 @@
 "console.js:33564"
 ],
 "Replication": [
-"index.html:1182"
+"index.html:1187"
 ],
 "Reply URL (Assertion Consumer Service)": [
 "console.js:2482"
@@ -14664,11 +14664,11 @@
 "console.js:2482"
 ],
 "Require it": [
-"index.html:2844"
+"index.html:2849"
 ],
 "Require it of": [
 "console.js:2227",
-"index.html:2825"
+"index.html:2830"
 ],
 "Require it of {0}": [
 "console.js:2335"
@@ -14677,7 +14677,7 @@
 "console.js:2325"
 ],
 "Require two-step sign-in?": [
-"index.html:2837"
+"index.html:2842"
 ],
 "Required": [
 "console.js:29674",
@@ -14710,26 +14710,26 @@
 ],
 "Resource": [
 "console.js:35595",
-"index.html:2084"
+"index.html:2089"
 ],
 "Response": [
 "console.js:12752"
 ],
 "Restore": [
 "console.js:5569",
-"index.html:4168"
+"index.html:4173"
 ],
 "Restore of {0}": [
 "backups-restore.js:131"
 ],
 "Restore replaces everything.": [
-"index.html:1265"
+"index.html:1270"
 ],
 "Restore the backup of {0}?": [
 "backups-restore.js:386"
 ],
 "Restore this backup?": [
-"index.html:4157"
+"index.html:4162"
 ],
 "Restoring the dump into a new database": [
 "backups-restore.js:41"
@@ -14769,10 +14769,10 @@
 "webmap-form.js:1381"
 ],
 "Return address for claude.ai": [
-"index.html:1574"
+"index.html:1579"
 ],
 "Returns to": [
-"index.html:3048"
+"index.html:3053"
 ],
 "Reverse": [
 "arcade.js:1705",
@@ -14824,7 +14824,7 @@
 "analysis.js:242"
 ],
 "Road maintenance": [
-"index.html:1386"
+"index.html:1391"
 ],
 "Road with casing": [
 "console.js:14819"
@@ -14832,7 +14832,7 @@
 "Role": [
 "console.js:16822",
 "console.js:17669",
-"index.html:1182"
+"index.html:1187"
 ],
 "Role changed": [
 "console.js:42953"
@@ -14847,7 +14847,7 @@
 "console.js:2855"
 ],
 "Role, which decides what they may do:": [
-"index.html:3087"
+"index.html:3092"
 ],
 "Roles": [
 "console.js:42954"
@@ -14874,10 +14874,10 @@
 "console.js:14768"
 ],
 "Route": [
-"index.html:1989"
+"index.html:1994"
 ],
 "Route governance": [
-"index.html:1974"
+"index.html:1979"
 ],
 "Routes this server answers": [
 "console.js:29123"
@@ -14930,7 +14930,7 @@
 "raster-save.js:144"
 ],
 "Runs": [
-"index.html:1146"
+"index.html:1151"
 ],
 "Runs on": [
 "console.js:35965",
@@ -14941,7 +14941,7 @@
 "webmap-form.js:391"
 ],
 "Runtime": [
-"index.html:1946"
+"index.html:1951"
 ],
 "SQL Server": [
 "console.js:27267"
@@ -15017,7 +15017,7 @@
 "contingent-studio.js:196"
 ],
 "Save geometry service": [
-"index.html:1115"
+"index.html:1120"
 ],
 "Save groups": [
 "console.js:2855"
@@ -15029,16 +15029,16 @@
 "locator-order.js:172"
 ],
 "Save map ground": [
-"index.html:1866"
+"index.html:1871"
 ],
 "Save map settings": [
-"index.html:1051"
+"index.html:1056"
 ],
 "Save parameters": [
-"index.html:3734"
+"index.html:3739"
 ],
 "Save privileges": [
-"index.html:2778"
+"index.html:2783"
 ],
 "Save profile": [
 "console.js:17677"
@@ -15047,16 +15047,16 @@
 "network-studio.js:520"
 ],
 "Save schedule": [
-"index.html:1251"
+"index.html:1256"
 ],
 "Save sharing": [
 "console.js:43953"
 ],
 "Save style sources": [
-"index.html:1806"
+"index.html:1811"
 ],
 "Save theme": [
-"index.html:1408"
+"index.html:1413"
 ],
 "Save this map, with the current view as the one it opens at.": [
 "webmap.js:196"
@@ -15398,13 +15398,13 @@
 "index.html:235"
 ],
 "Search by name…": [
-"index.html:789"
+"index.html:794"
 ],
 "Search by title": [
 "scene.html:479"
 ],
 "Search by title, name, tag, owner or folder…": [
-"index.html:804"
+"index.html:809"
 ],
 "Search content, groups and members, or paste an item id to open it": [
 "index.html:156"
@@ -15416,13 +15416,13 @@
 "app-galleries.js:57"
 ],
 "Search groups": [
-"index.html:2258"
+"index.html:2263"
 ],
 "Search groups by name, title or owner": [
-"index.html:2258"
+"index.html:2263"
 ],
 "Search in": [
-"index.html:3385"
+"index.html:3390"
 ],
 "Search layers": [
 "scene.html:478",
@@ -15432,37 +15432,37 @@
 "webmap.html:752"
 ],
 "Search members": [
-"index.html:3168"
+"index.html:3173"
 ],
 "Search members by name": [
-"index.html:3168"
+"index.html:3173"
 ],
 "Search members…": [
-"index.html:2587"
+"index.html:2592"
 ],
 "Search reads the map's feature layers, and this map has none: its layers are all in the basemap, which is drawn, not searched.": [
 "webmap.js:3126"
 ],
 "Search roles": [
-"index.html:3141"
+"index.html:3146"
 ],
 "Search services": [
-"index.html:593"
+"index.html:598"
 ],
 "Search services in every folder…": [
-"index.html:593"
+"index.html:598"
 ],
 "Search shared services…": [
-"index.html:2554"
+"index.html:2559"
 ],
 "Search the recycle bin": [
-"index.html:789"
+"index.html:794"
 ],
 "Search your content": [
-"index.html:804"
+"index.html:809"
 ],
 "Search your content…": [
-"index.html:2621"
+"index.html:2626"
 ],
 "Search your groups": [
 "console.js:10181"
@@ -15499,7 +15499,7 @@
 ],
 "Secret": [
 "console.js:1802",
-"index.html:4220"
+"index.html:4225"
 ],
 "Secret access key": [
 "console.js:27291"
@@ -15513,7 +15513,7 @@
 "console.js:41839"
 ],
 "Security sections": [
-"index.html:2802"
+"index.html:2807"
 ],
 "SecurityError": [
 "forms/fill.js:2318",
@@ -15522,7 +15522,7 @@
 "Select all": [
 "console.css:6920",
 "form-multichoice.js:112",
-"index.html:2626"
+"index.html:2631"
 ],
 "Select all {0}": [
 "console.js:1399"
@@ -15534,13 +15534,13 @@
 "console.js:29583"
 ],
 "Select every item of yours shown": [
-"index.html:843"
+"index.html:848"
 ],
 "Select every member on this page": [
-"index.html:3200"
+"index.html:3205"
 ],
 "Select every service on this page": [
-"index.html:639"
+"index.html:644"
 ],
 "Select to copy": [
 "console.js:36405",
@@ -15550,10 +15550,10 @@
 "console.js:43385"
 ],
 "Selected items": [
-"index.html:839"
+"index.html:844"
 ],
 "Selected services": [
-"index.html:635"
+"index.html:640"
 ],
 "Selected: copy it with your keyboard.": [
 "scene.js:2642"
@@ -15574,10 +15574,10 @@
 ],
 "Send invitation": [
 "console.js:42655",
-"index.html:1665"
+"index.html:1670"
 ],
 "Send it as an ArcGIS token:": [
-"index.html:2920"
+"index.html:2925"
 ],
 "Send now": [
 "forms/fill.html:41",
@@ -15685,14 +15685,14 @@
 "console.js:29229"
 ],
 "Server resources": [
-"index.html:1930"
+"index.html:1935"
 ],
 "Server status": [
 "console.js:18348"
 ],
 "Server version": [
 "console.js:38704",
-"index.html:1229"
+"index.html:1234"
 ],
 "Server warnings": [
 "console.js:35541",
@@ -15712,8 +15712,8 @@
 "network-studio.js:352"
 ],
 "Service accounts": [
-"index.html:2804",
-"index.html:2856"
+"index.html:2809",
+"index.html:2861"
 ],
 "Service address": [
 "scene.html:500"
@@ -15740,7 +15740,7 @@
 "console.js:11933"
 ],
 "Service timeouts": [
-"index.html:3711"
+"index.html:3716"
 ],
 "Services": [
 "console.js:18072",
@@ -15759,10 +15759,10 @@
 "console.js:31267"
 ],
 "Services that hold no layers: left behind when their last layer was removed, or created empty by an ArcGIS client that adds its layers next. Nothing records which is which, so this is a list you check, not an automatic clean-up.": [
-"index.html:661"
+"index.html:666"
 ],
 "Services that need attention": [
-"index.html:1925"
+"index.html:1930"
 ],
 "Services with no request in 30 days that were published before then, counted since {0}.": [
 "console.js:6004"
@@ -15816,7 +15816,7 @@
 "console.js:28650"
 ],
 "Set in the server's configuration, not here": [
-"index.html:3728"
+"index.html:3733"
 ],
 "Set it": [
 "index.html:470"
@@ -15967,7 +15967,7 @@
 "console.js:10246"
 ],
 "Shared with": [
-"index.html:844"
+"index.html:849"
 ],
 "Shared with every organization, public, or shared into a group of theirs you are in. Each opens at its organization's own address, in a new tab{0}.{1}": [
 "console.js:41472"
@@ -16050,7 +16050,7 @@
 "form-designer.js:1033"
 ],
 "Show items": [
-"index.html:770"
+"index.html:775"
 ],
 "Show labels": [
 "webmap.js:4756"
@@ -16059,7 +16059,7 @@
 "console.js:45265"
 ],
 "Show members": [
-"index.html:3162"
+"index.html:3167"
 ],
 "Show on map": [
 "console.js:19434",
@@ -16078,7 +16078,7 @@
 "webmap.js:3745"
 ],
 "Show services": [
-"index.html:562"
+"index.html:567"
 ],
 "Show table": [
 "webmap.js:1399"
@@ -16089,7 +16089,7 @@
 ],
 "Show the steps": [
 "backups-restore.js:152",
-"index.html:1222"
+"index.html:1227"
 ],
 "Show them as": [
 "webmap-popup-designer.js:375"
@@ -16145,16 +16145,16 @@
 "form-designer.js:1035"
 ],
 "Shown in place of the Graticula mark on wide screens, 28 pixels tall and at most 140 wide, on the bar's colour: use a version that reads on it. PNG, JPEG or WebP, up to 256 KB.": [
-"index.html:1396"
+"index.html:1401"
 ],
 "Shown in the bar of every page and in the window's title on a server of several organizations, and to ArcGIS clients that sign in here. 1 to 100 characters.": [
-"index.html:1298"
+"index.html:1303"
 ],
 "Shown in the map's attribution wherever this is drawn, and sent to ArcGIS clients as its copyright text.": [
 "console.js:10689"
 ],
 "Shown instead of the name, if you like:": [
-"index.html:3085"
+"index.html:3090"
 ],
 "Shown on the group's page and in the list of groups.": [
 "console.js:1147"
@@ -16233,11 +16233,11 @@
 "index.html:224"
 ],
 "Sign-in": [
-"index.html:2805",
-"index.html:2960"
+"index.html:2810",
+"index.html:2965"
 ],
 "Sign-in and security": [
-"index.html:1886"
+"index.html:1891"
 ],
 "Sign-in can be tried until that day.": [
 "console.js:33128"
@@ -16247,7 +16247,7 @@
 "console.js:33148"
 ],
 "Sign-in for remote connectors": [
-"index.html:1564"
+"index.html:1569"
 ],
 "Signature": [
 "form-designer.js:57",
@@ -16268,7 +16268,7 @@
 "console.js:43234"
 ],
 "Signed-in members leave comments on an item's page. Turning this off keeps the comments already left; nobody can add one until it is on again. Changes save at once.": [
-"index.html:1317"
+"index.html:1322"
 ],
 "Signed-in only": [
 "console.js:28740"
@@ -16292,13 +16292,13 @@
 "console.js:34968"
 ],
 "Signs every message: the receiver checks the": [
-"index.html:4223"
+"index.html:4228"
 ],
 "Signs in through": [
-"index.html:2984"
+"index.html:2989"
 ],
 "Signs in with:": [
-"index.html:3080"
+"index.html:3085"
 ],
 "Sil": [
 "forms/fill.js:254"
@@ -16313,7 +16313,7 @@
 "Since": [
 "console.js:35936",
 "console.js:35940",
-"index.html:2060"
+"index.html:2065"
 ],
 "Since the server started, the quota has evicted {0} tiles ({1}).": [
 "console.js:19720"
@@ -16344,7 +16344,7 @@
 "console.js:18534"
 ],
 "Sites that may embed a scene": [
-"index.html:1818"
+"index.html:1823"
 ],
 "Sits": [
 "scene.js:444"
@@ -16370,7 +16370,7 @@
 "dashboard-designer.js:509"
 ],
 "Sizes as PostgreSQL reports them. No quota is set.": [
-"index.html:1965"
+"index.html:1970"
 ],
 "Sizinki": [
 "forms/fill.js:433"
@@ -16391,7 +16391,7 @@
 "index.html:84"
 ],
 "Skip to the designer tools": [
-"index.html:3239"
+"index.html:3244"
 ],
 "Skip to the form": [
 "forms/fill.html:22",
@@ -16511,7 +16511,7 @@
 "Sort by": [
 "app-galleries.js:141",
 "dashboard-designer.js:439",
-"index.html:3187"
+"index.html:3192"
 ],
 "Sort members into categories, and filter the list by them. A category may hold others; filtering by one includes those under it. Deleting one takes members out of it and nothing else.": [
 "console.js:17146"
@@ -16641,7 +16641,7 @@
 "store-ha.js:43"
 ],
 "Standing": [
-"index.html:2600"
+"index.html:2605"
 ],
 "Stars": [
 "form-designer.js:93"
@@ -16652,8 +16652,8 @@
 "console.js:41566"
 ],
 "Start a collaboration": [
-"index.html:1624",
-"index.html:1637"
+"index.html:1629",
+"index.html:1642"
 ],
 "Start a local scene in EPSG:{0}": [
 "scene.js:1198"
@@ -16729,7 +16729,7 @@
 ],
 "State": [
 "console.js:19422",
-"index.html:2870",
+"index.html:2875",
 "scene.js:530"
 ],
 "Stated in this {0}'s {1} GetCapabilities responses, as in ArcGIS Server Manager's {2} properties. Its description and tags are used as Abstract and Keywords. 1,000 characters each.": [
@@ -16983,10 +16983,10 @@
 "Style": [
 "console.js:11107",
 "console.js:11933",
-"index.html:3625"
+"index.html:3630"
 ],
 "Style sources": [
-"index.html:1793"
+"index.html:1798"
 ],
 "Style {0} deleted.": [
 "console.js:31970"
@@ -17240,16 +17240,16 @@
 "console.js:7409"
 ],
 "Take a backup every day": [
-"index.html:1237"
+"index.html:1242"
 ],
 "Take a backup now": [
-"index.html:1211"
+"index.html:1216"
 ],
 "Take out of the tabs": [
 "dashboard-designer.js:515"
 ],
 "Taken": [
-"index.html:1229"
+"index.html:1234"
 ],
 "Taken out of the form, and kept in the layer with what was answered:": [
 "console.js:37446"
@@ -17323,7 +17323,7 @@
 "console.js:12752"
 ],
 "Tell another system — an integration server, Power Automate, Make, FME — when items, groups, members or roles of this organization change. Each webhook posts a JSON message to its payload URL, signed if it has a secret.": [
-"index.html:1732"
+"index.html:1737"
 ],
 "Tell {0}'s administrator before you end it.": [
 "console.js:42788"
@@ -17571,7 +17571,7 @@
 "console.js:34680"
 ],
 "The app posts both to": [
-"index.html:2947"
+"index.html:2952"
 ],
 "The app that sends the client secret {0} of {1} gets no new token, and every token it was": [
 "console.js:2159"
@@ -17597,7 +17597,7 @@
 "assistant-studio.js:364"
 ],
 "The assistant members use in Studio and Map Viewer, and the AI clients that connect over MCP.": [
-"index.html:1425"
+"index.html:1430"
 ],
 "The assistant suggested nothing these fields take. Try again.": [
 "assistant-help.js:368"
@@ -17730,7 +17730,7 @@
 "console.js:15565"
 ],
 "The colours and logo members see on Studio's pages, Map Viewer, Scene Viewer and Dashboards.": [
-"index.html:1358"
+"index.html:1363"
 ],
 "The column its answer is stored in. It starts with a letter or _ and holds letters, digits, _, - and . — and it cannot change once the form is published.": [
 "form-designer.js:798"
@@ -17803,7 +17803,7 @@
 "store-ha.js:260"
 ],
 "The database this site keeps everything in, and its standby: a second copy that follows every change and takes over when the first is lost.": [
-"index.html:1160"
+"index.html:1165"
 ],
 "The dates as every list shows them, 2026-09-30.": [
 "console.js:10446"
@@ -17927,13 +17927,13 @@
 ],
 "The first is the address its people sign in at. Each needs a DNS record that points at this server, and a certificate that covers it.": [
 "console.js:42015",
-"index.html:2149"
+"index.html:2154"
 ],
 "The first {0} are listed; search to narrow them.": [
 "forms/fill.js:5313"
 ],
 "The form as a phone draws it": [
-"index.html:3258"
+"index.html:3263"
 ],
 "The form could not be loaded:": [
 "forms/fill.js:6323"
@@ -17983,7 +17983,7 @@
 "console.js:37347"
 ],
 "The form's questions": [
-"index.html:3246"
+"index.html:3251"
 ],
 "The form's title, and the name its layer is given when it is published.": [
 "console.js:37110"
@@ -17992,7 +17992,7 @@
 "console.js:28422"
 ],
 "The geometry service ArcGIS clients signed in to this portal use for measuring, buffering and projecting — what Portal's clients read from it. Leave it empty to use this server's own. Name another, such as an ArcGIS Server's, and clients use that one instead; it answers them under its own sharing. ArcGIS Enterprise has this under Organization › Settings › Utility services › Geometry.": [
-"index.html:1102"
+"index.html:1107"
 ],
 "The grid a client asks for tiles in. Web Mercator draws over every web basemap; a national grid such as TUREF / TM30 draws over a basemap in that grid, in ArcGIS Pro or a map in the same reference. Changing it empties this service's cached tiles, and clients load the service again to follow.": [
 "console.js:12752"
@@ -18013,7 +18013,7 @@
 "scene.js:987"
 ],
 "The group whose vector tile services (in Web Mercator) and web maps appear as basemaps in Map Viewer, ArcGIS Pro and Maps SDK apps, as an ArcGIS Enterprise basemap gallery does. Anybody who can share into the group can add one.": [
-"index.html:1024"
+"index.html:1029"
 ],
 "The group “{0}” is inside the group “{1}”; groups do not nest.": [
 "form-info.js:600"
@@ -18025,7 +18025,7 @@
 "console.js:27142"
 ],
 "The host name its people sign in at, or its key if its administrator gave you that. A pasted address works too. Its administrator accepts or declines the invitation in their own Collaborations page.": [
-"index.html:1645"
+"index.html:1650"
 ],
 "The image could not be read.": [
 "org-theme.js:226"
@@ -18231,16 +18231,16 @@
 "locator-studio.js:388"
 ],
 "The locators this organization's maps and ArcGIS clients search addresses with, in the order they are offered.": [
-"index.html:1066"
+"index.html:1071"
 ],
 "The logo will be removed when you save.": [
 "org-theme.js:233"
 ],
 "The longest a request may wait for a free worker:": [
-"index.html:3715"
+"index.html:3720"
 ],
 "The longest one operation may run:": [
-"index.html:3712"
+"index.html:3717"
 ],
 "The look of {0} was set.": [
 "scene.js:1103"
@@ -18415,13 +18415,13 @@
 "assistant-settings.js:290"
 ],
 "The organization's logo": [
-"index.html:1399"
+"index.html:1404"
 ],
 "The organization's own categories for its content. ArcGIS clients offer them to filter by, and an item's owner puts it in them from its page. A category may hold others. Deleting one takes items out of it and nothing else.": [
 "console.js:17152"
 ],
 "The other organization’s address": [
-"index.html:1642"
+"index.html:1647"
 ],
 "The outbox could not be read:": [
 "forms/fill.js:4534"
@@ -18448,7 +18448,7 @@
 "console.js:27419"
 ],
 "The password the server issued:": [
-"index.html:4289"
+"index.html:4294"
 ],
 "The password you have was chosen by the server and passed to you by somebody else, so it is known to at least two people. Nothing on this server answers to it except this form.": [
 "index.html:472"
@@ -18685,7 +18685,7 @@
 "console.js:27374"
 ],
 "The secret key is not in it.": [
-"index.html:1261"
+"index.html:1266"
 ],
 "The selection in {0} was": [
 "dashboard.js:904"
@@ -18742,10 +18742,10 @@
 "store-ha.js:261"
 ],
 "The server keeps only a fingerprint of it, so it cannot be shown again. Copy it into the app that uses it, with the client ID.": [
-"index.html:2935"
+"index.html:2940"
 ],
 "The server keeps only a fingerprint of it, so it cannot be shown again. Copy it into the script or the app that uses it.": [
-"index.html:2913"
+"index.html:2918"
 ],
 "The server listed no organizations, which it cannot hold: its own is always there. Reload the page; if it stays empty, the server's log says why.": [
 "console.js:41945"
@@ -18757,7 +18757,7 @@
 "console.js:42142"
 ],
 "The server picks the password, not you.": [
-"index.html:3103"
+"index.html:3108"
 ],
 "The server refused it (error {0}).": [
 "console.js:36575"
@@ -18799,7 +18799,7 @@
 "console.js:30337"
 ],
 "The server's address up to and including its version, such as http://localhost:11434/v1 for Ollama. An address inside your network works only if the server's administrator has allowed it.": [
-"index.html:1462"
+"index.html:1467"
 ],
 "The server's map ground, or OpenStreetMap while none is chosen.": [
 "console.js:28441"
@@ -18814,7 +18814,7 @@
 "console.js:11933"
 ],
 "The servers that share this site's database and serve its requests together. Each one says it is alive every ten seconds; one not heard from for thirty is shown down.": [
-"index.html:1131"
+"index.html:1136"
 ],
 "The server’s answers were kept where it changed them, and your other changes were sent.": [
 "forms/fill.js:441",
@@ -19106,8 +19106,8 @@
 "console.js:2855"
 ],
 "Their group managers can still add one of ours who tells them their name.": [
-"index.html:1652",
-"index.html:1680"
+"index.html:1657",
+"index.html:1685"
 ],
 "Their groups": [
 "console.js:2613"
@@ -19261,7 +19261,7 @@
 "console.js:2280"
 ],
 "They sign in at": [
-"index.html:2187"
+"index.html:2192"
 ],
 "They were here because this panel was the only thing on the page that said what the service is; with a 33-pixel title above it, printing them again in 15-pixel bold is the same fact at two sizes. -->": [
 "console.js:10446"
@@ -19361,7 +19361,7 @@
 "popup-elements.js:314"
 ],
 "This choice is permanent.": [
-"index.html:2312"
+"index.html:2317"
 ],
 "This colour is {0}:1 against white, and white button text and links in it need 4.5:1. Choose a darker colour.": [
 "org-theme.js:43"
@@ -19474,7 +19474,7 @@
 "console.js:11933"
 ],
 "This is the only time it is shown.": [
-"index.html:4301"
+"index.html:4306"
 ],
 "This is the only time they are shown.": [
 "console.js:34757"
@@ -19495,7 +19495,7 @@
 "network-studio.js:463"
 ],
 "This key is shown only now.": [
-"index.html:2913"
+"index.html:2918"
 ],
 "This layer": [
 "scene.js:1198",
@@ -19705,7 +19705,7 @@
 "console.js:6952"
 ],
 "This member owns content that keeps serving after they are gone. It has to belong to somebody: choose who receives it, or remove it with them.": [
-"index.html:4325"
+"index.html:4330"
 ],
 "This month": [
 "dashboard-designer.js:44"
@@ -19736,7 +19736,7 @@
 "dashboard.js:388"
 ],
 "This password is shown only now.": [
-"index.html:2180"
+"index.html:2185"
 ],
 "This photo could not be opened for drawing. It is attached as it is.": [
 "forms/fill.js:3780",
@@ -19750,7 +19750,7 @@
 "map.js:420"
 ],
 "This process, now. Time in garbage collection is the figure that limits how much load it takes.": [
-"index.html:1948"
+"index.html:1953"
 ],
 "This provider": [
 "console.js:2907"
@@ -19784,7 +19784,7 @@
 "scene.js:1662"
 ],
 "This secret is shown only now.": [
-"index.html:2935"
+"index.html:2940"
 ],
 "This selector names no periods the page can use.": [
 "dashboard-designer.js:362"
@@ -19820,7 +19820,7 @@
 "console.js:33134"
 ],
 "This server names one database host, so the database has no copy to take over if it is lost. To add a standby, start a second PostgreSQL that streams from the first, then name both hosts, the primary first:": [
-"index.html:1170"
+"index.html:1175"
 ],
 "This server receives certificates and believes {0} authorit{1}. Sign-in can be": [
 "console.js:33139"
@@ -19859,7 +19859,7 @@
 "console.js:26192"
 ],
 "This server's own services, which every organization on it uses, and the geometry service ArcGIS clients are pointed at.": [
-"index.html:1082"
+"index.html:1087"
 ],
 "This service has been answered from expired tiles {0} times since the server started, the last {1}.": [
 "console.js:19776"
@@ -20026,7 +20026,7 @@
 "console.js:12650"
 ],
 "Tile services on this server": [
-"index.html:1851"
+"index.html:1856"
 ],
 "Tiles": [
 "console.js:11064",
@@ -20123,7 +20123,7 @@
 "console.js:28162"
 ],
 "To change it later, make another group and move the shares to it.": [
-"index.html:2312"
+"index.html:2317"
 ],
 "To delete it, unpublish its {0} first.": [
 "console.js:18773"
@@ -20132,7 +20132,7 @@
 "console.js:29927"
 ],
 "To restore, type the backup's name:": [
-"index.html:4162"
+"index.html:4167"
 ],
 "To use another layer, disable tasks first.": [
 "console.js:7128"
@@ -20171,20 +20171,20 @@
 ],
 "Tokens": [
 "assistant-settings.js:437",
-"index.html:1525",
-"index.html:1532"
+"index.html:1530",
+"index.html:1537"
 ],
 "Tokens are what a provider bills by: the text sent to the model plus the text it writes back. When a limit is reached the assistant stops answering until the first of next month (UTC); a conversation that has already begun finishes its current turn. Leave a field empty for no limit.": [
-"index.html:1498"
+"index.html:1503"
 ],
 "Tokens used by member this month, most first": [
-"index.html:1524"
+"index.html:1529"
 ],
 "Tokens used by model this month, most first": [
-"index.html:1538"
+"index.html:1543"
 ],
 "Tokens used by place this month, most first": [
-"index.html:1531"
+"index.html:1536"
 ],
 "Tool": [
 "analysis.js:129",
@@ -20273,13 +20273,13 @@
 "stream.html:139"
 ],
 "Transfer and remove": [
-"index.html:4343"
+"index.html:4348"
 ],
 "Transfer everything to:": [
-"index.html:4331"
+"index.html:4336"
 ],
 "Transferring changes nothing a client can see — every URL keeps working and nothing is unpublished. Deleting unpublishes the layers and removes the services and folders along with the account.": [
-"index.html:4336"
+"index.html:4341"
 ],
 "TranslateText": [
 "arcade.js:3377"
@@ -20638,7 +20638,7 @@
 "locator-order.js:141"
 ],
 "Untick all": [
-"index.html:1858"
+"index.html:1863"
 ],
 "Untick {0}: it is no longer on this server, so it cannot be saved as part of the ground.": [
 "console.js:28899"
@@ -20711,7 +20711,7 @@
 ],
 "Update data": [
 "console.js:9276",
-"index.html:3838"
+"index.html:3843"
 ],
 "Update features": [
 "console.js:11594"
@@ -20807,16 +20807,16 @@
 "Usage": [
 "console.js:9443",
 "console.js:9449",
-"index.html:1516"
+"index.html:1521"
 ],
 "Usage by member": [
-"index.html:1522"
+"index.html:1527"
 ],
 "Usage by model": [
-"index.html:1536"
+"index.html:1541"
 ],
 "Usage by place": [
-"index.html:1529"
+"index.html:1534"
 ],
 "Usage could not be read. Try again.": [
 "assistant-settings.js:418"
@@ -20825,7 +20825,7 @@
 "assistant-settings.js:418"
 ],
 "Use": [
-"index.html:3648"
+"index.html:3653"
 ],
 "Use B1 to B{0}, numbers, + - * / and parentheses.": [
 "console.js:40920"
@@ -20854,7 +20854,7 @@
 ],
 "Use the assistant": [
 "console.js:3386",
-"index.html:1494"
+"index.html:1499"
 ],
 "Use the builder": [
 "form-designer.js:939",
@@ -20865,7 +20865,7 @@
 ],
 "Use the default": [
 "console.js:28656",
-"index.html:1781"
+"index.html:1786"
 ],
 "Use the default ({0})": [
 "console.js:28655"
@@ -20896,21 +20896,21 @@
 "view.js:563"
 ],
 "Use the server's values": [
-"index.html:3735"
+"index.html:3740"
 ],
 "Use the server’s": [
 "forms/fill.html:95",
 "forms/fill.js:404"
 ],
 "Use this server's own": [
-"index.html:1116"
+"index.html:1121"
 ],
 "Use yes or no.": [
 "forms/fill.js:324",
 "forms/fill.js:5959"
 ],
 "Use your own tiles": [
-"index.html:3644"
+"index.html:3649"
 ],
 "Used by": [
 "console.js:27999"
@@ -20937,10 +20937,10 @@
 "User type": [
 "console.js:16822",
 "console.js:17670",
-"index.html:2890"
+"index.html:2895"
 ],
 "User type and role": [
-"index.html:2870"
+"index.html:2875"
 ],
 "User type and role are read here and changed in the row menu.": [
 "console.js:16705"
@@ -20949,7 +20949,7 @@
 "console.js:42953"
 ],
 "User type, which caps whatever the role grants:": [
-"index.html:3089"
+"index.html:3094"
 ],
 "Uses {0}.": [
 "assistant-settings.js:165"
@@ -20976,10 +20976,10 @@
 "console.js:20325"
 ],
 "Validate before you need it.": [
-"index.html:1263"
+"index.html:1268"
 ],
 "Validate restores a backup into a scratch database beside this one, checks it and drops it; the database this server uses is not touched.": [
-"index.html:1263"
+"index.html:1268"
 ],
 "Validation": [
 "form-designer.js:864",
@@ -21284,7 +21284,7 @@
 "console.js:3597"
 ],
 "Websites allowed to show a scene in a frame, through the scene's embed address. Every other page of this server refuses to be framed. The list is set where the server is deployed, not here.": [
-"index.html:1819"
+"index.html:1824"
 ],
 "Wed": [
 "forms/xlsform-eval.js:681"
@@ -21319,7 +21319,7 @@
 ],
 "What": [
 "console.js:35594",
-"index.html:2081"
+"index.html:2086"
 ],
 "What a client may do": [
 "console.js:8335"
@@ -21328,7 +21328,7 @@
 "assistant-settings.js:129"
 ],
 "What a new map starts on.": [
-"index.html:1040"
+"index.html:1045"
 ],
 "What a pop-up does not draw — scripts, styles, colors set by a page you paste from — is removed. Edit HTML shows the text as HTML.": [
 "webmap-popup-designer.js:350"
@@ -21352,7 +21352,7 @@
 "console.js:12484"
 ],
 "What every new map in this organization starts on, and the basemaps it offers.": [
-"index.html:1014"
+"index.html:1019"
 ],
 "What is cached, clear it, pre-build an area, offline packages": [
 "console.js:9293"
@@ -21392,7 +21392,7 @@
 "What it is for": [
 "console.js:1147",
 "console.js:1816",
-"index.html:2296"
+"index.html:2301"
 ],
 "What it is, who runs it and what it is for.": [
 "console.js:36487"
@@ -21407,10 +21407,10 @@
 "console.js:10689"
 ],
 "What members may do with items shared into it": [
-"index.html:2301"
+"index.html:2306"
 ],
 "What members may do. Every role's privileges can be changed except the administrator's, whose authority is a property of the server rather than a set of rows.": [
-"index.html:2715"
+"index.html:2720"
 ],
 "What members may do. The built-in roles are shared by every organization on this server, so their": [
 "console.js:3108"
@@ -21419,19 +21419,19 @@
 "console.js:3108"
 ],
 "What members see until they choose their own in My profile, and what the sign-in page and public forms are shown in.": [
-"index.html:1329"
+"index.html:1334"
 ],
 "What names the account": [
 "console.js:2712"
 ],
 "What needs changing": [
-"index.html:3245"
+"index.html:3250"
 ],
 "What one request may spend": [
 "console.js:8360"
 ],
 "What people see in lists, for example Flood response team.": [
-"index.html:2290"
+"index.html:2295"
 ],
 "What people sign in with": [
 "console.js:2461"
@@ -21443,7 +21443,7 @@
 "console.js:37411"
 ],
 "What registering does": [
-"index.html:991"
+"index.html:996"
 ],
 "What stays the same when they move or are renamed": [
 "console.js:2613"
@@ -21491,13 +21491,13 @@
 "console.js:2254"
 ],
 "What this organization is called and what it says about itself.": [
-"index.html:1283"
+"index.html:1288"
 ],
 "What this organization shares with you: through its groups, with every organization, or publicly.": [
 "console.js:41918"
 ],
 "What this server and its studio have been doing.": [
-"index.html:2017"
+"index.html:2022"
 ],
 "What this server itself reported, for every organization on it.": [
 "console.js:35612"
@@ -21506,7 +21506,7 @@
 "console.js:12752"
 ],
 "What this whole server does unless a service sets its own: the page size, the sources styles may use and the ground under every map. Basemaps and how people sign in are Studio's, under Organization › Settings, and each organization's own.": [
-"index.html:1758"
+"index.html:1763"
 ],
 "What to change": [
 "console.js:37172",
@@ -21528,13 +21528,13 @@
 "console.js:21271"
 ],
 "What was found": [
-"index.html:3391"
+"index.html:3396"
 ],
 "What was refused is not retried by this screen.": [
 "console.js:30918"
 ],
 "What you are doing": [
-"index.html:4115"
+"index.html:4120"
 ],
 "What you delete waits here for {0} days, then is deleted for": [
 "console.js:5558"
@@ -21544,7 +21544,7 @@
 ],
 "What you own, and what other people have shared with you.": [
 "console.js:41919",
-"index.html:698"
+"index.html:703"
 ],
 "What you write, and what the assistant reads to answer you, is sent to {0} under your organization's account. It can do only what you can do.": [
 "assistant-studio.js:1060"
@@ -21593,16 +21593,16 @@
 "console.js:26342"
 ],
 "Where each is used": [
-"index.html:1486"
+"index.html:1491"
 ],
 "Where each message is posted: the full address, starting with": [
-"index.html:4214"
+"index.html:4219"
 ],
 "Where groups are": [
 "console.js:2613"
 ],
 "Where its people sign in": [
-"index.html:1342"
+"index.html:1347"
 ],
 "Where nested groups are looked up, including everything below it. Used only with Follow groups inside groups.": [
 "console.js:2613"
@@ -21615,7 +21615,7 @@
 "forms/fill.js:5883"
 ],
 "Where people can sign in besides a password on this server: an OpenID Connect or SAML 2.0 provider such as Microsoft Entra ID, AD FS, Keycloak, Okta or Google, an LDAP directory such as Active Directory, a certificate or smart card (PKI), or Windows sign-in (IWA). OpenID Connect, SAML and directory groups can decide their role and groups here.": [
-"index.html:2961"
+"index.html:2966"
 ],
 "Where the layer is densest, not the middle of its extent.": [
 "map.js:478"
@@ -21627,10 +21627,10 @@
 "analysis.js:40"
 ],
 "Whether anything is wrong with this server right now, and where.": [
-"index.html:1913"
+"index.html:1918"
 ],
 "Whether members must enter a code from an authenticator app, as well as their password, to sign in.": [
-"index.html:2819"
+"index.html:2824"
 ],
 "Which addresses it finds, where its layer comes from and how current it is.": [
 "console.js:36490"
@@ -21645,7 +21645,7 @@
 "locator-studio.js:461"
 ],
 "Which groups": [
-"index.html:2250"
+"index.html:2255"
 ],
 "Which groups this changes could not be read: {0} Ending still removes members of {1} from your groups": [
 "console.js:42797"
@@ -21657,7 +21657,7 @@
 "console.js:10112"
 ],
 "Which layer is drawn": [
-"index.html:3617"
+"index.html:3622"
 ],
 "Which layer, in the column where everything else about appearance is chosen.": [
 "console.js:11933"
@@ -21667,7 +21667,7 @@
 ],
 "Which log": [
 "console.js:35599",
-"index.html:2036"
+"index.html:2041"
 ],
 "Which of my layers were changed this week?": [
 "assistant-studio.js:451"
@@ -21695,8 +21695,8 @@
 "forms/fill.js:3792"
 ],
 "Who": [
-"index.html:2057",
-"index.html:2082"
+"index.html:2062",
+"index.html:2087"
 ],
 "Who can be added to this group": [
 "console.js:1301"
@@ -21711,7 +21711,7 @@
 "console.js:7531"
 ],
 "Who can reach it": [
-"index.html:1090"
+"index.html:1095"
 ],
 "Who can reach them": [
 "console.js:6337"
@@ -21735,19 +21735,19 @@
 "console.js:11605"
 ],
 "Who has an account, and what each of them may do.": [
-"index.html:3065"
+"index.html:3070"
 ],
 "Who may reach it": [
-"index.html:1989"
+"index.html:1994"
 ],
 "Who may read a service, and whether it is started, are never cached.": [
-"index.html:1955"
+"index.html:1960"
 ],
 "Who may share items into it": [
 "console.js:1185"
 ],
 "Who may use the assistant is set by role: the privilege is": [
-"index.html:1494"
+"index.html:1499"
 ],
 "Who may use this and how: a licence, a citation it asks for, a limit on use. ArcGIS clients show it as the item's terms of use, and the OGC services say it where they have none of their own.": [
 "console.js:10709"
@@ -21768,7 +21768,7 @@
 "console.js:28139"
 ],
 "Whole organization, tokens per month": [
-"index.html:1501"
+"index.html:1506"
 ],
 "Whose": [
 "app-galleries.js:141"
@@ -21874,7 +21874,7 @@
 ],
 "Worker processes": [
 "console.js:16454",
-"index.html:3719"
+"index.html:3724"
 ],
 "Working out what publishing makes…": [
 "console.js:37370"
@@ -22060,7 +22060,7 @@
 "You are": [
 "console.js:10228",
 "console.js:884",
-"index.html:2324"
+"index.html:2329"
 ],
 "You are in no groups.": [
 "console.js:554"
@@ -22163,7 +22163,7 @@
 "console.js:7572"
 ],
 "You see it once, on this screen, and you pass it on. It is marked as needing replacement, so their first act after signing in has to be setting their own — nothing else answers until they do. There is no invitation e-mail because this server cannot send a message at all.": [
-"index.html:3103"
+"index.html:3108"
 ],
 "You sign in through your organization's identity provider or directory, and its second step is set there. Nothing on this page changes it.": [
 "console.js:17382"
@@ -22245,7 +22245,7 @@
 "console.js:40841"
 ],
 "Your folders": [
-"index.html:760"
+"index.html:765"
 ],
 "Your forms could not be read: {0}": [
 "app-galleries.js:71"
@@ -22317,7 +22317,7 @@
 "console.js:28441"
 ],
 "Your own vector tile services, such as an OpenStreetMap extract you imported, drawn under the data when an organization's default basemap is": [
-"index.html:1834"
+"index.html:1839"
 ],
 "Your own, at least 8 characters": [
 "index.html:468"
@@ -22522,13 +22522,13 @@
 "console.js:32263"
 ],
 "a path, a service, a message": [
-"index.html:2054"
+"index.html:2059"
 ],
 "a placeholder": [
 "console.js:38428"
 ],
 "a principal name": [
-"index.html:2058"
+"index.html:2063"
 ],
 "a question has": [
 "form-multichoice.js:221"
@@ -22543,7 +22543,7 @@
 "console.js:3194"
 ],
 "a schema change": [
-"index.html:4116"
+"index.html:4121"
 ],
 "a service": [
 "console.js:36437"
@@ -23259,7 +23259,7 @@
 "console.js:44266"
 ],
 "does the same.": [
-"index.html:1267"
+"index.html:1272"
 ],
 "dot unusable": [
 "console.js:29023"
@@ -23275,7 +23275,7 @@
 "console.js:26084"
 ],
 "drawing order": [
-"index.html:896"
+"index.html:901"
 ],
 "drawing…": [
 "console.js:23814"
@@ -23506,10 +23506,10 @@
 "stream.html:155"
 ],
 "for every name under a host. With none listed, a style may use only this server's own resources.": [
-"index.html:1797"
+"index.html:1802"
 ],
 "for reading come with this switch. Changes save at once. Turning this off also withdraws the edit and administration tools.": [
-"index.html:1550"
+"index.html:1555"
 ],
 "for subtype {0}": [
 "console.js:21257"
@@ -23636,7 +23636,7 @@
 "mcp-catalog-studio.js:269"
 ],
 "header, an HMAC-SHA256 of the body under this secret. It is never shown again.": [
-"index.html:4224"
+"index.html:4229"
 ],
 "health unreachable": [
 "console.js:29252"
@@ -23930,7 +23930,7 @@
 "stream-core.js:238"
 ],
 "is then accepted too, but only for those addresses. No user name or password in the address, and a redirect is not followed.": [
-"index.html:4217"
+"index.html:4222"
 ],
 "is this question's answer.": [
 "form-designer.js:938"
@@ -24144,7 +24144,7 @@
 "arcade.js:2532"
 ],
 "letters, digits,": [
-"index.html:2884"
+"index.html:2889"
 ],
 "like this. The console itself works without it — only the map needs it.": [
 "map.js:732"
@@ -24208,7 +24208,7 @@
 "console.js:44167"
 ],
 "lower case, no spaces": [
-"index.html:2733"
+"index.html:2738"
 ],
 "m or better. Wait for a better fix or enter it by hand.": [
 "forms/fill.js:1620"
@@ -24644,7 +24644,7 @@
 "assistant-studio.js:68"
 ],
 "one per line": [
-"index.html:3023"
+"index.html:3028"
 ],
 "one point": [
 "assistant-studio.js:65"
@@ -24684,7 +24684,7 @@
 "console.js:2653"
 ],
 "optional — one is made when this is empty": [
-"index.html:3030"
+"index.html:3035"
 ],
 "or a PDF": [
 "console.js:38335"
@@ -25282,7 +25282,7 @@
 "console.js:33227"
 ],
 "shown on the sign-in page, so people can tell who is asking": [
-"index.html:3020"
+"index.html:3025"
 ],
 "shown when a rule holds": [
 "form-designer.js:535"
@@ -26026,7 +26026,7 @@
 "form-designer.js:553"
 ],
 "to confirm": [
-"index.html:2217"
+"index.html:2222"
 ],
 "to its table in its own database, which needs the right to alter that table": [
 "console.js:21632"
@@ -26053,7 +26053,7 @@
 "network-studio.js:325"
 ],
 "to storage that is somewhere else.": [
-"index.html:1260"
+"index.html:1265"
 ],
 "to the header": [
 "dashboard-designer.js:837"
@@ -26297,7 +26297,7 @@
 "scene.js:1348"
 ],
 "without a rule": [
-"index.html:1976"
+"index.html:1981"
 ],
 "working it out": [
 "console.js:19694"
@@ -28701,6 +28701,6 @@
 "stream.js:366"
 ],
 "↻ Refresh": [
-"index.html:619"
+"index.html:624"
 ]
 }
