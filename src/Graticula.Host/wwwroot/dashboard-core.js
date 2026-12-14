@@ -43,6 +43,10 @@
     headerPanel: "Header",
   };
 
+  /** The theme overrides a dashboard may carry (research/dashboards-corpus.md). */
+  const THEME_KEYS = new Set(["dashboardBackgroundColor", "elementOutlineColor", "elementBackgroundColor", "textColor",
+    "tabBorderColor", "activeTabBorderColor", "inactiveTabBorderColor", "inactiveTabTextColor"]);
+
   const SELECTORS = new Set(["categorySelectorWidget", "numberSelectorWidget", "numericSelectorWidget", "dateSelectorWidget"]);
 
   /** Whether a type is a number selector, by either name (D-500). */
@@ -66,14 +70,23 @@
    * The raw object is kept as `raw`, and every widget's own object as `widget.raw`: the designer edits those in place,
    * so whatever the reader does not understand is written back untouched.
    */
-  function read(json) {
+  function read(json, options = {}) {
     const raw = isObject(json) ? json : {};
     const current = isObject(raw.desktopView);
-    const view = current ? raw.desktopView : raw;
+    // A phone draws the dashboard's own mobile view when it has one (60 items of the 2026-12-14 corpus): its widgets
+    // are its own (no id is shared with the desktop's), its layout its own, and its selectors wait in a drawer. The
+    // header — title, links, logo — is the desktop's, which is the only one there is.
+    const mobile = current && options.mobile === true && isObject(raw.mobileView);
+    const view = mobile ? raw.mobileView : current ? raw.desktopView : raw;
     const notices = [];
 
-    const header = current ? (isObject(view.header) ? view.header : null) : (isObject(raw.headerPanel) ? raw.headerPanel : null);
-    const left = isObject(view.leftPanel) ? view.leftPanel : null;
+    const header = current ? (isObject(raw.desktopView.header) ? raw.desktopView.header : null) : (isObject(raw.headerPanel) ? raw.headerPanel : null);
+    // The side panel of selectors: `desktopView.sidebar` in the current family (44 of 283 current items in the
+    // corpus of 2026-12-14, research/dashboards-corpus.md), `leftPanel` in the classic one. Before 2026-12-14 only
+    // `leftPanel` was read, and a current dashboard's sidebar selectors were dropped without a word.
+    const left = mobile ? (isObject(view.drawer) ? view.drawer : null)
+      : isObject(view.sidebar) ? view.sidebar : isObject(view.leftPanel) ? view.leftPanel : null;
+    const headerSelectors = mobile ? [] : list(header && header.selectors);
 
     const widgets = new Map();
     const order = [];
@@ -83,8 +96,57 @@
       order.push(w.id);
     };
     for (const w of list(view.widgets)) take(w, "body");
-    if (header) for (const w of list(header.selectors)) take(w, "header");
+    for (const w of headerSelectors) take(w, "header");
     if (left) for (const w of list(left.selectors)) take(w, "side");
+
+    // A source named by its map widget gets the web map's id, so it is "the same source" as anything else reading it.
+    for (const id of order) for (const ds of widgets.get(id).datasets) {
+      const src = ds.source;
+      if (src && src.type === "layerDataSource" && src.ownerId && !src.itemId) {
+        const owner = widgets.get(src.ownerId);
+        if (owner && owner.type === "mapWidget" && typeof owner.raw.itemId === "string") ds.source = { ...src, itemId: owner.raw.itemId };
+      }
+    }
+
+    // A map's operational layers can be sources too: `mapWidget.layers[]` names a layer and the events a selection on
+    // it fires (31 items of the corpus). Each becomes a source of its own, `{mapId}|{layerId}`, kept apart from the
+    // widgets so nothing draws it; `sourceOf` finds either.
+    const layerSources = new Map();
+    for (const id of order) {
+      const map = widgets.get(id);
+      if (map.type !== "mapWidget") continue;
+      for (const l of list(map.raw.layers).filter(isObject)) {
+        const events = list(l.events).filter(isObject).map(normaliseEvent);
+        if (!events.length || typeof l.layerId !== "string") continue;
+        const key = `${id}|${l.layerId}`;
+        layerSources.set(key, {
+          id: key, type: "mapLayer", mapId: id, layerId: l.layerId, name: map.name, caption: map.caption, description: "",
+          drawn: false, selector: false, place: "map", multiple: true, raw: l, events,
+          datasets: [{ name: "main", type: "service", // The web map's id, as a widget reading the same layer names it, so a selection here is "the same source" there.
+          source: { type: "layerDataSource", itemId: map.raw.itemId, layerId: l.layerId },
+            groupBy: [], statistics: [], orderBy: [], filter: null, maxFeatures: 0, clientSide: false, refreshInterval: 0 }],
+        });
+      }
+    }
+
+    // URL parameters (13 items of the corpus, `desktopView.urlParameters` in the current family): each is a source whose
+    // selection comes from the page's address, `url:{label}`, and whose `parameterChanged` events are its actions.
+    const urlSources = new Map();
+    const params = current ? list(raw.desktopView.urlParameters) : list(raw.urlParameters);
+    for (const p of params.filter(isObject)) {
+      // Named by `label` in some items and by `name` in others (7 of the corpus's 17 parameters).
+      const label = typeof p.label === "string" && p.label.trim() ? p.label.trim() : typeof p.name === "string" ? p.name.trim() : "";
+      if (!label || !/^[A-Za-z0-9_.-]+$/.test(label)) continue;
+      const key = `url:${label}`;
+      if (urlSources.has(key)) continue;
+      const shell = normaliseWidget({ ...p, id: key, type: "urlParameter" }, "url");
+      for (const ds of shell.datasets) {
+        const owner = ds.source && ds.source.ownerId && !ds.source.itemId ? widgets.get(ds.source.ownerId) : null;
+        if (owner && owner.type === "mapWidget" && typeof owner.raw.itemId === "string") ds.source = { ...ds.source, itemId: owner.raw.itemId };
+      }
+      urlSources.set(key, { ...shell, id: key, type: "urlParameter", label, param: p, name: `${label} (from the page address)`,
+        drawn: false, selector: false, place: "url" });
+    }
 
     const layoutRoot = isObject(view.layout) && isObject(view.layout.rootElement) ? view.layout.rootElement : null;
     const layout = layoutRoot ? normaliseLayout(layoutRoot) : null;
@@ -96,7 +158,7 @@
     if (layout && unplaced.length) notices.push(`${unplaced.length} widget(s) are not placed by the layout and are drawn after it.`);
 
     if (!current && raw.version === undefined) notices.push("This JSON has no version; it is read as the classic family.");
-    if (current && raw.mobileView) notices.push("Its mobile view is kept but not drawn: a phone stacks the desktop widgets (ADR-320 §5.10).");
+    if (mobile) notices.push("This is its mobile view, drawn because the screen is a phone's.");
 
     const theme = typeof raw.theme === "string" ? raw.theme : isObject(raw.theme) ? raw.theme.id : null;
 
@@ -108,14 +170,43 @@
       header: header ? {
         title: typeof header.title === "string" ? header.title : "",
         subtitle: typeof header.subtitle === "string" ? header.subtitle : "",
-        selectors: list(header.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
-        menuLinks: list(header.menuLinks || header.menuContents).filter(isObject),
+        selectors: headerSelectors.map(w => w && w.id).filter(id => widgets.has(id)),
+        // `menuLinks` (55 items) and `menuContents` (the name the current family writes; often beside an empty
+        // `menuLinks`), each `{ key, link }`: links only of a kind a page may open.
+        menuLinks: [...list(header.menuLinks), ...list(header.menuContents)].filter(isObject)
+          .map(l => ({ label: String(l.key || l.label || l.link || "").trim(), url: safeUrl(l.link || l.url) }))
+          .filter(l => l.label && l.url && /^(https?:|mailto:)/i.test(l.url)),
+        logo: header.logoImageURL && safeUrl(header.logoImageURL, true) && /^https?:/i.test(header.logoImageURL.trim())
+          ? { src: header.logoImageURL.trim(), href: header.logoURL && /^https?:/i.test(String(header.logoURL).trim()) ? String(header.logoURL).trim() : null }
+          : null,
+        colours: { background: typeof header.backgroundColor === "string" ? header.backgroundColor : null,
+          text: typeof header.textColor === "string" ? header.textColor : null,
+          title: typeof header.titleTextColor === "string" ? header.titleTextColor : null },
       } : null,
-      side: left ? { selectors: list(left.selectors).map(w => w && w.id).filter(id => widgets.has(id)) } : null,
+      mobile,
+      // A note shown once as the dashboard opens (9 items): its title, its HTML (sanitised where it is drawn), its button.
+      splash: current && isObject(raw.desktopView.splashScreen) && (raw.desktopView.splashScreen.title || raw.desktopView.splashScreen.content) ? {
+        title: String(raw.desktopView.splashScreen.title || ""),
+        content: String(raw.desktopView.splashScreen.content || ""),
+        button: String(raw.desktopView.splashScreen.dismissButtonLabel || "") || "OK",
+        dontShowAgain: raw.desktopView.splashScreen.dontShowAgainOption === true,
+      } : null,
+      // The author's colours over the theme (67 items): only the keys the corpus shows, each a colour string.
+      themeOverrides: Object.fromEntries(Object.entries(isObject(raw.themeOverrides) ? raw.themeOverrides : {})
+        .filter(([k, v]) => THEME_KEYS.has(k) && typeof v === "string" && /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\))$/i.test(v.trim()))
+        .map(([k, v]) => [k, v.trim()])),
+      side: left ? {
+        selectors: list(left.selectors).map(w => w && w.id).filter(id => widgets.has(id)),
+        title: typeof left.accessibleName === "string" ? left.accessibleName : "",
+        // HTML above the selectors (`topCaption`), sanitised where it is drawn.
+        caption: typeof left.topCaption === "string" ? left.topCaption : "",
+      } : null,
       layout,
       unplaced,
       widgets,
       order,
+      layerSources,
+      urlSources,
       arcadeItems: new Map(list(raw.arcadeDataSourceItems).filter(isObject).map(a => [a.itemId, a])),
       prefixes: prefixesOf(raw.numberPrefixOverrides),
       maxPaginationRecords: Number((current ? raw.maxPaginationRecords : (raw.settings || {}).maxPaginationRecords)) || 50000,
@@ -161,12 +252,26 @@
     };
   }
 
+  /**
+   * A dataset's data source. The classic 27 form names a map's layer as `{ id: "{mapWidgetId}#{operationalLayerId}" }`
+   * with no type (204 datasets in 24 items of the 2026-12-14 corpus, every one pointing at a map widget); it is read as
+   * the `layerDataSource` it means, its map found by `ownerId` and given its web map's id once the widgets are read.
+   * Before, it reached the item lookup with no item id, and every such widget failed.
+   */
+  function sourceFromJson(source) {
+    if (!source.type && typeof source.id === "string" && source.id.includes("#")) {
+      const at = source.id.indexOf("#");
+      return { type: "layerDataSource", ownerId: source.id.slice(0, at), layerId: source.id.slice(at + 1) };
+    }
+    return source;
+  }
+
   function normaliseDataset(d) {
     return {
       name: typeof d.name === "string" ? d.name : "main",
       type: d.type === "staticDataset" ? "static" : "service",
       data: d.data,
-      source: isObject(d.dataSource) ? d.dataSource : null,
+      source: isObject(d.dataSource) ? sourceFromJson(d.dataSource) : null,
       filter: isObject(d.filter) ? d.filter : null,
       outFields: list(d.outFields).filter(f => typeof f === "string"),
       groupBy: list(d.groupByFields).filter(f => typeof f === "string"),
@@ -210,13 +315,16 @@
   /** Who points at whom: for each target key (`widget#dataset`, or `widget` for a map), the sources and actions. */
   function wiring(model) {
     const incoming = new Map();
-    for (const [sourceId, widget] of model.widgets) {
+    const sources = [...model.widgets, ...(model.layerSources || new Map()), ...(model.urlSources || new Map())];
+    for (const [sourceId, widget] of sources) {
       for (const event of widget.events) {
         for (const action of event.actions) {
           for (const target of action.targets) {
             const key = target.dataset ? `${target.widgetId}#${target.dataset}` : target.widgetId;
             if (!incoming.has(key)) incoming.set(key, []);
-            incoming.get(key).push({ sourceId, action: action.type, ...target });
+            // `event` tells a map's extent (`extentChanged`) from a selection: an extent filter reads the map's
+            // visible area, never a selection, and is never waiting (research/dashboards-corpus.md: 40 items).
+            incoming.get(key).push({ sourceId, action: action.type, event: event.type || "selectionChanged", ...target });
           }
         }
       }
@@ -224,16 +332,28 @@
     return incoming;
   }
 
+  /** A source by id: a widget, or a map layer's selection source (`{mapId}|{layerId}`). */
+  function sourceOf(model, id) {
+    return model.widgets.get(id) || (model.layerSources && model.layerSources.get(id)) || (model.urlSources && model.urlSources.get(id)) || null;
+  }
+
+  /** Whether an action pointed at a target comes from a map's extent rather than a selection. */
+  const isExtentLink = link => link.event === "extentChanged";
+
   // ------------------------------------------------------------------------------------------------ SQL
 
   /** A text value as a SQL literal. */
-  const quote = value => `'${String(value).replace(/'/g, "''")}'`;
+  // Joined with + rather than a template: a quote inside a template's ${} put tools/i18n.py's reader out of step for
+  // the hundred lines after it, and their comments were read as page words (2026-12-14).
+  const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
 
   /** A field name as the query takes it: a plain identifier only, so nothing from the JSON reaches the where clause as SQL. */
   function field(name) {
     const text = String(name || "");
     // An enterprise geodatabase names its shape measures with parentheses (`Shape.STLength()`), and ArcGIS sends them.
-    if (!/^[A-Za-z_][A-Za-z0-9_.]*(\(\))?$/.test(text)) throw new Error(`"${text}" is not a field name this dashboard can query.`);
+    // Letters of any script, as the server's own where-clause reader takes them (char.IsLetterOrDigit): a field named
+    // `año` or `確定日` (26 filters of the 2026-12-14 corpus) was refused here and its widget left empty.
+    if (!/^[\p{L}_][\p{L}\p{N}_.]*(\(\))?$/u.test(text)) throw new Error(`"${text}" is not a field name this dashboard can query.`);
     return text;
   }
 
@@ -280,8 +400,64 @@
       case "lastQuarter": { const q = Math.floor(m / 3) * 3; return [day(y, q - 3, 1), day(y, q, 1)]; }
       case "thisYear": return [day(y, 0, 1), day(y + 1, 0, 1)];
       case "lastYear": return [day(y - 1, 0, 1), day(y, 0, 1)];
+      case "tomorrow": return [day(y, m, d + 1), day(y, m, d + 2)];
+      // The to-date periods end now, not at the period's end (2 items of the 2026-12-14 corpus write yearToDate).
+      case "weekToDate": return [weekStart, now];
+      case "monthToDate": return [day(y, m, 1), now];
+      case "quarterToDate": return [day(y, Math.floor(m / 3) * 3, 1), now];
+      case "yearToDate": return [day(y, 0, 1), now];
       default: return null;
     }
+  }
+
+  /**
+   * A `date` constraint's moment. The corpus of 2026-12-14 writes it three ways: `value` (epoch or text), `date` as text
+   * (`"2020-03-01"`), or the parts — `year`, `month` counted from 0, `date`, `hours`… (`month: 2, date: 26` beside a
+   * sibling item's `"2020-03-26"`). Before, only `value` was read, and a rule naming its day the other two ways compared
+   * the field with NULL. A day written without a time is the viewer's local day, as the date selector's is.
+   */
+  function constraintMoment(c) {
+    if (c.value !== undefined && c.value !== null && c.value !== "") {
+      const n = Number(c.value);
+      return new Date(Number.isFinite(n) ? n : Date.parse(c.value));
+    }
+    if (typeof c.date === "string") {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.date.trim());
+      return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(Date.parse(c.date));
+    }
+    if (Number.isFinite(Number(c.year)) && Number.isFinite(Number(c.date))) {
+      return new Date(Number(c.year), Number(c.month) || 0, Number(c.date), Number(c.hours) || 0, Number(c.minutes) || 0,
+        Number(c.seconds) || 0, Number(c.milliSeconds) || 0);
+    }
+    return null;
+  }
+
+  /** `now` moved by a relative constraint's span, back (`sign` -1) or forward: `{ unit: "day" | "d" | "week" …, value }`. */
+  function shifted(now, c, sign) {
+    const n = Number(c.value);
+    if (!Number.isFinite(n)) throw new Error(`"${c.value}" is not a number of ${c.unit || "units"}.`);
+    const d = new Date(now.getTime());
+    const by = sign * n;
+    switch (String(c.unit || "").toLowerCase()) {
+      case "s": case "second": case "seconds": d.setSeconds(d.getSeconds() + by); break;
+      case "min": case "minute": case "minutes": d.setMinutes(d.getMinutes() + by); break;
+      case "h": case "hour": case "hours": d.setHours(d.getHours() + by); break;
+      case "d": case "day": case "days": d.setDate(d.getDate() + by); break;
+      case "w": case "week": case "weeks": d.setDate(d.getDate() + 7 * by); break;
+      case "m": case "month": case "months": d.setMonth(d.getMonth() + by); break;
+      case "y": case "year": case "years": d.setFullYear(d.getFullYear() + by); break;
+      default: throw new Error(`The unit "${c.unit}" is not one this runtime knows.`);
+    }
+    return d;
+  }
+
+  /** A `date` or `period` constraint as the range of time it names: a period's own, or the day of a date. */
+  function constraintRange(c, now) {
+    if (c.type === "period") return period(c.value, now);
+    const at = constraintMoment(c);
+    if (!at || Number.isNaN(at.getTime())) return null;
+    if (c.includeTime === true) return [at, at];
+    return [new Date(at.getFullYear(), at.getMonth(), at.getDate()), new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)];
   }
 
   /** One filter rule as SQL (format note §5). Operators not observed are read by their names' plain meaning. */
@@ -306,22 +482,39 @@
       case "greater_or_equal": case "greater_than_or_equal": return `${f} >= ${one()}`;
       case "less": case "less_than": return `${f} < ${one()}`;
       case "less_or_equal": case "less_than_or_equal": return `${f} <= ${one()}`;
-      case "between": return `${f} BETWEEN ${literal(c.min ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? (list(c.values)[1]), type)}`;
-      case "not_between": return `${f} NOT BETWEEN ${literal(c.min ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? (list(c.values)[1]), type)}`;
+      // A range is written `min`/`max`, `values`, or `startValue`/`endValue` (6 rules of the 2026-12-14 corpus, which
+      // compared the field with NULL until then).
+      case "between": return `${f} BETWEEN ${literal(c.min ?? c.startValue ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? c.endValue ?? (list(c.values)[1]), type)}`;
+      case "not_between": return `${f} NOT BETWEEN ${literal(c.min ?? c.startValue ?? (list(c.values)[0]), type)} AND ${literal(c.max ?? c.endValue ?? (list(c.values)[1]), type)}`;
       case "contains": return `${f} LIKE ${quote(`%${c.value}%`)}`;
       case "not_contains": return `${f} NOT LIKE ${quote(`%${c.value}%`)}`;
-      case "starts_with": return `${f} LIKE ${quote(`${c.value}%`)}`;
+      case "starts_with": case "begins_with": return `${f} LIKE ${quote(`${c.value}%`)}`;
+      case "is_empty": return `(${f} IS NULL OR ${f} = '')`;
+      case "is_not_empty": return `(${f} IS NOT NULL AND ${f} <> '')`;
       case "ends_with": return `${f} LIKE ${quote(`%${c.value}`)}`;
       case "is_on": case "is_not_on": {
-        let range;
-        if (c.type === "period") range = period(c.value, now);
-        else if (c.value !== undefined) { const at = new Date(Number(c.value) || Date.parse(c.value)); range = [new Date(at.getFullYear(), at.getMonth(), at.getDate()), new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)]; }
-        if (!range) throw new Error(`The period "${c.value}" is not one this runtime knows.`);
+        const range = constraintRange(c, now);
+        if (!range) throw new Error(`The period "${c.value ?? c.date}" is not one this runtime knows.`);
         const inside = `${f} >= ${timestamp(range[0])} AND ${f} < ${timestamp(range[1])}`;
         return rule.operator === "is_on" ? `(${inside})` : `NOT (${inside})`;
       }
-      case "is_before": return `${f} < ${one()}`;
-      case "is_after": return `${f} > ${one()}`;
+      // Before and after a day or a period: outside its whole range. "On or before" and "on or after" take the range in.
+      // Before 2026-12-14 these four read only `value`, and `is_on_after` and `is_on_before` (72 rules of the corpus)
+      // were refused, which left the widget empty with an error.
+      case "is_before": case "is_after": case "is_on_before": case "is_on_after": {
+        const range = c.type === "period" || c.type === "date" || c.date !== undefined || c.year !== undefined ? constraintRange(c, now) : null;
+        if (!range) return `${f} ${rule.operator === "is_before" ? "<" : rule.operator === "is_after" ? ">" : rule.operator === "is_on_before" ? "<=" : ">="} ${one()}`;
+        if (rule.operator === "is_before") return `${f} < ${timestamp(range[0])}`;
+        if (rule.operator === "is_after") return `${f} >= ${timestamp(range[1])}`;
+        if (rule.operator === "is_on_before") return `${f} < ${timestamp(range[1])}`;
+        return `${f} >= ${timestamp(range[0])}`;
+      }
+      // Relative to now (`relativeDate`, 98 rules of the corpus): the last n units up to now, before them, the next n
+      // units, after them.
+      case "is_within_last": return `${f} >= ${timestamp(shifted(now, c, -1))} AND ${f} <= ${timestamp(now)}`;
+      case "is_before_last": return `${f} < ${timestamp(shifted(now, c, -1))}`;
+      case "is_within_next": return `${f} >= ${timestamp(now)} AND ${f} <= ${timestamp(shifted(now, c, 1))}`;
+      case "is_after_next": return `${f} > ${timestamp(shifted(now, c, 1))}`;
       default: throw new Error(`The filter operator "${rule.operator}" is not one this runtime knows.`);
     }
   }
@@ -497,6 +690,9 @@
       return `${field(mapped(selection.idField || "OBJECTID"))} IN (${selection.objectIds.map(n => literal(n, "esriFieldTypeOID")).join(", ")})`;
     }
     const f = field(mapped(sourceField));
+    // A named filter chosen in a date selector, or a URL parameter's operator: its rules are about `filterField`, the
+    // name the app writes for "the field this selector filters", which becomes the target's field here.
+    if (selection.filter) return filterSql(renamedFilter(selection.filter, f), selection.now || new Date()) || null;
     if (selection.values) {
       if (!selection.values.length) return null;
       const nulls = selection.values.some(v => v === null);
@@ -512,6 +708,20 @@
     if (has(selection.min)) return `${f} >= ${literal(selection.min, selection.fieldType)}`;
     if (has(selection.max)) return `${f} <= ${literal(selection.max, selection.fieldType)}`;
     return null;
+  }
+
+  /** A filter tree with every rule's field renamed to `name`, so a selector's rules land on a target's field. */
+  function renamedFilter(node, name) {
+    if (!isObject(node)) return node;
+    if (node.type === "filterRule") return { ...node, field: { ...(isObject(node.field) ? node.field : {}), name } };
+    return { ...node, rules: list(node.rules).map(r => renamedFilter(r, name)) };
+  }
+
+  /** Whether a selection holds nothing: no values, no features, no range, no filter. */
+  function emptySelection(selection) {
+    return !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
+      || (!selection.values && !selection.objectIds && !selection.filter && !selection.extent
+        && (selection.min ?? "") === "" && (selection.max ?? "") === "");
   }
 
   /**
@@ -532,12 +742,16 @@
 
     for (const link of incoming) {
       if (link.action !== "filter") continue;
-      const source = model.widgets.get(link.sourceId);
+      const source = sourceOf(model, link.sourceId);
       if (!source) continue;
+      if (isExtentLink(link)) {
+        // The map's visible area, in WGS84, once the map has one; before that, no condition (the map is still loading).
+        const extent = options.extents ? options.extents[link.sourceId] : null;
+        if (extent) boxes.push(extent);
+        continue;
+      }
       const selection = selections ? selections[link.sourceId] : null;
-      const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
-        || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
-      if (empty) {
+      if (emptySelection(selection)) {
         if (link.requiresSelection && !waiting) waiting = source.caption ? stripTags(source.caption) : source.name || typeName(source.type);
         continue;
       }
@@ -565,7 +779,8 @@
   /** A data source as one comparable string. */
   function sourceKey(source) {
     if (!source) return "";
-    if (source.type === "layerDataSource") return `map:${source.ownerId || source.itemId || ""}:${source.layerId}`;
+    // The web map's id before the map widget's: the same layer of the same web map is one source, whichever widget names it.
+    if (source.type === "layerDataSource") return `map:${source.itemId || source.ownerId || ""}:${source.layerId}`;
     if (source.type === "arcadeDataSource") return `arcade:${source.itemId}`;
     return `item:${source.itemId}:${source.layerId}`;
   }
@@ -585,8 +800,8 @@
       if (wid !== mapWidgetId || !layerId) continue;
       const parts = [];
       for (const link of incoming) {
-        if (link.action !== "filter" || link.by === "geometry") continue;
-        const source = model.widgets.get(link.sourceId);
+        if (link.action !== "filter" || link.by === "geometry" || isExtentLink(link)) continue;
+        const source = sourceOf(model, link.sourceId);
         const selection = selections ? selections[link.sourceId] : null;
         if (!source || !selection) continue;
         const predicate = selectionPredicate(selection, link, selectionField(source) || selection.field);
@@ -663,8 +878,21 @@
       }
     }
     const seriesColour = colourOf(first && first.fillSymbol && first.fillSymbol.color) || (graphs[0] && graphs[0].lineColor) || null;
+    // Every series, not the first only (research/dashboards-corpus.md: 76 items have several), and for a split chart
+    // the statistic's own field: the series' `y` there names a split value ("F", "M"), not a column of the answer.
+    const statistic = main && main.statistics[0] && main.statistics[0].outStatisticFieldName;
+    const seriesList = chartSeries(w, cfg, series, graphs, splitField);
+    const fields = (w.categoryType === "fields" && main) ? main.statistics.map(st => ({ field: st.onStatisticField, out: st.outStatisticFieldName })) : [];
     return {
-      categoryField, valueField, splitField, kind,
+      categoryField: w.categoryType === "fields" ? "category" : categoryField,
+      valueField: splitField && statistic ? statistic : (w.categoryType === "fields" ? "value" : valueField),
+      splitField, kind,
+      series: seriesList,
+      fields,
+      stacking: chartStacking(w, cfg),
+      guides: chartGuides(w, cfg),
+      legend: !!((cfg && isObject(cfg.legend) && cfg.legend.visible) || (isObject(w.legend) && w.legend.enabled)),
+      dateAxis: chartDateAxis(w),
       rotate: w.rotate === true || (cfg && cfg.rotated === true),
       colours, seriesColour,
       category: isObject(w.category) ? w.category : {},
@@ -676,8 +904,247 @@
     };
   }
 
+  /** A series kind from either family's type: `bar`, `line`, `smooth` or `area`. */
+  function seriesKind(type, fillAlphas) {
+    const t = String(type || "");
+    if (/smooth/i.test(t)) return Number(fillAlphas) > 0 ? "area" : "smooth";
+    if (/line|step/i.test(t)) return Number(fillAlphas) > 0 ? "area" : "line";
+    if (/area/i.test(t)) return "area";
+    return "bar";
+  }
+
+  /**
+   * A serial chart's series: `{ key, name, kind, colour, field }`, `field` the answer's column the series reads. A split
+   * chart's series are its split values and are found in the data (`key` null here: `chartTable` names them); its
+   * kind and colours come from the series written for each value, or from the split template.
+   */
+  function chartSeries(w, cfg, series, graphs, splitField) {
+    if (cfg) {
+      const own = series.filter(x => x.id !== "__split-by-template__");
+      if (splitField) {
+        const template = isObject(w.splitBy) && isObject(w.splitBy.missingSeriesTemplate) ? w.splitBy.missingSeriesTemplate : own[0] || {};
+        return [{ key: null, split: true, kind: seriesKind(template.type),
+          colours: new Map(own.map(x => [String(x.y), colourOf((x.fillSymbol || x.lineSymbol || {}).color)]).filter(e => e[1])),
+          names: new Map(own.map(x => [String(x.y), x.name || String(x.y)])) }];
+      }
+      return own.map((x, i) => ({ key: `s${i}`, name: typeof x.name === "string" ? x.name : "", kind: seriesKind(x.type),
+        colour: colourOf(((seriesKind(x.type) === "bar" ? x.fillSymbol : x.lineSymbol) || x.fillSymbol || x.lineSymbol || {}).color),
+        field: x.y || null }));
+    }
+    if (splitField) {
+      const props = isObject(w.splitBy) ? list(w.splitBy.seriesProperties).filter(isObject) : [];
+      const common = isObject(w.commonGraphProperties) ? w.commonGraphProperties : {};
+      return [{ key: null, split: true, kind: seriesKind(common.type, common.fillAlphas),
+        colours: new Map(props.map(x => [String(x.value), x.lineColor || x.fillColors || null]).filter(e => e[1])),
+        names: new Map(props.map(x => [String(x.value), x.title || String(x.value)])) }];
+    }
+    return graphs.map((g, i) => ({ key: `s${i}`, name: typeof g.title === "string" ? g.title : "", kind: seriesKind(g.type || "column", g.fillAlphas),
+      colour: typeof g.lineColor === "string" ? g.lineColor : (typeof g.fillColors === "string" ? g.fillColors : null), field: g.valueField || null }));
+  }
+
+  /** `side` (side by side), `stacked` or `stacked100`, from either family. */
+  function chartStacking(w, cfg) {
+    const current = cfg && typeof cfg.stackedType === "string" ? cfg.stackedType : "";
+    if (current === "stacked" || current === "stacked100") return current;
+    const axis = isObject(w.valueAxis) ? w.valueAxis.stackType : "";
+    const common = isObject(w.commonGraphProperties) ? w.commonGraphProperties.stackType : "";
+    const classic = String(axis || common || "");
+    if (classic === "regular") return "stacked";
+    if (classic === "100%") return "stacked100";
+    return "side";
+  }
+
+  /**
+   * The value axis's guides (reference lines and bands): `{ from, to, label, colour, band }`. The current family keeps
+   * them on its second axis as `chartGuide` with `start`/`end`; the classic one as `guides` with `value`/`toValue`.
+   */
+  function chartGuides(w, cfg) {
+    const out = [];
+    if (cfg) {
+      const axis = list(cfg.axes)[1];
+      for (const g of list(axis && axis.guides).filter(isObject)) {
+        if (g.visible === false) continue;
+        const from = Number(g.start), to = g.end === undefined || g.end === null ? from : Number(g.end);
+        if (!Number.isFinite(from)) continue;
+        const colour = colourOf((g.style || {}).color) || "rgba(120, 120, 120, 0.6)";
+        out.push({ from, to: Number.isFinite(to) ? to : from, label: (isObject(g.label) && g.label.text) || g.name || "", colour, band: Number.isFinite(to) && to !== from });
+      }
+      return out;
+    }
+    for (const g of list(w.guides).filter(isObject)) {
+      const from = Number(g.value);
+      if (!Number.isFinite(from)) continue;
+      const to = g.toValue === undefined || g.toValue === null ? from : Number(g.toValue);
+      out.push({ from, to: Number.isFinite(to) ? to : from, label: typeof g.label === "string" ? g.label : "",
+        colour: g.lineColor || g.color || g.fillColor || "rgba(120, 120, 120, 0.6)", band: Number.isFinite(to) && to !== from });
+    }
+    return out;
+  }
+
+  /** A date category axis: `{ period }` in amCharts' letters (`YYYY`, `MM`, `DD`, `hh`, `mm`, `ss`), or null. */
+  function chartDateAxis(w) {
+    const axis = isObject(w.categoryAxis) ? w.categoryAxis : {};
+    if (!(w.parseDates === true || axis.parseDates === true)) return null;
+    const period = String(w.minPeriod || axis.minPeriod || "DD");
+    return { period: /^(YYYY|MM|WW|DD|hh|mm|ss|fff)$/.test(period) ? period : "DD" };
+  }
+
+  /** A moment's parts in a time zone (the dashboard's, else the viewer's). */
+  function zoned(ms, timeZone) {
+    const parts = {};
+    try {
+      for (const p of new Intl.DateTimeFormat("en-US", { timeZone: timeZone || undefined, hourCycle: "h23", year: "numeric",
+        month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms))) parts[p.type] = Number(p.value);
+    } catch { return zoned(ms, undefined); }
+    return parts;
+  }
+
+  /**
+   * The start of the period a moment falls in, as a sortable key: `2026-03`, `2026-03-14`, `2026-03-14 09:00`. A
+   * chart grouped by a date field asks the server for each distinct moment and bins them here by its period, as the
+   * Dashboards app's chart does (research/dashboards-corpus.md: 94 grouped date charts).
+   */
+  function periodKey(ms, period, timeZone) {
+    const z = zoned(ms, timeZone);
+    const p2 = n => String(n).padStart(2, "0");
+    if (period === "YYYY") return `${z.year}`;
+    if (period === "MM") return `${z.year}-${p2(z.month)}`;
+    if (period === "DD" || period === "WW") return `${z.year}-${p2(z.month)}-${p2(z.day)}`;
+    if (period === "hh") return `${z.year}-${p2(z.month)}-${p2(z.day)} ${p2(z.hour)}:00`;
+    return `${z.year}-${p2(z.month)}-${p2(z.day)} ${p2(z.hour)}:${p2(z.minute)}`;
+  }
+
+  /** The UTC moment a wall-clock time in a time zone is. */
+  function zonedToUtc(y, m, d, hh, mm, timeZone) {
+    const guess = Date.UTC(y, m - 1, d, hh, mm);
+    const z = zoned(guess, timeZone);
+    const shown = Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute, z.second || 0);
+    return guess - (shown - guess);
+  }
+
+  /** A period key's first and last millisecond, in the time zone it was cut in: `[from, to]`. */
+  function periodRange(key, period, timeZone) {
+    const [date, time] = key.split(" ");
+    const [y, m = 1, d = 1] = date.split("-").map(Number);
+    const [hh = 0, mm = 0] = (time || "").split(":").map(Number);
+    const from = zonedToUtc(y, m, d, hh, mm, timeZone);
+    const next = period === "YYYY" ? zonedToUtc(y + 1, 1, 1, 0, 0, timeZone)
+      : period === "MM" ? zonedToUtc(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 1, 0, 0, timeZone)
+      : period === "DD" || period === "WW" ? zonedToUtc(y, m, d + 1, 0, 0, timeZone)
+      : period === "hh" ? from + 3600000 : from + 60000;
+    return [from, next - 1];
+  }
+
+  /** A period key as the reader reads it, in their language. */
+  function periodLabel(key, period, locale) {
+    const [date, time] = key.split(" ");
+    const [y, m = 1, d = 1] = date.split("-").map(Number);
+    const [hh = 0, mm = 0] = (time || "").split(":").map(Number);
+    const at = new Date(Date.UTC(y, m - 1, d, hh, mm));
+    const opts = period === "YYYY" ? { year: "numeric" }
+      : period === "MM" ? { month: "short", year: "numeric" }
+      : period === "DD" || period === "WW" ? { day: "numeric", month: "short", year: "numeric" }
+      : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+    try { return new Intl.DateTimeFormat(locale, { ...opts, timeZone: "UTC" }).format(at); } catch { return key; }
+  }
+
+  /** A number of the answer by column name, whatever case the server answered it in. */
+  function cell(a, name) {
+    if (!name) return undefined;
+    if (Object.prototype.hasOwnProperty.call(a, name)) return a[name];
+    const key = Object.keys(a).find(k => k.toLowerCase() === String(name).toLowerCase());
+    return key === undefined ? undefined : a[key];
+  }
+
+  /**
+   * A serial chart's answer as a table: `{ categories: [{ category, label, values: { seriesKey: number } }], series:
+   * [{ key, name, kind, colour }] }`, one row per category in the answer's order (by period for a date axis). A split
+   * chart's series are its split values; a field chart's categories are its statistics' fields. `options.statistic`
+   * says how values falling in one period are joined (`sum`, `min`, `max`, `avg`), `options.timeZone` and `locale`
+   * how periods are cut and named.
+   */
+  function chartTable(rows, spec, options = {}) {
+    const answer = list(rows).map(r => r.attributes || r);
+    const series = [];
+    let categories = [];
+    const order = new Map();
+    const at = (category, label) => {
+      const k = category === null || category === undefined ? "\u0000null" : String(category);
+      if (!order.has(k)) { order.set(k, categories.length); categories.push({ category, label, values: {}, counts: {} }); }
+      return categories[order.get(k)];
+    };
+    const put = (row, key, v) => {
+      if (!Number.isFinite(v)) return;
+      const how = options.statistic || "sum";
+      if (!(key in row.values)) { row.values[key] = v; row.counts[key] = 1; return; }
+      row.counts[key]++;
+      row.values[key] = how === "min" ? Math.min(row.values[key], v) : how === "max" ? Math.max(row.values[key], v)
+        : row.values[key] + v; // sum, count; an average is divided once all are in
+    };
+    const date = spec.dateAxis;
+    const categoryOf = a => {
+      const raw = cell(a, spec.categoryField);
+      if (date && raw !== null && raw !== undefined && Number.isFinite(Number(raw))) {
+        const key = periodKey(Number(raw), date.period, options.timeZone);
+        return { category: key, label: periodLabel(key, date.period, options.locale) };
+      }
+      return { category: raw ?? null, label: categoryLabel(raw ?? null, spec.category) };
+    };
+
+    if (spec.fields.length) {
+      const a = answer[0] || {};
+      const only = spec.series[0] || { key: "s0", name: "", kind: "bar", colour: null };
+      series.push({ ...only, key: "s0" });
+      for (const f of spec.fields) at(f.field, categoryLabel(f.field, spec.category)).values.s0 = Number(cell(a, f.out)) || 0;
+    } else if (spec.splitField) {
+      const split = spec.series[0] || { kind: "bar", colours: new Map(), names: new Map() };
+      const seen = new Map();
+      for (const a of answer) {
+        const value = cell(a, spec.splitField);
+        const key = `v:${value === null || value === undefined ? "\u0000null" : String(value)}`;
+        if (!seen.has(key)) {
+          seen.set(key, true);
+          const name = split.names && split.names.get(String(value)) || (value === null || value === undefined ? "Null" : String(value));
+          series.push({ key, name, kind: split.kind, colour: (split.colours && split.colours.get(String(value))) || null, value });
+        }
+        const c = categoryOf(a);
+        put(at(c.category, c.label), key, Number(cell(a, spec.valueField)));
+      }
+    } else {
+      const own = spec.series.length ? spec.series : [{ key: "s0", name: "", kind: spec.kind || "bar", colour: spec.seriesColour, field: spec.valueField }];
+      for (const x of own) series.push({ key: x.key, name: x.name, kind: x.kind, colour: x.colour });
+      for (const a of answer) {
+        const c = categoryOf(a);
+        const row = at(c.category, c.label);
+        for (const x of own) put(row, x.key, Number(cell(a, x.field || spec.valueField)));
+      }
+    }
+    if (options.statistic === "avg") for (const row of categories) for (const k of Object.keys(row.values)) row.values[k] /= row.counts[k];
+    if (date) categories = categories.slice().sort((a, b) => String(a.category).localeCompare(String(b.category)));
+    for (const row of categories) delete row.counts;
+    return { categories, series };
+  }
+
+  /** Each category's bars stacked: `{ base, top }` per series key, cumulative and, for `stacked100`, as percentages. */
+  function stackedSpans(row, keys, mode) {
+    const total = keys.reduce((t, k) => t + Math.abs(row.values[k] || 0), 0) || 1;
+    let up = 0, down = 0;
+    const out = {};
+    for (const k of keys) {
+      let v = row.values[k] || 0;
+      if (mode === "stacked100") v = (v / total) * 100;
+      if (v >= 0) { out[k] = { base: up, top: up + v }; up += v; } else { out[k] = { base: down, top: down + v }; down += v; }
+    }
+    return out;
+  }
+
   /** Rows of a statistic answer as chart points: `{ category, label, value, series }`. */
   function chartPoints(rows, spec) {
+    // A pie of fields (19 items of the corpus): one slice a statistic, named by its field's label override.
+    if (spec.fields && spec.fields.length) {
+      const a = (list(rows)[0] && (list(rows)[0].attributes || list(rows)[0])) || {};
+      return spec.fields.map(f => ({ category: f.field, label: categoryLabel(f.field, spec.category), value: Number(cell(a, f.out)) || 0, series: null }));
+    }
     return list(rows).map(r => {
       const a = r.attributes || r;
       const category = a[spec.categoryField] ?? a[String(spec.categoryField || "").toLowerCase()] ?? null;
@@ -864,9 +1331,9 @@
     for (const [key, incoming] of links) {
       if (key.split("#")[0] !== widgetId) continue;
       for (const link of incoming) {
-        if (link.action !== "filter" || seen.has(link.sourceId)) continue;
+        if (link.action !== "filter" || seen.has(link.sourceId) || isExtentLink(link)) continue;
         const selection = selections ? selections[link.sourceId] : null;
-        const source = model.widgets.get(link.sourceId);
+        const source = sourceOf(model, link.sourceId);
         // The field the selection filters, as the target names it: a formatter told it writes a year range as
         // 1970 – 2000 rather than 1,970 – 2,000 (UX review of 2026-12-10).
         const own = source ? selectionField(source) : null;
@@ -886,6 +1353,8 @@
   /** A selection in a few words, or "" for none. `labels` maps a value to how it is shown; `format` formats a bound. */
   function selectionText(selection, labels = null, format = v => String(v)) {
     if (!selection) return "";
+    // A named date option or a URL parameter's operator, and an address's extent, say what they were called.
+    if (selection.filter || selection.extent) return typeof selection.label === "string" ? selection.label : "";
     if (selection.values) {
       if (!selection.values.length) return "";
       const names = selection.values.map(v => (labels && labels[v === null ? "\u0000null" : String(v)]) || (v === null ? "Null" : String(v)));
@@ -1458,8 +1927,11 @@
     if (at >= 0) widgets.splice(at, 1);
     const header = view.header || raw.headerPanel;
     if (isObject(header) && Array.isArray(header.selectors)) header.selectors = header.selectors.filter(w => w && w.id !== id);
+    // The side panel's selectors too (`sidebar`, `leftPanel`): before 2026-12-14 one was neither removed nor pruned.
+    const side = isObject(view.sidebar) ? view.sidebar : isObject(view.leftPanel) ? view.leftPanel : null;
+    if (side && Array.isArray(side.selectors)) side.selectors = side.selectors.filter(w => w && w.id !== id);
     pruneLayout(root, id);
-    const all = [...widgets, ...(isObject(header) ? list(header.selectors) : [])];
+    const all = [...widgets, ...(isObject(header) ? list(header.selectors) : []), ...(side ? list(side.selectors) : [])];
     for (const w of all) {
       for (const e of list(w.events)) {
         for (const a of list(e.actions)) {
@@ -1524,18 +1996,168 @@
 
   // ------------------------------------------------------------------------------------------------ exports
 
+
+  // ------------------------------------------------------------------------------------------------ URL parameters
+
+  /**
+   * The `name=value` pairs of a page address, the fragment's over the query's: the app reads its parameters after `#`
+   * (ArcGIS Dashboards documentation, *URL parameters*), and a query string is read too so a link that used one still
+   * works (INFERRED). Values are percent-decoded; a pair that does not decode is left out.
+   */
+  function addressValues(href) {
+    const out = {};
+    let url;
+    try { url = new URL(String(href || ""), "https://x.invalid/"); } catch { return out; }
+    const take = text => {
+      for (const pair of String(text || "").replace(/^[?#]/, "").split("&")) {
+        if (!pair) continue;
+        const at = pair.indexOf("=");
+        if (at <= 0) continue;
+        try { out[decodeURIComponent(pair.slice(0, at))] = decodeURIComponent(pair.slice(at + 1).replace(/\+/g, " ")); } catch { /* not decodable */ }
+      }
+    };
+    take(url.search);
+    take(url.hash);
+    return out;
+  }
+
+  const WEB_MERCATOR = new Set([102100, 102113, 3857, 900913]);
+
+  /** A parameter's text as a selection, or null when it does not read as one of its kind. */
+  function urlSelection(param, text) {
+    const t = String(text ?? "").trim();
+    if (!t) return null;
+    const parts = t.split(",").map(x => x.trim()).filter(x => x !== "");
+    if (!parts.length) return null;
+    const numbers = parts.map(Number);
+    const allNumbers = numbers.every(Number.isFinite);
+    switch (param.type) {
+      case "category": {
+        const numeric = /^(number|numeric|integer|double)$/i.test(String(param.dataType || ""));
+        if (numeric && !allNumbers) return null;
+        return { values: numeric ? numbers : parts, field: "filterField", fieldType: numeric ? "esriFieldTypeDouble" : "esriFieldTypeString", label: parts.join(", ") };
+      }
+      case "numeric": {
+        if (!allNumbers) return null;
+        if (param.valueType === "range" || parts.length === 2) return { min: numbers[0], max: numbers[1] ?? "", field: "filterField", fieldType: "esriFieldTypeDouble", label: parts.join(" – ") };
+        const operator = String(param.operator || "equal");
+        return { filter: { type: "filterRule", field: { name: "filterField", type: "esriFieldTypeDouble" }, operator, constraint: { value: numbers[0] } }, label: t };
+      }
+      case "date": {
+        const moment = x => (/^-?\d+$/.test(x) ? new Date(Number(x)) : /^\d{4}-\d{2}-\d{2}$/.test(x)
+          ? (([y, m, d]) => new Date(y, m - 1, d))(x.split("-").map(Number)) : new Date(Date.parse(x)));
+        const days = parts.map(moment);
+        if (days.some(d => Number.isNaN(d.getTime()))) return null;
+        const dayOnly = x => /^\d{4}-\d{2}-\d{2}$/.test(x);
+        const endOf = (d, x) => (dayOnly(x) ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - 1000 : d.getTime());
+        const min = days[0].getTime();
+        const max = days.length > 1 ? endOf(days[1], parts[1]) : endOf(days[0], parts[0]);
+        return { min, max, fieldType: "esriFieldTypeDate", field: "filterField", label: parts.join(" – ") };
+      }
+      case "geometry": {
+        if (!allNumbers || numbers.length < 4) return null;
+        let [xmin, ymin, xmax, ymax] = numbers;
+        const wkid = numbers[4] || 4326;
+        if (WEB_MERCATOR.has(wkid)) {
+          const lon = x => (x / 6378137) * (180 / Math.PI);
+          const lat = y => (Math.atan(Math.exp(y / 6378137)) * 2 - Math.PI / 2) * (180 / Math.PI);
+          [xmin, ymin, xmax, ymax] = [lon(xmin), lat(ymin), lon(xmax), lat(ymax)];
+        } else if (wkid !== 4326) return null;
+        if (xmin > xmax) [xmin, xmax] = [xmax, xmin];
+        if (ymin > ymax) [ymin, ymax] = [ymax, ymin];
+        const extent = { xmin, ymin, xmax, ymax };
+        return { extent, geometries: [{ rings: [[[xmin, ymin], [xmin, ymax], [xmax, ymax], [xmax, ymin], [xmin, ymin]]], spatialReference: { wkid: 4326 } }], label: t };
+      }
+      case "feature": {
+        const idField = typeof param.idFieldName === "string" && param.idFieldName ? param.idFieldName : null;
+        if (!idField) return null;
+        return { values: parts, field: idField, idField, feature: true, label: parts.join(", ") };
+      }
+      default: return null;
+    }
+  }
+
+  /** The selections a page address gives a dashboard's URL parameters: `{ "url:{label}": selection }`. */
+  function urlSelections(model, href) {
+    const values = addressValues(href);
+    const lower = Object.fromEntries(Object.entries(values).map(([k, v]) => [k.toLowerCase(), v]));
+    const out = {};
+    for (const [id, source] of model.urlSources || new Map()) {
+      const text = Object.prototype.hasOwnProperty.call(values, source.label) ? values[source.label] : lower[source.label.toLowerCase()];
+      const selection = urlSelection(source.param, text);
+      if (selection) out[id] = selection;
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------------------ date shortcuts
+
+  /**
+   * A date selector's named options (`definedOptions`, 17 items of the corpus): `{ options: [{ label, filter }], none,
+   * noneLabel, nonePlacement, first, display }`, or null for a picker. Each option's filter is about `filterField`.
+   */
+  function dateOptions(raw) {
+    const d = isObject(raw) && isObject(raw.definedOptions) ? raw.definedOptions : null;
+    if (!d) return null;
+    const options = list(d.namedFilters).filter(n => isObject(n) && isObject(n.filter))
+      .map(n => ({ label: String(n.displayName || "").trim() || "Option", filter: n.filter }));
+    if (!options.length) return null;
+    return {
+      options,
+      none: d.allowNone === true && d.requiredSelection !== true,
+      noneLabel: typeof d.noneLabel === "string" && d.noneLabel.trim() ? d.noneLabel.trim() : "All",
+      nonePlacement: d.noneLabelPlacement === "last" ? "last" : "first",
+      first: d.defaultSelection === "first",
+      display: d.displayType === "button_bar" ? "button_bar" : d.displayType === "list" ? "list" : "dropdown",
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ downloads
+
+  /** Which downloads a widget's main dataset allows (the dataset's `allowSourceDownload`, `allowSummaryDownload`). */
+  function downloads(widget) {
+    const main = list(widget && widget.raw && widget.raw.datasets).find(d => isObject(d) && d.name === "main")
+      || list(widget && widget.raw && widget.raw.datasets).find(isObject) || {};
+    return { source: main.allowSourceDownload === true, summary: main.allowSummaryDownload === true };
+  }
+
+  /**
+   * Rows as CSV text (RFC 4180): every value quoted when it holds a comma, a quote or a line break. A text value that
+   * begins with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so a spreadsheet does not run
+   * it as a formula (OWASP, *CSV Injection*); a number is written as it is.
+   */
+  function csv(columns, rows) {
+    const cellText = v => {
+      if (v === null || v === undefined) return "";
+      if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
+      let t = String(v);
+      if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+      return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const lines = [columns.map(c => cellText(c.label)).join(",")];
+    for (const row of list(rows)) lines.push(columns.map(c => cellText(row[c.name])).join(","));
+    return `${lines.join("\r\n")}\r\n`;
+  }
+
+  /** A file name from a widget's name: letters, digits, spaces, dashes and underscores, never empty. */
+  function fileName(text, extension) {
+    const base = String(text || "").replace(/<[^>]*>/g, "").replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 80) || "data";
+    return `${base}.${extension}`;
+  }
+
   const api = {
     DRAWN, KNOWN_NOT_DRAWN, typeName, isDrawn,
-    read, layoutIds, wiring, sourceKey,
+    read, layoutIds, wiring, sourceKey, sourceOf,
     filterSql, ruleSql, period, timestamp, literal, and, field,
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
     runFormatting, formattingScript,
     selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
-    plan, colourOf, categoryLabel, chartSpec, chartPoints, gaugeSpec, indicatorSpec, tableColumns,
+    plan, colourOf, categoryLabel, chartSpec, chartPoints, chartTable, stackedSpans, periodKey, periodLabel, periodRange, seriesKind, gaugeSpec, indicatorSpec, tableColumns,
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,
+    emptySelection, renamedFilter, constraintMoment, shifted, addressValues, urlSelection, urlSelections, dateOptions, downloads, csv, fileName,
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement,
   };
 

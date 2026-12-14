@@ -256,3 +256,77 @@ None recorded.
    dashboard with an indicator on a public layer and one on a private layer, opened signed out in headless Chrome, drew
    the public count and said *Its layer does not exist, or is not shared with you* in the other's frame; the page's
    status said one widget could not read its data. No request was made with any rights but the viewer's.
+
+## 12. Amendment of 2026-12-14 — what real dashboards ask of the runtime, measured
+
+The owner asked on 2026-12-14 whether ArcGIS Dashboards is far more capable than Graticula's, and then said: *"gece
+modunda tamamını hallet. soru sorman gerekirse başa dön ve tekrar başla"* — do all of it overnight, deciding rather than
+asking. The work was measured against 521 dashboard items before it was built
+([research/dashboards-corpus.md](../research/dashboards-corpus.md)). It changes nothing in §5's decision, which is
+still the runtime and designer over the item's own JSON. It changes how much of that JSON is read:
+
+- **Filters.** 222 of 1,723 filters in the corpus were refused by the SQL builder before; 1 is now, and it is a data
+  error. The relative and period operators, ranges written `startValue`/`endValue`, date constraints written as text
+  or as parts, and field names in any script are read.
+- **Sources.** The classic 27 form's `{ id: "map#layer" }`, `sublayerDataSource`, a map's own layers as selection
+  sources, a map's extent as a filter, and URL parameters of every kind the corpus writes.
+- **Views.** The `sidebar`, the `mobileView`, header links, logo and colours, a splash screen, and theme overrides.
+- **Widgets.** Every series of a serial chart, with its kind, stacking, guides and date axis. Charts of fields and split
+  charts. Seven map tools. Named date periods, button bars, search boxes and CSV downloads.
+- **The designer** edits a chart's kind (bars or a line), a category selector's display, search boxes, downloads,
+  named date periods, map tools, header links, Arcade formatting for lists and tables (with a Check that runs it), and
+  places selectors in the side panel. D-501 is narrowed by these.
+
+**INFERRED, listed for the owner's confirmation** (decided overnight without asking, as instructed). *(Confirmed
+by the owner on 2026-12-14, all eleven as written: "kararları onaylıyorum". They are decisions now, not inferences.)*
+
+1. **Search on a map** searches the display field of each layer (`LIKE`, five matches a layer). It does not use a
+   geocoder, which the ArcGIS widget can.
+2. **A date axis's point, when chosen,** selects its period's whole range: a month bar selects that month.
+3. **The side panel** is drawn at the side of a wide screen, as the Dashboards app draws it. On a phone it waits with
+   the header's selectors behind *Filters* (D-509).
+4. **Theme overrides are applied as written,** over the item's theme. Only the eight keys the corpus shows are read,
+   and only colour values, so an override cannot carry CSS.
+5. **An average binned by a date period** is the mean of the values in the bin. The answer's rows are themselves
+   statistics, so this is the mean of means unless the layer is grouped by the exact date.
+6. **The mobile view is drawn only on a phone** (the page's phone width), and the designer edits the desktop view only.
+   It keeps a mobile view as it is.
+7. **URL parameters** are read from the fragment, as the app reads them, and also from the query string. A name is
+   matched exactly first, then without case. *Clear selections* clears what the address selected too.
+8. **A download** is capped at 50,000 rows and says so when it reaches the cap. A text cell that begins with `=`, `+`,
+   `-`, `@`, a tab or a carriage return gets a leading apostrophe, so a spreadsheet does not run it as a formula.
+9. **The designer writes bars or a line only.** The current family's series types in the corpus are `barSeries` and
+   `lineSeries`. Smoothed lines and areas exist only in classic graphs, so writing them could make an item ArcGIS
+   does not open.
+10. **The named date periods the designer offers** are Today, Yesterday, Last 7 days, This week, This month,
+    Last 30 days and This year, with *Any time* last, and the first chosen on opening.
+11. **A splash screen's *Do not show this again*** is kept in the browser, per item.
+
+**Checked:** Node tests of every rule above (`dashboard-fidelity.test.js`, `dashboard-filters.test.js`). A sweep of
+the 521 items: every one reads, desktop and phone, without an exception. A dashboard on the local fixture using URL
+parameters, a button bar, named periods, search boxes, downloads and a side panel, driven in headless Chrome at
+1440 px and 390 px.
+**ArcGIS opens what the designer now writes.** Checked on the test portal (Enterprise 2025.2), headless Chrome; the items
+were tagged `graticula-test` and deleted after. The dashboard was saved in the designer's own shapes: a `lineSeries`
+chart, a button-bar category selector with a search box, named date periods (`definedOptions`), both in a `sidebar`, a
+list with `showFilter`, download flags and an Arcade formatting expression, and header links in `menuContents`. The
+Dashboards app drew it without an error. It applied the first named period, *Today*, on opening, as Graticula does,
+and showed the links behind its header menu. Two differences were seen and are left in D-647:
+
+- ArcGIS fills the area under a `lineSeries` that has no `fillSymbol`; Graticula draws the line alone.
+- ArcGIS shows the side panel's selectors collapsed, each a line naming its placeholder; Graticula shows them open.
+
+**Reviewed by the UX lead the same night** (verdict *rework*). Fixed and checked again on the fixture:
+
+- *Clear* also removes the URL parameters from the address, so a cleared dashboard stays cleared after reloading.
+- The Arcade *Check* runs the expression on a row of the layer, with that layer's fields, and marks a failing
+  expression as invalid.
+- The named-periods hint lists the periods viewers choose from and says which one is chosen on opening.
+- On a phone the selector options use the full height and width, with 44 px targets.
+- The download bar's border and the error style use the page tokens, so they hold in the dark theme.
+
+One finding was **not taken**: the review asked that a URL parameter show its value inside the selector it filters.
+ArcGIS keeps a URL parameter as a separate source, combined with the selector by *and*. Graticula does the same,
+and the *Filtered by* line names it. Showing it in the selector would make it look like a choice the viewer can undo
+there, which it is not. Left as minor: an error per line for header links, the meaning of *Columns*, where focus
+goes after a widget's *Clear*, and part of the copy notes.

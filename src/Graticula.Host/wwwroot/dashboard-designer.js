@@ -32,6 +32,18 @@
    * condition 2); the other statistics' names follow the same rule (INFERRED: only counts were observed).
    */
   const statName = (type, field) => `${String(type || "count").toUpperCase()}_${String(field || "OBJECTID").toUpperCase()}`;
+  /** The map tools a map widget can show, as ArcGIS writes them in `mapTools`; measure and locate are flags of their own. */
+  const MAP_TOOLS = [["legendTool", "Legend"], ["mapContentsTool", "Layers"], ["bookmarksTool", "Bookmarks"], ["basemapGalleryTool", "Basemap gallery"], ["searchTool", "Search"]];
+
+  /**
+   * The named periods a date selector offers when "Named periods" is chosen (INFERRED: the set; the shape is the
+   * corpus's `definedOptions`, 17 items, each option a filter on `filterField`).
+   */
+  const DATE_PRESETS = [["Today", "is_on", { type: "period", value: "today" }], ["Yesterday", "is_on", { type: "period", value: "yesterday" }],
+    ["Last 7 days", "is_within_last", { type: "relativeDate", unit: "day", value: 7 }], ["This week", "is_on", { type: "period", value: "thisWeek" }],
+    ["This month", "is_on", { type: "period", value: "thisMonth" }], ["Last 30 days", "is_within_last", { type: "relativeDate", unit: "day", value: 30 }],
+    ["This year", "is_on", { type: "period", value: "thisYear" }]];
+
   const STATISTICS = [["count", "Count"], ["sum", "Sum"], ["avg", "Average"], ["min", "Minimum"], ["max", "Maximum"]];
 
   let page = null;
@@ -238,10 +250,17 @@
     if (p) { p.textContent = text; p.classList.toggle("bad", bad); }
   }
 
+  /** The side panel of selectors, when the dashboard has one (`sidebar` in the current family, `leftPanel` in the classic). */
+  function sideOf(raw) {
+    const { view } = D.containers(raw);
+    return view.sidebar || view.leftPanel || null;
+  }
+
   function allWidgets(raw) {
     const { view, widgets } = D.containers(raw);
     const header = view.header || raw.headerPanel;
-    return [...widgets, ...((header && header.selectors) || [])].filter(w => w && w.id);
+    const side = sideOf(raw);
+    return [...widgets, ...((header && header.selectors) || []), ...((side && side.selectors) || [])].filter(w => w && w.id);
   }
 
   const widgetById = (raw, id) => allWidgets(raw).find(w => w.id === id) || null;
@@ -298,6 +317,10 @@
       <fieldset><legend>Dashboard</legend>
         <div class="field"><label for="ddTitle">Title</label><input id="ddTitle" type="text" maxlength="200" value="${h(header && header.title ? header.title : page.state.item.title || "")}"></div>
         <div class="field"><label for="ddTheme">Theme</label><select id="ddTheme"><option value="light"${theme === "light" ? " selected" : ""}>Light</option><option value="dark"${theme === "dark" ? " selected" : ""}>Dark</option></select></div>
+        <div class="field"><label for="ddLinks">Links in the header</label><textarea id="ddLinks" rows="3" aria-describedby="ddLinksHint">${h(linksText(header))}</textarea>
+          <p class="hint" id="ddLinksHint">One a line: its name, a bar, its address, as <span translate="no">Help | https://example.com/help</span>. Only https, http and mailto addresses are kept.</p></div>
+        ${raw.mobileView ? `<p class="hint">This dashboard has its own phone layout, which a phone shows. The designer edits the desktop layout; the phone layout is kept as it is.</p>` : ""}
+        ${urlNames(raw).length ? `<p class="hint">Its page address can filter it: ${urlNames(raw).map(n => `<span translate="no">#${h(n)}=…</span>`).join(", ")}. The designer keeps these as they are.</p>` : ""}
       </fieldset>
 
       <fieldset><legend>Add a widget</legend>
@@ -317,12 +340,36 @@
     wire(panel);
   }
 
+  /** The header's links as the text box shows them: "name | address", one a line. */
+  function linksText(header) {
+    if (!header) return "";
+    return [...(header.menuLinks || []), ...(header.menuContents || [])].filter(l => l && (l.key || l.link)).map(l => `${l.key || ""} | ${l.link || ""}`).join("\n");
+  }
+
+  /** What a date selector's named periods offer a viewer, in the order the page shows them, and what is chosen first. */
+  function dateHint(defined) {
+    const named = D.dateOptions({ definedOptions: defined });
+    if (!named) return "This selector names no periods the page can use.";
+    const names = named.options.map(o => o.label);
+    if (named.none) names[named.nonePlacement === "last" ? "push" : "unshift"](named.noneLabel);
+    const first = named.first ? named.options[0].label : named.none ? named.noneLabel : null;
+    return `Viewers choose from: ${names.join(", ")}.${first ? ` ${first} is chosen when the dashboard opens.` : ""} The periods are kept as they are; choose another kind to replace them.`;
+  }
+
+  /** The names of a dashboard's URL parameters. */
+  function urlNames(raw) {
+    const list = (raw.desktopView ? raw.desktopView.urlParameters : raw.urlParameters) || [];
+    return list.map(p => p && (p.label || p.name)).filter(n => typeof n === "string" && n.trim());
+  }
+
   /** The places a widget of this kind can be added (UX review D9): selectors in the header or the layout, others in the layout. */
   function whereOptions(type, w) {
     const beside = w && !SELECTOR.has(w.type) && !isHeaderWidget(w.id)
       ? `<option value="right">Right of “${h(w.name)}”</option><option value="below">Below “${h(w.name)}”</option>` : "";
+    // The side panel is offered in the current family, which names it `sidebar` (44 items of the corpus).
+    const side = page && page.state.raw.desktopView ? `<option value="side">In the side panel</option>` : "";
     return SELECTOR.has(type)
-      ? `<option value="header">In the header</option><option value="end">In the layout, at the end</option>${beside}`
+      ? `<option value="header">In the header</option>${side}<option value="end">At the end of the layout</option>${beside}`
       : `<option value="end">At the end of the layout</option>${beside}`;
   }
 
@@ -330,7 +377,8 @@
   function isHeaderWidget(id) {
     const raw = page.state.raw;
     const header = D.containers(raw).view.header || raw.headerPanel;
-    return !!(header && (header.selectors || []).some(x => x && x.id === id));
+    const side = sideOf(raw);
+    return !!(header && (header.selectors || []).some(x => x && x.id === id)) || !!(side && (side.selectors || []).some(x => x && x.id === id));
   }
 
   /** The chosen widget's settings, by its type. */
@@ -360,6 +408,19 @@
     if (["serialChartWidget", "pieChartWidget", "categorySelectorWidget"].includes(w.type) && source) {
       html += `<div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, (main.groupByFields || [])[0] || "")}</select></div>`;
     }
+    if (w.type === "serialChartWidget" && source) {
+      // Bars or lines: the two series types the current family writes (756 and 141 series of the corpus). Smoothed
+      // lines and areas exist only in the classic family's graphs, so the designer does not write them (INFERRED).
+      const kind = ((w.chartConfig && w.chartConfig.series) || []).some(x => x && x.type === "lineSeries") ? "line" : "bar";
+      html += `<div class="field"><label for="ddSeriesKind">Drawn as</label><select id="ddSeriesKind"><option value="bar"${kind === "bar" ? " selected" : ""}>Bars</option><option value="line"${kind === "line" ? " selected" : ""}>A line</option></select></div>`;
+    }
+    if (w.type === "categorySelectorWidget") {
+      const shown = w.displayType === "button_bar" ? "button_bar" : w.presentationMode === "dropdown" || !w.displayType ? "dropdown" : "list";
+      html += `<div class="field"><label for="ddCatShow">Shown as</label><select id="ddCatShow">${[["dropdown", "A drop-down"], ["list", "A list"], ["button_bar", "A row of buttons"]].map(([k, l]) => `<option value="${k}"${shown === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+    }
+    if ((w.type === "categorySelectorWidget" || w.type === "listWidget") && source) {
+      html += `<div class="field"><label><input type="checkbox" id="ddSearch"${w.showFilter === true ? " checked" : ""}> Show a search box</label></div>`;
+    }
     if (["indicatorWidget", "gaugeWidget"].includes(w.type) && source) html += thresholdsField(w);
     if (w.type === "gaugeWidget") {
       const max = (w.datasets || []).find(d => d.name === "max");
@@ -386,6 +447,10 @@
     }
     if (w.type === "mapWidget") {
       html += `<div class="field"><label for="ddWebmap">Web map</label><select id="ddWebmap"><option value="">Choose a web map</option>${(webmapItems || []).map(m => `<option value="${h(m.id)}"${m.id === w.itemId ? " selected" : ""}>${h(m.title)}</option>`).join("")}</select></div>`;
+      const tools = new Set((w.mapTools || []).filter(t => t && t.type).map(t => t.type));
+      html += `<fieldset><legend>Tools on the map</legend>${MAP_TOOLS.map(([k, l]) => `<label><input type="checkbox" id="ddTool-${k}" data-tool="${k}"${tools.has(k) ? " checked" : ""}> ${l}</label>`).join("<br>")}
+        <br><label><input type="checkbox" id="ddToolMeasure"${w.showMeasureTool === true ? " checked" : ""}> Measure</label>
+        <br><label><input type="checkbox" id="ddToolLocate"${w.showLocate === true ? " checked" : ""}> My location</label></fieldset>`;
     }
     if (w.type === "legendWidget") {
       const maps = allWidgets(raw).filter(x => x.type === "mapWidget");
@@ -410,8 +475,17 @@
     }
     if (w.type === "dateSelectorWidget") {
       const s = w.datePickerOption || {};
-      html += `<div class="field"><label for="ddDateKind">Choose</label><select id="ddDateKind"><option value="range"${s.selectionType !== "single" ? " selected" : ""}>A range of days</option><option value="single"${s.selectionType === "single" ? " selected" : ""}>One day</option></select></div>`;
+      const named = !!w.definedOptions;
+      html += `<div class="field"><label for="ddDateKind">Choose</label><select id="ddDateKind" aria-describedby="ddDateHint"><option value="range"${!named && s.selectionType !== "single" ? " selected" : ""}>A range of days</option><option value="single"${!named && s.selectionType === "single" ? " selected" : ""}>One day</option><option value="named"${named ? " selected" : ""}>A named period</option></select>
+        <p class="hint" id="ddDateHint">${named ? h(dateHint(w.definedOptions)) : "Viewers pick the days on a calendar."}</p></div>`;
     }
+    if (DATA.has(w.type) && w.type !== "categorySelectorWidget" && main && source) {
+      const summary = ["serialChartWidget", "pieChartWidget", "indicatorWidget", "gaugeWidget"].includes(w.type);
+      html += `<fieldset><legend>Downloads</legend>
+        <label><input type="checkbox" id="ddDlData"${main.allowSourceDownload === true ? " checked" : ""}> Viewers may download its data as CSV</label>
+        ${summary ? `<br><label><input type="checkbox" id="ddDlSummary"${main.allowSummaryDownload === true ? " checked" : ""}> Viewers may download its summary as CSV</label>` : ""}</fieldset>`;
+    }
+    if (["listWidget", "tableWidget"].includes(w.type) && source) html += formattingField(w);
     if (SOURCE_CAPABLE.has(w.type)) html += await targetsField(raw, w);
 
     const headerOne = isHeaderWidget(w.id);
@@ -420,7 +494,7 @@
     const [grow, shrink] = across === "row" ? ["Taller", "Shorter"] : ["Wider", "Narrower"];
     html += `</fieldset>
       <fieldset><legend>Place</legend>
-        ${headerOne ? `<p class="hint">It is in the dashboard's header, which keeps its selectors in a row.</p>` : `<div class="row">
+        ${headerOne ? `<p class="hint">It is in the dashboard's header or side panel, which keep their selectors in order. A wide screen shows the side panel at the side; a phone shows both behind Filters.</p>` : `<div class="row">
           <button type="button" id="ddEarlier">Move ${across === "row" ? "up" : "left"}</button><button type="button" id="ddLater">Move ${across === "row" ? "down" : "right"}</button>
           ${across ? `<button type="button" id="ddWider">${grow}</button><button type="button" id="ddNarrower">${shrink}</button>` : ""}
         </div>
@@ -452,6 +526,18 @@
           <div class="field"><label for="ddThrC-${i}">Band ${i + 1}, colour</label><input id="ddThrC-${i}" type="color" data-thr-colour="${i}" aria-describedby="ddThrWarn-${i}"${empty ? ' class="ddEmptyBand"' : ""} value="${h(hex(t.color) || fallback(i))}"></div>
           <p class="ddErr" id="ddThrErr-${i}" hidden></p><p class="hint ddWarn" id="ddThrWarn-${i}" hidden></p></div>`;
       }).join("")}</fieldset>`;
+  }
+
+  /**
+   * Advanced formatting (Arcade) for a list or a table: the script ArcGIS keeps in `expression` beside `arcadeEnabled`
+   * (32 lists and 17 tables of the corpus), with Check, which runs it on an empty row and says whether it runs.
+   */
+  function formattingField(w) {
+    const script = D.formattingScript(w) || "";
+    return `<fieldset><legend>Advanced formatting</legend>
+      <div class="field"><label for="ddArcade">Arcade expression</label><textarea id="ddArcade" rows="6" spellcheck="false" translate="no" aria-describedby="ddArcadeHint ddArcadeSaid">${h(script)}</textarea>
+      <p class="hint" id="ddArcadeHint">It reads a row as <span translate="no">$datapoint</span> and returns a dictionary, as <span translate="no">return { textColor: '', backgroundColor: '', attributes: {} }</span>. Leave it empty for none.</p></div>
+      <button type="button" id="ddArcadeCheck">Check</button> <span id="ddArcadeSaid" class="hint" role="status" aria-live="polite"></span></fieldset>`;
   }
 
   /** The bands as typed, checked; marks each wrong box and says why beside it. Answers the wrong ones. */
@@ -604,12 +690,36 @@
       document.documentElement.dataset.theme = e.target.value;
       changed("Dashboard: theme changed. Not saved yet.");
     });
+    on("ddLinks", "change", e => {
+      const lines = e.target.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      const links = [];
+      const dropped = [];
+      for (const line of lines) {
+        const at = line.lastIndexOf("|");
+        const key = at < 0 ? "" : line.slice(0, at).trim();
+        const link = (at < 0 ? line : line.slice(at + 1)).trim();
+        if (/^(https?:\/\/|mailto:)\S+$/i.test(link)) links.push({ key: key || link, link }); else dropped.push(line);
+      }
+      const { view } = D.containers(raw);
+      const header = raw.desktopView ? (view.header = view.header || { type: "header", title: page.state.item.title, selectors: [] })
+        : (raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] });
+      // The current family writes `menuContents`, the classic `menuLinks` (the corpus); the other is emptied so a link is not shown twice.
+      if (raw.desktopView) { header.menuContents = links; if (header.menuLinks) header.menuLinks = []; } else { header.menuLinks = links; if (header.menuContents) header.menuContents = []; }
+      // Counts after a colon, so no plural is built from pieces a translation cannot follow.
+      changed(dropped.length ? `Dashboard: links in the header: ${links.length}. Lines left out, with no https, http or mailto address: ${dropped.length}. Not saved yet.`
+        : `Dashboard: links in the header: ${links.length}. Not saved yet.`);
+    });
     on("ddAddType", "change", e => { $("ddAddWhere").innerHTML = whereOptions(e.target.value, w); });
     on("ddAdd", "click", () => {
       const type = $("ddAddType").value;
       const where = $("ddAddWhere").value;
       const made = template(type, raw);
-      if (where === "header") {
+      if (where === "side") {
+        const { view } = D.containers(raw);
+        view.sidebar = view.sidebar || { type: "sidebar", accessibleName: "Filters", selectors: [] };
+        view.sidebar.selectors = view.sidebar.selectors || [];
+        view.sidebar.selectors.push(made);
+      } else if (where === "header") {
         const { view } = D.containers(raw);
         const header = raw.desktopView ? (view.header = view.header || { type: "header", title: page.state.item.title, selectors: [] }) : (raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] });
         header.selectors = header.selectors || [];
@@ -618,7 +728,7 @@
         D.addWidget(raw, made, where === "right" || where === "below" ? chosen : null, where);
       }
       chosen = made.id;
-      const place = where === "header" ? "to the header" : where === "right" ? "to the right" : where === "below" ? "below" : "at the end of the layout";
+      const place = where === "side" ? "to the side panel" : where === "header" ? "to the header" : where === "right" ? "to the right" : where === "below" ? "below" : "at the end of the layout";
       changed(`${made.name} added ${place}.${DATA.has(type) ? " Choose its data below." : ""} Not saved yet.`);
       draw().then(() => $("ddName")?.focus());
     });
@@ -700,7 +810,69 @@
     on("ddNumStep", "change", e => { w.increment = num(e.target.value) ?? 1; edit("changed"); });
     on("ddNumFirst", "change", e => { w.firstDefault = num(e.target.value); edit("changed"); });
     on("ddNumSecond", "change", e => { w.secondDefault = num(e.target.value); edit("changed"); });
-    on("ddDateKind", "change", e => { w.datePickerOption = { ...(w.datePickerOption || {}), selectionType: e.target.value, operator: e.target.value === "single" ? "is_on" : "between" }; edit("changed"); });
+    on("ddDateKind", "change", e => {
+      if (e.target.value === "named") {
+        w.definedOptions = { type: "definedOptions", defaultSelection: "first", allowNone: true, noneLabel: "Any time", noneLabelPlacement: "last", displayType: "dropdown",
+          namedFilters: DATE_PRESETS.map(([displayName, operator, constraint]) => ({ displayName,
+            filter: { type: "filterGroup", condition: "OR", rules: [{ type: "filterGroup", condition: "AND", rules: [{ type: "filterRule", field: { name: "filterField", type: "date" }, operator, constraint }] }] } })) };
+      } else {
+        delete w.definedOptions;
+        w.datePickerOption = { ...(w.datePickerOption || {}), selectionType: e.target.value, operator: e.target.value === "single" ? "is_on" : "between" };
+      }
+      edit("changed");
+      draw();
+    });
+    on("ddSeriesKind", "change", e => {
+      for (const x of (w.chartConfig && w.chartConfig.series) || []) {
+        if (!x || x.type === "pieSeries") continue;
+        const colour = (x.fillSymbol && x.fillSymbol.color) || (x.lineSymbol && x.lineSymbol.color) || [31, 95, 168, 255];
+        if (e.target.value === "line") { x.type = "lineSeries"; x.lineSymbol = { type: "esriSLS", style: "esriSLSSolid", width: 2, color: colour }; }
+        else { x.type = "barSeries"; x.fillSymbol = x.fillSymbol || { type: "esriSFS", style: "esriSFSSolid", color: colour }; delete x.lineSymbol; }
+      }
+      edit(e.target.value === "line" ? "drawn as a line" : "drawn as bars");
+    });
+    on("ddCatShow", "change", e => {
+      const v = e.target.value;
+      w.displayType = v === "button_bar" ? "button_bar" : "list";
+      w.presentationMode = v === "dropdown" ? "dropdown" : "inline";
+      edit("changed");
+    });
+    on("ddSearch", "change", e => { w.showFilter = e.target.checked; edit(e.target.checked ? "search box shown" : "search box hidden"); });
+    const mainOf = () => (w.datasets || []).find(d => d.name === "main");
+    on("ddDlData", "change", e => { const m = mainOf(); if (m) m.allowSourceDownload = e.target.checked; edit("downloads changed"); });
+    on("ddDlSummary", "change", e => { const m = mainOf(); if (m) m.allowSummaryDownload = e.target.checked; edit("downloads changed"); });
+    panel.querySelectorAll("[data-tool]").forEach(c => c.addEventListener("change", () => {
+      w.mapTools = [...panel.querySelectorAll("[data-tool]:checked")].map(x => ({ type: x.dataset.tool }));
+      edit("map tools changed");
+    }));
+    on("ddToolMeasure", "change", e => { w.showMeasureTool = e.target.checked; edit("map tools changed"); });
+    on("ddToolLocate", "change", e => { w.showLocate = e.target.checked; edit("map tools changed"); });
+    on("ddArcade", "change", e => {
+      const text = e.target.value;
+      if (text.trim()) { w.arcadeEnabled = true; w.expression = text; } else { delete w.arcadeEnabled; delete w.expression; }
+      edit(text.trim() ? "formatting changed" : "formatting removed");
+    });
+    on("ddArcadeCheck", "click", async () => {
+      const said = $("ddArcadeSaid");
+      const box = $("ddArcade");
+      const text = box.value;
+      const Arcade = window.GraticulaArcade;
+      const bad = message => { said.textContent = message; said.classList.toggle("ddBad", true); box.setAttribute("aria-invalid", "true"); };
+      said.classList.remove("ddBad");
+      box.removeAttribute("aria-invalid");
+      if (!text.trim()) { said.textContent = "There is no expression to check."; return; }
+      if (!Arcade) { bad("The Arcade runner did not load; reload the page to check."); return; }
+      // A row of the widget's layer with every field empty: a field reference runs, as it will on a real row.
+      const main = (w.datasets || []).find(d => d.name === "main");
+      const fields = main ? await fieldsOf(main.dataSource).catch(() => []) : [];
+      const row = Object.fromEntries(fields.map(f => [f.name, null]));
+      try {
+        const out = D.runFormatting(Arcade, text, { $datapoint: row });
+        said.textContent = out && typeof out === "object" ? "It runs on a row of this layer and returns a dictionary." : "It runs, but returns no dictionary, so nothing is formatted.";
+      } catch (err) {
+        bad(`It does not run: ${String((err && err.message) || err).replace(/\.+$/, "")}.`);
+      }
+    });
     panel.querySelectorAll("[data-target], [data-target-field]").forEach(c => c.addEventListener("change", () => { writeTargets(w, panel); edit("what it filters changed"); draw(); }));
     panel.querySelectorAll("[data-act]").forEach(c => c.addEventListener("change", () => { writeMapActions(w, panel); edit("changed"); }));
     panel.querySelectorAll("[data-thr], [data-thr-colour]").forEach(c => c.addEventListener("change", () => {

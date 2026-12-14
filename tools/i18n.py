@@ -71,6 +71,17 @@ def is_word(text, markup=False):
     # counted (above).
     if not counted and " " not in plain.strip() and not re.match(r"^[A-Z][a-z]", plain.strip()) and not plain.strip().endswith(("…", ":")):
         return False
+    # SQL written around values (no lower-case letter beside its {0}s), an id of a kind and a value ("url:{0}"), and an
+    # attribute as markup writes it: code, which a reader in step with the script finds too (2026-12-14).
+    if re.search(r"\{\d+\}", t) and not re.search(r"[a-z]", t):
+        return False
+    if re.fullmatch(r"[a-z][a-z\-]*(:\{\d+\})+", t) or re.fullmatch(r'\w+="[^"]*"', t):
+        return False
+    # A link's rel words, and a list of CSS selectors with an attribute in it ("input, button, [tabindex]").
+    if re.fullmatch(r"(noopener|noreferrer|nofollow)( (noopener|noreferrer|nofollow))*", t):
+        return False
+    if re.search(r"\[[\w\-]+\]", t) and re.fullmatch(r"[\w\-\s,\[\]=\"'.#:>()]+", t):
+        return False
     # CSS, SQL and markup fragments.
     if re.search(r"^\s*[a-z\-]+\s*:\s*[^ ]+;|\bSELECT\b.*\bFROM\b|^<|^&\w+;$|^\w+\(.*\)$", t):
         return False

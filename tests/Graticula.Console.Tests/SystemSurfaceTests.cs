@@ -228,7 +228,9 @@ public sealed class SystemSurfaceTests : ConsoleTest
 
             (int read, string body) = await AdminAsync(HttpMethod.Get, "/admin/organization");
             Assert.True(read == 200, $"GET /admin/organization answered {read}.");
-            Assert.Equal(JsonDocument.Parse(body).RootElement.GetProperty("name").GetString(),
+            // The seeded name "Default" is shown as "Main organization" until somebody names it (orgShownName).
+            string? stored = JsonDocument.Parse(body).RootElement.GetProperty("name").GetString();
+            Assert.Equal(stored is null or "Default" ? "Main organization" : stored,
                 await Browser.EvaluateAsync<string>("document.getElementById('orgNameShown').textContent"));
 
             // And System, typed, sends them to Studio with the reason.

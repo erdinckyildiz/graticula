@@ -1227,8 +1227,10 @@ that it is running ([ADR-352](adr/ADR-352-a-server-tells-graticula-com-it-is-run
 - **What it sends:** `POST https://graticula.com/telemetry/v1/ping` with a random id made once and kept in the platform
   store (`install_id`, one for a site of several nodes), the server's version, and `install` or `running`. Nothing else:
   no host name, no organisation, no counts, no configuration.
-- **What graticula.com keeps:** the id, the version, when it was first and last seen, and the country and city the
-  request's address is in. Not the address. The receiving code is in [deploy/telemetry](../deploy/telemetry/README.md).
+- **What graticula.com keeps:** the id, the version, when it was first and last seen, the country and city the
+  request's address is in, the network it is in with its last part cut off (a /24; a /48 for IPv6) and the provider
+  that holds that network. Never the whole address. An install not heard from for a year is deleted. The receiving
+  code is in [deploy/telemetry](../deploy/telemetry/README.md).
 - **Turning it off:** `GIS_TELEMETRY=off` in `.env` with compose, or `GRATICULA_TELEMETRY=off` in the server's
   environment otherwise (`false`, `0` and `no` also work). Off, the server sends nothing and makes no id. It is also off
   wherever `CI` is set, so a pipeline that runs the server is not counted.

@@ -71,6 +71,7 @@
     me: null,             // /rest/whoami
     manages: false,       // may change the item
     selections: {},       // source widget id -> selection
+    extents: {},          // map widget id -> its visible area in WGS84, for `extentChanged` filters
     drawn: new Map(),     // widget id -> { widget, body, frame, draw }
     maps: new Map(),      // map widget id -> map context (promise)
     timers: [],
@@ -117,6 +118,23 @@
    * layer through the item's `url`; a map layer through the web map's operational layer.
    */
   async function layerFor(source) {
+    // A sublayer of a web map's layer (17 items of the 2026-12-14 corpus): a map image layer's sublayer, or a layer of
+    // a group, `sublayerId` naming it. Before, it fell through to "the item has no service address".
+    if (source.type === "sublayerDataSource") {
+      const webmap = await webmapOf(source.itemId);
+      const all = [];
+      const walk = layers => { for (const l of layers || []) { if (!l || typeof l !== "object") continue; all.push(l); if (Array.isArray(l.layers)) walk(l.layers); } };
+      walk(webmap && webmap.operationalLayers);
+      const op = all.find(l => l.id === source.layerId);
+      if (!op) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
+      const inner = Array.isArray(op.layers) ? op.layers.find(l => String(l.id) === String(source.sublayerId)) : null;
+      const base = (inner && inner.url) || op.url;
+      if (!base) throw new Error(`The map's layer "${op.title || source.layerId}" has no service address.`);
+      const u = String(base).replace(/\/+$/, "");
+      const url = inner && inner.url ? u : /\/(FeatureServer|MapServer)$/i.test(u) ? `${u}/${source.sublayerId ?? 0}` : u;
+      const def = ((inner && inner.layerDefinition) || {}).definitionExpression || "";
+      return { url, info: await layerInfoOf(url), definitionExpression: def, refreshInterval: Number(op.refreshInterval) || 0, title: (inner && inner.title) || op.title || "" };
+    }
     if (!source) throw new Error("This dataset names no data source.");
     // The Dashboards app writes `layerDataSource` for both a web map's layer (`itemId` the map's, `layerId` the operational
     // layer's id, a string) and a layer chosen with *Browse all layers* (`itemId` the feature layer item's, `layerId` its
@@ -163,7 +181,7 @@
     if (entry.kind === "static") return { rows: [{ value: Number(ds.data) }], static: true };
     if (entry.kind === "arcade") return answerArcade(widget, entry);
     const layer = await layerFor(ds.source);
-    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring });
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
     if (condition.waiting) return { waiting: condition.waiting, layer };
     const where = D.and(layer.definitionExpression, condition.where);
     if (entry.kind === "stat" && !ds.clientSide) {
@@ -249,7 +267,7 @@
     } catch (e) {
       throw new Error(`Its data expression could not run: ${e.message || e}`);
     }
-    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring });
+    const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
     if (condition.waiting) return { waiting: condition.waiting };
     const info = { fields: got.fields, objectIdField: (got.fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "ROW__ID" };
     const layer = { url: null, info, definitionExpression: "", refreshInterval: 0, title: "" };
@@ -448,9 +466,12 @@
     state.timers = [];
     state.drawn.clear();
     state.maps.clear();
-    state.model = D.read(state.raw);
+    // A phone draws the dashboard's mobile view if it has one; the designer always edits the desktop's.
+    state.model = D.read(state.raw, { mobile: PHONE.matches && !state.designing });
     state.wiring = D.wiring(state.model);
-    for (const id of Object.keys(state.selections)) if (!state.model.widgets.has(id)) delete state.selections[id];
+    for (const id of Object.keys(state.selections)) if (!D.sourceOf(state.model, id)) delete state.selections[id];
+    // The page address's parameters (13 items of the corpus) select before anything draws, so nothing queries twice.
+    if (!state.designing) Object.assign(state.selections, addressNow().ready);
 
     const m = state.model;
     // <b>The dashboard's own theme wins</b> (UX review R6; INFERRED, ADR-320 §7 (l)): its author chose its colours for it,
@@ -464,6 +485,9 @@
     const sub = m.header && m.header.subtitle ? D.stripTags(m.header.subtitle) : "";
     $("dbSubtitle").textContent = sub;
     $("dbSubtitle").hidden = !sub;
+    drawHeaderExtras(m);
+    applyThemeOverrides(m.themeOverrides || {});
+    if (!state.designing && m.splash && !state.splashShown) { state.splashShown = true; showSplash(m.splash); }
 
     // What the reader of the JSON should know is the author's business, not the viewer's (UX review R12).
     const notices = state.designing ? [...m.notices] : [];
@@ -471,12 +495,25 @@
     notes.textContent = notices.join(" ");
     notes.hidden = !notices.length;
 
-    // The header's selectors and the side panel's, drawn in the header.
+    // The header's selectors in the header. The side panel's at the side of a wide screen, as the app draws them; on a
+    // phone with the header's, behind its Filters button (D-509). Before 2026-12-14 they were always in the header, where
+    // three selectors took 300 px above the first widget (fixture check of 2026-12-14).
     const header = $("dbHeaderSelectors");
     header.innerHTML = "";
-    const headerIds = [...(m.header ? m.header.selectors : []), ...(m.side ? m.side.selectors : [])];
+    const sideHere = !!(m.side && m.side.selectors.length && !PHONE.matches);
+    const headerIds = [...(m.header ? m.header.selectors : []), ...(m.side && !sideHere ? m.side.selectors : [])];
     for (const id of headerIds) header.appendChild(frameFor(m.widgets.get(id), true));
-    state.headerIds = headerIds;
+    const side = $("dbSide");
+    side.innerHTML = "";
+    side.hidden = !sideHere;
+    $("dbMain").classList.toggle("withSide", sideHere);
+    if (sideHere) {
+      side.setAttribute("aria-label", D.stripTags(m.side.title) || "Filters");
+      if (m.side.caption) side.insertAdjacentHTML("beforeend", `<div class="dbSideCaption">${D.sanitizeHtml(m.side.caption)}</div>`);
+      for (const id of m.side.selectors) side.appendChild(frameFor(m.widgets.get(id), true));
+    }
+    // The phone's Filters button counts every selector it holds; a selector at the side counts too, for Clear.
+    state.headerIds = [...headerIds, ...(sideHere ? m.side.selectors : [])];
     $("dbFiltersToggle").hidden = !headerIds.length;
 
     const host = $("dbLayout");
@@ -513,9 +550,92 @@
     // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
     if (!all.length) { say(""); scheduleRefresh(); return; }
     say("Loading the dashboard…");
-    loadAll(all).then(results => say(loadedSentence(results), results.includes(false)));
+    loadAll(all).then(results => { say(loadedSentence(results), results.includes(false)); if (!state.designing) followAddress(true); });
     scheduleRefresh();
   }
+
+  /**
+   * The header as its author made it (research/dashboards-corpus.md): its colours (79 items), its logo with the link
+   * around it (68), and its menu of links (34), opened from a Links button rather than from a glyph nobody can name.
+   */
+  function drawHeaderExtras(m) {
+    const head = $("dbHead");
+    const colours = (m.header && m.header.colours) || {};
+    head.style.background = colours.background ? safeColour(colours.background) : "";
+    head.style.color = colours.text ? safeColour(colours.text) : "";
+    $("dbTitle").style.color = colours.title ? safeColour(colours.title) : "";
+    head.classList.toggle("authored", !!colours.background);
+    $("dbLogo")?.remove();
+    const logo = m.header && m.header.logo;
+    if (logo) {
+      const img = document.createElement("img");
+      img.src = logo.src;
+      img.alt = "";
+      img.className = "dbLogoImg";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => img.closest("#dbLogo")?.remove();
+      const holder = document.createElement(logo.href ? "a" : "span");
+      holder.id = "dbLogo";
+      if (logo.href) { holder.href = logo.href; holder.target = "_blank"; holder.rel = "noopener noreferrer"; holder.setAttribute("aria-label", "The dashboard's logo, opens its link in a new tab"); }
+      holder.appendChild(img);
+      $("dbTitleBox").before(holder);
+    }
+    $("dbLinks")?.remove();
+    const links = (m.header && m.header.menuLinks) || [];
+    if (links.length) {
+      const box = document.createElement("details");
+      box.id = "dbLinks";
+      box.innerHTML = `<summary class="btn">Links</summary><ul>${links.map(l => `<li><a href="${h(l.url)}" target="_blank" rel="noopener noreferrer">${h(l.label)}</a></li>`).join("")}</ul>`;
+      box.addEventListener("keydown", e => { if (e.key === "Escape" && box.open) { box.open = false; box.querySelector("summary").focus(); } });
+      $("dbActions").prepend(box);
+    }
+  }
+
+  /** The author's colours over the theme (67 items), as CSS variables the widget frames, page and tabs read. */
+  function applyThemeOverrides(o) {
+    const root = document.documentElement.style;
+    const map = { dashboardBackgroundColor: "--db-page", elementBackgroundColor: "--db-element", elementOutlineColor: "--db-outline",
+      textColor: "--db-text", tabBorderColor: "--db-tab-border", activeTabBorderColor: "--db-tab-active", inactiveTabBorderColor: "--db-tab-inactive",
+      inactiveTabTextColor: "--db-tab-text" };
+    for (const [key, name] of Object.entries(map)) {
+      if (o[key]) root.setProperty(name, safeColour(o[key])); else root.removeProperty(name);
+    }
+  }
+
+  /**
+   * A dashboard's splash screen (9 items): a dialog as the page opens, with the author's title, text and button. Its
+   * *don't show again* option is kept in this browser, per dashboard.
+   */
+  function showSplash(splash) {
+    const key = `graticula-dashboard-splash:${ITEM_ID}`;
+    try { if (splash.dontShowAgain && localStorage.getItem(key) === "1") return; } catch { /* storage refused: show it */ }
+    const dialog = document.createElement("dialog");
+    dialog.className = "dbSplash";
+    dialog.setAttribute("aria-labelledby", "dbSplashTitle");
+    dialog.innerHTML = `<h2 id="dbSplashTitle">${h(D.stripTags(splash.title) || "About this dashboard")}</h2>
+      <div class="dbSplashBody">${D.sanitizeHtml(splash.content)}</div>
+      ${splash.dontShowAgain ? `<label class="dbSplashAgain"><input type="checkbox" id="dbSplashNever"> Do not show this again</label>` : ""}
+      <form method="dialog"><button type="submit" class="primary">${h(D.stripTags(splash.button) || "OK")}</button></form>`;
+    dialog.addEventListener("close", () => {
+      try { if (dialog.querySelector("#dbSplashNever")?.checked) localStorage.setItem(key, "1"); } catch { /* not kept */ }
+      dialog.remove();
+      $("dbTitle").setAttribute("tabindex", "-1");
+      $("dbTitle").focus({ preventScroll: true });
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
+  // A phone and a desktop are different views of a dashboard that has a mobile one: crossing the line redraws it. The
+  // selections belong to the view's own widgets, so they start again.
+  PHONE.addEventListener("change", () => {
+    if (!state.raw || state.designing) return;
+    // A side panel moves between the side and the Filters button; its selections stay.
+    if (!state.raw.mobileView) { if (state.model && state.model.side) render(); return; }
+    state.selections = {};
+    state.extents = {};
+    render();
+  });
 
   /** What the page says once everything has answered: little when all is well, the problems when not (UX review R13). */
   function loadedSentence(results) {
@@ -666,6 +786,23 @@
       <div class="dbBody"><p class="dbState">Loading…</p></div>
       ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
+    // The downloads its dataset allows (ArcGIS writes them per dataset): the data, the summary, or both.
+    const allowed = inHeader ? { source: false, summary: false } : D.downloads(widget);
+    if (allowed.source || allowed.summary) {
+      const bar = document.createElement("div");
+      bar.className = "dbDownloads";
+      const add = (kind, text) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = text;
+        b.setAttribute("aria-label", `${text}, ${label}, as CSV`);
+        b.addEventListener("click", () => downloadCsv(widget, kind, b));
+        bar.appendChild(b);
+      };
+      if (allowed.source) add("source", "Download data");
+      if (allowed.summary) add("summary", "Download summary");
+      f.appendChild(bar);
+    }
     state.drawn.set(widget.id, { widget, frame: f, body });
     if (!inHeader) tooSmall.observe(f);
     if (state.designing) {
@@ -723,6 +860,14 @@
     if (hadFocus) (note.querySelector("button") || held.frame).focus({ preventScroll: true });
   }
 
+  /** A map layer's selection is outlined on its map; when the selection goes, so does the outline. */
+  async function letGoOnMap(sourceId) {
+    const layerSource = state.model.layerSources && state.model.layerSources.get(sourceId);
+    if (!layerSource) return;
+    const ctx = await state.maps.get(layerSource.mapId);
+    if (ctx && ctx.clearSelection) ctx.clearSelection();
+  }
+
   /**
    * Clears the selections that filter one widget (D-509): each source back to its default, its own widget and every
    * widget it filters drawn again. Focus stays on the widget: its Clear if it is still filtered, else its frame.
@@ -742,9 +887,10 @@
     for (const id of sources) {
       const held = state.drawn.get(id);
       if (held) await drawWidget(held.widget);
+      await letGoOnMap(id);
       await redrawTargets(id);
     }
-    const names = sources.map(id => { const w = state.model.widgets.get(id); return w ? (D.stripTags(w.caption) || w.name || D.typeName(w.type)) : id; });
+    const names = sources.map(id => { const w = D.sourceOf(state.model, id); return w ? (D.stripTags(w.caption) || w.name || D.typeName(w.type)) : id; });
     say(`${names.length === 1 ? `The selection in ${names[0]} was` : `The selections in ${names.join(", ")} were`} cleared${
       sources.some(id => defaults[id]) ? " back to their defaults" : ""}.`);
     const again = frame && frame.querySelector(".dbFilterNote:not([hidden]) button");
@@ -791,13 +937,17 @@
     }
   }
 
-  /** Redraws the widgets an action points at, and refilters the maps whose layers it points at. */
-  async function redrawTargets(sourceId) {
-    const source = state.model.widgets.get(sourceId);
+  /**
+   * Redraws the widgets an action points at, and refilters the maps whose layers it points at. `event` chooses which of
+   * the source's events: a selection's by default, `extentChanged` when a map moved.
+   */
+  async function redrawTargets(sourceId, event = "selectionChanged") {
+    const source = D.sourceOf(state.model, sourceId);
+    if (!source) return 0;
     const widgets = new Set();
     const maps = new Set();
     for (const e of source.events) for (const a of e.actions) {
-      if (a.type !== "filter") continue;
+      if (a.type !== "filter" || (e.type === "extentChanged") !== (event === "extentChanged")) continue;
       for (const t of a.targets) {
         const w = state.model.widgets.get(t.widgetId);
         if (!w) continue;
@@ -818,10 +968,9 @@
    * done on their maps. `geometries` are the selected features' shapes in WGS84, for the map actions.
    */
   async function select(sourceId, selection, geometries = [], options = {}) {
-    const source = state.model.widgets.get(sourceId);
+    const source = D.sourceOf(state.model, sourceId);
     if (!source) return;
-    const empty = !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
-      || (!selection.values && !selection.objectIds && (selection.min ?? "") === "" && (selection.max ?? "") === "");
+    const empty = D.emptySelection(selection);
     if (empty) delete state.selections[sourceId]; else state.selections[sourceId] = selection;
     updateClear();
     const count = await redrawTargets(sourceId);
@@ -829,10 +978,14 @@
     // already shows it.
     if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(source.type)) await drawWidget(source);
     for (const e of source.events) for (const a of e.actions) {
-      if (!["zoom", "pan", "flashGeometry"].includes(a.type) || empty || !geometries.length) continue;
+      if (e.type === "extentChanged") continue;
+      // `identify` and `showPopup` open the map's pop-up on the selection (39 items); `panTo` is an older `pan`.
+      // `setExtent` from a URL parameter's extent (1 item) is the map going there: a zoom.
+      const how = { zoom: "zoom", setExtent: "zoom", pan: "pan", panTo: "pan", flashGeometry: "flash", identify: "identify", showPopup: "identify" }[a.type];
+      if (!how || empty || !geometries.length) continue;
       for (const t of a.targets) {
         const ctx = await state.maps.get(t.widgetId);
-        if (ctx) ctx[a.type === "flashGeometry" ? "flash" : a.type](geometries);
+        if (ctx && ctx[how]) ctx[how](geometries);
       }
     }
     const name = D.stripTags(source.caption) || source.name || D.typeName(source.type);
@@ -860,6 +1013,230 @@
       for (const p of g.points || []) add(p[0], p[1]);
     }
     return box;
+  }
+
+  // --------------------------------------------------------------------------------------------- URL parameters
+
+  /**
+   * The address's selections now: `ready`, which need nothing more, and `features`, a feature parameter's id values,
+   * which need the layer (to know whether the id field holds numbers, and where the features are).
+   */
+  function addressNow() {
+    const all = D.urlSelections(state.model, location.href);
+    const ready = {}, features = {};
+    for (const [id, sel] of Object.entries(all)) (sel.feature ? features : ready)[id] = sel;
+    return { ready, features, all };
+  }
+
+  /** A feature parameter's values as a selection of its layer's own type, and the features' shapes for the map. */
+  async function featureSelection(source, sel) {
+    const ds = source.datasets.find(d => d.name === "main") || source.datasets[0];
+    if (!ds || !ds.source) return { selection: { values: sel.values, field: sel.idField, fieldType: "esriFieldTypeString", label: sel.label }, geometries: [] };
+    const layer = await layerFor(ds.source);
+    const f = fieldOf(layer.info, sel.idField);
+    if (!f) throw new Error(`its layer has no field ${sel.idField}`);
+    const numeric = /Integer|Double|Single|OID/.test(f.type);
+    const values = numeric ? sel.values.map(Number).filter(Number.isFinite) : sel.values;
+    const selection = { values, field: f.name, fieldType: f.type, label: sel.label };
+    if (!values.length) return { selection: null, geometries: [] };
+    const where = D.and(layer.definitionExpression, D.selectionPredicate(selection, { fieldMap: [] }, f.name));
+    const body = await api(`${layer.url}/query`, { f: "json", where, outFields: f.name, returnGeometry: "true", outSR: "4326", resultRecordCount: "200" });
+    return { selection, geometries: (body.features || []).map(x => x.geometry).filter(Boolean) };
+  }
+
+  /**
+   * Applies the address to the URL parameters: on opening (`first`), the feature parameters and the map actions of
+   * those already selected; on a later change of the fragment, every parameter, a removed one clearing its selection.
+   */
+  async function followAddress(first = false) {
+    if (!state.model || !state.model.urlSources || !state.model.urlSources.size) return;
+    const { ready, features } = addressNow();
+    for (const [id, source] of state.model.urlSources) {
+      try {
+        if (features[id]) {
+          const got = await featureSelection(source, features[id]);
+          await select(id, got.selection, got.geometries, { quiet: true });
+        } else if (ready[id]) {
+          if (first || JSON.stringify(state.selections[id]) !== JSON.stringify(ready[id])) await select(id, ready[id], ready[id].geometries || [], { quiet: true });
+        } else if (!first && state.selections[id]) await select(id, null, [], { quiet: true });
+      } catch (e) {
+        say(`The page address's ${source.label}: ${why(e)}`, true);
+      }
+    }
+  }
+  window.addEventListener("hashchange", () => { if (!state.designing) followAddress(false); });
+
+  /** Takes the URL parameters this dashboard reads out of the address, without a reload or a history entry. */
+  function dropAddressFilters() {
+    const names = new Set([...((state.model && state.model.urlSources) || new Map()).values()].map(s => s.label.toLowerCase()));
+    if (!names.size) return;
+    const keep = text => text.replace(/^[?#]/, "").split("&").filter(p => p && !names.has(decodeURIComponent(p.split("=")[0] || "").toLowerCase())).join("&");
+    const url = new URL(location.href);
+    const hash = keep(url.hash);
+    const search = keep(url.search);
+    url.hash = hash ? `#${hash}` : "";
+    url.search = search ? `?${search}` : "";
+    if (url.href !== location.href) history.replaceState(history.state, "", url.href);
+  }
+
+  // --------------------------------------------------------------------------------------------- downloads
+
+  const DOWNLOAD_CAP = 50000;
+
+  /** A value as a downloaded cell: a date field's as its ISO moment, anything else as the layer holds it. */
+  function cellValue(info, name, value) {
+    const f = fieldOf(info, name);
+    if (value !== null && value !== undefined && f && /Date|Timestamp/.test(f.type) && Number.isFinite(Number(value))) return new Date(Number(value)).toISOString();
+    return value;
+  }
+
+  /**
+   * Downloads a widget's data as CSV (the dataset's `allowSourceDownload`, 57 datasets of the corpus) or its summary
+   * (`allowSummaryDownload`, 65): the features under every filter on it now, or the rows the widget draws.
+   */
+  async function downloadCsv(widget, kind, button) {
+    const name = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
+    const was = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing…";
+    try {
+      const plan = D.plan(widget);
+      const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
+      if (!entry) throw new Error("this widget reads no data");
+      let columns, rows, capped = false;
+      if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
+        const got = await answer(widget, entry);
+        if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
+        const info = got.layer && got.layer.info;
+        rows = (got.rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cellValue(info, k, v)])));
+        columns = Object.keys(rows[0] || {}).map(k => ({ name: k, label: (fieldOf(info, k) || {}).alias || k }));
+      } else {
+        const ds = entry.dataset;
+        const layer = await layerFor(ds.source);
+        const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
+        if (condition.waiting) throw new Error(`choose something in ${condition.waiting} first`);
+        const where = D.and(layer.definitionExpression, condition.where);
+        const fields = ((layer.info && layer.info.fields) || []).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
+        const features = [];
+        for (let offset = 0; offset < DOWNLOAD_CAP;) {
+          const params = { f: "json", where, outFields: fields.map(f => f.name).join(",") || "*", returnGeometry: "false",
+            resultOffset: String(offset), resultRecordCount: String(Math.min(2000, DOWNLOAD_CAP - offset)),
+            orderByFields: (layer.info && layer.info.objectIdField) || "" };
+          Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
+          const page = await api(`${layer.url}/query`, params);
+          const got = page.features || [];
+          features.push(...got);
+          offset += got.length;
+          if (!page.exceededTransferLimit || !got.length) break;
+          if (offset >= DOWNLOAD_CAP) capped = true;
+        }
+        columns = fields.map(f => ({ name: f.name, label: f.alias || f.name }));
+        rows = features.map(x => Object.fromEntries(fields.map(f => [f.name, cellValue(layer.info, f.name, valueOf(x.attributes || {}, f.name))])));
+      }
+      // A byte-order mark, so a spreadsheet opens the file as UTF-8.
+      const blob = new Blob(["\ufeff", D.csv(columns, rows)], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = D.fileName(name, "csv");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      say(`${name}: ${rows.length.toLocaleString(LOCALE)} row${rows.length === 1 ? "" : "s"} downloaded${capped ? `, the first ${DOWNLOAD_CAP.toLocaleString(LOCALE)} of more` : ""}.`);
+    } catch (e) {
+      say(`${name}: the download failed; ${String((e && e.message) || e).replace(/\.+$/, "")}.`, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = was;
+    }
+  }
+
+  // --------------------------------------------------------------------------------------------- choices
+
+  /**
+   * A search box over a control's options or a list's rows (`showFilter`: 181 category selectors and 29 lists of the
+   * corpus). It hides what does not contain the text, keeps what it holds across a redraw, and says how many are shown.
+   */
+  function searchBox(widget, label) {
+    if (widget.raw.showFilter !== true) return "";
+    const held = state.drawn.get(widget.id);
+    const id = `dbsearch-${widget.id}`;
+    return `<div class="dbSearch"><label for="${h(id)}" class="vh">Search ${h(label)}</label><input type="search" id="${h(id)}" placeholder="Search" autocomplete="off" value="${h(held.search || "")}"><span class="vh" aria-live="polite" id="${h(id)}-said"></span></div>`;
+  }
+
+  function wireSearch(widget, body, itemSelector, onFiltered = null) {
+    const box = body.querySelector(".dbSearch input");
+    if (!box) return;
+    const held = state.drawn.get(widget.id);
+    const said = body.querySelector(".dbSearch [aria-live]");
+    const apply = announce => {
+      held.search = box.value;
+      const q = box.value.trim().toLocaleLowerCase();
+      const items = [...body.querySelectorAll(itemSelector)];
+      let shown = 0;
+      for (const el of items) { el.hidden = !!q && !el.textContent.toLocaleLowerCase().includes(q); if (!el.hidden) shown++; }
+      if (onFiltered) onFiltered(items);
+      if (announce && said) said.textContent = q ? `${shown} of ${items.length} shown.` : "";
+    };
+    box.addEventListener("input", () => apply(true));
+    apply(false);
+  }
+
+  /**
+   * A row of buttons for a selector (`displayType: "button_bar"`, 44 category selectors and 2 date selectors): each a
+   * toggle, `aria-pressed`, in a group named by the selector.
+   */
+  function buttonBar(id, label, items, isOn) {
+    return `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
+      <div class="dbButtonBar" role="group" aria-labelledby="${h(id)}-label">${items.map((o, i) =>
+        `<button type="button" data-v="${h(o.value)}" data-key="bb-${i}" aria-pressed="${isOn(o) ? "true" : "false"}">${h(o.label)}</button>`).join("")}</div></div>`;
+  }
+
+  /**
+   * A date selector's named options (`definedOptions`, 17 items): "Last 3 hours", "This year"… each a filter on the
+   * selector's field, chosen in a drop-down, a list or a button bar as the item says, the first applied on opening when
+   * the item says so. The filter is evaluated when the targets query, so "the last 3 hours" moves with the clock.
+   */
+  function drawDateOptions(widget, body, named, label) {
+    const id = `dbdate-${widget.id}`;
+    const held = state.drawn.get(widget.id);
+    const field = widget.raw.field || "filterField";
+    const selectionOf = o => ({ filter: o.filter, label: o.label, fieldType: "esriFieldTypeDate", field });
+    if (!held.defaulted && named.first && !state.selections[widget.id]) {
+      held.defaulted = true;
+      state.selections[widget.id] = selectionOf(named.options[0]);
+      (state.defaults = state.defaults || {})[widget.id] = JSON.parse(JSON.stringify(state.selections[widget.id]));
+      updateClear();
+      queueMicrotask(() => redrawTargets(widget.id));
+    }
+    const on = state.selections[widget.id] ? state.selections[widget.id].label : null;
+    const items = named.options.map((o, i) => ({ value: String(i), label: o.label }));
+    if (named.none) items[named.nonePlacement === "last" ? "push" : "unshift"]({ value: "", label: named.noneLabel });
+    const isOn = o => (o.value === "" ? on === null : named.options[Number(o.value)].label === on);
+    const pick = v => select(widget.id, v === "" ? null : selectionOf(named.options[Number(v)]));
+    body.onchange = null;
+    body.onclick = null;
+    if (named.display === "button_bar") {
+      fill(body, buttonBar(id, label, items, isOn));
+      body.onclick = e => {
+        const b = e.target.closest("button[data-v]");
+        if (!b) return;
+        // Pressing the pressed option lets it go when no option is required.
+        const v = b.getAttribute("aria-pressed") === "true" && named.none ? "" : b.dataset.v;
+        for (const x of body.querySelectorAll("button[data-v]")) x.setAttribute("aria-pressed", String(x.dataset.v === v));
+        pick(v);
+      };
+      return;
+    }
+    if (named.display === "list") {
+      fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="opts">${items.map((o, i) =>
+        `<label><input type="radio" name="${h(id)}" id="${h(id)}-${i}" value="${h(o.value)}"${isOn(o) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div></fieldset></div>`);
+      body.onchange = e => { if (e.target.name === id) pick(e.target.value); };
+      return;
+    }
+    fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label><select id="${h(id)}">${items.map(o =>
+      `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""}>${h(o.label)}</option>`).join("")}</select></div>`);
+    body.onchange = e => { if (e.target.id === id) pick(e.target.value); };
   }
 
   // --------------------------------------------------------------------------------------------- widgets
@@ -1030,71 +1407,149 @@
     body._dbObserver = o;
   }
 
+  /** A smooth path through points: a Catmull-Rom spline as cubic Béziers, which passes through every point. */
+  function smoothPath(pts) {
+    if (pts.length < 3) return pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+    }
+    return d;
+  }
+
+  /**
+   * A serial chart (research/dashboards-corpus.md): every series, each drawn as its kind says — bars side by side or
+   * stacked (to 100 % too), lines, smooth lines and areas over them — with the value axis's guides, a legend when the
+   * chart asks for one or has more than one series, and a date axis cut into its period. Before 2026-12-14 only the
+   * first series was drawn and always as bars, a field chart drew nothing, and a date axis printed raw timestamps.
+   */
   DRAW.serialChartWidget = async (widget, body, plan) => {
     const main = await chartData(widget, plan);
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
     const spec = D.chartSpec(widget);
     if (!spec.categoryField) { fill(body, stateLine("This chart has no category field yet.")); return; }
-    const points = D.chartPoints(main.result.rows, spec);
-    if (!points.length) { fill(body, noData(widget)); return; }
+    const mainDs = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
+    const statType = String((mainDs && mainDs.statistics[0] && mainDs.statistics[0].statisticType) || "sum").toLowerCase();
+    const timeZone = (state.raw && state.raw.timeZone) || undefined;
+    const table = D.chartTable(main.result.rows, spec, { statistic: statType === "count" ? "sum" : statType, timeZone, locale: LOCALE });
+    const categories = table.categories;
+    if (!categories.length || !table.series.length) { fill(body, noData(widget)); return; }
+    const series = table.series.map((x, i) => ({ ...x, colour: safeColour(x.colour || PALETTE[i % PALETTE.length]),
+      name: x.name || (table.series.length > 1 ? `Series ${i + 1}` : "") }));
     const info = main.result.layer && main.result.layer.info;
     const pickable = isSource(widget);
-    const categories = [...new Map(points.map(p => [valueKey(p.category), p])).values()];
-    const series = spec.splitField ? [...new Set(points.map(p => valueKey(p.series)))] : ["\u0000one"];
-    const colourOf = (i, cat) => spec.colours.get(cat === null ? null : String(cat)) || (spec.splitField ? PALETTE[i % PALETTE.length] : safeColour(spec.seriesColour || "var(--c1)"));
     const fmt = v => D.formatNumber(v, spec.valueFormat, state.model.prefixes, LOCALE);
     const named = markNamer(widget, info, spec, fmt);
-    const selected = selectedValues(widget);
+    const bars = series.filter(x => x.kind === "bar");
+    const lines = series.filter(x => x.kind !== "bar");
+    const stacked = spec.stacking !== "side" && bars.length > 0;
+    const hundred = spec.stacking === "stacked100";
+    const spans = stacked ? categories.map(c => D.stackedSpans(c, bars.map(b => b.key), spec.stacking)) : null;
+    // A date chart's selection is the period's moments; any other is its category values.
+    const sel = state.selections[widget.id] || {};
+    const picked = spec.dateAxis
+      ? new Set(sel.min !== undefined && sel.min !== null && sel.min !== "" ? [D.periodKey(Number(sel.min), spec.dateAxis.period, timeZone)] : [])
+      : selectedValues(widget);
+    const showLegend = spec.legend || series.length > 1;
+    const legend = showLegend ? `<ul class="dbLegend" aria-label="Series">${series.map(x => `<li><span><span class="dbSwatch${x.kind === "bar" ? "" : " line"}" style="background:${x.colour}"></span> ${h(x.name)}</span></li>`).join("")}</ul>` : "";
 
-    sized(body, (W, H) => {
-      // A scale from zero with round ticks and gridlines, bars no thicker than 56 px, values on the bars when they fit,
-      // and category labels thinned so they never overlap (UX review R10, D6).
-      const flat = spec.rotate;
+    sized(body, (W, Hall) => {
+      // The legend takes its rows off the plot, so the plot is not stretched under it.
+      const legendRows = showLegend ? Math.max(1, Math.ceil(series.reduce((t, x) => t + x.name.length * 6.5 + 34, 0) / Math.max(120, W))) : 0;
+      const H = Math.max(60, Hall - legendRows * 24 - (showLegend ? 6 : 0));
+      const flat = spec.rotate && !lines.length;
       const longest = Math.min(18, Math.max(...categories.map(c => c.label.length)));
-      const main = widget.datasets.find(d => d.name === "main") || widget.datasets[0];
-      const whole = points.every(p => Number.isInteger(p.value)) || !!(main && main.statistics.some(st => /^count$/i.test(st.statisticType)));
-      const scaleTicks = D.ticks(Math.min(0, ...points.map(p => p.value)), Math.max(0, ...points.map(p => p.value)), flat ? 3 : 4, whole);
-      const tickText = scaleTicks.map(fmt);
+      const all = [];
+      for (const [ci, c] of categories.entries()) {
+        if (stacked) for (const b of bars) { const sp = spans[ci][b.key]; all.push(sp.base, sp.top); }
+        else for (const b of bars) if (b.key in c.values) all.push(c.values[b.key]);
+        for (const l of lines) if (l.key in c.values) all.push(c.values[l.key]);
+      }
+      for (const g of spec.guides) all.push(g.from, g.to);
+      const whole = !hundred && (all.every(v => Number.isInteger(v)) || statType === "count");
+      const scaleTicks = D.ticks(Math.min(0, ...all), Math.max(hundred ? 100 : 0, ...all), flat ? 3 : 4, whole);
+      const tickText = scaleTicks.map(v => (hundred ? `${Math.round(v)} %` : fmt(v)));
       const padL = flat ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8);
-      // Room above the tallest bar for its value (second design review).
       const padB = flat ? 22 : 34, padT = flat ? 10 : 20, padR = flat ? 40 : 14;
       const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
       const lo = scaleTicks[0], hi = scaleTicks[scaleTicks.length - 1];
       const span = hi - lo || 1;
       const band = (flat ? ih : iw) / categories.length;
-      const inner = Math.min(56, band * 0.78) / series.length;
-      const offset = (band - inner * series.length) / 2;
+      const slots = stacked ? 1 : Math.max(1, bars.length);
+      const inner = Math.min(56, band * 0.78) / slots;
+      const offset = (band - inner * slots) / 2;
       const scale = v => ((v - lo) / span) * (flat ? iw : ih);
+      const yOf = v => padT + ih - scale(v);
       let grid = "";
       scaleTicks.forEach((t, i) => {
         const at = scale(t);
         grid += flat
           ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${(padL + at).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h(tickText[i])}</text>`
-          : `<line x1="${padL}" x2="${padL + iw}" y1="${(padT + ih - at).toFixed(1)}" y2="${(padT + ih - at).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(padT + ih - at + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
+          : `<line x1="${padL}" x2="${padL + iw}" y1="${yOf(t).toFixed(1)}" y2="${yOf(t).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(yOf(t) + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
       });
+      // Guides: a line at a value or a band between two, under the marks, with its label at the left.
+      let guides = "";
+      for (const g of spec.guides) {
+        if (flat) {
+          const a = padL + scale(Math.min(g.from, g.to)), b = padL + scale(Math.max(g.from, g.to));
+          guides += g.band ? `<rect x="${a.toFixed(1)}" y="${padT}" width="${Math.max(1, b - a).toFixed(1)}" height="${ih}" fill="${safeColour(g.colour)}"/>`
+            : `<line x1="${a.toFixed(1)}" x2="${a.toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(g.colour)}" stroke-width="1.5"/>`;
+        } else {
+          const a = yOf(Math.max(g.from, g.to)), b = yOf(Math.min(g.from, g.to));
+          guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}"/>`
+            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+          if (g.label) guides += `<text x="${padL + 4}" y="${(a - 3).toFixed(1)}">${h(g.label)}</text>`;
+        }
+      }
       let marks = "";
+      const valueLabels = bars.length === 1 && !stacked && !lines.length;
       categories.forEach((c, ci) => {
-        series.forEach((s, si) => {
-          const p = points.find(q => valueKey(q.category) === valueKey(c.category) && (!spec.splitField || valueKey(q.series) === s));
-          if (!p) return;
-          const len = Math.abs(scale(p.value) - scale(0));
-          const at = ci * band + offset + si * inner;
-          const x = flat ? padL + Math.min(scale(p.value), scale(0)) : padL + at;
-          const y = flat ? padT + at : padT + ih - Math.max(scale(p.value), scale(0));
+        const key = spec.dateAxis ? String(c.category) : valueKey(c.category);
+        const pressed = picked.has(key);
+        const dim = picked.size && !pressed;
+        bars.forEach((b, bi) => {
+          if (!(b.key in c.values)) return;
+          const v = c.values[b.key];
+          const from = stacked ? spans[ci][b.key].base : 0, to = stacked ? spans[ci][b.key].top : v;
+          const len = Math.abs(scale(to) - scale(from));
+          const at = ci * band + offset + (stacked ? 0 : bi * inner);
+          const x = flat ? padL + Math.min(scale(to), scale(from)) : padL + at;
+          const y = flat ? padT + at : padT + ih - Math.max(scale(to), scale(from));
           const w = flat ? len : inner;
           const hh = flat ? inner : len;
-          const pressed = selected.has(valueKey(c.category));
-          const dim = selected.size && !pressed;
-          const label = named(c.label, p.value, spec.splitField ? ` (${s === "\u0000null" ? "null" : s})` : "");
-          const value = fmt(p.value);
-          const fits = flat ? inner >= 14 && W - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y > 14;
+          const label = named(c.label, v, b.name ? ` (${b.name})` : "");
+          const value = fmt(v);
+          const fits = valueLabels && (flat ? inner >= 14 && W - (x + w) > value.length * 6.5 + 4 : inner >= value.length * 6.5 + 2 && y > 14);
           const valueMark = !fits ? "" : flat
             ? `<text class="val" x="${(x + w + 4).toFixed(1)}" y="${(y + hh / 2 + 4).toFixed(1)}">${h(value)}</text>`
             : `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle">${h(value)}</text>`;
-          marks += `<g class="bar${dim ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="bar-${ci}-${si}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}">
-            <title>${h(label)}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${Math.max(1, hh).toFixed(1)}" fill="${colourOf(si, c.category)}" rx="1.5"/>${valueMark}</g>`;
+          marks += `<g class="bar${dim ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="bar-${ci}-${bi}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}">
+            <title>${h(label)}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${Math.max(1, hh).toFixed(1)}" fill="${b.colour}" rx="1.5"/>${valueMark}</g>`;
         });
+      });
+      // Lines, smooth lines and areas over the bars, each point at its category's middle.
+      const dots = categories.length <= 60;
+      lines.forEach((l, li) => {
+        const pts = [];
+        categories.forEach((c, ci) => { if (l.key in c.values) pts.push([padL + ci * band + band / 2, yOf(c.values[l.key]), ci]); });
+        if (!pts.length) return;
+        const path = l.kind === "smooth" ? smoothPath(pts) : pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
+        if (l.kind === "area") {
+          const base = yOf(Math.max(lo, Math.min(hi, 0))).toFixed(1);
+          marks += `<path d="${path}L${pts[pts.length - 1][0].toFixed(1)},${base}L${pts[0][0].toFixed(1)},${base}Z" fill="${l.colour}" fill-opacity=".25" stroke="none"/>`;
+        }
+        marks += `<path d="${path}" fill="none" stroke="${l.colour}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+        if (dots || pickable) for (const [x, y, ci] of pts) {
+          const c = categories[ci];
+          const key = spec.dateAxis ? String(c.category) : valueKey(c.category);
+          const pressed = picked.has(key);
+          const label = named(c.label, c.values[l.key], l.name ? ` (${l.name})` : "");
+          marks += `<g class="bar${picked.size && !pressed ? " dim" : ""}" ${pickable ? `role="button" tabindex="0" aria-pressed="${pressed}" data-key="pt-${ci}-${li}"` : `role="img"`} data-cat="${ci}" aria-label="${h(label)}"><title>${h(label)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dots ? 3 : 2}" fill="${l.colour}"/></g>`;
+        }
       });
       const step = flat ? D.labelStep(categories.length, ih, 1, 14) : D.labelStep(categories.length, iw, longest);
       const labels = categories.map((c, ci) => {
@@ -1106,11 +1561,23 @@
           ? `<text x="${padL - 6}" y="${(padT + mid + 4).toFixed(1)}" text-anchor="end"><title>${h(c.label)}</title>${h(text)}</text>`
           : `<text x="${(padL + mid).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle"><title>${h(c.label)}</title>${h(text)}</text>`;
       }).join("");
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${marks}${labels}</svg></div>`);
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${guides}${marks}${labels}</svg>${legend}</div>`);
     });
 
     if (pickable) {
-      const pick = target => { const g = target.closest(".bar[data-cat]"); if (g) toggleCategory(widget, categories[Number(g.dataset.cat)].category, info, spec.categoryField); };
+      const pick = async target => {
+        const g = target.closest(".bar[data-cat]");
+        if (!g) return;
+        const c = categories[Number(g.dataset.cat)];
+        if (!spec.dateAxis) { await toggleCategory(widget, c.category, info, spec.categoryField); return; }
+        // A period of a date chart selects its moments, from its first to its last (INFERRED: the Dashboards app's
+        // selection on a date axis was not observed; a range is what a period means).
+        const was = state.selections[widget.id];
+        const [from, to] = D.periodRange(String(c.category), spec.dateAxis.period, timeZone);
+        const same = was && Number(was.min) === from;
+        const f = fieldOf(info, spec.categoryField);
+        await select(widget.id, same ? null : { min: from, max: to, fieldType: f ? f.type : "esriFieldTypeDate", field: spec.categoryField, label: c.label });
+      };
       body.onclick = e => pick(e.target);
       body.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".bar")) { e.preventDefault(); pick(e.target); } };
     }
@@ -1221,12 +1688,19 @@
         : `<li><div class="row"${style ? ` style="${style}"` : ""}>${html}</div></li>`;
     });
     const name = h(D.stripTags(widget.caption) || widget.name || "List");
-    fill(body, pickable
+    const search = searchBox(widget, D.stripTags(widget.caption) || widget.name || "list");
+    fill(body, search + (pickable
       ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""}>${rows.join("")}</ul>`
-      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`);
+      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`));
+    // A row the search hides gives its tab stop to the first one shown.
+    wireSearch(widget, body, ".dbList > li", items => {
+      if (!pickable) return;
+      const shown = items.filter(x => !x.hidden);
+      if (shown.length && !shown.some(x => x.tabIndex === 0)) { for (const x of items) x.tabIndex = -1; shown[0].tabIndex = 0; }
+    });
     if (pickable) {
       // One tab stop: the selected row, else the first; arrows, Home and End move, Enter and Space choose (UX review R9).
-      roving(body, "li.row", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
+      roving(body, "li.row:not([hidden])", el => pickFeatures(widget, result, el.getAttribute("aria-selected") === "true" ? [] : [Number(el.dataset.i)]),
         el => el.getAttribute("aria-selected") === "true");
     }
   };
@@ -1434,6 +1908,27 @@
       return;
     }
     const kind = multiple ? "checkbox" : "radio";
+    if (display === "button_bar") {
+      const items = options.map((o, i) => ({ value: String(i), label: o.label }));
+      fill(body, buttonBar(id, label, items, o => chosen.has(valueKey(options[Number(o.value)].value))));
+      body.onchange = null;
+      body.onclick = e => {
+        const b = e.target.closest("button[data-v]");
+        if (!b) return;
+        const i = Number(b.dataset.v);
+        const pressed = b.getAttribute("aria-pressed") === "true";
+        const f = fieldOf(info, fieldName);
+        let picked;
+        const now = new Set([...body.querySelectorAll("button[aria-pressed=true]")].map(x => Number(x.dataset.v)));
+        if (multiple) picked = options.filter((o, j) => (j === i ? !pressed : now.has(j))).map(o => o.value);
+        else picked = pressed ? (allowNone ? [] : [options[i].value]) : [options[i].value];
+        // A selector is not drawn again when it selects (its control already shows it), so the buttons say it here.
+        const on = new Set(picked.map(valueKey));
+        for (const x of body.querySelectorAll("button[data-v]")) x.setAttribute("aria-pressed", String(on.has(valueKey(options[Number(x.dataset.v)].value))));
+        select(widget.id, picked.length ? { values: picked, fieldType: f ? f.type : undefined, field: fieldName } : null);
+      };
+      return;
+    }
     if (display === "dropdown") {
       // Several values from a drop-down: a disclosure holding the boxes, so a header selector stays one line high.
       // The closed control says what it filters by: the names, or "3 of 7" (UX review R2); it is named by its label and
@@ -1442,8 +1937,9 @@
       const held2 = state.drawn.get(widget.id);
       fill(body, `<div class="dbSelector"><span class="dbDropLabel" id="${h(id)}-label">${h(label)}</span>
         <details class="dbDrop"${held2.dropOpen ? " open" : ""}><summary id="${h(id)}-sum" aria-labelledby="${h(id)}-label ${h(id)}-sum">${h(D.selectionSummary(names, options.length))}</summary>
-        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
+        <div class="opts" role="group" aria-labelledby="${h(id)}-label">${searchBox(widget, label)}${options.map((o, i) => `<label><input type="checkbox" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}</div>
         </details></div>`);
+      wireSearch(widget, body, ".opts > label");
       const drop = body.querySelector("details.dbDrop");
       drop.addEventListener("toggle", () => { held2.dropOpen = drop.open; });
       body.onchange = e => {
@@ -1456,10 +1952,11 @@
       };
       return;
     }
-    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend><div class="opts">
-      ${!multiple && allowNone ? `<label><input type="radio" name="${h(id)}" id="${h(id)}-none" value=""${chosen.size ? "" : " checked"}> All</label>` : ""}
+    fill(body, `<div class="dbSelector"><fieldset><legend>${h(label)}</legend>${searchBox(widget, label)}<div class="opts">
+      ${!multiple && allowNone ? `<label data-keep><input type="radio" name="${h(id)}" id="${h(id)}-none" value=""${chosen.size ? "" : " checked"}> All</label>` : ""}
       ${options.map((o, i) => `<label><input type="${kind}" name="${h(id)}" id="${h(id)}-${i}" value="${i}"${chosen.has(valueKey(o.value)) ? " checked" : ""}> ${h(o.label)}</label>`).join("")}
       </div></fieldset></div>`);
+    wireSearch(widget, body, ".opts > label:not([data-keep])");
     body.onchange = e => {
       if (e.target.name !== id) return;
       const picked = [...body.querySelectorAll(`input[name="${CSS.escape(id)}"]:checked`)].map(x => x.value).filter(v => v !== "").map(i => options[Number(i)].value);
@@ -1534,7 +2031,7 @@
 
   /** What a source's filter targets show now, in a few words: "Table (1): 1 row; Indicator (1): 6". */
   function targetSummary(sourceId) {
-    const source = state.model.widgets.get(sourceId);
+    const source = D.sourceOf(state.model, sourceId);
     const parts = [];
     for (const e of (source && source.events) || []) for (const a of e.actions) {
       if (a.type !== "filter") continue;
@@ -1556,6 +2053,8 @@
     const raw = widget.raw;
     const option = raw.datePickerOption || {};
     const label = D.stripTags(widget.caption) || widget.name || "Date";
+    const named = D.dateOptions(raw);
+    if (named) { drawDateOptions(widget, body, named, label); return; }
     const id = `dbdate-${widget.id}`;
     const now = state.selections[widget.id] || {};
     const range = option.selectionType !== "single";
@@ -1631,7 +2130,8 @@
       const osmVisible = !!baseLayers && baseLayers.some(l => l && l.layerType === "OpenStreetMap" && l.visibility !== false);
       const osm = !baseLayers || (baseLayers.length > 0 && !vectorBase.length && !osmNamed) || osmVisible;
       const base = osm ? new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) }) : null;
-      const map = new ol.Map({ target, layers: [...(base ? [base] : []), ...vectorBase], view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
+      const baseNow = [...(base ? [base] : []), ...vectorBase];
+      const map = new ol.Map({ target, layers: baseNow, view: new ol.View({ center: [0, 0], zoom: 2 }), controls: ol.control.defaults.defaults({ zoom: widget.raw.showNavigation !== false, rotate: false }) });
       // Named for what they do, not for the glyph they show (UX review, 2026-12-09).
       for (const [sel, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"], [".ol-attribution button", "Map credits"]]) {
         for (const b of target.querySelectorAll(sel)) { b.setAttribute("aria-label", name); b.title = name; }
@@ -1656,7 +2156,7 @@
         stroke: new ol.style.Stroke({ color: "#ff00ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(255,0,255,.15)" }) }) });
       map.addLayer(flashLayer);
 
-      const ctx = { widget, map, layers, webmap,
+      const ctx = { widget, map, layers, webmap, baseNow,
         async refilter() {
           const filters = D.mapLayerConditions(state.model, widget.id, state.selections, { wiring: state.wiring });
           let refused = 0;
@@ -1719,13 +2219,14 @@
       map.updateSize();
       const viewport = target.querySelector(".ol-viewport");
       if (viewport) { viewport.tabIndex = 0; viewport.setAttribute("aria-label", "Map; use the zoom buttons to zoom"); }
-      if ((widget.raw.mapTools || []).some(t => t && t.type === "legendTool")) legendTool(ctx, target);
+      mapTools(ctx, target);
+      followExtent(ctx);
+      selectableLayers(ctx, target);
 
-      if (widget.raw.showPopup !== false) {
-        map.on("singleclick", e => {
-          const hit = map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 });
+      /** The pop-up of a feature drawn on this map: its layer's title and its fields. */
+      ctx.popup = hit => {
           target.querySelector(".dbPopup")?.remove();
-          if (!hit || hit.layer === flashLayer) return;
+          if (!hit || hit.layer === flashLayer || hit.layer === ctx.selectedLayer) return;
           const held = [...layers.values()].find(l => l.layer === hit.layer);
           const props = { ...hit.f.getProperties() };
           delete props.geometry;
@@ -1738,7 +2239,23 @@
           card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
           target.appendChild(card);
           card.querySelector(".close").focus({ preventScroll: true });
-        });
+      };
+      /** An action's pop-up: the feature drawn here under the selection's middle, found as a click would find it. */
+      ctx.identify = geometries => {
+        const { extent } = ctx.geometriesToExtent(geometries);
+        if (ol.extent.isEmpty(extent)) return;
+        const centre = ol.extent.getCenter(extent);
+        const show = () => {
+          const pixel = map.getPixelFromCoordinate(centre);
+          if (!pixel) return;
+          ctx.popup(map.forEachFeatureAtPixel(pixel, (f, layer) => (layer === flashLayer || layer === ctx.selectedLayer ? undefined : { f, layer }), { hitTolerance: 6 }));
+        };
+        if (!map.getView().calculateExtent(map.getSize()) || !ol.extent.containsCoordinate(map.getView().calculateExtent(map.getSize()), centre)) {
+          map.getView().animate({ center: centre, duration: 250 }, () => show());
+        } else show();
+      };
+      if (widget.raw.showPopup !== false) {
+        map.on("singleclick", e => ctx.popup(map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 })));
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;
       if (problems) {
@@ -1754,6 +2271,87 @@
     await made;
   };
 
+  /** A map's visible area in WGS84, clamped to the world, as an Esri envelope. */
+  function visibleArea(map) {
+    const size = map.getSize();
+    if (!size) return null;
+    const [x0, y0, x1, y1] = ol.proj.transformExtent(map.getView().calculateExtent(size), "EPSG:3857", "EPSG:4326");
+    if (![x0, y0, x1, y1].every(Number.isFinite)) return null;
+    // A view wider than the world is the whole world; a wrapped one is clamped rather than sent past ±180.
+    const whole = x1 - x0 >= 360;
+    return { xmin: whole ? -180 : Math.max(-180, x0), ymin: Math.max(-90, y0), xmax: whole ? 180 : Math.min(180, x1), ymax: Math.min(90, y1) };
+  }
+
+  /**
+   * A map whose `extentChanged` event has actions (53 items of the 2026-12-14 corpus): its visible area filters the
+   * widgets it points at — *filter by map extent*, the most common way a dashboard ties its numbers to its map — and a
+   * `setExtent` action keeps another map showing the same place. Once framed, and again a moment after each move.
+   */
+  function followExtent(ctx) {
+    const extentEvents = ctx.widget.events.filter(e => e.type === "extentChanged");
+    if (!extentEvents.length) return;
+    const filters = extentEvents.some(e => e.actions.some(a => a.type === "filter" && a.targets.length));
+    const followers = extentEvents.flatMap(e => e.actions.filter(a => a.type === "setExtent").flatMap(a => a.targets.map(t => t.widgetId)));
+    let timer = 0;
+    const moved = async () => {
+      if (ctx.following) return; // moved by another map's setExtent: it does not answer back
+      const area = visibleArea(ctx.map);
+      if (!area) return;
+      state.extents[ctx.widget.id] = area;
+      for (const id of followers) {
+        const other = await state.maps.get(id);
+        if (!other || other === ctx) continue;
+        other.following = true;
+        other.map.getView().setCenter(ctx.map.getView().getCenter());
+        other.map.getView().setResolution(ctx.map.getView().getResolution());
+        other.map.once("moveend", () => { other.following = false; });
+      }
+      if (filters) await redrawTargets(ctx.widget.id, "extentChanged");
+    };
+    ctx.map.on("moveend", () => { clearTimeout(timer); timer = setTimeout(moved, 350); });
+    moved();
+  }
+
+  /**
+   * A map's layers that are selection sources (`mapWidget.layers[].events`, 31 items of the corpus): a click on one of
+   * their features selects it, its actions run as a widget's would, and the feature is outlined until the selection is
+   * cleared — by clicking it again, by clicking where there is nothing, or by the dashboard's Clear selections.
+   */
+  function selectableLayers(ctx, target) {
+    const keys = new Map();
+    for (const [key, source] of state.model.layerSources || []) if (source.mapId === ctx.widget.id) keys.set(source.layerId, key);
+    if (!keys.size) return;
+    ctx.selectedLayer = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 50, style: new ol.style.Style({
+      image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }) }),
+      stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.12)" }) }) });
+    ctx.map.addLayer(ctx.selectedLayer);
+    ctx.map.on("singleclick", async e => {
+      let hit = null;
+      ctx.map.forEachFeatureAtPixel(e.pixel, (f, layer) => {
+        const held = [...ctx.layers.values()].find(l => l.layer === layer);
+        if (held && keys.has(held.op.id) && !hit) hit = { f, held };
+      }, { hitTolerance: 4 });
+      const chosen = ctx.selectedLayer.getSource().getFeatures()[0];
+      ctx.selectedLayer.getSource().clear();
+      // Every other layer of this map lets go of what it had selected: one selection on a map at a time, as ArcGIS does.
+      for (const [layerId, key] of keys) {
+        if (!hit || hit.held.op.id !== layerId || (chosen && chosen.get("__of") === hit.f)) {
+          if (state.selections[key]) await select(key, null, [], { quiet: !!hit });
+        }
+      }
+      if (!hit || (chosen && chosen.get("__of") === hit.f)) return;
+      const idField = (hit.held.info && hit.held.info.objectIdField) || "OBJECTID";
+      const oid = valueOf(hit.f.getProperties(), idField);
+      const geometry = ESRI.writeGeometryObject(hit.f.getGeometry(), { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" });
+      const outline = new ol.Feature(hit.f.getGeometry().clone());
+      outline.set("__of", hit.f);
+      ctx.selectedLayer.getSource().addFeature(outline);
+      await select(keys.get(hit.held.op.id), { objectIds: oid === null ? [] : [oid], idField, geometries: [geometry],
+        extent: extentOf([geometry]), label: hit.held.op.title || "A feature" }, [geometry]);
+    });
+    ctx.clearSelection = () => ctx.selectedLayer.getSource().clear();
+  }
+
   /**
    * A map's legend as list items: a layer of one symbol on one line with its swatch, a layer of classes as its title and
    * a line a class. The swatch is the symbol's own (esri-symbols.js), so a picture class shows its picture.
@@ -1767,33 +2365,260 @@
   }
 
   /**
-   * A map widget's legend tool (`mapTools: [{ type: "legendTool" }]`, which the designer writes): a Legend button on
-   * the map that opens the legend over it, closed again by the button or Escape (UX review of 2026-12-10).
+   * A map widget's tools, as its JSON names them (research/dashboards-corpus.md, 296 items with a map): `mapTools`
+   * entries — legend (191), bookmarks (142), search (113), basemap gallery (103), map contents (101) — and the
+   * `showMeasureTool` (46) and `showLocate` (44) switches. Each is a named button in one bar on the map that opens its
+   * panel over the map; one panel is open at a time, and Escape closes it back to its button. Before 2026-12-14 the
+   * legend was the only one drawn and the rest were dropped without a word.
    */
-  function legendTool(ctx, target) {
+  function mapTools(ctx, target) {
+    const raw = ctx.widget.raw;
+    const named = new Set((raw.mapTools || []).filter(t => t && t.type).map(t => t.type));
+    const wanted = [];
+    if (named.has("legendTool")) wanted.push(["Legend", legendPanel]);
+    if (named.has("mapContentsTool") || named.has("layerVisibilityTool")) wanted.push(["Layers", layersPanel]);
+    if (named.has("bookmarksTool") && (ctx.webmap.bookmarks || []).length) wanted.push(["Bookmarks", bookmarksPanel]);
+    if (named.has("basemapGalleryTool") || named.has("basemapSwitcherTool")) wanted.push(["Basemap", basemapPanel]);
+    if (named.has("searchTool")) wanted.push(["Search", searchPanel]);
+    if (raw.showMeasureTool === true) wanted.push(["Measure", measurePanel]);
+    if (raw.showLocate === true && navigator.geolocation) wanted.push(["My location", null]);
+    if (!wanted.length) return;
+    const bar = document.createElement("div");
+    bar.className = "dbMapTools";
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "Map tools");
+    target.appendChild(bar);
+    const open = { button: null, panel: null };
+    const close = (focus = false) => {
+      if (!open.panel) return;
+      open.panel.hidden = true;
+      open.button.setAttribute("aria-expanded", "false");
+      if (open.panel._onClose) open.panel._onClose();
+      if (focus) open.button.focus();
+      open.button = open.panel = null;
+    };
+    for (const [name, build] of wanted) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dbMapTool";
+      button.textContent = name;
+      bar.appendChild(button);
+      if (!build) { button.addEventListener("click", () => locate(ctx, button)); continue; }
+      const panel = document.createElement("div");
+      panel.className = "dbLegPanel";
+      panel.id = `dbTool-${Math.random().toString(36).slice(2, 8)}`;
+      panel.hidden = true;
+      panel.setAttribute("role", "region");
+      panel.setAttribute("aria-label", name);
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-controls", panel.id);
+      target.appendChild(panel);
+      let built = false;
+      button.addEventListener("click", async () => {
+        const was = open.panel === panel;
+        close();
+        if (was) return;
+        if (!built) { built = true; await build(ctx, panel); }
+        panel.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        open.button = button; open.panel = panel;
+        (panel.querySelector("input, button, a, [tabindex]") || panel).focus();
+      });
+      panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); close(true); } });
+      button.addEventListener("keydown", e => { if (e.key === "Escape" && open.button === button) close(); });
+    }
+  }
+
+  function legendPanel(ctx, panel) {
     const rows = legendRows(ctx);
-    if (!rows.length) return;
-    const id = `dbLegTool-${Math.random().toString(36).slice(2, 8)}`;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "dbMapTool";
-    button.textContent = "Legend";
-    button.setAttribute("aria-expanded", "false");
-    button.setAttribute("aria-controls", id);
-    const panel = document.createElement("div");
-    panel.className = "dbLegPanel";
-    panel.id = id;
-    panel.hidden = true;
     panel.tabIndex = 0;
-    panel.setAttribute("role", "region");
-    panel.setAttribute("aria-label", "Legend");
-    panel.innerHTML = `<ul class="dbList">${rows.join("")}</ul>`;
-    const toggle = open => { panel.hidden = !open; button.setAttribute("aria-expanded", String(open)); };
-    button.addEventListener("click", () => toggle(panel.hidden));
-    panel.addEventListener("keydown", e => { if (e.key === "Escape") { toggle(false); button.focus(); } });
-    button.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) toggle(false); });
-    target.appendChild(button);
-    target.appendChild(panel);
+    panel.innerHTML = rows.length ? `<ul class="dbList">${rows.join("")}</ul>` : `<p class="dbToolNote">This map has no layers with a legend.</p>`;
+  }
+
+  /** Map contents: each operational layer drawn here, with a box that shows or hides it. */
+  function layersPanel(ctx, panel) {
+    const held = [...ctx.layers.values()].filter(l => l.layer);
+    if (!held.length) { panel.innerHTML = `<p class="dbToolNote">This map has no layers this page draws.</p>`; return; }
+    panel.innerHTML = `<ul class="dbList dbChecks">${held.map((l, i) => `<li><label><input type="checkbox" data-layer="${i}"${l.layer.getVisible() ? " checked" : ""}> ${h(l.op.title || (l.info && l.info.name) || "Layer")}</label></li>`).join("")}</ul>`;
+    panel.addEventListener("change", e => {
+      const box = e.target.closest("input[data-layer]");
+      if (box) held[Number(box.dataset.layer)].layer.setVisible(box.checked);
+    });
+  }
+
+  /** An extent in its own spatial reference as one in the map's (Web Mercator). */
+  function extentInMap(extent) {
+    if (!extent || !Number.isFinite(extent.xmin)) return null;
+    const wkid = (extent.spatialReference && (extent.spatialReference.latestWkid || extent.spatialReference.wkid)) || 102100;
+    const from = wkid === 4326 ? "EPSG:4326" : "EPSG:3857";
+    const out = ol.proj.transformExtent([extent.xmin, extent.ymin, extent.xmax, extent.ymax], from, "EPSG:3857");
+    return out.every(Number.isFinite) ? out : null;
+  }
+
+  /** The web map's bookmarks, each a button that goes there. */
+  function bookmarksPanel(ctx, panel) {
+    const marks = (ctx.webmap.bookmarks || []).filter(b => b && (b.extent || (b.viewpoint && b.viewpoint.targetGeometry)));
+    panel.innerHTML = `<ul class="dbList">${marks.map((b, i) => `<li><button type="button" class="dbToolRow" data-mark="${i}">${h(b.name || `Bookmark ${i + 1}`)}</button></li>`).join("")}</ul>`;
+    panel.addEventListener("click", e => {
+      const b = e.target.closest("[data-mark]");
+      if (!b) return;
+      const mark = marks[Number(b.dataset.mark)];
+      const extent = extentInMap(mark.extent || mark.viewpoint.targetGeometry);
+      if (extent) ctx.map.getView().fit(extent, { duration: 300 });
+    });
+  }
+
+  /** The basemaps a viewer may choose: the portal's gallery (ADR-184, read as Map Viewer reads it), OpenStreetMap, none. */
+  async function basemapPanel(ctx, panel) {
+    panel.innerHTML = `<p class="dbToolNote">Loading the basemaps…</p>`;
+    const gallery = await loadGallery();
+    const choices = [...gallery, { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }];
+    panel.innerHTML = `<ul class="dbList">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="false">${h(c.title)}</button></li>`).join("")}</ul>`;
+    panel.addEventListener("click", e => {
+      const b = e.target.closest("[data-base]");
+      if (!b) return;
+      const choice = choices[Number(b.dataset.base)];
+      for (const l of ctx.baseNow) ctx.map.removeLayer(l);
+      let fresh = [];
+      if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      else if (choice.baseMap) {
+        const VT = window.GraticulaVectorTiles;
+        fresh = VT ? VT.basemapLayers(ol, choice.baseMap.baseMapLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
+        if (!fresh.length) fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      }
+      fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
+      ctx.baseNow = fresh;
+      for (const other of panel.querySelectorAll("[data-base]")) other.setAttribute("aria-pressed", String(other === b));
+      say(`Basemap: ${choice.title}.`);
+    });
+  }
+
+  let galleryRead = null;
+  /** The portal's basemap gallery, once per page: its group's web maps with a basemap. */
+  function loadGallery() {
+    if (galleryRead) return galleryRead;
+    galleryRead = (async () => {
+      try {
+        const self = await api("/sharing/rest/portals/self", { f: "json" });
+        const query = self && typeof self.basemapGalleryGroupQuery === "string" ? self.basemapGalleryGroupQuery : "";
+        if (!query) return [];
+        const groups = await api("/sharing/rest/community/groups", { q: query, num: "1", f: "json" });
+        const group = groups && groups.results && groups.results[0];
+        if (!group) return [];
+        const found = await api("/sharing/rest/search", { q: `group:${group.id} AND type:"Web Map"`, num: "100", f: "json" });
+        const read = await Promise.all(((found && found.results) || []).map(item => api(`/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { f: "json" })
+          .then(data => data && data.baseMap && (data.baseMap.baseMapLayers || []).length ? { id: item.id, title: item.title || data.baseMap.title || "Basemap", baseMap: data.baseMap } : null)
+          .catch(() => null)));
+        return read.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title));
+      } catch { return []; }
+    })();
+    return galleryRead;
+  }
+
+  /**
+   * Search the map's layers: the words looked for in each layer's display field (INFERRED: the Dashboards app searches
+   * what the web map's search settings name, else a geocoder; no geocoder is assumed here), up to five features a
+   * layer; a result goes to the feature and flashes it.
+   */
+  function searchPanel(ctx, panel) {
+    const id = `dbSearch-${Math.random().toString(36).slice(2, 8)}`;
+    panel.innerHTML = `<form class="dbSearch" role="search"><label for="${id}">Find in this map</label>
+      <div class="dbSearchRow"><input id="${id}" type="search" autocomplete="off"><button type="submit">Search</button></div></form>
+      <p class="dbToolNote" role="status" aria-live="polite"></p><ul class="dbList dbResults"></ul>`;
+    const note = panel.querySelector(".dbToolNote");
+    const out = panel.querySelector(".dbResults");
+    let found = [];
+    panel.querySelector("form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = panel.querySelector("input").value.trim();
+      out.innerHTML = "";
+      found = [];
+      if (!text) { note.textContent = "Type what to look for."; return; }
+      note.textContent = "Searching…";
+      const layers = [...ctx.layers.values()].filter(l => l.layer && l.info);
+      await Promise.all(layers.map(async l => {
+        const field = l.info.displayField && fieldOf(l.info, l.info.displayField)
+          || (l.info.fields || []).find(f => f.type === "esriFieldTypeString");
+        if (!field) return;
+        try {
+          const body = await api(`${l.url}/query`, { f: "json", where: `UPPER(${D.field(field.name)}) LIKE UPPER(${D.literal(`%${text}%`, "esriFieldTypeString")})`,
+            outFields: field.name, returnGeometry: "true", outSR: "4326", resultRecordCount: "5" });
+          for (const f of body.features || []) found.push({ label: String((f.attributes || {})[field.name] ?? ""), layer: l.op.title || l.info.name || "", geometry: f.geometry });
+        } catch { /* a layer that refuses this reader is left out */ }
+      }));
+      note.textContent = found.length ? `${found.length} found.` : "Nothing found.";
+      out.innerHTML = found.map((r, i) => `<li><button type="button" class="dbToolRow" data-hit="${i}">${h(r.label)} <span class="dbToolNote">${h(r.layer)}</span></button></li>`).join("");
+    });
+    out.addEventListener("click", e => {
+      const b = e.target.closest("[data-hit]");
+      if (!b) return;
+      const hit = found[Number(b.dataset.hit)];
+      if (hit && hit.geometry) { ctx.zoom([hit.geometry]); ctx.flash([hit.geometry]); }
+    });
+  }
+
+  /** Measure a distance or an area on the map, drawn and read on the sphere. */
+  function measurePanel(ctx, panel) {
+    panel.innerHTML = `<div class="dbMeasure" role="group" aria-label="Measure">
+      <button type="button" data-measure="LineString" aria-pressed="false">Distance</button>
+      <button type="button" data-measure="Polygon" aria-pressed="false">Area</button>
+      <button type="button" data-measure="clear">Clear</button></div>
+      <p class="dbToolNote" role="status" aria-live="polite">Choose Distance or Area, then click on the map; double-click to finish.</p>`;
+    const note = panel.querySelector(".dbToolNote");
+    const source = new ol.source.Vector();
+    const layer = new ol.layer.Vector({ source, zIndex: 60, style: new ol.style.Style({
+      stroke: new ol.style.Stroke({ color: "#d4002b", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(212,0,43,.12)" }),
+      image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: "#d4002b" }) }) }) });
+    ctx.map.addLayer(layer);
+    let draw = null;
+    const nf = (v, digits) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
+    const sayLength = m => (m >= 1000 ? `${nf(m / 1000, 2)} km` : `${nf(m, 0)} m`);
+    const sayArea = m2 => (m2 >= 1e6 ? `${nf(m2 / 1e6, 2)} km²` : `${nf(m2, 0)} m²`);
+    const stop = () => { if (draw) { ctx.map.removeInteraction(draw); draw = null; } for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false"); };
+    panel._onClose = stop;
+    panel.addEventListener("click", e => {
+      const b = e.target.closest("[data-measure]");
+      if (!b) return;
+      stop();
+      if (b.dataset.measure === "clear") { source.clear(); note.textContent = "Cleared."; return; }
+      source.clear();
+      b.setAttribute("aria-pressed", "true");
+      draw = new ol.interaction.Draw({ source, type: b.dataset.measure });
+      draw.on("drawstart", ev => {
+        ev.feature.getGeometry().on("change", g => {
+          const geom = g.target;
+          note.textContent = geom.getType() === "Polygon" ? `Area ${sayArea(ol.sphere.getArea(geom))}` : `Distance ${sayLength(ol.sphere.getLength(geom))}`;
+        });
+      });
+      draw.on("drawend", ev => {
+        const geom = ev.feature.getGeometry();
+        note.textContent = geom.getType() === "Polygon" ? `Area: ${sayArea(ol.sphere.getArea(geom))}.` : `Distance: ${sayLength(ol.sphere.getLength(geom))}.`;
+        stop();
+      });
+      ctx.map.addInteraction(draw);
+    });
+  }
+
+  /** Goes to where the browser says the reader is, once, and marks it. */
+  function locate(ctx, button) {
+    button.disabled = true;
+    say("Finding your location…");
+    navigator.geolocation.getCurrentPosition(pos => {
+      button.disabled = false;
+      const at = ol.proj.fromLonLat([pos.coords.longitude, pos.coords.latitude]);
+      if (!ctx.here) {
+        ctx.here = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 70, style: new ol.style.Style({ image: new ol.style.Circle({ radius: 7,
+          fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#ffffff", width: 2 }) }) }) });
+        ctx.map.addLayer(ctx.here);
+      }
+      ctx.here.getSource().clear();
+      ctx.here.getSource().addFeature(new ol.Feature(new ol.geom.Point(at)));
+      ctx.map.getView().animate({ center: at, zoom: Math.max(ctx.map.getView().getZoom() || 0, 14), duration: 300 });
+      say("The map is at your location.");
+    }, err => {
+      button.disabled = false;
+      say(err && err.code === 1 ? "Your browser did not allow this page to read your location." : "Your location could not be found.", true);
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
   }
 
   DRAW.legendWidget = async (widget, body) => {
@@ -1884,8 +2709,10 @@
     for (const id of sources) {
       const held = state.drawn.get(id);
       if (held) await drawWidget(held.widget);
+      await letGoOnMap(id);
       await redrawTargets(id);
     }
+    dropAddressFilters();
     say(Object.keys(defaults).length ? "Selections reset to their defaults." : "Every selection was cleared.");
     $("dbRefresh").focus();
   });

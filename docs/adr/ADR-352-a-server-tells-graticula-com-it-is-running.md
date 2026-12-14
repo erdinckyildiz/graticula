@@ -80,6 +80,24 @@ None yet beyond the tests named in §5; the condition below asks for the first w
 6. **Confirmed by the owner 2026-12-14 (*"İkisi de doğru"*; recorded first as INFERRED):** the owner's own servers (the showcase, dev, local fixtures) are not
    counted: each runs with `GRATICULA_TELEMETRY=off`. The map page is private to the owner (basic authentication), not
    published on the site.
+7. **Amended 2026-12-14 by owner decision — a network and a provider, not only a place.** The owner read the first
+   page and said a map was not what they had pictured: *"kaç client, hangi ipler vs gibi bir sayfa hayal etmiştim ben"*.
+   Asked whether to keep whole addresses, the network with its last part cut off and the provider, or the provider
+   alone, they chose the second; asked whether "client" meant installs or counts sent from each server (members,
+   services), they chose installs, so **what a server sends is unchanged** and no release is needed for it. The
+   receiver now also keeps, per install:
+   - **the network** the address is in with its last part cut off — a /24 for IPv4 (`85.105.12.0/24`), a /48 for
+     IPv6 — which says whose network it came from without pointing at one machine. The whole address is still not
+     stored and still not logged; item 5's *"does not store the address"* holds for the address and no longer for
+     everything derived from it, which is why this item exists rather than an edit to that one;
+   - **the provider** that holds the network and its AS number, from DB-IP's free ASN database on the same machine, so
+     a university, a municipality and a cloud host can be told apart;
+   - and the page lists **every install as a row** (place, network, provider, version, first and last seen, reports,
+     whether it reported in the last two weeks) under the map, with tallies by version, provider and country.
+
+   A cut-off network is still personal data in some readings of the GDPR, so it now has a limit: **an install not seen
+   for a year is deleted** with everything kept about it. Servers that reported before this change keep their place
+   and gain a network at their next weekly report.
 
 ## Conditions
 
@@ -90,7 +108,7 @@ None yet beyond the tests named in §5; the condition below asks for the first w
 ## 6. Consequences
 
 - **State.** Two server-wide settings in the platform store, `install_id` and `install_reported`, shared by every node;
-  nothing at runtime. On graticula.com, one SQLite file of installs (no addresses).
+  nothing at runtime. On graticula.com, one SQLite file of installs (networks cut to a /24 or /48, never a whole address; §5.7).
 - A server now makes one outbound HTTPS request a week to graticula.com unless told not to. An egress-filtering network
   sees it; a blocked request changes nothing else.
 - The image's documentation has to keep saying so for as long as it is true.

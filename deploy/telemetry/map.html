@@ -7,13 +7,33 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
   integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
-  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #1b2430; }
-  header { padding: 12px 16px; display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid #dde3ea; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #1b2430; background: #fff; }
+  header { padding: 12px 16px; display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid #dde3ea; }
   h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
   .n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .k { color: #5b6878; }
-  #map { height: calc(100vh - 140px); }
-  footer { padding: 6px 16px; color: #5b6878; font-size: 12px; }
+  #map { height: 45vh; min-height: 280px; }
+  .tallies { display: flex; gap: 40px; flex-wrap: wrap; padding: 14px 16px 0; }
+  .tallies ol { margin: 0; padding: 0; list-style: none; }
+  .tallies li { display: flex; justify-content: space-between; gap: 24px; min-width: 220px; padding: 2px 0;
+    border-bottom: 1px solid #eef1f5; font-variant-numeric: tabular-nums; }
+  section { padding: 14px 16px; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e6eaef; white-space: nowrap; }
+  th { font-weight: 600; color: #3b4756; background: #f6f8fa; position: sticky; top: 0; }
+  th button { all: unset; cursor: pointer; }
+  th button:focus-visible { outline: 2px solid #1565d8; outline-offset: 2px; }
+  th[aria-sort] button::after { content: " ▾"; }
+  th[aria-sort="ascending"] button::after { content: " ▴"; }
+  td.num, th.num { text-align: right; }
+  code { font: 13px ui-monospace, Consolas, monospace; }
+  .on { color: #1d6b34; } .off { color: #6b7684; }
+  .on::before, .off::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 6px; background: currentColor; }
+  .empty { color: #5b6878; padding: 16px 10px; }
+  footer { padding: 6px 16px 16px; color: #5b6878; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -21,12 +41,37 @@
   <h1>Graticula installs</h1>
   <span><span class="n" id="installs">…</span> <span class="k">installs reported</span></span>
   <span><span class="n" id="running">…</span> <span class="k">reported in the last two weeks</span></span>
-  <span class="k" id="versions"></span>
+  <span><span class="n" id="countryCount">…</span> <span class="k">countries</span></span>
 </header>
 <div id="map" role="region" aria-label="Where installs report from"></div>
+<div class="tallies">
+  <div><h2 id="vh">Versions</h2><ol id="versions" aria-labelledby="vh"></ol></div>
+  <div><h2 id="ph">Providers</h2><ol id="providers" aria-labelledby="ph"></ol></div>
+  <div><h2 id="ch">Countries</h2><ol id="countries" aria-labelledby="ch"></ol></div>
+</div>
+<section>
+  <h2 id="th">Every install</h2>
+  <div class="wrap">
+    <table aria-labelledby="th">
+      <thead><tr>
+        <th scope="col" data-k="id"><button type="button">Install</button></th>
+        <th scope="col" data-k="running"><button type="button">Status</button></th>
+        <th scope="col" data-k="place"><button type="button">Place</button></th>
+        <th scope="col" data-k="network"><button type="button">Network</button></th>
+        <th scope="col" data-k="provider"><button type="button">Provider</button></th>
+        <th scope="col" data-k="version"><button type="button">Version</button></th>
+        <th scope="col" data-k="first"><button type="button">First seen</button></th>
+        <th scope="col" data-k="last" aria-sort="descending"><button type="button">Last seen</button></th>
+        <th scope="col" class="num" data-k="reports"><button type="button">Reports</button></th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
 <footer>A lower bound: a server that cannot reach graticula.com, or runs with GRATICULA_TELEMETRY=off, is not here.
-  Places are a city at best, from the address the report came from; the address is not kept (ADR-352).
-  IP geolocation by <a href="https://db-ip.com">DB-IP</a>.</footer>
+  Place is a city at best. Network is the address with its last part cut off (/24, or /48 for IPv6); the whole address
+  is not kept. An install not seen for a year is deleted (ADR-352).
+  IP geolocation and providers by <a href="https://db-ip.com">DB-IP</a>.</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
   integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -35,18 +80,70 @@
     maxZoom: 12, attribution: "&copy; OpenStreetMap contributors",
   }).addTo(map);
   const text = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const place = p => [p.city, p.country].filter(Boolean).join(", ") || "Unknown";
+  const day = s => (s || "").slice(0, 10);
+
+  function tally(id, counts) {
+    const list = Object.entries(counts || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    document.getElementById(id).innerHTML = list.length
+      ? list.map(([name, n]) => `<li><span>${text(name)}</span><span>${n}</span></li>`).join("")
+      : `<li class="k">None yet</li>`;
+  }
+
+  let points = [], key = "last", up = false;
+  function value(p, k) {
+    if (k === "place") return place(p);
+    if (k === "running") return p.running ? 1 : 0;
+    return p[k] ?? "";
+  }
+  function draw() {
+    const sorted = points.slice().sort((a, b) => {
+      const x = value(a, key), y = value(b, key);
+      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+      return up ? c : -c;
+    });
+    document.getElementById("rows").innerHTML = sorted.length ? sorted.map(p => `<tr>
+      <td><code>${text(p.id)}</code></td>
+      <td><span class="${p.running ? "on" : "off"}">${p.running ? "Running" : "Quiet"}</span></td>
+      <td>${text(place(p))}</td>
+      <td><code>${text(p.network || "—")}</code></td>
+      <td>${text(p.provider || "—")}${p.asn ? ` <span class="k">AS${text(p.asn)}</span>` : ""}</td>
+      <td>${text(p.version)}</td>
+      <td>${text(day(p.first))}</td>
+      <td>${text(day(p.last))}</td>
+      <td class="num">${text(p.reports)}</td></tr>`).join("")
+      : `<tr><td colspan="9" class="empty">No install has reported yet. Servers on 2.0.12 or later report ten minutes after they start.</td></tr>`;
+    document.querySelectorAll("th[data-k]").forEach(th => {
+      if (th.dataset.k === key) th.setAttribute("aria-sort", up ? "ascending" : "descending");
+      else th.removeAttribute("aria-sort");
+    });
+  }
+  document.querySelectorAll("th[data-k] button").forEach(b => b.addEventListener("click", () => {
+    const k = b.parentElement.dataset.k;
+    up = k === key ? !up : !["last", "first", "reports", "running"].includes(k);
+    key = k;
+    draw();
+  }));
+
   fetch("map.json", { credentials: "same-origin" }).then(r => r.json()).then(d => {
+    points = d.points || [];
     document.getElementById("installs").textContent = d.installs;
     document.getElementById("running").textContent = d.running;
-    document.getElementById("versions").textContent = Object.entries(d.versions)
-      .sort((a, b) => b[1] - a[1]).map(([v, n]) => `${v}: ${n}`).join(" · ");
-    for (const p of d.points) {
+    document.getElementById("countryCount").textContent = Object.keys(d.countries || {}).length;
+    tally("versions", d.versions);
+    tally("providers", d.providers);
+    tally("countries", d.countries);
+    draw();
+    for (const p of points) {
       if (p.lat == null || p.lon == null) continue;
       L.circleMarker([p.lat, p.lon], {
         radius: 6, weight: 1, color: "#0b3d91", fillColor: p.running ? "#1565d8" : "#9aa6b2", fillOpacity: 0.8,
-      }).bindPopup(`${text(p.city || "Unknown place")}, ${text(p.country || "")}<br>${text(p.version)}<br>` +
-        `first ${text(p.first.slice(0, 10))}, last ${text(p.last.slice(0, 10))}`).addTo(map);
+      }).bindPopup(`<b>${text(place(p))}</b><br>${text(p.provider || "Unknown provider")}<br>` +
+        `<code>${text(p.network || "")}</code> · ${text(p.version)}<br>first ${text(day(p.first))}, last ${text(day(p.last))}`)
+        .addTo(map);
     }
+  }).catch(() => {
+    document.getElementById("rows").innerHTML = `<tr><td colspan="9" class="empty">The list could not be read. Reload the page.</td></tr>`;
   });
 </script>
 </body>

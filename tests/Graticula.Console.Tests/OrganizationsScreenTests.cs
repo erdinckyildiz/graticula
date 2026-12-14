@@ -94,7 +94,8 @@ public sealed class OrganizationsScreenTests : ConsoleTest
         string row = await Browser.EvaluateAsync<string>(
             "document.querySelector('#tnRows tr[data-tn=default]').textContent.replace(/\\s+/g, ' ')") ?? string.Empty;
 
-        Assert.Contains("Default", row, StringComparison.Ordinal);
+        // The seeded default organization is shown as "Main organization" until it is named (orgShownName).
+        Assert.Contains("Main organization", row, StringComparison.Ordinal);
         Assert.Contains("Active", row, StringComparison.Ordinal);
         Assert.Contains("Every host name no other organization lists", row, StringComparison.Ordinal);
 
