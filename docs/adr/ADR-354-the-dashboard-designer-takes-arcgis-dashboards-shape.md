@@ -235,6 +235,25 @@ None recorded.
      - both dialogs are modal and named;
      - focus returns where it should;
      - the live status said each step in order: move, moved, duplicated, deleted, back.
-     NVDA itself was not run: starting a downloaded copy on this machine was refused by the session's permission check,
-     and that is left to the owner.
+   - **NVDA**, run on 2026-12-15 once the owner allowed it: NVDA 2026.3.2, portable, silent synthesiser, with a small
+     plugin that wrote what it spoke to a file only while the probe's Chrome window was in front. Nothing typed in any
+     other window was recorded; a first start that logged keystrokes at the I/O level was stopped within a minute and
+     its log deleted. The designer was walked by keyboard: rail, Add, a +, the picker, Configure for a new and an
+     existing widget, Escape and Done, Theme, move, duplicate, delete and undo. What NVDA said found four faults the
+     accessibility tree had not:
+     - every edit redraws the dashboard, and the page's own status said "Loading the dashboard…" and "Dashboard
+       loaded." around every move, copy, delete and undo. While designing, a redraw after the first load is now silent
+       unless a widget fails;
+     - the strip's buttons were read as "Configure “Station” button Configure": the tooltip differed from the name and
+       NVDA read it as a description. The tooltip now carries the whole name;
+     - the outcome of closing Configure ("was not added", "nothing changed") was never spoken. The status line is
+       outside the modal, and a change made in the moment the modal closed was dropped. It is now said after the focus
+       is back;
+     - the picker focused its Close button before the first kind. It now opens on the first kind.
+     Two things NVDA says were left as they are. On closing any modal it first reads a line from the top of the page
+     before the focused control; a plain page with nothing but a link and a native `<dialog>` does the same, so it is
+     NVDA's browse mode and not this page. And opening Configure from the outline reads its Close button before the
+     first field, because the form is drawn after the dialog opens and Chrome 158 does not honour `autofocus` on the
+     dialog itself; avoiding it would mean drawing before opening, which moves focus back onto the opener during the
+     redraw, and that costs more than it saves.
 2. **The owner confirms or rejects the ten `INFERRED` points of §5.**

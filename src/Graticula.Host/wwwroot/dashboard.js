@@ -553,8 +553,16 @@
     const all = [...m.widgets.values()];
     // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
     if (!all.length) { say(""); scheduleRefresh(); return; }
-    say("Loading the dashboard…");
-    loadAll(all).then(results => { say(loadedSentence(results), results.includes(false)); if (!state.designing) followAddress(true); });
+    // Every edit in the designer redraws the dashboard. Announcing each redraw's load put "Loading the dashboard…" and
+    // "Dashboard loaded." around every move, copy, delete and undo, and NVDA read them over what the designer had just
+    // said (NVDA pass, ADR-354). After the first load a designer's redraw speaks only when a widget failed.
+    const quiet = state.designing && state.loadedOnce;
+    if (!quiet) say("Loading the dashboard…");
+    loadAll(all).then(results => {
+      state.loadedOnce = true;
+      if (!quiet || results.includes(false)) say(loadedSentence(results), results.includes(false));
+      if (!state.designing) followAddress(true);
+    });
     scheduleRefresh();
   }
 

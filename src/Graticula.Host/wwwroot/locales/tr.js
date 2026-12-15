@@ -1260,7 +1260,6 @@
 "Conditions that must hold": "Sağlanması gereken koşullar",
 "Cone": "Koni",
 "Confers": "Sağladığı yetki",
-"Configure": "Yapılandır",
 "Connected again.": "Yeniden bağlandı.",
 "Connected.": "Bağlandı.",
 "Connected. Waiting for observations…": "Bağlandı. Gözlemler bekleniyor…",

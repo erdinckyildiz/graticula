@@ -1260,7 +1260,6 @@
 "Conditions that must hold": "Bedingungen, die erfüllt sein müssen",
 "Cone": "Kegel",
 "Confers": "Gewährt",
-"Configure": "Konfigurieren",
 "Connected again.": "Wieder verbunden.",
 "Connected.": "Verbunden.",
 "Connected. Waiting for observations…": "Verbunden. Warten auf Beobachtungen…",

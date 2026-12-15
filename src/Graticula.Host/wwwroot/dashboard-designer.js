@@ -431,7 +431,7 @@
       // entry and the widget on the page can be matched (second UX round of ADR-354).
       const shown = w => { const t = D.stripTags(w.caption || "").trim(); return t && t !== nameOf(w) ? t : ""; };
       const entry = w => `<li><div class="ddOutItem"><button type="button" id="ddPick-${h(w.id)}" data-pick="${h(w.id)}" aria-current="${w.id === chosen}"><span class="ddOutName">${h(nameOf(w))} <span class="hint">${h(D.typeName(w.type))}</span></span>${shown(w) ? `<span class="hint ddOutTitle">${h(shown(w))}</span>` : ""}</button>
-        <button type="button" class="ddIcon" id="ddOutCfg-${h(w.id)}" data-configure="${h(w.id)}" aria-label="Configure “${h(nameOf(w))}”" title="Configure">${ICON.gear}</button></div></li>`;
+        <button type="button" class="ddIcon" id="ddOutCfg-${h(w.id)}" data-configure="${h(w.id)}" aria-label="Configure “${h(nameOf(w))}”" title="Configure “${h(nameOf(w))}”">${ICON.gear}</button></div></li>`;
       const selectors = list => (list || []).filter(w => w && w.id);
       let body = "";
       if (layoutTab === "body") {
@@ -506,10 +506,10 @@
       strip.className = "ddStrip";
       strip.setAttribute("role", "toolbar");
       strip.setAttribute("aria-label", nameOf(w));
-      strip.innerHTML = `${inLayout ? `<button type="button" class="ddIcon" id="ddMove-${h(id)}" draggable="true" aria-label="Move “${name}”" title="Move">${ICON.move}</button>` : ""}
-        <button type="button" class="ddIcon" id="ddCfg-${h(id)}" aria-label="Configure “${name}”" title="Configure">${ICON.gear}</button>
-        <button type="button" class="ddIcon" id="ddDup-${h(id)}" aria-label="Duplicate “${name}”" title="Duplicate">${ICON.copy}</button>
-        <button type="button" class="ddIcon" id="ddDel-${h(id)}" aria-label="Delete “${name}”" title="Delete">${ICON.trash}</button>`;
+      strip.innerHTML = `${inLayout ? `<button type="button" class="ddIcon" id="ddMove-${h(id)}" draggable="true" aria-label="Move “${name}”" title="Move “${name}”">${ICON.move}</button>` : ""}
+        <button type="button" class="ddIcon" id="ddCfg-${h(id)}" aria-label="Configure “${name}”" title="Configure “${name}”">${ICON.gear}</button>
+        <button type="button" class="ddIcon" id="ddDup-${h(id)}" aria-label="Duplicate “${name}”" title="Duplicate “${name}”">${ICON.copy}</button>
+        <button type="button" class="ddIcon" id="ddDel-${h(id)}" aria-label="Delete “${name}”" title="Delete “${name}”">${ICON.trash}</button>`;
       frame.prepend(strip);
       frameButton("ddCfg", id).addEventListener("click", e => openConfig(id, e.currentTarget.id));
       frameButton("ddDup", id).addEventListener("click", () => duplicate(id));
@@ -730,8 +730,9 @@
     $("ddPickerClose").addEventListener("click", back);
     dlg.oncancel = e => { e.preventDefault(); back(); };
     for (const b of dlg.querySelectorAll("[data-kind]")) b.addEventListener("click", () => { dlg.close(); addAt(b.dataset.kind, where); });
+    // autofocus, so showModal puts focus on the first kind and nowhere before it (NVDA pass, ADR-354)
+    dlg.querySelector("[data-kind]")?.setAttribute("autofocus", "");
     dlg.showModal();
-    dlg.querySelector("[data-kind]")?.focus();
   }
 
   /** A new element at a place; its configuration opens at once, and Cancel there takes it away again (INFERRED, ArcGIS's). */
@@ -802,6 +803,12 @@
       config.section = sec.id.replace("ddSec-", "");
       for (const o of document.querySelectorAll("#ddConfigNav [data-sec]")) o.setAttribute("aria-current", String(o.dataset.sec === config.section));
     });
+    // The dialog is named before it opens and takes the focus itself, so a screen reader hears its name once and then
+    // the first field; showModal used to land on the close button first (NVDA pass, ADR-354).
+    const opened = widgetById(raw, id);
+    $("ddConfigTitle").textContent = `${D.typeName(opened.type)}: ${nameOf(opened)}`;
+    dlg.tabIndex = -1;
+    dlg.setAttribute("autofocus", "");
     dlg.showModal();
     draw().then(() => {
       const form = $("ddWidget");
@@ -862,8 +869,9 @@
     closeConfig();
     page.render();
     const name = nameOf(widgetById(page.state.raw, id));
-    tell(isNew ? `“${name}” added. Not saved yet.` : any ? `${name}: configured. Not saved yet.` : `${name}: nothing changed.`);
-    draw().then(() => ((opener && $(opener)) || frameButton("ddCfg", id))?.focus());
+    const outcome = isNew ? `“${name}” added. Not saved yet.` : any ? `${name}: configured. Not saved yet.` : `${name}: nothing changed.`;
+    tell("");
+    draw().then(() => { ((opener && $(opener)) || frameButton("ddCfg", id))?.focus(); afterClose(outcome); });
   }
 
   function cancelConfig() {
@@ -880,12 +888,22 @@
       page.render();
       showSaveState();
       if ($("ddSaved")) $("ddSaved").textContent = dirty ? "Not saved" : "";
-      tell(isNew ? `“${name}” was not added.` : `Changes to “${name}” were cancelled.`);
     } else {
       page.render();
     }
+    const outcome = any ? (isNew ? `“${name}” was not added.` : `Changes to “${name}” were cancelled.`) : "";
+    tell("");
     if (isNew) chosen = null;
-    draw().then(() => ((opener && $(opener)) || frameButton("ddCfg", id) || document.querySelector(".ddTarget") || $("ddRail-add"))?.focus());
+    draw().then(() => { ((opener && $(opener)) || frameButton("ddCfg", id) || document.querySelector(".ddTarget") || $("ddRail-add"))?.focus(); afterClose(outcome); });
+  }
+
+  /**
+   * The status line is outside the modal dialog, so it is hidden from a screen reader while the dialog is open, and a
+   * change made in the moment the dialog closes was dropped by NVDA while it rebuilt its copy of the page. The outcome is
+   * said once the focus is back and the page has settled.
+   */
+  function afterClose(text) {
+    if (text) setTimeout(() => tell(text), 250);
   }
 
   function closeConfig() {

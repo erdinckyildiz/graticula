@@ -1260,7 +1260,6 @@
 "Conditions that must hold": "शर्तें जो पूरी होनी चाहिए",
 "Cone": "शंकु",
 "Confers": "प्रदान करता है",
-"Configure": "कॉन्फ़िगर करें",
 "Connected again.": "फिर से कनेक्ट हो गया।",
 "Connected.": "कनेक्ट हो गया।",
 "Connected. Waiting for observations…": "कनेक्ट हो गया। प्रेक्षणों की प्रतीक्षा…",

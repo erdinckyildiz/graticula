@@ -1260,7 +1260,6 @@
 "Conditions that must hold": "الشروط التي يجب أن تتحقق",
 "Cone": "مخروط",
 "Confers": "يمنح",
-"Configure": "تهيئة",
 "Connected again.": "تم الاتصال مجددًا.",
 "Connected.": "تم الاتصال.",
 "Connected. Waiting for observations…": "تم الاتصال. بانتظار عمليات الرصد…",
