@@ -148,6 +148,11 @@ None recorded.
 1. **The owner confirms the `INFERRED` defaults of §5.8.**
 2. **The stream token on dev.** A stream layer is opened on dev.graticula.com behind its proxy and still receives
    data.
+   **PARTLY DISCHARGED 2026-12-15.** The socket address is `SocketAddressOf`: the request's scheme and host, which
+   `CallerAddress` rewrites from a trusted proxy's forwarded headers. Behind dev's Caddy the same rewrite makes
+   `/rest/info` name `https://dev.graticula.com`, so a stream document there names `wss://dev.graticula.com/…`, which
+   is the page's own host and scheme, and the token is sent. What is still owed is the live check itself: dev had no
+   stream service on 2026-12-15, signed in as an administrator, so no socket was opened.
 3. **A ux-designer review of the cards and the picker**, as every screen gets.
    **DISCHARGED 2026-12-15.** Three rounds against the fixture, read-only. The fixture's dashboard has no filled
    indicator, so the reviewer rewrote the item's `/data` in the browser only, with four fills: navy, orange with white
