@@ -636,9 +636,9 @@
 
   /**
    * The dashboard's look: the theme kept as its resource (`themes/{id}.json`, 114 of 521 corpus items) with its colours,
-   * corners and spacing, then the author's overrides (67 items) over it. Without a resource the page takes ArcGIS
-   * Dashboards' own default, square corners and the default spacing, which 27 and 26 of 30 resource themes also chose
-   * (INFERRED, ADR-355 §5).
+   * corners and spacing, then the author's overrides (67 items) over it. Where an item names no corners they are soft,
+   * by owner decision of 2026-12-16 (ArcGIS's own default is square), and the spacing is the default (ADR-355 §5.8).
+   * Square, soft or round named by the author is drawn as named.
    */
   function applyTheme(m) {
     const paint = t => {
@@ -646,7 +646,7 @@
       for (const name of THEME_VARS) root.style.removeProperty(name);
       if (t && t.mode && !m.theme) root.dataset.theme = t.mode;
       for (const [name, value] of Object.entries((t && t.vars) || {})) root.style.setProperty(name, safeColour(value));
-      root.dataset.dbCorners = (t && t.corners) || "square";
+      root.dataset.dbCorners = (t && t.corners) || "soft";
       root.dataset.dbSpacing = (t && t.spacing) || "default";
       const o = m.themeOverrides || {};
       for (const [key, name] of Object.entries(OVERRIDE_VARS)) if (o[key]) root.style.setProperty(name, safeColour(o[key]));

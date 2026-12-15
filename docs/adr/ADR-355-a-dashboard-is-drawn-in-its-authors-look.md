@@ -91,10 +91,12 @@ A dashboard is drawn in the look its item describes.
 6. **A category selector built from features** with no field named takes the field from its actions' field map, else
    the layer's display field, else the object id. It drew *Null* on every button before.
 7. **The picker shows an icon for each kind**, beside its name and its hint.
-8. **`INFERRED` defaults.** Where an item names no theme resource, the corners are square and the spacing default,
-   as in 27 and 26 of 30 ArcGIS theme files. Where a theme resource cannot be fetched, the item is drawn in
-   Graticula's light or dark theme and nothing is announced. The 4.5:1 replacement of an unreadable text colour is
-   ours, not ArcGIS's.
+8. **Defaults, by owner decision of 2026-12-16.** Where an item names no corners they are **soft** (4 px), not ArcGIS's
+   square: *"Ben soft istiyorum."* 27 of 30 ArcGIS theme files name square, so an author's dashboard that names it is
+   drawn square, and one that names nothing looks a little rounder here than in ArcGIS. The spacing is the default, as
+   in 26 of 30 (*"kare ve varsayılan uygun"*, then soft for the corners). Where a theme resource cannot be fetched,
+   the item is drawn in Graticula's light or dark theme and nothing is announced. The 4.5:1 replacement of an
+   unreadable text colour is ours, not ArcGIS's.
 9. **The session goes only to this server.** A request from a Studio page sends `Authorization` only to the page's
    own origin; elsewhere it sends no credentials. Until now the Content Security Policy was the only thing that kept
    the token from a layer URL on another host. The same guard was put in the other Studio scripts that send the
@@ -145,7 +147,8 @@ None recorded.
 
 ## 11. Conditions
 
-1. **The owner confirms the `INFERRED` defaults of §5.8.**
+1. **The owner confirms the `INFERRED` defaults of §5.8.** **DISCHARGED 2026-12-16:** default spacing as written,
+   corners soft rather than square (§5.8).
 2. **The stream token on dev.** A stream layer is opened on dev.graticula.com behind its proxy and still receives
    data.
    **PARTLY DISCHARGED 2026-12-15.** The socket address is `SocketAddressOf`: the request's scheme and host, which

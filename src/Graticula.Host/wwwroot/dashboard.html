@@ -164,8 +164,10 @@
   .dbSplash form { margin: 14px 0 0; text-align: end; }
   .dbSplashAgain { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; }
   #dbLayout { flex: 1 1 auto; min-height: 520px; display: flex; flex-direction: column; gap: var(--db-gap); }
-  /* The theme's spacing and corners (ADR-355): ArcGIS's default is square, and so is a dashboard here that names none. */
-  :root { --db-gap: 8px; --db-radius: 0px; }
+  /* The theme's spacing and corners (ADR-355): a dashboard that names no corners has soft ones, by owner decision, where
+     ArcGIS's default is square. */
+  :root { --db-gap: 8px; --db-radius: 4px; }
+  :root[data-db-corners="square"] { --db-radius: 0px; }
   :root[data-db-spacing="compact"] { --db-gap: 4px; }
   :root[data-db-spacing="spacious"] { --db-gap: 16px; }
   :root[data-db-corners="soft"] { --db-radius: 4px; }
