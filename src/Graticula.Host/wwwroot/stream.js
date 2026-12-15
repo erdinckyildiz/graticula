@@ -306,7 +306,14 @@
   }
 
   function svConnect(service) {
-    const url = S.socketUrl(service, svToken, 3857);
+    // The token rides in the socket's query, so it goes only to a socket on this server (wss: for https:, ws: for http:).
+    const bare = S.socketUrl(service, null, 3857);
+    let own = false;
+    try {
+      const at = new URL(bare, location.href);
+      own = at.host === location.host && at.protocol.replace(/^ws/, "http") === location.protocol;
+    } catch { /* not an address */ }
+    const url = own ? S.socketUrl(service, svToken, 3857) : bare;
     if (!url) {
       svState("The service names no WebSocket to subscribe to.", true);
       return;

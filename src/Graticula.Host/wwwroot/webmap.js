@@ -86,6 +86,11 @@ async function wmExchangeSession() {
 /** Who is looking: filled from /rest/whoami before the map is drawn. */
 let wmMe = { authenticated: false, name: null, privileges: new Set() };
 
+/** Whether an address is on this page's own origin, the only place the session token is sent (2026-12-15). */
+function wmOwnOrigin(url) {
+  try { return new URL(url, location.href).origin === location.origin; } catch { return false; }
+}
+
 /**
  * A request to this server, answering the parsed body or throwing an Error with the server's own
  * sentence and the status beside it.
@@ -95,9 +100,11 @@ let wmMe = { authenticated: false, name: null, privileges: new Set() };
  */
 async function wmFetch(url, options = {}) {
   const headers = { Accept: "application/json", ...(options.headers || {}) };
-  if (wmToken) headers.Authorization = "Bearer " + wmToken;
+  // A map's layer can be on another server: the session token stays on this one, and no cookie goes either.
+  const own = wmOwnOrigin(url);
+  if (wmToken && own) headers.Authorization = "Bearer " + wmToken;
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(url, own ? { ...options, headers } : { ...options, headers, credentials: "omit" });
   const text = await response.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
@@ -1302,8 +1309,10 @@ function wmSwatchMarkup(run) {
   if (run && run.thumbUrl) return `<img class="swatch" alt="" aria-hidden="true" src="${wmEscape(run.thumbUrl)}">`;
   if (run && run.thumb && !run.thumbAsked) {
     run.thumbAsked = true;
-    const headers = wmToken ? { Authorization: "Bearer " + wmToken } : {};
-    fetch(run.thumb, { headers })
+    // A layer's thumbnail can be another server's: the session token stays on this one.
+    const own = wmOwnOrigin(run.thumb);
+    const headers = wmToken && own ? { Authorization: "Bearer " + wmToken } : {};
+    fetch(run.thumb, own ? { headers } : { headers, credentials: "omit" })
       .then(r => r.ok ? r.blob() : null)
       .then(blob => { if (blob) { run.thumbUrl = URL.createObjectURL(blob); wmDrawLayerList(); } })
       .catch(() => { /* the slot stays plain */ });

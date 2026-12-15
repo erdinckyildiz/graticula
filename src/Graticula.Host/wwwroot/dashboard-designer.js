@@ -189,6 +189,24 @@
     trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   };
 
+  // One line drawing per kind for the Add picker (ADR-355): written for this page, 24 × 24, the stroke of the rail's.
+  const KIND_ICON = {
+    indicatorWidget: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M10 8.5 9 15.5M15 8.5l-1 7M7.5 10.5h9M7 13.5h9"/>'),
+    serialChartWidget: svg('<path d="M3 20h18M6 20v-6M10 20V8M14 20v-9M18 20V5"/>'),
+    pieChartWidget: svg('<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'),
+    gaugeWidget: svg('<path d="M2.5 17.5a9.5 9.5 0 1 1 19 0"/><path d="M12 17.5l4.5-6"/><circle cx="12" cy="17.5" r="1.4"/><path d="M2.5 17.5h3M18.5 17.5h3"/>'),
+    listWidget: svg('<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'),
+    tableWidget: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M3 14.5h18M9 9v11M15 9v11"/>'),
+    detailsWidget: svg('<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+    mapWidget: svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>'),
+    legendWidget: svg('<rect x="4" y="5" width="4" height="4" rx=".8"/><rect x="4" y="15" width="4" height="4" rx=".8"/><path d="M11 7h9M11 17h9"/>'),
+    richTextWidget: svg('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'),
+    embeddedContentWidget: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8h18M9.5 12.5 7 15l2.5 2.5M14.5 12.5 17 15l-2.5 2.5"/>'),
+    categorySelectorWidget: svg('<path d="M4 5h16l-6 7v6l-4 2v-8z"/>'),
+    numericSelectorWidget: svg('<path d="M3 8h18M3 16h18"/><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="16" r="2.6"/>'),
+    dateSelectorWidget: svg('<rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2"/>'),
+  };
+
   /** The rail's panes, in ArcGIS's order (INFERRED: its *Time and Region* has no setting here, so *Dashboard* takes its place). */
   const PANES = [["add", "Add element", ICON.add], ["layout", "Layout", ICON.layout], ["theme", "Theme", ICON.theme], ["settings", "Dashboard", ICON.settings]];
   // Whole sentences for each side, never a side word glued between names: a translation needs the sentence.
@@ -725,7 +743,7 @@
     }
     dlg.innerHTML = `<div class="ddConfigHead"><h2 id="ddPickerTitle">Add an element</h2><button type="button" class="ddIcon" id="ddPickerClose" aria-label="Close">×</button></div>
       <p class="hint ddPickerWhere">${h(goesSentence(where.where, where.ref))}</p>
-      <div class="ddKinds">${kinds.map(t => `<button type="button" id="ddKind-${t}" data-kind="${t}"><strong>${h(D.typeName(t))}</strong><span class="hint">${h(KIND_HINTS[t] || "")}</span></button>`).join("")}</div>`;
+      <div class="ddKinds">${kinds.map(t => `<button type="button" id="ddKind-${t}" data-kind="${t}"><span class="ddKindIcon">${KIND_ICON[t] || ""}</span><span class="ddKindText"><strong>${h(D.typeName(t))}</strong><span class="hint">${h(KIND_HINTS[t] || "")}</span></span></button>`).join("")}</div>`;
     const back = () => { dlg.close(); (openerId && $(openerId) ? $(openerId) : document.querySelector(".ddTarget"))?.focus(); };
     $("ddPickerClose").addEventListener("click", back);
     dlg.oncancel = e => { e.preventDefault(); back(); };
@@ -733,6 +751,10 @@
     // autofocus, so showModal puts focus on the first kind and nowhere before it (NVDA pass, ADR-354)
     dlg.querySelector("[data-kind]")?.setAttribute("autofocus", "");
     dlg.showModal();
+    const list = dlg.querySelector(".ddKinds");
+    const more = () => list.classList.toggle("ddMore", list.scrollTop + list.clientHeight < list.scrollHeight - 4);
+    list.addEventListener("scroll", more, { passive: true });
+    more();
   }
 
   /** A new element at a place; its configuration opens at once, and Cancel there takes it away again (INFERRED, ArcGIS's). */

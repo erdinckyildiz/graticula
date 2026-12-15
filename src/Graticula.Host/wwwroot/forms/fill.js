@@ -109,14 +109,21 @@
 
     // A request answering the parsed body, or throwing an Error with the server's sentence. ArcGIS refusals arrive in
     // a 200 ({error:{code,message}}), so both shapes fail here. A failure to reach the server at all is .network.
+    // Whether an address is on this page's own origin, the only place the session token is sent (2026-12-15).
+    function ownOrigin(url) {
+        try { return new URL(url, location.href).origin === location.origin; } catch (e) { return false; }
+    }
+
     async function api(url, options, retried) {
         var opts = options || {};
         var headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
-        var held = token();
+        // A form's layer can be on another server: the session token stays on this one, and no cookie goes either.
+        var own = ownOrigin(url);
+        var held = own ? token() : null;
         if (held) { headers.Authorization = 'Bearer ' + held; }
         var response;
         try {
-            response = await fetch(url, Object.assign({}, opts, { headers: headers, credentials: 'same-origin' }));
+            response = await fetch(url, Object.assign({}, opts, { headers: headers, credentials: own ? 'same-origin' : 'omit' }));
         } catch (e) {
             var lost = new Error('The server could not be reached.');
             lost.network = true;
@@ -680,9 +687,10 @@
         return { url: resolved.origin + resolved.pathname.replace(/\/$/, ''), params: params };
     }
 
-    function layerHeaders() {
+    function layerHeaders(url) {
         var headers = {};
-        var held = token();
+        // ownLayerUrl already keeps these to this server; checked again here so the token never depends on the caller.
+        var held = ownOrigin(url) ? token() : null;
         if (held) { headers.Authorization = 'Bearer ' + held; }
         return headers;
     }
@@ -702,7 +710,7 @@
         delete layerCache[key + '#offline'];
         if (navigator.onLine === false) { return { state: 'offline' }; }
         var entry = layerCache[key] = { state: 'pending' };
-        fetch(url + '?' + encodeForm(params), { headers: layerHeaders(), credentials: 'same-origin' }).then(function (response) {
+        fetch(url + '?' + encodeForm(params), { headers: layerHeaders(url), credentials: ownOrigin(url) ? 'same-origin' : 'omit' }).then(function (response) {
             return response.text().then(function (body) {
                 var json = null;
                 try { json = JSON.parse(body); } catch (e) { json = null; }

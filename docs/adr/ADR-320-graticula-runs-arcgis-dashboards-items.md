@@ -163,7 +163,9 @@ the other map pages use.
 [ADR-288](ADR-288-offline-sync-is-in.md) (the method: format by observation).
 
 **Depended on by**: [ADR-354](ADR-354-the-dashboard-designer-takes-arcgis-dashboards-shape.md) (the designer's layout:
-a rail, + targets and a configure dialog, over the same JSON).
+a rail, + targets and a configure dialog, over the same JSON),
+[ADR-355](ADR-355-a-dashboard-is-drawn-in-its-authors-look.md) (how an item is drawn: its theme resource, an
+indicator's conditional settings and icon, a widget's colours, and the session sent only to this server).
 
 ## 9. Revisit triggers
 

@@ -167,6 +167,9 @@
       family: current ? "current" : "classic",
       version: raw.version ?? null,
       theme: theme === "dark" ? "dark" : theme === "light" ? "light" : null,
+      // A theme kept beside the item as a resource (114 of the 521 corpus items): `{type: "resource", id: "user"}` names
+      // `themes/user.json`, which holds the author's colours, corners and spacing (ADR-355).
+      themeResource: isObject(raw.theme) && raw.theme.type === "resource" && /^[A-Za-z0-9_-]{1,64}$/.test(String(raw.theme.id || "")) ? String(raw.theme.id) : null,
       header: header ? {
         title: typeof header.title === "string" ? header.title : "",
         subtitle: typeof header.subtitle === "string" ? header.subtitle : "",
@@ -1221,6 +1224,75 @@
    * An indicator's numbers and texts: value, reference, difference, percentage and ratio, and the three sections'
    * texts filled with them formatted (format note §8). `values` maps a dataset name to its number.
    */
+  const COLOUR_RE = /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\))$/i;
+  const colourOrNull = v => (typeof v === "string" && COLOUR_RE.test(v.trim()) ? v.trim() : null);
+
+  /**
+   * A theme resource (`themes/{id}.json`) as the page uses it: its mode, the CSS variables its colours set, and its
+   * corners and spacing. Observed on 30 public items (2026-12-15): `colorScheme` with `mode`, `backgroundColor`,
+   * `foregroundColor1..3`, `textColor1..3`, `brandColor`, `textLinkColor`, `borderColor1..3`; `corners` square (27),
+   * soft (2), round (1); `spacing` default (26), compact (3), spacious (1). Anything else, or a value that is not a
+   * colour, is left out.
+   */
+  function themeFromResource(json) {
+    const t = isObject(json) ? json : {};
+    const c = isObject(t.colorScheme) ? t.colorScheme : {};
+    const vars = {};
+    const put = (name, value) => { const v = colourOrNull(value); if (v) vars[name] = v; };
+    put("--db-page", c.backgroundColor);
+    put("--db-element", c.foregroundColor1);
+    put("--db-outline", c.foregroundColor1);
+    put("--db-text", c.textColor1);
+    put("--db-muted", c.textColor2);
+    put("--db-tab-text", c.textColor2);
+    put("--db-tab-active", c.brandColor);
+    put("--db-tab-border", c.borderColor2);
+    put("--db-link", c.textLinkColor);
+    // Status lines are read against the element colour: the theme's danger colour where it reads there, else its ink.
+    const ground = colourOrNull(c.foregroundColor1);
+    if (ground) {
+      const danger = readableColour(colourOrNull(c.statusDangerColor) || "#d83020", ground, colourOrNull(c.textColor1) || "", 4.5);
+      if (danger) vars["--db-danger"] = danger;
+      const muted = colourOrNull(c.textColor2) && readableColour(c.textColor2.trim(), ground, colourOrNull(c.textColor1) || "", 4.5);
+      if (muted) vars["--db-muted"] = muted; else delete vars["--db-muted"];
+      // Tabs sit on the element colour too: the brand colour marks the chosen one only where it reads there.
+      const ink = colourOrNull(c.textColor1) || "";
+      const tabText = colourOrNull(c.textColor2) && readableColour(c.textColor2.trim(), ground, ink, 4.5);
+      if (tabText) vars["--db-tab-text"] = tabText; else delete vars["--db-tab-text"];
+      const active = colourOrNull(c.brandColor) && readableColour(c.brandColor.trim(), ground, ink, 3);
+      if (active) { vars["--db-tab-active"] = active; vars["--db-tab-active-text"] = active; } else delete vars["--db-tab-active"];
+    }
+    return {
+      mode: c.mode === "dark" ? "dark" : c.mode === "light" ? "light" : null,
+      vars,
+      corners: ["square", "soft", "round"].includes(t.corners) ? t.corners : null,
+      spacing: ["compact", "default", "spacious"].includes(t.spacing) ? t.spacing : null,
+    };
+  }
+
+  /**
+   * The settings an indicator draws with. ArcGIS writes `defaultSettings`, and for a comparison with a reference the
+   * settings for a value below it (`belowReferenceSettings`, 12 corpus items; one of them turns every card grey or black
+   * while the count is 0 and red or orange when it is not). `aboveReferenceSettings` and `equalReferenceSettings` are
+   * read in the same way where they are written; the corpus shows none.
+   */
+  function indicatorSettings(w, value, reference) {
+    const has = v => v !== null && v !== undefined && Number.isFinite(Number(v));
+    if (has(value) && has(reference)) {
+      const a = Number(value), b = Number(reference);
+      const key = a < b ? "belowReferenceSettings" : a > b ? "aboveReferenceSettings" : "equalReferenceSettings";
+      if (isObject(w[key])) return w[key];
+    }
+    return isObject(w.defaultSettings) ? w.defaultSettings : {};
+  }
+
+  /** An indicator's icon: the SVG its author drew, where it goes beside the value, and its colour. */
+  function indicatorIcon(section) {
+    const info = isObject(section) && isObject(section.iconInfo) ? section.iconInfo : null;
+    if (!info || typeof info.icon !== "string" || !/^\s*<svg[\s>]/i.test(info.icon) || info.icon.length > 100000) return null;
+    return { svg: info.icon, align: ["left", "right"].includes(info.align) ? info.align : "left", colour: colourOrNull(info.fillColor) };
+  }
+
   function indicatorSpec(widget, values, prefixes, locale) {
     const w = widget.raw;
     const value = values.main ?? null;
@@ -1239,21 +1311,23 @@
       ratio: isObject(w.ratioFormat) ? w.ratioFormat : { style: "decimal", maximumFractionDigits: 3 } };
     const formatted = {};
     for (const k of Object.keys(numbers)) formatted[k] = formatNumber(numbers[k], formats[k], prefixes, locale);
-    const settings = isObject(w.defaultSettings) ? w.defaultSettings : {};
+    const settings = indicatorSettings(w, value, reference);
+    const ink = colourOrNull(settings.textColor);
     const section = name => {
       const s = isObject(settings[name]) ? settings[name] : {};
       const info = isObject(s.textInfo) ? s.textInfo : {};
       const text = typeof info.text === "string" ? info.text : name === "middleSection" ? "{value}" : "";
       return {
         html: fillTemplate(text, formatted),
-        colour: info.fillColor || null,
+        colour: colourOrNull(info.fillColor) || ink,
         size: Number(s.fontSize) || (name === "middleSection" ? 160 : 80),
       };
     };
     const middle = section("middleSection");
     const conditional = thresholdColour(value, w.colorThresholds);
     if (conditional) middle.colour = conditional;
-    return { numbers, formatted, top: section("topSection"), middle, bottom: section("bottomSection") };
+    return { numbers, formatted, top: section("topSection"), middle, bottom: section("bottomSection"),
+      background: colourOrNull(settings.backgroundColor), icon: indicatorIcon(settings.middleSection) };
   }
 
   /**
@@ -1504,6 +1578,42 @@
    * An authored text colour, or `fallback` when it reads below `minimum` against the background it is drawn on (UX
    * review R6): a dashboard's colours were chosen for its own theme, and a large number at 2.6:1 is not readable.
    */
+  /**
+   * The author's colour moved toward black or white, the least that makes it read at `minimum` on `background`, so a
+   * status hue stays a hue instead of becoming black (UX review of ADR-355, finding 3). Null when it cannot be read.
+   */
+  function nearestReadable(colour, background, minimum = 4.5) {
+    const c = rgbOf(colour);
+    if (!c || !rgbOf(background)) return null;
+    const ratio = contrast(colour, background);
+    if (ratio !== null && ratio >= minimum) return colour;
+    const hex = v => "#" + v.map(x => Math.round(x).toString(16).padStart(2, "0")).join("");
+    let best = null;
+    for (const target of [[0, 0, 0], [255, 255, 255]]) {
+      for (let step = 1; step <= 20; step++) {
+        const t = step / 20;
+        const mixed = hex(c.map((x, i) => x + (target[i] - x) * t));
+        if (contrast(mixed, background) >= minimum) {
+          if (!best || t < best.t) best = { t, colour: mixed };
+          break;
+        }
+      }
+    }
+    return best ? best.colour : null;
+  }
+
+  /**
+   * Near-black or white, whichever reads better on `background`: the one ink of a filled card. On a middle grey neither
+   * reaches 4.5:1 (#777: 4.08 and 4.48), and pure black does (4.69), so it is the third choice.
+   */
+  function cardInk(background) {
+    const inks = ["#151515", "#ffffff", "#000000"].map(c => [c, contrast(c, background)]);
+    if (inks.some(([, r]) => r === null)) return "";
+    const [first, second, black] = inks;
+    const best = first[1] >= second[1] ? first : second;
+    return best[1] >= 4.5 || black[1] <= best[1] ? best[0] : black[0];
+  }
+
   function readableColour(colour, background, fallback, minimum = 3) {
     const ratio = contrast(colour, background);
     return ratio !== null && ratio < minimum ? fallback : colour;
@@ -1707,8 +1817,18 @@
   const DROP_WITH_CONTENT = new Set(["script", "style", "iframe", "object", "embed", "noscript", "template", "svg", "math", "frame", "frameset", "applet", "form", "textarea", "select"]);
   const VOID = new Set(["br", "hr", "img"]);
   const ALLOWED_ATTRS = new Set(["href", "title", "style", "align", "colspan", "rowspan", "src", "alt", "width", "height", "color", "size", "target"]);
+  // What rich text in the corpus sizes and sets its type with (2026-12-15, documents): font-family 40, width 40, height 35,
+  // float 14, letter-spacing 11, white-space 8, display 7, and the text and border properties below. Nothing that can
+  // place an element over the page (position, z-index, transform) and nothing that loads an address (url() is refused).
   const ALLOWED_STYLE = new Set(["color", "background-color", "text-align", "font-size", "font-weight", "font-style",
-    "text-decoration", "line-height", "vertical-align", "margin", "margin-top", "margin-bottom", "padding"]);
+    "text-decoration", "line-height", "vertical-align", "margin", "margin-top", "margin-bottom", "padding",
+    "font-family", "width", "height", "max-width", "max-height", "min-width", "min-height", "float", "clear",
+    "letter-spacing", "word-spacing", "white-space", "display", "text-transform", "text-indent", "direction",
+    "text-decoration-color", "text-decoration-style", "text-decoration-line", "text-decoration-thickness",
+    "font-variant", "font-variant-caps", "font-variant-numeric", "margin-left", "margin-right",
+    "padding-top", "padding-bottom", "padding-left", "padding-right",
+    "border", "border-top", "border-right", "border-bottom", "border-left", "border-color", "border-width", "border-style",
+    "border-collapse", "border-radius", "justify-content", "align-items", "flex-direction", "gap", "aspect-ratio"]);
 
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,
     c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2572,6 +2692,20 @@
     return `${lines.join("\r\n")}\r\n`;
   }
 
+  /**
+   * A widget's own colours, where its author set them (2026-12-15 corpus count, widgets): backgroundColor and textColor
+   * on rich text (127, 87), lists (66, 53), maps, embedded content and tables; headerBackgroundColor and headerTextColor,
+   * the band its caption sits in (146 indicators, 37 rich texts, 19 maps, 17 lists). Indicators keep
+   * their background in their settings, read by indicatorSpec.
+   */
+  function widgetColours(raw) {
+    const w = isObject(raw) ? raw : {};
+    return {
+      background: colourOrNull(w.backgroundColor), text: colourOrNull(w.textColor),
+      headerBackground: colourOrNull(w.headerBackgroundColor), headerText: colourOrNull(w.headerTextColor),
+    };
+  }
+
   /** A file name from a widget's name: letters, digits, spaces, dashes and underscores, never empty. */
   function fileName(text, extension) {
     const base = String(text || "").replace(/<[^>]*>/g, "").replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 80) || "data";
@@ -2585,8 +2719,8 @@
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
     runFormatting, formattingScript,
-    selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, roving,
-    plan, colourOf, categoryLabel, chartSpec, chartPoints, chartTable, stackedSpans, periodKey, periodLabel, periodRange, seriesKind, gaugeSpec, indicatorSpec, tableColumns,
+    selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, nearestReadable, cardInk, roving,
+    plan, colourOf, categoryLabel, chartSpec, chartPoints, chartTable, stackedSpans, periodKey, periodLabel, periodRange, seriesKind, gaugeSpec, indicatorSpec, indicatorSettings, indicatorIcon, themeFromResource, widgetColours, tableColumns,
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, isYearField, thresholdColour,
     sanitizeHtml, stripTags, fillTemplate, escapeHtml, safeUrl,

@@ -231,6 +231,14 @@
   }
 
   async function lcJson(url, init) {
+    // A locator's or layer's address can be another server's: the session token stays on this one.
+    let own = false;
+    try { own = new URL(url, location.href).origin === location.origin; } catch { /* not an address */ }
+    if (!own) {
+      const headers = { ...((init && init.headers) || { Accept: "application/json" }) };
+      delete headers.Authorization;
+      init = { ...(init || {}), headers, credentials: "omit" };
+    }
     const response = await fetch(url, init || { headers: lcHeaders() });
     const answer = await response.json().catch(() => null);
     if (!response.ok || !answer || answer.error) {
