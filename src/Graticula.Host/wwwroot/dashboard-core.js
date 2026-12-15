@@ -993,7 +993,10 @@
         const from = Number(g.start), to = g.end === undefined || g.end === null ? from : Number(g.end);
         if (!Number.isFinite(from)) continue;
         const colour = colourOf((g.style || {}).color) || "rgba(120, 120, 120, 0.6)";
-        out.push({ from, to: Number.isFinite(to) ? to : from, label: (isObject(g.label) && g.label.text) || g.name || "", colour, band: Number.isFinite(to) && to !== from });
+        // Width and the label's side as ArcGIS writes them (driven 2026-12-16, ADR-356): `style.width`, `label.horizontalAlignment`.
+        out.push({ from, to: Number.isFinite(to) ? to : from, label: (isObject(g.label) && g.label.text) || g.name || "", colour, band: Number.isFinite(to) && to !== from,
+          width: Number((g.style || {}).width) > 0 ? Math.min(10, Number(g.style.width)) : 1.5, right: isObject(g.label) && g.label.horizontalAlignment === "right",
+          hover: typeof g.name === "string" ? g.name : "" });
       }
       return out;
     }
@@ -1002,9 +1005,89 @@
       if (!Number.isFinite(from)) continue;
       const to = g.toValue === undefined || g.toValue === null ? from : Number(g.toValue);
       out.push({ from, to: Number.isFinite(to) ? to : from, label: typeof g.label === "string" ? g.label : "",
-        colour: g.lineColor || g.color || g.fillColor || "rgba(120, 120, 120, 0.6)", band: Number.isFinite(to) && to !== from });
+        colour: g.lineColor || g.color || g.fillColor || "rgba(120, 120, 120, 0.6)", band: Number.isFinite(to) && to !== from,
+        width: Number(g.lineThickness) > 0 ? Math.min(10, Number(g.lineThickness)) : 1.5, right: g.position === "right",
+        hover: typeof g.balloonText === "string" ? g.balloonText : "" });
     }
     return out;
+  }
+
+  /**
+   * A serial chart's two axes as the designer and the renderer use them (ADR-356): `{ category, value }`, each
+   * `{ title, titleSize, titleAngle, labels, labelSize, grid, gridColour }`, and on the value axis `minimum`, `maximum`
+   * and `integers`. The current family keeps them in `chartConfig.axes` (0 the category axis, 1 the value axis),
+   * as ArcGIS Dashboards wrote them when driven on 2026-12-16: a title's text in `title.content.text` and its turn in
+   * `angle` (270 up, 90 down), `minimum`, `maximum`, `integerOnlyValues`, `labels.visible`, a `grid` line. The classic
+   * one keeps `categoryAxis` and `valueAxis` (281 of 285 corpus charts): `title`, `titleFontSize`, `titleRotation`,
+   * `labelsEnabled`, `fontSize`, `gridAlpha`, `gridColor`, `minimum`, `maximum`, `integersOnly`.
+   */
+  function chartAxes(w) {
+    const cfg = isObject(w && w.chartConfig) ? w.chartConfig : null;
+    const num = v => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+    const current = a => {
+      const title = isObject(a.title) && a.title.visible !== false && isObject(a.title.content) ? a.title.content : {};
+      const labels = isObject(a.labels) ? a.labels : {};
+      const grid = isObject(a.grid) ? a.grid : null;
+      const gridColour = grid ? colourOf(grid.color) : null;
+      return {
+        title: typeof title.text === "string" ? title.text : "",
+        titleSize: num(isObject(title.font) ? title.font.size : null),
+        titleAngle: num(title.angle),
+        labels: labels.visible !== false && a.visible !== false,
+        labelSize: num(isObject(labels.content) && isObject(labels.content.font) ? labels.content.font.size : null),
+        // No grid written is ArcGIS's default, which draws one; one written with no width or a clear colour draws none.
+        grid: !grid || (grid.visible !== false && Number(grid.width ?? 1) > 0 && !(Array.isArray(grid.color) && Number(grid.color[3]) === 0)),
+        gridColour,
+        minimum: num(a.minimum), maximum: num(a.maximum), integers: a.integerOnlyValues === true,
+      };
+    };
+    const classic = a => ({
+      title: typeof a.title === "string" ? a.title : "",
+      titleSize: num(a.titleFontSize),
+      titleAngle: num(a.titleRotation),
+      labels: a.labelsEnabled !== false,
+      labelSize: num(a.fontSize),
+      grid: a.gridAlpha === undefined ? true : Number(a.gridAlpha) > 0,
+      gridColour: typeof a.gridColor === "string" ? a.gridColor : null,
+      minimum: num(a.minimum), maximum: num(a.maximum), integers: a.integersOnly === true,
+    });
+    const axes = cfg ? list(cfg.axes) : [];
+    const pick = (i, legacy) => (cfg && isObject(axes[i]) ? current(axes[i]) : isObject(w && w[legacy]) ? classic(w[legacy]) : current({}));
+    const out = { category: pick(0, "categoryAxis"), value: pick(1, "valueAxis") };
+    // A minimum above the maximum is no range: both are dropped, and the axis follows the data.
+    if (out.value.minimum !== null && out.value.maximum !== null && out.value.minimum >= out.value.maximum) out.value.minimum = out.value.maximum = null;
+    return out;
+  }
+
+  /**
+   * Ticks for a value axis an author may have bounded (ADR-356): the data's own ticks, cut to the bounds, with each
+   * bound itself a tick. `{ ticks, lo, hi }`.
+   */
+  function boundedTicks(min, max, count, integer, axis) {
+    const lo = axis && axis.minimum !== null && axis.minimum !== undefined ? axis.minimum : min;
+    const hi = axis && axis.maximum !== null && axis.maximum !== undefined ? axis.maximum : max;
+    // A bounded axis need not reach zero (8 to 14), so its ticks are stepped over its own range, in whole steps of 1, 2
+    // or 5 times a power of ten; an unbounded one keeps the data's ticks, which start at zero.
+    const bounded = !!axis && ((axis.minimum !== null && axis.minimum !== undefined) || (axis.maximum !== null && axis.maximum !== undefined));
+    let t;
+    if (bounded) {
+      const a = Math.min(lo, hi), b = Math.max(lo, hi);
+      const raw = (b - a || 1) / Math.max(1, count + 1);
+      const power = 10 ** Math.floor(Math.log10(raw));
+      let step = [1, 2, 5, 10].map(m => m * power).find(x => x >= raw) || raw;
+      if (integer || (axis && axis.integers)) step = Math.max(1, Math.round(step));
+      t = [];
+      for (let v = Math.ceil(a / step) * step; v <= b + step / 1e6; v += step) t.push(Number(v.toPrecision(12)));
+    } else {
+      t = ticks(Math.min(lo, hi), Math.max(lo, hi), count, integer || !!(axis && axis.integers));
+    }
+    const fixedLo = axis && axis.minimum !== null && axis.minimum !== undefined;
+    const fixedHi = axis && axis.maximum !== null && axis.maximum !== undefined;
+    if (fixedLo) t = [lo, ...t.filter(v => v > lo)];
+    if (fixedHi) t = [...t.filter(v => v < hi), hi];
+    if (axis && axis.integers) t = t.filter(v => Number.isInteger(v));
+    if (t.length < 2) t = [lo, hi];
+    return { ticks: t, lo: t[0], hi: t[t.length - 1] };
   }
 
   /** A date category axis: `{ period }` in amCharts' letters (`YYYY`, `MM`, `DD`, `hh`, `mm`, `ss`), or null. */
@@ -2719,7 +2802,7 @@
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,
     runFormatting, formattingScript,
-    selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, nearestReadable, cardInk, roving,
+    selectionSummary, activeFilters, selectionText, ticks, labelStep, chooseGroupField, rgbOf, contrast, readableColour, nearestReadable, cardInk, chartAxes, boundedTicks, roving,
     plan, colourOf, categoryLabel, chartSpec, chartPoints, chartTable, stackedSpans, periodKey, periodLabel, periodRange, seriesKind, gaugeSpec, indicatorSpec, indicatorSettings, indicatorIcon, themeFromResource, widgetColours, tableColumns,
     isNumberSelector, numberSelectorSpec, checkBands, checkNumberSelector, clampEnd, thresholdScript, isThresholdScript, selectionShape, spatialFilter, geometryTypeOf, numberSelection, numberDefault, itemContext,
     prefixesOf, formatNumber, isYearField, thresholdColour,

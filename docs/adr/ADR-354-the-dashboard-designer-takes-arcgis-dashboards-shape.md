@@ -168,7 +168,7 @@ pane, the selected widget and an open dialog's snapshot live in the page and are
 **Depends on**: [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md) (the runtime and the format the designer
 writes), [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) (Dashboards as an app).
 
-**Depended on by**: —
+**Depended on by**: [ADR-356](ADR-356-the-dashboard-builder-takes-arcgis-dashboards-controls.md).
 
 ## 9. Revisit triggers
 

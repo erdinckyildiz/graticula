@@ -1177,6 +1177,76 @@
   }
 
   /**
+   * The rows behind a widget: what it draws (`summary`), or the features under every filter on it now (`data`),
+   * at most `cap` of them. The CSV download and the designer's data table under the preview both read this.
+   */
+  // Each drawing's clip path gets its own id: the configure dialog's preview draws a widget the canvas also draws,
+  // and url(#id) finds the first element with that id in the document (ux review of ADR-356, finding 1).
+  let clipSeq = 0;
+
+  async function widgetRows(widget, kind, cap) {
+    const plan = D.plan(widget);
+    const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
+    if (!entry) throw new Error("this widget reads no data");
+    let columns, rows, capped = false;
+    if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
+      const got = await answer(widget, entry);
+      if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
+      const info = got.layer && got.layer.info;
+      rows = (got.rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cellValue(info, k, v)])));
+      columns = Object.keys(rows[0] || {}).map(k => ({ name: k, label: (fieldOf(info, k) || {}).alias || k }));
+    } else {
+      const ds = entry.dataset;
+      const layer = await layerFor(ds.source);
+      const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
+      if (condition.waiting) throw new Error(`choose something in ${condition.waiting} first`);
+      const where = D.and(layer.definitionExpression, condition.where);
+      const fields = ((layer.info && layer.info.fields) || []).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
+      const features = [];
+      for (let offset = 0; offset < cap;) {
+        const params = { f: "json", where, outFields: fields.map(f => f.name).join(",") || "*", returnGeometry: "false",
+          resultOffset: String(offset), resultRecordCount: String(Math.min(2000, cap - offset)),
+          orderByFields: (layer.info && layer.info.objectIdField) || "" };
+        Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
+        const page = await api(`${layer.url}/query`, params);
+        const got = page.features || [];
+        features.push(...got);
+        offset += got.length;
+        if (!page.exceededTransferLimit || !got.length) break;
+        if (offset >= cap) capped = true;
+      }
+      columns = fields.map(f => ({ name: f.name, label: f.alias || f.name }));
+      rows = features.map(x => Object.fromEntries(fields.map(f => [f.name, cellValue(layer.info, f.name, valueOf(x.attributes || {}, f.name))])));
+    }
+    return { columns, rows, capped };
+  }
+
+  /** The designer's data table (ADR-356): the rows a widget draws, as a table under its preview. */
+  async function dataTable(id, host, cap = 100) {
+    const widget = state.model && state.model.widgets.get(id);
+    host.innerHTML = "";
+    if (!widget || !D.plan(widget).length) { host.innerHTML = `<p class="dbTableNote">This widget reads no data.</p>`; return; }
+    try {
+      const { columns, rows } = await widgetRows(widget, "summary", cap);
+      if (!rows.length) { host.innerHTML = `<p class="dbTableNote">No rows.</p>`; return; }
+      const shown = rows.slice(0, cap);
+      const stats = ((widget.datasets || []).find(d => d.name === "main") || {}).statisticDefinitions || [];
+      const STAT = { count: "Count", sum: "Sum", avg: "Average", min: "Minimum", max: "Maximum", stddev: "Standard deviation", var: "Variance" };
+      for (const c of columns) {
+        const st = stats.find(x => x.outStatisticFieldName === c.name);
+        if (st) c.label = `${STAT[st.statisticType] || st.statisticType} of ${st.onStatisticField}`;
+        c.num = shown.every(r => r[c.name] === null || r[c.name] === undefined || r[c.name] === "" || typeof r[c.name] === "number" || /^[-+−]?[\d.,\s\u00a0\u202f]+%?$/.test(String(r[c.name])));
+      }
+      const esc = v => String(v === null || v === undefined ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      host.innerHTML = `<table class="dbDataTable"><thead><tr>${columns.map(c => `<th scope="col"${c.num ? ' class="num"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead>
+        <tbody>${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(r[c.name])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        <p class="dbTableNote">${rows.length > cap ? `The first ${cap.toLocaleString(LOCALE)} of ${rows.length.toLocaleString(LOCALE)} rows.` : `${rows.length.toLocaleString(LOCALE)} row${rows.length === 1 ? "" : "s"}.`}</p>`;
+    } catch (e) {
+      host.innerHTML = `<p class="dbTableNote">${String((e && e.message) || e).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</p>`;
+    }
+  }
+
+  /**
    * Downloads a widget's data as CSV (the dataset's `allowSourceDownload`, 57 datasets of the corpus) or its summary
    * (`allowSummaryDownload`, 65): the features under every filter on it now, or the rows the widget draws.
    */
@@ -1186,39 +1256,7 @@
     button.disabled = true;
     button.textContent = "Preparing…";
     try {
-      const plan = D.plan(widget);
-      const entry = plan.find(p => p.dataset && p.dataset.name === "main") || plan[0];
-      if (!entry) throw new Error("this widget reads no data");
-      let columns, rows, capped = false;
-      if (kind === "summary" || entry.kind === "arcade" || entry.kind === "static") {
-        const got = await answer(widget, entry);
-        if (got.waiting) throw new Error(`choose something in ${got.waiting} first`);
-        const info = got.layer && got.layer.info;
-        rows = (got.rows || []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cellValue(info, k, v)])));
-        columns = Object.keys(rows[0] || {}).map(k => ({ name: k, label: (fieldOf(info, k) || {}).alias || k }));
-      } else {
-        const ds = entry.dataset;
-        const layer = await layerFor(ds.source);
-        const condition = D.datasetCondition(state.model, widget.id, ds.name, state.selections, { wiring: state.wiring, extents: state.extents });
-        if (condition.waiting) throw new Error(`choose something in ${condition.waiting} first`);
-        const where = D.and(layer.definitionExpression, condition.where);
-        const fields = ((layer.info && layer.info.fields) || []).filter(f => !/Geometry|Blob|Raster|Xml/.test(f.type));
-        const features = [];
-        for (let offset = 0; offset < DOWNLOAD_CAP;) {
-          const params = { f: "json", where, outFields: fields.map(f => f.name).join(",") || "*", returnGeometry: "false",
-            resultOffset: String(offset), resultRecordCount: String(Math.min(2000, DOWNLOAD_CAP - offset)),
-            orderByFields: (layer.info && layer.info.objectIdField) || "" };
-          Object.assign(params, D.spatialFilter(condition.envelope, condition.shape));
-          const page = await api(`${layer.url}/query`, params);
-          const got = page.features || [];
-          features.push(...got);
-          offset += got.length;
-          if (!page.exceededTransferLimit || !got.length) break;
-          if (offset >= DOWNLOAD_CAP) capped = true;
-        }
-        columns = fields.map(f => ({ name: f.name, label: f.alias || f.name }));
-        rows = features.map(x => Object.fromEntries(fields.map(f => [f.name, cellValue(layer.info, f.name, valueOf(x.attributes || {}, f.name))])));
-      }
+      const { columns, rows, capped } = await widgetRows(widget, kind, DOWNLOAD_CAP);
       // A byte-order mark, so a spreadsheet opens the file as UTF-8.
       const blob = new Blob(["\ufeff", D.csv(columns, rows)], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
@@ -1577,6 +1615,9 @@
       ? new Set(sel.min !== undefined && sel.min !== null && sel.min !== "" ? [D.periodKey(Number(sel.min), spec.dateAxis.period, timeZone)] : [])
       : selectedValues(widget);
     const showLegend = spec.legend || series.length > 1;
+    // The author's axes (ADR-356): titles, bounds, whole numbers, labels and grid lines, as ArcGIS draws them.
+    const axes = D.chartAxes(widget.raw);
+    const clipId = `dbClip-${String(widget.id).replace(/[^A-Za-z0-9_-]/g, "")}-${++clipSeq}`;
     const legend = showLegend ? `<ul class="dbLegend" aria-label="Series">${series.map(x => `<li><span><span class="dbSwatch${x.kind === "bar" ? "" : " line"}" style="background:${x.colour}"></span> ${h(x.name)}</span></li>`).join("")}</ul>` : "";
 
     sized(body, (W, Hall) => {
@@ -1592,11 +1633,18 @@
         for (const l of lines) if (l.key in c.values) all.push(c.values[l.key]);
       }
       for (const g of spec.guides) all.push(g.from, g.to);
-      const whole = !hundred && (all.every(v => Number.isInteger(v)) || statType === "count");
-      const scaleTicks = D.ticks(Math.min(0, ...all), Math.max(hundred ? 100 : 0, ...all), flat ? 3 : 4, whole);
+      const whole = !hundred && (all.every(v => Number.isInteger(v)) || statType === "count" || axes.value.integers);
+      const bounded = D.boundedTicks(Math.min(0, ...all), Math.max(hundred ? 100 : 0, ...all), flat ? 3 : 4, whole, hundred ? null : axes.value);
+      const scaleTicks = bounded.ticks;
       const tickText = scaleTicks.map(v => (hundred ? `${Math.round(v)} %` : fmt(v)));
-      const padL = flat ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8);
-      const padB = flat ? 22 : 34, padT = flat ? 10 : 20, padR = flat ? 40 : 14;
+      // An axis title takes a line of its own beside or under the plot; hidden labels give their room back.
+      const valueTitle = axes.value.title.trim(), categoryTitle = axes.category.title.trim();
+      const titleRoom = size => Math.max(14, Number(size) || 12) + 6;
+      const tickRoom = axes.value.labels ? Math.max(28, Math.max(...tickText.map(t => t.length)) * 6.5 + 8) : 10;
+      const catRoom = axes.category.labels ? Math.min(140, Math.max(48, longest * 6.5 + 10), W * 0.4) : 10;
+      const padL = (flat ? catRoom : tickRoom) + ((flat ? categoryTitle : valueTitle) ? titleRoom(flat ? axes.category.titleSize : axes.value.titleSize) : 0);
+      const padB = (flat ? (axes.value.labels ? 22 : 8) : (axes.category.labels ? 34 : 10)) + ((flat ? valueTitle : categoryTitle) ? titleRoom(flat ? axes.value.titleSize : axes.category.titleSize) : 0);
+      const padT = flat ? 10 : 20, padR = flat ? 40 : 14;
       const iw = Math.max(10, W - padL - padR), ih = Math.max(10, H - padT - padB);
       const lo = scaleTicks[0], hi = scaleTicks[scaleTicks.length - 1];
       const span = hi - lo || 1;
@@ -1607,12 +1655,29 @@
       const scale = v => ((v - lo) / span) * (flat ? iw : ih);
       const yOf = v => padT + ih - scale(v);
       let grid = "";
+      const gridStroke = axes.value.gridColour ? safeColour(axes.value.gridColour) : "var(--rule)";
+      const tickY = flat ? H - padB + 16 : 0;
       scaleTicks.forEach((t, i) => {
         const at = scale(t);
+        // The zero line is drawn even with the grid off: it is where the bars stand.
+        const line = axes.value.grid || t === 0;
+        const stroke = t === 0 ? "var(--rule-strong)" : gridStroke;
+        const label = axes.value.labels ? tickText[i] : "";
         grid += flat
-          ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${(padL + at).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h(tickText[i])}</text>`
-          : `<line x1="${padL}" x2="${padL + iw}" y1="${yOf(t).toFixed(1)}" y2="${yOf(t).toFixed(1)}" stroke="${t === 0 ? "var(--rule-strong)" : "var(--rule)"}"/><text x="${padL - 6}" y="${(yOf(t) + 4).toFixed(1)}" text-anchor="end">${h(tickText[i])}</text>`;
+          ? `${line ? `<line x1="${(padL + at).toFixed(1)}" x2="${(padL + at).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${stroke}"/>` : ""}${label ? `<text x="${(padL + at).toFixed(1)}" y="${tickY}" text-anchor="middle">${h(label)}</text>` : ""}`
+          : `${line ? `<line x1="${padL}" x2="${padL + iw}" y1="${yOf(t).toFixed(1)}" y2="${yOf(t).toFixed(1)}" stroke="${stroke}"/>` : ""}${label ? `<text x="${(tickRoom ? padL - 6 : padL).toFixed(1)}" y="${(yOf(t) + 4).toFixed(1)}" text-anchor="end">${h(label)}</text>` : ""}`;
       });
+      // The category axis's grid: a line between categories, when the author asked for one.
+      if (axes.category.grid && !flat && axes.category.gridColour) {
+        for (let ci = 1; ci < categories.length; ci++) grid += `<line x1="${(padL + ci * band).toFixed(1)}" x2="${(padL + ci * band).toFixed(1)}" y1="${padT}" y2="${padT + ih}" stroke="${safeColour(axes.category.gridColour)}"/>`;
+      }
+      const sizeOf = v => (Number(v) > 0 ? ` font-size="${Math.min(40, Number(v))}"` : "");
+      const vTitle = valueTitle ? (flat
+        ? `<text class="axisTitle" x="${(padL + iw / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle"${sizeOf(axes.value.titleSize)}>${h(valueTitle)}</text>`
+        : `<text class="axisTitle" transform="translate(${(titleRoom(axes.value.titleSize) - 6).toFixed(1)} ${(padT + ih / 2).toFixed(1)}) rotate(${axes.value.titleAngle === 90 ? 90 : -90})" text-anchor="middle"${sizeOf(axes.value.titleSize)}>${h(valueTitle)}</text>`) : "";
+      const cTitle = categoryTitle ? (flat
+        ? `<text class="axisTitle" transform="translate(${(titleRoom(axes.category.titleSize) - 6).toFixed(1)} ${(padT + ih / 2).toFixed(1)}) rotate(-90)" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`
+        : `<text class="axisTitle" x="${(padL + iw / 2).toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle"${sizeOf(axes.category.titleSize)}>${h(categoryTitle)}</text>`) : "";
       // Guides: a line at a value or a band between two, under the marks, with its label at the left.
       let guides = "";
       for (const g of spec.guides) {
@@ -1623,8 +1688,8 @@
         } else {
           const a = yOf(Math.max(g.from, g.to)), b = yOf(Math.min(g.from, g.to));
           guides += g.band ? `<rect x="${padL}" y="${a.toFixed(1)}" width="${iw}" height="${Math.max(1, b - a).toFixed(1)}" fill="${safeColour(g.colour)}"/>`
-            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-          if (g.label) guides += `<text x="${padL + 4}" y="${(a - 3).toFixed(1)}">${h(g.label)}</text>`;
+            : `<line x1="${padL}" x2="${padL + iw}" y1="${a.toFixed(1)}" y2="${a.toFixed(1)}" stroke="${safeColour(g.colour)}" stroke-width="${g.width || 1.5}">${g.hover ? `<title>${h(g.hover)}</title>` : ""}</line>`;
+          if (g.label) guides += g.right ? `<text x="${padL + iw - 4}" y="${(a - 4).toFixed(1)}" text-anchor="end">${h(g.label)}</text>` : `<text x="${padL + 4}" y="${(a - 4).toFixed(1)}">${h(g.label)}</text>`;
         }
       }
       let marks = "";
@@ -1674,7 +1739,7 @@
         }
       });
       const step = flat ? D.labelStep(categories.length, ih, 1, 14) : D.labelStep(categories.length, iw, longest);
-      const labels = categories.map((c, ci) => {
+      const labels = !axes.category.labels ? "" : categories.map((c, ci) => {
         if (ci % step) return "";
         const mid = ci * band + band / 2;
         const room = flat ? Math.floor((padL - 10) / 6.5) : Math.max(4, Math.floor((band * step - 8) / 6.5));
@@ -1683,7 +1748,10 @@
           ? `<text x="${padL - 6}" y="${(padT + mid + 4).toFixed(1)}" text-anchor="end"><title>${h(c.label)}</title>${h(text)}</text>`
           : `<text x="${(padL + mid).toFixed(1)}" y="${H - padB + 16}" text-anchor="middle"><title>${h(c.label)}</title>${h(text)}</text>`;
       }).join("");
-      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(D.stripTags(widget.caption) || widget.name || "Serial chart")}">${grid}${guides}${marks}${labels}</svg>${legend}</div>`);
+      // Marks outside an author's bounds are cut at the plot's edge, as ArcGIS cuts them.
+      const clip = `<clipPath id="${clipId}"><rect x="${padL}" y="${padT}" width="${iw}" height="${ih}"/></clipPath>`;
+      const name = (typeof widget.raw.accessibleName === "string" && widget.raw.accessibleName.trim()) || D.stripTags(widget.caption) || widget.name || "Serial chart";
+      fill(body, `<div class="dbChart"><svg class="plot" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="none" style="height:${H.toFixed(0)}px;flex:none" role="group" aria-label="${h(name)}"><defs>${clip}</defs><g${sizeOf(axes.value.labelSize)}>${grid}</g><g clip-path="url(#${clipId})">${guides}${marks}</g><g${sizeOf(axes.category.labelSize)}>${labels}</g>${vTitle}${cTitle}</svg>${legend}</div>`);
     });
 
     if (pickable) {
@@ -2867,7 +2935,7 @@
   }
 
   const page = {
-    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview,
+    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;
