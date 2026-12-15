@@ -30,8 +30,11 @@
       const headers = { Accept: "application/json", ...(options.headers || {}) };
       let token = typeof wmToken !== "undefined" ? wmToken : null;
       if (!token) { try { token = sessionStorage.getItem("gis-token"); } catch { /* storage refused */ } }
-      if (token) headers.Authorization = "Bearer " + token;
-      const response = await fetch(path, { ...options, headers });
+      // The session token stays on this server: an address on another origin goes without it, and without cookies.
+      let own = false;
+      try { own = new URL(path, location.href).origin === location.origin; } catch { /* not an address */ }
+      if (token && own) headers.Authorization = "Bearer " + token;
+      const response = await fetch(path, own ? { ...options, headers } : { ...options, headers, credentials: "omit" });
       const text = await response.text();
       let body = null;
       try { body = text ? JSON.parse(text) : null; } catch { /* not json */ }

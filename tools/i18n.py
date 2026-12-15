@@ -85,6 +85,13 @@ def is_word(text, markup=False):
         return False
     if re.search(r"\[[\w\-]+\]", t) and re.fullmatch(r"[\w\-\s,\[\]=\"'.#:>()]+", t):
         return False
+    # A list of CSS selectors with a class or an id in it ("a, input, .ddStrip"), and a class attribute's words led by
+    # a camel-case class name ("ddTarget inline"): code, never read (2026-12-14).
+    parts = [x.strip() for x in t.split(",")]
+    if len(parts) > 1 and all(re.fullmatch(r"[.#]?[A-Za-z][\w\-]*", x) for x in parts) and any(x[0] in ".#" for x in parts):
+        return False
+    if re.fullmatch(r"[a-z]+[A-Z][A-Za-z0-9]*( [a-z][\w\-]*)*", t):
+        return False
     # CSS, SQL and markup fragments.
     if re.search(r"^\s*[a-z\-]+\s*:\s*[^ ]+;|\bSELECT\b.*\bFROM\b|^<|^&\w+;$|^\w+\(.*\)$", t):
         return False

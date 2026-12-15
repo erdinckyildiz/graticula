@@ -170,38 +170,94 @@
     return out;
   }
 
-  // --------------------------------------------------------------------------------------------- the panel
+  // --------------------------------------------------------------------------------------------- the shell (ADR-354)
 
   const phone = () => window.matchMedia("(max-width: 760px)").matches;
+
+  /** The rail's icons: 20 px, drawn in the current colour. */
+  const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+  const ICON = {
+    add: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+    layout: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M10 10v10"/>'),
+    theme: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/>'),
+    settings: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+    save: svg('<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
+    done: svg('<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'),
+    move: svg('<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'),
+    gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
+    copy: svg('<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
+    trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  };
+
+  // One line drawing per kind for the Add picker (ADR-355): written for this page, 24 × 24, the stroke of the rail's.
+  const KIND_ICON = {
+    indicatorWidget: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M10 8.5 9 15.5M15 8.5l-1 7M7.5 10.5h9M7 13.5h9"/>'),
+    serialChartWidget: svg('<path d="M3 20h18M6 20v-6M10 20V8M14 20v-9M18 20V5"/>'),
+    pieChartWidget: svg('<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'),
+    gaugeWidget: svg('<path d="M2.5 17.5a9.5 9.5 0 1 1 19 0"/><path d="M12 17.5l4.5-6"/><circle cx="12" cy="17.5" r="1.4"/><path d="M2.5 17.5h3M18.5 17.5h3"/>'),
+    listWidget: svg('<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'),
+    tableWidget: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M3 14.5h18M9 9v11M15 9v11"/>'),
+    detailsWidget: svg('<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+    mapWidget: svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>'),
+    legendWidget: svg('<rect x="4" y="5" width="4" height="4" rx=".8"/><rect x="4" y="15" width="4" height="4" rx=".8"/><path d="M11 7h9M11 17h9"/>'),
+    richTextWidget: svg('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'),
+    embeddedContentWidget: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8h18M9.5 12.5 7 15l2.5 2.5M14.5 12.5 17 15l-2.5 2.5"/>'),
+    categorySelectorWidget: svg('<path d="M4 5h16l-6 7v6l-4 2v-8z"/>'),
+    numericSelectorWidget: svg('<path d="M3 8h18M3 16h18"/><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="16" r="2.6"/>'),
+    dateSelectorWidget: svg('<rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2"/>'),
+  };
+
+  /** The rail's panes, in ArcGIS's order (INFERRED: its *Time and Region* has no setting here, so *Dashboard* takes its place). */
+  const PANES = [["add", "Add element", ICON.add], ["layout", "Layout", ICON.layout], ["theme", "Theme", ICON.theme], ["settings", "Dashboard", ICON.settings]];
+  // Whole sentences for each side, never a side word glued between names: a translation needs the sentence.
+  const SAY_SIDE = {
+    addLabel: (side, ref) => ({ above: `Add an element above “${ref}”`, below: `Add an element below “${ref}”`, left: `Add an element left of “${ref}”`, right: `Add an element right of “${ref}”` })[side],
+    moveLabel: (side, it, ref) => ({ above: `Move “${it}” above “${ref}”`, below: `Move “${it}” below “${ref}”`, left: `Move “${it}” left of “${ref}”`, right: `Move “${it}” right of “${ref}”` })[side],
+    moved: (side, it, ref) => ({ above: `“${it}” moved above “${ref}”. Not saved yet.`, below: `“${it}” moved below “${ref}”. Not saved yet.`, left: `“${it}” moved left of “${ref}”. Not saved yet.`, right: `“${it}” moved right of “${ref}”. Not saved yet.` })[side],
+  };
+
+  /** One line on what each kind is for, in the element picker. */
+  const KIND_HINTS = {
+    indicatorWidget: "One number: a count, a sum or an average", serialChartWidget: "Bars or lines over categories or dates",
+    pieChartWidget: "Parts of a whole", gaugeWidget: "A value against a range", listWidget: "Features as rows of text",
+    tableWidget: "Features in columns", detailsWidget: "One feature's attributes and media", mapWidget: "A web map",
+    legendWidget: "The legend of a map on this dashboard", richTextWidget: "Text and images you write",
+    embeddedContentWidget: "A web page, an image or a video", categorySelectorWidget: "Filters by the values of a field",
+    numericSelectorWidget: "Filters by a number or a range", dateSelectorWidget: "Filters by dates",
+  };
+
+  let pane = null;          // the open pane of the rail, or none
+  let layoutTab = "body";   // the Layout pane's tab
+  let moving = null;        // the widget being moved, while the places it can go are shown
+  let dropped = false;      // a drag that ended on a + (else dragend says Not moved)
+  let config = null;        // the open configuration: { id, json, dirty, opener, isNew } — what Cancel goes back to
 
   function open(p) {
     page = p;
     page.state.onSelectWidget = id => {
       chosen = id;
       markChosen();
-      // On a phone the panel is below the dashboard: the chosen widget's form is brought into view (UX review, 2026-12-09).
-      draw().then(() => { if (phone()) $("ddWidget")?.scrollIntoView({ block: "start" }); });
+      if (pane === "layout") draw();
     };
+    page.state.onRendered = decorate;
+    page.state.onAddFirst = () => openPicker({ where: "end" });
     $("dbDesign").hidden = false;
-    if (!$("ddJump") && $("dbActions")) {
-      const jump = document.createElement("button");
-      jump.type = "button";
-      jump.id = "ddJump";
-      jump.className = "ddPhoneOnly";
-      jump.textContent = "Design panel";
-      jump.addEventListener("click", () => { $("dbDesign").scrollIntoView({ block: "start" }); $("dbDesignTitle")?.setAttribute("tabindex", "-1"); ($("ddSave") || $("dbDesign")).focus(); });
-      $("dbActions").appendChild(jump);
-    }
+    document.addEventListener("keydown", onKey);
     loadChoices().then(draw);
     draw();
     window.addEventListener("beforeunload", warnUnsaved);
   }
 
   function close() {
-    $("ddJump")?.remove();
     $("dbDesign").hidden = true;
     $("dbDesign").innerHTML = "";
-    if (page) page.state.onSelectWidget = null;
+    for (const id of ["ddConfig", "ddPicker"]) { const d = $(id); if (d) { if (d.open) d.close(); d.remove(); } }
+    config = null;
+    moving = null;
+    pane = null;
+    document.body.classList.remove("ddPaneOpen");
+    document.removeEventListener("keydown", onKey);
+    if (page) { page.state.onSelectWidget = null; page.state.onRendered = null; page.state.onAddFirst = null; }
     // Never dropped while something is unsaved (UX review D1): the page asks before it closes the designer that way.
     if (!dirty) window.removeEventListener("beforeunload", warnUnsaved);
   }
@@ -210,6 +266,17 @@
     if (!dirty) return;
     e.preventDefault();
     e.returnValue = "";
+  }
+
+  /** Escape leaves a move; the dialogs handle their own. */
+  function onKey(e) {
+    if (e.key === "Escape" && moving && !$("ddConfig")?.open && !$("ddPicker")?.open) {
+      const id = moving;
+      moving = null;
+      showTargets();
+      tell("Not moved.");
+      frameButton("ddMove", id)?.focus();
+    }
   }
 
   function markChosen() {
@@ -227,21 +294,30 @@
     }
   }
 
-  /** Something changed: the dashboard is drawn again and the panel says it is unsaved. */
+  /** Save shows whether there is something to save: a dot, and "Not saved" in its name. */
+  function showSaveState() {
+    const save = $("ddSave");
+    if (!save) return;
+    if (dirty || typed) save.removeAttribute("aria-disabled"); else save.setAttribute("aria-disabled", "true");
+    const dot = save.querySelector(".ddDot");
+    if (dot) dot.hidden = !(dirty || typed);
+  }
+
+  /** Something changed: the dashboard is drawn again, the open preview with it, and the designer says it is unsaved. */
   function changed(text = "Changed. Not saved yet.", keepUndo = false) {
     dirty = true;
     typed = false;
     page.render();
     markChosen();
+    if (config && $("ddPreview")) page.preview(config.id, $("ddPreview"));
     tell(text);
-    const save = $("ddSave");
-    if (save) save.removeAttribute("aria-disabled");
+    showSaveState();
     if ($("ddSaved")) $("ddSaved").textContent = "Not saved";
     if (!keepUndo) { undoable = null; if ($("ddUndo")) $("ddUndo").hidden = true; }
     window.addEventListener("beforeunload", warnUnsaved);
   }
 
-  /** What Remove took away, until the next change: the whole JSON before it, and the widget's name and id. */
+  /** What Delete took away, until the next change: the whole JSON before it, and the widget's name and id. */
   let undoable = null;
 
   function undo() {
@@ -250,7 +326,7 @@
     chosen = undoable.id;
     const name = undoable.name;
     changed(`“${name}” is back. Not saved yet.`);
-    draw().then(() => $(`ddPick-${chosen}`)?.focus());
+    draw().then(() => frameButton("ddCfg", chosen)?.focus());
   }
 
   function tell(text, bad = false) {
@@ -274,80 +350,588 @@
   }
 
   const widgetById = (raw, id) => allWidgets(raw).find(w => w.id === id) || null;
+  const nameOf = w => (w && (w.name || D.typeName(w.type))) || "";
+  /** A control the canvas drew on a widget's frame: Move, Configure, Duplicate or Delete. */
+  const frameButton = (kind, id) => (id ? document.getElementById(`${kind}-${id}`) : null);
 
   /**
-   * Draws the panel. The control that had focus gets it back (the first of the two faults every new screen has), and
-   * every sentence the panel says after an action is in a live region.
+   * Draws the rail, the open pane and the open configuration. The control that had focus gets it back (the first of
+   * the two faults every new screen has), and every sentence after an action is said in a live region that already
+   * existed (the second).
    */
   async function draw() {
     if (!page) return;
-    const panel = $("dbDesign");
-    const had = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.id : null;
+    const active = document.activeElement;
+    const inDesigner = active && ($("dbDesign").contains(active) || ($("ddConfig") && $("ddConfig").contains(active)));
+    const had = inDesigner ? active.id : null;
     const raw = page.state.raw;
-    const { view } = D.containers(raw);
-    const header = view.header || raw.headerPanel || null;
     const widgets = allWidgets(raw);
     if (chosen && !widgets.some(w => w.id === chosen)) chosen = null;
-    const w = chosen ? widgetById(raw, chosen) : null;
-    const theme = typeof raw.theme === "string" ? raw.theme : (raw.theme && raw.theme.id) || "light";
+    if (config && !widgetById(raw, config.id)) closeConfig();
+    if (!$("ddRail")) buildShell();
+    for (const [k] of PANES) $(`ddRail-${k}`).setAttribute("aria-expanded", String(pane === k));
+    $("ddPane").hidden = !pane;
+    document.body.classList.toggle("ddPaneOpen", !!pane);
+    $("ddPaneTitle").textContent = pane ? PANES.find(x => x[0] === pane)[1] : "";
+    $("ddBody").innerHTML = pane ? paneHtml(raw) : "";
+    if (config) await drawConfig(raw);
+    if (had && $(had)) $(had).focus({ preventScroll: true });
+    wire(document.body);
+    wirePane(raw);
+    decorate();
+  }
 
-    // The heading, Save, Done and the live status are drawn once and kept, so that a sentence said after a redraw lands
-    // in a live region that already existed (the second of the two faults every new screen has).
-    // The head stays in view while the panel scrolls (at the bottom of the screen on a phone), as Map Viewer keeps
-    // "Not saved · Save" in its header (UX review D3).
-    if (!$("ddBody")) {
-      panel.innerHTML = `
-        <div class="ddHead">
-          <h2 id="dbDesignTitle">Design this dashboard</h2>
-          <div class="row">
-            <button type="button" class="primary" id="ddSave"${dirty ? "" : ' aria-disabled="true"'}>Save</button>
-            <span id="ddSaved" class="hint">${dirty ? "Not saved" : ""}</span>
-            <button type="button" id="ddDone">Done</button>
-          </div>
-          <p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p>
-          <button type="button" id="ddUndo" hidden>Undo</button>
-        </div>
-        <div id="ddBody"></div>`;
-      $("ddSave").addEventListener("click", save);
-      // A press on Save keeps focus where it was, so the field being typed in does not blur — and redraw the page —
-      // between the press and the click, which lost the click (UX review, 2026-12-09); save() reads that field itself.
-      $("ddSave").addEventListener("mousedown", e => e.preventDefault());
-      // Typing makes the form unsaved at once, not only when the field is left (the same review).
-      panel.addEventListener("input", e => {
-        if (!e.target.closest("#ddBody")) return;
-        typed = true;
-        $("ddSave").removeAttribute("aria-disabled");
-        if ($("ddSaved")) $("ddSaved").textContent = "Not saved";
-        checkForm(panel);
+  function buildShell() {
+    $("dbDesign").innerHTML = `
+      <nav id="ddRail" aria-label="Designer">
+        ${PANES.map(([k, label, icon]) => `<button type="button" id="ddRail-${k}" class="ddRailBtn" aria-expanded="false" aria-controls="ddPane">${icon}<span>${label}</span></button>`).join("")}
+        <span class="ddRailGap"></span>
+        <button type="button" id="ddSave" class="ddRailBtn" aria-disabled="true">${ICON.save}<span>Save</span><span class="ddDot" hidden></span><span id="ddSaved" class="vh"></span></button>
+        <button type="button" id="ddDone" class="ddRailBtn">${ICON.done}<span>Done</span></button>
+      </nav>
+      <section id="ddPane" aria-labelledby="ddPaneTitle" hidden>
+        <div class="ddPaneHead"><h2 id="ddPaneTitle"></h2><button type="button" id="ddPaneClose" class="ddIcon" aria-label="Close the panel">×</button></div>
+        <div id="ddBody"></div>
+      </section>
+      <div class="ddStatus"><p id="dbDesignSays" role="status" aria-live="polite" class="${stateSaid.bad ? "bad" : ""}">${h(stateSaid.text)}</p><button type="button" id="ddUndo" hidden>Undo</button></div>`;
+    for (const [k] of PANES) {
+      $(`ddRail-${k}`).addEventListener("click", () => {
+        pane = pane === k ? null : k;
+        moving = null;
+        if (pane === "add") tell("Choose a + on the dashboard where the new element goes.");
+        draw();
       });
-      $("ddDone").addEventListener("click", done);
-      $("ddUndo").addEventListener("click", undo);
     }
-    $("ddBody").innerHTML = `
-      <fieldset><legend>Dashboard</legend>
-        <div class="field"><label for="ddTitle">Title</label><input id="ddTitle" type="text" maxlength="200" value="${h(header && header.title ? header.title : page.state.item.title || "")}"></div>
-        <div class="field"><label for="ddTheme">Theme</label><select id="ddTheme"><option value="light"${theme === "light" ? " selected" : ""}>Light</option><option value="dark"${theme === "dark" ? " selected" : ""}>Dark</option></select></div>
-        <div class="field"><label for="ddLinks">Links in the header</label><textarea id="ddLinks" rows="3" aria-describedby="ddLinksHint">${h(linksText(header))}</textarea>
+    $("ddPaneClose").addEventListener("click", () => {
+      const was = pane;
+      pane = null;
+      draw().then(() => $(`ddRail-${was}`)?.focus());
+    });
+    $("ddSave").addEventListener("click", save);
+    // A press on Save keeps focus where it was, so the field being typed in does not blur — and redraw the page —
+    // between the press and the click, which lost the click (UX review, 2026-12-09); save() reads that field itself.
+    $("ddSave").addEventListener("mousedown", e => e.preventDefault());
+    $("ddDone").addEventListener("click", done);
+    $("ddUndo").addEventListener("click", undo);
+    // Typing makes the dashboard unsaved at once, not only when the field is left (UX review, 2026-12-09).
+    $("dbDesign").addEventListener("input", e => { if (e.target.closest("#ddBody")) { typed = true; showSaveState(); } });
+    showSaveState();
+  }
+
+  /** The open pane's content. */
+  function paneHtml(raw) {
+    const { view } = D.containers(raw);
+    const header = view.header || raw.headerPanel || null;
+    if (pane === "add") {
+      return `<p class="hint">Choose a + on the dashboard where the new element goes: beside a widget, in the header, or in the side panel. The header and the side panel take selectors.</p>
+        <div class="row"><button type="button" id="ddAddEnd">Add at the end of the layout</button>
+        <button type="button" id="ddAddHeader">Selector in the header</button>
+        <button type="button" id="ddAddSide">Selector in the side panel</button></div>`;
+    }
+    if (pane === "theme") {
+      const theme = typeof raw.theme === "string" ? raw.theme : (raw.theme && raw.theme.id) || "light";
+      return `<fieldset class="ddThemes"><legend class="vh">Theme</legend>
+        ${[["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<label class="ddThemeTile"><input type="radio" name="ddThemeR" id="ddTheme-${k}" value="${k}"${theme === k ? " checked" : ""}><span class="ddSwatch ${k}" aria-hidden="true"><i></i><i></i><i></i></span><span>${l}</span></label>`).join("")}
+        </fieldset><p class="hint">Viewers see the dashboard in the theme chosen here, whatever their own.</p>`;
+    }
+    if (pane === "settings") {
+      return `<div class="field"><label for="ddTitle">Title</label><input id="ddTitle" type="text" maxlength="200" value="${h(header && header.title ? header.title : page.state.item.title || "")}"></div>
+        <div class="field"><label for="ddLinks">Links in the header</label><textarea id="ddLinks" rows="4" aria-describedby="ddLinksHint">${h(linksText(header))}</textarea>
           <p class="hint" id="ddLinksHint">One a line: its name, a bar, its address, as <span translate="no">Help | https://example.com/help</span>. Only https, http and mailto addresses are kept.</p></div>
         ${raw.mobileView ? `<p class="hint">This dashboard has its own phone layout, which a phone shows. The designer edits the desktop layout; the phone layout is kept as it is.</p>` : ""}
-        ${urlNames(raw).length ? `<p class="hint">Its page address can filter it: ${urlNames(raw).map(n => `<span translate="no">#${h(n)}=…</span>`).join(", ")}. The designer keeps these as they are.</p>` : ""}
-      </fieldset>
+        ${urlNames(raw).length ? `<p class="hint">Its page address can filter it: ${urlNames(raw).map(n => `<span translate="no">#${h(n)}=…</span>`).join(", ")}. The designer keeps these as they are.</p>` : ""}`;
+    }
+    if (pane === "layout") {
+      const side = sideOf(raw);
+      const tabs = [["body", "Body"], ["header", "Header"], ...(raw.desktopView || side ? [["side", "Side panel"]] : [])];
+      if (!tabs.some(([k]) => k === layoutTab)) layoutTab = "body";
+      // The outline names a widget as the designer does and shows the title the dashboard draws when it differs, so the
+      // entry and the widget on the page can be matched (second UX round of ADR-354).
+      const shown = w => { const t = D.stripTags(w.caption || "").trim(); return t && t !== nameOf(w) ? t : ""; };
+      const entry = w => `<li><div class="ddOutItem"><button type="button" id="ddPick-${h(w.id)}" data-pick="${h(w.id)}" aria-current="${w.id === chosen}"><span class="ddOutName">${h(nameOf(w))} <span class="hint">${h(D.typeName(w.type))}</span></span>${shown(w) ? `<span class="hint ddOutTitle">${h(shown(w))}</span>` : ""}</button>
+        <button type="button" class="ddIcon" id="ddOutCfg-${h(w.id)}" data-configure="${h(w.id)}" aria-label="Configure “${h(nameOf(w))}”" title="Configure “${h(nameOf(w))}”">${ICON.gear}</button></div></li>`;
+      const selectors = list => (list || []).filter(w => w && w.id);
+      let body = "";
+      if (layoutTab === "body") {
+        const root = D.containers(raw).root;
+        const node = n => {
+          if (!n) return "";
+          if (n.type === "itemLayoutElement") { const w = widgetById(raw, n.id); return w ? entry(w) : ""; }
+          const kids = (n.elements || []).map(node).join("");
+          const label = n.type === "tabsLayoutElement" ? "Tabs" : n.orientation === "row" ? "Column" : "Row";
+          return kids ? `<li><span class="ddOutGroup">${label}</span><ul>${kids}</ul></li>` : "";
+        };
+        // The root is drawn as what it is (a Row or a Column), as ArcGIS's outline starts from it.
+        const tree = root ? ((root.elements || []).length > 1 ? node(root) : (root.elements || []).map(node).join("")) : "";
+        body = tree ? `<ul class="ddOutline">${tree}</ul>` : `<p class="hint">The layout is empty. Add an element to start.</p>`;
+      } else {
+        const list = selectors(layoutTab === "header" ? header && header.selectors : side && side.selectors);
+        body = list.length ? `<ul class="ddOutline">${list.map(entry).join("")}</ul>` : `<p class="hint">${layoutTab === "header" ? "The header has no selectors." : "The side panel has no selectors."}</p>`;
+      }
+      return `<div role="tablist" aria-label="Parts of the dashboard" class="ddTabs">${tabs.map(([k, l]) => `<button type="button" role="tab" id="ddLT-${k}" aria-selected="${k === layoutTab}" aria-controls="ddLTPanel" tabindex="${k === layoutTab ? 0 : -1}">${l}</button>`).join("")}</div>
+        <div role="tabpanel" id="ddLTPanel" aria-labelledby="ddLT-${layoutTab}">${body}</div>
+        <button type="button" class="primary" id="ddLayoutAdd">Add element</button>`;
+    }
+    return "";
+  }
 
-      <fieldset><legend>Add a widget</legend>
-        <div class="field"><label for="ddAddType">Kind</label><select id="ddAddType">${MAKES.map(t => `<option value="${t}">${h(D.typeName(t))}</option>`).join("")}</select></div>
-        <div class="field"><label for="ddAddWhere">Where</label><select id="ddAddWhere">${whereOptions(MAKES[0], w)}</select></div>
-        <button type="button" id="ddAdd">Add</button>
-      </fieldset>
+  /** The pane's own controls; the dashboard-wide fields (title, links) are wired with the rest in wire(). */
+  function wirePane(raw) {
+    $("ddAddEnd")?.addEventListener("click", e => openPicker({ where: "end" }, e.currentTarget.id));
+    $("ddAddHeader")?.addEventListener("click", e => openPicker({ where: "header" }, e.currentTarget.id));
+    $("ddAddSide")?.addEventListener("click", e => openPicker({ where: "side" }, e.currentTarget.id));
+    $("ddLayoutAdd")?.addEventListener("click", e => openPicker({ where: layoutTab === "header" ? "header" : layoutTab === "side" ? "side" : "end" }, e.currentTarget.id));
+    for (const r of document.querySelectorAll("input[name=ddThemeR]")) {
+      r.addEventListener("change", () => {
+        if (typeof raw.theme === "string" || !raw.desktopView) raw.theme = r.value; else raw.theme = { type: "defined", id: r.value };
+        document.documentElement.dataset.theme = r.value;
+        changed(r.value === "dark" ? "Dashboard: dark theme. Not saved yet." : "Dashboard: light theme. Not saved yet.");
+      });
+    }
+    const tabs = [...document.querySelectorAll(".ddTabs [role=tab]")];
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => { layoutTab = t.id.replace("ddLT-", ""); draw().then(() => $(t.id)?.focus()); });
+      t.addEventListener("keydown", e => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const next = tabs[(i + step + tabs.length) % tabs.length];
+        layoutTab = next.id.replace("ddLT-", "");
+        draw().then(() => $(next.id)?.focus());
+      });
+    });
+    for (const b of document.querySelectorAll("#ddBody [data-configure]")) b.addEventListener("click", () => openConfig(b.dataset.configure, b.id));
+  }
 
-      <section aria-labelledby="ddWidgetsTitle"><h3 id="ddWidgetsTitle">Widgets</h3>
-        ${widgets.length ? `<ul class="wlist">${widgets.map(x => `<li><button type="button" id="ddPick-${h(x.id)}" data-pick="${h(x.id)}" aria-current="${x.id === chosen}">${h(x.name || D.typeName(x.type))} <span class="hint">${h(D.typeName(x.type))}</span></button></li>`).join("")}</ul>`
-          : `<p class="hint">No widgets yet.</p>`}
-        <p class="hint">Or click a widget in the dashboard to choose it.</p>
-      </section>
+  // ----------------------------------------------------------------------------- the canvas: each widget's controls
 
-      <div id="ddWidget">${w ? await widgetForm(raw, w) : ""}</div>`;
-    if (had && $(had)) $(had).focus({ preventScroll: true });
-    wire(panel);
+  /**
+   * Puts the designer's controls on the canvas after every drawing: on each widget a strip with Move, Configure,
+   * Duplicate and Delete (ArcGIS's four), and — while adding or moving — the places a widget can go.
+   */
+  function decorate() {
+    if (!page || !page.state.designing) return;
+    const raw = page.state.raw;
+    for (const n of document.querySelectorAll(".ddStrip")) n.remove();
+    for (const frame of document.querySelectorAll("#dbLayout .dbWidget[data-widget], #dbHeaderSelectors .dbWidget[data-widget], #dbSide .dbWidget[data-widget]")) {
+      const id = frame.dataset.widget;
+      const w = widgetById(raw, id);
+      if (!w) continue;
+      const inLayout = !!frame.closest("#dbLayout");
+      const name = h(nameOf(w));
+      frame.classList.add("ddFrame");
+      const strip = document.createElement("div");
+      strip.className = "ddStrip";
+      strip.setAttribute("role", "toolbar");
+      strip.setAttribute("aria-label", nameOf(w));
+      strip.innerHTML = `${inLayout ? `<button type="button" class="ddIcon" id="ddMove-${h(id)}" draggable="true" aria-label="Move “${name}”" title="Move “${name}”">${ICON.move}</button>` : ""}
+        <button type="button" class="ddIcon" id="ddCfg-${h(id)}" aria-label="Configure “${name}”" title="Configure “${name}”">${ICON.gear}</button>
+        <button type="button" class="ddIcon" id="ddDup-${h(id)}" aria-label="Duplicate “${name}”" title="Duplicate “${name}”">${ICON.copy}</button>
+        <button type="button" class="ddIcon" id="ddDel-${h(id)}" aria-label="Delete “${name}”" title="Delete “${name}”">${ICON.trash}</button>`;
+      frame.prepend(strip);
+      frameButton("ddCfg", id).addEventListener("click", e => openConfig(id, e.currentTarget.id));
+      frameButton("ddDup", id).addEventListener("click", () => duplicate(id));
+      frameButton("ddDel", id).addEventListener("click", () => remove(id));
+      const mover = frameButton("ddMove", id);
+      if (mover) {
+        let afterDrag = false;   // a finger drag ends in a click on Move, which must not start a second move
+        mover.addEventListener("click", () => { if (afterDrag) { afterDrag = false; return; } startMove(id); });
+        // A finger drags too: a touch or a pen never fires the page's drag and drop, so Move follows the pointer itself.
+        // A tap (no travel) stays a tap, and starts the move a + then finishes (second UX round of ADR-354).
+        mover.addEventListener("pointerdown", e => {
+          if (e.pointerType === "mouse") return;
+          const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+          let dragging = false, over = null, lastX = x0, lastY = y0, edge = 0, timer = 0;
+          // The page scrolls under a finger held near its top or bottom, so a + off the screen can be reached.
+          const scroller = (() => { for (let n = frame.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; })();
+          const hover = () => {
+            const t = document.elementFromPoint(lastX, lastY)?.closest(".ddTarget:not(.inline)") || null;
+            if (t !== over) { over?.classList.remove("over"); over = t; over?.classList.add("over"); }
+          };
+          const tick = () => { if (!edge) { timer = 0; return; } scroller.scrollBy(0, edge); hover(); timer = requestAnimationFrame(tick); };
+          const onMove = ev => {
+            if (ev.pointerId !== pid) return;
+            if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { dragging = true; moving = id; dropped = false; showTargets(); }
+            if (!dragging) return;
+            ev.preventDefault();
+            lastX = ev.clientX; lastY = ev.clientY;
+            const top = Math.max(0, scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top);
+            const bar = $("dbDesign")?.getBoundingClientRect();
+            const bottom = bar && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
+            edge = lastY < top + 56 ? -12 : lastY > bottom - 56 ? 12 : 0;
+            if (edge && !timer) timer = requestAnimationFrame(tick);
+            hover();
+          };
+          const onUp = ev => {
+            if (ev.pointerId !== pid) return;
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            edge = 0;
+            if (!dragging) return;
+            afterDrag = true;
+            setTimeout(() => { afterDrag = false; }, 500);
+            if (over && ev.type === "pointerup") over.click();
+            else { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
+          };
+          window.addEventListener("pointermove", onMove, { passive: false });
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+        mover.addEventListener("dragstart", e => {
+          moving = id;
+          dropped = false;
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", id);
+          // Shown on the next frame: changing the page while a drag starts cancels it in some browsers.
+          requestAnimationFrame(showTargets);
+        });
+        mover.addEventListener("dragend", () => {
+          if (moving && !dropped) { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
+          dropped = false;
+        });
+      }
+      frame.addEventListener("dblclick", e => { if (!e.target.closest(".ddStrip, .ddTarget, a, input, select, textarea, button")) openConfig(id, frameButton("ddCfg", id)?.id); });
+    }
+    markChosen();
+    showTargets();
+  }
+
+  /** The + targets: where a new element goes while adding, or where the moving widget goes while moving. */
+  function showTargets() {
+    for (const n of document.querySelectorAll(".ddTarget")) n.remove();
+    const raw = page.state.raw;
+    const kind = moving ? "move" : pane === "add" ? "add" : null;
+    document.body.classList.toggle("ddPlacing", !!kind);
+    if (!kind) return;
+    const movingName = moving ? nameOf(widgetById(raw, moving)) : "";
+    const movingFrame = moving ? document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(moving)}"]`) : null;
+    const boxes = new Map();
+    for (const frame of document.querySelectorAll("#dbLayout .dbWidget[data-widget]")) {
+      const id = frame.dataset.widget;
+      if (kind === "move" && id === moving) continue;
+      // Beside a widget in tabs is beside its tab set (D.addWidget); the tab shown stands for it.
+      const tabs = frame.closest(".dbTabs");
+      if (tabs && frame.closest(".dbTabPanel[hidden]")) continue;
+      if (tabs && movingFrame && tabs.contains(movingFrame)) continue;
+      const box = tabs || frame;
+      if (!boxes.has(box)) boxes.set(box, id);
+    }
+    for (const [box, ref] of boxes) {
+      box.classList.add("ddDropBox");
+      const refName = nameOf(widgetById(raw, ref));
+      const cell = box.parentElement && box.parentElement.classList.contains("dbCell") ? box.parentElement : null;
+      const prev = cell && cell.previousElementSibling && cell.previousElementSibling.classList.contains("dbCell") ? cell.previousElementSibling : null;
+      const stack = cell && cell.parentElement;
+      const rtl = getComputedStyle(box).direction === "rtl";
+      const logical = side => D.treeSide(side, rtl);
+      const orientation = stack && stack.classList.contains("row") ? "row" : stack && stack.classList.contains("col") ? "col" : null;
+      const shared = D.sharedGapSide(orientation, !!prev && !(movingFrame && prev.contains(movingFrame)), rtl);
+      for (const side of ["above", "below", "left", "right"]) {
+        if (side === shared) continue;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.id = `ddT-${ref}-${side}`;
+        b.className = `ddTarget ${side}`;
+        b.innerHTML = `<span aria-hidden="true">+</span>`;
+        b.setAttribute("aria-label", kind === "add" ? SAY_SIDE.addLabel(side, refName) : SAY_SIDE.moveLabel(side, movingName, refName));
+        b.addEventListener("click", () => (kind === "add" ? openPicker({ where: side, ref, core: logical(side) }, b.id) : place(moving, ref, side, logical(side))));
+        // On a phone the sheet covers the bottom of the page: a + reached by keyboard is scrolled clear of it.
+        b.addEventListener("focus", () => b.scrollIntoView({ block: "nearest", inline: "nearest" }));
+        b.addEventListener("dragover", e => { if (moving) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; b.classList.add("over"); } });
+        b.addEventListener("dragleave", () => b.classList.remove("over"));
+        b.addEventListener("drop", e => { e.preventDefault(); if (moving) { dropped = true; place(moving, ref, side, logical(side)); } });
+        box.appendChild(b);
+      }
+    }
+    if (kind === "add") {
+      const bar = $("dbHeaderSelectors");
+      const inline = (where, text) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ddTarget inline";
+        b.id = `ddT-${where}`;
+        b.innerHTML = `<span aria-hidden="true">+</span>${h(text)}`;
+        b.addEventListener("click", () => openPicker({ where }, b.id));
+        return b;
+      };
+      if (bar) bar.appendChild(inline("header", "Selector in the header"));
+      const sidePanel = $("dbSide");
+      if (sidePanel && !sidePanel.hidden) sidePanel.appendChild(inline("side", "Selector in the side panel"));
+      else if (bar && raw.desktopView) bar.appendChild(inline("side", "Selector in a side panel"));
+    }
+  }
+
+  function startMove(id) {
+    moving = id;
+    showTargets();
+    const first = document.querySelector(".ddTarget");
+    if (!first) { moving = null; showTargets(); tell("There is nowhere else to put it: it is the only widget in the layout."); return; }
+    tell(`Choose where “${nameOf(widgetById(page.state.raw, id))}” goes: a + beside another widget. Escape leaves it where it is.`);
+    first.focus();
+  }
+
+  function place(id, ref, side, coreSide = side) {
+    const raw = page.state.raw;
+    const w = widgetById(raw, id);
+    moving = null;
+    if (!D.placeWidget(raw, id, ref, coreSide)) { showTargets(); tell("It cannot go there.", true); return; }
+    chosen = id;
+    changed(SAY_SIDE.moved(side, nameOf(w), nameOf(widgetById(raw, ref))));
+    frameButton("ddMove", id)?.focus();
+  }
+
+  function duplicate(id) {
+    const raw = page.state.raw;
+    const copy = D.duplicateWidget(raw, id);
+    if (!copy) return;
+    chosen = copy.id;
+    changed(`“${nameOf(widgetById(raw, id))}” duplicated as “${copy.name}”. Not saved yet.`);
+    if (pane) draw();
+    frameButton("ddCfg", copy.id)?.focus();
+  }
+
+  /** Deleted at once, with Undo beside the sentence until the next change (UX review D11). */
+  function remove(id) {
+    const raw = page.state.raw;
+    const w = widgetById(raw, id);
+    if (!w) return;
+    undoable = { json: JSON.stringify(raw), id, name: nameOf(w) };
+    D.removeWidget(raw, id);
+    if (chosen === id) chosen = null;
+    if (config && config.id === id) closeConfig();
+    changed(`“${nameOf(w)}” deleted. Not saved yet.`, true);
+    $("ddUndo").hidden = false;
+    draw().then(() => $("ddUndo")?.focus());
+  }
+
+  // ----------------------------------------------------------------------------- adding: the element picker
+
+  /** Where a new element goes, as the picker says it. */
+  function goesSentence(where, ref) {
+    const n = ref ? nameOf(widgetById(page.state.raw, ref)) : "";
+    if (where === "side") return "It goes in the side panel.";
+    if (where === "header") return "It goes in the header.";
+    if (ref && where === "above") return `It goes above “${n}”.`;
+    if (ref && where === "below") return `It goes below “${n}”.`;
+    if (ref && where === "left") return `It goes left of “${n}”.`;
+    if (ref && where === "right") return `It goes right of “${n}”.`;
+    return "It goes at the end of the layout.";
+  }
+
+  /** What was added where, as the status line says it. */
+  function addedSentence(name, where, ref) {
+    const n = ref ? nameOf(widgetById(page.state.raw, ref)) : "";
+    if (where === "side") return `“${name}” added to the side panel. Not saved yet.`;
+    if (where === "header") return `“${name}” added to the header. Not saved yet.`;
+    if (ref && where === "above") return `“${name}” added above “${n}”. Not saved yet.`;
+    if (ref && where === "below") return `“${name}” added below “${n}”. Not saved yet.`;
+    if (ref && where === "left") return `“${name}” added left of “${n}”. Not saved yet.`;
+    if (ref && where === "right") return `“${name}” added right of “${n}”. Not saved yet.`;
+    return `“${name}” added at the end of the layout. Not saved yet.`;
+  }
+
+  /** The kinds of element, for a place: the header and the side panel take selectors. */
+  function openPicker(where, openerId) {
+    const kinds = where.where === "header" || where.where === "side" ? MAKES.filter(t => SELECTOR.has(t)) : MAKES;
+    let dlg = $("ddPicker");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "ddPicker";
+      dlg.setAttribute("aria-labelledby", "ddPickerTitle");
+      document.body.appendChild(dlg);
+    }
+    dlg.innerHTML = `<div class="ddConfigHead"><h2 id="ddPickerTitle">Add an element</h2><button type="button" class="ddIcon" id="ddPickerClose" aria-label="Close">×</button></div>
+      <p class="hint ddPickerWhere">${h(goesSentence(where.where, where.ref))}</p>
+      <div class="ddKinds">${kinds.map(t => `<button type="button" id="ddKind-${t}" data-kind="${t}"><span class="ddKindIcon">${KIND_ICON[t] || ""}</span><span class="ddKindText"><strong>${h(D.typeName(t))}</strong><span class="hint">${h(KIND_HINTS[t] || "")}</span></span></button>`).join("")}</div>`;
+    const back = () => { dlg.close(); (openerId && $(openerId) ? $(openerId) : document.querySelector(".ddTarget"))?.focus(); };
+    $("ddPickerClose").addEventListener("click", back);
+    dlg.oncancel = e => { e.preventDefault(); back(); };
+    for (const b of dlg.querySelectorAll("[data-kind]")) b.addEventListener("click", () => { dlg.close(); addAt(b.dataset.kind, where); });
+    // autofocus, so showModal puts focus on the first kind and nowhere before it (NVDA pass, ADR-354)
+    dlg.querySelector("[data-kind]")?.setAttribute("autofocus", "");
+    dlg.showModal();
+    const list = dlg.querySelector(".ddKinds");
+    const more = () => list.classList.toggle("ddMore", list.scrollTop + list.clientHeight < list.scrollHeight - 4);
+    list.addEventListener("scroll", more, { passive: true });
+    more();
+  }
+
+  /** A new element at a place; its configuration opens at once, and Cancel there takes it away again (INFERRED, ArcGIS's). */
+  function addAt(type, where) {
+    const raw = page.state.raw;
+    const before = JSON.stringify(raw);
+    const wasDirty = dirty;
+    const made = template(type, raw);
+    const { view } = D.containers(raw);
+    if (where.where === "side") {
+      view.sidebar = view.sidebar || { type: "sidebar", accessibleName: "Filters", selectors: [] };
+      view.sidebar.selectors = view.sidebar.selectors || [];
+      view.sidebar.selectors.push(made);
+    } else if (where.where === "header") {
+      const header = raw.desktopView ? (view.header = view.header || { type: "header", title: page.state.item.title, selectors: [] }) : (raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] });
+      header.selectors = header.selectors || [];
+      header.selectors.push(made);
+    } else {
+      D.addWidget(raw, made, where.ref || null, where.ref ? (where.core || where.where) : "end");
+    }
+    chosen = made.id;
+    if (pane === "add") pane = null;
+    changed(addedSentence(made.name, where.where, where.ref));
+    openConfig(made.id, null, { json: before, dirty: wasDirty, isNew: true });
+  }
+
+  // ----------------------------------------------------------------------------- configuring: the dialog
+
+  /**
+   * A widget's configuration, as ArcGIS opens it: a dialog with its sections at the side, their settings, and the
+   * widget drawn as it will look. Done keeps the changes; Cancel and Escape put the dashboard back as it was.
+   */
+  function openConfig(id, openerId, from = null) {
+    const raw = page.state.raw;
+    if (!widgetById(raw, id)) return;
+    config = { id, json: from ? from.json : JSON.stringify(raw), dirty: from ? from.dirty : dirty, opener: openerId || null, isNew: !!(from && from.isNew), section: null };
+    chosen = id;
+    markChosen();
+    let dlg = $("ddConfig");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "ddConfig";
+      dlg.setAttribute("aria-labelledby", "ddConfigTitle");
+      document.body.appendChild(dlg);
+      dlg.addEventListener("cancel", e => { e.preventDefault(); cancelConfig(); });
+      dlg.addEventListener("input", e => {
+        if (!e.target.closest("#ddWidget")) return;
+        typed = true;
+        showSaveState();
+        checkForm(dlg);
+      });
+    }
+    dlg.innerHTML = `<div class="ddConfigHead"><h2 id="ddConfigTitle"></h2><button type="button" class="ddIcon" id="ddConfigClose" aria-label="Cancel and close">×</button></div>
+      <div class="ddConfigMain">
+        <nav id="ddConfigNav" aria-label="Sections"></nav>
+        <div id="ddWidget" class="ddConfigForm"></div>
+        <div class="ddConfigPreview" aria-label="Preview" role="region"><div id="ddPreview"></div></div>
+      </div>
+      <div class="ddConfigFoot"><button type="button" class="danger" id="ddRemove">Delete widget</button><span class="ddGrow"></span>
+        <button type="button" id="ddConfigCancel">Cancel</button><button type="button" class="primary" id="ddConfigDone">Done</button></div>`;
+    $("ddConfigClose").addEventListener("click", cancelConfig);
+    $("ddConfigCancel").addEventListener("click", cancelConfig);
+    $("ddConfigDone").addEventListener("click", finishConfig);
+    $("ddWidget").addEventListener("scroll", followSection, { passive: true });
+    $("ddWidget").addEventListener("focusin", e => {
+      const sec = e.target.closest(".ddSec");
+      if (!sec || !config) return;
+      config.section = sec.id.replace("ddSec-", "");
+      for (const o of document.querySelectorAll("#ddConfigNav [data-sec]")) o.setAttribute("aria-current", String(o.dataset.sec === config.section));
+    });
+    // The dialog is named before it opens and takes the focus itself, so a screen reader hears its name once and then
+    // the first field; showModal used to land on the close button first (NVDA pass, ADR-354).
+    const opened = widgetById(raw, id);
+    $("ddConfigTitle").textContent = `${D.typeName(opened.type)}: ${nameOf(opened)}`;
+    dlg.tabIndex = -1;
+    dlg.setAttribute("autofocus", "");
+    dlg.showModal();
+    draw().then(() => {
+      const form = $("ddWidget");
+      const first = form && form.querySelector(".ddSec input:not([type=hidden]), .ddSec select, .ddSec textarea, .ddSec button");
+      (first || $("ddName") || $("ddConfigNav")?.querySelector("button"))?.focus({ preventScroll: true });
+      if (form) form.scrollTop = 0;
+      followSection();
+    });
+  }
+
+  async function drawConfig(raw) {
+    const w = widgetById(raw, config.id);
+    if (!w) return;
+    $("ddConfigTitle").textContent = `${D.typeName(w.type)}: ${nameOf(w)}`;
+    const sections = await widgetForm(raw, w);
+    const keep = $("ddWidget").scrollTop;
+    $("ddWidget").innerHTML = sections.map(x => `<section class="ddSec" id="ddSec-${x.key}" aria-labelledby="ddSecT-${x.key}"><h3 id="ddSecT-${x.key}" tabindex="-1">${h(x.title)}</h3>${x.html}</section>`).join("");
+    $("ddWidget").scrollTop = keep;
+    const current = config.section && sections.some(x => x.key === config.section) ? config.section : sections[0] && sections[0].key;
+    $("ddConfigNav").innerHTML = sections.map(x => `<button type="button" id="ddNav-${x.key}" data-sec="${x.key}" aria-controls="ddSec-${x.key}" aria-current="${x.key === current}">${h(x.title)}</button>`).join("");
+    for (const b of $("ddConfigNav").querySelectorAll("[data-sec]")) {
+      b.addEventListener("click", () => {
+        config.section = b.dataset.sec;
+        for (const o of $("ddConfigNav").querySelectorAll("[data-sec]")) o.setAttribute("aria-current", String(o === b));
+        const head = $(`ddSecT-${b.dataset.sec}`);
+        head?.scrollIntoView({ block: "start" });
+        head?.focus({ preventScroll: true });
+      });
+    }
+    page.preview(config.id, $("ddPreview"));
+  }
+
+  /** The section in view is the one marked in the list. */
+  function followSection() {
+    const form = $("ddWidget");
+    if (!form || !config) return;
+    const top = form.getBoundingClientRect().top + 24;
+    let current = null;
+    for (const sec of form.querySelectorAll(".ddSec")) if (sec.getBoundingClientRect().top <= top) current = sec.id.replace("ddSec-", "");
+    if (!current) current = form.querySelector(".ddSec")?.id.replace("ddSec-", "");
+    config.section = current;
+    for (const o of document.querySelectorAll("#ddConfigNav [data-sec]")) o.setAttribute("aria-current", String(o.dataset.sec === current));
+  }
+
+  function finishConfig() {
+    const dlg = $("ddConfig");
+    const active = document.activeElement;
+    if (active && dlg.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) active.blur();
+    const wrong = checkForm(dlg);
+    if (wrong.length) {
+      tell(wrong.length === 1 ? `One setting needs fixing — ${wrong[0].label}: ${wrong[0].message}` : `${wrong.length} settings need fixing — ${wrong[0].label}: ${wrong[0].message}`, true);
+      wrong[0].el.focus();
+      return;
+    }
+    const id = config.id;
+    const any = JSON.stringify(page.state.raw) !== config.json;
+    const opener = config.opener, isNew = config.isNew;
+    closeConfig();
+    page.render();
+    const name = nameOf(widgetById(page.state.raw, id));
+    const outcome = isNew ? `“${name}” added. Not saved yet.` : any ? `${name}: configured. Not saved yet.` : `${name}: nothing changed.`;
+    tell("");
+    draw().then(() => { ((opener && $(opener)) || frameButton("ddCfg", id))?.focus(); afterClose(outcome); });
+  }
+
+  function cancelConfig() {
+    if (!config) return;
+    const { id, json, opener, isNew } = config;
+    const wasDirty = config.dirty;
+    const name = nameOf(widgetById(page.state.raw, id));
+    const any = JSON.stringify(page.state.raw) !== json;
+    closeConfig();
+    if (any) {
+      page.state.raw = JSON.parse(json);
+      dirty = wasDirty;
+      typed = false;
+      page.render();
+      showSaveState();
+      if ($("ddSaved")) $("ddSaved").textContent = dirty ? "Not saved" : "";
+    } else {
+      page.render();
+    }
+    const outcome = any ? (isNew ? `“${name}” was not added.` : `Changes to “${name}” were cancelled.`) : "";
+    tell("");
+    if (isNew) chosen = null;
+    draw().then(() => { ((opener && $(opener)) || frameButton("ddCfg", id) || document.querySelector(".ddTarget") || $("ddRail-add"))?.focus(); afterClose(outcome); });
+  }
+
+  /**
+   * The status line is outside the modal dialog, so it is hidden from a screen reader while the dialog is open, and a
+   * change made in the moment the dialog closes was dropped by NVDA while it rebuilt its copy of the page. The outcome is
+   * said once the focus is back and the page has settled.
+   */
+  function afterClose(text) {
+    if (text) setTimeout(() => tell(text), 250);
+  }
+
+  function closeConfig() {
+    const dlg = $("ddConfig");
+    config = null;
+    if (dlg && dlg.open) dlg.close();
   }
 
   /** The header's links as the text box shows them: "name | address", one a line. */
@@ -372,17 +956,6 @@
     return list.map(p => p && (p.label || p.name)).filter(n => typeof n === "string" && n.trim());
   }
 
-  /** The places a widget of this kind can be added (UX review D9): selectors in the header or the layout, others in the layout. */
-  function whereOptions(type, w) {
-    const beside = w && !SELECTOR.has(w.type) && !isHeaderWidget(w.id)
-      ? `<option value="right">Right of “${h(w.name)}”</option><option value="below">Below “${h(w.name)}”</option><option value="tab">As a tab beside “${h(w.name)}”</option>` : "";
-    // The side panel is offered in the current family, which names it `sidebar` (44 items of the corpus).
-    const side = page && page.state.raw.desktopView ? `<option value="side">In the side panel</option>` : "";
-    return SELECTOR.has(type)
-      ? `<option value="header">In the header</option>${side}<option value="end">At the end of the layout</option>${beside}`
-      : `<option value="end">At the end of the layout</option>${beside}`;
-  }
-
   /** Whether a widget is one of the header's selectors, which the layout does not place. */
   function isHeaderWidget(id) {
     const raw = page.state.raw;
@@ -391,7 +964,10 @@
     return !!(header && (header.selectors || []).some(x => x && x.id === id)) || !!(side && (side.selectors || []).some(x => x && x.id === id));
   }
 
-  /** The chosen widget's settings, by its type. */
+  /**
+   * The chosen widget's settings, by its type, in sections as ArcGIS's configuration has them (ADR-354): an array of
+   * `{ key, title, html }`, empty sections left out.
+   */
   async function widgetForm(raw, w) {
     const known = MAKES.includes(w.type);
     const main = (w.datasets || []).find(d => d.name === "main") || null;
@@ -404,10 +980,11 @@
       .filter(f => pick !== "group" || !identifier(f))
       .map(f => `<option value="${h(f.name)}"${f.name === chosenName ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("");
     const stat = main && main.statisticDefinitions && main.statisticDefinitions[0];
-    let html = `<fieldset><legend>${h(w.name || D.typeName(w.type))} — ${h(D.typeName(w.type))}</legend>
-      <div class="field"><label for="ddName">Name</label><input id="ddName" type="text" maxlength="120" value="${h(w.name || "")}"></div>
+    const sec = { data: "", series: "", look: "", general: "", actions: "", layout: "" };
+    sec.general = `<div class="field"><label for="ddName">Name</label><input id="ddName" type="text" maxlength="120" value="${h(w.name || "")}"></div>
       ${SELECTOR.has(w.type) || w.type === "richTextWidget" ? "" : `<div class="field"><label for="ddCaption">Title shown on the widget</label><input id="ddCaption" type="text" maxlength="200" value="${h(D.stripTags(w.caption || ""))}"></div>`}
       ${!known ? `<p class="hint">This designer does not edit a ${h(D.typeName(w.type))}; it is kept as it is.</p>` : ""}`;
+    let html = "";
 
     if (DATA.has(w.type)) html += await sourceField(raw, source);
 
@@ -418,18 +995,23 @@
     if (["pieChartWidget", "categorySelectorWidget"].includes(w.type) && source) {
       html += `<div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, (main.groupByFields || [])[0] || "")}</select></div>`;
     }
-    if (w.type === "serialChartWidget" && source) html += chartForm(w, fields, fieldOptions, identifier, stat);
+    if (w.type === "serialChartWidget" && source) {
+      const parts = chartForm(w, fields, fieldOptions, identifier, stat);
+      html += parts.data;
+      sec.series = parts.series;
+      sec.look += parts.chart;
+    }
     if (w.type === "categorySelectorWidget") {
       const shown = w.displayType === "button_bar" ? "button_bar" : w.presentationMode === "dropdown" || !w.displayType ? "dropdown" : "list";
-      html += `<div class="field"><label for="ddCatShow">Shown as</label><select id="ddCatShow">${[["dropdown", "A drop-down"], ["list", "A list"], ["button_bar", "A row of buttons"]].map(([k, l]) => `<option value="${k}"${shown === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+      sec.look += `<div class="field"><label for="ddCatShow">Shown as</label><select id="ddCatShow">${[["dropdown", "A drop-down"], ["list", "A list"], ["button_bar", "A row of buttons"]].map(([k, l]) => `<option value="${k}"${shown === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
     }
     if ((w.type === "categorySelectorWidget" || w.type === "listWidget") && source) {
       html += `<div class="field"><label><input type="checkbox" id="ddSearch"${w.showFilter === true ? " checked" : ""}> Show a search box</label></div>`;
     }
-    if (["indicatorWidget", "gaugeWidget"].includes(w.type) && source) html += thresholdsField(w);
+    if (["indicatorWidget", "gaugeWidget"].includes(w.type) && source) sec.look += thresholdsField(w);
     if (w.type === "gaugeWidget") {
       const max = (w.datasets || []).find(d => d.name === "max");
-      html += `<div class="field"><label for="ddGaugeMax">Maximum</label><input id="ddGaugeMax" type="number" value="${h(max && max.type === "staticDataset" ? max.data : 100)}"></div>`;
+      sec.look += `<div class="field"><label for="ddGaugeMax">Maximum</label><input id="ddGaugeMax" type="number" value="${h(max && max.type === "staticDataset" ? max.data : 100)}"></div>`;
     }
     if (w.type === "listWidget" && source) {
       html += `<div class="field"><label for="ddText">Each row shows</label><textarea id="ddText" rows="3" aria-describedby="ddTextHint">${h(w.text || "")}</textarea>
@@ -453,7 +1035,7 @@
     if (w.type === "mapWidget") {
       html += `<div class="field"><label for="ddWebmap">Web map</label><select id="ddWebmap"><option value="">Choose a web map</option>${(webmapItems || []).map(m => `<option value="${h(m.id)}"${m.id === w.itemId ? " selected" : ""}>${h(m.title)}</option>`).join("")}</select></div>`;
       const tools = new Set((w.mapTools || []).filter(t => t && t.type).map(t => t.type));
-      html += `<fieldset><legend>Tools on the map</legend>${MAP_TOOLS.map(([k, l]) => `<label><input type="checkbox" id="ddTool-${k}" data-tool="${k}"${tools.has(k) ? " checked" : ""}> ${l}</label>`).join("<br>")}
+      sec.look += `<fieldset><legend>Tools on the map</legend>${MAP_TOOLS.map(([k, l]) => `<label><input type="checkbox" id="ddTool-${k}" data-tool="${k}"${tools.has(k) ? " checked" : ""}> ${l}</label>`).join("<br>")}
         <br><label><input type="checkbox" id="ddToolMeasure"${w.showMeasureTool === true ? " checked" : ""}> Measure</label>
         <br><label><input type="checkbox" id="ddToolLocate"${w.showLocate === true ? " checked" : ""}> My location</label></fieldset>`;
     }
@@ -463,7 +1045,7 @@
     }
     if (w.type === "categorySelectorWidget" || ["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(w.type)) {
       const multiple = w.type === "categorySelectorWidget" ? (w.selection || {}).type === "multiple" : w.actionMode === "multiSelection" || w.selectionMode === "multiple";
-      html += `<div class="field"><label for="ddMultiple">Selection</label><select id="ddMultiple"><option value="single"${multiple ? "" : " selected"}>One at a time</option><option value="multiple"${multiple ? " selected" : ""}>Several</option></select></div>`;
+      sec.actions += `<div class="field"><label for="ddMultiple">Selection</label><select id="ddMultiple"><option value="single"${multiple ? "" : " selected"}>One at a time</option><option value="multiple"${multiple ? " selected" : ""}>Several</option></select></div>`;
     }
     if (w.type === "numericSelectorWidget") {
       const c = w.constraint || {};
@@ -486,12 +1068,13 @@
     }
     if (DATA.has(w.type) && w.type !== "categorySelectorWidget" && main && source) {
       const summary = ["serialChartWidget", "pieChartWidget", "indicatorWidget", "gaugeWidget"].includes(w.type);
-      html += `<fieldset><legend>Downloads</legend>
+      sec.general += `<fieldset><legend>Downloads</legend>
         <label><input type="checkbox" id="ddDlData"${main.allowSourceDownload === true ? " checked" : ""}> Viewers may download its data as CSV</label>
         ${summary ? `<br><label><input type="checkbox" id="ddDlSummary"${main.allowSummaryDownload === true ? " checked" : ""}> Viewers may download its summary as CSV</label>` : ""}</fieldset>`;
     }
-    if (["listWidget", "tableWidget"].includes(w.type) && source) html += formattingField(w);
-    if (SOURCE_CAPABLE.has(w.type)) html += await targetsField(raw, w);
+    if (["listWidget", "tableWidget"].includes(w.type) && source) sec.look += formattingField(w);
+    if (SOURCE_CAPABLE.has(w.type)) sec.actions += await targetsField(raw, w);
+    sec.data = html;
 
     const headerOne = isHeaderWidget(w.id);
     const { root } = D.containers(raw);
@@ -504,8 +1087,7 @@
     const layoutIds = new Set(D.layoutIds(D.read(raw).layout));
     const sameTabs = id => { const t = D.tabOf(raw, id); return !!(tab && t && t.tabs === tab.tabs); };
     const tabChoices = allWidgets(raw).filter(x => x.id !== w.id && layoutIds.has(x.id) && !sameTabs(x.id));
-    html += `</fieldset>
-      <fieldset><legend>Place</legend>
+    sec.layout = `
         ${headerOne ? `<p class="hint">It is in the dashboard's header or side panel, which keep their selectors in order. A wide screen shows the side panel at the side; a phone shows both behind Filters.</p>` : `
         ${tab ? `<div class="field"><label for="ddTabName">Tab name</label><input id="ddTabName" type="text" maxlength="120" value="${h(tab.tab.tabName || "")}" placeholder="${h(w.name || D.typeName(w.type))}" aria-describedby="ddTabHint">
           <p class="hint" id="ddTabHint">It is tab ${tab.index + 1} of ${tab.tabs.elements.length}. Viewers see one tab at a time. Left empty, the tab shows the widget's name.</p></div>` : ""}
@@ -518,10 +1100,10 @@
           <div class="row"><select id="ddTabOther" aria-describedby="ddTabOtherHint"><option value="">Choose a widget</option>${tabChoices.map(x => `<option value="${h(x.id)}">${h(x.name || D.typeName(x.type))}</option>`).join("")}</select>
           <button type="button" id="ddTabAdd">${tab ? "Add the tab" : "Make tabs"}</button></div>
           <p class="hint" id="ddTabOtherHint">The widget you choose leaves its place and becomes a tab here.</p></div>` : ""}
-        <p class="hint ddPhoneOnly">Sizes apply on a wide screen; a phone stacks the widgets one under another.</p>`}
-        <button type="button" class="danger" id="ddRemove">Remove this widget</button>
-      </fieldset>`;
-    return html;
+        <p class="hint">Sizes apply on a wide screen; a phone stacks the widgets one under another.</p>`}`;
+    const charts = ["serialChartWidget", "pieChartWidget"].includes(w.type);
+    return [["data", "Data"], ["look", charts ? "Chart" : "Appearance"], ["series", "Series"], ["general", "General"], ["actions", "Actions"], ["layout", "Layout"]]
+      .filter(([k]) => sec[k].trim()).map(([key, title]) => ({ key, title, html: sec[key] }));
   }
 
 
@@ -539,11 +1121,13 @@
   function chartForm(w, fields, fieldOptions, identifier, stat) {
     const mode = D.chartMode(w);
     if (mode === "fields") {
-      return `<p class="hint">Its categories are fields of the layer, as ArcGIS writes them. This designer keeps them as they are.</p>`;
+      return { data: `<p class="hint">Its categories are fields of the layer, as ArcGIS writes them. This designer keeps them as they are.</p>`, series: "", chart: "" };
     }
     const features = mode === "features";
     const main = (w.datasets || []).find(d => d.name === "main") || {};
     const series = (w.chartConfig && w.chartConfig.series) || [];
+    let series_ = "";
+    let chart = "";
     let html = `<div class="field"><label for="ddChartMode">Categories from</label><select id="ddChartMode" aria-describedby="ddChartModeHint">
         <option value="grouped"${features ? "" : " selected"}>Grouped values</option><option value="features"${features ? " selected" : ""}>Each feature</option></select>
       <p class="hint" id="ddChartModeHint">${features ? "Each feature is a category; each series draws one of its number fields." : "Each value of a field is a category, with a statistic of its features."}</p></div>`;
@@ -556,33 +1140,32 @@
         <div class="field"><label for="ddStatField">Of the field</label><select id="ddStatField">${fieldOptions("stat", !(stat && stat.statisticType === "count") && !!stat, stat ? stat.onStatisticField : "")}</select></div>
         <div class="field"><label for="ddGroup">Category field</label><select id="ddGroup"><option value="">Choose a field</option>${fieldOptions("group", false, category)}</select></div>
         <div class="field"><label for="ddSplit">Split into series by</label><select id="ddSplit" aria-describedby="ddSplitHint"><option value="">No split: one series</option>${splitChoices.map(f => `<option value="${h(f.name)}"${f.name === split ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select>
-          <p class="hint" id="ddSplitHint">${split ? `A series for each value of this field, up to ${D.MAX_SPLIT_SERIES}. A value added to the layer later is drawn in grey.` : "Each value of the field you choose becomes a series of its own, in its own colour."}</p></div>
-        <div class="field"><label for="ddSeriesKind">Drawn as</label><select id="ddSeriesKind">${kindOptions(kind)}</select></div>`;
+          <p class="hint" id="ddSplitHint">${split ? `A series for each value of this field, up to ${D.MAX_SPLIT_SERIES}. A value added to the layer later is drawn in grey.` : "Each value of the field you choose becomes a series of its own, in its own colour."}</p></div>`;
+      series_ = `<div class="field"><label for="ddSeriesKind">Drawn as</label><select id="ddSeriesKind">${kindOptions(kind)}</select></div>`;
     } else {
       const category = (series[0] && series[0].x) || String((main.orderByFields || [])[0] || "").split(" ")[0];
       const numeric = fields.filter(f => /Integer|Double|Single/.test(f.type) && !identifier(f));
       const plain = fields.filter(f => !/Geometry|Blob|Raster|GlobalID|GUID|OID/.test(f.type) && !identifier(f));
-      html += `<div class="field"><label for="ddFeatCat">Category field</label><select id="ddFeatCat"><option value="">Choose a field</option>${plain.map(f => `<option value="${h(f.name)}"${f.name === category ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
-        <fieldset><legend>Series</legend>`;
+      html += `<div class="field"><label for="ddFeatCat">Category field</label><select id="ddFeatCat"><option value="">Choose a field</option>${plain.map(f => `<option value="${h(f.name)}"${f.name === category ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>`;
       const drawn = D.featureSeriesOf(w);
       const count = drawn.length;
       const full = numeric.length > 0 && numeric.every(f => drawn.some(x => x.field === f.name));
       drawn.forEach((x, i) => {
         const label = x.name || x.field || `${i + 1}`;
-        html += `<div class="ddSeries" role="group" aria-labelledby="ddSerHead-${i}"><p class="ddSeriesHead" id="ddSerHead-${i}">Series ${i + 1}</p>
+        series_ += `<div class="ddSeries" role="group" aria-labelledby="ddSerHead-${i}"><p class="ddSeriesHead" id="ddSerHead-${i}">Series ${i + 1}</p>
           <div class="row"><div class="field"><label for="ddSerField-${i}">Field</label><select id="ddSerField-${i}" data-ser-field="${i}">${numeric.map(f => `<option value="${h(f.name)}"${f.name === x.field ? " selected" : ""}>${h(f.alias || f.name)}</option>`).join("")}</select></div>
           <div class="field"><label for="ddSerName-${i}">Name</label><input id="ddSerName-${i}" data-ser-name="${i}" type="text" maxlength="120" value="${h(x.name)}"></div>
           <div class="field"><label for="ddSerKind-${i}">Drawn as</label><select id="ddSerKind-${i}" data-ser-kind="${i}">${kindOptions(x.kind)}</select></div></div>
           ${count > 1 ? `<button type="button" id="ddSerRemove-${i}" data-ser-remove="${i}" aria-label="Remove series ${i + 1}, ${h(label)}">Remove</button>` : ""}</div>`;
       });
-      html += `<button type="button" id="ddSerAdd"${numeric.length && !full ? "" : " disabled"}${full ? ` aria-describedby="ddSerFull"` : ""}>Add a series</button>
-        ${numeric.length ? "" : `<p class="hint">This layer has no number field to draw.</p>`}${full ? `<p class="hint" id="ddSerFull">Every number field of the layer is drawn. A series' Field can still be changed.</p>` : ""}</fieldset>`;
+      series_ += `<button type="button" id="ddSerAdd"${numeric.length && !full ? "" : " disabled"}${full ? ` aria-describedby="ddSerFull"` : ""}>Add a series</button>
+        ${numeric.length ? "" : `<p class="hint">This layer has no number field to draw.</p>`}${full ? `<p class="hint" id="ddSerFull">Every number field of the layer is drawn. A series' Field can still be changed.</p>` : ""}`;
     }
     if (D.stackable(w)) {
       const stacking = D.stackingOf(w);
-      html += `<div class="field"><label for="ddStack">Series are drawn</label><select id="ddStack">${[["sideBySide", "Side by side"], ["stacked", "Stacked"], ["stacked100", "Stacked to 100%"]].map(([k, l]) => `<option value="${k}"${stacking === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+      chart = `<div class="field"><label for="ddStack">Series are drawn</label><select id="ddStack">${[["sideBySide", "Side by side"], ["stacked", "Stacked"], ["stacked100", "Stacked to 100%"]].map(([k, l]) => `<option value="${k}"${stacking === k ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
     }
-    return html;
+    return { data: html, series: series_, chart };
   }
 
   /** The distinct values of a field, most frequent first, as the layer answers; empty when it does not. */
@@ -787,11 +1370,6 @@
       else { raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] }; raw.headerPanel.title = e.target.value; }
       changed("Dashboard: title changed. Not saved yet.");
     });
-    on("ddTheme", "change", e => {
-      if (typeof raw.theme === "string" || !raw.desktopView) raw.theme = e.target.value; else raw.theme = { type: "defined", id: e.target.value };
-      document.documentElement.dataset.theme = e.target.value;
-      changed("Dashboard: theme changed. Not saved yet.");
-    });
     on("ddLinks", "change", e => {
       const lines = e.target.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
       const links = [];
@@ -811,36 +1389,12 @@
       changed(dropped.length ? `Dashboard: links in the header: ${links.length}. Lines left out, with no https, http or mailto address: ${dropped.length}. Not saved yet.`
         : `Dashboard: links in the header: ${links.length}. Not saved yet.`);
     });
-    on("ddAddType", "change", e => { $("ddAddWhere").innerHTML = whereOptions(e.target.value, w); });
-    on("ddAdd", "click", () => {
-      const type = $("ddAddType").value;
-      const where = $("ddAddWhere").value;
-      const made = template(type, raw);
-      if (where === "side") {
-        const { view } = D.containers(raw);
-        view.sidebar = view.sidebar || { type: "sidebar", accessibleName: "Filters", selectors: [] };
-        view.sidebar.selectors = view.sidebar.selectors || [];
-        view.sidebar.selectors.push(made);
-      } else if (where === "header") {
-        const { view } = D.containers(raw);
-        const header = raw.desktopView ? (view.header = view.header || { type: "header", title: page.state.item.title, selectors: [] }) : (raw.headerPanel = raw.headerPanel || { type: "headerPanel", selectors: [] });
-        header.selectors = header.selectors || [];
-        header.selectors.push(made);
-      } else if (where === "tab" && chosen) {
-        D.addWidget(raw, made, null, "end");
-        const beside = widgetById(raw, chosen);
-        D.tabWith(raw, chosen, made.id, { [chosen]: beside ? beside.name : "", [made.id]: made.name });
-      } else {
-        D.addWidget(raw, made, where === "right" || where === "below" ? chosen : null, where);
-      }
-      chosen = made.id;
-      const place = where === "side" ? "to the side panel" : where === "header" ? "to the header" : where === "right" ? "to the right" : where === "below" ? "below" : where === "tab" ? "as a tab" : "at the end of the layout";
-      changed(`${made.name} added ${place}.${DATA.has(type) ? " Choose its data below." : ""} Not saved yet.`);
-      draw().then(() => $("ddName")?.focus());
-    });
     panel.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => {
       if (b.dataset.pick !== chosen && stateSaid.bad) { stateSaid.text = ""; stateSaid.bad = false; }
-      chosen = b.dataset.pick; markChosen(); draw();
+      chosen = b.dataset.pick;
+      markChosen();
+      document.querySelector(`.dbWidget[data-widget="${CSS.escape(chosen)}"]`)?.scrollIntoView({ block: "nearest" });
+      draw();
     }));
     if (!w) return;
     const stackedBefore = w.type === "serialChartWidget" && D.stackingOf(w) !== "sideBySide";
@@ -1113,16 +1667,7 @@
     });
     on("ddWider", "click", e => { if (D.resizeWidget(raw, w.id, 0.1)) edit(`made ${e.target.textContent.toLowerCase()}`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
     on("ddNarrower", "click", e => { if (D.resizeWidget(raw, w.id, -0.1)) edit(`made ${e.target.textContent.toLowerCase()}`); else tell(`It cannot be made ${e.target.textContent.toLowerCase()} where it is.`); });
-    on("ddRemove", "click", () => {
-      // Removed at once, with Undo beside the sentence until the next change (UX review D11).
-      const name = w.name;
-      undoable = { json: JSON.stringify(raw), id: w.id, name };
-      D.removeWidget(raw, w.id);
-      chosen = null;
-      changed(`“${name}” removed. Not saved yet.`, true);
-      $("ddUndo").hidden = false;
-      draw().then(() => $("ddUndo")?.focus());
-    });
+    on("ddRemove", "click", () => remove(w.id));
   }
 
   /** The selects whose choice re-asks the server or resets other settings, which commit only once settled. */
@@ -1315,10 +1860,10 @@
     // chosen with the keyboard makes when it is left (onSettled).
     // Leaving it is what commits it (the browser's own change, once, and onSettled's blur); focus goes back after.
     const active = document.activeElement;
-    const field = active && active.closest && active.closest("#dbDesign") && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName) ? active : null;
+    const field = active && active.closest && active.closest("#dbDesign, #ddConfig") && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName) ? active : null;
     if (field) field.blur();
     const back = () => { if (field && field.isConnected) field.focus({ preventScroll: true }); };
-    const wrong = checkForm($("dbDesign"));
+    const wrong = checkForm(document);
     if (wrong.length) {
       tell(`Not saved: ${wrong.length === 1 ? "one setting needs" : `${wrong.length} settings need`} fixing — ${wrong[0].label}: ${wrong[0].message}`, true);
       wrong[0].el.focus();
@@ -1337,7 +1882,7 @@
         { f: "json", text: JSON.stringify(raw) }, { method: "POST" });
       dirty = false;
       typed = false;
-      button.setAttribute("aria-disabled", "true");
+      showSaveState();
       if ($("ddSaved")) $("ddSaved").textContent = "Saved";
       window.removeEventListener("beforeunload", warnUnsaved);
       tell("Saved.");

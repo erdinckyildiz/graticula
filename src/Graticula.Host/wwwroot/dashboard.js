@@ -38,9 +38,14 @@
    */
   async function api(url, params = null, options = {}) {
     const headers = { Accept: "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    // The session token is this server's and goes nowhere else. A dashboard's layer can name another server, and every
+    // request used to carry the token there; only the page's connect-src kept it home (2026-12-15).
+    let where = null;
+    try { where = new URL(url, location.href); } catch { /* not an address */ }
+    const own = !where || where.origin === location.origin;
+    if (token && own) headers.Authorization = "Bearer " + token;
     let target = url;
-    let init = { headers, method: options.method || "GET", credentials: "same-origin" };
+    let init = { headers, method: options.method || "GET", credentials: own ? "same-origin" : "omit" };
     if (params) {
       const body = new URLSearchParams();
       for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, String(v));
@@ -48,7 +53,15 @@
       if (init.method === "GET" && text.length + url.length < 1800) target = `${url}${url.includes("?") ? "&" : "?"}${text}`;
       else { init.method = "POST"; init.body = body; headers["Content-Type"] = "application/x-www-form-urlencoded"; }
     }
-    const response = await fetch(target, init);
+    let response;
+    try {
+      response = await fetch(target, init);
+    } catch (e) {
+      if (own) throw e;
+      const failure = new Error(`its layer is on another server (${where.host})`);
+      failure.elsewhere = where.host;
+      throw failure;
+    }
     const raw = await response.text();
     let body = null;
     try { body = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
@@ -77,6 +90,8 @@
     timers: [],
     designing: false,
     onSelectWidget: null, // the designer's hook: a widget frame clicked while designing
+    onRendered: null,     // the designer's hook: the canvas was drawn again, to put its controls on it (ADR-354)
+    onAddFirst: null,     // the designer's hook: Add on an empty canvas
   };
 
   const items = new Map();
@@ -352,6 +367,9 @@
 
   /** Why a request failed, as a sentence for the widget it failed in. */
   function why(error) {
+    // The page connects only to this server (its connect-src), so a layer on another one, an ArcGIS Online layer for
+    // one, is never asked. Saying "sign in" or "not shared" there sent people looking for a permission that is not it.
+    if (error && error.elsewhere) return `Its layer is on another server (${error.elsewhere}), and this dashboard reads layers only from this server.`;
     if (error && (error.status === 401 || error.status === 498 || error.status === 499)) return "Sign in to see this: its layer is not shared with everyone.";
     if (error && error.status === 403) return "You do not have access to this widget's layer, so it is not shown to you.";
     if (error && error.status === 404) return "Its layer was not found on this server.";
@@ -486,7 +504,7 @@
     $("dbSubtitle").textContent = sub;
     $("dbSubtitle").hidden = !sub;
     drawHeaderExtras(m);
-    applyThemeOverrides(m.themeOverrides || {});
+    applyTheme(m);
     if (!state.designing && m.splash && !state.splashShown) { state.splashShown = true; showSplash(m.splash); }
 
     // What the reader of the JSON should know is the author's business, not the viewer's (UX review R12).
@@ -536,12 +554,14 @@
       if (!state.onlyResize) { state.onlyResize = true; window.addEventListener("resize", () => { const o = $("dbLayout").querySelector(".dbOnly"); if (o) o.style.setProperty("--db-top", `${Math.max(0, o.getBoundingClientRect().top + window.scrollY)}px`); }); }
     }
     // A new dashboard's layout is an empty stack, so emptiness is no widget at all (second design review D12).
-    if (!m.widgets.size) {
+    // While designing, a body emptied of widgets also gets the Add, even with selectors left in the header or side panel.
+    if (!m.widgets.size || (state.designing && !host.querySelector(".dbWidget, .dbTabs"))) {
       host.innerHTML = state.designing
-        ? `<div class="dbEmpty"><p>This dashboard is empty.</p><button type="button" class="primary" id="dbEmptyAdd">Add a widget</button></div>`
+        ? `<div class="dbEmpty"><p>${m.widgets.size ? "Nothing in the body of this dashboard yet." : "This dashboard is empty."}</p><button type="button" class="primary" id="dbEmptyAdd">Add a widget</button></div>`
         : `<p class="dbState">This dashboard has no widgets yet.</p>`;
-      $("dbEmptyAdd")?.addEventListener("click", () => { const k = $("ddAddType"); if (k) { k.scrollIntoView({ block: "center" }); k.focus(); } });
+      $("dbEmptyAdd")?.addEventListener("click", e => { if (typeof state.onAddFirst === "function") state.onAddFirst(e.currentTarget); });
     }
+    if (state.designing && typeof state.onRendered === "function") state.onRendered();
 
     $("dbRefresh").hidden = !m.widgets.size;
     updateClear();
@@ -549,8 +569,16 @@
     const all = [...m.widgets.values()];
     // While designing, the canvas says it is empty and offers Add; the status says nothing more (third design review).
     if (!all.length) { say(""); scheduleRefresh(); return; }
-    say("Loading the dashboard…");
-    loadAll(all).then(results => { say(loadedSentence(results), results.includes(false)); if (!state.designing) followAddress(true); });
+    // Every edit in the designer redraws the dashboard. Announcing each redraw's load put "Loading the dashboard…" and
+    // "Dashboard loaded." around every move, copy, delete and undo, and NVDA read them over what the designer had just
+    // said (NVDA pass, ADR-354). After the first load a designer's redraw speaks only when a widget failed.
+    const quiet = state.designing && state.loadedOnce;
+    if (!quiet) say("Loading the dashboard…");
+    loadAll(all).then(results => {
+      state.loadedOnce = true;
+      if (!quiet || results.includes(false)) say(loadedSentence(results), results.includes(false));
+      if (!state.designing) followAddress(true);
+    });
     scheduleRefresh();
   }
 
@@ -600,15 +628,38 @@
     }
   }
 
-  /** The author's colours over the theme (67 items), as CSS variables the widget frames, page and tabs read. */
-  function applyThemeOverrides(o) {
-    const root = document.documentElement.style;
-    const map = { dashboardBackgroundColor: "--db-page", elementBackgroundColor: "--db-element", elementOutlineColor: "--db-outline",
-      textColor: "--db-text", tabBorderColor: "--db-tab-border", activeTabBorderColor: "--db-tab-active", inactiveTabBorderColor: "--db-tab-inactive",
-      inactiveTabTextColor: "--db-tab-text" };
-    for (const [key, name] of Object.entries(map)) {
-      if (o[key]) root.setProperty(name, safeColour(o[key])); else root.removeProperty(name);
+  const OVERRIDE_VARS = { dashboardBackgroundColor: "--db-page", elementBackgroundColor: "--db-element", elementOutlineColor: "--db-outline",
+    textColor: "--db-text", tabBorderColor: "--db-tab-border", activeTabBorderColor: "--db-tab-active", inactiveTabBorderColor: "--db-tab-inactive",
+    inactiveTabTextColor: "--db-tab-text" };
+  const THEME_VARS = [...new Set([...Object.values(OVERRIDE_VARS), "--db-muted", "--db-link", "--db-danger", "--db-tab-active-text"])];
+  const themeResources = new Map();
+
+  /**
+   * The dashboard's look: the theme kept as its resource (`themes/{id}.json`, 114 of 521 corpus items) with its colours,
+   * corners and spacing, then the author's overrides (67 items) over it. Where an item names no corners they are soft,
+   * by owner decision of 2026-12-16 (ArcGIS's own default is square), and the spacing is the default (ADR-355 §5.8).
+   * Square, soft or round named by the author is drawn as named.
+   */
+  function applyTheme(m) {
+    const paint = t => {
+      const root = document.documentElement;
+      for (const name of THEME_VARS) root.style.removeProperty(name);
+      if (t && t.mode && !m.theme) root.dataset.theme = t.mode;
+      for (const [name, value] of Object.entries((t && t.vars) || {})) root.style.setProperty(name, safeColour(value));
+      root.dataset.dbCorners = (t && t.corners) || "soft";
+      root.dataset.dbSpacing = (t && t.spacing) || "default";
+      const o = m.themeOverrides || {};
+      for (const [key, name] of Object.entries(OVERRIDE_VARS)) if (o[key]) root.style.setProperty(name, safeColour(o[key]));
+    };
+    const id = m.themeResource;
+    if (!id) { paint(null); return; }
+    if (!themeResources.has(id)) {
+      themeResources.set(id, api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/resources/themes/${encodeURIComponent(id)}.json`)
+        .then(json => D.themeFromResource(json)).catch(() => null));
     }
+    const pending = themeResources.get(id);
+    paint(pending.settled || null);
+    pending.then(t => { pending.settled = t; if (state.model === m) paint(t); });
   }
 
   /**
@@ -766,7 +817,9 @@
     for (const entry of entries) {
       const f = entry.target;
       const r = f.getBoundingClientRect();
-      const small = r.width < TOO_SMALL.width || r.height < TOO_SMALL.height;
+      // A rich text is often one line, a title strip ArcGIS draws in 30 px (ADR-355): it is too small below 24 px.
+      const low = f.dataset.type === "richTextWidget" ? 24 : TOO_SMALL.height;
+      const small = r.width < TOO_SMALL.width || r.height < low;
       if (small === f.classList.contains("dbTooSmall")) continue;
       f.classList.toggle("dbTooSmall", small);
       let note = f.querySelector(":scope > .dbTooSmallNote");
@@ -796,6 +849,7 @@
       <div class="dbBody"><p class="dbState">Loading…</p></div>
       ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
+    paintFrame(f, widget);
     // The downloads its dataset allows (ArcGIS writes them per dataset): the data, the summary, or both.
     const allowed = inHeader ? { source: false, summary: false } : D.downloads(widget);
     if (allowed.source || allowed.summary) {
@@ -818,10 +872,32 @@
     if (state.designing) {
       f.tabIndex = -1;
       f.addEventListener("click", e => {
-        if (typeof state.onSelectWidget === "function" && !e.target.closest("a, input, select, textarea")) state.onSelectWidget(widget.id);
+        if (typeof state.onSelectWidget === "function" && !e.target.closest("a, input, select, textarea, .ddStrip, .ddTarget")) state.onSelectWidget(widget.id);
       }, true);
     }
     return f;
+  }
+
+  /**
+   * A widget's own colours on its frame (ADR-355): its background and ink, and the band its caption sits in. Authored
+   * text is kept only where it reads on its ground, as everywhere else on the page.
+   */
+  function paintFrame(f, widget) {
+    const c = D.widgetColours(widget.raw);
+    if (c.background) f.style.setProperty("--db-element", safeColour(c.background));
+    if (c.background || c.text) {
+      const ground = c.background ? safeColour(c.background) : surfaceColour();
+      const ink = (c.text && D.nearestReadable(safeColour(c.text), ground, 4.5)) || D.cardInk(ground);
+      if (ink) f.style.setProperty("--db-text", ink);
+    }
+    const cap = f.querySelector(".dbCaption");
+    if (cap && (c.headerBackground || c.headerText)) {
+      cap.classList.add("dbCaptionBand");
+      if (c.headerBackground) cap.style.background = safeColour(c.headerBackground);
+      const ground = c.headerBackground ? safeColour(c.headerBackground) : surfaceColour();
+      const ink = (c.headerText && D.nearestReadable(safeColour(c.headerText), ground, 4.5)) || D.cardInk(ground);
+      if (ink) cap.style.color = ink;
+    }
   }
 
   /**
@@ -1298,7 +1374,7 @@
   });
 
   /** The page's surface colour now, which authored text colours are measured against (UX review R6). */
-  const surfaceColour = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#ffffff";
+  const surfaceColour = (el = document.documentElement) => { const cs = getComputedStyle(el); return cs.getPropertyValue("--db-element").trim() || cs.getPropertyValue("--surface").trim() || "#ffffff"; };
 
   /** An authored text colour, or the theme's ink when it would read below 3:1 on this surface. */
   const readable = (c, minimum = 3) => (c ? D.readableColour(safeColour(c), surfaceColour(), "var(--ink)", minimum) : c);
@@ -1333,14 +1409,50 @@
         spec.bottom.html = h(`Its formatting expression failed: ${e.message}`);
       }
     }
-    // The value is large text (3:1); the lines above and below it are body text (4.5:1).
-    const style = (s, c, minimum = 4.5) => `--s:${s.size};${c ? `color:${background ? D.readableColour(safeColour(c), safeColour(background), "inherit", minimum) : readable(c, minimum)};` : ""}`;
-    fill(body, `<div class="dbIndicator"${background ? ` style="background:${safeColour(background)}"` : ""}>
+    // The settings' background fills the whole widget, as ArcGIS draws it; an expression's background wins (ADR-355).
+    background = background || spec.background;
+    const frame = body.closest(".dbWidget");
+    if (frame) {
+      if (background) frame.style.setProperty("--db-element", safeColour(background)); else paintFrameReset(frame, widget);
+      frame.classList.toggle("dbFilled", !!background);
+    }
+    const ground = background ? safeColour(background) : surfaceColour(frame || undefined);
+    // A filled card has one ink, near-black or white, and its title, buttons and focus ring take it too (UX review of
+    // ADR-355, finding 1): the fill is the author's, and nothing on it may vanish.
+    const plain = background ? D.cardInk(ground) : "";
+    if (frame && background && plain) frame.style.setProperty("--db-text", plain);
+    // An author's line colour keeps its hue, moved only as far as it must to read: the value is large text (3:1), the
+    // lines above and below it body text (4.5:1).
+    // A neutral colour (white, black, a grey) carries no status, and mixed toward the other end it only turns muddy:
+    // it gives way to the card's ink (second review: white on orange became grey).
+    const neutral = c => { const v = D.rgbOf(c); return !!v && Math.max(...v) - Math.min(...v) < 16; };
+    const ink = (c, minimum) => {
+      const own = safeColour(c);
+      if (plain && neutral(own) && (D.contrast(own, ground) || 0) < minimum) return plain;
+      return D.nearestReadable(own, ground, minimum) || plain || "";
+    };
+    // Each line's size is its share of the three, as ArcGIS sizes them against each other, and no line is wider than the
+    // card: `--len` is its length in characters (ADR-355).
+    const shown = [spec.top.html && spec.top, spec.middle, spec.bottom.html && spec.bottom].filter(Boolean);
+    const total = shown.reduce((a, x) => a + x.size, 0) || 1;
+    const icon = spec.icon;
+    const length = html => Math.max(1, D.stripTags(html).length);
+    const style = (sec, c, minimum = 4.5, extra = 0) => `--s:${sec.size};--len:${length(sec.html) + extra};${c && ink(c, minimum) ? `color:${ink(c, minimum)};` : plain ? `color:${plain};` : ""}`;
+    const iconColour = icon ? (icon.colour ? ink(icon.colour, 3) : "currentColor") : "";
+    const iconHtml = icon ? `<span class="dbIcon" aria-hidden="true" style="--icon:url('data:image/svg+xml,${encodeURIComponent(icon.svg).replace(/'/g, "%27")}');${iconColour !== "currentColor" ? `background:${iconColour};` : ""}"></span>` : "";
+    fill(body, `<div class="dbIndicator" style="--t:${total}">
       ${spec.top.html ? `<div class="top" style="${style(spec.top, spec.top.colour)}">${spec.top.html}</div>` : ""}
-      <div class="middle" style="${style(spec.middle, colour, 3)}">${spec.middle.html}</div>
+      <div class="middle${icon ? ` withIcon ${icon.align}` : ""}" style="${style(spec.middle, colour, 3, icon ? 2 : 0)}">${icon && icon.align === "left" ? iconHtml : ""}<span>${spec.middle.html}</span>${icon && icon.align === "right" ? iconHtml : ""}</div>
       ${spec.bottom.html ? `<div class="bottom" style="${style(spec.bottom, spec.bottom.colour)}">${spec.bottom.html}</div>` : ""}
     </div>`);
   };
+
+  /** Back to the frame's own colours, when an indicator's condition no longer gives it a background. */
+  function paintFrameReset(frame, widget) {
+    frame.style.removeProperty("--db-element");
+    frame.style.removeProperty("--db-text");
+    paintFrame(frame, widget);
+  }
 
   /** A colour from the JSON, admitted only in shapes that cannot close a style attribute. */
   function safeColour(c) {
@@ -1876,7 +1988,18 @@
       if (!main) { fill(body, stateLine("This selector reads no data.")); return; }
       if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
       info = main.result.layer && main.result.layer.info;
+      // `category: {type: "features"}` with no field (pair c of the 2026-12-15 comparison) drew every option as "Null".
+      // The value is the field its actions send to their targets, else the layer's display field; the label is the
+      // author's line text where there is one, else the display field (ADR-355).
+      let labelOf = null;
+      if (cat.type === "features" && !fieldName) {
+        const mapped = widget.events.flatMap(e => e.actions).flatMap(a => a.targets).flatMap(t => t.fieldMap).map(m => m.source).find(Boolean);
+        fieldName = mapped || (info && info.displayField) || (info && info.objectIdField) || null;
+        const display = (info && info.displayField) || fieldName;
+        labelOf = r => (typeof cat.itemText === "string" && cat.itemText.trim() ? D.stripTags(D.fillTemplate(cat.itemText, r)) : String(valueOf(r, display) ?? ""));
+      }
       options = main.result.rows.map(r => {
+        if (labelOf) { const v = valueOf(r, fieldName); return { value: v, label: labelOf(r) || String(v ?? "") }; }
         const v = valueOf(r, fieldName);
         const f = fieldOf(info, fieldName);
         const coded = f && f.domain && f.domain.type === "codedValue" ? (f.domain.codedValues || []).find(c => c.code === v) : null;
@@ -2729,8 +2852,22 @@
 
   // --------------------------------------------------------------------------------------------- for the designer
 
+  /**
+   * One widget drawn on its own into `host`, for the designer's configuration preview (ADR-354). It replaces the
+   * canvas's frame of that widget in what the page keeps drawn, until the next render puts the canvas's back.
+   */
+  function preview(id, host) {
+    const widget = state.model && state.model.widgets.get(id);
+    host.innerHTML = "";
+    if (!widget) return null;
+    const frame = frameFor(widget, (state.headerIds || []).includes(id));
+    host.appendChild(frame);
+    drawWidget(widget);
+    return frame;
+  }
+
   const page = {
-    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl,
+    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;

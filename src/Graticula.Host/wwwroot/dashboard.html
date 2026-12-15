@@ -78,7 +78,8 @@
   .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   #frame { display: grid; grid-template-rows: auto auto auto 1fr; height: 100%; }
-  body.designing #frame { grid-template-columns: minmax(0, 1fr) 360px; }
+  body.designing #frame { grid-template-columns: auto minmax(0, 1fr); }
+  body.designing #dbHead, body.designing #dbNotices, body.designing #dbMain { grid-column: 2; }
   #studioBar { grid-row: 1; } #dbHead { grid-row: 2; } #dbNotices { grid-row: 3; } #dbMain { grid-row: 4; }
 
   /* Studio's bar, as the map pages draw it. */
@@ -162,7 +163,16 @@
   .dbSplashBody { max-height: 60vh; overflow: auto; }
   .dbSplash form { margin: 14px 0 0; text-align: end; }
   .dbSplashAgain { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; }
-  #dbLayout { flex: 1 1 auto; min-height: 520px; display: flex; flex-direction: column; gap: 8px; }
+  #dbLayout { flex: 1 1 auto; min-height: 520px; display: flex; flex-direction: column; gap: var(--db-gap); }
+  /* The theme's spacing and corners (ADR-355): a dashboard that names no corners has soft ones, by owner decision, where
+     ArcGIS's default is square. */
+  :root { --db-gap: 8px; --db-radius: 4px; }
+  :root[data-db-corners="square"] { --db-radius: 0px; }
+  :root[data-db-spacing="compact"] { --db-gap: 4px; }
+  :root[data-db-spacing="spacious"] { --db-gap: 16px; }
+  :root[data-db-corners="soft"] { --db-radius: 4px; }
+  :root[data-db-corners="round"] { --db-radius: 10px; }
+  #dbMain a { color: var(--db-link, var(--accent-ink)); }
   #dbLayout > .dbStack:first-child { flex: 1 1 auto; }
   /* Tabs at the layout's root fill the page as a stack there does (a corpus item's root may be tabs). */
   #dbLayout > .dbTabs:first-child { flex: 1 1 auto; }
@@ -176,25 +186,25 @@
   .dbDrop > summary::after { content: "▾"; position: absolute; inset-inline-end: 9px; top: 5px; color: var(--muted); }
   .dbDrop > .opts { position: absolute; z-index: 40; max-height: 280px; overflow: auto; top: calc(100% + 4px); inset-inline-start: 0; min-width: 100%; padding: 6px 10px;
                     background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--float); }
-  .dbStack { display: flex; min-width: 0; min-height: 0; gap: 8px; flex: 1 1 auto; }
+  .dbStack { display: flex; min-width: 0; min-height: 0; gap: var(--db-gap); flex: 1 1 auto; }
   .dbStack.col { flex-direction: row; }
   .dbStack.row { flex-direction: column; }
   .dbCell { display: flex; min-width: 0; min-height: 0; }
   .dbCell > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
 
-  .dbTabs { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border: 1px solid var(--rule);
+  .dbTabs { display: flex; flex-direction: column; min-height: 0; background: var(--db-element, var(--surface)); color: var(--db-text, inherit); border: 1px solid var(--db-outline, var(--rule));
             border-radius: var(--round-lg); box-shadow: var(--lift); }
   .dbTabs [role="tablist"] { display: flex; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--rule); overflow-x: auto; flex: none; }
   .dbTabs [role="tab"] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted);
                          padding: 6px 10px; white-space: nowrap; }
-  .dbTabs [role="tab"][aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .dbTabs [role="tab"][aria-selected="true"] { color: var(--db-tab-active-text, var(--accent-ink)); border-bottom-color: var(--db-tab-active, var(--accent)); font-weight: 600; }
   .dbTabs [role="tab"]:focus-visible { outline-offset: -2px; }
   .dbTabs .dbTabPanel { flex: 1 1 auto; min-height: 0; display: flex; }
   .dbTabs .dbTabPanel > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
   .dbTabs .dbTabPanel > .dbWidget { border: 0; box-shadow: none; border-radius: 0; }
 
   .dbWidget { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 10px 12px;
-              background: var(--db-element, var(--surface)); color: var(--db-text, inherit); border: 1px solid var(--db-outline, var(--rule)); border-radius: var(--round-lg); box-shadow: var(--lift);
+              background: var(--db-element, var(--surface)); color: var(--db-text, inherit); border: 1px solid var(--db-outline, var(--rule)); border-radius: var(--db-radius); box-shadow: none;
               overflow: hidden; }
   /* A selector is a few controls, not a box of content: nothing in it is clipped, so its drop-down opens over what is
      below and its focus ring is whole (UX review R1, R7). */
@@ -208,16 +218,19 @@
   .dbFilterNote .dbFilterClear { margin-inline-start: 4px; min-height: 24px; padding: 0 8px; font-size: 12px; }
   .dbEmpty { margin: auto; text-align: center; padding: 40px 16px; }
   .dbCount { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-align: end; }
-  .dbChart text.val { fill: var(--ink); font-size: 11px; }
+  .dbChart text.val { fill: var(--db-text, var(--ink)); font-size: 11px; }
   .dbWidget.selected-in-designer { outline: 2px solid var(--accent); outline-offset: 1px; }
   .dbCaption { flex: none; font-size: 14px; }
+  /* A caption in its own band, where the author coloured it (ADR-355): the band runs to the frame's edges. */
+  .dbCaption.dbCaptionBand { margin: -10px -12px 6px; padding: 6px 12px; }
   .dbCaption :is(h1, h2, h3, h4, p) { margin: 0 0 4px; }
   .dbCaption h3 { font-size: 15px; }
   .dbDescription { flex: none; font-size: 12.5px; color: var(--muted); }
   .dbDescription p { margin: 2px 0; }
   .dbBody { flex: 1 1 auto; min-height: 0; position: relative; overflow: auto; }
-  .dbState { margin: auto; padding: 12px; text-align: center; color: var(--muted); font-size: 13px; max-width: 32em; }
-  .dbState.bad { color: var(--alert); }
+  .dbState { margin: auto; padding: 12px; text-align: center; color: var(--db-muted, var(--muted)); font-size: 13px; max-width: 32em; }
+  /* On a themed ground the alert colour is the theme's own, chosen to read there (ADR-355). */
+  .dbState.bad { color: var(--db-danger, var(--alert)); }
   .dbNote { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); flex: none; }
   .dbPlaceholder { margin: auto; padding: 14px; border: 1px dashed var(--rule-strong); border-radius: var(--round); text-align: center;
                    color: var(--muted); font-size: 13px; }
@@ -227,14 +240,26 @@
   /* Indicator: the number sized by its own box (container query units), as the dashboard's font sizes ask. */
   .dbIndicator { container-type: size; display: flex; flex-direction: column; justify-content: center; align-items: center;
                  text-align: center; height: 100%; min-height: 0; gap: 2px; }
-  .dbIndicator .top, .dbIndicator .bottom { font-size: clamp(11px, calc(var(--s, 80) / 80 * 9cqh), 22px); color: var(--muted); }
-  .dbIndicator .middle { font-size: clamp(18px, min(calc(var(--s, 160) / 160 * 34cqh), 22cqw), 96px); font-weight: 650; line-height: 1.05; }
+  /* Each line takes its share of the height (its size over the three sizes, --t), as ArcGIS sizes them against each
+     other, and is never wider than the card (--len characters) (ADR-355). */
+  .dbIndicator > div { font-size: max(10px, min(calc(var(--s, 80) / var(--t, 320) * 70cqh), calc(94cqw / (var(--len, 4) * 0.6)))); line-height: 1.12; }
+  .dbIndicator .top, .dbIndicator .bottom { color: var(--db-muted, var(--muted)); }
+  .dbIndicator .middle { font-weight: 650; }
+  .dbIndicator .middle.withIcon { display: flex; align-items: center; justify-content: center; gap: .25em; }
+  /* The author's icon, drawn as a mask in one colour: no SVG of theirs enters the page. */
+  .dbIndicator .dbIcon { flex: none; width: 1.1em; height: 1.1em; background: currentColor;
+                         -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+  .dbFilled .dbCaption, .dbFilled .dbUpdated { color: inherit; }
+  /* On an author's fill the buttons and the focus ring take the card's ink, which is chosen to read on it (ADR-355). */
+  .dbFilled .dbDownloads button { color: inherit; border-color: currentColor; }
+  .dbFilled :focus-visible, .dbFilled .dbDownloads button:focus-visible { outline-color: currentColor; }
+  .dbWidget.dbFilled { border-color: transparent; }
   .dbIndicator :is(p, h1, h2, h3) { margin: 0; font-size: inherit; }
 
   .dbChart svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .dbChart { height: 100%; min-height: 0; display: flex; flex-direction: column; }
   .dbChart .plot { flex: 1 1 auto; min-height: 0; }
-  .dbChart text { fill: var(--muted); font-size: 11px; }
+  .dbChart text { fill: var(--db-muted, var(--muted)); font-size: 11px; }
   .dbChart .bar { cursor: pointer; }
   .dbChart .bar:focus-visible { outline: none; }
   .dbChart .bar:focus-visible rect, .dbChart .bar:focus-visible path { stroke: var(--ink); stroke-width: 2px; }
@@ -314,6 +339,10 @@
 
   .dbRich { font-size: 14px; overflow-wrap: anywhere; }
   .dbRich img { max-width: 100%; }
+  /* ArcGIS sets a rich text's paragraphs one under the other; an empty paragraph is the author's blank line (ADR-355). */
+  .dbRich p { margin: 0; }
+  /* A rich text is often a title strip: less padding leaves its line room (ADR-355). */
+  .dbWidget[data-type="richTextWidget"] { padding: 4px 10px; }
   .dbEmbed img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; margin: auto; }
 
   .dbMap { position: relative; height: 100%; min-height: 220px; background: var(--map-bg); border-radius: var(--round); }
@@ -355,43 +384,149 @@
                     font-weight: 650; color: var(--ink); font-size: clamp(16px, min(24cqh, 16cqw), 44px); line-height: 1; }
   .dbGauge .bounds { flex: none; text-align: center; font-size: 12px; color: var(--muted); }
 
-  /* The designer, beside the dashboard on a desktop and under it on a phone. */
-  #dbDesign { grid-column: 2; grid-row: 4; min-height: 0; overflow: auto; background: var(--surface); border-inline-start: 1px solid var(--rule);
-              padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
-  #dbDesign h2 { margin: 0; font-size: 16px; }
-  #dbDesign h3 { margin: 0 0 4px; font-size: 14px; }
-  #dbDesign .field { display: flex; flex-direction: column; gap: 3px; }
-  #dbDesign .field label, #dbDesign legend { font-size: 12.5px; color: var(--muted); }
-  #dbDesign .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  #dbDesign fieldset { border: 1px solid var(--rule); border-radius: var(--round); padding: 8px 10px; margin: 0; }
-  /* A choice's whole row is its target, 32 px high (second design review, axe target-size). */
-  #dbDesign fieldset label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
-  #dbDesign fieldset label + br { display: none; }
-  #dbDesign .hint { font-size: 12px; color: var(--muted); margin: 0; }
-  #dbDesign .wlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-  #dbDesign .wlist button { width: 100%; text-align: start; border-color: var(--rule); }
-  #dbDesign .wlist button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
-  #dbDesignSays { font-size: 13px; color: var(--muted); margin: 0; min-height: 1.2em; }
-  /* The designer's head stays in view while its panel scrolls (UX review D3). */
-  #dbDesign .ddHead { position: sticky; top: -12px; z-index: 5; margin: -12px -14px 0; padding: 12px 14px 8px; background: var(--surface);
-                      border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 6px; }
-  #dbDesign .ddHead .row { align-items: center; }
-  #ddSaved { font-size: 12.5px; }
-  #ddUndo { align-self: flex-start; }
-  #dbDesign button.danger { color: var(--alert); border-color: var(--alert-line); }
-  #dbDesign button.danger:hover { background: var(--alert-soft); color: var(--alert); border-color: var(--alert); }
-  .ddPhoneOnly { display: none; }
+  /* The designer (ADR-354): a rail and a pane at the left of the dashboard, as ArcGIS Dashboards' designer has them. */
+  #dbDesign { grid-column: 1; grid-row: 2 / span 3; min-height: 0; display: flex; }
+  #ddRail { width: 72px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 6px 0; background: #2b2f33; color: #eef1f3; }
+  .ddRailBtn { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; border-radius: 0; background: none; color: inherit;
+               padding: 8px 2px; min-height: 56px; font-size: 11px; line-height: 1.15; position: relative; }
+  .ddRailBtn:hover:not(:disabled) { background: rgba(255, 255, 255, .1); color: #fff; border: 0; }
+  .ddRailBtn[aria-expanded="true"] { background: #1565d8; color: #fff; }
+  .ddRailBtn[aria-disabled="true"] { color: #9aa4ab; }
+  .ddRailBtn:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  .ddRailGap { flex: 1 1 auto; }
+  .ddDot { position: absolute; top: 8px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: #4aa3ff; box-shadow: 0 0 0 2px #2b2f33; }
+  #ddPane { width: 320px; flex: none; overflow: auto; background: var(--surface); border-inline-end: 1px solid var(--rule);
+            padding: 0 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+  #ddPane[hidden] { display: none; }
+  .ddPaneHead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                margin: 0 -14px; padding-block: 10px; padding-inline: 14px 8px; background: var(--surface); border-bottom: 1px solid var(--rule); }
+  .ddPaneHead h2 { margin: 0; font-size: 15px; }
+  .ddIcon { min-height: 32px; min-width: 32px; padding: 0; display: inline-grid; place-items: center; border-color: transparent; background: none; font-size: 18px; line-height: 1; }
+  .ddIcon:hover:not(:disabled) { border-color: var(--rule); }
+  .ddStatus { position: fixed; z-index: 40; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: min(720px, 90vw);
+              display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: var(--round);
+              background: var(--surface); border: 1px solid var(--rule); box-shadow: var(--float); }
+  .ddStatus:has(#dbDesignSays:empty):has(#ddUndo[hidden]) { opacity: 0; pointer-events: none; }
+  #dbDesignSays { font-size: 13px; margin: 0; }
+  body.designing #dbLayout { margin-bottom: 64px; }
   #dbDesignSays.bad { color: var(--alert); }
-  #dbDesign .ddBad { color: var(--alert); }
+
+  /* The pane's and the dialog's forms. */
+  :is(#ddPane, #ddConfig, #ddPicker) h3 { margin: 0 0 4px; font-size: 14px; }
+  :is(#ddPane, #ddConfig) .field { display: flex; flex-direction: column; gap: 3px; }
+  :is(#ddPane, #ddConfig) .field label, :is(#ddPane, #ddConfig) legend { font-size: 12.5px; color: var(--muted); }
+  :is(#ddPane, #ddConfig) .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  :is(#ddPane, #ddConfig) fieldset { border: 1px solid var(--rule); border-radius: var(--round); padding: 8px 10px; margin: 0; }
+  /* A choice's whole row is its target, 32 px high (second design review, axe target-size). */
+  :is(#ddPane, #ddConfig) fieldset label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  :is(#ddPane, #ddConfig) fieldset label + br { display: none; }
+  :is(#ddPane, #ddConfig, #ddPicker) .hint { font-size: 12px; color: var(--muted); margin: 0; }
+  :is(#ddPane, #ddConfig) button.danger { color: var(--alert); border-color: var(--alert-line); }
+  :is(#ddPane, #ddConfig) button.danger:hover { background: var(--alert-soft); color: var(--alert); border-color: var(--alert); }
+  #ddConfig .ddBad { color: var(--alert); }
   /* A features chart's series, one block each (ADR-320 §13). */
-  #dbDesign .ddSeries { border-block-start: 1px solid var(--rule); padding-block: 6px; display: grid; gap: 4px; justify-items: start; }
-  #dbDesign .ddSeries:first-of-type { border-block-start: 0; }
-  #dbDesign .ddSeriesHead { margin: 0; font-weight: 600; }
-  #dbDesign .ddSeries .row .field { flex: 1 1 8rem; min-width: 0; }
-  #dbDesign .ddErr { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: var(--alert); }
-  #dbDesign .ddWarn { flex-basis: 100%; }
-  #dbDesign [aria-invalid="true"] { border-color: var(--alert); }
-  #dbDesign input.ddEmptyBand { opacity: .4; }
+  #ddConfig .ddSeries { border-block-start: 1px solid var(--rule); padding-block: 6px; display: grid; gap: 4px; justify-items: start; }
+  #ddConfig .ddSeries:first-of-type { border-block-start: 0; }
+  #ddConfig .ddSeriesHead { margin: 0; font-weight: 600; }
+  #ddConfig .ddSeries .row .field { flex: 1 1 8rem; min-width: 0; }
+  #ddConfig .ddErr { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; color: var(--alert); }
+  #ddConfig .ddWarn { flex-basis: 100%; }
+  #ddConfig [aria-invalid="true"] { border-color: var(--alert); }
+  #ddConfig input.ddEmptyBand { opacity: .4; }
+
+  /* The Layout pane: its tabs and the outline of the dashboard. */
+  .ddTabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule); }
+  .ddTabs [role="tab"] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 6px 10px; }
+  .ddTabs [role="tab"][aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .ddOutline, .ddOutline ul { list-style: none; margin: 0; padding: 0; }
+  .ddOutline ul { padding-inline-start: 14px; border-inline-start: 1px solid var(--rule); margin-inline-start: 6px; }
+  .ddOutGroup { display: block; font-size: 12px; color: var(--muted); padding: 6px 0 2px; }
+  .ddOutItem { display: flex; align-items: center; gap: 2px; }
+  .ddOutItem > button:first-child { flex: 1 1 auto; min-width: 0; text-align: start; border-color: transparent; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ddOutItem > button:first-child { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding-block: 4px; }
+  .ddOutName, .ddOutTitle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ddOutItem > button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  #ddLayoutAdd, #ddAddEnd { align-self: flex-start; }
+  /* The Theme pane's tiles. */
+  .ddThemes { border: 0 !important; padding: 0 !important; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ddThemeTile { flex-direction: column; align-items: stretch !important; gap: 6px !important; padding: 8px; border: 1px solid var(--rule); border-radius: var(--round); cursor: pointer; }
+  .ddThemeTile:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .ddThemeTile input { position: absolute; opacity: 0; }
+  .ddThemeTile:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ddSwatch { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; height: 54px; padding: 4px; border-radius: 3px; }
+  .ddSwatch i:first-child { grid-row: span 2; }
+  .ddSwatch.light { background: #f3f4f6; } .ddSwatch.light i { background: #fff; border: 1px solid #d8dce0; }
+  .ddSwatch.dark { background: #15191d; } .ddSwatch.dark i { background: #262c32; border: 1px solid #3a424a; }
+
+  /* The canvas: each widget's strip of controls, shown on hover, on focus and when chosen. */
+  body.designing .ddFrame { position: relative; }
+  body.designing .ddFrame:hover, body.designing .ddFrame:focus-within { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -2px; }
+  .dbWidget.selected-in-designer { outline: 2px solid var(--accent) !important; outline-offset: -2px; }
+  /* The strip sits in the widget's top far corner, where a title is not, and is absent until shown: a transparent
+     strip still took the clicks meant for the selector values under it (UX review of ADR-354, finding 1). */
+  .ddStrip { position: absolute; z-index: 20; top: 0; inset-inline-end: 0; display: flex; flex-direction: row; background: #1565d8;
+             border-end-start-radius: 4px; opacity: 0; pointer-events: none; }
+  /* Transparent and click-through, not hidden: a hidden strip could not be reached with Tab (second UX round). */
+  .ddFrame:hover > .ddStrip, .ddFrame:focus-within > .ddStrip, .ddFrame.selected-in-designer > .ddStrip { opacity: 1; pointer-events: auto; }
+  /* A selector is small and its control fills it, so its strip goes outside it: under a header selector, and over a
+     side-panel one, which is given room for it (second UX round, findings 3 and 4). */
+  #dbHeaderSelectors .ddStrip { top: 100%; z-index: 30; border-radius: 0 0 4px 4px; }
+  body.designing #dbSide .ddFrame { padding-top: 32px; }
+  body.ddPlacing .ddStrip { visibility: hidden !important; pointer-events: none !important; }
+  .ddStrip .ddIcon { color: #fff; min-width: 32px; min-height: 32px; border: 0; border-radius: 0; }
+  .ddStrip .ddIcon:hover { background: rgba(255, 255, 255, .18); color: #fff; }
+  .ddStrip .ddIcon:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  .ddStrip [draggable="true"] { cursor: grab; touch-action: none; }
+  /* The + targets, at the middle of each edge, while adding or moving. */
+  body.designing .ddDropBox { position: relative; }
+  .ddTarget { position: absolute; z-index: 25; display: grid; place-items: center; padding: 0; min-height: 0; font-size: 16px; line-height: 1;
+              border: 1px solid var(--accent-ink); background: var(--surface); color: var(--accent-ink); border-radius: 12px; box-shadow: var(--lift); }
+  .ddTarget:hover, .ddTarget.over { background: #1565d8; color: #fff; }
+  /* They sit across the edge, half in the gap between widgets, so they cover as little of the widget as they can.
+     Inside one stack, below-this is above-the-next, so the designer draws only one of them (UX review of ADR-354). */
+  body.designing .ddDropBox { overflow: visible; }
+  .ddTarget.above, .ddTarget.below { width: 56px; height: 24px; left: calc(50% - 28px); }
+  .ddTarget.above { top: -8px; } .ddTarget.below { bottom: -8px; }
+  /* Right of one column and left of the next meet in one gap and mean different places, so they sit apart. */
+  .ddTarget.left, .ddTarget.right { width: 24px; height: 56px; }
+  .ddTarget.left { left: -8px; top: calc(50% - 64px); } .ddTarget.right { right: -7px; top: calc(50% + 8px); }
+  .ddTarget.inline { position: static; transform: none; width: auto; height: auto; min-height: 32px; padding: 0 12px; font-size: 13px; border-radius: var(--round);
+                     display: inline-flex; align-items: center; gap: 4px; }
+  #dbSide .ddTarget.inline { width: 100%; }
+
+  /* The configuration dialog: sections, settings and the widget as it will look (ArcGIS's shape). */
+  #ddConfig, #ddPicker { padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); box-shadow: var(--float); }
+  #ddConfig::backdrop, #ddPicker::backdrop { background: rgba(10, 14, 18, .5); }
+  #ddConfig { width: min(1360px, 96vw); height: min(900px, 92vh); }
+  #ddConfig[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .ddConfigHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; padding-inline: 16px 8px; border-bottom: 1px solid var(--rule); }
+  .ddConfigHead h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .ddConfigMain { display: grid; grid-template-columns: 150px minmax(320px, 440px) minmax(0, 1fr); min-height: 0; }
+  #ddConfigNav { display: flex; flex-direction: column; padding: 8px 0; overflow: auto; border-inline-end: 1px solid var(--rule); }
+  #ddConfigNav button { border: 0; border-radius: 0; background: none; text-align: start; padding: 10px 16px; min-height: 40px; color: var(--muted); }
+  #ddConfigNav button[aria-current="true"] { color: var(--ink); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .ddConfigForm { overflow: auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 22px; border-inline-end: 1px solid var(--rule); }
+  .ddSec { display: flex; flex-direction: column; gap: 10px; }
+  .ddSec > h3 { font-size: 15px !important; padding-bottom: 6px; border-bottom: 1px solid var(--rule); scroll-margin-top: 8px; }
+  .ddSec > h3:focus { outline: none; }
+  .ddConfigPreview { background: var(--paper); padding: 16px; overflow: auto; }
+  #ddPreview { height: min(440px, 62vh); display: flex; }
+  #ddPreview > .dbWidget { flex: 1 1 auto; min-width: 0; }
+  .ddConfigFoot { display: flex; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--rule); }
+  .ddGrow { flex: 1 1 auto; }
+  /* The element picker. */
+  #ddPicker { width: min(760px, 94vw); }
+  .ddPickerWhere { padding: 10px 16px 0; }
+  .ddKinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); grid-auto-rows: 1fr; gap: 8px; padding: 12px 16px 32px; max-height: calc(100dvh - 160px); overflow: auto;
+            }
+  /* More kinds below: the last row fades, so a list cut at the screen's edge says it scrolls; gone at the end. */
+  .ddKinds.ddMore { -webkit-mask: linear-gradient(#000 calc(100% - 28px), transparent); mask: linear-gradient(#000 calc(100% - 28px), transparent); }
+  .ddKinds button { display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: start; padding: 10px 12px; min-height: 64px; }
+  .ddKinds .ddKindText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  /* The kind's drawing in a tile, as the Dashboards app shows each element with a picture (ADR-355). */
+  .ddKinds .ddKindIcon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px;
+                         background: var(--accent-soft); color: var(--accent-ink); }
+  .ddKinds .ddKindIcon svg { width: 26px; height: 26px; }
 
   /* A phone: the widgets stack in the layout's reading order, each as tall as its kind needs (ADR-320 §5.10). */
   @media (max-width: 760px) {
@@ -404,7 +539,6 @@
     #studioBar .end { gap: 6px; flex: 0 1 auto; min-width: 0; }
     #dbAccount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 24px; max-width: 30vw; flex: none; }
     #dbLayout > * + * { margin-top: 8px; }
-    #dbDesign .ddHead h2 { display: none; }
     #dbHead { padding: 8px 12px; }
     /* D-509: the header's selectors took about 250 px of a phone before the first widget; they open from a button. */
     #dbFiltersToggle:not([hidden]) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
@@ -420,19 +554,44 @@
     #dbHeaderSelectors .dbSelector .opts { max-height: none; }
     #dbHeaderSelectors .dbWidget, #dbHeaderSelectors .dbSelector, #dbHeaderSelectors .dbSearch { width: 100%; }
     .dbButtonBar button, .dbDownloads button { min-height: 44px; }
+    /* A stacked cell is short, and container units would shrink the number to a thumbnail (UX review of ADR-355). The
+       minimum is the body's, and the frame grows around it with its title and buttons, never over them. */
+    .dbCell.fixed > .dbWidget:has(.dbIndicator) { height: auto; min-height: var(--phone-h, 150px); }
+    .dbWidget:has(.dbIndicator) > .dbBody { min-height: 160px; flex: 1 0 auto; }
+    .dbIndicator > div { font-size: max(14px, min(calc(var(--s, 80) / var(--t, 320) * 70cqh), calc(94cqw / (var(--len, 4) * 0.6)))); }
     .dbStack { display: flex; flex-direction: column !important; }
     .dbCell { flex: none !important; }
     .dbCell.fixed > .dbWidget, .dbCell.fixed > .dbTabs { height: var(--phone-h, 220px); }
     /* A dashboard of one widget gives it the screen below the header, not a strip of it (UX review of 2026-12-10). */
     .dbCell.fixed.dbOnly > .dbWidget, .dbCell.fixed.dbOnly > .dbTabs { height: max(var(--phone-h, 220px), calc(100dvh - var(--db-top, 200px) - 12px)); }
     .dbCell > .dbTabs .dbTabPanel { min-height: 0; }
-    /* Not a scroll box on a phone: the page scrolls, so the sticky head sticks to the screen (second design review D3). */
-    #dbDesign { border-inline-start: 0; border-top: 1px solid var(--rule); padding: 12px; overflow: visible; }
-    /* On a phone the head is the last thing in the panel and sticks to the bottom of the screen while the panel is in
-       view, so Save is always within reach of a thumb (UX review D3). */
-    #dbDesign .ddHead { order: 99; top: auto; bottom: 0; margin: 0 -12px -12px; border-bottom: 0; border-top: 1px solid var(--rule);
-                        box-shadow: 0 -6px 16px -10px rgba(0, 0, 0, .35); }
-    .ddPhoneOnly { display: block; }
+    /* On a phone the rail is a bar at the bottom of the screen, within reach of a thumb (UX review D3), and its pane a
+       sheet above it. */
+    #dbDesign { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; flex-direction: column-reverse; }
+    #ddRail { width: auto; flex-direction: row; padding: 0; }
+    .ddRailBtn { flex: 1 1 0; min-height: 52px; }
+    .ddRailGap { display: none; }
+    #ddPane { width: auto; max-height: 55dvh; border-inline-end: 0; border-top: 1px solid var(--rule); box-shadow: 0 -8px 20px -12px rgba(0, 0, 0, .4); }
+    body.designing #dbMain { padding-bottom: 72px; }
+    /* On a phone the header's selectors are a stack in the Filters sheet: a strip under one would sit on the next. */
+    body.designing #dbHeaderSelectors .ddFrame { padding-top: 32px; }
+    #dbHeaderSelectors .ddStrip { top: 0; border-radius: 0; border-end-start-radius: 4px; }
+    /* With the sheet open, the page can scroll its last widgets above it, and a focused + stops clear of it. */
+    body.designing:has(#ddPane:not([hidden])) #dbMain { padding-bottom: calc(55dvh + 72px); }
+    body:has(#ddPane:not([hidden])) .ddTarget { scroll-margin-bottom: calc(55dvh + 80px); }
+    .ddStatus { bottom: 64px; }
+    .ddStatus { position: static; transform: none; max-width: none; border-radius: 0; box-shadow: none; border-inline: 0; border-bottom: 0; }
+    .ddStatus:has(#dbDesignSays:empty):has(#ddUndo[hidden]) { height: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; }
+    #ddConfig, #ddPicker { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
+    .ddConfigMain { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
+    #ddConfigNav { flex-direction: row; overflow-x: auto; padding: 0; border-inline-end: 0; border-bottom: 1px solid var(--rule); }
+    #ddConfigNav button { white-space: nowrap; min-height: 44px; }
+    #ddConfigNav button[aria-current="true"] { box-shadow: inset 0 -3px 0 var(--accent); }
+    .ddConfigForm { border-inline-end: 0; }
+    .ddConfigPreview { border-top: 1px solid var(--rule); padding: 8px; max-height: 34dvh; }
+    #ddPreview { height: 30dvh; }
+    .ddTarget.above, .ddTarget.below { width: 56px; height: 24px; }
+    .ddTarget.left, .ddTarget.right { width: 24px; height: 56px; }
   }
   /* Below 400 px Sign in is in the menu, not beside it. */
   @media (max-width: 400px) {
@@ -481,6 +640,7 @@
     </span>
   </header>
 
+  <aside id="dbDesign" aria-label="Dashboard designer" hidden></aside>
   <div id="dbHead">
     <div id="dbTitleBox">
       <h1 id="dbTitle">Dashboard</h1>
@@ -505,7 +665,6 @@
     <div id="dbLayout"></div>
   </main>
 
-  <aside id="dbDesign" aria-labelledby="dbDesignTitle" hidden></aside>
 </div>
 
 <script src="arcade.js" defer></script>

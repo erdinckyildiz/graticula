@@ -352,9 +352,10 @@ async function wmatOpen(form, uid, id) {
   // A new tab opened now, before the read, so the browser does not take it for a pop-up; filled when the file arrives.
   const tab = window.open("", "_blank");
   try {
-    const response = await fetch(`${wmatBase(held)}/attachments/${encodeURIComponent(id)}`, {
-      headers: wmToken ? { Authorization: "Bearer " + wmToken } : {},
-    });
+    // The layer can be on another server: the session token stays on this one (webmap.js's wmOwnOrigin).
+    const address = `${wmatBase(held)}/attachments/${encodeURIComponent(id)}`;
+    const response = await fetch(address, wmOwnOrigin(address)
+      ? { headers: wmToken ? { Authorization: "Bearer " + wmToken } : {} } : { credentials: "omit" });
     if (!response.ok) throw new Error(`${response.status} ${response.statusText || ""}`.trim());
     const url = URL.createObjectURL(await response.blob());
     if (tab) tab.location.href = url; else window.location.assign(url);

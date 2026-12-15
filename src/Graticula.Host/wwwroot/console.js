@@ -101,11 +101,18 @@ function dialogSay(id, message) {
   p.hidden = !message;
 }
 
+/** Whether an address is on this page's own origin, the only place the session token is sent (2026-12-15). */
+function consoleOwnOrigin(url) {
+  try { return new URL(url, location.href).origin === location.origin; } catch { return false; }
+}
+
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
-  if (token) headers.Authorization = "Bearer " + token;
+  // The session token stays on this server: an address on another origin goes without it, and without cookies.
+  const own = consoleOwnOrigin(path);
+  if (token && own) headers.Authorization = "Bearer " + token;
 
-  const response = await fetch(path, { ...options, headers });
+  const response = await fetch(path, own ? { ...options, headers } : { ...options, headers, credentials: "omit" });
   const text = await response.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { /* not json */ }
@@ -4691,6 +4698,8 @@ async function loadEsri() {
       config.request.interceptors.push({
         urls: location.origin,
         before: params => {
+          // `urls` matches by prefix, so https://host.example.net passes for https://host: the token stays on this server.
+          if (!consoleOwnOrigin(params.url)) return;
           params.requestOptions.headers = {
             ...(params.requestOptions.headers || {}),
             Authorization: "Bearer " + token,
@@ -5125,9 +5134,9 @@ function clearMap() {
  */
 async function offersTiles(root) {
   try {
-    const response = await fetch(`${root}/VectorTileServer?f=json`, {
-      headers: { Authorization: "Bearer " + token },
-    });
+    // A layer's root can be another server's: the session token stays on this one.
+    const response = await fetch(`${root}/VectorTileServer?f=json`, consoleOwnOrigin(root)
+      ? { headers: { Authorization: "Bearer " + token } } : { credentials: "omit" });
 
     if (!response.ok) return false;
     const body = await response.json();
@@ -16997,7 +17006,9 @@ async function paintPhotos() {
     delete img.dataset.photo;
     try {
       if (!photoUrls.has(address)) {
-        photoUrls.set(address, fetch(address, { headers: token ? { Authorization: "Bearer " + token } : {} })
+        // A photo's address is written by its member: the session token goes only to this server.
+        const own = consoleOwnOrigin(address);
+        photoUrls.set(address, fetch(address, own ? { headers: token ? { Authorization: "Bearer " + token } : {} } : { credentials: "omit" })
           .then(r => r.ok ? r.blob() : null).then(b => b ? URL.createObjectURL(b) : null));
       }
       const url = await photoUrls.get(address);
@@ -18954,8 +18965,10 @@ function emptyThumb(why, note) {
  */
 async function drawnPicture(address) {
   try {
-    const headers = token ? { Authorization: "Bearer " + token } : {};
-    const response = await fetch(address, { headers });
+    // A thumbnail can be on another server: the session token stays on this one.
+    const own = consoleOwnOrigin(address);
+    const headers = token && own ? { Authorization: "Bearer " + token } : {};
+    const response = await fetch(address, own ? { headers } : { headers, credentials: "omit" });
 
     if (!response.ok) {
       if (response.status === 403) {
@@ -36569,7 +36582,8 @@ function sendDocument(method, url, form, bar) {
     const xhr = new XMLHttpRequest();
     docUploading = xhr;
     xhr.open(method, url);
-    if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
+    // The session token stays on this server, whatever address a caller passes.
+    if (token && consoleOwnOrigin(url)) xhr.setRequestHeader("Authorization", "Bearer " + token);
     xhr.upload.onprogress = e => { if (bar && e.lengthComputable) { bar.max = e.total; bar.value = e.loaded; } };
     xhr.onload = () => {
       let body = null;
@@ -40781,8 +40795,9 @@ async function downloadImage(button) {
  * as it comes. Answers `{ fileName, bytes }`, or `{ refused }` with the server's sentence.
  */
 async function browserDownload(address) {
-  const answer = await fetch(`${address}${address.includes("?") ? "&" : "?"}check=1`,
-    { headers: token ? { Authorization: "Bearer " + token } : {} });
+  // A job's download address comes from its answer: the session token goes only to this server.
+  const answer = await fetch(`${address}${address.includes("?") ? "&" : "?"}check=1`, consoleOwnOrigin(address)
+    ? { headers: token ? { Authorization: "Bearer " + token } : {} } : { credentials: "omit" });
   const said = await answer.json().catch(() => null);
   if (!answer.ok || said?.error) {
     return { refused: said?.error?.message || `the server could not send the file (error ${answer.status}).` };

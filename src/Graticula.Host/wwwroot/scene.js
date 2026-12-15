@@ -1391,8 +1391,11 @@ sc$("addList").addEventListener("click", event => {
 /** A request to this server answered as JSON, as analysis.js asks one (webmap.js's wmFetch, with this page's token). */
 async function scFetch(url, options = {}) {
   const headers = { Accept: "application/json", ...(options.headers || {}) };
-  if (scToken) headers.Authorization = "Bearer " + scToken;
-  const response = await fetch(url, { credentials: "same-origin", ...options, headers });
+  // A layer analysed can be on another server: the session token stays on this one, and no cookie goes either.
+  let own = false;
+  try { own = new URL(url, location.href).origin === location.origin; } catch { /* not an address */ }
+  if (scToken && own) headers.Authorization = "Bearer " + scToken;
+  const response = await fetch(url, own ? { credentials: "same-origin", ...options, headers } : { ...options, headers, credentials: "omit" });
   const text = await response.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
@@ -2737,7 +2740,10 @@ async function scStart() {
   esriConfig.request.interceptors.push({
     urls: location.origin,
     before: params => {
-      if (scToken) params.requestOptions.headers = { ...(params.requestOptions.headers || {}), Authorization: "Bearer " + scToken };
+      // `urls` matches by prefix, so https://host.example.net passes for https://host: the token stays on this server.
+      let own = false;
+      try { own = new URL(params.url, location.href).origin === location.origin; } catch { /* not an address */ }
+      if (scToken && own) params.requestOptions.headers = { ...(params.requestOptions.headers || {}), Authorization: "Bearer " + scToken };
     },
   });
   scState.sdk = { Layer, ElevationLayer, Basemap, WebTileLayer, Slide };

@@ -8,8 +8,8 @@
 
   wmPopupMarkup (webmap.js) calls `wmpeUses` and `wmpeMarkup`; wmIdentify calls `wmpeSettle` after the card is shown.
   Every name here starts with `wmpe`: Studio's classic scripts share one namespace. It uses the map viewer's globals
-  (wmRuntime, wmIdentified, wmIdentifyTurn, wmFetch, wmParams, wmToken, wmEscape, wmFormatValue, wmSystemField,
-  wmPopupMarkup).
+  (wmRuntime, wmIdentified, wmIdentifyTurn, wmFetch, wmParams, wmToken, wmOwnOrigin, wmEscape, wmFormatValue,
+  wmSystemField, wmPopupMarkup).
 */
 "use strict";
 
@@ -205,9 +205,10 @@ async function wmpeFile(key, id) {
   if (!held) throw new Error("the feature is no longer in the card");
   const info = (wmRuntime.get(held.layer) || {}).info || {};
   const oid = (held.feature.attributes || {})[info.objectIdField || "objectid"];
-  const response = await fetch(`${held.layer.url}/${encodeURIComponent(oid)}/attachments/${encodeURIComponent(id)}`, {
-    headers: wmToken ? { Authorization: "Bearer " + wmToken } : {},
-  });
+  // The layer can be on another server: the session token stays on this one (webmap.js's wmOwnOrigin).
+  const address = `${held.layer.url}/${encodeURIComponent(oid)}/attachments/${encodeURIComponent(id)}`;
+  const response = await fetch(address, wmOwnOrigin(address)
+    ? { headers: wmToken ? { Authorization: "Bearer " + wmToken } : {} } : { credentials: "omit" });
   if (!response.ok) throw new Error(`${response.status} ${response.statusText || ""}`.trim());
   return response.blob();
 }
