@@ -111,7 +111,7 @@ The token is safe if the CSP is ever widened.
 
 **Negative.**
 - An author's colours can make a dashboard look worse than Graticula's own theme would.
-- A dashboard whose layers are on ArcGIS Online still draws no data ([Q-242](../open-questions.md)).
+- A dashboard whose layers are on ArcGIS Online draws no data, by owner decision of 2026-12-15 ([Q-242](../open-questions.md)): its data is loaded into Graticula instead.
 - What is still not read is [D-648](../architecture-debt.md).
 - `stream.js`: a stream service whose `streamUrls` name a different host than the page, as behind some proxies,
   now gets no token. Checked on dev before release (condition 2).
