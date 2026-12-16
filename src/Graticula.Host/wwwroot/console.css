@@ -1,3 +1,6 @@
+/* ADR-359: Studio's typeface, IBM Plex. Imported here rather than linked, so the page still links one stylesheet (ADR-034 condition 2). */
+@import url("fonts/plex.css");
+
 /*
   Graticula's console stylesheet: one token layer, then components built out of it.
 
