@@ -67,7 +67,7 @@
       theme: String(c.theme || "themes/default/"),
       pages, pageOrder: ordered, home,
       layouts: obj("layouts"), widgets: obj("widgets"), views: obj("views"), sections: obj("sections"),
-      dataSources: obj("dataSources"),
+      dataSources: obj("dataSources"), messageConfigs: obj("messageConfigs"), dialogs: obj("dialogs"),
       header: isObject(c.header) ? c.header : null,
       footer: isObject(c.footer) ? c.footer : null,
     };
@@ -266,6 +266,108 @@
    * id, so the experience asks for it by the id it already has. Answers `{ raw, drawn: Set, panels: Map }`: the dashboard
    * JSON, which ids it holds, and the widgets drawn as a map's panel (legend, layer list, bookmarks, search).
    */
+  // ------------------------------------------------------------------------------------------- messages and actions
+
+  /** What a selection in a widget may do, by the action names the format writes (format §6) and the runtime's names. */
+  const SELECTION_ACTIONS = { zoomToFeature: "zoom", panTo: "pan", flash: "flash", filter: "filter" };
+  const SELECTION_SOURCES = new Set(["common/table", "common/list", "common/chart"]);
+
+  /** The operational layer id a data source use names in a web map (`<root>-<layer>`), or null. */
+  function opLayerOf(model, use) {
+    const s = layerSource(model, use);
+    return s && s.type === "layerDataSource" ? String(s.layerId) : null;
+  }
+
+  /** The layer a data widget reads, as a data source use: a table's first layer, another's first use. */
+  function useOf(widget) {
+    if (!isObject(widget)) return null;
+    const c = isObject(widget.config) ? widget.config : {};
+    if (kindOf(widget.uri) === "common/table") return ((Array.isArray(c.layersConfig) ? c.layersConfig : []).find(isObject) || {}).useDataSource || null;
+    return (Array.isArray(widget.useDataSources) ? widget.useDataSources : []).find(isObject) || null;
+  }
+
+  /**
+   * What each widget's selection does, from the experience's `messageConfigs` (format §6): for a source widget's id, a
+   * list of `{ action: "zoom"|"pan"|"flash"|"filter", target, layer }`. `layer` is, for a filter on a map, the
+   * operational layer it filters — the action's own data source, else the layer the source widget reads. Messages and
+   * actions not read here are left in the configuration as they are.
+   */
+  function selectionActions(model) {
+    const out = new Map();
+    const configs = isObject(model.messageConfigs) ? model.messageConfigs : {};
+    for (const m of Object.values(configs)) {
+      if (!isObject(m) || m.messageType !== "DATA_RECORDS_SELECTION_CHANGE") continue;
+      const source = model.widgets[m.widgetId];
+      if (!source || !SELECTION_SOURCES.has(kindOf(source.uri))) continue;
+      for (const a of Array.isArray(m.actions) ? m.actions : []) {
+        const action = isObject(a) && SELECTION_ACTIONS[a.actionName];
+        const target = action && model.widgets[a.widgetId];
+        if (!target) continue;
+        const toMap = kindOf(target.uri) === "arcgis/arcgis-map";
+        if (!toMap && action !== "filter") continue;
+        const own = isObject(a.config) ? a.config.actionUseDataSource : null;
+        const layer = toMap && action === "filter" ? (opLayerOf(model, own) || opLayerOf(model, useOf(source))) : null;
+        if (toMap && action === "filter" && !layer) continue;
+        if (!out.has(m.widgetId)) out.set(m.widgetId, []);
+        out.get(m.widgetId).push({ action, target: a.widgetId, layer });
+      }
+    }
+    return out;
+  }
+
+  /** The dashboard runtime's events for one source widget's actions (dashboards-item-format.md §5.5). */
+  function dashboardEvents(actions) {
+    const by = new Map();
+    for (const a of actions || []) {
+      const targetId = a.layer ? `${a.target}#${a.layer}` : a.action === "filter" ? `${a.target}#main` : a.target;
+      if (!by.has(a.action)) by.set(a.action, []);
+      by.get(a.action).push({ targetId, by: "whereClause" });
+    }
+    return by.size ? [{ type: "selectionChanged", actions: [...by].map(([type, targets]) => ({ type, targets })) }] : [];
+  }
+
+  /**
+   * The builder's choice for one source widget written as the format writes it (format §6): one
+   * `DATA_RECORDS_SELECTION_CHANGE` message of that widget, whose actions are `choices` — `{ action, target }` with
+   * the runtime's action names. The message's other actions, those of names the builder does not offer, are kept;
+   * a message left with no action is removed.
+   */
+  function setSelectionActions(raw, sourceId, choices, version = "1.17.0", now = Date.now()) {
+    raw.messageConfigs = isObject(raw.messageConfigs) ? raw.messageConfigs : {};
+    const names = Object.fromEntries(Object.entries(SELECTION_ACTIONS).map(([k, v]) => [v, k]));
+    let m = Object.values(raw.messageConfigs).find(x => isObject(x) && x.widgetId === sourceId && x.messageType === "DATA_RECORDS_SELECTION_CHANGE");
+    const kept = m && Array.isArray(m.actions) ? m.actions.filter(a => isObject(a) && !SELECTION_ACTIONS[a.actionName]) : [];
+    const source = raw.widgets && raw.widgets[sourceId];
+    const sourceUse = useOf(source);
+    const written = (choices || []).filter(c => names[c.action] && raw.widgets && raw.widgets[c.target]).map((c, i) => {
+      const name = names[c.action];
+      const target = raw.widgets[c.target];
+      const config = name === "filter"
+        ? { messageUseDataSource: sourceUse || null, actionUseDataSource: kindOf(target.uri) === "arcgis/arcgis-map" ? sourceUse || null : useOf(target), sqlExprObj: null, enabledDataRelationShip: true }
+        : name === "zoomToFeature" ? { useDataSource: null, useDataSources: [], goToInitialMapExtentWhenSelectionCleared: false, useAnyTriggerData: true }
+        : { useDataSource: null, useDataSources: [], useAnyTriggerData: true };
+      const action = { actionId: `${c.target}-${name}-${now + i}`, widgetId: c.target, messageWidgetId: sourceId, actionName: name, description: null, config, version };
+      if (name === "filter" && sourceUse) action.useDataSources = [sourceUse];
+      return action;
+    });
+    const actions = [...kept, ...written];
+    if (!actions.length) {
+      if (m) delete raw.messageConfigs[m.id];
+      return raw;
+    }
+    if (!m) {
+      const id = nextId(raw.messageConfigs, "messageConfig");
+      m = raw.messageConfigs[id] = { id, widgetId: sourceId, messageType: "DATA_RECORDS_SELECTION_CHANGE", actions: [] };
+    }
+    m.actions = actions;
+    return raw;
+  }
+
+  /** A widget's selection actions as the builder shows them: `{ action, target }`, from the model's reading. */
+  function choicesOf(model, sourceId) {
+    return (selectionActions(model).get(sourceId) || []).map(a => ({ action: a.action, target: a.target }));
+  }
+
   function toDashboard(model) {
     const widgets = [];
     const drawn = new Set();
@@ -328,6 +430,9 @@
         if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null });
       }
     }
+    // A selection's actions (format §6), as the dashboard's events on the widget the selection is made in.
+    const acts = selectionActions(model);
+    for (const w of widgets) { const events = dashboardEvents(acts.get(w.id)); if (events.length) w.events = events; }
     const raw = {
       version: "4.30.0", authoringApp: "graticula-experience", timeZone: "system",
       desktopView: { type: "desktop", widgets,
@@ -450,6 +555,7 @@
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
     space, THEME_NAMES, FIRST_SET, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
+    selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

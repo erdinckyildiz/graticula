@@ -225,6 +225,12 @@
       delete raw().widgets[wid];
     };
     drop(id);
+    // A message of a removed widget goes, and an action pointing at one (format §6).
+    for (const [mid, m] of Object.entries(isObject(raw().messageConfigs) ? raw().messageConfigs : {})) {
+      if (!isObject(m) || !raw().widgets[m.widgetId]) { delete raw().messageConfigs[mid]; continue; }
+      if (Array.isArray(m.actions)) m.actions = m.actions.filter(a => !isObject(a) || raw().widgets[a.widgetId]);
+      if (Array.isArray(m.actions) && !m.actions.length) delete raw().messageConfigs[mid];
+    }
     // A legend or layer list that followed a removed map follows nothing.
     for (const x of Object.values(raw().widgets)) if (Array.isArray(x.useMapWidgetIds)) x.useMapWidgetIds = x.useMapWidgetIds.filter(m => raw().widgets[m]);
     chosen = null;
@@ -597,9 +603,45 @@
     } else {
       body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
+    if (READS_LAYER.has(kind)) body += actionsSettings(w);
     body += `<div class="xbActions">${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
     panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
     wireSettings(w, kind);
+  }
+
+  /**
+   * What choosing something in a table, list or chart does to the other widgets (format §6; Portal's builder calls it
+   * the widget's Action tab): each map may go to it — zoom, pan or flash — and filter its layer; each other data widget
+   * may filter. Written as the experience's messageConfigs, so Portal's builder shows the same choices.
+   */
+  function actionsSettings(w) {
+    const now = X.choicesOf(X.read(raw()), w.id);
+    const has = (action, target) => now.some(c => c.action === action && c.target === target);
+    const maps = widgetsOfKind("arcgis/arcgis-map");
+    const others = Object.values(raw().widgets).filter(x => isObject(x) && x.id !== w.id && READS_LAYER.has(X.kindOf(x.uri)));
+    if (!maps.length && !others.length) return `<fieldset class="xbWhen"><legend>${h(t("When something is chosen in it"))}</legend><p class="xbHint">${h(t("Add a map or another table, list or chart: choosing here can then move or filter it."))}</p></fieldset>`;
+    const go = m => has("zoom", m.id) ? "zoom" : has("pan", m.id) ? "pan" : has("flash", m.id) ? "flash" : "";
+    const rows = maps.map(m => `<div class="xbField"><label for="xbGo-${h(m.id)}">${h(t("Map “{0}”", labelOf(m)))}</label>
+        <select id="xbGo-${h(m.id)}" data-act-go="${h(m.id)}">${options([["", t("Stays where it is")], ["zoom", t("Zooms to it")], ["pan", t("Pans to it")], ["flash", t("Flashes it")]], go(m))}</select>
+        <label class="xbCheck"><input type="checkbox" data-act-filter="${h(m.id)}"${has("filter", m.id) ? " checked" : ""}> ${h(t("Shows only what is chosen"))}</label></div>`).join("")
+      + others.map(o => `<label class="xbCheck"><input type="checkbox" data-act-filter="${h(o.id)}"${has("filter", o.id) ? " checked" : ""}> ${h(t("Filters “{0}”", labelOf(o)))}</label>`).join("");
+    return `<fieldset class="xbWhen"><legend>${h(t("When something is chosen in it"))}</legend>${rows}</fieldset>`;
+  }
+
+  /** The choices above written back as the widget's selection message. */
+  function wireActions(w) {
+    const panel = $("xbSettings");
+    const controls = panel.querySelectorAll("[data-act-go], [data-act-filter]");
+    for (const el of controls) el.addEventListener("change", () => {
+      snapshot();
+      const choices = [];
+      for (const g of panel.querySelectorAll("[data-act-go]")) if (g.value) choices.push({ action: g.value, target: g.dataset.actGo });
+      for (const f of panel.querySelectorAll("[data-act-filter]")) if (f.checked) choices.push({ action: "filter", target: f.dataset.actFilter });
+      X.setSelectionActions(raw(), w.id, choices, raw().exbVersion || "1.17.0");
+      changed(!choices.length ? `Choosing in “${labelOf(w)}” no longer changes other widgets. Not saved yet.`
+        : choices.length === 1 ? `Choosing in “${labelOf(w)}” now changes one other widget. Not saved yet.`
+        : `Choosing in “${labelOf(w)}” now changes other widgets in ${choices.length} ways. Not saved yet.`);
+    });
   }
 
   function wireSettings(w, kind) {
@@ -632,6 +674,7 @@
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
     } else if (READS_LAYER.has(kind)) {
       fillLayers(w, kind);
+      wireActions(w);
     }
     $("xbRemove").addEventListener("click", () => removeWidget(w.id));
     $("xbFront")?.addEventListener("click", () => restack(w.id, true));

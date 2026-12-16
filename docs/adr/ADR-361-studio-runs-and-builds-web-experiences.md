@@ -138,6 +138,19 @@ read in §4, and grows as each widget is built.
    runtime and the builder. New item has an *Experience* tile, and an experience's item page has *Open experience* and,
    for someone who may edit it, *Edit experience*. The deployment page (ADR-321) is reached from `docs/deployment.md`
    §9; the builder does not link to it yet (§8).
+10. **Choosing in one widget changes another.** *(Added 2026-12-16.)* A table, list or chart's selection is written as
+    the format writes it — one `DATA_RECORDS_SELECTION_CHANGE` message of that widget in `messageConfigs`, with one
+    action per target (format §6) — and the runtime reads it into the dashboard runtime's own `selectionChanged` events,
+    so the zoom, pan, flash and filter are ADR-320's, not a second copy. The builder offers it in the widget's settings
+    under *When something is chosen in it*: for each map, *stays where it is*, *zooms to it*, *pans to it* or *flashes
+    it*, and *shows only what is chosen*; for each other table, list or chart, *filters it* *(INFERRED (l): one choice of
+    movement per map, because Portal's builder lets an author add several and the runtime can do only one at a time)*.
+    Actions of other names in the same message — Portal's *show on map*, a sidebar's open and toggle — are kept as they
+    came and not offered. **What is not done:** a map's own selection (clicking a feature) as a message, `BUTTON_CLICK`
+    and `VIEW_CHANGE` messages, a filter's own SQL on the action (`sqlExprObj` is written `null`), and Portal's implicit
+    behaviour, if it has one, when an experience has no message at all — Studio's runtime then does nothing
+    *(INFERRED (m): only what the configuration says; nothing in the nine QA items or the templates shows the implicit
+    case either way)*.
 
 ## 6. Consequences
 
@@ -180,12 +193,12 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(k) above, for the owner's confirmation.
+- INFERRED (a)–(m) above, for the owner's confirmation.
 - The builder's first version (§5.3): the `MEDIUM` and `SMALL` layouts, dragging inside a `ROW` or `COLUMN`, a `ROW`'s
   span, pages, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
   of condition 4, not a new decision.
-- Views, sections, dialogs, header and footer, and the message-and-action system between widgets are not in the first
-  set. They are read and kept, and drawn as far as §5.4's widgets need them.
+- Views, sections, dialogs, header and footer are not in the first set. They are read and kept, and drawn as far as
+  §5.4's widgets need them. Messages between widgets are §5.10, as far as a selection goes.
 
 ## 9. Dependencies
 

@@ -110,8 +110,27 @@ layer inside a web map is `<root id>-<layer id>` (`dataSource_1-1954901eadb-laye
 chart's statistics — declares it in `outputDataSources` and at the top level as `type: FEATURE_LAYER` with
 `isOutputFromWidget: true` and `originDataSources`.
 
-## 6. Not yet read
+## 6. Messages and actions
 
-Views and sections (`views`, `sections`), dialogs, `messageConfigs` (the messages and actions between widgets),
-`dataActions`, `screenGroups` / `screens`, `pageStructure`, `widgetsManifest`, and the layout types marked above. Each
+`messageConfigs` is an object of messages keyed by id. A message is
+`{ id, widgetId, messageType, actions: [] }`: the widget that sends it, and what kind of message —
+`DATA_RECORDS_SELECTION_CHANGE` (a record is chosen), `DATA_RECORD_SET_CHANGE`, `BUTTON_CLICK`, `VIEW_CHANGE` are the ones
+seen. An action is `{ actionId, widgetId, messageWidgetId, actionName, description, config, version, useDataSources? }`:
+the widget that acts, the widget that sent the message, and what it does. Names seen: `zoomToFeature`, `panTo`, `flash`,
+`filter`, `showOnMap`, `openSidebar`, `toggleSidebar`. The `config` differs by name:
+
+```jsonc
+// zoomToFeature (panTo and flash are the same without the extent key)
+{ "useDataSource": null, "useDataSources": [], "goToInitialMapExtentWhenSelectionCleared": false, "useAnyTriggerData": true }
+// filter: the sender's layer, the layer filtered, and an optional expression of its own
+{ "messageUseDataSource": { … }, "actionUseDataSource": { … }, "sqlExprObj": null, "enabledDataRelationShip": true }
+```
+
+A filter on a map filters the layer of `actionUseDataSource`, which is the sender's own layer when the map shows it.
+Studio reads `zoomToFeature`, `panTo`, `flash` and `filter` on a table's, list's or chart's selection (ADR-361 §5.10) and
+keeps every other message and action as it came.
+
+## 7. Not yet read
+
+Views and sections (`views`, `sections`), dialogs, `dataActions`, `screenGroups` / `screens`, `pageStructure`, `widgetsManifest`, and the layout types marked above. Each
 is added here when the widget that needs it is built.

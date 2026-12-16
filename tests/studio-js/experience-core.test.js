@@ -182,3 +182,57 @@ test("a text widget's paragraphs become lines and come back escaped, sized and a
   assert.equal(X.textHtml("plain", 0, "start"), "<p>plain</p>");
   assert.equal(X.textLines(X.textHtml("x \"y\" <z>", 0, "start")), "x \"y\" <z>");
 });
+
+test("a selection's actions are read from messageConfigs into the dashboard's events, unknown ones left alone", () => {
+  const raw = {
+    pages: {}, layouts: {},
+    dataSources: { dataSource_1: { id: "dataSource_1", type: "WEB_MAP", itemId: "wm" } },
+    widgets: {
+      map: { id: "map", uri: "widgets/arcgis/arcgis-map/", useDataSources: [{ dataSourceId: "dataSource_1" }] },
+      chart: { id: "chart", uri: "widgets/common/chart/", config: { webChart: { dataSource: { query: { groupByFieldsForStatistics: ["kind"] } }, series: [{ type: "barSeries", x: "kind" }] } }, useDataSources: [{ dataSourceId: "dataSource_1-op1", mainDataSourceId: "dataSource_1-op1", rootDataSourceId: "dataSource_1" }] },
+      table: { id: "table", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "dataSource_1-op1", rootDataSourceId: "dataSource_1" } }] } },
+      button: { id: "button", uri: "widgets/common/button/" },
+    },
+    messageConfigs: {
+      messageConfig_1: { id: "messageConfig_1", widgetId: "chart", messageType: "DATA_RECORDS_SELECTION_CHANGE", actions: [
+        { widgetId: "map", actionName: "zoomToFeature" },
+        // As Portal wrote one (QA item accd12d4…): the message's data source is the chart's output, so the layer is the chart's own.
+        { widgetId: "map", actionName: "filter", config: { messageUseDataSource: { dataSourceId: "chart_ouput" }, actionUseDataSource: null } },
+        { widgetId: "table", actionName: "filter" },
+        { widgetId: "map", actionName: "somethingElse" },
+      ] },
+      messageConfig_2: { id: "messageConfig_2", widgetId: "button", messageType: "BUTTON_CLICK", actions: [{ widgetId: "map", actionName: "zoomToFeature" }] },
+    },
+  };
+  const m = X.read(raw);
+  assert.deepEqual(X.selectionActions(m).get("chart"), [
+    { action: "zoom", target: "map", layer: null }, { action: "filter", target: "map", layer: "op1" }, { action: "filter", target: "table", layer: null }]);
+  assert.equal(X.selectionActions(m).has("button"), false, "a button's click is not a selection");
+  const chart = X.toDashboard(m).raw.desktopView.widgets.find(w => w.id === "chart");
+  assert.deepEqual(chart.events, [{ type: "selectionChanged", actions: [
+    { type: "zoom", targets: [{ targetId: "map", by: "whereClause" }] },
+    { type: "filter", targets: [{ targetId: "map#op1", by: "whereClause" }, { targetId: "table#main", by: "whereClause" }] }] }]);
+});
+
+test("the builder writes a selection's actions as the format does, keeping actions it does not offer", () => {
+  const raw = {
+    widgets: {
+      map: { id: "map", uri: "widgets/arcgis/arcgis-map/" },
+      list: { id: "list", uri: "widgets/common/list/", useDataSources: [{ dataSourceId: "ds-1", mainDataSourceId: "ds-1", rootDataSourceId: "ds" }] },
+    },
+    messageConfigs: { messageConfig_0: { id: "messageConfig_0", widgetId: "list", messageType: "DATA_RECORDS_SELECTION_CHANGE", actions: [{ widgetId: "map", actionName: "showPopup" }] } },
+  };
+  X.setSelectionActions(raw, "list", [{ action: "zoom", target: "map" }, { action: "filter", target: "map" }, { action: "filter", target: "gone" }], "1.17.0", 1000);
+  const acts = raw.messageConfigs.messageConfig_0.actions;
+  assert.deepEqual(acts.map(a => a.actionName), ["showPopup", "zoomToFeature", "filter"]);
+  assert.equal(acts[1].actionId, "map-zoomToFeature-1000");
+  assert.equal(acts[1].messageWidgetId, "list");
+  assert.deepEqual(acts[2].config.actionUseDataSource, { dataSourceId: "ds-1", mainDataSourceId: "ds-1", rootDataSourceId: "ds" });
+  assert.deepEqual(X.choicesOf(X.read({ ...raw, pages: {}, layouts: {}, dataSources: { ds: { id: "ds", type: "WEB_MAP", itemId: "w" } } }), "list"),
+    [{ action: "zoom", target: "map" }, { action: "filter", target: "map" }]);
+  X.setSelectionActions(raw, "list", []);
+  assert.deepEqual(raw.messageConfigs.messageConfig_0.actions.map(a => a.actionName), ["showPopup"], "an action not offered stays");
+  raw.messageConfigs.messageConfig_0.actions = [];
+  X.setSelectionActions(raw, "list", []);
+  assert.deepEqual(raw.messageConfigs, {}, "a message with no action goes");
+});
