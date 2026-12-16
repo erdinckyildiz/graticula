@@ -3539,8 +3539,10 @@ const SURFACES = {
   studio: {
     title: "Studio",
     needs: null,
-    home: "content",
+    // ADR-360: Studio opens on Home, as Portal does. INFERRED — the owner asked for Portal's shape, not for this page.
+    home: "home",
     tabs: [
+      ["home", "Home"],
       // *Content*, not *My content*, since 2026-10-17 by owner decision: the page lists the organization's and the
       // public's too, so the possessive named a third of it.
       ["content", "Content"],
@@ -4525,6 +4527,8 @@ function openScreen(surface, screen, folder) {
     section("folders", loadFolders);
     section("services", loadServices, "services");
   }
+
+  if (screen === "home") section("the home page", loadHome, "homeMine").then(() => paintPreviews());
 
   if (screen === "content") {
     // <b>A folder in the address</b> — an item page's breadcrumb links here (D-321), so a new tab, a copied link and Back
@@ -41395,6 +41399,125 @@ let searchTurn = 0;
 
 /** Whether the switch means anything here: several organizations, and this is the reader's own organization's address. */
 const searchReachesElsewhere = () => isMultiTenant() && !isOutsider() && !!signedInAs;
+
+/**
+ * Home — ADR-360. What it reads is what Content reads (`loadMyContent` fills `contentAnswer`), so the two never disagree
+ * about what exists; the organization's name and the groups are read beside it, each optional.
+ */
+async function loadHome() {
+  const [org, groups] = await Promise.all([
+    api("/admin/organization").catch(() => null),
+    api("/admin/groups").catch(() => null),
+    loadMyContent().catch(() => null),
+  ]);
+  drawHome(org || {}, (groups || {}).groups || []);
+}
+
+/** Where an item opens, as its row's title link does. */
+function homeHref(i) {
+  if (i.map) return `#/map/${encodeURIComponent(i.map.id)}`;
+  if (i.doc) return `#/item/${encodeURIComponent(i.doc.id)}`;
+  if (i.toolbox) return `#/toolbox/${encodeURIComponent(i.toolbox.name)}`;
+  return `#/service/${String(i.name).split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/** An item's picture, by the rules its row uses. */
+function homeThumb(i) {
+  const img = src => `<img class="thumb" alt="" loading="lazy" data-thumb="${h(src)}">`;
+  if (i.map) {
+    const m = i.map;
+    return m.thumbnail ? img(m.thumbnail) : thumbnailFor(m.cover) ? img(thumbnailFor(m.cover)) : `<div class="thumb empty mapthumb"></div>`;
+  }
+  if (i.doc) {
+    const d = i.doc;
+    return d.thumbnail ? img(docThumbAddress(d))
+      : DOC_KINDS[d.kind] === "Picture" && d.size <= DOC_PICTURE_THUMB_BYTES ? img(`/content/documents/${encodeURIComponent(d.id)}/data`)
+      : docTile(d);
+  }
+  if (i.kind === "ImageServer") return img(thumbnailFor(`/rest/services/${i.name}/ImageServer`));
+  if (i.cover && thumbnailFor(i.cover.url)) return img(thumbnailFor(i.cover.url));
+  return `<div class="thumb empty"></div>`;
+}
+
+/** One item as a home card: its picture, its title, what it is and whose. */
+function homeCard(i) {
+  const title = i.map || i.doc || i.toolbox ? i.name : titleOfItem(i);
+  const kind = i.map ? "Web map" : i.doc ? (DOC_KINDS[i.doc.kind] || i.doc.type || "Document") : itemTypeName(i.kind);
+  return `<li class="homecard"><a href="${homeHref(i)}">
+      <span class="homecardpic" aria-hidden="true">${homeThumb(i)}</span>
+      <span class="homecardtitle" translate="no">${h(title)}</span></a>
+    <span class="homecardmeta"><span>${h(kind)}</span>${i.scope !== "mine" && i.owner
+      ? `<span translate="no">${h(i.owner)}</span>` : ""}<span>${day(i.updated)}</span></span></li>`;
+}
+
+function drawHome(org, groups) {
+  $("homeOrg").textContent = orgShownName({ ...org, key: org.key || whoNow?.organisation?.key }) || "Studio";
+  $("homeAbout").textContent = org.description || "";
+  $("homeAbout").hidden = !org.description;
+
+  const { answer, maps, docs } = contentAnswer || { answer: {}, maps: {}, docs: {} };
+  const items = [...(answer.items || []), ...(maps.webMaps || []).map(mapAsItem), ...((docs || {}).documents || []).map(docAsItem)];
+  const newest = (x, y) => String(y.updated || "").localeCompare(String(x.updated || ""));
+  const mine = items.filter(i => i.scope === "mine").sort(newest).slice(0, 8);
+  const shared = items.filter(i => i.scope !== "mine" && (i.scope === "organization" || i.scope === "public" || i.scope === "group"))
+    .sort(newest).slice(0, 8);
+
+  $("homeMine").innerHTML = mine.length ? mine.map(homeCard).join("")
+    : `<li class="homeempty">Nothing of yours yet. What you make or add appears here first.</li>`;
+  $("homeShared").innerHTML = shared.length ? shared.map(homeCard).join("")
+    : `<li class="homeempty">Nobody else has shared anything with the organization yet.</li>`;
+
+  const plural = (n, word) => `${num(n)} ${word}${n === 1 ? "" : "s"}`;
+  // A group the reader is in, as Groups' *My groups* has them: any standing but outside.
+  const joined = groups.filter(g => g.standing && g.standing !== "outside").slice(0, 6);
+  const shownGroups = joined.map(g => `<li class="homegroup"><a href="#/group/${encodeURIComponent(g.name)}">
+      <span class="homegroupmark" aria-hidden="true">${h(String(g.title || g.name).trim().slice(0, 2).toUpperCase())}</span>
+      <span class="homegrouptext"><span class="homegrouptitle" translate="no">${h(g.title || g.name)}</span>
+      <span class="homegroupmeta">${plural(Number(g.members || 0), "member")} · ${plural(Number(g.items || 0), "item")}</span></span></a></li>`);
+  $("homeGroups").innerHTML = shownGroups.length ? shownGroups.join("")
+    : `<li class="homeempty">You are in no group yet. <a href="#/groups">Groups</a> lists those you can join.</li>`;
+
+  // What the reader may make, each where it is made: the map and the scene in their viewers, an app in its gallery, the rest
+  // through New item. The server's own answers say whether each is allowed.
+  const mayMap = (maps || {}).mayCreate !== false && !isOutsider();
+  const mayDoc = docRules.mayCreate !== false && !isOutsider();
+  const tile = (href, label, note, art, attrs = "") => `<a class="homecreatetile" href="${href}"${attrs}>
+      <span class="homecreateart" aria-hidden="true">${art}</span><span class="homecreatetext"><b>${label}</b><span>${note}</span></span></a>`;
+  const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${path}</svg>`;
+  $("homeCreate").innerHTML = [
+    mayMap ? tile("/studio/webmap.html", "Map", "Layers on a basemap, saved as a web map",
+      svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>')) : "",
+    mayMap ? tile("/studio/scene.html", "Scene", "The same in 3D, saved as a web scene",
+      svg('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>')) : "",
+    mayDoc ? tile("#/dashboards", "Dashboard", "Charts, numbers and a map on one page",
+      svg('<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>')) : "",
+    mayDoc ? tile("#/forms", "Form", "Questions whose answers become features",
+      svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>')) : "",
+    mayDoc ? tile("#/content", "New item", "Upload a file, add a layer by its address, or define one",
+      svg('<path d="M12 5v14M5 12h14"/>'), ' data-home-new') : "",
+  ].join("");
+  $("homeCreate").hidden = !$("homeCreate").innerHTML.trim();
+  $("homeSays").textContent = `${plural(mine.length, "recent item")} of yours, ${plural(shared.length, "shared item")}.`;
+}
+
+/** Home's search box is the bar's: an id opens its item, words open the results. */
+document.addEventListener("submit", event => {
+  if (event.target.id !== "homeSearch") return;
+  event.preventDefault();
+  const q = $("homeQ").value.trim();
+  if (!q) { $("homeQ").focus(); return; }
+  const id = ITEM_ID.exec(q);
+  navigateTo(id ? `#/item/${id[1].toLowerCase()}` : `#/search?q=${encodeURIComponent(q)}`);
+});
+
+/** Home's New item opens the dialog Content's button opens, on the Content page it belongs to. */
+document.addEventListener("click", event => {
+  const tile = event.target.closest?.("[data-home-new]");
+  if (!tile) return;
+  event.preventDefault();
+  navigateTo("#/content");
+  setTimeout(() => $("newLayer")?.click(), 0);
+});
 
 /** The bar's box: an id opens its item; words open the results. */
 document.addEventListener("submit", event => {

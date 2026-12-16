@@ -205,9 +205,9 @@
       -->
       <span class="right">
         <!-- ADR-346: Studio's assistant, shown only when the organization has one (assistant-studio.js). -->
-        <button type="button" class="asstopen" id="asstOpen" hidden aria-expanded="false" aria-controls="asstPanel"><svg
+        <button type="button" class="asstopen" id="asstOpen" hidden aria-label="Assistant" title="Assistant" aria-expanded="false" aria-controls="asstPanel"><svg
           viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-          stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Assistant</button>
+          stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span class="asstlabel">Assistant</span></button>
         <details class="menu usermenu" id="userMenu">
           <summary aria-label="Your account"><span class="initial" id="userInitial" aria-hidden="true"></span><span
             id="userName" translate="no"></span><span class="caret" aria-hidden="true">▾</span></summary>
@@ -2247,6 +2247,39 @@
     `mountDomains` in console.js draws it in either. Its values are still edited only in that list, which is what
     the design review of 2026-09-24 asked for.
   -->
+
+  <!--
+    <b>Home — ADR-360.</b> Portal opens on a home page: the organization's banner with a search box, then content. This one
+    shows only what exists here — the organization's name and description, the reader's own latest items, what others
+    shared with the organization lately, the reader's groups, and the things the reader may make — and invents no
+    *featured* list nobody can choose.
+  -->
+  <section class="view" id="view-home" aria-labelledby="homeOrg">
+    <div class="homebanner">
+      <div class="homebannerin">
+        <h1 id="homeOrg" translate="no" tabindex="-1"></h1>
+        <p id="homeAbout" translate="no"></p>
+        <form id="homeSearch" role="search">
+          <input type="search" id="homeQ" placeholder="Search for maps, layers, apps and groups" aria-label="Search Studio" autocomplete="off">
+          <button type="submit" class="primary">Search</button>
+        </form>
+      </div>
+    </div>
+    <nav class="homecreate" id="homeCreate" aria-label="Create"></nav>
+    <section class="homeshelf" aria-labelledby="homeMineTitle">
+      <div class="homeshelfhead"><h2 id="homeMineTitle">Your recent content</h2><a href="#/content/mine">All your content</a></div>
+      <ul class="homecards" id="homeMine"></ul>
+    </section>
+    <section class="homeshelf" aria-labelledby="homeSharedTitle">
+      <div class="homeshelfhead"><h2 id="homeSharedTitle">Recently shared in your organization</h2><a href="#/content/organization">All of it</a></div>
+      <ul class="homecards" id="homeShared"></ul>
+    </section>
+    <section class="homeshelf" aria-labelledby="homeGroupsTitle">
+      <div class="homeshelfhead"><h2 id="homeGroupsTitle">Your groups</h2><a href="#/groups">All groups</a></div>
+      <ul class="homegroups" id="homeGroups"></ul>
+    </section>
+    <p class="sr-only" id="homeSays" role="status" aria-live="polite"></p>
+  </section>
 
   <section class="view" id="view-groups">
     <div class="pagehead">

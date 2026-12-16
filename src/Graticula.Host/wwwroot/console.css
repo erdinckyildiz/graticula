@@ -7258,6 +7258,25 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   .pagehead { margin-bottom: var(--gap-4); align-items: center; }
   .pagehead h1 { font-size: 24px; line-height: 1.25; margin: 0; }
 }
+/* ADR-360: Home is a sixth tab, so between 1,000 and 1,400 pixels the search gives up some width, and below 1,240 the
+   Assistant button is its icon (its name stays, as its label). */
+@media (min-width: 1001px) and (max-width: 1400px) { :root header #globalSearch input { width: 220px; max-width: 18vw; } }
+@media (min-width: 721px) and (max-width: 1240px) {
+  header .asstopen .asstlabel { display: none; }
+  :root header #tabs a[data-tab], :root header #tabs a[data-link] { padding: 0 8px; }
+  html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 14px; }
+}
+/* A tablet's width: the search box is narrower, the tabs closer, and below 940 pixels the mark stands for the name (the
+   brand link keeps its label), so the six sections stay readable rather than one of them being cut. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  html:root header #globalSearch input { width: 160px; max-width: 18vw; }
+  :root header #tabs a[data-tab], :root header #tabs a[data-link] { padding: 0 6px; }
+}
+@media (min-width: 721px) and (max-width: 940px) {
+  :root header #brand .name, :root header #brand .badge { display: none; }
+  :root header #tabs { gap: 0; }
+  html:root header #globalSearch input { width: 130px; max-width: 16vw; }
+}
 @media (min-width: 721px) and (max-width: 1000px) {
   :root header #globalSearch input { width: 200px; max-width: 22vw; }
   html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 12px; padding: 0 12px; }
@@ -7979,6 +7998,65 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   #contentTable.cards #contentRows .svcmeta > .dup, #contentTable.cards #contentRows .svctitle > .dup,
   #contentTable.cards #contentRows .svcmeta > .dup + .sep { display: revert; }
   #contentTable.cards #contentRows td.empty { grid-column: 1 / -1; display: block; }
+}
+
+/* ── ADR-360: Home. A banner with the organization's name and a search box, then shelves of cards, as Portal's home page.
+   The banner's ground is the product's own: the accent's navy with a graticule, the net of meridians and parallels the
+   product is named for (ADR-032) — a pattern, not a picture of anywhere. ── */
+#view-home.on { display: block; }
+.homebanner { margin: 8px 0 20px; padding: 56px 24px 48px; border-radius: var(--round-lg);
+  color: #fff; background-color: #0d2a5c;
+  background-image:
+    radial-gradient(ellipse 60% 90% at 85% 10%, rgba(255, 255, 255, .10), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 48px); }
+.homebannerin { max-width: 760px; margin: 0 auto; text-align: center; }
+.homebanner h1 { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: #fff; }
+.homebanner p { margin: 8px 0 0; font-size: 15px; color: rgba(255, 255, 255, .82); }
+#homeSearch { display: flex; gap: 8px; margin-top: 24px; }
+#homeSearch input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; font: inherit; font-size: 15px; border: 0;
+  border-radius: var(--round); background: #fff; color: #142033; }
+#homeSearch button { height: 44px; padding: 0 20px; }
+.homecreate { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 28px; }
+.homecreatetile { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--rule); border-radius: var(--round-lg);
+  background: var(--surface); color: var(--ink); text-decoration: none; }
+.homecreatetile:hover { border-color: var(--accent); }
+.homecreateart { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--round);
+  background: var(--accent-soft); color: var(--accent); }
+.homecreateart svg { width: 20px; height: 20px; }
+.homecreatetext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.homecreatetext b { font-weight: 600; }
+.homecreatetext span { font-size: 12.5px; color: var(--muted); }
+.homeshelf { margin-bottom: 32px; }
+.homeshelfhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.homeshelfhead h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.homecards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.homecard { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: var(--round-lg); background: var(--surface);
+  overflow: hidden; transition: box-shadow .15s, border-color .15s; }
+.homecard:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
+.homecard > a { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
+.homecard > a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.homecardpic .thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--rule); }
+.homecardtitle { padding: 10px 12px 0; font-weight: 600; color: var(--accent-ink, var(--accent)); overflow-wrap: anywhere; }
+.homecard > a:hover .homecardtitle { text-decoration: underline; }
+.homecardmeta { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 4px 12px 12px; font-size: 12.5px; color: var(--muted); }
+.homegroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.homegroup > a { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--rule); border-radius: var(--round-lg);
+  background: var(--surface); color: inherit; text-decoration: none; }
+.homegroup > a:hover { border-color: var(--accent); }
+.homegroupmark { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--round);
+  background: #0d2a5c; color: #fff; font-weight: 600; letter-spacing: .02em; }
+.homegrouptext { display: flex; flex-direction: column; min-width: 0; }
+.homegrouptitle { font-weight: 600; overflow-wrap: anywhere; }
+.homegroupmeta { font-size: 12.5px; color: var(--muted); }
+.homeempty { grid-column: 1 / -1; padding: 16px; border: 1px dashed var(--rule-strong); border-radius: var(--round-lg); color: var(--muted); }
+:root[data-theme="dark"] .homebanner, :root[data-theme="dark"] .homegroupmark { background-color: #12305f; }
+@media (max-width: 1100px) { .homecards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .homecard:nth-child(n+7) { display: none; } }
+@media (max-width: 720px) {
+  .homebanner { padding: 32px 16px 28px; margin-top: 0; }
+  .homecards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .homebanner h1 { font-size: 24px; }
+  #homeSearch button { padding: 0 14px; }
 }
 
 /* The 44-pixel title link makes a group's or a member's card taller; the card's padding gives the height back, so a row is still two lines. */
