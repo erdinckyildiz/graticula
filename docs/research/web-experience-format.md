@@ -239,8 +239,8 @@ address as their parameter.
 
 Eighteen in 16 templates (six more `arcgis/fly-controller` widgets are a different widget). The widgets it opens are
 not in its configuration: the controller has a layout of its own, `layouts.controller`, a layout per size
-(`FIXED` where a type is given; six carry none) whose elements are those widgets, in the order its buttons show them. Across the templates they are a layer list
-(18), a legend (18), a basemap gallery (17), a search (5), Draw (4), a Filter (4) and Edit (3). The configuration is
+(`FIXED` where a type is given; six carry none) whose elements are those widgets, in the order its buttons show them. Across the templates they are a legend (7), a layer list
+(7), a basemap gallery (6), a Filter (4), a search (3), Draw (2), Edit (1) and the linear-referencing widgets (10 in all). The configuration is
 `{ behavior, appearance }`:
 
 - `behavior`: `onlyOpenOne` (true in 15, false in 3), `openStarts` (the ids of the widgets open when the page
@@ -249,6 +249,19 @@ not in its configuration: the controller has a layout of its own, `layouts.contr
   `alignment` (10), `arrangement` (5), `overflownStyle` (4).
 - `appearance`: `space` (between the buttons), `advanced` (custom colours), and `card.showLabel` (the widget's name
   under its icon).
+
+### 5.10 Basemap Gallery (`arcgis/basemap-gallery`)
+
+Seven in the templates, six of them inside a Widget Controller. It follows a map by `useMapWidgetIds`. Five carry an
+empty configuration; two carry `{ basemapsType: "ORGANIZATION", customBasemaps: [] }` — the organisation's gallery,
+with the list an author would fill under `CUSTOM` left empty. No template carries a `CUSTOM` list, so its entries'
+shape was not observed.
+
+### 5.11 Coordinates (`arcgis/coordinates`)
+
+Two in the templates, each following a map by `useMapWidgetIds`. The configuration is `coordinateSystem[]`, each
+`{ id, name, wkid, displayUnit, elevationUnit, crs: { name, wkid, wkt } }` — the system's well-known text carried
+whole. Both list one system, Web Mercator (`3857`), with `displayUnit` empty and `elevationUnit` `METRIC`.
 
 ## 6. Messages and actions
 

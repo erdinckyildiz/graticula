@@ -338,9 +338,101 @@
     whenMap(p.mapId).then(ok => {
       if (!ok) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
       host.innerHTML = "";
-      Dash.drawPanel(p.kind, p.mapId, host, { bookmarks: p.bookmarks });
+      if (p.kind === "coordinates") drawCoordinates(state.model.widgets[id], p.mapId, host);
+      else Dash.drawPanel(p.kind, p.mapId, host, { bookmarks: p.bookmarks });
     });
     return frame;
+  }
+
+  /**
+   * Coordinates (ADR-361 §5.19): where the pointer is over the map, and the map's centre when it is not — so a reader
+   * who pans with the keyboard reads one too. Not a live region: it changes with every move of the pointer.
+   */
+  async function drawCoordinates(w, mapId, host) {
+    const ctx = await Dash.state.maps.get(mapId);
+    if (!ctx || !ctx.map) return;
+    const systems = X.coordinateSystems(w);
+    const lang = document.documentElement.lang || "en";
+    let system = systems[0];
+    const box = document.createElement("div");
+    box.className = "xbCoords";
+    const where = document.createElement("span");
+    where.className = "xbCoordsWhere";
+    const out = document.createElement("output");
+    out.setAttribute("dir", "ltr");
+    box.append(where, out);
+    if (systems.length > 1) {
+      const pick = document.createElement("select");
+      pick.setAttribute("aria-label", t("Coordinate system"));
+      pick.innerHTML = systems.map((s, i) => `<option value="${i}">${h(t(s.name))}</option>`).join("");
+      pick.addEventListener("change", () => { system = systems[Number(pick.value)]; show(last); });
+      box.appendChild(pick);
+    }
+    host.appendChild(box);
+    let last = null, pointer = false, frame = 0;
+    const show = at => {
+      last = at;
+      const xy = at && (system.wkid === 4326 ? ol.proj.toLonLat(at) : at);
+      const r = xy ? X.coordinateText(system, xy, lang) : "";
+      where.textContent = pointer ? t("Pointer") : t("Map center");
+      out.textContent = !r ? "" : system.degrees ? t("{0}° {1}, {2}° {3}", r.lat, r.latSide, r.lon, r.lonSide) : `x ${r.x}  y ${r.y}`;
+    };
+    const centre = () => { pointer = false; show(ctx.map.getView().getCenter()); };
+    ctx.map.on("pointermove", e => {
+      if (e.dragging) return;
+      pointer = true;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => show(e.coordinate));
+    });
+    ctx.map.getViewport().addEventListener("pointerleave", centre);
+    ctx.map.on("moveend", () => { if (!pointer) centre(); });
+    centre();
+  }
+
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  /** The first control after `el` in the page's order that is not inside `skip`. */
+  function focusableAfter(el, skip) {
+    for (const x of document.querySelectorAll(FOCUSABLE)) {
+      if (skip.contains(x) || !x.getClientRects().length) continue;
+      if (el.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING && !el.contains(x)) return x;
+    }
+    return null;
+  }
+
+  /**
+   * A controller's panel beside its button and inside the window: below or beside it at the size asked for, cut to
+   * the room there, above it when there is more room above; on a phone a sheet along the bottom (third ux review).
+   * `left` and `top` alone, with `right` and `bottom` cleared, so a right-to-left page does not pin it to its edge.
+   */
+  function placePanel(panel, btn, bar, wanted, vertical) {
+    const vw = window.innerWidth, vh = window.innerHeight, gap = 6, edge = 8;
+    Object.assign(panel.style, { right: "auto", bottom: "auto", insetInlineEnd: "auto", insetBlockEnd: "auto" });
+    if (vw < 600) {
+      panel.classList.add("sheet");
+      Object.assign(panel.style, { left: "0px", width: "100vw", height: `min(${wanted.height}, 60vh)` });
+      panel.style.top = `${vh - panel.offsetHeight}px`;
+      return;
+    }
+    panel.style.width = `min(${wanted.width}, ${vw - 2 * edge}px)`;
+    panel.style.height = `min(${wanted.height}, ${vh - 2 * edge}px)`;
+    const r = btn.getBoundingClientRect();
+    const width = panel.offsetWidth, want = panel.offsetHeight;
+    const rtl = getComputedStyle(bar).direction === "rtl";
+    let top, left, room;
+    if (vertical) {
+      left = rtl ? r.left - width - gap : r.right + gap;
+      top = Math.min(r.top, vh - want - edge);
+      room = vh - edge - Math.max(edge, top);
+    } else {
+      left = rtl ? r.right - width : r.left;
+      const below = vh - edge - (r.bottom + gap), above = r.top - gap - edge;
+      if (below >= want || below >= above) { top = r.bottom + gap; room = below; }
+      else { room = above; top = r.top - gap - Math.min(want, above); }
+    }
+    panel.style.left = `${Math.max(edge, Math.min(left, vw - width - edge))}px`;
+    panel.style.top = `${Math.max(edge, top)}px`;
+    if (room < want) panel.style.height = `${Math.max(120, room)}px`;
   }
 
   /** Whether a map widget's map has been made, waiting up to fifteen seconds for the dashboard runtime to start it. */
@@ -361,7 +453,7 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select"].includes(kind) ? "No map is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
@@ -676,7 +768,15 @@
     // The builder shows the card at rest; its pointed-at state is edited on its own.
     if (hover && !state.designing && isObj(w.layouts) && w.layouts.HOVER) { card.classList.add("swaps"); card.appendChild(face("HOVER")); }
     const lp = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE" ? c.linkParam : null;
-    frame.appendChild(lp && !state.designing && !X.holdsControls(state.model, w) ? linked(card, lp) : card);
+    if (!lp || state.designing || X.holdsControls(state.model, w)) { frame.appendChild(card); return; }
+    // A link is named by what the card says at rest: its pointed-at face replaces that on the screen, and would
+    // otherwise replace it in the name the moment the link takes the focus (third ux review).
+    const rest = card.querySelector(":scope > .rest");
+    rest.id = `xbCardRest-${w.id}`;
+    card.querySelector(":scope > .hover")?.setAttribute("aria-hidden", "true");
+    const link = linked(card, lp);
+    if (link !== card && (rest.textContent || "").trim()) link.setAttribute("aria-labelledby", rest.id);
+    frame.appendChild(link);
   };
 
   /** The address a Share widget gives: this experience as a reader opens it, on the page shown. */
@@ -783,7 +883,8 @@
           const said = document.createElement("p");
           said.className = "xbShareSays";
           said.setAttribute("aria-live", "polite");
-          body.append(panel, said);
+          body.append(panel);
+          if (id === "embed") body.append(said);
           sharePanel(id, panel, url, title, said);
         }));
         tools.appendChild(b);
@@ -815,7 +916,21 @@
 
   /** A QR code of the address, or the code that embeds it with a button to copy it, drawn into `panel`. */
   function sharePanel(id, panel, url, title, says) {
-    if (id === "qrcode") { drawQr(panel, url); return; }
+    if (id === "qrcode") {
+      panel.classList.add("qr");
+      const hint = document.createElement("p");
+      hint.className = "xbQrHint";
+      hint.textContent = t("Scan it with a phone's camera to open this experience there.");
+      const code = document.createElement("div");
+      const where = document.createElement("p");
+      where.className = "xbQrUrl";
+      where.setAttribute("dir", "ltr");
+      where.setAttribute("translate", "no");
+      where.textContent = url;
+      panel.append(hint, code, where);
+      drawQr(code, url);
+      return;
+    }
     const code = `<iframe src="${url}" width="100%" height="600" frameborder="0" allowfullscreen title="${title.replace(/"/g, "&quot;")}"></iframe>`;
     const area = document.createElement("textarea");
     area.readOnly = true; area.rows = 4; area.value = code; area.className = "xbShareBox";
@@ -883,8 +998,7 @@
       const name = D.stripTags(m.widgets[id].label || "") || X.kindName(X.kindOf(m.widgets[id].uri));
       panel.setAttribute("aria-label", name);
       const size = isObj(be.size) && isObj(be.size[id]) ? be.size[id] : {};
-      panel.style.width = `min(${X.length(size.width) || "320px"}, 94vw)`;
-      panel.style.height = `min(${X.length(size.height) || "420px"}, 80vh)`;
+      const wanted = { width: X.length(size.width) || "320px", height: X.length(size.height) || "420px" };
       const close = document.createElement("button");
       close.type = "button"; close.className = "xbDialogClose"; close.textContent = "×"; close.setAttribute("aria-label", t("Close"));
       close.addEventListener("click", () => closeOne(id, true));
@@ -897,18 +1011,17 @@
       body.appendChild(drawWidget(id));
       panel.append(head, close, body);
       panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); closeOne(id, true); } });
+      // Tab from its last control goes on to what follows its button, as if the panel were beside it (third ux review).
+      panel.addEventListener("keydown", e => {
+        if (e.key !== "Tab") return;
+        const all = [...panel.querySelectorAll(FOCUSABLE)].filter(x => x.getClientRects().length);
+        if (!all.length) return;
+        if (e.shiftKey && document.activeElement === all[0]) { e.preventDefault(); btn.focus(); }
+        else if (!e.shiftKey && document.activeElement === all[all.length - 1]) { e.preventDefault(); (focusableAfter(btn, panel) || btn).focus(); }
+      });
       ($("xbApp") || document.body).appendChild(panel);
       panel.show();
-      const r = btn.getBoundingClientRect();
-      const width = panel.getBoundingClientRect().width;
-      const rtl = getComputedStyle(bar).direction === "rtl";
-      if (be.vertical) {
-        panel.style.insetBlockStart = `${Math.max(8, Math.min(r.top, window.innerHeight - panel.offsetHeight - 8))}px`;
-        panel.style.left = `${rtl ? Math.max(8, r.left - width - 6) : Math.min(r.right + 6, window.innerWidth - width - 8)}px`;
-      } else {
-        panel.style.insetBlockStart = `${Math.min(r.bottom + 6, window.innerHeight - 80)}px`;
-        panel.style.left = `${Math.max(8, Math.min(rtl ? r.right - width : r.left, window.innerWidth - width - 8))}px`;
-      }
+      placePanel(panel, btn, bar, wanted, !!be.vertical);
       open.set(id, panel);
       btn.setAttribute("aria-expanded", "true");
       if (focus) close.focus();
@@ -1168,7 +1281,26 @@
       main.style.height = state.held.height || "400px";
       main.dataset.held = state.held.widget;
       main.setAttribute("aria-label", D.stripTags(holder.label || "") || X.kindName(X.kindOf(holder.uri)));
-      main.appendChild(drawLayout(X.widgetLayout(holder, state.held.slot, "LARGE", "LARGE"), document.createElement("div"), holder));
+      // A controller's widgets are a list while designing: they open one at a time beside it, never side by side, and
+      // a legend drawn without its map only waits (third ux review). Their order is the list's.
+      if (X.kindOf(holder.uri) === "common/controller") {
+        main.style.height = "auto";
+        main.classList.add("xbCtlHeld");
+        const list = document.createElement("ol");
+        list.className = "xbCtlList";
+        for (const id of X.controllerWidgets(m, holder)) {
+          const kind = X.kindOf(m.widgets[id].uri);
+          const li = document.createElement("li");
+          const frame = document.createElement("div");
+          frame.className = "xbWidget";
+          frame.dataset.widget = id;
+          frame.dataset.kind = kind;
+          frame.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf(kind)}</svg><span translate="no">${h(D.stripTags(m.widgets[id].label || "") || X.kindName(kind))}</span>`;
+          li.appendChild(frame);
+          list.appendChild(li);
+        }
+        main.appendChild(list);
+      } else main.appendChild(drawLayout(X.widgetLayout(holder, state.held.slot, "LARGE", "LARGE"), document.createElement("div"), holder));
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
       return;

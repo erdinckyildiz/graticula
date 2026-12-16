@@ -51,7 +51,7 @@
       { kind: "section", name: "Section", icon: "section", w: 50, h: 40 },
       { kind: "common/navigator", name: "Navigator", icon: "navigator", w: 40, h: 7 },
       { kind: "common/card", name: "Card", icon: "card", w: 25, h: 30 },
-      { kind: "common/share", name: "Share", icon: "share", w: 30, h: 8 },
+      { kind: "common/share", name: "Share", icon: "share", w: 36, h: 10 },
       { kind: "common/controller", name: "Widget controller", icon: "controller", w: 20, h: 7 },
     ] },
     { group: "Map", items: [
@@ -59,6 +59,8 @@
       { kind: "arcgis/legend", name: "Legend", icon: "legend", w: 20, h: 30 },
       { kind: "arcgis/map-layers", name: "Map layers", icon: "layers", w: 20, h: 30 },
       { kind: "arcgis/bookmark", name: "Bookmarks", icon: "bookmark", w: 20, h: 30 },
+      { kind: "arcgis/basemap-gallery", name: "Basemap gallery", icon: "basemap", w: 20, h: 30 },
+      { kind: "arcgis/coordinates", name: "Coordinates", icon: "coordinates", w: 25, h: 6 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -70,7 +72,9 @@
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select"]);
+  /** Widgets that draw no surface of their own: their shields show an edge while designing. */
+  const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -85,6 +89,10 @@
       case "common/embed": return { embedType: "url", staticUrl: "" };
       case "arcgis/arcgis-map": return { toolConfig: { canZoom: true, canHome: true, canSearch: false, canNavigation: true, canBaseMap: false }, isUseCustomMapState: false };
       case "arcgis/legend": return {};
+      // The organisation's gallery, as Portal's new widget starts (format §5.10); a custom list is kept but not drawn.
+      case "arcgis/basemap-gallery": return { basemapsType: "ORGANIZATION", customBasemaps: [] };
+      // No system listed: latitude and longitude (INFERRED (w)); Portal's lists carry a WKT Studio does not write.
+      case "arcgis/coordinates": return {};
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -318,7 +326,8 @@
     const drawn = $("xbApp").querySelector(`.xbWidget[data-widget="${CSS.escape(id)}"]`);
     const r = drawn ? drawn.getBoundingClientRect() : null;
     const px = (n, lo, fallback) => (r && n >= lo ? `${Math.round(n)}px` : fallback);
-    S.held = { widget: id, slot, width: px(r && r.width, 120, "600px"), height: px(r && r.height, 80, "400px") };
+    S.held = X.kindOf(w.uri) === "common/controller" ? { widget: id, slot, width: "320px", height: "auto" }
+      : { widget: id, slot, width: px(r && r.width, 120, "600px"), height: px(r && r.height, 80, "400px") };
     S.window = null;
     S.view = null;
     S.editSize = "LARGE";
@@ -337,6 +346,47 @@
     drawSettings();
     tell(`Editing the page “${D.stripTags((raw().pages[S.page] || {}).label || "") || S.page}”.`);
     if (chosen) focusShield(chosen);
+  }
+
+  /** A controller's widgets in their order, each with buttons that move it (third ux review). */
+  function ctlOrder(w) {
+    const ids = X.controllerWidgets(X.read(raw()), w);
+    if (!ids.length) return "";
+    return `<p class="xbHint" id="xbCtlOrderHead">${h(t("It opens, in this order:"))}</p><ol class="xbCtlOrder" aria-labelledby="xbCtlOrderHead">`
+      + ids.map((id, i) => {
+        const name = labelOf(raw().widgets[id]);
+        return `<li><span translate="no">${h(name)}</span>`
+          + `<button type="button" data-ctl-move="${h(id)}" data-step="-1" aria-label="${h(t("Move {0} up", name))}"${i === 0 ? " disabled" : ""}>↑</button>`
+          + `<button type="button" data-ctl-move="${h(id)}" data-step="1" aria-label="${h(t("Move {0} down", name))}"${i === ids.length - 1 ? " disabled" : ""}>↓</button></li>`;
+      }).join("") + "</ol>";
+  }
+
+  function wireCtlOrder(w) {
+    if (!w) return;
+    for (const b of $("xbSettings").querySelectorAll("[data-ctl-move]")) b.addEventListener("click", () => moveInController(w, b.dataset.ctlMove, Number(b.dataset.step)));
+  }
+
+  /** Moves a widget one place in its controller's list, in every size's layout that holds it. */
+  function moveInController(w, id, step) {
+    const ids = X.controllerWidgets(X.read(raw()), w);
+    const i = ids.indexOf(id);
+    if (i < 0 || i + step < 0 || i + step >= ids.length) return;
+    snapshot();
+    for (const lid of new Set(Object.values(isObject(w.layouts) && isObject(w.layouts.controller) ? w.layouts.controller : {}))) {
+      const L = raw().layouts[lid];
+      if (!isObject(L) || !isObject(L.content)) continue;
+      const keys = X.elements(L).map(e => e.key);
+      const k = keys.findIndex(key => L.content[key] && L.content[key].widgetId === id);
+      if (k < 0 || k + step < 0 || k + step >= keys.length) continue;
+      [keys[k], keys[k + step]] = [keys[k + step], keys[k]];
+      L.order = keys;
+    }
+    const name = labelOf(raw().widgets[id]);
+    changed("");
+    tell(t(step < 0 ? "Moved “{0}” up." : "Moved “{0}” down.", name));
+    drawSettings();
+    const sel = `[data-ctl-move="${CSS.escape(id)}"]`;
+    ($("xbSettings").querySelector(`${sel}[data-step="${step}"]:not(:disabled)`) || $("xbSettings").querySelector(`${sel}:not(:disabled)`))?.focus();
   }
 
   /** The sections a layout of the page being edited places, in its order. */
@@ -512,9 +562,16 @@
       shield.dataset.for = id;
       shield.id = `xbShield-${id}`;
       const name = labelOf(w), kind = authored(X.kindName(frame.dataset.kind));
-      shield.setAttribute("aria-label", name === kind || name === X.kindName(frame.dataset.kind) ? name : `${name}, ${kind}`);
+      // A name that is the kind, or part of it, is said once ("Widget controller", not "Widget controller, Controller").
+      const lower = [name, kind].map(s => String(s).toLowerCase());
+      shield.setAttribute("aria-label", lower[1].includes(lower[0]) ? kind : lower[0].includes(lower[1]) ? name : `${name}, ${kind}`);
       shield.setAttribute("aria-pressed", String(id === chosen));
-      if (fixed) shield.setAttribute("aria-describedby", "xbMoveHow");
+      const holds = isSection(itemOf(id)) || (raw().widgets[id] && heldSlots(raw().widgets[id]).length > 0);
+      const described = [fixed ? "xbMoveHow" : "", holds ? "xbHoldHow" : ""].filter(Boolean).join(" ");
+      if (described) shield.setAttribute("aria-describedby", described);
+      if (holds) shield.title = t("Double-click to edit what it holds");
+      // Widgets with no surface of their own have an edge while designing (third ux review, WCAG 1.4.11).
+      if (EDGED.has(frame.dataset.kind)) shield.classList.add("xbEdge");
       frame.appendChild(shield);
       if (id === chosen) {
         frame.classList.add("xbChosen");
@@ -532,6 +589,13 @@
       how.id = "xbMoveHow";
       how.hidden = true;
       how.textContent = t("Enter opens its settings. Arrow keys move it, with Shift in larger steps; Ctrl and an arrow key resize it. Delete removes it.");
+      document.body.appendChild(how);
+    }
+    if (!$("xbHoldHow")) {
+      const how = document.createElement("p");
+      how.id = "xbHoldHow";
+      how.hidden = true;
+      how.textContent = t("Double-click it to edit what it holds; from the keyboard, Enter, then the button in its settings.");
       document.body.appendChild(how);
     }
     drawOutline();
@@ -714,6 +778,7 @@
       const w = raw().widgets[S.held.widget];
       return `<h2>${h(t(S.held.slot === "HOVER" ? "When pointed at" : "What it holds"))}</h2>`
         + `<p class="xbHint">${h(t(S.held.slot === "HOVER" ? "What “{0}” shows while it is pointed at or has the focus. Widgets added now go here." : "Inside “{0}”. Widgets added now go here.", labelOf(w)))}</p>`
+        + (X.kindOf(w.uri) === "common/controller" ? ctlOrder(w) : "")
         + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
     }
     if (S.view && sectionOf(S.view.section) && isObject(m.views[S.view.view])) {
@@ -789,6 +854,7 @@
     const on = (id, fn) => $(id)?.addEventListener("change", e => { snapshot(); fn(e.target); changed(""); });
     if (S.held) {
       $("xbTgBack")?.addEventListener("click", leaveHeld);
+      wireCtlOrder(raw().widgets[S.held.widget]);
       $("xbSettings").onkeydown = null;
       return;
     }
@@ -857,6 +923,7 @@
     if (!handle && !shield) return;
     const frame = (handle || shield).closest(".xbWidget");
     const id = frame.dataset.widget;
+    if (shield && pressedTwice(id)) { e.preventDefault(); return; }
     if (!handle && chosen !== id) {
       chosen = id;
       // Not redrawn yet: the drag below works on what is drawn; the handles come with the redraw on release.
@@ -907,6 +974,28 @@
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);
     document.addEventListener("pointercancel", onUp);
+  });
+
+  /**
+   * A second press on the same shield soon after the first opens what it holds: a section's view, a card's face, a
+   * controller's list. Not `dblclick`: the first press draws the canvas again, and the shield it was on is gone.
+   */
+  let lastPress = { id: null, at: 0 };
+  function pressedTwice(id) {
+    const now = Date.now(), twice = lastPress.id === id && now - lastPress.at < 450;
+    lastPress = twice ? { id: null, at: 0 } : { id, at: now };
+    if (!twice) return false;
+    if (isSection(itemOf(id))) { const s = sectionOf(id); if (s.views.length) { editView(id, S.views.get(id) || s.views[0]); return true; } return false; }
+    const slots = raw().widgets[id] ? heldSlots(raw().widgets[id]) : [];
+    if (slots.length) { editHeld(id, slots[0][0]); return true; }
+    return false;
+  }
+
+  // Escape, with nothing chosen and outside a field, leaves a view or what a widget holds for the page.
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !S || !S.designing || chosen || e.defaultPrevented) return;
+    if (e.target.closest && e.target.closest("input, select, textarea, dialog, .xbShield")) return;
+    if (S.held) { e.preventDefault(); leaveHeld(); } else if (S.view) { e.preventDefault(); leaveView(); }
   });
 
   // Keys on a chosen widget: arrows move, Shift by more, Ctrl resizes; Delete removes; Escape lets go.
@@ -1029,14 +1118,14 @@
       body += field("xbSetText", "Text", `<input id="xbSetText" type="text" value="${h(f.text || "")}" translate="no">`) + opensField(f.linkParam);
     } else if (kind === "common/card") {
       const hover = isObject(c.HOVER) && c.HOVER.enable === true;
-      body += `<label class="xbCheck"><input id="xbSetHover" type="checkbox"${hover ? " checked" : ""} aria-describedby="xbSetHover-hint"> ${h(t("Shows something else when pointed at"))}</label>`
+      body += `<label class="xbCheck"><input id="xbSetHover" type="checkbox"${hover ? " checked" : ""} aria-describedby="xbSetHover-hint"> ${h(t("A second face when pointed at or focused"))}</label>`
         + `<p class="xbHint" id="xbSetHover-hint">${h(t("A second layout, empty at first, shown while the card is pointed at or has the focus."))}</p>`
         + opensField(c.linkParam)
         + (X.holdsControls(X.read(raw()), w) ? `<p class="xbHint">${h(t("A card holding a button, a map or another control is not one link: its link is kept, and used once it holds none."))}</p>` : "");
     } else if (kind === "common/controller") {
       const be = isObject(c.behavior) ? c.behavior : {};
       const held = X.controllerWidgets(X.read(raw()), w);
-      body += `<p class="xbHint">${h(held.length ? t("It opens: {0}.", held.map(id => labelOf(raw().widgets[id])).join(", ")) : t("It opens nothing yet. Add widgets to it with the button below."))}</p>`
+      body += (held.length ? ctlOrder(w) : `<p class="xbHint">${h(t("It opens nothing yet. Add widgets to it with the button below."))}</p>`)
         + field("xbSetCtlDir", "Direction", `<select id="xbSetCtlDir">${options([["across", t("Across")], ["down", t("Up and down")]], be.vertical ? "down" : "across")}</select>`)
         + `<label class="xbCheck"><input id="xbSetCtlOne" type="checkbox"${be.onlyOpenOne !== false ? " checked" : ""}> ${h(t("One widget open at a time"))}</label>`
         + `<label class="xbCheck"><input id="xbSetCtlLabels" type="checkbox"${c.appearance && c.appearance.card && c.appearance.card.showLabel ? " checked" : ""}> ${h(t("Names beside the icons"))}</label>`;
@@ -1160,6 +1249,7 @@
       const be = () => (c.behavior = isObject(c.behavior) ? c.behavior : {});
       on("xbSetCtlDir", "change", el => { be().vertical = el.value === "down"; });
       on("xbSetCtlOne", "change", el => { be().onlyOpenOne = el.checked; });
+      wireCtlOrder(w);
       on("xbSetCtlLabels", "change", el => {
         c.appearance = isObject(c.appearance) ? c.appearance : {};
         c.appearance.card = { ...(isObject(c.appearance.card) ? c.appearance.card : {}), showLabel: el.checked };

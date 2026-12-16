@@ -117,7 +117,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), and the **widget controller** (§5.17). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), the **widget controller** (§5.17) the **basemap gallery** (§5.18) and **coordinates** (§5.19). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -249,6 +249,21 @@ read in §4, and grows as each widget is built.
     seen. **Not done:** a panel dragged or resized by the reader, `displayType` other than `STACK` (every one
     observed is), `alignment`, `arrangement`, `overflownStyle` and `appearance.space`, and the widget icons the
     templates carry — a widget's icon is drawn from Studio's own set by its kind.
+18. **The Basemap Gallery.** *(Added 2026-12-17.)* A **Basemap Gallery** (format §5.10) follows a map as a legend
+    does and lists the basemaps the reader may put under it: the organisation's basemap gallery — the group the
+    portal's settings name (ADR-184), read as Map Viewer and the dashboard runtime read it — then OpenStreetMap and
+    no basemap. It is the dashboard runtime's own basemap panel, so a basemap chosen in either looks and behaves the
+    same. A new one is written as `basemapsType: ORGANIZATION`, as Portal's are. **Not done:** `CUSTOM`, a list of
+    basemaps the author picks, which is kept as it came and drawn as the organisation's gallery; and thumbnails.
+19. **Coordinates.** *(Added 2026-12-17.)* **Coordinates** (format §5.11) follows a map and shows where the pointer is
+    over it and, when no pointer is, the map's centre — so a reader who pans with the keyboard has a position too, and
+    the line says which of the two it is. It is not announced as it changes: a pointer moves too often for a live
+    region. The systems are those of its list that Studio draws — WGS 84 in degrees with a hemisphere, Web Mercator
+    in metres — with a choice between them where there are two, and latitude and longitude where the list names
+    neither or is empty *(INFERRED (w): both templates list Web Mercator alone; a reader is likelier to want degrees,
+    and a new widget Studio writes lists nothing, since Portal's entries carry a WKT Studio would have to make up)*.
+    **Not done:** other systems (a system Studio does not draw is passed over), elevation, `displayUnit`, and the
+    click-to-pin mode.
 
 ## 6. Consequences
 
@@ -299,11 +314,28 @@ is held at runtime on the server, and no migration.
    the map's region named twice are the Dashboards app's and passed its reviews; the layer names were the fixture's,
    whose web map gives its layers no titles; and the splash's size is its author's. Checked on the fixture by
    `exb_ux2_check.py` (19 checks) and every earlier script. Open until a third review passes.)*
+   *(2026-12-17, third review, of §5.15–5.17's sections, navigator, card, share and widget controller: **rework** from
+   both, with no critical finding. Of the reader page's eight, all were taken: text in a linked card was a scrolling box
+   that took the focus inside the link and then vanished with its face; the card's link took its name from the face it
+   shows when focused, so a screen reader never heard what it says at rest — it is now named by its rest face and the
+   other is hidden from it; its focus ring was clipped by the widget's frame; the controller's panel ran off a phone's
+   window and covered what it was opened beside — it is now cut to the room there, flips above its button, and is a
+   sheet on a phone; in a right-to-left page it was pinned to the window's edge; Tab from it went to the end of the
+   page; open and current buttons were lost in forced colours; and the QR window did not say what it was for. Of the
+   builder's ten, seven were taken: what a widget holds is now opened by pressing its shield twice too, and a shield
+   says so; the controller's widgets were 35 px columns of a waiting legend and are now a list, ordered by buttons in
+   its settings; card, controller, share, navigator and layout widgets have a 3.5:1 edge while designing; Escape
+   leaves a view or a held layout; the chosen size survives forced colours; Share starts tall enough for its row; a
+   view's row shows it opens; plainer wording. Three were not: focus goes to a view's Name field on purpose, since it
+   is the first thing a view is given; a card under a section is the fixture's layout, and the page's widget list
+   reaches it; and the top-left Back is every Studio builder's. Checked on the fixture by `exb_controller_check.py`
+   (19 checks, English and Arabic), `exb_card_share_check.py` and every earlier script. Open until a fourth review
+   passes.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
 
-- INFERRED (a)–(v) above, for the owner's confirmation.
+- INFERRED (a)–(w) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

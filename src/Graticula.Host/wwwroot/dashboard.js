@@ -2981,7 +2981,7 @@
   async function drawPanel(kind, mapId, host, options = {}) {
     const ctx = await state.maps.get(mapId);
     if (!ctx) return false;
-    const draw = { legend: legendPanel, layers: layersPanel, bookmarks: bookmarksPanel, search: searchPanel }[kind];
+    const draw = { legend: legendPanel, layers: layersPanel, bookmarks: bookmarksPanel, search: searchPanel, basemap: basemapPanel }[kind];
     if (!draw) return false;
     // An experience's bookmark widget keeps its own bookmarks rather than the web map's (web-experience-format.md §5.1).
     draw(kind === "bookmarks" && Array.isArray(options.bookmarks) ? { ...ctx, webmap: { ...ctx.webmap, bookmarks: options.bookmarks } } : ctx, host);

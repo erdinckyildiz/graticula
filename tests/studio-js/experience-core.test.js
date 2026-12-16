@@ -107,6 +107,7 @@ const MODEL = X.read({
     lg: { id: "lg", uri: "widgets/arcgis/legend/", useMapWidgetIds: ["m"], config: {} },
     bm: { id: "bm", uri: "widgets/arcgis/bookmark/", useMapWidgetIds: ["m"], config: { bookmarks: [{ name: "One", extent: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } }] } },
     tx: { id: "tx", uri: "widgets/common/text/", config: { text: "<p>hi</p>" } },
+    bg: { id: "bg", uri: "widgets/arcgis/basemap-gallery/", useMapWidgetIds: ["m"], config: { basemapsType: "ORGANIZATION" } },
   },
 });
 
@@ -133,6 +134,7 @@ test("the map, table and chart become dashboard widgets with the experience's id
   assert.deepEqual(panels.get("lg"), { kind: "legend", mapId: "m", bookmarks: null });
   assert.equal(panels.get("bm").kind, "bookmarks");
   assert.equal(panels.get("bm").bookmarks[0].name, "One");
+  assert.deepEqual(panels.get("bg"), { kind: "basemap", mapId: "m", bookmarks: null });
   assert.equal(raw.desktopView.layout.rootElement.elements.length, 3);
 });
 
@@ -140,6 +142,7 @@ test("the widgets ADR-361 draws are the first set; a route-event widget is not",
   assert.ok(X.FIRST_SET.has("common/text"));
   assert.ok(X.FIRST_SET.has("arcgis/arcgis-map"));
   assert.ok(X.FIRST_SET.has("common/share"));
+  assert.ok(X.FIRST_SET.has("arcgis/basemap-gallery"));
   assert.ok(!X.FIRST_SET.has("lrs/add-point-event"));
   assert.equal(X.kindOf("widgets/common/share/"), "common/share");
   assert.equal(X.kindName("arcgis/arcgis-map"), "Map");
@@ -440,4 +443,14 @@ test("a widget controller opens the widgets its controller layout places, in the
   assert.deepEqual(X.controllerWidgets(m, raw.widgets.ctl, "SMALL"), ["lg"], "a phone's own list");
   assert.equal(X.iconOf("arcgis/legend"), X.ICON.legend);
   assert.equal(X.iconOf("lrs/identify"), X.ICON.widget, "a kind without an icon gets a plain frame");
+});
+
+test("coordinates: the systems drawn here, once each, in the configuration's order; latitude and longitude by default", () => {
+  const w = c => ({ uri: "widgets/arcgis/coordinates/", config: { coordinateSystem: c } });
+  assert.deepEqual(X.coordinateSystems(w([])).map(s => s.wkid), [4326]);
+  assert.deepEqual(X.coordinateSystems(w([{ wkid: "102100" }, { crs: { wkid: 4326 } }, { wkid: 3857 }, { wkid: 2193 }])).map(s => s.wkid), [3857, 4326]);
+  assert.deepEqual(X.coordinateSystems({ uri: "widgets/arcgis/coordinates/" }).map(s => s.wkid), [4326]);
+  assert.deepEqual(X.coordinateText({ degrees: true }, [-0.12345678, 51.5], "en"), { lat: "51.50000", latSide: "N", lon: "0.12346", lonSide: "W" });
+  assert.deepEqual(X.coordinateText({ degrees: false }, [3230000.4, 5000000], "en"), { x: "3,230,000", y: "5,000,000" });
+  assert.equal(X.coordinateText({ degrees: true }, [NaN, 1]), "");
 });

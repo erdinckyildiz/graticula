@@ -125,7 +125,7 @@
   }
 
   /** Widgets as tall as what they hold when stacked: their desktop height would leave a phone mostly empty space. */
-  const FITS_CONTENT = new Set(["common/text", "common/filter", "common/select", "common/menu", "common/button", "common/divider"]);
+  const FITS_CONTENT = new Set(["common/text", "common/filter", "common/select", "common/menu", "common/button", "common/divider", "arcgis/coordinates"]);
 
   /**
    * A FIXED layout read top to bottom, for a phone the page has no layout of its own for (ADR-361 §5.5, INFERRED (g)):
@@ -231,7 +231,7 @@
     "common/text", "common/image", "common/button", "common/divider", "common/embed",
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
-    "common/navigator", "common/card", "common/share", "common/controller",
+    "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -258,6 +258,7 @@
     navigator: '<rect x="3" y="9" width="5" height="6" rx="1"/><rect x="10" y="9" width="5" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M4 18h3"/>',
     controller: '<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="8" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/>',
     basemap: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M7 10.2V15l5 3 5-3v-4.8"/>',
+    coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
   });
 
@@ -267,7 +268,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -303,6 +304,36 @@
       case "pinterest": return `https://www.pinterest.com/pin/create/button/?url=${u}&description=${tt}`;
       default: return null;
     }
+  }
+
+  /**
+   * The systems a Coordinates widget offers (format §5.11), as {wkid, name, degrees}: those its configuration lists that
+   * are drawn here — WGS 84 in degrees, Web Mercator in metres — once each and in its order; latitude and longitude when
+   * it lists none of them (INFERRED (w)).
+   */
+  function coordinateSystems(widget) {
+    const list = isObject(widget.config) && Array.isArray(widget.config.coordinateSystem) ? widget.config.coordinateSystem : [];
+    const out = [];
+    for (const s of list) {
+      if (!isObject(s)) continue;
+      const wkid = Number(s.wkid || (isObject(s.crs) && s.crs.wkid));
+      const known = wkid === 4326 ? 4326 : wkid === 3857 || wkid === 102100 || wkid === 900913 ? 3857 : 0;
+      if (!known || out.some(o => o.wkid === known)) continue;
+      out.push({ wkid: known, name: known === 4326 ? "Latitude and longitude" : "Web Mercator", degrees: known === 4326 });
+    }
+    return out.length ? out : [{ wkid: 4326, name: "Latitude and longitude", degrees: true }];
+  }
+
+  /** A position in one of coordinateSystems' systems, [x, y] in it, as words: degrees with a hemisphere, or metres. */
+  function coordinateText(system, xy, lang = "en") {
+    const [x, y] = xy;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return "";
+    if (system.degrees) {
+      const f = new Intl.NumberFormat(lang, { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+      return { lat: f.format(Math.abs(y)), latSide: y < 0 ? "S" : "N", lon: f.format(Math.abs(x)), lonSide: x < 0 ? "W" : "E" };
+    }
+    const f = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
+    return { x: f.format(x), y: f.format(y) };
   }
 
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
@@ -670,9 +701,10 @@
             orderByFields: Array.isArray(q.orderByFields) ? q.orderByFields : [],
           })] });
         drawn.add(id);
-      } else if (kind === "arcgis/legend" || kind === "arcgis/map-layers" || kind === "arcgis/bookmark" || kind === "common/search") {
+      } else if (kind === "arcgis/legend" || kind === "arcgis/map-layers" || kind === "arcgis/bookmark" || kind === "common/search"
+        || kind === "arcgis/basemap-gallery" || kind === "arcgis/coordinates") {
         const map = mapsOf(w)[0] || null;
-        const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search" }[kind.split("/")[1]];
+        const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search", "basemap-gallery": "basemap", coordinates: "coordinates" }[kind.split("/")[1]];
         if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null });
       }
     }
@@ -963,7 +995,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

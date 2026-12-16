@@ -106,6 +106,17 @@ body.xbDesigning .xbWidget > :not(.xbShield, .xbHandle) { pointer-events: none; 
 body.xbDesigning .xbText { overflow: hidden; }
 .xbShield { position: absolute; inset: 0; z-index: 20; margin: 0; padding: 0; border: 1px dashed transparent; background: transparent; cursor: move; }
 .xbShield:hover { border-color: var(--accent-line); }
+/* A widget with no surface of its own shows its edge while designing: 3.5:1 on white, either theme (third ux review). */
+.xbShield.xbEdge { border-color: var(--control-edge); }
+.xbShield.xbEdge:hover { border-color: var(--accent-line); }
+.xbCtlOrder { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.xbCtlOrder li { display: flex; align-items: center; gap: 6px; }
+.xbCtlOrder li > span { flex: 1 1 auto; }
+.xbCtlOrder button { min-width: 32px; min-height: 32px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--surface); color: inherit; }
+.xbCtlOrder button:disabled { opacity: 0.45; }
+.xbCtlOrder button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* A view is opened from its row: the arrow says so. */
+.xbTargets [data-edit-view]::after { content: " ›" / ""; }
 .xbChosen > .xbShield { border: 2px solid var(--accent); }
 /* Focus is not the chosen border: a dark ring outside a light one, on either theme. */
 .xbShield:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
@@ -127,8 +138,10 @@ body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: n
 
 @media (forced-colors: active) {
   .xbChosen > .xbShield, .xbHandle { border-color: Highlight; }
+  .xbShield.xbEdge { border-color: CanvasText; }
+  #xbSizes button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .xbTile, #xbBar button, .xbActions button { border: 1px solid ButtonText; }
 }
 
-/* A section's edge, for its author only: a reader's page draws none (ADR-361 §5.15). 4.9:1 on white. */
-body.xbDesigning .xbSectionFrame > .xbSection { outline: 1px dashed #6b7385; outline-offset: -1px; }
+/* A section's edge, for its author only: a reader's page draws none (ADR-361 §5.15), in the control edge's colour. */
+body.xbDesigning .xbSectionFrame > .xbSection { outline: 1px dashed var(--control-edge); outline-offset: -1px; }
