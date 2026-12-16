@@ -45,6 +45,9 @@ async function showAppGallery(app, scope) {
   if (changed) { agState.filter = ""; agState.shown = AG_PAGE; }
   agState.scope = scope === "shared" ? "shared" : "mine";
   agInstall();
+  // The gallery's address is the list. New form is drawn inside this view and hides the list, so a reader who left it
+  // open and went to Dashboards found Forms' choices under the Dashboards title (owner, 2026-12-16).
+  agCloseMake(false);
   showView("view-apps", null);
   const a = AG_APPS[agState.app];
   const forms = agState.app === "forms";
@@ -315,12 +318,12 @@ function agOpenMake() {
   $("agMakeHead").focus();
 }
 
-function agCloseMake() {
+function agCloseMake(focus = true) {
   $("agMake").hidden = true;
   $("agMake").innerHTML = "";
   $("agList").hidden = false;
   $("agNew").hidden = false;
-  $("agNew").focus();
+  if (focus) $("agNew").focus();
 }
 
 function agMake(how) {
