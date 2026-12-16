@@ -8002,7 +8002,7 @@ th.tick .tickword { display: none; }
   #contentTable.cards #contentRows tr.mediarow td.tick { position: absolute; top: 8px; inset-inline-start: 8px; z-index: 1;
     background: var(--surface); border-radius: var(--round); padding: 4px 6px; box-shadow: 0 0 0 1px var(--rule); }
   #contentTable.cards #contentRows tr.mediarow td.tick:empty { display: none; }
-  #contentTable.cards #contentRows tr.mediarow td.name { grid-column: 1; grid-row: 2; padding: 12px 0 14px 14px; }
+  #contentTable.cards #contentRows tr.mediarow td.name { grid-column: 1; grid-row: 2; padding: 12px 0 14px; padding-inline-start: 14px; }
   #contentTable.cards #contentRows tr.mediarow td.acts { grid-column: 2; grid-row: 2; padding-top: 6px; text-align: center; }
   #contentTable.cards #contentRows .svctitle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
   #contentTable.cards #contentRows .svctitle > a { font-size: 15px; overflow-wrap: anywhere; }
@@ -8022,7 +8022,7 @@ th.tick .tickword { display: none; }
 @media (min-width: 721px) {
   :is(#view-content, #view-groups) > .pagehead {
     display: flex; align-items: stretch; justify-content: space-between; gap: var(--gap-4); flex-wrap: nowrap;
-    min-height: 60px; margin: 0 0 var(--gap-4); padding: 0 0 0 24px; border-radius: var(--round-lg);
+    min-height: 60px; margin: 0 0 var(--gap-4); padding: 0; padding-inline-start: 24px; border-radius: var(--round-lg);
     background: var(--band, #1565d8); color: #fff; overflow: hidden;
   }
   :is(#view-content, #view-groups) > .pagehead > div:first-child { display: flex; align-items: center; min-width: 0; }
