@@ -498,6 +498,9 @@
     if (m.theme) document.documentElement.dataset.theme = m.theme;
     const context = itemContext();
     const title = (m.header && m.header.title ? m.header.title : state.item.title || "Dashboard").replace(/\{((?:item|app)\/[A-Za-z]+)\}/g, (all, k) => (k in context ? String(context[k]) : all));
+    // The author's title and subtitle, not the page's words (ADR-349 §3); marked before the text is put in.
+    $("dbTitle").setAttribute("translate", "no");
+    $("dbSubtitle").setAttribute("translate", "no");
     $("dbTitle").textContent = D.stripTags(title) || state.item.title || "Dashboard";
     document.title = `${$("dbTitle").textContent} · Graticula`;
     const sub = m.header && m.header.subtitle ? D.stripTags(m.header.subtitle) : "";
@@ -844,10 +847,10 @@
     const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
     f.setAttribute("aria-label", label);
     f.setAttribute("aria-busy", "true");
-    f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}">${caption}</div>` : ""}
+    f.innerHTML = `${caption && !widget.selector ? `<div class="dbCaption" id="${h(captionId)}" translate="no">${caption}</div>` : ""}
       <p class="dbFilterNote" hidden></p>
       <div class="dbBody"><p class="dbState">Loading…</p></div>
-      ${widget.description && !inHeader ? `<div class="dbDescription">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
+      ${widget.description && !inHeader ? `<div class="dbDescription" translate="no">${D.sanitizeHtml(widget.description)}</div>` : ""}`;
     const body = f.querySelector(".dbBody");
     paintFrame(f, widget);
     // The downloads its dataset allows (ArcGIS writes them per dataset): the data, the summary, or both.
@@ -1239,7 +1242,7 @@
       }
       const esc = v => String(v === null || v === undefined ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       host.innerHTML = `<table class="dbDataTable"><thead><tr>${columns.map(c => `<th scope="col"${c.num ? ' class="num"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead>
-        <tbody>${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(r[c.name])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        <tbody translate="no">${shown.map(r => `<tr>${columns.map(c => `<td${c.num ? ' class="num"' : ""}>${esc(r[c.name])}</td>`).join("")}</tr>`).join("")}</tbody></table>
         <p class="dbTableNote">${rows.length > cap ? `The first ${cap.toLocaleString(LOCALE)} of ${rows.length.toLocaleString(LOCALE)} rows.` : `${rows.length.toLocaleString(LOCALE)} row${rows.length === 1 ? "" : "s"}.`}</p>`;
     } catch (e) {
       host.innerHTML = `<p class="dbTableNote">${String((e && e.message) || e).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</p>`;
@@ -1359,7 +1362,7 @@
       return;
     }
     fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label><select id="${h(id)}">${items.map(o =>
-      `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""}>${h(o.label)}</option>`).join("")}</select></div>`);
+      `<option value="${h(o.value)}"${isOn(o) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
     body.onchange = e => { if (e.target.id === id) pick(e.target.value); };
   }
 
@@ -1478,7 +1481,7 @@
     const style = (sec, c, minimum = 4.5, extra = 0) => `--s:${sec.size};--len:${length(sec.html) + extra};${c && ink(c, minimum) ? `color:${ink(c, minimum)};` : plain ? `color:${plain};` : ""}`;
     const iconColour = icon ? (icon.colour ? ink(icon.colour, 3) : "currentColor") : "";
     const iconHtml = icon ? `<span class="dbIcon" aria-hidden="true" style="--icon:url('data:image/svg+xml,${encodeURIComponent(icon.svg).replace(/'/g, "%27")}');${iconColour !== "currentColor" ? `background:${iconColour};` : ""}"></span>` : "";
-    fill(body, `<div class="dbIndicator" style="--t:${total}">
+    fill(body, `<div class="dbIndicator" style="--t:${total}" translate="no">
       ${spec.top.html ? `<div class="top" style="${style(spec.top, spec.top.colour)}">${spec.top.html}</div>` : ""}
       <div class="middle${icon ? ` withIcon ${icon.align}` : ""}" style="${style(spec.middle, colour, 3, icon ? 2 : 0)}">${icon && icon.align === "left" ? iconHtml : ""}<span>${spec.middle.html}</span>${icon && icon.align === "right" ? iconHtml : ""}</div>
       ${spec.bottom.html ? `<div class="bottom" style="${style(spec.bottom, spec.bottom.colour)}">${spec.bottom.html}</div>` : ""}
@@ -1880,8 +1883,8 @@
     const name = h(D.stripTags(widget.caption) || widget.name || "List");
     const search = searchBox(widget, D.stripTags(widget.caption) || widget.name || "list");
     fill(body, search + (pickable
-      ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""}>${rows.join("")}</ul>`
-      : `<ul class="dbList" aria-label="${name}">${rows.join("")}</ul>`));
+      ? `<ul class="dbList" role="listbox" aria-label="${name}"${widget.multiple ? ' aria-multiselectable="true"' : ""} translate="no">${rows.join("")}</ul>`
+      : `<ul class="dbList" aria-label="${name}" translate="no">${rows.join("")}</ul>`));
     // A row the search hides gives its tab stop to the first one shown.
     wireSearch(widget, body, ".dbList > li", items => {
       if (!pickable) return;
@@ -1939,7 +1942,7 @@
       return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
         const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format, c.label));
         const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" tabindex="${i === stopAt ? 0 : -1}" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
-        return `<td${numeric(c.name) ? ' class="num"' : ""}>${cell}</td>`;
+        return `<td${numeric(c.name) ? ' class="num"' : ""} translate="no">${cell}</td>`;
       }).join("")}</tr>`;
     }).join("");
     const count = result.rows.length;
@@ -1981,13 +1984,13 @@
       ? `<div class="dbRich">${D.fillTemplate(widget.raw.text, values, undefined, itemContext())}</div>`
       : `<dl>${Object.keys(row).filter(k => k !== result.idField && !((fieldOf(info, k) || {}).type === "esriFieldTypeGlobalID")).map(k => {
         const f = fieldOf(info, k);
-        return `<dt>${h((f && f.alias) || k)}</dt><dd>${h(values[k])}</dd>`;
+        return `<dt translate="no">${h((f && f.alias) || k)}</dt><dd translate="no">${h(values[k])}</dd>`;
       }).join("")}</dl>`;
     // The current family's details widget has no template: the app titled it "layer: display field value" and left the
     // object id and global id out (observed, 4.33.0, ADR-320 condition 3).
     const display = info && info.displayField && row[info.displayField] !== undefined ? values[info.displayField] : null;
     const title = widget.raw.showTitle === true && !(typeof widget.raw.text === "string" && widget.raw.text.trim())
-      ? `<p class="dbDetailsTitle">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
+      ? `<p class="dbDetailsTitle" translate="no">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
     fill(body, `<div class="dbDetails">${title}${content}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
         <span>${at + 1} / ${result.rows.length}</span>
@@ -2018,7 +2021,7 @@
   DRAW.richTextWidget = async (widget, body, plan) => {
     const values = await firstRowValues(widget, plan);
     const text = typeof widget.raw.text === "string" ? widget.raw.text : "";
-    fill(body, text.trim() ? `<div class="dbRich">${D.fillTemplate(text, values, undefined, itemContext())}</div>` : stateLine("This rich text is empty."));
+    fill(body, text.trim() ? `<div class="dbRich" translate="no">${D.fillTemplate(text, values, undefined, itemContext())}</div>` : stateLine("This rich text is empty."));
   };
 
   DRAW.embeddedContentWidget = async (widget, body, plan) => {
@@ -2099,7 +2102,7 @@
     if (display === "dropdown" && !multiple) {
       fill(body, `<div class="dbSelector"><label for="${h(id)}">${h(label)}</label>
         <select id="${h(id)}">${allowNone ? `<option value="">All</option>` : ""}${options.map((o, i) =>
-          `<option value="${i}"${chosen.has(valueKey(o.value)) ? " selected" : ""}>${h(o.label)}</option>`).join("")}</select></div>`);
+          `<option value="${i}"${chosen.has(valueKey(o.value)) ? " selected" : ""} translate="no">${h(o.label)}</option>`).join("")}</select></div>`);
       body.onchange = e => {
         if (e.target.id !== id) return;
         const i = e.target.value;
@@ -2435,8 +2438,8 @@
           card.className = "dbPopup";
           card.setAttribute("role", "dialog");
           card.setAttribute("aria-label", held ? held.op.title || "Feature" : "Feature");
-          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><b>${h(held ? held.op.title || "" : "")}</b>
-            <div class="dbDetails"><dl>${Object.entries(props).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(held && held.info, k) || {}).alias || k)}</dt><dd>${h(displayValue(held && held.info, k, v))}</dd>`).join("")}</dl></div>`;
+          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><b translate="no">${h(held ? held.op.title || "" : "")}</b>
+            <div class="dbDetails"><dl translate="no">${Object.entries(props).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(held && held.info, k) || {}).alias || k)}</dt><dd>${h(displayValue(held && held.info, k, v))}</dd>`).join("")}</dl></div>`;
           card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
           target.appendChild(card);
           card.querySelector(".close").focus({ preventScroll: true });

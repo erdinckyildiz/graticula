@@ -702,9 +702,9 @@ public sealed class McpUpdateToolsTests
         Assert.Equal(IdOf("mapWidget"), Of("legendWidget")["mapWidgetId"]!.ToString());
         Assert.Equal("image", Of("embeddedContentWidget")["contentType"]!.ToString());
 
-        // Four figures and controls share the first row; the map takes two of three places in its row.
+        // The selectors and the text share the first row (a gauge needs a tall one); the map takes two of three places in its row.
         JsonArray rows = portal.Data[BoardId]["desktopView"]!["layout"]!["rootElement"]!["elements"]!.AsArray();
-        Assert.Equal(4, rows[0]!["elements"]!.AsArray().Count);
+        Assert.Equal(3, rows[0]!["elements"]!.AsArray().Count);
         JsonObject mapElement = rows.SelectMany(r => r!["elements"]!.AsArray()).Single(e => e!["id"]!.ToString() == IdOf("mapWidget"))!.AsObject();
         Assert.Equal(2.0 / 3, mapElement["width"]!.GetValue<double>(), 6);
         Assert.NotNull(result["notes"]);

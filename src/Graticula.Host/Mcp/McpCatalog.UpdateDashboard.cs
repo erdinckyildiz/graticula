@@ -158,8 +158,11 @@ internal static partial class McpCatalog
     /// <summary>The kinds a widget spec names, in the order the tools' descriptions list them.</summary>
     internal const string WidgetKinds = "indicator, gauge, chart, list, table, details, map, legend, text, embed, categorySelector, numberSelector or dateSelector";
 
-    /// <summary>Widgets that hold one figure or one control: they share a short band, four to a row (the grid's small kind).</summary>
-    private static bool IsSmallWidget(string type) => type is "indicatorWidget" or "gaugeWidget" or "richTextWidget"
+    /// <summary>
+    /// Widgets that hold one figure or one control: they share a short band, four to a row (the grid's small kind). A
+    /// gauge is not one: its arc was cut off in the short row (dev, 2026-12-16).
+    /// </summary>
+    private static bool IsSmallWidget(string type) => type is "indicatorWidget" or "richTextWidget"
         or "categorySelectorWidget" or "numericSelectorWidget" or "dateSelectorWidget";
 
     /// <summary>A caption as the designer writes one: a heading of the text, escaped by the markup type.</summary>
@@ -605,7 +608,16 @@ internal static partial class McpCatalog
 
                 if (widget["caption"] is null && layerTitle.Length > 0)
                 {
-                    widget["caption"] = Caption(statisticType == "count" ? $"Count of {layerTitle}" : $"{statisticType} of {statisticField}");
+                    string basis = statisticType == "count" ? $"Count of {layerTitle}" : $"{statisticType} of {statisticField}";
+                    string title = basis;
+                    HashSet<string> taken = [.. AllWidgets(document).Select(w => w["caption"]?.ToString() ?? string.Empty)];
+
+                    for (int n = 2; taken.Contains(Caption(title)); n++)
+                    {
+                        title = $"{basis} ({n})";
+                    }
+
+                    widget["caption"] = Caption(title);
                 }
 
                 if (type == "gaugeWidget")
@@ -680,7 +692,7 @@ internal static partial class McpCatalog
                 // The bold first line is what a reader scans by: a field that is mostly empty leaves the list without one.
                 if (await EmptyShareAsync(c, at, fields.First(f => f["name"]!.ToString() == shown[0]), t).ConfigureAwait(false) is >= EmptyEnough and var empty)
                 {
-                    notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{shown[0]}' is empty in {empty:P0} of the features, and it is the list's bold first line: put a field that is filled first."));
+                    notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{shown[0]}' is empty in {empty * 100:0}% of the features, and it is the list's bold first line: put a field that is filled first."));
                 }
 
                 break;
@@ -750,9 +762,9 @@ internal static partial class McpCatalog
                 ?? throw new McpArgumentException($"The layer has no field '{named}' to group by. Its fields: {string.Join(", ", fields.Select(f => f["name"]?.ToString()))}.");
             string name = field["name"]!.ToString();
 
-            if (await GroupsOfAsync(c, at, name, t).ConfigureAwait(false) is { } groups && groups.Empty >= EmptyEnough)
+            if (await EmptinessAsync(c, at, field, t).ConfigureAwait(false) is >= EmptyEnough and var empty)
             {
-                notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{name}' is empty in {groups.Empty:P0} of the features, so '{widget}' shows mostly one bar of nulls: group by a field that is filled, or filter the empty ones out in the designer."));
+                notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{name}' is empty in {empty * 100:0}% of the features, so '{widget}' shows mostly one bar of nulls: group by a field that is filled, or filter the empty ones out in the designer."));
             }
 
             return name;
@@ -762,7 +774,8 @@ internal static partial class McpCatalog
         {
             string name = field["name"]!.ToString();
 
-            if (await GroupsOfAsync(c, at, name, t).ConfigureAwait(false) is { Distinct: >= 2 and <= 25, Largest: > 1 } groups && groups.Empty < EmptyEnough)
+            if (await GroupsOfAsync(c, at, name, t).ConfigureAwait(false) is { Distinct: >= 2 and <= 25, Largest: > 1 } groups
+                && (await EmptyShareAsync(c, at, field, t).ConfigureAwait(false) ?? groups.Empty) < EmptyEnough)
             {
                 notes.Add($"'{widget}' groups by '{name}', which has {groups.Distinct} values; say 'groupBy' to choose another.");
 
@@ -777,6 +790,11 @@ internal static partial class McpCatalog
 
         return first;
     }
+
+    /// <summary>A field's empty share by count, else as its groups say, else null.</summary>
+    private static async Task<double?> EmptinessAsync(McpToolContext c, LayerAt at, JsonObject field, CancellationToken t) =>
+        await EmptyShareAsync(c, at, field, t).ConfigureAwait(false)
+        ?? (await GroupsOfAsync(c, at, field["name"]!.ToString(), t).ConfigureAwait(false))?.Empty;
 
     /// <summary>A field's groups as the layer counts them: how many values, the largest group, and the share that is null or blank. Null when the layer does not answer.</summary>
     private static async Task<(int Distinct, long Largest, double Empty)?> GroupsOfAsync(McpToolContext c, LayerAt at, string field, CancellationToken t)
@@ -1285,11 +1303,14 @@ internal static partial class McpCatalog
         bool small = IsSmallWidget(type);
         int places = type == "mapWidget" ? 2 : 1;
         int room = small ? 4 : 3;
-        JsonObject? last = elements.Count > 0 ? elements[^1] as JsonObject : null;
+        // The first row of its kind with room: figures and controls added after a chart still join the short row above.
+        JsonArray? row = elements.OfType<JsonObject>()
+            .Where(r => r["type"]?.ToString() == "stackLayoutElement" && r["orientation"]?.ToString() == "col")
+            .Select(r => r["elements"] as JsonArray)
+            .FirstOrDefault(r => r is { Count: > 0 } && r.All(e => e?["type"]?.ToString() == "itemLayoutElement")
+                && RowIsSmall(root, r) == small && RowPlaces(root, r) + places <= room);
 
-        if (last is not null && last["type"]?.ToString() == "stackLayoutElement" && last["orientation"]?.ToString() == "col"
-            && last["elements"] is JsonArray row && row.Count > 0 && row.All(e => e?["type"]?.ToString() == "itemLayoutElement")
-            && RowIsSmall(root, row) == small && RowPlaces(root, row) + places <= room)
+        if (row is not null)
         {
             row.Add(item);
             int total = RowPlaces(root, row);

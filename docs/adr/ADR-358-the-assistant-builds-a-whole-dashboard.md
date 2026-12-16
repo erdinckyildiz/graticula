@@ -66,6 +66,7 @@ this cost.
 | `class` is mostly null | The chart's own bars: about 1.5M of 1,658,511 under null | owner's screenshot, 2026-12-16 |
 | The new kinds are written as the designer writes them | Each template copied from `dashboard-designer.js` `template` and `setSource`, field by field | this commit |
 | Every kind is added, laid out and wired | `Update_dashboard_adds_every_kind_and_wires_each_selector_to_what_reads_its_layer` | `McpUpdateToolsTests` |
+| One of each kind on 1.66M New York buildings: 12 widgets drawn, no page error, built in 7 s | `dev_mcp_dash.py` and a screenshot on dev, 2026-12-16 | `D:/temp/dash-shots/adr358-dev.png` |
 | A mostly empty group field is reported, and not chosen | `A_chart_grouped_by_a_mostly_empty_field_says_so` | `McpUpdateToolsTests` |
 
 ## 5. Decision
@@ -75,10 +76,12 @@ this cost.
    written in the shape Studio's designer writes.
 2. **`create_dashboard` takes `widgets`.** They are built before the item is made, so a widget that fails leaves no
    half-made dashboard. `widgets` and `document` are not sent together.
-3. **A layout in rows when no neighbour is named.** Figures and controls (indicator, gauge, text and the three
-   selectors) share a short row, four to a row. The other kinds go three to a row, and a map takes two places. A short
-   row is one third the height of a tall one. A dashboard whose root runs across, as the designer writes it, keeps that
-   root as its first row. `nextTo` and `side` work as before.
+3. **A layout in rows when no neighbour is named.** Figures and controls (indicator, text and the three selectors)
+   share a short row, four to a row. The other kinds go three to a row, and a map takes two places. A gauge goes with
+   the tall kinds, because its arc was cut off in a short row on dev. Each widget goes into the first row of its kind
+   that has room, so a selector added after a chart still joins the short row above it. A short row is one third the
+   height of a tall one. A dashboard whose root runs across, as the designer writes it, keeps that root as its first
+   row. `nextTo` and `side` work as before.
 4. **Selectors are wired.** A selector filters every other widget whose dataset reads its layer, and every layer of a
    map in the dashboard that is drawn from that layer. The target keys are the designer's: `{widget id}#{dataset}` and
    `{map id}#{layer id}`. A number selector's field is mapped as `filterField` (observed, 4.33.0). A date selector's
@@ -92,7 +95,9 @@ this cost.
    Otherwise it gets the first text field, with a note saying why. A field that was named and is mostly empty is kept,
    with a note. A list whose bold first line is mostly empty gets a note. The tool's description tells the model to
    read `notes` before it reports.
-7. **`INFERRED`:** "mostly empty" means null or blank in at least half of the features. The owner did not name a
+7. **`INFERRED`:** "mostly empty" means null or blank in at least half of the features, counted with two count
+   queries. The grouped answer is not used for this, because a field with hundreds of values is answered in pages and
+   its null group need not be on the first: on dev, `class` (null in 77%) passed with no note until this was changed. The owner did not name a
    threshold.
 8. **At most 16 widgets in one call** (was 10), so that one of each kind fits.
 
