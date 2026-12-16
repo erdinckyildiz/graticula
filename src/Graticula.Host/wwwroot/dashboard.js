@@ -729,6 +729,8 @@
     if (node.kind === "tabs") return drawTabs(node);
     const stack = document.createElement("div");
     stack.className = `dbStack ${node.dir}`;
+    // The designer resizes by the elements themselves (ADR-354 §5, 2026-12-16); the page draws, it does not edit.
+    stack.dbElement = node.raw;
     for (const child of node.children) {
       const share = node.dir === "row" ? child.height : child.width;
       stack.appendChild(cell(drawLayout(child), share, child));
@@ -743,6 +745,7 @@
   function cell(content, share, node) {
     const c = document.createElement("div");
     c.className = "dbCell";
+    c.dbElement = node && node.raw;
     c.style.flex = `${Math.max(0.01, Number(share) || 1)} 1 0px`;
     const type = node && node.kind === "item" ? (state.model.widgets.get(node.id) || {}).type : null;
     const tall = type in PHONE_HEIGHT ? PHONE_HEIGHT[type] : 240;

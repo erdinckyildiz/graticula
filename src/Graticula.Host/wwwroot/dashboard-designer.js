@@ -229,7 +229,6 @@
   let pane = null;          // the open pane of the rail, or none
   let layoutTab = "body";   // the Layout pane's tab
   let moving = null;        // the widget being moved, while the places it can go are shown
-  let dropped = false;      // a drag that ended on a + (else dragend says Not moved)
   let sourceOpen = false;  // the layer pickers are shown in place of the "Layer: name" line until a layer is chosen
   let config = null;        // the open configuration: { id, json, dirty, opener, isNew } — what Cancel goes back to
 
@@ -327,8 +326,18 @@
     page.state.raw = JSON.parse(undoable.json);
     chosen = undoable.id;
     const name = undoable.name;
-    changed(`“${name}” is back. Not saved yet.`);
+    changed(undoable.back || `“${name}” is back. Not saved yet.`);
     draw().then(() => frameButton("ddCfg", chosen)?.focus());
+  }
+
+  /** Said once per browser, the first time the designer is open on a layout with two widgets or more. */
+  function sayHowOnce() {
+    try {
+      if (localStorage.getItem("graticula-dd-how")) return;
+      if (document.querySelectorAll("#dbLayout .dbWidget[data-widget]").length < 2) return;
+      localStorage.setItem("graticula-dd-how", "1");
+    } catch (e) { return; }
+    tell("Drag a widget to move it. Drag the line between two widgets to resize them.");
   }
 
   function tell(text, bad = false) {
@@ -353,6 +362,17 @@
 
   const widgetById = (raw, id) => allWidgets(raw).find(w => w.id === id) || null;
   const nameOf = w => (w && (w.name || D.typeName(w.type))) || "";
+  /**
+   * A widget as the canvas titles it — its caption, else its name — with its kind when another widget is titled alike:
+   * what moving and resizing say, so a reader who cannot see the canvas chooses by what it shows (ux review, 2026-12-16).
+   */
+  function shownName(w) {
+    if (!w) return "";
+    const title = x => (D.stripTags(x.caption || "").trim() || nameOf(x));
+    const mine = title(w);
+    const alike = allWidgets(page.state.raw).filter(o => o && o.id !== w.id && title(o) === mine).length;
+    return alike ? `${mine} (${D.typeName(w.type)})` : mine;
+  }
   /** A control the canvas drew on a widget's frame: Move, Configure, Duplicate or Delete. */
   const frameButton = (kind, id) => (id ? document.getElementById(`${kind}-${id}`) : null);
 
@@ -531,7 +551,7 @@
       strip.className = "ddStrip";
       strip.setAttribute("role", "toolbar");
       strip.setAttribute("aria-label", nameOf(w));
-      strip.innerHTML = `${inLayout ? `<button type="button" class="ddIcon" id="ddMove-${h(id)}" draggable="true" aria-label="Move “${name}”" title="Move “${name}”">${ICON.move}</button>` : ""}
+      strip.innerHTML = `${inLayout ? `<button type="button" class="ddIcon ddMoveHandle" id="ddMove-${h(id)}" aria-label="Move “${name}”" title="Move “${name}”">${ICON.move}</button>` : ""}
         <button type="button" class="ddIcon" id="ddCfg-${h(id)}" aria-label="Configure “${name}”" title="Configure “${name}”">${ICON.gear}</button>
         <button type="button" class="ddIcon" id="ddDup-${h(id)}" aria-label="Duplicate “${name}”" title="Duplicate “${name}”">${ICON.copy}</button>
         <button type="button" class="ddIcon" id="ddDel-${h(id)}" aria-label="Delete “${name}”" title="Delete “${name}”">${ICON.trash}</button>`;
@@ -541,74 +561,33 @@
       frameButton("ddDel", id).addEventListener("click", () => remove(id));
       const mover = frameButton("ddMove", id);
       if (mover) {
-        let afterDrag = false;   // a finger drag ends in a click on Move, which must not start a second move
+        // Move by keyboard or a tap asks where in a dialog; a drag, from Move or from the widget itself, shows where it
+        // docks as it goes (owner, 2026-12-16: "kartları drag drop yapmak, resize etmek istiyorum. o + işi ... anlaşılmıyor").
+        let afterDrag = false;
         mover.addEventListener("click", () => { if (afterDrag) { afterDrag = false; return; } startMove(id); });
-        // A finger drags too: a touch or a pen never fires the page's drag and drop, so Move follows the pointer itself.
-        // A tap (no travel) stays a tap, and starts the move a + then finishes (second UX round of ADR-354).
-        mover.addEventListener("pointerdown", e => {
-          if (e.pointerType === "mouse") return;
-          const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
-          let dragging = false, over = null, lastX = x0, lastY = y0, edge = 0, timer = 0;
-          // The page scrolls under a finger held near its top or bottom, so a + off the screen can be reached.
-          const scroller = (() => { for (let n = frame.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; })();
-          const hover = () => {
-            const t = document.elementFromPoint(lastX, lastY)?.closest(".ddTarget:not(.inline)") || null;
-            if (t !== over) { over?.classList.remove("over"); over = t; over?.classList.add("over"); }
-          };
-          const tick = () => { if (!edge) { timer = 0; return; } scroller.scrollBy(0, edge); hover(); timer = requestAnimationFrame(tick); };
-          const onMove = ev => {
-            if (ev.pointerId !== pid) return;
-            if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { dragging = true; moving = id; dropped = false; showTargets(); }
-            if (!dragging) return;
-            ev.preventDefault();
-            lastX = ev.clientX; lastY = ev.clientY;
-            const top = Math.max(0, scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top);
-            const bar = $("dbDesign")?.getBoundingClientRect();
-            const bottom = bar && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
-            edge = lastY < top + 56 ? -12 : lastY > bottom - 56 ? 12 : 0;
-            if (edge && !timer) timer = requestAnimationFrame(tick);
-            hover();
-          };
-          const onUp = ev => {
-            if (ev.pointerId !== pid) return;
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", onUp);
-            window.removeEventListener("pointercancel", onUp);
-            edge = 0;
-            if (!dragging) return;
-            afterDrag = true;
-            setTimeout(() => { afterDrag = false; }, 500);
-            if (over && ev.type === "pointerup") over.click();
-            else { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
-          };
-          window.addEventListener("pointermove", onMove, { passive: false });
-          window.addEventListener("pointerup", onUp);
-          window.addEventListener("pointercancel", onUp);
-        });
-        mover.addEventListener("dragstart", e => {
-          moving = id;
-          dropped = false;
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", id);
-          // Shown on the next frame: changing the page while a drag starts cancels it in some browsers.
-          requestAnimationFrame(showTargets);
-        });
-        mover.addEventListener("dragend", () => {
-          if (moving && !dropped) { moving = null; showTargets(); tell("Not moved."); frameButton("ddMove", id)?.focus(); }
-          dropped = false;
+        mover.addEventListener("pointerdown", e => beginDrag(e, id, frame, () => { afterDrag = true; setTimeout(() => { afterDrag = false; }, 500); }));
+        frame.addEventListener("pointerdown", e => {
+          // A finger on a widget scrolls the page; a mouse or a pen on anything that is not a control picks it up.
+          if (e.pointerType === "touch" || e.target.closest(".ddStrip, .ddSplit, .ddTarget, a, button, input, select, textarea, label, [contenteditable], .ol-viewport, [role=tab]")) return;
+          const t = e.target;
+          if (t.clientWidth && (e.offsetX > t.clientWidth || e.offsetY > t.clientHeight)) return;   // its scroll bar
+          beginDrag(e, id, frame, null);
         });
       }
       frame.addEventListener("dblclick", e => { if (!e.target.closest(".ddStrip, .ddTarget, a, input, select, textarea, button")) openConfig(id, frameButton("ddCfg", id)?.id); });
     }
     markChosen();
     showTargets();
+    addSplitters();
+    sayHowOnce();
   }
 
   /** The + targets: where a new element goes while adding, or where the moving widget goes while moving. */
   function showTargets() {
     for (const n of document.querySelectorAll(".ddTarget")) n.remove();
     const raw = page.state.raw;
-    const kind = moving ? "move" : pane === "add" ? "add" : null;
+    // Moving shows no targets since 2026-12-16: a drag shows where it docks, and Move by keyboard asks in a dialog.
+    const kind = pane === "add" ? "add" : null;
     document.body.classList.toggle("ddPlacing", !!kind);
     if (!kind) return;
     const movingName = moving ? nameOf(widgetById(raw, moving)) : "";
@@ -645,9 +624,6 @@
         b.addEventListener("click", () => (kind === "add" ? openPicker({ where: side, ref, core: logical(side) }, b.id) : place(moving, ref, side, logical(side))));
         // On a phone the sheet covers the bottom of the page: a + reached by keyboard is scrolled clear of it.
         b.addEventListener("focus", () => b.scrollIntoView({ block: "nearest", inline: "nearest" }));
-        b.addEventListener("dragover", e => { if (moving) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; b.classList.add("over"); } });
-        b.addEventListener("dragleave", () => b.classList.remove("over"));
-        b.addEventListener("drop", e => { e.preventDefault(); if (moving) { dropped = true; place(moving, ref, side, logical(side)); } });
         box.appendChild(b);
       }
     }
@@ -669,22 +645,284 @@
     }
   }
 
+  /** Move without dragging: which side of which widget, asked in one small dialog. */
   function startMove(id) {
-    moving = id;
-    showTargets();
-    const first = document.querySelector(".ddTarget");
-    if (!first) { moving = null; showTargets(); tell("There is nowhere else to put it: it is the only widget in the layout."); return; }
-    tell(`Choose where “${nameOf(widgetById(page.state.raw, id))}” goes: a + beside another widget. Escape leaves it where it is.`);
-    first.focus();
+    const raw = page.state.raw;
+    const name = shownName(widgetById(raw, id));
+    const others = [...document.querySelectorAll("#dbLayout .dbWidget[data-widget]")]
+      .map(f => f.dataset.widget).filter(o => o !== id && !document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(o)}"]`)?.contains(
+        document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(id)}"]`)));
+    if (!others.length) { tell("There is nowhere else to put it: it is the only widget in the layout."); return; }
+    let dlg = $("ddMoveDlg");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "ddMoveDlg";
+      dlg.setAttribute("aria-labelledby", "ddMoveTitle");
+      document.body.appendChild(dlg);
+    }
+    dlg.innerHTML = `<div class="ddConfigHead"><h2 id="ddMoveTitle">${h(`Move “${name}”`)}</h2><button type="button" class="ddIcon" id="ddMoveClose" aria-label="Close">×</button></div>
+      <div class="ddMoveForm">
+        <label for="ddMoveSide">Position</label>
+        <select id="ddMoveSide"><option value="above">Above</option><option value="below">Below</option><option value="left">Left of</option><option value="right">Right of</option></select>
+        <label for="ddMoveRef">Widget</label>
+        <select id="ddMoveRef">${others.map(o => `<option value="${h(o)}">${h(shownName(widgetById(raw, o)))}</option>`).join("")}</select>
+      </div>
+      <div class="ddMoveActs"><button type="button" class="primary" id="ddMoveGo">Move</button><button type="button" id="ddMoveCancel">Cancel</button></div>`;
+    const back = () => { dlg.close(); frameButton("ddMove", id)?.focus(); };
+    $("ddMoveClose").addEventListener("click", back);
+    $("ddMoveCancel").addEventListener("click", back);
+    dlg.oncancel = e => { e.preventDefault(); back(); };
+    $("ddMoveGo").addEventListener("click", () => {
+      const side = $("ddMoveSide").value, ref = $("ddMoveRef").value;
+      const box = document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(ref)}"]`);
+      const rtl = box ? getComputedStyle(box).direction === "rtl" : false;
+      dlg.close();
+      place(id, ref, side, D.treeSide(side, rtl));
+    });
+    $("ddMoveSide").setAttribute("autofocus", "");
+    dlg.showModal();
+  }
+
+  /**
+   * Where a widget dragged to (x, y) docks: the widget (or the tab set) under the pointer, and the side of it the pointer
+   * is nearest, as ArcGIS Dashboards docks a dragged element. Null over the widget itself or nothing.
+   */
+  function dockAt(x, y, id, held) {
+    const under = document.elementFromPoint(x, y);
+    const tabs = under && under.closest("#dbLayout .dbTabs");
+    let box = tabs || (under && under.closest("#dbLayout .dbWidget[data-widget]"));
+    if (!box) return null;
+    const own = document.querySelector(`#dbLayout .dbWidget[data-widget="${CSS.escape(id)}"]`);
+    if (!own || box === own || box.contains(own) || own.contains(box)) return null;
+    const ref = (tabs ? tabs.querySelector(".dbTabPanel:not([hidden]) .dbWidget[data-widget]") : box)?.dataset.widget;
+    if (!ref) return null;
+    const r = box.getBoundingClientRect();
+    const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+    const near = { left: fx, right: 1 - fx, above: fy, below: 1 - fy };
+    let side = Object.keys(near).reduce((m, k) => (near[k] < near[m] ? k : m), "left");
+    // Near a corner two sides are almost as near: the one shown stays until another is nearer by a clear margin
+    // (ux review: ±3 px of a hand flipped it 13 times in 30).
+    if (held && held.ref === ref && held.side !== side && near[held.side] - near[side] < 0.08) side = held.side;
+    // Where it already is is no place to drop it.
+    if (wouldStay(id, ref, side, getComputedStyle(box).direction === "rtl")) return null;
+    const rect = side === "left" ? [r.left, r.top, r.width / 2, r.height] : side === "right" ? [r.left + r.width / 2, r.top, r.width / 2, r.height]
+      : side === "above" ? [r.left, r.top, r.width, r.height / 2] : [r.left, r.top + r.height / 2, r.width, r.height / 2];
+    return { ref, side, rect, rtl: getComputedStyle(box).direction === "rtl" };
+  }
+
+  /**
+   * The layout's arrangement, without the new ids and the sizes a placement writes: which widgets stand side by side or one
+   * under another, a stack of one being its element and a stack in a stack of its own direction being part of it.
+   */
+  function layoutShape(raw) {
+    const walk = e => {
+      if (!e || typeof e !== "object") return "";
+      if (e.type === "stackLayoutElement" || e.type === "groupLayoutElement") {
+        const parts = [];
+        for (const c of e.elements || []) {
+          const inner = walk(c);
+          if (!inner) continue;
+          const same = inner.startsWith(`${e.orientation}(`) ? inner.slice(e.orientation.length + 1, -1) : null;
+          parts.push(same !== null ? same : inner);
+        }
+        return parts.length === 1 ? parts[0] : `${e.orientation}(${parts.join(",")})`;
+      }
+      if (e.type === "tabsLayoutElement") return `tabs(${(e.elements || []).map(walk).join(",")})`;
+      return String(e.id || "");
+    };
+    return walk(D.containers(raw).root);
+  }
+
+  /** Whether placing a widget on a side of another leaves the layout as it is. */
+  function wouldStay(id, ref, side, rtl) {
+    const raw = page.state.raw;
+    const copy = JSON.parse(JSON.stringify(raw));
+    return !D.placeWidget(copy, id, ref, D.treeSide(side, rtl)) || layoutShape(copy) === layoutShape(raw);
+  }
+
+  /** A widget picked up by a mouse, a pen or a finger on Move: it follows the pointer, and drops where the shade says. */
+  function beginDrag(e, id, frame, onDragged) {
+    if (e.button !== 0) return;
+    const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+    const name = shownName(widgetById(page.state.raw, id));
+    let dragging = false, drop = null, lastX = x0, lastY = y0, edge = 0, timer = 0, shade = null;
+    const scroller = (() => { for (let n = frame.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; })();
+    const show = () => {
+      drop = dockAt(lastX, lastY, id, drop);
+      if (!shade) return;
+      shade.hidden = !drop;
+      if (!drop) return;
+      const [l, t, w, hh] = drop.rect;
+      Object.assign(shade.style, { left: `${l}px`, top: `${t}px`, width: `${w}px`, height: `${hh}px` });
+      shade.querySelector("span").textContent = SAY_SIDE.moveLabel(drop.side, name, shownName(widgetById(page.state.raw, drop.ref)));
+    };
+    const tick = () => { if (!edge) { timer = 0; return; } scroller.scrollBy(0, edge); show(); timer = requestAnimationFrame(tick); };
+    const end = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("keydown", onKey, true);
+      edge = 0;
+      shade?.remove();
+      frame.classList.remove("ddLifted");
+      document.body.classList.remove("ddDragging");
+    };
+    const onMove = ev => {
+      if (ev.pointerId !== pid) return;
+      if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) {
+        dragging = true;
+        frame.classList.add("ddLifted");
+        document.body.classList.add("ddDragging");
+        shade = document.createElement("div");
+        shade.className = "ddDock";
+        shade.hidden = true;
+        shade.innerHTML = "<span></span>";
+        document.body.appendChild(shade);
+        window.getSelection()?.removeAllRanges();
+      }
+      if (!dragging) return;
+      ev.preventDefault();
+      lastX = ev.clientX; lastY = ev.clientY;
+      const bar = $("dbDesign")?.getBoundingClientRect();
+      const bottom = bar && bar.top > window.innerHeight / 2 ? bar.top : window.innerHeight;
+      edge = lastY < 56 ? -12 : lastY > bottom - 56 ? 12 : 0;
+      if (edge && !timer) timer = requestAnimationFrame(tick);
+      show();
+    };
+    const onUp = ev => {
+      if (ev.pointerId !== pid) return;
+      end();
+      if (!dragging) return;
+      onDragged?.();
+      if (drop && ev.type === "pointerup") place(id, drop.ref, drop.side, D.treeSide(drop.side, drop.rtl));
+      else tell("Not moved.");
+    };
+    const onKey = ev => { if (ev.key === "Escape" && dragging) { ev.stopPropagation(); drop = null; end(); tell("Not moved."); } };
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("keydown", onKey, true);
+  }
+
+  /**
+   * The line between two widgets side by side or one above the other: dragged, it gives one what it takes from the
+   * other, as ArcGIS Dashboards' splitters do; with the arrow keys, two hundredths at a time. Drawn after the layout.
+   */
+  function addSplitters() {
+    for (const n of document.querySelectorAll(".ddSplit")) n.remove();
+    if (!page || !page.state.designing) return;
+    const raw = page.state.raw;
+    const nameIn = cell => { const f = cell.querySelector(".dbWidget[data-widget]"); return f ? shownName(widgetById(raw, f.dataset.widget)) : ""; };
+    for (const stack of document.querySelectorAll("#dbLayout .dbStack")) {
+      const cells = [...stack.children].filter(c => c.classList.contains("dbCell") && c.dbElement);
+      if (cells.length < 2) continue;
+      const along = stack.classList.contains("col") ? "width" : "height";
+      cells.slice(0, -1).forEach((cellA, i) => {
+        const cellB = cells[i + 1];
+        const a = cellA.dbElement, b = cellB.dbElement;
+        const share = el => Math.max(0.01, Number(el[along]) || 1);
+        const s = document.createElement("div");
+        s.className = `ddSplit ${along === "width" ? "v" : "h"}`;
+        s.tabIndex = 0;
+        s.setAttribute("role", "separator");
+        s.setAttribute("aria-orientation", along === "width" ? "vertical" : "horizontal");
+        s.setAttribute("aria-label", `Resize “${nameIn(cellA)}” and “${nameIn(cellB)}”`);
+        s.setAttribute("aria-valuemin", "5");
+        s.setAttribute("aria-valuemax", "95");
+        const say = () => {
+          const pct = Math.round(share(a) / (share(a) + share(b)) * 100);
+          s.setAttribute("aria-valuenow", String(pct));
+          s.setAttribute("aria-valuetext", `${nameIn(cellA)} ${pct}%, ${nameIn(cellB)} ${100 - pct}%`);
+        };
+        say();
+        const total = () => cells.reduce((t, c) => t + share(c.dbElement), 0);
+        const apply = (a0, b0, d) => {
+          const pair = a0 + b0, least = 0.05 * total();
+          const next = Math.max(least, Math.min(pair - least, a0 + d));
+          a[along] = next; b[along] = pair - next;
+          cellA.style.flex = `${a[along]} 1 0px`; cellB.style.flex = `${b[along]} 1 0px`;
+          say();
+        };
+        let before = null;
+        const keep = () => { if (before === null) before = JSON.stringify(raw); };
+        const done = () => {
+          undoable = { json: before, id: null, back: `“${nameIn(cellA)}” and “${nameIn(cellB)}” are their size again. Not saved yet.` };
+          before = null;
+          const label = s.getAttribute("aria-label"), focused = document.activeElement === s;
+          changed(`“${nameIn(cellA)}” and “${nameIn(cellB)}” resized. Not saved yet.`, true);
+          $("ddUndo").hidden = false;
+          // The page is drawn again; the line the keys were on takes the focus back.
+          if (focused) requestAnimationFrame(() => [...document.querySelectorAll(".ddSplit")].find(n => n.getAttribute("aria-label") === label)?.focus());
+        };
+        s.addEventListener("pointerdown", e => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          s.setPointerCapture(e.pointerId);
+          keep();
+          const a0 = share(a), b0 = share(b), start = along === "width" ? e.clientX : e.clientY;
+          const rtl = along === "width" && getComputedStyle(stack).direction === "rtl";
+          const gaps = (cells.length - 1) * (parseFloat(getComputedStyle(stack).gap) || 0);
+          const px = (along === "width" ? stack.clientWidth : stack.clientHeight) - gaps;
+          let moved = false;
+          s.classList.add("on");
+          const move = ev => {
+            const dpx = ((along === "width" ? ev.clientX : ev.clientY) - start) * (rtl ? -1 : 1);
+            if (Math.abs(dpx) > 1) moved = true;
+            apply(a0, b0, dpx / Math.max(1, px) * total());
+          };
+          const up = () => {
+            s.removeEventListener("pointermove", move);
+            s.removeEventListener("pointerup", up);
+            s.removeEventListener("pointercancel", up);
+            s.classList.remove("on");
+            if (moved) done(); else before = null;
+          };
+          s.addEventListener("pointermove", move);
+          s.addEventListener("pointerup", up);
+          s.addEventListener("pointercancel", up);
+        });
+        // Keys move the line in place, as a drag does; the dashboard is drawn again once they are let go.
+        s.addEventListener("keydown", e => {
+          const rtl = along === "width" && getComputedStyle(stack).direction === "rtl";
+          const back = along === "width" ? (rtl ? "ArrowRight" : "ArrowLeft") : "ArrowUp";
+          const fore = along === "width" ? (rtl ? "ArrowLeft" : "ArrowRight") : "ArrowDown";
+          const pair = share(a) + share(b);
+          let d = null;
+          if (e.key === back) d = -0.02 * total();
+          else if (e.key === fore) d = 0.02 * total();
+          else if (e.key === "Home") d = -pair;
+          else if (e.key === "End") d = pair;
+          if (d === null) return;
+          e.preventDefault();
+          keep();
+          apply(share(a), share(b), d);
+        });
+        s.addEventListener("keyup", e => {
+          if (before !== null && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) done();
+        });
+        cellA.appendChild(s);
+      });
+    }
   }
 
   function place(id, ref, side, coreSide = side) {
     const raw = page.state.raw;
     const w = widgetById(raw, id);
     moving = null;
+    const before = JSON.stringify(raw), shape = layoutShape(raw);
     if (!D.placeWidget(raw, id, ref, coreSide)) { showTargets(); tell("It cannot go there.", true); return; }
     chosen = id;
-    changed(SAY_SIDE.moved(side, nameOf(w), nameOf(widgetById(raw, ref))));
+    if (layoutShape(raw) === shape) {
+      // Nothing moved: the layout goes back to the very object it was, new ids and all, and stays saved if it was.
+      page.state.raw = JSON.parse(before);
+      page.render(); markChosen();
+      tell("It is already there.");
+      frameButton("ddMove", id)?.focus();
+      return;
+    }
+    undoable = { json: before, id, back: `“${shownName(w)}” is where it was. Not saved yet.` };
+    changed(SAY_SIDE.moved(side, shownName(w), shownName(widgetById(raw, ref))), true);
+    $("ddUndo").hidden = false;
     frameButton("ddMove", id)?.focus();
   }
 

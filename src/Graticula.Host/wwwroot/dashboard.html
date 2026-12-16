@@ -339,9 +339,10 @@
   /* A narrow details card stacks each label over its value (UX review, 2026-12-09). */
   .dbDetails { container-type: inline-size; }
   @container (max-width: 240px) { .dbDetails dl { grid-template-columns: 1fr; } .dbDetails dd { margin-bottom: 4px; } }
-  /* One rule for a frame too small to draw in, whatever the widget: its body hidden, one line naming it. */
+  /* One rule for a frame too small to draw in, whatever the widget: its body hidden, one line naming it. The designer's strip stays, or a frame made small could not be moved or opened again. */
   .dbWidget.dbTooSmall { overflow: hidden; padding: 2px 4px; }
-  .dbWidget.dbTooSmall > :not(.dbTooSmallNote) { display: none !important; }
+  .dbWidget.dbTooSmall > :not(.dbTooSmallNote, .ddStrip) { display: none !important; }
+  body.designing .dbWidget.dbTooSmall { overflow: visible; }
   .dbTooSmallNote { display: none; margin: 0; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dbWidget.dbTooSmall > .dbTooSmallNote { display: block; }
 
@@ -520,9 +521,42 @@
   .ddStrip .ddIcon { color: #fff; min-width: 32px; min-height: 32px; border: 0; border-radius: 0; }
   .ddStrip .ddIcon:hover { background: rgba(255, 255, 255, .18); color: #fff; }
   .ddStrip .ddIcon:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
-  .ddStrip [draggable="true"] { cursor: grab; touch-action: none; }
+  .ddStrip .ddMoveHandle { cursor: grab; touch-action: none; }
   /* The + targets, at the middle of each edge, while adding or moving. */
   body.designing .ddDropBox { position: relative; }
+  /* ADR-354, 2026-12-16: a widget is dragged by itself, and where it docks is shaded; the line between two widgets resizes. */
+  body.designing #dbLayout .ddFrame { cursor: grab; }
+  body.designing #dbLayout .ddFrame :is(a, button, input, select, textarea, .ol-viewport) { cursor: auto; }
+  body.ddDragging, body.ddDragging * { cursor: grabbing !important; user-select: none; }
+  .ddFrame.ddLifted { opacity: .45; }
+  .ddDock { position: fixed; z-index: 60; pointer-events: none; display: grid; place-items: center; box-sizing: border-box;
+    background: color-mix(in srgb, #1565d8 22%, transparent); border: 2px solid #1565d8; border-radius: 4px; }
+  .ddDock[hidden] { display: none; }
+  .ddDock > span { max-width: 90%; padding: 6px 10px; border-radius: 4px; background: #1565d8; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
+  body.designing #dbLayout .dbCell { position: relative; }
+  .ddSplit { position: absolute; z-index: 26; touch-action: none; }
+  /* At rest a short grip in the gap says the line can be taken; under the pointer or the focus it is the line's full length. */
+  .ddSplit.v { top: 0; bottom: 0; inset-inline-end: calc(-1 * var(--db-gap) / 2 - 7px); width: 14px; cursor: col-resize; }
+  .ddSplit.h { left: 0; right: 0; bottom: calc(-1 * var(--db-gap) / 2 - 7px); height: 14px; cursor: row-resize; }
+  .ddSplit::after { content: ""; position: absolute; border-radius: 2px; background: var(--rule-strong, var(--rule)); }
+  .ddSplit.v::after { top: calc(50% - 14px); height: 28px; left: 5px; width: 4px; }
+  .ddSplit.h::after { left: calc(50% - 14px); width: 28px; top: 5px; height: 4px; }
+  .ddSplit:is(:hover, .on, :focus-visible)::after { background: var(--accent-ink); }
+  .ddSplit.v:is(:hover, .on, :focus-visible)::after { top: 0; height: 100%; }
+  .ddSplit.h:is(:hover, .on, :focus-visible)::after { left: 0; width: 100%; }
+  .ddSplit:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+  @media (forced-colors: active) { .ddSplit::after { background: CanvasText; } .ddSplit:is(:hover, .on, :focus-visible)::after { background: Highlight; } }
+  body.ddDragging .ddSplit { display: none; }
+  /* The widget under the shade keeps its tools out of the way while another is dragged over it. */
+  body.ddDragging .ddFrame:not(.ddLifted) > .ddStrip { visibility: hidden; }
+  #ddMoveDlg { width: min(420px, 94vw); }
+  #ddMoveDlg .ddMoveForm { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; padding: 4px 16px 12px; }
+  #ddMoveDlg .ddMoveActs { display: flex; gap: 8px; justify-content: flex-end; padding: 0 16px 16px; }
+  /* Adding still offers places, but only on the widget the pointer or the focus is on, not on every widget at once. */
+  @media (hover: hover) {
+    body.ddPlacing .ddDropBox > .ddTarget:not(.inline) { opacity: 0; }
+    body.ddPlacing .ddDropBox:hover > .ddTarget, body.ddPlacing .ddDropBox:focus-within > .ddTarget { opacity: 1; }
+  }
   .ddTarget { position: absolute; z-index: 25; display: grid; place-items: center; padding: 0; min-height: 0; font-size: 16px; line-height: 1;
               border: 1px solid var(--accent-ink); background: var(--surface); color: var(--accent-ink); border-radius: 12px; box-shadow: var(--lift); }
   .ddTarget:hover, .ddTarget.over { background: #1565d8; color: #fff; }
@@ -539,8 +573,8 @@
   #dbSide .ddTarget.inline { width: 100%; }
 
   /* The configuration dialog: sections, settings and the widget as it will look (ArcGIS's shape). */
-  #ddConfig, #ddPicker { padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); box-shadow: var(--float); }
-  #ddConfig::backdrop, #ddPicker::backdrop { background: rgba(10, 14, 18, .5); }
+  #ddConfig, #ddPicker, #ddMoveDlg { padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); box-shadow: var(--float); }
+  #ddConfig::backdrop, #ddPicker::backdrop, #ddMoveDlg::backdrop { background: rgba(10, 14, 18, .5); }
   #ddConfig { width: min(1360px, 96vw); height: min(900px, 92vh); }
   #ddConfig[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   .ddConfigHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; padding-inline: 16px 8px; border-bottom: 1px solid var(--rule); }
@@ -642,6 +676,8 @@
     .dbIndicator > div { font-size: max(14px, min(calc(var(--s, 80) / var(--t, 320) * 70cqh), calc(94cqw / (var(--len, 4) * 0.6)))); }
     .dbStack { display: flex; flex-direction: column !important; }
     .dbCell { flex: none !important; }
+    .ddSplit { display: none; }
+    .ddStrip .ddIcon { min-width: 44px; min-height: 44px; }
     .dbCell.fixed > .dbWidget, .dbCell.fixed > .dbTabs { height: var(--phone-h, 220px); }
     /* A dashboard of one widget gives it the screen below the header, not a strip of it (UX review of 2026-12-10). */
     .dbCell.fixed.dbOnly > .dbWidget, .dbCell.fixed.dbOnly > .dbTabs { height: max(var(--phone-h, 220px), calc(100dvh - var(--db-top, 200px) - 12px)); }
