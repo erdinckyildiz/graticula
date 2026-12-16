@@ -52,7 +52,8 @@ public sealed class AppItemPageTests : ConsoleTest
 
             await OpenAsync($"/studio/#/item/{app}", token, cookie);
             await WaitForAsync("document.getElementById('view-document')?.classList.contains('on')"
-                + " && /APP/.test(document.getElementById('docThumb')?.textContent || '')",
+                // ADR-360: an app's tile is a drawing of its kind, where it said APP.
+                + " && !!document.querySelector('#docThumb .doctile.art[data-kind=\"dashboard\"]')",
                 "A Dashboard did not open as an app.");
 
             NothingWentWrong(await PageErrorsAsync());

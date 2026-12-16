@@ -15,6 +15,8 @@
 
 ---
 
+> **Amended 2026-12-16 by [ADR-360](ADR-360-studio-takes-portals-shape-in-its-own-look.md).** Studio opens on a Home page rather than on Content, and Content's scopes are tabs in the page's band.
+
 > **Amended 2026-10-01 by [ADR-102](ADR-102-the-studio-item-is-one-page-and-every-setting-has-one-home.md).** The item page's tabs, the cache page's place and the symbology editor's place, which this ADR left as they were, are decided there.
 
 ## 1. Context

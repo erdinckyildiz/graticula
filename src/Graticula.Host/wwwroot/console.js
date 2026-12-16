@@ -3662,6 +3662,8 @@ const ROW_OF = Object.fromEntries(Object.entries(SUBPAGES)
  */
 const SCREEN_SURFACE = {
   services: "server",
+  // ADR-360: Studio's Home.
+  home: "studio",
 
   // <b>Publish, and the suite caught this being missing.</b> A tab that is not in this table is
   // an address the other surface accepts and silently redirects — D-115's *silent navigation*,
@@ -4350,9 +4352,11 @@ function drawSurfaces(surface) {
          aria-hidden="true">+</span>${h(config.action.label)}</button>`
     : "";
 
-  for (const [home, id] of Object.entries(slots)) {
+  // Drawn in the slot of the screen of this surface that has one: Server's Services, Studio's Content. It was the
+  // surface's landing screen until Studio began opening on Home (ADR-360), which has no slot, and New item vanished.
+  for (const [screen, id] of Object.entries(slots)) {
     const slot = $(id);
-    if (slot) slot.innerHTML = home === config.home ? markup : "";
+    if (slot) slot.innerHTML = (config.tabs || []).some(([tab]) => tab === screen) ? markup : "";
   }
 }
 
@@ -6158,6 +6162,21 @@ document.addEventListener("click", e => {
   if (button) setContentView(button.id === "contentAsCards" ? "cards" : "list");
 });
 try { setContentView(localStorage.getItem(CONTENT_VIEW_KEY) || "list", false); } catch { /* no storage: the list */ }
+
+/** Groups as a list or as cards, the same way (ADR-360). */
+const GROUPS_VIEW_KEY = "graticula-groups-view";
+function setGroupsView(view, remember = true) {
+  const cards = view === "cards";
+  $("groupsTable")?.classList.toggle("cards", cards);
+  $("groupsAsList")?.setAttribute("aria-pressed", String(!cards));
+  $("groupsAsCards")?.setAttribute("aria-pressed", String(cards));
+  if (remember) try { localStorage.setItem(GROUPS_VIEW_KEY, cards ? "cards" : "list"); } catch { /* not kept */ }
+}
+document.addEventListener("click", e => {
+  const button = e.target.closest?.("#groupsAsList, #groupsAsCards");
+  if (button) setGroupsView(button.dataset.view);
+});
+try { setGroupsView(localStorage.getItem(GROUPS_VIEW_KEY) || "list", false); } catch { /* no storage: the list */ }
 
 /**
  * <b>Type and Shared with are columns on a wide window</b> (the redesign of 2026-11-02, after DesktopContent): the four row
@@ -41475,7 +41494,7 @@ function drawHome(org, groups) {
       <span class="homegrouptext"><span class="homegrouptitle" translate="no">${h(g.title || g.name)}</span>
       <span class="homegroupmeta">${plural(Number(g.members || 0), "member")} · ${plural(Number(g.items || 0), "item")}</span></span></a></li>`);
   $("homeGroups").innerHTML = shownGroups.length ? shownGroups.join("")
-    : `<li class="homeempty">You are in no group yet. <a href="#/groups">Groups</a> lists those you can join.</li>`;
+    : `<li class="homeempty">You are in no group yet. <a href="#/groups">Find one to join</a></li>`;
 
   // What the reader may make, each where it is made: the map and the scene in their viewers, an app in its gallery, the rest
   // through New item. The server's own answers say whether each is allowed.
@@ -41497,7 +41516,7 @@ function drawHome(org, groups) {
       svg('<path d="M12 5v14M5 12h14"/>'), ' data-home-new') : "",
   ].join("");
   $("homeCreate").hidden = !$("homeCreate").innerHTML.trim();
-  $("homeSays").textContent = `${plural(mine.length, "recent item")} of yours, ${plural(shared.length, "shared item")}.`;
+  $("homeSays").textContent = "Home loaded.";
 }
 
 /** Home's search box is the bar's: an id opens its item, words open the results. */
@@ -45123,6 +45142,8 @@ for (const id of ["surfaces", "healthDot"]) {
 phonePark($("userMenu").querySelector(".sheet"), $("drawerAccount"));
 phonePark($("contentIdle").closest("label"), $("contentSheetIdle"));
 phonePark($("pageActionContent"), $("contentToolbar"));
+// ADR-360: Content's scopes are in the page's band on a wide window and in the filter sheet on a phone.
+phonePark($("contentScopes"), $("contentScopesNarrow"));
 phonePark($("memberCount"), $("memberNarrowBar"));
 
 /**

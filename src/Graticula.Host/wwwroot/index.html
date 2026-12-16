@@ -699,6 +699,8 @@
         <h1 id="contentTitle" tabindex="-1">Content</h1>
         <p>What you own, and what other people have shared with you.</p>
       </div>
+      <!-- ADR-360: the scopes, in the band. -->
+      <nav class="sidelist scopes" id="contentScopes" aria-label="Content"></nav>
       <!--
         <b>The phone's one scope button — 2026-11-02, the phone layout, after ArcGIS Enterprise.</b> Drawn only at 720
         pixels and below, where the head is the title and this: it says which scope is shown and opens the filter sheet,
@@ -756,7 +758,9 @@
         <button type="button" class="barbtn" id="contentSheetClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none"
           stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <nav class="sidelist scopes" id="contentScopes" aria-label="Content"></nav>
+      <!-- A phone's place for the scopes (phonePark): in the filter sheet, above the folders. On a wider window they are in
+           the page's band, as Portal's Content page carries My content, My favorites, My groups and My organization. -->
+      <div id="contentScopesNarrow"></div>
 
       <!-- ADR-114: the caller's own folders. They are in no URL; a service folder is the other kind. -->
       <div class="folderbar" id="contentFolders" role="group" aria-label="Your folders" hidden></div>
@@ -2304,6 +2308,16 @@
       <input type="search" id="groupFilter" placeholder="Search groups by name, title or owner" aria-label="Search groups" autocomplete="off">
       <span class="val" id="groupCount" role="status"></span>
       <span style="flex:1"></span>
+      <!-- ADR-360: list or cards, as Content has them. -->
+      <span class="viewtoggle" role="group" aria-label="Show groups as">
+        <button type="button" class="iconbtn" id="groupsAsList" data-view-of="groups" data-view="list" aria-pressed="true" title="List" aria-label="List"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+          focusable="false"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+        <button type="button" class="iconbtn" id="groupsAsCards" data-view-of="groups" data-view="cards" aria-pressed="false" title="Cards" aria-label="Cards"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"
+          focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect
+          x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+      </span>
       <button class="primary" id="groupNew">New group</button>
     </div>
 
@@ -2364,7 +2378,7 @@
       </footer>
     </dialog>
 
-    <div class="panel">
+    <div class="panel" id="groupsTable">
       <table class="rowblocks">
         <thead><tr>
           <th>Group</th><th>Members may</th><th>You are</th><th>Owner</th>

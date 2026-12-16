@@ -5368,11 +5368,11 @@ dialog::backdrop { background: rgba(16, 24, 38, .42); }
   padding: var(--gap-3) 0; border: 1px solid var(--rule); border-radius: var(--round-lg);
   background: var(--surface);
 }
-#contentSide > .sidelist { margin: 0; }
-#contentSide > .sidelist a { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap-2); }
-#contentSide > .sidelist a .count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--t-small); }
-#contentSide > .sidelist a[aria-current="page"] { background: var(--accent-soft); }
-#contentSide > .sidelist a[aria-current="page"] .count { color: var(--accent-ink); }
+#contentSide .sidelist { margin: 0; }
+#contentSide .sidelist a { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap-2); }
+#contentSide .sidelist a .count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--t-small); }
+#contentSide .sidelist a[aria-current="page"] { background: var(--accent-soft); }
+#contentSide .sidelist a[aria-current="page"] .count { color: var(--accent-ink); }
 #contentSide > #contentFolders { margin: 0; padding-top: var(--gap-3); border-top: 1px solid var(--rule); }
 
 .facets { display: flex; flex-direction: column; gap: 2px; padding: var(--gap-3) 0 0; border-top: 1px solid var(--rule); }
@@ -5412,11 +5412,11 @@ dialog::backdrop { background: rgba(16, 24, 38, .42); }
 
   /* The scopes wrap as chips, as the folders and the types beside them do. As a scrolling strip, Organization began
      exactly at the edge of a phone's screen, with no fade or scrollbar to say there was more (UX sweep 2026-10-19). */
-  #contentSide > .sidelist { flex-wrap: wrap; overflow-x: visible; border-bottom: 0; gap: 6px; }
-  #contentSide > .sidelist a {
+  #contentSide .sidelist { flex-wrap: wrap; overflow-x: visible; border-bottom: 0; gap: 6px; }
+  #contentSide .sidelist a {
     padding: 6px 12px; border: 1px solid var(--rule); border-radius: 999px; font-size: 13px; white-space: nowrap;
   }
-  #contentSide > .sidelist a[aria-current="page"] { border-color: var(--accent); }
+  #contentSide .sidelist a[aria-current="page"] { border-color: var(--accent); }
 }
 
 
@@ -6992,19 +6992,19 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   .sheetfoot button { flex: 1 1 0; min-height: 48px; font-size: 15px; }
   .sheetfoot .ghost { border: 1px solid var(--control-edge); color: var(--ink); }
   .sheetfoot .primary { flex: 2 1 0; }
-  #contentSide > .sidelist.scopes, #contentSide > .facets, #contentSide > #contentFolders, #contentSide > .sheetidle {
+  #contentSide .sidelist.scopes, #contentSide > .facets, #contentSide > #contentFolders, #contentSide > .sheetidle {
     margin: 0; padding: 8px 0 4px; border: 0;
   }
-  #contentSide > .sidelist.scopes::before, #contentSide > .sheetidle::before {
+  #contentSide .sidelist.scopes::before, #contentSide > .sheetidle::before {
     display: block; padding: 8px 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
   }
-  #contentSide > .sidelist.scopes::before { content: "Show"; }
-  :root #contentSide > .sidelist.scopes { flex-direction: row; flex-wrap: wrap; gap: 8px; overflow: visible; }
-  :root #contentSide > .sidelist.scopes a {
+  #contentSide .sidelist.scopes::before { content: "Show"; }
+  :root #contentSide .sidelist.scopes { flex-direction: row; flex-wrap: wrap; gap: 8px; overflow: visible; }
+  :root #contentSide .sidelist.scopes a {
     display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--control-edge);
     border-radius: 22px; background: var(--surface); color: var(--ink); font-size: 14px; white-space: nowrap;
   }
-  :root #contentSide > .sidelist.scopes a[aria-current="page"] {
+  :root #contentSide .sidelist.scopes a[aria-current="page"] {
     background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600;
   }
   #contentSide > #contentFolders { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -8000,10 +8000,72 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   #contentTable.cards #contentRows td.empty { grid-column: 1 / -1; display: block; }
 }
 
+/* ── ADR-360: the page band. Portal heads Content and Groups with a band across the page: the page's name on the left, its
+   scopes as tabs on the right, the current one darker; folders and filters stay in the column below it. Studio's band is
+   its accent, so it reads as this product's and not as a copy. On a phone the head is as it was and the scopes are in the
+   filter sheet (phonePark). ── */
+@media (min-width: 721px) {
+  :is(#view-content, #view-groups) > .pagehead {
+    display: flex; align-items: stretch; justify-content: space-between; gap: var(--gap-4); flex-wrap: nowrap;
+    min-height: 60px; margin: 0 0 var(--gap-4); padding: 0 0 0 24px; border-radius: var(--round-lg);
+    background: var(--band, #1565d8); color: #fff; overflow: hidden;
+  }
+  :is(#view-content, #view-groups) > .pagehead > div:first-child { display: flex; align-items: center; min-width: 0; }
+  :is(#view-content, #view-groups) > .pagehead h1 { margin: 0; color: #fff; font-size: 22px; font-weight: 600; white-space: nowrap; }
+  :is(#view-content, #view-groups) > .pagehead > div:first-child > p { display: none; }
+  #view-content.on > .pagehead { grid-column: 1 / -1; }
+  #view-content.on > #contentSide { grid-row: 2 / span 20; }
+  #view-content > .pagehead > #contentScopes { display: flex; flex-direction: row; margin: 0; padding: 0; overflow-x: auto;
+    scrollbar-width: thin; }
+  #view-content > .pagehead > #contentScopes a { display: flex; align-items: center; gap: 8px; padding: 0 18px; min-height: 60px;
+    border: 0; border-radius: 0; background: none; color: rgba(255, 255, 255, .94); white-space: nowrap; text-decoration: none; font-size: 14.5px; }
+  #view-content > .pagehead > #contentScopes a:hover { background: rgba(0, 0, 0, .12); }
+  #view-content > .pagehead > #contentScopes a[aria-current="page"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600;
+    box-shadow: none; }
+  #view-content > .pagehead > #contentScopes a .count { color: rgba(255, 255, 255, .8); font-size: 12.5px; }
+  #view-content > .pagehead > #contentScopes a[aria-current="page"] .count { color: #fff; }
+  #view-content > .pagehead > #contentScopes a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  /* Groups: the scope switch becomes the band's tabs. */
+  #view-groups > .pagehead > #groupScope { display: flex; align-self: stretch; gap: 0; margin: 0; padding: 0; border: 0;
+    border-radius: 0; background: none; box-shadow: none; }
+  #view-groups > .pagehead > #groupScope button { min-height: 60px; padding: 0 18px; border: 0; border-radius: 0; background: none;
+    color: rgba(255, 255, 255, .94); font: inherit; font-size: 14.5px; box-shadow: none; cursor: pointer; }
+  #view-groups > .pagehead > #groupScope button:hover { background: rgba(0, 0, 0, .12); }
+  #view-groups > .pagehead > #groupScope button[aria-pressed="true"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600; }
+  #view-groups > .pagehead > #groupScope button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+}
+:root[data-theme="dark"] { --band: #12305f; }
+/* The phone's place for the scopes lays them out as a child of the sheet. */
+#contentScopesNarrow { display: contents; }
+
+/* ── ADR-360: Groups as cards. Each group's letter tile becomes the card's banner, on the product's graticule ground; the
+   row's cells become the card's facts, each under the label the phone's card already gives it (data-l). ── */
+@media (min-width: 721px) {
+  #view-groups #groupsTable.cards { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
+  #groupsTable.cards table, #groupsTable.cards tbody { display: block; width: 100%; min-width: 0; }
+  #groupsTable.cards thead { display: none; }
+  #groupsTable.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  #groupsTable.cards #groupRows tr.pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px;
+    padding: 0 0 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); overflow: hidden;
+    transition: box-shadow .15s, border-color .15s; }
+  #groupsTable.cards #groupRows tr.pick:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
+  #groupsTable.cards #groupRows td { display: block; padding: 0 14px; border: 0; min-width: 0; text-align: start; font-size: 13px; }
+  #groupsTable.cards #groupRows td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--muted); }
+  #groupsTable.cards #groupRows td.name { grid-column: 1 / -1; padding: 0 0 4px; }
+  #groupsTable.cards #groupRows td.name > a { display: block; padding: 10px 14px 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  #groupsTable.cards #groupRows td.name > .val { padding: 0 14px; }
+  #groupsTable.cards #groupRows .gtile { display: grid; place-items: center; height: 88px; font-size: 34px; font-weight: 600; color: #fff;
+    background-color: #0d2a5c;
+    background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 22px); }
+  #groupsTable.cards #groupRows td.empty { grid-column: 1 / -1; padding: 16px; }
+  :root[data-theme="dark"] #groupsTable.cards #groupRows .gtile { background-color: #12305f; }
+}
+
 /* ── ADR-360: Home. A banner with the organization's name and a search box, then shelves of cards, as Portal's home page.
    The banner's ground is the product's own: the accent's navy with a graticule, the net of meridians and parallels the
    product is named for (ADR-032) — a pattern, not a picture of anywhere. ── */
-#view-home.on { display: block; }
+#view-home.on { display: block; max-width: 1320px; margin-inline: auto; }
 .homebanner { margin: 8px 0 20px; padding: 56px 24px 48px; border-radius: var(--round-lg);
   color: #fff; background-color: #0d2a5c;
   background-image:
