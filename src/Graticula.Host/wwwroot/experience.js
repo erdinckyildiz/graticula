@@ -88,6 +88,15 @@
     splashed: false,  // whether the windows that open with the experience have opened
   };
 
+  /** A sentence for a screen reader only: what an action changed somewhere else on the page (WCAG 4.1.3). */
+  function heard(text) {
+    const line = $("xbHeard");
+    if (!line) return;
+    line.textContent = "";
+    // Emptied first, so the same sentence twice is announced twice.
+    requestAnimationFrame(() => { line.textContent = text; });
+  }
+
   function say(text, bad = false) {
     const line = $("xbSays");
     line.textContent = text ? t(text) : "";
@@ -149,7 +158,7 @@
     host.dataset.layout = layoutId || "";
     // Not FIXED to the builder: a stacked page is read, not placed (ADR-361 §5.14).
     host.dataset.layoutType = "STACKED";
-    for (const el of X.stacked(layout)) {
+    for (const el of X.stacked(layout, state.model.widgets)) {
       if (!el.widgetId) continue;
       const cell = document.createElement("div");
       cell.className = "xbCell";
@@ -294,6 +303,8 @@
     const div = document.createElement("div");
     div.className = "xbText";
     div.setAttribute("translate", "no");
+    // The author's language, not the page's: English in an Arabic page keeps its full stop at its end.
+    div.setAttribute("dir", "auto");
     const align = { start: "flex-start", center: "center", end: "flex-end" }[c.style && c.style.verticalAlign] || "flex-start";
     div.style.justifyContent = align;
     if (c.style && c.style.wrap === false) div.style.whiteSpace = "nowrap";
@@ -357,9 +368,11 @@
       name.setAttribute("translate", "no");
       name.textContent = f.name || f.sql || t("Filter");
       row.append(box, name);
-      box.addEventListener("change", () => {
+      box.addEventListener("change", async () => {
         if (box.checked) on.add(f.index); else on.delete(f.index);
-        applyFilters(w);
+        await applyFilters(w);
+        const what = f.name || f.sql || t("Filter");
+        heard(t(box.checked ? "“{0}” is on: the map and what reads its layers show only what it lets through." : "“{0}” is off: everything is shown again.", what));
       });
       group.appendChild(row);
     }
@@ -456,7 +469,7 @@
         const geometries = ESRI_JSON ? hit.map(f => ESRI_JSON.writeGeometryObject(f.getGeometry(), { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" })) : [];
         for (const id of X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
           readers.add(id);
-          await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true });
+          await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true, act: false });
         }
       }
       draw();
@@ -532,7 +545,12 @@
     ($("xbApp") || document.body).appendChild(el);
     const modal = d.mode !== "ANCHORED" && d.blockPage !== false;
     close.addEventListener("click", () => el.close());
-    el.addEventListener("close", () => { el.remove(); if (opener && opener.isConnected) opener.focus(); });
+    el.addEventListener("close", () => {
+      el.remove();
+      // A window nothing opened (the splash) gives the focus to the page, not to the document's end (UX review 2).
+      if (opener && opener.isConnected) opener.focus();
+      else { const main = document.querySelector("#xbApp main.xbPage"); if (main) main.focus({ preventScroll: true }); }
+    });
     if (modal && d.closeWhenClickOverlay !== false) el.addEventListener("click", e => { if (e.target === el) el.close(); });
     if (modal) el.showModal();
     else {
@@ -657,6 +675,7 @@
     state.model = X.read(state.raw);
     // The builder edits the large layout (ADR-361 §5.3); a reader gets the size of their window.
     state.size = state.designing ? state.editSize || "LARGE" : X.sizeFor(window.innerWidth);
+    const before = state.page;
     state.page = pageFromAddress();
     const app = $("xbApp");
     app.innerHTML = "";
@@ -669,7 +688,9 @@
     if (state.designing) state.filterOn.clear();
     presetFilters();
     const page = m.pages[state.page];
-    document.title = `${state.item.title || t("Experience")} · Graticula`;
+    const pageName = page ? D.stripTags(page.label || "") : "";
+    const many = Object.keys(m.pages).length > 1;
+    document.title = [many && pageName ? pageName : "", state.item.title || t("Experience"), "Graticula"].filter(Boolean).join(" · ");
     if (!page) { say("This experience has no page yet.", true); return; }
     const bg = colour(page.bodyBackgroundColor);
     app.style.background = bg || "var(--light)";
@@ -677,6 +698,7 @@
     if (m.header && page.header !== false) app.appendChild(band(m.header, "xbHeader"));
     const main = document.createElement("main");
     main.className = "xbPage";
+    main.tabIndex = -1;
     main.dataset.page = state.page;
     main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
     // The builder edits a window as it opens: its own layout at its own size, on the page's colour (ADR-361 §5.13).
@@ -704,6 +726,11 @@
     if (!state.designing) say(state.draft ? (unknown ? "Draft. Some widgets are not drawn in Studio yet." : "Draft.") : "");
     drawEditLink();
     splash();
+    // Another page: the focus and the announcement go with it, not left on the link that is no longer there.
+    if (!state.designing && before && before !== state.page) {
+      main.focus({ preventScroll: true });
+      heard(t("Page “{0}”.", pageName || state.item.title || t("Experience")));
+    }
     if (typeof state.onRendered === "function") state.onRendered();
   }
 
@@ -761,6 +788,7 @@
   /** Edit, for someone who may change the experience: the builder on its draft (ADR-361 §5.3). */
   function drawEditLink() {
     let link = $("xbEdit");
+    document.body.classList.toggle("hasEdit", !!(state.manages && !state.designing));
     if (!state.manages || state.designing) { if (link) link.remove(); return; }
     if (!link) {
       link = document.createElement("a");

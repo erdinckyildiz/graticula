@@ -122,9 +122,13 @@ read in §4, and grows as each widget is built.
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
    a page has no layout for the size *(INFERRED (e); the widths are measured from Portal before condition 2)*. A phone
-   with no layout of its own is the exception: a `FIXED` layout is read top to bottom, then left to right, each widget the
-   full width and as tall as it was, rather than shrunk to the phone's width until nothing in it can be read
-   *(INFERRED (g); measured 2026-12-16 on the fixture, where the shrunk layout put a legend in a 120 px column)*.
+   with no layout of its own is the exception: a `FIXED` layout is read one widget under another, each the full width,
+   rather than shrunk to the phone's width until nothing in it can be read *(INFERRED (g); measured 2026-12-16 on the
+   fixture, where the shrunk layout put a legend in a 120 px column)*. The order cuts the page into columns where a gap
+   runs from top to bottom and into rows where none does, so a column is read to its end before the next: first written
+   as *by top edge, then left*, which put a side column's filter and Select between a map and the table under it, 570 px
+   from the rows they changed (second ux review, 2026-12-16). A widget holding text or a control is as tall as what it
+   holds; any other keeps its height.
 6. **Data.** The map, table, list and chart are drawn by the dashboard runtime ([ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md)), from a dashboard written in memory of
    the experience's widgets, each keeping its id; the legend, layer list, bookmarks and search are that map's own panels.
    One copy of that code, not a second. A `WEB_MAP` data source opens through Studio's map code; a layer in it is addressed by
@@ -165,8 +169,10 @@ read in §4, and grows as each widget is built.
 12. **Select widget.** *(Added 2026-12-16.)* Drawn beside the map it follows, with its layers and how many features of
     each are selected: *Select by rectangle* draws on the map, *Select what is in view* selects what the map shows —
     the way without a drag (WCAG 2.5.7) — and *Clear selection* lets go. The selection is outlined on the map and shared
-    with every table and list reading the same layer, which shows the rows as selected and does what its own selection
-    does (§5.10), as Experience Builder shares a selection across the widgets of one data source. It narrows nothing
+    with every table and list reading the same layer, which shows the rows as selected, as Experience Builder shares a
+    selection across the widgets of one data source. It does **not** do what its own selection does (§5.10): a table
+    set to zoom to its selection zoomed the map after every Select, so *Select what is in view* pressed twice selected 14
+    and then 11 (second ux review). A row picked in the table still does. It narrows nothing
     by itself. Every layer of the map is selectable while `mapInfo` is empty *(INFERRED (o); format §5.4)*. **Not done:**
     selecting by attributes, by another layer's shapes (`spatialSelection`), shapes other than the rectangle, and
     features the map has not drawn — the selection is of what the map holds, not a query of the whole layer.
@@ -232,6 +238,18 @@ is held at runtime on the server, and no migration.
    (`exb_build_check.py`, 33 checks). The checking found one more, now fixed: the position fields were not refreshed after
    a drag. Two were left, because the Forms and Dashboards galleries share them: an empty gallery shows New twice, and
    New item's Back leads to New item's first step when it was opened from a gallery. Open until a second review passes.)*
+   *(2026-12-16, second review, after the night's filter, Select, pages, windows and sizes: **rework** from both, with
+   no critical finding. The builder's eight — the pressed size button's focus ring invisible, the medium canvas
+   narrower than 820 px in a 1280 px window, every new filter named *Filter*, each map's action choice unnamed, focus
+   lost after removing a page, `aria-pressed` on the page and window lists where `aria-current` is meant, and Turkish
+   wording twice — were all taken. Of the reader page's twelve, eight were taken: a filter's result never announced,
+   the selection's live region absent until its first sentence, Select moving the map (§5.12), focus left on the
+   document after the splash and after a page change with the title unchanged, a phone reading the side column between
+   a map and its table (§5.5), a selected row marked by a 1.15:1 tint alone, English author text flipping its full stop
+   in an Arabic page, and the Edit button over the page's last control. Four were not: the row toggles' underline and
+   the map's region named twice are the Dashboards app's and passed its reviews; the layer names were the fixture's,
+   whose web map gives its layers no titles; and the splash's size is its author's. Checked on the fixture by
+   `exb_ux2_check.py` (19 checks) and every earlier script. Open until a third review passes.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

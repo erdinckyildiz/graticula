@@ -447,9 +447,9 @@
   function drawTargets() {
     const m = X.read(raw());
     const had = document.activeElement && document.activeElement.dataset ? (document.activeElement.dataset.targetPage || document.activeElement.dataset.targetWindow) : null;
-    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}" aria-pressed="${!S.window && id === S.page}" translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
+    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
     const windows = Object.values(m.dialogs).filter(isObject).sort((a, b) => (a.index || 0) - (b.index || 0));
-    $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}" aria-pressed="${S.window === d.id}" translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
+    $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}"${S.window === d.id ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
       || `<li class="xbHint">${h(t("None yet. A window opens from a button, or when the experience starts."))}</li>`;
     if (had) document.querySelector(`#xbInsert [data-target-page="${CSS.escape(had)}"], #xbInsert [data-target-window="${CSS.escape(had)}"]`)?.focus();
   }
@@ -511,7 +511,7 @@
       tidy();
       const name = D.stripTags(d.label || "") || d.id;
       S.window = null;
-      changed(`The window “${name}” was removed. Not saved yet.`);
+      changed(`The window “${name}” was removed with what was in it. Undo brings it back. Not saved yet.`);
     } else {
       const m = X.read(raw());
       if (m.pageOrder.length < 2) return;
@@ -525,10 +525,10 @@
       const rest = X.read(raw());
       if (p.isDefault && rest.pageOrder[0]) raw().pages[rest.pageOrder[0]].isDefault = true;
       history.replaceState(null, "", `#mode=edit&page=${encodeURIComponent(X.read(raw()).home || "")}`);
-      changed(`The page “${D.stripTags(p.label || "") || p.id}” was removed. Not saved yet.`);
+      changed(`The page “${D.stripTags(p.label || "") || p.id}” was removed with what was on it. Undo brings it back. Not saved yet.`);
     }
     drawSettings();
-    $("xbAddPage")?.focus();
+    requestAnimationFrame(() => (document.querySelector('#xbPages [aria-current="true"]') || $("xbAddPage"))?.focus());
   }
 
   /** A choice of the button's Opens: `page:<id>` or `window:<id>`, joined so that no reader of strings takes it for words. */
@@ -879,9 +879,11 @@
     const others = Object.values(raw().widgets).filter(x => isObject(x) && x.id !== w.id && READS_LAYER.has(X.kindOf(x.uri)));
     if (!maps.length && !others.length) return `<fieldset class="xbWhen"><legend>${h(t("When something is chosen in it"))}</legend><p class="xbHint">${h(t("Add a map or another table, list or chart: choosing here can then move or filter it."))}</p></fieldset>`;
     const go = m => has("zoom", m.id) ? "zoom" : has("pan", m.id) ? "pan" : has("flash", m.id) ? "flash" : "";
-    const rows = maps.map(m => `<div class="xbField"><label for="xbGo-${h(m.id)}">${h(t("Map “{0}”", labelOf(m)))}</label>
+    // Each map's two choices in a group named for the map, so the checkbox is not one of several alike (ux review 2).
+    const rows = maps.map(m => `<fieldset class="xbMapActs"><legend>${h(t("Map “{0}”", labelOf(m)))}</legend>
+        <label class="xbSr" for="xbGo-${h(m.id)}">${h(t("Movement"))}</label>
         <select id="xbGo-${h(m.id)}" data-act-go="${h(m.id)}">${options([["", t("Stays where it is")], ["zoom", t("Zooms to it")], ["pan", t("Pans to it")], ["flash", t("Flashes it")]], go(m))}</select>
-        <label class="xbCheck"><input type="checkbox" data-act-filter="${h(m.id)}"${has("filter", m.id) ? " checked" : ""}> ${h(t("Shows only what is chosen"))}</label></div>`).join("")
+        <label class="xbCheck"><input type="checkbox" data-act-filter="${h(m.id)}"${has("filter", m.id) ? " checked" : ""}> ${h(t("Shows only what is chosen"))}</label></fieldset>`).join("")
       + others.map(o => `<label class="xbCheck"><input type="checkbox" data-act-filter="${h(o.id)}"${has("filter", o.id) ? " checked" : ""}> ${h(t("Filters “{0}”", labelOf(o)))}</label>`).join("");
     return `<fieldset class="xbWhen"><legend>${h(t("When something is chosen in it"))}</legend>${rows}</fieldset>`;
   }
@@ -1135,7 +1137,7 @@
     $("xbFJoin").addEventListener("change", e => { snapshot(); c.logicalOperator = e.target.value; changed(""); });
     $("xbFAdd").addEventListener("click", () => {
       snapshot();
-      c.filterItems.push({ name: authored("Filter"), useDataSource: null, sqlExprObj: null, autoApplyWhenWidgetOpen: false, collapseFilterExprs: false });
+      c.filterItems.push({ name: `${authored("Filter")} ${c.filterItems.length + 1}`, useDataSource: null, sqlExprObj: null, autoApplyWhenWidgetOpen: false, collapseFilterExprs: false });
       changed(`A filter was added to “${label}”. Not saved yet.`);
       drawSettings();
       $(`xbFName-${c.filterItems.length - 1}`)?.focus();

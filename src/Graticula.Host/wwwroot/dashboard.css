@@ -300,6 +300,9 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbTable th .dbSortArrow { margin-inline-start: 4px; font-size: 10px; }
 .dbTable td.num, .dbTable th.num { text-align: end; font-variant-numeric: tabular-nums; }
 .dbTable tr.on td { background: var(--accent-soft); }
+/* The tint alone is 1.15:1 on white: a bar at the row's start carries it (UX review 2), and forced colours outline it. */
+.dbTable tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+@media (forced-colors: active) { .dbTable tr.on { outline: 2px solid Highlight; outline-offset: -2px; } }
 .dbTable button.pickrow { border: 0; background: none; padding: 0; min-height: 28px; text-align: start; color: var(--accent-ink);
                           text-decoration: underline; text-underline-offset: 2px; }
 .dbTable button.pickrow[aria-pressed="true"] { font-weight: 650; }

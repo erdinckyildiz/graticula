@@ -1077,7 +1077,9 @@
     // A chart, a list or a table shows what is selected in it, so it is drawn again too; a selector's own control
     // already shows it.
     if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(source.type)) await drawWidget(source);
-    for (const e of source.events) for (const a of e.actions) {
+    // A selection made elsewhere and only shared here (an experience's Select widget) does not move the map: the
+    // reader's own zoom, pan and flash are for a row picked in it (ADR-361 §5.12, UX review 2).
+    for (const e of options.act === false ? [] : source.events) for (const a of e.actions) {
       if (e.type === "extentChanged") continue;
       // `identify` and `showPopup` open the map's pop-up on the selection (39 items); `panTo` is an older `pan`.
       // `setExtent` from a URL parameter's extent (1 item) is the map going there: a zoom.

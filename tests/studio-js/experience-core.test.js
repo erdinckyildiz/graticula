@@ -64,12 +64,24 @@ test("lengths, padding and space are read in each of the shapes the format write
 
 test("a phone reads a FIXED layout top to bottom, then left to right, a bottom-held element by where it ends up", () => {
   const order = X.stacked({ content: {
-    a: { widgetId: "map", bbox: { left: "0%", top: "0%", height: "60%" } },
-    b: { widgetId: "side", bbox: { left: "62%", top: "0%", height: "100%" } },
-    c: { widgetId: "table", bbox: { left: "0%", bottom: "0%", height: "38%" }, setting: { autoProps: { left: true, bottom: true } } },
+    a: { widgetId: "map", bbox: { left: "0%", top: "0%", width: "60%", height: "60%" } },
+    b: { widgetId: "side", bbox: { left: "62%", top: "0%", width: "36%", height: "100%" } },
+    c: { widgetId: "table", bbox: { left: "0%", bottom: "0%", width: "60%", height: "38%" }, setting: { autoProps: { left: true, bottom: true } } },
   }, order: ["c", "b", "a"] });
-  assert.deepEqual(order.map(e => e.widgetId), ["map", "side", "table"]);
+  // The table under the map stays under it; the side column follows (UX review 2).
+  assert.deepEqual(order.map(e => e.widgetId), ["map", "table", "side"]);
   assert.equal(order[0].stackHeight, "max(120px, 60vh)");
+  const banded = X.stacked({ content: {
+    head: { widgetId: "title", bbox: { left: "0%", top: "0%", width: "100%", height: "10%" } },
+    a: { widgetId: "map", bbox: { left: "0%", top: "11%", width: "60%", height: "50%" } },
+    b: { widgetId: "side", bbox: { left: "62%", top: "11%", width: "38%", height: "78%" } },
+    c: { widgetId: "table", bbox: { left: "0%", top: "63%", width: "60%", height: "26%" } },
+    foot: { widgetId: "note", bbox: { left: "0%", top: "90%", width: "100%", height: "10%" } },
+  } }, { title: { uri: "widgets/common/text/" }, side: { uri: "widgets/common/filter/" } });
+  assert.deepEqual(banded.map(e => e.widgetId), ["title", "map", "table", "side", "note"]);
+  assert.equal(banded[0].stackHeight, "auto", "text is as tall as it is");
+  assert.equal(banded[3].stackHeight, "auto", "a filter is as tall as its switches");
+  assert.equal(banded[1].stackHeight, "max(120px, 50vh)");
 });
 
 test("experience.html gives a colour to every theme variable the templates use", () => {

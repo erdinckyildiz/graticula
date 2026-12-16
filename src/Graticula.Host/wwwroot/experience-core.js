@@ -124,21 +124,51 @@
     return out;
   }
 
+  /** Widgets as tall as what they hold when stacked: their desktop height would leave a phone mostly empty space. */
+  const FITS_CONTENT = new Set(["common/text", "common/filter", "common/select", "common/menu", "common/button", "common/divider"]);
+
   /**
    * A FIXED layout read top to bottom, for a phone the page has no layout of its own for (ADR-361 §5.5, INFERRED (g)):
-   * its elements in reading order — by their top edge, then their left — each the full width and as tall as it was,
-   * a percentage of the page's height read as one of the window's, never under 120 px.
+   * its elements in reading order, each the full width. The order cuts the page into columns where a gap runs from
+   * top to bottom, and into rows where none does, and reads each part the same way: a column is read to its end before
+   * the next, so a table under its map stays under it rather than after the side column (UX review 2), and a title
+   * or footer across the page stays first or last. A widget that holds a control or text is as tall as what it holds;
+   * any other is as tall as it was, a percentage of the page's height read as one of the window's, never under 120 px.
    */
-  function stacked(layout) {
+  function stacked(layout, widgets = {}) {
     const at = (b, side) => { const v = parseFloat(isObject(b) ? b[side] : NaN); return Number.isFinite(v) ? v : 0; };
-    return elements(layout).map(el => {
+    const placed = elements(layout).map(el => {
       const b = isObject(el.bbox) ? el.bbox : {};
-      const top = isObject(el.setting) && isObject(el.setting.autoProps) && el.setting.autoProps.bottom && !el.setting.autoProps.top
-        ? 100 - at(b, "bottom") - at(b, "height") : at(b, "top");
       const hgt = String(b.height ?? "");
-      const height = /%$/.test(hgt) ? `max(120px, ${parseFloat(hgt)}vh)` : length(b.height) || "240px";
-      return { el, top, left: at(b, "left"), height };
-    }).sort((a, b) => a.top - b.top || a.left - b.left).map(x => ({ ...x.el, stackHeight: x.height }));
+      const tall = /%$/.test(hgt) ? parseFloat(hgt) || 0 : 0;
+      const top = isObject(el.setting) && isObject(el.setting.autoProps) && el.setting.autoProps.bottom && !el.setting.autoProps.top
+        ? 100 - at(b, "bottom") - tall : at(b, "top");
+      const w = isObject(widgets) && el.widgetId ? widgets[el.widgetId] : null;
+      const height = w && FITS_CONTENT.has(kindOf(w.uri)) ? "auto"
+        : tall ? `max(120px, ${tall}vh)` : length(b.height) || "240px";
+      const wide = /%$/.test(String(b.width ?? "")) ? parseFloat(b.width) || 0 : 0;
+      return { el, top, bottom: top + tall, left: at(b, "left"), right: at(b, "left") + wide, height };
+    });
+    // Groups of `items` split wherever nothing crosses from one to the next along `from`–`to`.
+    const cut = (items, from, to) => {
+      const sorted = [...items].sort((a, b) => a[from] - b[from] || a[to] - b[to]);
+      const groups = [];
+      let end = -Infinity;
+      for (const p of sorted) {
+        if (!groups.length || p[from] >= end) groups.push([p]); else groups[groups.length - 1].push(p);
+        end = Math.max(end, p[to]);
+      }
+      return groups;
+    };
+    const read = items => {
+      if (items.length < 2) return items;
+      const columns = cut(items, "left", "right");
+      if (columns.length > 1) return columns.flatMap(read);
+      const rows = cut(items, "top", "bottom");
+      if (rows.length > 1) return rows.flatMap(read);
+      return [...items].sort((a, b) => a.top - b.top || a.left - b.left);
+    };
+    return read(placed).map(x => ({ ...x.el, stackHeight: x.height }));
   }
 
   /** A ROW element: a span of the row's twelve columns, from `bbox.left`, with its height (format §4). */
