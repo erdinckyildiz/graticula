@@ -186,7 +186,8 @@ internal static class SecurityHeaders
         // occurred while fetching a linked resource" after the server had kept the model. A blob: address names
         // bytes this page already holds; admitting it lets nothing leave the page that could not already.
         + $"connect-src 'self' blob: {mapSdkOrigin} https://tile.openstreetmap.org{extra}; "
-        + $"font-src {mapSdkOrigin}; "
+        // <b>'self', since 2026-12-16 — ADR-359.</b> Studio's own typeface, IBM Plex, is served from /studio/fonts/.
+        + $"font-src 'self' {mapSdkOrigin}; "
         + "worker-src blob:; "
 
         // <b>'self', since 2026-11-09 — ADR-287 §5.8.</b> The form designer shows its preview in a frame of
@@ -237,6 +238,9 @@ internal static class SecurityHeaders
         + "connect-src 'self'; "
         + "worker-src 'self'; "
         + "manifest-src 'self'; "
+
+        // <b>Since 2026-12-16 — ADR-359.</b> The form is drawn in Studio's typeface, served from /studio/fonts/.
+        + "font-src 'self'; "
 
         // <b>'self', since 2026-11-17 — ADR-287 §5.27.</b> A form's scripts (pulldata("@javascript")) run in a frame of
         // /forms/script-sandbox.html with sandbox="allow-scripts", an opaque origin the page cannot be reached from and
