@@ -36337,8 +36337,8 @@ async function showDocumentItem(id) {
     ${doc.kind === "streamservice" ? `<a class="btn primary" id="docOpenStream" href="/studio/stream.html?id=${encodeURIComponent(doc.id)}">Open live feed</a>` : ""}
     ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
     ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
-    ${doc.kind === "webexperience" ? `<a class="btn primary" id="docOpenExperience" href="/studio/experience.html?id=${encodeURIComponent(doc.id)}${doc.manages ? "&amp;draft=true" : ""}">Open experience</a>` : ""}
-    ${doc.kind === "webexperience" && doc.manages ? `<a class="btn" id="docEditExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}&amp;draft=true#mode=edit">Edit experience</a>` : ""}
+    ${doc.kind === "webexperience" && doc.manages ? `<a class="btn primary" id="docEditExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}&amp;draft=true#mode=edit">Edit experience</a>` : ""}
+    ${doc.kind === "webexperience" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}${doc.manages ? "&amp;draft=true" : ""}">Open experience</a>` : ""}
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
@@ -36563,6 +36563,8 @@ function drawDocSide() {
       ? "A 3D scene: its layers, its ground and where the camera looks. Open it in Scene Viewer to look around or change it."
       : doc.kind === "dashboard"
       ? "An ArcGIS Dashboards dashboard. Studio draws it from its own JSON (ADR-320), and ArcGIS Dashboards can open the same item."
+      : doc.kind === "webexperience"
+      ? "An ArcGIS Experience Builder experience. Studio draws and builds it from its own JSON (ADR-361), and ArcGIS Experience Builder can open the same item."
       : doc.link
       ? `This item points to ${doc.type === "Document Link" ? "a document" : "a service"} on ${h(docHost(doc) || "another server")}. That server answers requests; this one keeps only the item.`
       : `Kept for the ${h(doc.type || "app")} client that opens it. This server stores the item and its resources; it does

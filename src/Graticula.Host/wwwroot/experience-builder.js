@@ -119,7 +119,7 @@
   // ------------------------------------------------------------------------------------------- changes
 
   function snapshot() {
-    undos.push(JSON.stringify(raw()));
+    undos.push(JSON.stringify({ raw: raw(), chosen }));
     if (undos.length > 50) undos.shift();
     $("xbUndo").disabled = false;
   }
@@ -140,12 +140,32 @@
   function undo() {
     const last = undos.pop();
     if (!last) return;
-    S.raw = JSON.parse(last);
-    if (chosen && !raw().widgets[chosen]) chosen = null;
+    const was = JSON.parse(last);
+    S.raw = was.raw;
+    // The widget chosen before the change is chosen again — a removed one comes back chosen — and has the focus.
+    chosen = was.chosen && raw().widgets[was.chosen] ? was.chosen : null;
     $("xbUndo").disabled = !undos.length;
     changed("The last change was undone. Not saved yet.");
     drawSettings();
+    if (chosen) focusShield(chosen); else $("xbUndo").focus();
   }
+
+  /** Where a FIXED element is, in whole percent, for the sentence that says it moved and for the fields. */
+  function placed(el) {
+    const pct = v => { const m = /^(-?[\d.]+)%$/.exec(String(v ?? "")); return m ? Math.round(Number(m[1])) : null; };
+    const b = el && isObject(el.bbox) ? el.bbox : {};
+    return { l: pct(b.left), t: pct(b.top), w: pct(b.width), h: pct(b.height) };
+  }
+
+  /** The sentence after a move or a resize: where it is now, so that each press says something new. */
+  function movedSay(id, resized) {
+    const at = placeOf(id);
+    const p = placed(at && at.el);
+    const name = labelOf(raw().widgets[id]);
+    return resized ? `“${name}” resized: ${p.w}% wide, ${p.h}% high. Not saved yet.` : `“${name}” moved: ${p.l}% across, ${p.t}% down. Not saved yet.`;
+  }
+
+  const isFixed = at => !!at && (!at.layout.type || at.layout.type === "FIXED");
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -208,9 +228,22 @@
     // A legend or layer list that followed a removed map follows nothing.
     for (const x of Object.values(raw().widgets)) if (Array.isArray(x.useMapWidgetIds)) x.useMapWidgetIds = x.useMapWidgetIds.filter(m => raw().widgets[m]);
     chosen = null;
+    const order = at && Array.isArray(at.layout.order) ? at.layout.order : [];
+    const next = order.map(k => at.layout.content[k] && at.layout.content[k].widgetId).find(Boolean);
     changed(`“${labelOf(w)}” removed. Not saved yet.`);
     drawSettings();
-    $("xbInsert").querySelector("button")?.focus();
+    if (next) focusShield(next); else $("xbInsert").querySelector("button")?.focus();
+  }
+
+  /** Front and back: a FIXED layout draws its elements in `order`, the last on top (format §4). */
+  function restack(id, front) {
+    const at = placeOf(id);
+    if (!at) return;
+    snapshot();
+    const order = (Array.isArray(at.layout.order) ? at.layout.order : Object.keys(at.layout.content)).map(String).filter(k => k !== at.key);
+    at.layout.order = front ? [...order, at.key] : [at.key, ...order];
+    changed(front ? `“${labelOf(raw().widgets[id])}” brought to the front. Not saved yet.` : `“${labelOf(raw().widgets[id])}” sent to the back. Not saved yet.`);
+    focusShield(id);
   }
 
   // ------------------------------------------------------------------------------------------- the chrome
@@ -229,7 +262,7 @@
       <span class="fill"></span>
       <button type="button" id="xbUndo" disabled>Undo</button>
       <a id="xbPreview" href="/studio/experience.html?id=${encodeURIComponent(page.itemId)}&amp;draft=true" target="_blank" rel="noopener">Preview</a>
-      <button type="button" id="xbSave" disabled>Save</button>
+      <button type="button" id="xbSave">Save</button>
       <button type="button" id="xbPublish" class="primary">Publish</button>`;
     document.body.prepend(bar);
 
@@ -238,8 +271,11 @@
     insert.setAttribute("aria-label", t("Insert widgets"));
     insert.innerHTML = `<h2>Insert</h2><p class="xbHint">Drag a widget onto the page, or choose it to add it.</p>`
       + OFFER.map(g => `<h3>${h(t(g.group))}</h3><div class="xbTiles">${g.items.map(i =>
-        `<button type="button" class="xbTile" data-kind="${h(i.kind)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i.icon]}</svg><span>${h(t(i.name))}</span></button>`).join("")}</div>`).join("");
-    document.body.appendChild(insert);
+        `<button type="button" class="xbTile" data-kind="${h(i.kind)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i.icon]}</svg><span>${h(t(i.name))}</span></button>`).join("")}</div>`).join("")
+      // Every widget on the page, in drawing order: the way to one hidden under another (ux review, 2026-12-16).
+      + `<h3 id="xbOutlineHead">On this page</h3><ul id="xbOutline" aria-labelledby="xbOutlineHead"></ul>`;
+    // Before the page in the document, so the keyboard reaches Insert, then the page, then Settings, as they are seen.
+    document.body.insertBefore(insert, $("xbApp"));
 
     const settings = document.createElement("aside");
     settings.id = "xbSettings";
@@ -251,6 +287,8 @@
     $("xbPublish").addEventListener("click", publish);
     insert.addEventListener("pointerdown", startInsertDrag);
     insert.addEventListener("click", e => {
+      const listed = e.target.closest("[data-outline]");
+      if (listed) { choose(listed.dataset.outline); focusShield(listed.dataset.outline); return; }
       const tile = e.target.closest(".xbTile");
       if (tile && !insertDragged) addWidget(tile.dataset.kind);
       insertDragged = false;
@@ -266,11 +304,12 @@
     // A first visit is told how the page works, once (as the dashboard designer does, ADR-354).
     let seen = false;
     try { seen = localStorage.getItem("graticula-xb-how") === "1"; localStorage.setItem("graticula-xb-how", "1"); } catch { /* private mode */ }
-    if (!seen) tell("Drag a widget onto the page. Drag it to move it, and its corners to resize it.");
+    if (!seen) tell("Drag a widget onto the page, or choose one to add it. Drag it to move it and its corners to resize it; arrow keys move it too.");
   }
 
   function sayState() {
-    $("xbState").textContent = t(S.published ? (dirty || S.hasDraft ? "Published, with changes in the draft" : "Published") : "Draft, not published");
+    const differs = dirty || JSON.stringify(raw()) !== S.publishedText;
+    $("xbState").textContent = t(S.published ? (differs ? "Published, with changes in the draft" : "Published") : "Draft, not published");
   }
 
   // ------------------------------------------------------------------------------------------- the canvas
@@ -290,7 +329,8 @@
       shield.className = "xbShield";
       shield.dataset.for = id;
       shield.id = `xbShield-${id}`;
-      shield.setAttribute("aria-label", t("{0} ({1})", labelOf(w), X.kindName(frame.dataset.kind)));
+      const name = labelOf(w), kind = authored(X.kindName(frame.dataset.kind));
+      shield.setAttribute("aria-label", name === kind || name === X.kindName(frame.dataset.kind) ? name : `${name}, ${kind}`);
       shield.setAttribute("aria-pressed", String(id === chosen));
       if (fixed) shield.setAttribute("aria-describedby", "xbMoveHow");
       frame.appendChild(shield);
@@ -309,8 +349,14 @@
       const how = document.createElement("p");
       how.id = "xbMoveHow";
       how.hidden = true;
-      how.textContent = t("Arrow keys move it, with Shift by more. Ctrl and an arrow key resize it. Delete removes it.");
+      how.textContent = t("Enter opens its settings. Arrow keys move it, with Shift in larger steps; Ctrl and an arrow key resize it. Delete removes it.");
       document.body.appendChild(how);
+    }
+    drawOutline();
+    // The position fields follow a drag or a key, so that typing in one does not put the others back (ux check 2026-12-16).
+    if (chosen && $("xbPosL")) {
+      const p = placed((placeOf(chosen) || {}).el);
+      for (const [id, v] of [["xbPosL", p.l], ["xbPosT", p.t], ["xbPosW", p.w], ["xbPosH", p.h]]) if (document.activeElement !== $(id)) $(id).value = v ?? "";
     }
     const empty = !Object.keys(raw().widgets).length;
     $("xbApp").classList.toggle("xbEmptyPage", empty);
@@ -320,6 +366,24 @@
   }
 
   function focusShield(id) { requestAnimationFrame(() => $(`xbShield-${id}`)?.focus()); }
+
+  /** Insert's list of the page's widgets, top of the stack last, the chosen one marked. */
+  function drawOutline() {
+    const list = $("xbOutline");
+    if (!list) return;
+    const layoutId = pageLayoutId();
+    const els = layoutId ? X.elements(raw().layouts[layoutId]) : [];
+    const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.outline : null;
+    list.innerHTML = els.filter(el => el.widgetId && raw().widgets[el.widgetId]).map(el =>
+      `<li><button type="button" data-outline="${h(el.widgetId)}" aria-pressed="${el.widgetId === chosen}" translate="no">${h(labelOf(raw().widgets[el.widgetId]))}</button></li>`).join("")
+      || `<li class="xbHint">${h(t("Nothing yet."))}</li>`;
+    if (had) list.querySelector(`[data-outline="${CSS.escape(had)}"]`)?.focus();
+  }
+
+  /** The first control of the chosen widget's settings, for Enter on its shield. */
+  function focusSettings() {
+    requestAnimationFrame(() => $("xbSettings").querySelector("input, select, textarea, button")?.focus());
+  }
 
   function choose(id) {
     if (chosen === id) return;
@@ -378,7 +442,7 @@
         if (at) {
           snapshot();
           X.placeAt(at.el, now);
-          changed(dir ? `“${labelOf(raw().widgets[id])}” resized. Not saved yet.` : `“${labelOf(raw().widgets[id])}” moved. Not saved yet.`);
+          changed(movedSay(id, !!dir));
         }
       } else page.render();
       focusShield(id);
@@ -393,7 +457,8 @@
     const shield = e.target.closest && e.target.closest(".xbShield");
     if (!shield || !S || !S.designing) return;
     const id = shield.dataset.for;
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(id); focusShield(id); return; }
+    if (e.key === "Enter") { e.preventDefault(); choose(id); focusSettings(); return; }
+    if (e.key === " ") { e.preventDefault(); choose(id); focusShield(id); return; }
     if (e.key === "Escape") { chosen = null; page.render(); drawSettings(); focusShield(id); return; }
     if (/^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); removeWidget(id); return; }
     const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
@@ -408,7 +473,7 @@
     if (e.ctrlKey || e.metaKey) X.placeAt(at.el, { ...r, w: r.w + dx * step, h: r.h + dy * step });
     else X.placeAt(at.el, { ...r, l: clamp(r.l + dx * step, 0, 100 - r.w), t: clamp(r.t + dy * step, 0, 100 - r.h) });
     chosen = id;
-    changed(e.ctrlKey || e.metaKey ? `“${labelOf(raw().widgets[id])}” resized. Not saved yet.` : `“${labelOf(raw().widgets[id])}” moved. Not saved yet.`);
+    changed(movedSay(id, e.ctrlKey || e.metaKey));
     focusShield(id);
   });
 
@@ -482,12 +547,20 @@
     const kind = X.kindOf(w.uri);
     const c = isObject(w.config) ? w.config : (w.config = {});
     let body = field("xbSetLabel", "Name", `<input id="xbSetLabel" type="text" value="${h(labelOf(w))}" translate="no">`);
+    const at = placeOf(w.id);
+    if (isFixed(at)) {
+      // Without a drag (WCAG 2.5.7), and exact: where it is and how big, in percent of the page.
+      const p = placed(at.el);
+      const num = (id, label, v) => `<div class="xbField"><label for="${id}">${h(t(label))}</label><input id="${id}" type="number" min="0" max="100" step="1" value="${v ?? ""}"></div>`;
+      body += `<fieldset class="xbPlace"><legend>${h(t("Position and size, in % of the page"))}</legend>`
+        + num("xbPosL", "From the start", p.l) + num("xbPosT", "From the top", p.t) + num("xbPosW", "Width", p.w) + num("xbPosH", "Height", p.h) + `</fieldset>`;
+    }
     if (kind === "common/text") {
       const size = (/font-size:\s*(\d+)px/.exec(c.text || "") || [])[1] || "";
       const align = (/text-align:\s*(left|center|right|start|end)/.exec(c.text || "") || [])[1] || "start";
       body += field("xbSetText", "Text", `<textarea id="xbSetText" rows="5" translate="no">${h(X.textLines(c.text || ""))}</textarea>`)
         + field("xbSetSize", "Size in pixels", `<input id="xbSetSize" type="number" min="8" max="96" value="${h(size)}" placeholder="14">`)
-        + field("xbSetAlign", "Alignment", `<select id="xbSetAlign">${options([["start", t("Start of the line")], ["center", t("Centre")], ["end", t("End of the line")]], align === "left" ? "start" : align === "right" ? "end" : align)}</select>`);
+        + field("xbSetAlign", "Alignment", `<select id="xbSetAlign">${options([["start", t("Align to the start")], ["center", t("Align to the centre")], ["end", t("Align to the end")]], align === "left" ? "start" : align === "right" ? "end" : align)}</select>`);
     } else if (kind === "common/image") {
       const f = c.functionConfig || (c.functionConfig = {});
       body += field("xbSetUrl", "Image address", `<input id="xbSetUrl" type="url" value="${h((f.imageParam && f.imageParam.url) || "")}" aria-describedby="xbSetUrl-hint">`, "An image on this server. One on another site is shown as a link.")
@@ -524,7 +597,7 @@
     } else {
       body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
-    body += `<div class="xbActions"><button type="button" id="xbRemove" class="danger">Remove</button></div>`;
+    body += `<div class="xbActions">${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
     panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
     wireSettings(w, kind);
   }
@@ -561,6 +634,26 @@
       fillLayers(w, kind);
     }
     $("xbRemove").addEventListener("click", () => removeWidget(w.id));
+    $("xbFront")?.addEventListener("click", () => restack(w.id, true));
+    $("xbBack2")?.addEventListener("click", () => restack(w.id, false));
+    if ($("xbPosL")) {
+      const place = el => {
+        const at = placeOf(w.id);
+        if (!at) return;
+        const v = id => Number($(id).value);
+        const r = { l: v("xbPosL"), t: v("xbPosT"), w: v("xbPosW"), h: v("xbPosH") };
+        if (Object.values(r).some(n => !Number.isFinite(n))) return;
+        before();
+        X.placeAt(at.el, r);
+        changed(movedSay(w.id, el.id === "xbPosW" || el.id === "xbPosH"));
+        // What was kept on the page is what the fields show.
+        const p = placed(at.el);
+        $("xbPosL").value = p.l; $("xbPosT").value = p.t; $("xbPosW").value = p.w; $("xbPosH").value = p.h;
+      };
+      for (const id of ["xbPosL", "xbPosT", "xbPosW", "xbPosH"]) $(id).addEventListener("change", () => place($(id)));
+    }
+    // Escape in the settings goes back to the widget on the page.
+    $("xbSettings").onkeydown = e => { if (e.key === "Escape" && chosen && !e.target.closest("select")) { e.preventDefault(); focusShield(chosen); } };
   }
 
   // ------------------------------------------------------------------------------------------- data choices
@@ -671,6 +764,7 @@
     const made = X.chartOf((info && info.fields) || [], choice, info && info.objectIdField);
     w.config.template = made.template;
     w.config.webChart = made.webChart;
+    if (Array.isArray(w.useDataSources) && w.useDataSources[0]) w.useDataSources[0].fields = made.fields;
   }
 
   async function fillChartFields(w, pick) {
@@ -695,7 +789,7 @@
   async function save(quiet = false) {
     if (busy) return false;
     busy = true;
-    $("xbSave").disabled = true;
+    $("xbSave").setAttribute("aria-busy", "true");
     if (!quiet) tell("Saving…");
     const text = JSON.stringify(raw());
     const path = op => `/sharing/rest/content/users/${encodeURIComponent(owner())}/items/${encodeURIComponent(page.itemId)}/${op}`;
@@ -710,20 +804,19 @@
       S.hasDraft = true;
       dirty = false;
       sayState();
-      if (!quiet) tell("Saved as a draft. Publish to show it to the people it is shared with.");
+      if (!quiet) tell("Saved as a draft. Publish it for the people you shared it with to see it.");
       return true;
     } catch (e) {
-      $("xbSave").disabled = false;
       tell(`Not saved: ${String(e.message).replace(/\.+$/, "")}. Try again.`, true);
       return false;
-    } finally { busy = false; }
+    } finally { busy = false; $("xbSave").removeAttribute("aria-busy"); }
   }
 
   /** Publish: the draft saved, then written as the item's data with the keywords that say it is published (format §1). */
   async function publish() {
     if (!(await save(true))) return;
     busy = true;
-    $("xbPublish").disabled = true;
+    $("xbPublish").setAttribute("aria-busy", "true");
     tell("Publishing…");
     try {
       const v = raw().exbVersion || "1.17.0";
@@ -733,12 +826,13 @@
         { f: "json", text: JSON.stringify(raw()), typeKeywords: keywords.join(",") }, { method: "POST" });
       S.item.typeKeywords = keywords;
       S.published = true;
+      S.publishedText = JSON.stringify(raw());
       dirty = false;
       sayState();
-      tell("Published. The people it is shared with see this version now.");
+      tell("Published. The people you shared it with see this version now.");
     } catch (e) {
       tell(`Not published: ${String(e.message).replace(/\.+$/, "")}. The draft is saved.`, true);
-    } finally { busy = false; $("xbPublish").disabled = false; }
+    } finally { busy = false; $("xbPublish").removeAttribute("aria-busy"); }
   }
 
   window.GraticulaExperienceBuilder = { open, addWidget, removeWidget, get chosen() { return chosen; } };

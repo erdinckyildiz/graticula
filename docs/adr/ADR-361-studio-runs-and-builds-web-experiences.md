@@ -157,9 +157,25 @@ is held at runtime on the server, and no migration.
 2. The runtime draws the nine QA items and ten of the Developer Edition's templates without an error, each widget of §5.4
    drawn and every other one shown as its box.
 3. An experience saved and published by Studio opens in Portal's Experience Builder on the QA portal, and one made there
-   opens in Studio; measured, both ways.
+   opens in Studio; measured, both ways. **PARTLY DISCHARGED 2026-12-16.** An experience Studio's builder made and
+   published on the fixture — text, map, legend, pie chart — was added to the QA portal (Enterprise 2025.2) as its data
+   and its draft resource, its web map data source pointed at a web map there, and Portal's own viewer drew every widget
+   where Studio had placed it: the text, the map with its basemap, the legend's frame and the chart's frame, with no
+   widget refused. What is not shown: the chart's and legend's data, because QA's federated server answered 500 to every
+   request that day, `/server/rest/info` included, so no layer on QA could be read by anyone; and Portal's builder,
+   which opened the item but whose own panels had not drawn after 25 s, so it is not counted. Measuring it found one
+   difference, now written: Portal lists the fields a chart reads on its data source use (`fields`), and Studio's
+   builder did not (format §5.1). The other direction is condition 2's: the nine QA items drawn in Studio.
 4. The builder adds, moves, resizes and removes each widget of §5.4 by pointer and by keyboard; ux-designer review
-   passes.
+   passes. *(2026-12-16: the first review answered **rework**, with one critical and eight major findings: no way to move
+   or resize without a drag (WCAG 2.5.7), focus lost after Save and Publish, the wrong state after Publish, Settings
+   fifteen Tabs from the page, widgets unreachable on a crowded page, the dark theme ignored, the status cut at 1024 px,
+   misleading wording, and a scrolling text box. All were taken and fixed — position and size fields, Bring to front and
+   Send to back, the page's widgets listed under Insert, Enter to Settings and Escape back, Insert before the page in the
+   document, the console's colour tokens, the sentence on its own line below 1200 px — and checked on the fixture
+   (`exb_build_check.py`, 33 checks). The checking found one more, now fixed: the position fields were not refreshed after
+   a drag. Two were left, because the Forms and Dashboards galleries share them: an empty gallery shows New twice, and
+   New item's Back leads to New item's first step when it was opened from a gallery. Open until a second review passes.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

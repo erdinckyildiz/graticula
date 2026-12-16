@@ -1,64 +1,85 @@
 /* Studio's Experience Builder (ADR-361 §5.3): the bar above, Insert at the start, the page in the middle, the chosen
-   widget's settings at the end. Everything here is under body.xbDesigning, so a reader's page is untouched. */
+   widget's settings at the end. Everything here is under body.xbDesigning, so a reader's page is untouched. Colours are
+   the console's tokens (dashboard.css carries them, light and dark), so the builder follows the reader's theme. */
 body.xbDesigning {
   display: grid; height: 100vh; overflow: hidden;
-  grid-template-columns: 232px minmax(0, 1fr) 296px; grid-template-rows: 48px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "bar bar bar" "insert page settings";
-  background: #e9ecf0;
+  background: var(--paper);
 }
 body.xbDesigning #xbBar { grid-area: bar; }
 body.xbDesigning #xbInsert { grid-area: insert; }
 body.xbDesigning #xbSettings { grid-area: settings; }
-body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px #c5ccd5, 0 2px 8px rgba(16, 24, 38, .12); overflow: auto; }
+body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px var(--rule-strong), var(--float); overflow: auto; }
 
-#xbBar { display: flex; align-items: center; gap: 8px; padding-inline: 8px 12px; background: #fff; border-block-end: 1px solid #d5dbe2; z-index: 5; }
+#xbBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding-block: 6px; padding-inline: 8px 12px; box-sizing: border-box;
+  background: var(--surface); color: var(--ink); border-block-end: 1px solid var(--rule-strong); z-index: 5; }
 #xbBar .fill { flex: 1 1 auto; }
-#xbBack { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; color: #2b313a; font-size: 22px; text-decoration: none; }
-#xbBack:hover { background: #eef1f4; }
+#xbBack { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 4px; color: var(--ink); font-size: 22px; text-decoration: none; }
+html[dir="rtl"] #xbBack { transform: scaleX(-1); }
+#xbBack:hover { background: var(--surface-2); }
 #xbName { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
-#xbState { color: #5a6573; font-size: 12px; white-space: nowrap; }
-#xbBarSays { margin: 0; color: #2b313a; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-#xbBarSays.bad { color: #a11b1b; font-weight: 600; }
-#xbBar button, #xbBar a#xbPreview { font: inherit; font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid #c5ccd5;
-  background: #fff; color: #2b313a; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
-#xbBar button:hover:not(:disabled), #xbBar a#xbPreview:hover { background: #eef1f4; }
-#xbBar button:disabled { color: #8a94a1; cursor: default; }
-#xbBar button.primary { background: #1565d8; border-color: #1565d8; color: #fff; }
-#xbBar button.primary:hover:not(:disabled) { background: #0f4fae; }
-#xbBar :focus-visible, #xbInsert :focus-visible, #xbSettings :focus-visible { outline: 2px solid #1565d8; outline-offset: 2px; }
+#xbState { color: var(--muted); font-size: 12px; white-space: nowrap; }
+#xbBarSays { margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+#xbBarSays.bad { color: var(--alert); font-weight: 600; }
+/* Below 1200 px the sentence takes a line of its own rather than being cut. */
+@media (max-width: 1200px) { #xbBarSays { order: 10; flex: 1 0 100%; white-space: normal; } }
+#xbBar button, #xbBar a#xbPreview { font: inherit; font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge);
+  background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
+#xbBar button:hover:not(:disabled), #xbBar a#xbPreview:hover { background: var(--surface-2); }
+#xbBar button:disabled { color: var(--faint); cursor: default; }
+#xbBar button[aria-busy="true"] { cursor: progress; }
+#xbBar button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#xbBar button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(.9); }
+#xbBar :focus-visible, #xbInsert :focus-visible, #xbSettings :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-#xbInsert, #xbSettings { background: #fff; overflow: auto; padding: 12px; box-sizing: border-box; }
-#xbInsert { border-inline-end: 1px solid #d5dbe2; }
-#xbSettings { border-inline-start: 1px solid #d5dbe2; }
+#xbInsert, #xbSettings { background: var(--surface); color: var(--ink); overflow: auto; padding: 12px; box-sizing: border-box; }
+#xbInsert { border-inline-end: 1px solid var(--rule-strong); }
+#xbSettings { border-inline-start: 1px solid var(--rule-strong); }
 #xbInsert h2, #xbSettings h2 { font-size: 15px; margin: 0 0 4px; }
-#xbInsert h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #5a6573; margin: 16px 0 6px; }
-.xbHint { color: #5a6573; font-size: 12px; margin: 4px 0 8px; }
+#xbInsert h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; }
+.xbHint { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .xbTiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.xbTile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 1px solid #d5dbe2; border-radius: 4px;
-  background: #fff; color: #2b313a; font: inherit; font-size: 12px; cursor: grab; touch-action: none; }
-.xbTile:hover { border-color: #1565d8; background: #f3f7fd; }
+.xbTile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 1px solid var(--rule-strong); border-radius: 4px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; cursor: grab; touch-action: none; }
+.xbTile:hover { border-color: var(--accent); background: var(--accent-soft); }
 .xbTile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#xbOutline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+#xbOutline button { width: 100%; min-height: 28px; padding: 4px 8px; text-align: start; border: 1px solid transparent; border-radius: 4px;
+  background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#xbOutline button:hover { background: var(--surface-2); }
+#xbOutline button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 
-.xbKind { color: #5a6573; font-size: 12px; margin: 0 0 12px; }
+.xbKind { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
 .xbField { display: flex; flex-direction: column; gap: 4px; margin-block-end: 12px; }
-.xbField > label { font-size: 12px; font-weight: 600; color: #2b313a; }
+.xbField > label { font-size: 12px; font-weight: 600; }
 .xbField input[type="text"], .xbField input[type="url"], .xbField input[type="number"], .xbField select, .xbField textarea {
-  font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid #a9b3bf; border-radius: 4px; background: #fff; color: #2b313a; min-width: 0; }
+  font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--surface); color: var(--ink); min-width: 0; }
 .xbField textarea { resize: vertical; }
-.xbField select:disabled { color: #8a94a1; background: #f4f6f8; }
+.xbField select:disabled { color: var(--faint); background: var(--surface-2); }
 .xbField .xbHint { margin: 0; }
-.xbActions { margin-block-start: 20px; }
-.xbActions .danger { font: inherit; font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid #b42318; background: #fff; color: #b42318; cursor: pointer; }
-.xbActions .danger:hover { background: #fdecea; }
+.xbPlace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin: 0 0 12px; padding: 8px 10px 0; border: 1px solid var(--rule-strong); border-radius: 4px; }
+.xbPlace legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
+.xbActions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 20px; }
+.xbActions button { font: inherit; font-size: 13px; min-height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge);
+  background: var(--surface); color: var(--ink); cursor: pointer; }
+.xbActions button:hover { background: var(--surface-2); }
+.xbActions .danger { border-color: var(--alert); color: var(--alert); }
+.xbActions .danger:hover { background: var(--alert-soft); }
 
 /* The canvas: a shield over each widget takes the pointer and the keyboard, so a map does not pan and a link does not open. */
 body.xbDesigning .xbWidget { overflow: visible; }
 body.xbDesigning .xbWidget > :not(.xbShield, .xbHandle) { pointer-events: none; }
+/* A text that does not fit is cut, not scrolled, while designing: nothing inside a widget takes focus here. */
+body.xbDesigning .xbText { overflow: hidden; }
 .xbShield { position: absolute; inset: 0; z-index: 20; margin: 0; padding: 0; border: 1px dashed transparent; background: transparent; cursor: move; }
-.xbShield:hover { border-color: #7aa7e8; }
-.xbShield:focus-visible { outline: 2px solid #1565d8; outline-offset: 1px; }
-.xbChosen > .xbShield { border: 2px solid #1565d8; }
-.xbHandle { position: absolute; z-index: 21; width: 10px; height: 10px; background: #fff; border: 2px solid #1565d8; border-radius: 2px; box-sizing: border-box; touch-action: none; }
+.xbShield:hover { border-color: var(--accent-line); }
+.xbChosen > .xbShield { border: 2px solid var(--accent); }
+/* Focus is not the chosen border: a dark ring outside a light one, on either theme. */
+.xbShield:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+.xbHandle { position: absolute; z-index: 21; width: 10px; height: 10px; background: var(--surface); border: 2px solid var(--accent); border-radius: 2px; box-sizing: border-box; touch-action: none; }
+/* The square is drawn 10 px; the place it can be taken by is 24 px (WCAG 2.5.8). */
+.xbHandle::before { content: ""; position: absolute; inset: -9px; }
 .xbHandle.n, .xbHandle.s { inset-inline-start: calc(50% - 5px); cursor: ns-resize; }
 .xbHandle.e, .xbHandle.w { inset-block-start: calc(50% - 5px); cursor: ew-resize; }
 .xbHandle.n, .xbHandle.ne, .xbHandle.nw { inset-block-start: -5px; }
@@ -68,11 +89,11 @@ body.xbDesigning .xbWidget > :not(.xbShield, .xbHandle) { pointer-events: none; 
 .xbHandle.ne, .xbHandle.sw { cursor: nesw-resize; }
 .xbHandle.nw, .xbHandle.se { cursor: nwse-resize; }
 body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: none; }
-#xbApp.xbDropping .xbPage > .xbLayout { outline: 2px dashed #1565d8; outline-offset: -2px; background: rgba(21, 101, 216, .04); }
-.xbGhost { position: fixed; z-index: 100; pointer-events: none; padding: 6px 10px; border-radius: 4px; background: #1565d8; color: #fff; font-size: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+#xbApp.xbDropping .xbPage > .xbLayout { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.xbGhost { position: fixed; z-index: 100; pointer-events: none; padding: 6px 10px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: 12px; box-shadow: var(--float); }
 .xbEmptyNote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px; text-align: center; color: #5a6573; pointer-events: none; }
 
 @media (forced-colors: active) {
   .xbChosen > .xbShield, .xbHandle { border-color: Highlight; }
-  .xbTile, #xbBar button { border: 1px solid ButtonText; }
+  .xbTile, #xbBar button, .xbActions button { border: 1px solid ButtonText; }
 }

@@ -29,6 +29,7 @@
       <button type="button" class="ghost" id="xsCancel">Cancel</button>
       <button type="button" class="primary" id="xsCreate">Create and build</button>`;
     $("xsTitle").focus();
+    $("xsTitle").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("xsCreate").click(); } });
     $("xsTitle").addEventListener("input", () => {
       $("xsTitle").removeAttribute("aria-invalid");
       $("xsSays").classList.remove("bad-inline");

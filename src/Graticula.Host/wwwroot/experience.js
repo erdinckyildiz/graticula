@@ -80,6 +80,7 @@
     designing: false,
     hasDraft: false,  // whether the item keeps a draft resource yet
     published: false, // whether the item has a published configuration
+    publishedText: null, // the published configuration as text
     onRendered: null, // the builder's hook: the page was drawn again
   };
 
@@ -226,8 +227,12 @@
   function box(frame, widget, kind, why = "") {
     frame.classList.add("xbUnknown");
     const label = widget.label ? D.stripTags(widget.label) : X.kindName(kind);
+    // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
+    const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
+      : ["common/table", "common/list", "common/chart"].includes(kind) ? "No layer is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search"].includes(kind) ? "No map is chosen for this widget yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
-      + `<span>${h(why ? t("Could not be drawn: {0}", why) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
+      + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
     return frame;
   }
 
@@ -482,6 +487,8 @@
       try { draft = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/resources/config/config.json`); } catch { draft = null; }
     }
     state.hasDraft = !!(draft && draft.pages);
+    // What is published, as text, so the builder can tell whether the draft differs from it.
+    state.publishedText = published ? JSON.stringify(published) : null;
     state.published = !!published;
     // The builder edits the draft; with none yet, a copy of what is published, and with neither a blank page (format §1).
     if (editing) { state.raw = state.hasDraft ? draft : published ? JSON.parse(JSON.stringify(published)) : X.blank(); state.draft = true; }

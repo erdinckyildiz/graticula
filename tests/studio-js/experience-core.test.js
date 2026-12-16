@@ -166,6 +166,7 @@ test("a chart counts by the first text field unless told otherwise, and sums or 
   assert.deepEqual(first.webChart.dataSource.query.outStatistics, [{ statisticType: "count", onStatisticField: "fid", outStatisticFieldName: "count_of_fid" }]);
   assert.deepEqual(first.webChart.dataSource.query.groupByFieldsForStatistics, ["kind"]);
   assert.equal(first.webChart.series[0].type, "barSeries");
+  assert.deepEqual(first.fields, ["kind", "fid"], "the fields it reads, for its data source use");
   const pie = X.chartOf(fields, { kind: "pie", x: "n", stat: "avg", on: "v" });
   assert.equal(pie.template, "pie");
   assert.equal(pie.webChart.series[0].type, "pieSeries");

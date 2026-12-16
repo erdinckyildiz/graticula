@@ -48,6 +48,21 @@
     --ref-palette-white: var(--white); --ref-palette-neutral-200: var(--light-300);
     --sys-color-primary-main: var(--primary); --sys-color-primary-dark: var(--primary-700);
   }
+  /* An experience has its own theme, not Studio's: with Studio dark, the data widgets the dashboard runtime draws inside it
+     keep the light console values (dashboard.css :root), or their text is dark on dark on the experience's light page. */
+  :root[data-theme="dark"] #xbApp {
+    color-scheme: light; color: #101826;
+    --paper: #f4f6f9; --surface: #ffffff; --surface-2: #f1f4f8; --surface-3: #e7ecf3;
+    --ink: #101826; --muted: #566275; --faint: #616b7a;
+    --rule: #e3e8ef; --rule-strong: #cfd7e3; --control-edge: #7e889a;
+    --accent: #1565d8; --accent-soft: #e8f0fe; --accent-ink: #1257c2; --accent-line: #bcd2fa;
+    --alert: #a5342a; --alert-soft: #fceceb; --alert-line: #edc4c0;
+    --warn: #8a5a08; --warn-soft: #fdf2e0; --warn-line: #e8d3a8;
+    --veil: rgba(255, 255, 255, .94); --map-bg: #dce7ec;
+    --c1: #1f5fa8; --c2: #b8422e; --c3: #2f7a55; --c4: #92620d; --c5: #6b3fa0; --c6: #0b6157; --c7: #a63a6b; --c8: #4d5b70;
+    --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
+    --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink); --ol-subtle-foreground-color: var(--muted);
+  }
   /* The app fills the window: header, page, footer. A page in FIT_WINDOW mode fits; another scrolls. */
   #xbApp { display: flex; flex-direction: column; min-height: 100%; height: 100%; }
   #xbApp.scrolls { height: auto; }

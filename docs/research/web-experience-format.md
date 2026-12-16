@@ -96,7 +96,7 @@ widget that holds others — a layout widget, a map, a list, a sidebar — names
 | `common/search` | 13 | `sourceType` (`MapCentric` …), `datasourceConfig[]`, `maxSuggestions`, `resultMaxNumber`, `searchResultView`, `hint` |
 | `common/table` | 27 | `layersConfig[]`, each with `useDataSource`, `tableFields[]` (`name`, `alias`, `visible`, `editAuthority`), `enableSearch`, `enableEdit`, `selectMode`; `arrangeType` (`TABS` …) |
 | `common/list` | 27 | `cardConfigs` (`DEFAULT`/`HOVER`/`SELECTED`, each with a per-size `cardSize`), `layoutType`, `direction`, `itemsPerPage`, `pageStyle`, `sorts`, `filters`, `searchFields`; a card's content is a layout of widgets bound to the record |
-| `common/chart` | 57 | `template` (`pie` …) and `webChart`: a `dataSource.query` with `groupByFieldsForStatistics` and `outStatistics`, and `series[]` of `pieSeries` / `barSeries` / `lineSeries` with `x`, `y`, symbols and labels. The same series vocabulary Studio's dashboard runtime already draws (ADR-320) |
+| `common/chart` | 57 | `template` (`pie` …) and `webChart`: a `dataSource.query` with `groupByFieldsForStatistics` and `outStatistics`, and `series[]` of `pieSeries` / `barSeries` / `lineSeries` with `x`, `y`, symbols and labels. The same series vocabulary Studio's dashboard runtime already draws (ADR-320). Its `useDataSources[0].fields` lists the fields it reads (`["status", "OBJECTID"]` on QA item `accd12d4…`) |
 
 ### 5.2 Data sources
 

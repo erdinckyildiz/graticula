@@ -421,6 +421,8 @@
     const pie = !!(choice && choice.kind === "pie");
     return {
       template: pie ? "pie" : "bar",
+      // The fields the chart reads, as Portal's builder lists them on the widget's data source use (format §5.1).
+      fields: [...new Set([x, on].filter(Boolean))],
       webChart: {
         version: "9.4.0", id: pie ? "pie" : "bar", type: "chart",
         dataSource: { query: { groupByFieldsForStatistics: x ? [x] : [], outStatistics: [{ statisticType: stat, onStatisticField: on, outStatisticFieldName: out }], orderByFields: x ? [`${x} ASC`] : [], where: "" } },
