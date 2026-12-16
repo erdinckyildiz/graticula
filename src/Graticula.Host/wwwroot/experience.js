@@ -84,6 +84,7 @@
     onRendered: null, // the builder's hook: the page was drawn again
     filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
     window: null,     // the builder's: the window being edited instead of a page
+    editSize: "LARGE", // the builder's: the screen size being edited
     splashed: false,  // whether the windows that open with the experience have opened
   };
 
@@ -146,7 +147,8 @@
   function drawStacked(layout, layoutId, host) {
     host.classList.add("xbLayout", "xbStacked");
     host.dataset.layout = layoutId || "";
-    host.dataset.layoutType = "FIXED";
+    // Not FIXED to the builder: a stacked page is read, not placed (ADR-361 §5.14).
+    host.dataset.layoutType = "STACKED";
     for (const el of X.stacked(layout)) {
       if (!el.widgetId) continue;
       const cell = document.createElement("div");
@@ -654,7 +656,7 @@
   function render() {
     state.model = X.read(state.raw);
     // The builder edits the large layout (ADR-361 §5.3); a reader gets the size of their window.
-    state.size = state.designing ? "LARGE" : X.sizeFor(window.innerWidth);
+    state.size = state.designing ? state.editSize || "LARGE" : X.sizeFor(window.innerWidth);
     state.page = pageFromAddress();
     const app = $("xbApp");
     app.innerHTML = "";

@@ -122,14 +122,24 @@
     const d = S.window && isObject(raw().dialogs) ? raw().dialogs[S.window] : null;
     if (d) return X.layoutFor(d.layout, "LARGE", "LARGE");
     const p = raw().pages[S.page];
-    return p ? X.layoutFor(p.layout, "LARGE", "LARGE") : null;
+    return p ? X.layoutFor(p.layout, size(), "LARGE") : null;
+  };
+  const size = () => S.editSize || "LARGE";
+  /** Whether the page being edited follows a larger size's layout at the size shown, rather than having its own. */
+  const following = () => {
+    if (S.window || size() === "LARGE") return false;
+    const p = raw().pages[S.page];
+    return !(p && isObject(p.layout) && p.layout[size()]);
   };
   const widgetsOfKind = kind => Object.values(raw().widgets).filter(w => isObject(w) && X.kindOf(w.uri) === kind);
   const labelOf = w => (w && typeof w.label === "string" && w.label) || X.kindName(X.kindOf(w && w.uri));
 
   /** Where a widget sits: the layout and the element's key, or null. */
   function placeOf(id) {
-    for (const [layoutId, layout] of Object.entries(raw().layouts)) {
+    const own = pageLayoutId();
+    const ids = Object.keys(raw().layouts);
+    for (const layoutId of own ? [own, ...ids.filter(k => k !== own)] : ids) {
+      const layout = raw().layouts[layoutId];
       if (!isObject(layout) || !isObject(layout.content)) continue;
       for (const [key, el] of Object.entries(layout.content)) if (isObject(el) && el.widgetId === id) return { layoutId, layout, key, el };
     }
@@ -259,7 +269,14 @@
     const at = placeOf(id);
     if (!w) return;
     snapshot();
-    if (at) { delete at.layout.content[at.key]; if (Array.isArray(at.layout.order)) at.layout.order = at.layout.order.filter(k => k !== at.key); }
+    // From every layout it is placed in: one a screen size (ADR-361 §5.14).
+    for (const l of Object.values(raw().layouts)) {
+      if (!isObject(l) || !isObject(l.content)) continue;
+      for (const [k, el] of Object.entries(l.content)) if (isObject(el) && el.widgetId === id) {
+        delete l.content[k];
+        if (Array.isArray(l.order)) l.order = l.order.filter(x => x !== k);
+      }
+    }
     drop(id);
     tidy();
     chosen = null;
@@ -295,6 +312,11 @@
       <span id="xbState"></span>
       <p id="xbBarSays" role="status" aria-live="polite"></p>
       <span class="fill"></span>
+      <div id="xbSizes" role="group" aria-label="${h(t("Screen size"))}">
+        <button type="button" data-size="LARGE" aria-pressed="true">${h(t("Large"))}</button>
+        <button type="button" data-size="MEDIUM" aria-pressed="false">${h(t("Medium"))}</button>
+        <button type="button" data-size="SMALL" aria-pressed="false">${h(t("Phone"))}</button>
+      </div>
       <button type="button" id="xbUndo" disabled>Undo</button>
       <a id="xbPreview" href="/studio/experience.html?id=${encodeURIComponent(page.itemId)}&amp;draft=true" target="_blank" rel="noopener">Preview</a>
       <button type="button" id="xbSave">Save</button>
@@ -322,6 +344,7 @@
     settings.setAttribute("aria-label", t("Widget settings"));
     document.body.appendChild(settings);
 
+    $("xbSizes").addEventListener("click", e => { const b = e.target.closest("[data-size]"); if (b) editSize(b.dataset.size); });
     $("xbUndo").addEventListener("click", undo);
     $("xbSave").addEventListener("click", () => save());
     $("xbPublish").addEventListener("click", publish);
@@ -363,6 +386,11 @@
    * designing, so that a map does not pan and a link does not open — and the chosen one its handles.
    */
   function decorate() {
+    // A size that follows a larger one shows that one's layout: chosen and set, never moved, until it has its own.
+    const top = $("xbApp").querySelector(".xbPage > .xbLayout");
+    if (top && following()) top.dataset.layoutType = "FOLLOWS";
+    $("xbApp").classList.toggle("xbFollows", following());
+    for (const b of document.querySelectorAll("#xbSizes [data-size]")) b.setAttribute("aria-pressed", String(b.dataset.size === size()));
     for (const frame of $("xbApp").querySelectorAll(".xbWidget[data-widget]")) {
       const id = frame.dataset.widget;
       const w = raw().widgets[id];
@@ -424,6 +452,21 @@
     $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}" aria-pressed="${S.window === d.id}" translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
       || `<li class="xbHint">${h(t("None yet. A window opens from a button, or when the experience starts."))}</li>`;
     if (had) document.querySelector(`#xbInsert [data-target-page="${CSS.escape(had)}"], #xbInsert [data-target-window="${CSS.escape(had)}"]`)?.focus();
+  }
+
+  /** Edits the page at another screen size: the canvas that size's width, its own layout or the one it follows. */
+  function editSize(next) {
+    if (!["LARGE", "MEDIUM", "SMALL"].includes(next) || next === size()) return;
+    S.editSize = next;
+    S.window = null;
+    chosen = null;
+    page.render();
+    drawSettings();
+    tell(next === "LARGE" ? "Editing the layout for large screens."
+      : next === "MEDIUM" ? (following() ? "Medium screens follow the large layout. To place widgets differently, give this size its own layout in the page's settings."
+        : "Editing the layout for medium screens.")
+      : following() ? "Phones follow the larger layout. To place widgets differently, give this size its own layout in the page's settings."
+      : "Editing the layout for phones.");
   }
 
   /** Edits another page, or a window: the canvas shows it and Settings its own settings until a widget is chosen. */
@@ -516,12 +559,44 @@
       + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(p.label || "")}" translate="no">`)
       + `<label class="xbCheck"><input id="xbTgHome" type="checkbox"${pid === m.home ? [" checked", " disabled"].join("") : ""}> ${h(t("The page the experience opens on"))}</label>`
       + `<label class="xbCheck"><input id="xbTgMenu" type="checkbox"${p.isVisible !== false ? " checked" : ""}> ${h(t("Listed in a menu"))}</label>`
+      + sizeSettings(p)
       + `<p class="xbHint">${h(t("Choose a widget on the page to set it."))}</p>`
       + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger"${only ? [" disabled", ' aria-describedby="xbTgOnly"'].join("") : ""}>${h(t("Remove this page"))}</button></div>`
       + (only ? `<p class="xbHint" id="xbTgOnly">${h(t("An experience keeps at least one page."))}</p>` : "");
   }
 
+  /** The page's layout at the size being edited: its own, or the larger one's it follows. */
+  function sizeSettings(p) {
+    if (size() === "LARGE") return "";
+    const own = isObject(p.layout) && p.layout[size()];
+    const which = size() === "MEDIUM" ? t("Medium screens") : t("Phones");
+    return `<fieldset class="xbWhen"><legend>${h(which)}</legend>`
+      + (own
+        ? `<p class="xbHint">${h(t("This size has a layout of its own. Widgets added here are placed only at this size."))}</p>`
+          + `<button type="button" id="xbTgFollow">${h(t("Follow the larger layout again"))}</button>`
+        : `<p class="xbHint">${h(t(size() === "SMALL" ? "Phones show the larger layout one widget under another, each the full width." : "Medium screens show the large layout, narrower."))}</p>`
+          + `<button type="button" id="xbTgOwn">${h(t("Give this size its own layout"))}</button>`)
+      + `</fieldset>`;
+  }
+
   function wireTarget() {
+    $("xbTgOwn")?.addEventListener("click", () => {
+      snapshot();
+      X.ownLayout(raw(), S.page, size());
+      changed(size() === "MEDIUM" ? "Medium screens now have a layout of their own, a copy of the larger one. Not saved yet." : "Phones now have a layout of their own, a copy of the larger one. Not saved yet.");
+      drawSettings();
+      $("xbTgFollow")?.focus();
+    });
+    $("xbTgFollow")?.addEventListener("click", () => {
+      snapshot();
+      const gone = X.followLayout(raw(), S.page, size());
+      tidy();
+      changed(gone.length === 1 ? "This size follows the larger layout again; the one widget placed only here was removed. Not saved yet."
+        : gone.length ? `This size follows the larger layout again; ${gone.length} widgets placed only here were removed. Not saved yet.`
+        : "This size follows the larger layout again. Not saved yet.");
+      drawSettings();
+      $("xbTgOwn")?.focus();
+    });
     const on = (id, fn) => $(id)?.addEventListener("change", e => { snapshot(); fn(e.target); changed(""); });
     if (S.window) {
       const d = raw().dialogs[S.window];

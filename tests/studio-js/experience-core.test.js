@@ -326,3 +326,28 @@ test("a page and a window are added as the format writes them, each with its own
   assert.deepEqual(X.dialogSize({ sizeMode: { LARGE: { width: "300px", height: "200px", position: null } } }, "LARGE"), { width: "300px", height: "200px", position: "MIDDLE_CENTER" });
   assert.deepEqual(X.dialogSize({}, "LARGE"), { width: "480px", height: "360px", position: "MIDDLE_CENTER" });
 });
+
+test("a size given its own layout copies the one it followed; following again removes what was placed only there", () => {
+  const raw = X.blank();
+  raw.widgets.widget_0 = { id: "widget_0", uri: "widgets/common/text/" };
+  raw.layouts.layout_0.content = { 0: { type: "WIDGET", widgetId: "widget_0", bbox: { left: "10%", top: "10%", width: "20%", height: "20%" } } };
+  raw.layouts.layout_0.order = ["0"];
+  const medium = X.ownLayout(raw, "page_0", "MEDIUM");
+  assert.equal(raw.pages.page_0.layout.MEDIUM, medium);
+  assert.notEqual(medium, "layout_0");
+  assert.deepEqual(raw.layouts[medium].content, raw.layouts.layout_0.content);
+  assert.notEqual(raw.layouts[medium].content, raw.layouts.layout_0.content, "a copy, not the same object");
+  assert.equal(X.ownLayout(raw, "page_0", "MEDIUM"), medium, "asked again, the same layout");
+  // A phone's copy is of the medium layout, the one it followed.
+  raw.layouts[medium].content[1] = { type: "WIDGET", widgetId: "widget_1" };
+  raw.widgets.widget_1 = { id: "widget_1", uri: "widgets/common/text/" };
+  const small = X.ownLayout(raw, "page_0", "SMALL");
+  assert.equal(Object.keys(raw.layouts[small].content).length, 2);
+  assert.deepEqual(X.followLayout(raw, "page_0", "MEDIUM"), [], "widget_1 is still on the phone's layout");
+  assert.equal(raw.pages.page_0.layout.MEDIUM, undefined);
+  assert.deepEqual(X.followLayout(raw, "page_0", "SMALL"), ["widget_1"]);
+  assert.equal(raw.widgets.widget_1, undefined);
+  assert.ok(raw.widgets.widget_0, "a widget of the large layout stays");
+  assert.deepEqual(X.followLayout(raw, "page_0", "LARGE"), [], "the large layout is never removed");
+  assert.equal(raw.pages.page_0.layout.LARGE, "layout_0");
+});

@@ -106,7 +106,8 @@ read in §4, and grows as each widget is built.
    selected widget's settings. A widget is dragged in and moved by dragging; in a `FIXED` layout it is resized by its
    corners and edges; in a `ROW` by its span. The owner's words on the dashboard designer the same day — *"ben kartları
    drag drop yapmak, resize etmek istiyorum. o + işi mantıklı değil"* — are taken as applying here too *(INFERRED (c))*.
-   **The first version is narrower, and says so:** it edits the `LARGE` layout only, and places, moves and resizes only
+   **The first version is narrower, and says so:** it edited the `LARGE` layout only — medium screens and phones are
+   §5.14 since 2026-12-16 — and places, moves and resizes only
    on a `FIXED` layout — a widget in a `ROW` or `COLUMN` is chosen and set but not dragged, and a `ROW`'s span is not
    yet changed by the builder (§8). Pages and windows are §5.13. A widget added by a click goes to the first place on the page it overlaps nothing
    *(INFERRED (j))*; one dragged in goes where it is dropped. Keys do what the pointer does: arrows move by 1% (Shift,
@@ -183,6 +184,16 @@ read in §4, and grows as each widget is built.
     read had a name)*. **Not done:** views and sections, a page in a folder of `pageStructure`, anchoring a window from the
     builder, a window's position other than the middle, its `MEDIUM` and `SMALL` sizes, *confirm before closing*, and an
     image or text that opens a window.
+14. **Medium screens and phones.** *(Added 2026-12-16.)* The builder's bar chooses the size edited — *Large*, *Medium*,
+    *Phone* — and the canvas takes that width (820 and 390 px). A size with no layout of its own shows the one it follows,
+    as the reader's page would (a phone's read top to bottom, §5.5), and its widgets can be chosen and set but not moved;
+    the page's settings say so and offer *Give this size its own layout*, which copies the layout it follows into the
+    page's `layout[<size>]`, the same widgets where they were. From then on the size is placed on its own: a move there
+    moves nothing at another size, and a widget added there is placed only there *(INFERRED (r): Portal's builder was not
+    watched doing either)*. *Follow the larger layout again* removes the size's layout and every widget placed only in
+    it. Removing a widget removes it at every size. **Not done:** a layout of its own for a widget that holds others (a
+    row, a column, a sidebar, which keep their large layout at every size), a window's sizes, and putting back at one
+    size a widget removed there only — the builder has no *remove at this size*.
 
 ## 6. Consequences
 
@@ -225,8 +236,8 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(q) above, for the owner's confirmation.
-- The builder's first version (§5.3): the `MEDIUM` and `SMALL` layouts, dragging inside a `ROW` or `COLUMN`, a `ROW`'s
+- INFERRED (a)–(r) above, for the owner's confirmation.
+- The builder's first version (§5.3): dragging inside a `ROW` or `COLUMN`, a `ROW`'s
   span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
   of condition 4, not a new decision.
 - Views, sections, dialogs, header and footer are not in the first set. They are read and kept, and drawn as far as

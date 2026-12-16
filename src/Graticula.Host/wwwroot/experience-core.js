@@ -619,6 +619,41 @@
     return id;
   }
 
+  /**
+   * A page's own layout for a screen size (ADR-361 §5.14): a copy of the layout the size follows now, the same widgets
+   * where they were, which the author then places for that size. Returns its id, or the one it already had.
+   */
+  function ownLayout(raw, pageId, size) {
+    const p = raw.pages && raw.pages[pageId];
+    if (!isObject(p) || !SIZES.includes(size)) return null;
+    p.layout = isObject(p.layout) ? p.layout : {};
+    if (p.layout[size]) return p.layout[size];
+    const from = layoutFor(p.layout, size);
+    const source = from && raw.layouts[from];
+    const id = nextId(raw.layouts, "layout");
+    raw.layouts[id] = source ? JSON.parse(JSON.stringify(source)) : { type: "FIXED", content: {}, order: [] };
+    p.layout[size] = id;
+    return id;
+  }
+
+  /**
+   * A size made to follow the larger one again: its own layout gone, and every widget that was placed only there with
+   * it. The large layout is never removed. Returns the ids of the widgets removed.
+   */
+  function followLayout(raw, pageId, size) {
+    const p = raw.pages && raw.pages[pageId];
+    if (!isObject(p) || !isObject(p.layout) || size === "LARGE" || !p.layout[size]) return [];
+    const id = p.layout[size];
+    const held = Object.values((raw.layouts[id] || {}).content || {}).map(el => isObject(el) && el.widgetId).filter(Boolean);
+    delete p.layout[size];
+    delete raw.layouts[id];
+    const placed = new Set();
+    for (const l of Object.values(raw.layouts)) for (const el of Object.values((isObject(l) && l.content) || {})) if (isObject(el) && el.widgetId) placed.add(el.widgetId);
+    const gone = held.filter(w => !placed.has(w));
+    for (const w of gone) delete raw.widgets[w];
+    return gone;
+  }
+
   /** A window's size at a screen size, in CSS lengths, from its `sizeMode` (format §3.1); 480 × 360 px when it says none. */
   function dialogSize(dialog, size, mainSize = "LARGE") {
     const modes = isObject(dialog && dialog.sizeMode) ? dialog.sizeMode : {};
@@ -727,7 +762,7 @@
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
-    addPage, addDialog, dialogSize,
+    addPage, addDialog, dialogSize, ownLayout, followLayout,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;
