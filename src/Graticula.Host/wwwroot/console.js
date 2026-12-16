@@ -1040,7 +1040,7 @@ function drawGroupMembers(one) {
   $("groupMemberCount").textContent = all.length === 0
     ? ""
     : needle
-      ? `${shown.length} of ${all.length}`
+      ? `${shown.length} of ${all.length} members`
       : `${all.length} member${all.length === 1 ? "" : "s"}, ${
           all.filter(m => m.standing !== "member").length} of them able to manage it`;
 
@@ -10231,7 +10231,7 @@ function drawShareRows() {
   if (said) {
     said.textContent = shown.length === sharing.available.length
       ? `${num(sharing.available.length)} group${sharing.available.length === 1 ? "" : "s"}`
-      : `${num(shown.length)} of ${num(sharing.available.length)}`;
+      : `${num(shown.length)} of ${num(sharing.available.length)} groups`;
   }
 
   $("shareRows").innerHTML = `
@@ -14029,7 +14029,7 @@ function symShowFilter(total, showing) {
 
   count.textContent = total === showing
     ? `${num(total)} classes`
-    : `${num(showing)} of ${num(total)}`;
+    : `${num(showing)} of ${num(total)} classes`;
 }
 
 /** Another class, built from the one that is selected so its symbol carries over. */

@@ -1990,7 +1990,7 @@
       ? `<p class="dbDetailsTitle">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
     fill(body, `<div class="dbDetails">${title}${content}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
-        <span>${at + 1} of ${result.rows.length}</span>
+        <span>${at + 1} / ${result.rows.length}</span>
         <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
     body.onclick = e => {
       const b = e.target.closest("[data-step]");
