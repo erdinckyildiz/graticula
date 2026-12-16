@@ -59,6 +59,22 @@
     numbers.value = r.numbers || "auto";
   }
 
+  /**
+   * A member's own choice in My profile wins over this default, and the administrator is a member: whoever set
+   * English here and kept Turkish for themselves saw nothing change and thought the setting broken (owner,
+   * 2026-12-16). The card says so, and offers to drop the browser's own choice.
+   */
+  function olMine() {
+    const box = $("olMine");
+    if (!box || typeof GraticulaI18n === "undefined" || !GraticulaI18n.chosen) return;
+    const mine = GraticulaI18n.chosen();
+    box.hidden = mine === "auto";
+    if (mine === "auto") return;
+    const name = (GraticulaI18n.languages || {})[mine] || mine;
+    $("olMineSays").textContent = GraticulaI18n.t(
+      "This browser keeps its own language, {0}, chosen in My profile, so these pages stay in it whatever is set here.", name);
+  }
+
   function olDraft() {
     return { language: $("olLanguage").value, numbers: $("olNumbers").value };
   }
@@ -79,6 +95,7 @@
       olFill(r);
       olSaved = { language: r.language || "auto", numbers: r.numbers || "auto" };
       olDraw();
+      olMine();
       card.hidden = false;
     } catch (e) {
       // A reader without the privilege is answered 403: the card stays away rather than saying so.
@@ -113,6 +130,7 @@
     $("olLanguage").addEventListener("change", () => { olSay(""); olDraw(); });
     $("olNumbers").addEventListener("change", () => { olSay(""); olDraw(); });
     $("olSave").addEventListener("click", olSave);
+    $("olFollow")?.addEventListener("click", () => GraticulaI18n.setLanguage("auto"));
   }
 
   root.olLoad = olLoad;

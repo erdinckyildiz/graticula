@@ -66,6 +66,11 @@ the language only.**
    (…)" names what the organization chose. ~~**The account menu** keeps the language select, and the sign-in page keeps
    its own.~~ *(Since 2026-12-16 neither does: the language is chosen in these two settings only —
    [ADR-357](ADR-357-the-language-is-chosen-in-settings-only.md).)*
+5. **The organization's card says when this browser's own choice hides the default** *(added 2026-12-16, by the owner's
+   report)*. The administrator is a member too: the owner set English here, kept Turkish in their own browser, saw the
+   page stay Turkish by §5.3's order, and read it as the setting not working. When `graticula-lang` is kept, the card
+   names that language and offers *Follow the organization's language*, which drops the browser's choice and reloads.
+   The order itself is unchanged.
 
 ## 6. Consequences
 

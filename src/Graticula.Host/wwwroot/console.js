@@ -41926,7 +41926,9 @@ function drawOrganizationProfile() {
     ? hosts.map(one => `<li><code>${h(one)}</code></li>`).join("")
     : `<li>This server's own address, <code>${h(location.host)}</code>${r.isDefault && isMultiTenant()
         ? ", and any host name no other organization claims" : ""}</li>`;
-  $("orgProfileNote").textContent = r.note || "";
+  $("orgProfileNote").textContent = r.note
+    ? "The organization's name and description are its administrator's. Its addresses, suspension and removal are the system administrator's."
+    : "";
   drawOrganizationDirty();
 }
 

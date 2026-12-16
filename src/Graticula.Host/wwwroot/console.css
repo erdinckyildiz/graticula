@@ -417,7 +417,7 @@ header .right { margin-inline-start: auto; display: flex; align-items: center; g
   padding grows with the viewport instead of being one number, and the ceiling is high enough that a
   wide screen is filled and low enough that a line of prose never runs to 200 characters.
 */
-.wrap { padding: var(--gap-6) clamp(var(--gap-5), 3vw, 44px); max-width: 1720px; }
+.wrap { padding: var(--gap-6) clamp(var(--gap-5), 3vw, 44px); max-width: 1720px; margin-inline: auto; }
 
 /*
   <b>A page says what it is.</b> The brief asked for a strong heading and a secondary line, and the
@@ -1231,6 +1231,19 @@ img.thumb[src] { background-color: var(--map-ground);
   background-size: 14px 14px; background-position: -1px -1px; }
 :root { --map-ground: #eef3f7; --map-grid: rgba(21, 101, 216, .07); }
 :root[data-theme="dark"] { --map-ground: #101a2b; --map-grid: rgba(138, 184, 255, .07); }
+/* ADR-360: a map or a layer with nothing to draw is the same paper with nothing on it, on Home and the cards, rather than a
+   hatched box with a dash in it (the owner's wide screenshot, 2026-12-16). A service that will not draw keeps its word. */
+.homecard .thumb.empty:not([data-note]), #contentTable.cards .thumb.empty:not([data-note]) { background-color: var(--map-ground);
+  background-image: linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
+  background-size: 14px 14px; background-position: -1px -1px; }
+/* Above the workspace's ceiling the page is centred, so the two-step notice no longer reaches the window's edges: it is
+   drawn as a box of its own rather than as a strip cut off at both ends. */
+@media (min-width: 1760px) { :root main#app > .factornotice#factorNotice { margin-top: calc(-1 * var(--gap-6) + 12px); border-width: 1px; border-radius: var(--round); } }
+#olMine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 12px; padding: 10px 12px;
+  border: 1px solid var(--rule); border-radius: var(--round); background: var(--surface-2); }
+#olMine[hidden] { display: none; }
+#olMine > p { margin: 0; flex: 1 1 280px; }
+.homecard .thumb.empty:not([data-note])::after, #contentTable.cards .thumb.empty:not([data-note])::after { content: none; }
 
 /*
   <b>While the picture is being fetched, the slot says so — D-58, from the design review.</b> A

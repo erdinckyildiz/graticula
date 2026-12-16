@@ -110,6 +110,12 @@ its iconography are its own. Studio keeps its blue ([GRATICULA-HYBRID.md](../des
    weight. On Groups the band is the page's width and the search and New group sit under it.
 7. **The top bar fits six entries** from 721 pixels up: the search box narrows, the Assistant button becomes its icon
    below 1,240 pixels, and below 940 pixels the mark stands for the product's name.
+8. **Above its 1,720-pixel ceiling the workspace is centred**, as Portal's pages are *(added 2026-12-16, from the owner's
+   screenshot at about 2,560 pixels, where Home sat at the left with a third of the window empty on the right)*. The
+   ceiling keeps a line of prose readable; it was never centred, and nothing wider than it had been looked at.
+   Above 1,760 pixels the two-step notice is drawn as a box, since it no longer reaches the window's edges.
+9. **A map or layer with nothing to draw is the map paper with nothing on it** on Home and the cards, not a hatched box
+   with a dash. A service that refuses to draw keeps its word (*no query*, *stopped*).
 
 `INFERRED`, listed for confirmation:
 
