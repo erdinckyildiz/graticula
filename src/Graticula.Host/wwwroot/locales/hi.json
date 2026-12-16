@@ -4567,6 +4567,7 @@
 "Record opened from the Inbox.": "रिकॉर्ड इनबॉक्स से खोला गया।",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date,": "{0} के हर फ़ीचर को कौन बनाता और संपादित करता है, यह रिकॉर्ड करें? कॉलम created_user, created_date,",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date, last_edited_user and last_edited_date are added": "{0} के हर फ़ीचर को कौन बनाता और संपादित करता है, यह रिकॉर्ड करें? created_user, created_date, last_edited_user और last_edited_date कॉलम जोड़े जाते हैं",
+"Record {0} of {1}.": "रिकॉर्ड {1} में से {0}।",
 "Recorded with every answer, so a change of form can be told apart in the results.": "हर उत्तर के साथ दर्ज होता है, ताकि परिणामों में फ़ॉर्म का बदलाव पहचाना जा सके।",
 "Recorded — {0}{1}": "दर्ज किया जाता है — {0}{1}",
 "Recording needs the form to be opened at an https address. Choose a recording instead.": "रिकॉर्ड करने के लिए फ़ॉर्म को https पते पर खोलना ज़रूरी है। इसके बजाय कोई रिकॉर्डिंग चुनें।",

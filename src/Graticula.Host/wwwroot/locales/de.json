@@ -4567,6 +4567,7 @@
 "Record opened from the Inbox.": "Datensatz aus dem Posteingang geöffnet.",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date,": "Aufzeichnen, wer jedes Feature von {0} erstellt und bearbeitet? Die Spalten created_user, created_date,",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date, last_edited_user and last_edited_date are added": "Erfassen, wer jedes Feature von {0} erstellt und bearbeitet? Die Spalten created_user, created_date, last_edited_user und last_edited_date werden hinzugefügt",
+"Record {0} of {1}.": "Datensatz {0} von {1}.",
 "Recorded with every answer, so a change of form can be told apart in the results.": "Wird mit jeder Antwort gespeichert, sodass eine Formularänderung in den Ergebnissen erkennbar ist.",
 "Recorded — {0}{1}": "Erfasst — {0}{1}",
 "Recording needs the form to be opened at an https address. Choose a recording instead.": "Zum Aufnehmen muss das Formular unter einer https-Adresse geöffnet werden. Wählen Sie stattdessen eine Aufnahme.",

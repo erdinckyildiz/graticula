@@ -4567,6 +4567,7 @@
 "Record opened from the Inbox.": "فُتح السجل من البريد الوارد.",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date,": "تسجيل من يُنشئ كل معلم من {0} ومن يحرّره؟ تُضاف الأعمدة created_user وcreated_date و",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date, last_edited_user and last_edited_date are added": "تسجيل من ينشئ كل معلم في {0} ويحرّره؟ تُضاف الأعمدة created_user وcreated_date وlast_edited_user وlast_edited_date",
+"Record {0} of {1}.": "السجل {0} من {1}.",
 "Recorded with every answer, so a change of form can be told apart in the results.": "يُسجَّل مع كل إجابة، كي يمكن تمييز تغيير النموذج في النتائج.",
 "Recorded — {0}{1}": "يُسجَّل — {0}{1}",
 "Recording needs the form to be opened at an https address. Choose a recording instead.": "يتطلب التسجيل فتح النموذج على عنوان https. اختر تسجيلًا بدلًا من ذلك.",

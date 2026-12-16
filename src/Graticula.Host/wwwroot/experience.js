@@ -1262,7 +1262,13 @@
     const m = state.model;
     // The data widgets as a dashboard, handed to the dashboard runtime before anything asks it to draw (ADR-361 §5.4).
     state.dash = X.toDashboard(m);
-    Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad) => { if (bad) say(text, true); } });
+    Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad, own) => {
+      if (bad) { say(text, true); return; }
+      if (!own) return;
+      // The runtime speaks English; the one sentence it hands over for the reader is said in the page's language.
+      const rec = /^Record (\d+) of (\d+)\.$/.exec(text);
+      heard(rec ? t("Record {0} of {1}.", Number(rec[1]).toLocaleString(document.documentElement.lang || "en"), Number(rec[2]).toLocaleString(document.documentElement.lang || "en")) : text);
+    } });
     // The builder shows each filter as the experience opens with it, so a change to "on when it opens" shows at once.
     if (state.designing) state.filterOn.clear();
     presetFilters();

@@ -4512,6 +4512,7 @@
 "Record opened from the Inbox.": "Registro abierto desde la bandeja de entrada.",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date,": "¿Registrar quién crea y edita cada entidad de {0}? Las columnas created_user, created_date,",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date, last_edited_user and last_edited_date are added": "¿Registrar quién crea y edita cada entidad de {0}? Se agregan las columnas created_user, created_date, last_edited_user y last_edited_date",
+"Record {0} of {1}.": "Registro {0} de {1}.",
 "Recorded with every answer, so a change of form can be told apart in the results.": "Se registra con cada respuesta, para distinguir en los resultados un cambio de formulario.",
 "Recorded — {0}{1}": "Registrado — {0}{1}",
 "Recording needs the form to be opened at an https address. Choose a recording instead.": "Para grabar, el formulario debe abrirse en una dirección https. Elija una grabación en su lugar.",

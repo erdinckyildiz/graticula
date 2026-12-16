@@ -366,9 +366,10 @@
 
   // --------------------------------------------------------------------------------------------- saying things
 
-  function say(text, bad = false) {
+  /** `own`: a sentence a page embedding this runtime should say too — the answer to its reader's own key (ADR-361 §5.20). */
+  function say(text, bad = false, own = false) {
     const p = $("dbSays");
-    if (!p) { if (EMBEDDED && typeof state.onSay === "function") state.onSay(text, bad); return; }
+    if (!p) { if (EMBEDDED && typeof state.onSay === "function") state.onSay(text, bad, own); return; }
     p.textContent = text;
     p.classList.toggle("bad", !!bad);
   }
@@ -2022,7 +2023,7 @@
       // The button pressed is disabled at either end: the focus goes to the other, not to the page (fourth ux review).
       const same = body.querySelector(`[data-step="${step}"]`), other = body.querySelector(`[data-step="${-step}"]`);
       if (same && same.disabled && other) other.focus();
-      say(`Record ${held.at + 1} of ${result.rows.length}.`);
+      say(`Record ${held.at + 1} of ${result.rows.length}.`, false, true);
     };
   };
 
@@ -2702,7 +2703,9 @@
     // The map's own basemap first and pressed, so the list says what is drawn now (fourth ux review).
     if (!ctx.baseFirst) ctx.baseFirst = [...ctx.baseNow];
     const own = (ctx.webmap && ctx.webmap.baseMap && ctx.webmap.baseMap.title) || "The map's own basemap";
-    const choices = [{ id: "map", title: own }, ...gallery.filter(g => g.title !== own), { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }];
+    // One row a name: the map's own basemap stands for a gallery entry or OpenStreetMap of the same name (fifth ux review).
+    const choices = [{ id: "map", title: own }, ...gallery, { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }]
+      .filter((c, i, all) => all.findIndex(x => x.title === c.title) === i);
     const on = ctx.baseChoice || "map";
     panel.innerHTML = `<ul class="dbList" aria-label="Basemap">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="${c.id === on}">${h(c.title)}</button></li>`).join("")}</ul>`;
     panel.addEventListener("click", e => {

@@ -4567,6 +4567,7 @@
 "Record opened from the Inbox.": "Kayıt gelen kutusundan açıldı.",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date,": "{0} içindeki her detayı kimin oluşturup düzenlediği kaydedilsin mi? created_user, created_date,",
 "Record who creates and edits each feature of {0}? The columns created_user, created_date, last_edited_user and last_edited_date are added": "{0} katmanının her detayını kimin oluşturup düzenlediği kaydedilsin mi? created_user, created_date, last_edited_user ve last_edited_date sütunları eklenir",
+"Record {0} of {1}.": "Kayıt {0} / {1}.",
 "Recorded with every answer, so a change of form can be told apart in the results.": "Her cevapla birlikte kaydedilir; böylece sonuçlarda form değişikliği ayırt edilebilir.",
 "Recorded — {0}{1}": "Kaydediliyor — {0}{1}",
 "Recording needs the form to be opened at an https address. Choose a recording instead.": "Kayıt için formun bir https adresinden açılması gerekir. Bunun yerine bir kayıt seçin.",

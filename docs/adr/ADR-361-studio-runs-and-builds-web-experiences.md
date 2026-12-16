@@ -357,6 +357,14 @@ is held at runtime on the server, and no migration.
    pointed-at face says something else than its rest face, which is what its author wrote. Checked by
    `exb_controller_check.py` (22 checks), `exb_basemap_coords_check.py`, `exb_feature_info_check.py` (English and
    Arabic) and every earlier script. Open until a fifth review passes.)*
+   *(2026-12-17, fifth review, a narrow one of the fourth's seventeen fixes: fifteen verified and **rework** on two,
+   both mine and both fixed. Making the controller's panel as tall as its content had left its body 0 px tall, so
+   every panel opened as an empty title bar with its controls unseen behind it — a critical the fixture checks had
+   not caught, because they counted the widget in the panel without measuring it; they now measure it. And the
+   record announced on paging was dropped by the experience page, which takes only the runtime's errors: the runtime
+   now marks the sentences meant for the reader, and the page says them in its own language. One more was taken: the
+   map's own basemap and a gallery entry of the same name were two rows saying the same thing. Open until a sixth
+   review passes.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
