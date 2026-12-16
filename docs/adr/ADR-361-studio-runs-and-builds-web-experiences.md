@@ -1,0 +1,158 @@
+# ADR-361 — Studio runs and builds Web Experience items: its own runtime and builder, whose format is the item's JSON
+
+| | |
+|---|---|
+| **Status** | `ACCEPTED WITH CONDITIONS` |
+| **Confidence** | `LOW` — the storage shape was read from nine real items on an ArcGIS Enterprise 2025.2 portal and the layout and widget shapes from two of them and from the seventy app templates Experience Builder Developer Edition 1.17 ships (§4). Nothing has been drawn yet, and no experience made here has been opened by ArcGIS |
+| **Decided** | 2026-12-16, **by owner decision.** Asked why Studio has no Experience Builder, and then how Portal's works, the owner was offered three ways to give Portal's experience here: (1) our own builder and runtime that read and write Experience Builder's format, as ADR-320 did for Dashboards; (2) host the customer-installed Developer Edition next to the server and open it from Studio's app launcher; (3) a simple app builder of our own with no compatibility. The owner answered *"1"*. **That the format is Experience Builder's and that Studio both runs and builds it is the owner's. The recommendation the owner answered under — start with the 10–15 most-used widgets rather than all of them — and every other point in §5 marked `INFERRED`, is this ADR's.** |
+| **Supersedes** | — (amends [ADR-264](ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md) §3.3 for the `Web Experience` type; leaves [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) standing) |
+| **Superseded by** | — |
+
+> Status values: `DRAFT`, `REQUIRES PROTOTYPE`, `REQUIRES BENCHMARK`,
+> `ACCEPTED`, `ACCEPTED WITH CONDITIONS`, `REJECTED`, `DEFERRED`, `REOPENED`.
+> Confidence: `HIGH`, `MEDIUM`, `LOW`.
+
+---
+
+## 1. Context
+
+[ADR-264](ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md) keeps a `Web Experience` item and its
+resources, and §3.3 says **kept, not run**. [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md)
+then gave a customer Experience Builder by another road: Esri's Developer Edition, downloaded and installed by the
+customer, signs in to this portal and builds on its maps and layers. Its §2 Alternative A named the cost — *"a GIS analyst
+used to Content › Create app › Experience Builder in Portal gets a terminal"* — and its Alternative B, our own runtime,
+was not chosen because Experience Builder has some seventy widgets.
+
+On 2026-12-16 the owner asked why Studio has no Experience Builder. In Portal it is part of the product: a builder served
+by the portal itself, an item written on the first save, a draft and a published configuration kept apart, and an app
+opened at an address under the portal. Studio's app launcher points at a deployment page instead
+([ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1). The owner chose to close that gap the way ADR-320 closed
+it for Dashboards.
+
+The Experience Builder app is Esri's and the copy inside ArcGIS Enterprise is not redistributable; the Developer Edition
+is licensed to the customer who downloads it, not to this project. Its configuration format is not published as a
+specification. What is public is what the builder does, on doc.arcgis.com and developers.arcgis.com, and what is
+observable is the JSON a `Web Experience` item carries. That is the position ADR-288 and ADR-320 were in, and it is
+answered the same way: read real items, write a specification in our own words, build from it, test against the real
+client.
+
+## 2. Alternatives considered
+
+### Alternative A — Our own runtime and builder; the format is the item's JSON *(chosen, by owner decision)*
+
+**Argument for.** An experience made in Portal and moved here opens here, and one made here opens in Portal's Experience
+Builder. The analyst's path is Portal's: Content, Create app, a builder in the browser, Save, Publish. No install.
+
+**Argument against.** The format is large and Esri moves it with every release (`exbVersion` 1.3 to 1.17 in the items
+read, §4). Seventy widgets, five layout kinds, three screen sizes, pages, views, sections, dialogs, a header and footer,
+themes, and a message-and-action system between widgets. Every widget drawn here is a reimplementation that will differ
+from Esri's in details a user sees.
+
+### Alternative B — Host the Developer Edition and open it from Studio
+
+**Argument for.** Esri's own builder, every widget. The server-side work is done (ADR-321).
+
+**Argument against.** The customer still installs Node and the Developer Edition, and the experience it publishes is not
+an item here (ADR-321 §5.4). The owner did not choose it.
+
+### Alternative C — A simple app builder of our own, no compatibility
+
+**Argument for.** Smallest; its format is ours to keep stable.
+
+**Argument against.** An organisation's existing experiences do not open, and the format is one nobody else reads. The
+owner did not choose it.
+
+## 3. Counterarguments to the preferred option
+
+- **"Seventy widgets is the same objection ADR-321 accepted a month ago."** It is, and the answer is a subset rather
+  than a rebuttal: §5.4 starts with the widgets real templates use most, draws the rest as a named box, and keeps their
+  configuration untouched so that a save here does not damage what Portal made. A partial runtime that says what it does
+  not draw is honest; one that drops what it does not understand is not.
+- **"A builder that can write the format can write it wrong, and Portal will open it wrong."** Yes. Condition 3 is that
+  Portal's Experience Builder opens what Studio saved, measured on the QA portal, before this ADR leaves `WITH
+  CONDITIONS`.
+- **"This is Tier 1 work on someone else's format."** It is, as ADR-320 was. Nothing of Esri's is shipped: the
+  templates are read as data, as the Dashboards items were; the builder's JavaScript is not read (§5.8).
+
+## 4. Evidence
+
+| Claim | Evidence | Source |
+|---|---|---|
+| A Web Experience's draft is the item resource `config/config.json`; until it is published the item's data is `{"__not_publish": true}` | Nine `Web Experience` items, eight with `status: Draft` in `typeKeywords`, each with `config/config.json` among its resources and `__not_publish` as the only data key | ArcGIS Enterprise 2025.2 QA portal, read 2026-12-16 |
+| Publishing writes the configuration as the item's data and marks the item | The one published item's data has the full configuration (`pages`, `layouts`, `widgets`, `dataSources` …) and its keywords carry `status: Published` and `publishVersion:1.10.0` | Same |
+| A configuration's top-level keys | `pages`, `layouts`, `exbVersion`, `mainSizeMode`, `theme`, `forBuilderAttributes`, `template`, `widgets`, `widgetsManifest`, `views`, `sections`, `dialogs`, `messageConfigs` in all 70 templates; `pageStructure`, `header`, `footer`, `dataSources`, `screenGroups`, `screens` in some | Developer Edition 1.17 app templates; the two QA items |
+| Layout kinds by frequency | `FIXED` 2,328, `ROW` 1,047, `COLUMN` 688, `FLOW` 107, `GRID` 57, `FLEX_ROW` 12, `ACCORDION` 6 | Same 70 templates |
+| Widgets by frequency | text 1,484; row 1,047; column 673; image 664; fixed 346; button 343; card 189; divider 129; map 67; chart 57; sidebar 47; bookmark, share 40; navigator 40; menu 39; table, list 27; grid 21; controller 18; search 13; legend 13; filter 12; map-layers 12 … | Same |
+| A FIXED layout places by percentages; ROW by a 12-column span; COLUMN stacks | `bbox` with `left/right/top/bottom/width/height` as `%` in FIXED; `{"left":0,"width":9,"height":"400px"}` in a ROW; `width`/`height` in px in a COLUMN | QA item `accd12d4…` (template *monitor*, 1.15.0) |
+| A page keeps one layout per screen size | `"layout": {"LARGE": "layout_0", "MEDIUM": "layout_51", "SMALL": "layout_73"}` | Same |
+| A map's data source names a portal item | `{"type":"WEB_MAP","itemId":"2b48…","portalUrl":"https://…/portal"}`; a layer inside it is addressed as `dataSource_1-<layer id>` | Same |
+
+## 5. Decision
+
+Studio runs and builds `Web Experience` items. The format is the item's JSON as ArcGIS writes it; the specification is
+written in our own words in [web-experience-format.md](../research/web-experience-format.md) from the items and templates
+read in §4, and grows as each widget is built.
+
+1. **Storage is Portal's.** *(Owner's, by choosing the format.)* The builder saves the draft to the item resource
+   `config/config.json`. Publish writes the same configuration as the item's data and sets `status: Published` and
+   `publishVersion:<v>` in `typeKeywords`; an unpublished item's data is `{"__not_publish": true}`. A new item is
+   created on the first save, with the type keywords ArcGIS gives one (§4).
+2. **The runtime is at `/studio/experience.html?id=<item>`** *(INFERRED (a))* and draws the published configuration;
+   with `draft=true`, to someone who may edit the item, it draws the draft. Sharing is the item's (ADR-264).
+3. **The builder is the same page in edit mode** *(INFERRED (b))*, as the dashboard designer is
+   ([ADR-354](ADR-354-the-dashboard-designer-takes-arcgis-dashboards-shape.md)): a widget panel, the page, and the
+   selected widget's settings. A widget is dragged in and moved by dragging; in a `FIXED` layout it is resized by its
+   corners and edges; in a `ROW` by its span. The owner's words on the dashboard designer the same day — *"ben kartları
+   drag drop yapmak, resize etmek istiyorum. o + işi mantıklı değil"* — are taken as applying here too *(INFERRED (c))*.
+4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
+   §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**. Every other widget is drawn as a
+   named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
+   — so that Studio's save does not lose what Portal made.
+5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
+   a page has no layout for the size *(INFERRED (e); the widths are measured from Portal before condition 2)*.
+6. **Data.** A `WEB_MAP` data source opens through Studio's map code; a layer in it is addressed by
+   `<dataSource>-<layer id>` as §4 shows. A data source whose `portalUrl` is another portal is read from this one by item
+   id *(INFERRED (f): an experience moved here usually brought its maps with it)*.
+7. **ADR-321 stands.** The Developer Edition remains the road to every widget this runtime does not draw.
+8. **Clean room.** The templates and items are read as data. The builder's and widgets' JavaScript — in Portal and in
+   the Developer Edition — is not read, and no template is shipped.
+9. **The app launcher's *Experience Builder* opens this builder** instead of the deployment page, and
+   [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1 is amended with it. The deployment page stays linked
+   from the builder's help, for the widgets drawn as boxes.
+
+## 6. Consequences
+
+**Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
+experiences open here.
+
+**Negative.** It is the largest client this project has taken on. It will trail Esri's widget list for as long as it
+exists, and each release of Experience Builder may add keys this runtime has not seen; §5.4's box is the answer for
+widgets, not for a changed layout kind. Two roads to Experience Builder (this and ADR-321) have to be explained.
+
+**State.** None new. The experience is the item, data and resources ADR-264 already stores, in the catalogue; nothing
+is held at runtime on the server, and no migration.
+
+## 7. Conditions
+
+1. The format specification exists and covers every key the runtime reads.
+2. The runtime draws the nine QA items and ten of the Developer Edition's templates without an error, each widget of §5.4
+   drawn and every other one shown as its box.
+3. An experience saved and published by Studio opens in Portal's Experience Builder on the QA portal, and one made there
+   opens in Studio; measured, both ways.
+4. The builder adds, moves, resizes and removes each widget of §5.4 by pointer and by keyboard; ux-designer review
+   passes.
+5. Every string is in the five locales.
+
+## 8. Open points
+
+- INFERRED (a)–(f) above, for the owner's confirmation.
+- Views, sections, dialogs, header and footer, and the message-and-action system between widgets are not in the first
+  set. They are read and kept, and drawn as far as §5.4's widgets need them.
+
+## 9. Dependencies
+
+- Amends [ADR-264](ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md) §3.3 for `Web Experience`.
+- Amends [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1 (the launcher).
+- Follows [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md)'s method; leaves
+  [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) standing.

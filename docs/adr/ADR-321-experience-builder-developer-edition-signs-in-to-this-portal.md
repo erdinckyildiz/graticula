@@ -275,7 +275,9 @@ by hand. An anonymous client that used to read "does not exist" now reads "no pe
 **Depends on:** ADR-072 (cross-origin reads with credentials), ADR-076 (OAuth for registered apps, `supportsOAuth`),
 ADR-079 (a web map is a saved document), ADR-264 (Web Experience items, kept)
 
-**Depended on by:** —
+**Depended on by:** [ADR-361](ADR-361-studio-runs-and-builds-web-experiences.md) (2026-12-16) — a second road to
+Experience Builder, Studio's own runtime and builder. This ADR stands: the Developer Edition remains the road to every
+widget that runtime does not draw.
 
 ## 9. Revisit triggers
 

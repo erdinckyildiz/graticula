@@ -110,11 +110,11 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>4d76ceee</code> · 2026-12-16 13:14</p>
+<p class="stamp">Generated from commit <code>bb30cba4</code> · 2026-12-16 14:36</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">332</div><div class="kpi-l">ADRs</div><div class="kpi-n">99 accepted outright</div></div>
-<div class="kpi good"><div class="kpi-v">855/930</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">63 live · 12 deferred with their decision</div></div>
+<div class="kpi "><div class="kpi-v">333</div><div class="kpi-l">ADRs</div><div class="kpi-n">99 accepted outright</div></div>
+<div class="kpi good"><div class="kpi-v">855/935</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">68 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">35</div><div class="kpi-l">open debts</div><div class="kpi-n">428 repaid · 23 waiting on a trigger</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">review gates run</div><div class="kpi-n">1 need an outside reviewer</div></div>
@@ -126,12 +126,13 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Owner</span><span class="owner blocking-tag">1 open</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">An outside reviewer</span><span class="owner">1 gates</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">102 items</span></div><p><b>63 ADR conditions</b> outstanding across 38 decisions — the largest commitment on this page.</p><p><b>35 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Ours</span><span class="owner">107 items</span></div><p><b>68 ADR conditions</b> outstanding across 39 decisions — the largest commitment on this page.</p><p><b>35 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Open conditions, by decision</h2>
 <p class="sub">A condition is discharged when its text is struck through in the ADR itself. Nothing here is marked done by this page — it is counted from the decision that made the promise.</p>
 <div class="bars">
 <div class="bar"><div class="bar-l">ADR-348 · The assistant in every place: conn</div><div class="bar-t"><div class="bar-f" style="width:100%"></div></div><div class="bar-n">6</div></div>
+<div class="bar"><div class="bar-l">ADR-361 · Studio runs and builds Web Experie</div><div class="bar-t"><div class="bar-f" style="width:83%"></div></div><div class="bar-n">5</div></div>
 <div class="bar"><div class="bar-l">ADR-347 · MCP changes existing items</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
@@ -519,6 +520,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">358</td><td>The assistant builds a whole dashboard</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/3</td></tr>
 <tr><td class="id">359</td><td>Studio is set in IBM Plex</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 <tr><td class="id">360</td><td>Studio takes Portal&#x27;s shape, in its own look</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">1/3</td></tr>
+<tr><td class="id">361</td><td>Studio runs and builds Web Experience items: its own runtime and builder, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW — the storage shape was read from nine real items on an ArcGIS Enterprise 2025.2…</td><td class="num">0/5</td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -748,6 +750,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>bb30cba4</code><time>2026-12-16</time><span>Dashboard designer: drag a widget to move it, drag the line between two to resize them (ADR-354 §5.4)</span></li>
 <li><code>4d76ceee</code><time>2026-12-16</time><span>D-650: extractChanges once refused a generation the service document had just given (CI run 49768819277)</span></li>
 <li><code>9d968d22</code><time>2026-12-16</time><span>The organization&#x27;s language is the language: a member&#x27;s own choice applies only when it is left to each browser (ADR-351 §5.3, owner 2026-12-16)</span></li>
 <li><code>8158d18f</code><time>2026-12-16</time><span>A wide window centres the workspace, an empty picture is map paper, and the language card says when this browser&#x27;s own choice hides the organization&#x27;s (ADR-360 §5.8-9, ADR-351 §5.5)</span></li>
@@ -761,7 +764,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>3607c2da</code><time>2026-12-16</time><span>Studio is set in IBM Plex, served by this server (ADR-359)</span></li>
 <li><code>641b6052</code><time>2026-12-16</time><span>A dashboard&#x27;s own words stay as written; the assistant&#x27;s layout is fixed after dev (ADR-358, ADR-349)</span></li>
 <li><code>a1b07360</code><time>2026-12-16</time><span>The assistant builds a whole dashboard: every kind, in rows, wired (ADR-358)</span></li>
-<li><code>dcc669ae</code><time>2026-12-16</time><span>The language is chosen in settings only, not in the menu or at sign-in (ADR-357)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

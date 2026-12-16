@@ -1,0 +1,117 @@
+# The Web Experience item format, as observed
+
+The configuration an ArcGIS Experience Builder app is kept in, written in our own words from what real items and
+templates contain. It is the specification [ADR-361](../adr/ADR-361-studio-runs-and-builds-web-experiences.md) builds
+from. Nothing here is taken from Esri's code; the builder's and widgets' JavaScript is not read (ADR-361 §5.8).
+
+**Sources.**
+
+- Nine `Web Experience` items on an ArcGIS Enterprise 2025.2 portal (the QA portal the owner opened for testing), read
+  2026-12-16. Their `exbVersion` runs from 1.3.0 to 1.15.0. One is published. The largest, from the *monitor* template,
+  has 41 widgets, 32 layouts and a web map.
+- The seventy app templates Experience Builder Developer Edition 1.17 ships under `client/dist/templates/app/`, read as
+  data. They contain no data sources, so they say nothing about how widgets bind to data.
+
+Counts below are across the seventy templates unless an item is named.
+
+## 1. Where it is kept
+
+| | Draft | Published |
+|---|---|---|
+| The configuration | item resource `config/config.json` | the item's data, and the same resource |
+| The item's data | `{"__not_publish": true}` | the full configuration |
+| `typeKeywords` | `status: Draft`, `version:<exbVersion>` | `status: Published`, `publishVersion:<v>`, `version:<v>` |
+
+Every item also carries `EXB Experience`, `JavaScript`, `Ready To Use`, `Web Application`, `Web Experience`,
+`Web Mapping Application`, `Web Page` and `Web Site`. Images the builder uploads are item resources under `images/`,
+with `images/icon-resources-list.json` and `images/image-resources-list.json` listing them; a configuration refers to one
+as `${appResourceUrl}/images/<widget>/<file>`.
+
+## 2. The configuration's top level
+
+Always present: `pages`, `layouts`, `widgets`, `views`, `sections`, `dialogs`, `messageConfigs`, `widgetsManifest` (all
+objects keyed by id), `exbVersion`, `mainSizeMode`, `theme`, `forBuilderAttributes`, `template`.
+
+Sometimes present: `pageStructure` (68), `originExbVersion` (59), `header` (32), `footer` (31), `publishTimestamp` (25),
+`customTheme` (15), `dataSources` (both items with data), `screenGroups` and `screens` (6), `attributes` (the published
+item).
+
+- `mainSizeMode` is the screen size the author designed for: `LARGE`, `MEDIUM` or `SMALL`.
+- `theme` is a path such as `themes/default/` or `themes/ink/`. Colours throughout the configuration are written as
+  theme variables — `var(--primary)`, `var(--light-400)`, `var(--dark-800)` — and a renderer has to resolve them.
+
+## 3. Pages
+
+```json
+"page_0": { "id": "page_0", "mode": "FIT_WINDOW", "type": "NORMAL", "label": "Page", "isDefault": true,
+            "isVisible": true, "header": true, "bodyBackgroundColor": "var(--light)",
+            "layout": { "LARGE": "layout_0", "MEDIUM": "layout_51", "SMALL": "layout_73" } }
+```
+
+A page holds **one layout per screen size**. A size with no entry uses another's (which one is still to be measured).
+`mode` is `FIT_WINDOW` or a scrolling mode; `header` turns the app's header on for the page.
+
+`header` and `footer` at the top level have the same per-size `layout`, a per-size `height` and a `backgroundColor`.
+
+## 4. Layouts
+
+A layout is `{ "type", "content": { "<n>": element }, "order": ["<n>", …], "label"?, "setting"? }`. An element is
+`{ "type": "WIDGET", "widgetId", "bbox", "setting"?, "parent"?, "isPending"? }`; `isPending: true` marks a slot whose widget
+the builder has not been given yet. `order` is the drawing order; content keys are short numbers, local to the layout.
+
+| Type | Count | Placement |
+|---|---|---|
+| `FIXED` | 2,328 | `bbox` gives `left`, `right`, `top`, `bottom`, `width`, `height`, each a percentage string (`"22.4%"`) or pixels. `setting.autoProps` says which of the four edges are held when the frame changes size; `hCenter` / `vCenter` centre it |
+| `ROW` | 1,047 | 12 columns. `bbox.left` is the starting column and `bbox.width` the span (`{"left":0,"width":9}`); `bbox.height` in px; `setting.heightMode: "fit"` fills the row |
+| `COLUMN` | 688 | Stacked. `bbox.width` and `bbox.height` in px or %; the layout's `setting.padding` is `{ "number": [t, r, b, l], "unit": "px" }` |
+| `FLOW` | 107 | Not yet read |
+| `GRID` | 57 | Not yet read |
+| `FLEX_ROW` | 12 | Not yet read |
+| `ACCORDION` | 6 | Not yet read |
+
+## 5. Widgets
+
+Every widget is `{ "id", "uri", "version", "label"?, "config", "style"?, "layouts"?, "useDataSources"?,
+"useMapWidgetIds"?, "outputDataSources"?, "dataActions"? }`. The `uri` names its kind, `widgets/<group>/<name>/`. A
+widget that holds others — a layout widget, a map, a list, a sidebar — names its layouts by slot and size:
+`"layouts": { "DEFAULT": { "LARGE": "layout_27" } }`; a sidebar has `FIRST` and `SECOND`.
+
+### 5.1 The first set (ADR-361 §5.4)
+
+| Widget (`uri`) | Count | Configuration, as observed |
+|---|---|---|
+| `layout/fixed` | 346 | none; its `DEFAULT` layout is `FIXED` |
+| `layout/row` | 1,047 | `space` (px), `style.padding` |
+| `layout/column` | 673 | `space` (a number, or `{distance, unit}`), `style.padding`, `style.justifyContent`, `style.alignItems` |
+| `layout/sidebar` | 47 | `direction` (`HORIZONTAL`/`VERTICAL`), `collapseSide` (`FIRST`/`SECOND`), `size`, `overlay`, `resizable`, `defaultState`, `divider`, `toggleBtn` |
+| `common/text` | 1,484 | `text` (HTML), `placeholder` (HTML), `style.verticalAlign`, `style.wrap`, `tooltip` |
+| `common/image` | 664 | `functionConfig.imageParam.url`, `altText`, `toolTip`, `linkParam`, `scale`, `imageFillMode`; `styleConfig` |
+| `common/button` | 343 | `functionConfig.text`, `functionConfig.icon` (inline SVG, `position`), `functionConfig.linkParam`; `styleConfig.useCustom`, `customStyle` per state |
+| `common/divider` | 129 | `direction` (`Horizontal`/`Vertical`), `strokeStyle {type, color, size}`, `pointStart`, `pointEnd` |
+| `common/embed` | 2 | `embedType` (`url` …) |
+| `arcgis/arcgis-map` | 67 | `toolConfig` (`canZoom`, `canHome`, `canSearch`, `canNavigation`, `canBaseMap` …), `isUseCustomMapState`, `initialMapState {viewPoint, extent, rotation, viewType}`, `initialMapDataSourceID`, `disableScroll`; `useDataSources` names the web map |
+| `arcgis/legend` | 13 | `useMapWidgetIds`; `respectLayerDefinitionExp` |
+| `arcgis/map-layers` | 12 | `useMapWidgetIds`; `useMapWidget` |
+| `arcgis/bookmark` | 40 | `useMapWidgetIds`; `bookmarks[]` with `name`, `title`, `extent`, `viewpoint`, a snapshot image; display settings (`templateType`, `direction`, `itemWidth`, `itemHeight` …) |
+| `common/search` | 13 | `sourceType` (`MapCentric` …), `datasourceConfig[]`, `maxSuggestions`, `resultMaxNumber`, `searchResultView`, `hint` |
+| `common/table` | 27 | `layersConfig[]`, each with `useDataSource`, `tableFields[]` (`name`, `alias`, `visible`, `editAuthority`), `enableSearch`, `enableEdit`, `selectMode`; `arrangeType` (`TABS` …) |
+| `common/list` | 27 | `cardConfigs` (`DEFAULT`/`HOVER`/`SELECTED`, each with a per-size `cardSize`), `layoutType`, `direction`, `itemsPerPage`, `pageStyle`, `sorts`, `filters`, `searchFields`; a card's content is a layout of widgets bound to the record |
+| `common/chart` | 57 | `template` (`pie` …) and `webChart`: a `dataSource.query` with `groupByFieldsForStatistics` and `outStatistics`, and `series[]` of `pieSeries` / `barSeries` / `lineSeries` with `x`, `y`, symbols and labels. The same series vocabulary Studio's dashboard runtime already draws (ADR-320) |
+
+### 5.2 Data sources
+
+```json
+"dataSources": { "dataSource_1": { "id": "dataSource_1", "type": "WEB_MAP", "itemId": "2b48…",
+                                   "portalUrl": "https://…/portal", "sourceLabel": "…" } }
+```
+
+A widget names what it reads in `useDataSources[]`: `{ dataSourceId, mainDataSourceId, rootDataSourceId, fields? }`. A
+layer inside a web map is `<root id>-<layer id>` (`dataSource_1-1954901eadb-layer-3`). A widget that makes data — a
+chart's statistics — declares it in `outputDataSources` and at the top level as `type: FEATURE_LAYER` with
+`isOutputFromWidget: true` and `originDataSources`.
+
+## 6. Not yet read
+
+Views and sections (`views`, `sections`), dialogs, `messageConfigs` (the messages and actions between widgets),
+`dataActions`, `screenGroups` / `screens`, `pageStructure`, `widgetsManifest`, and the layout types marked above. Each
+is added here when the widget that needs it is built.
