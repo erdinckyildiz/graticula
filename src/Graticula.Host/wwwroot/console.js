@@ -578,7 +578,7 @@ async function loadGroups() {
           ? `<div class="val" style="font-weight:400">${h(g.name)}</div>` : ""}</td>
         <td class="val" data-l="Members may"><span>${g.itemUpdate === "allItems"
           ? "edit every item"
-          : g.itemUpdate === "ownItems" ? "edit their own" : "read"}</span></td>
+          : g.itemUpdate === "ownItems" ? "edit their own" : "read items"}</span></td>
         <td data-l="You are">${g.standing === "member"
           ? `<span class="val">member</span>`
           : g.standing === "outside"
@@ -41458,6 +41458,13 @@ function homeThumb(i) {
   return `<div class="thumb empty"></div>`;
 }
 
+/** A group's two letters: the first of each of its first two words, upper-cased as the page's language does. */
+function homeInitials(text) {
+  const words = String(text || "?").trim().split(/[\s_\-]+/).filter(Boolean);
+  const letters = words.length > 1 ? Array.from(words[0])[0] + Array.from(words[1])[0] : Array.from(words[0] || "?").slice(0, 2).join("");
+  return letters.toLocaleUpperCase(document.documentElement.lang || undefined);
+}
+
 /** One item as a home card: its picture, its title, what it is and whose. */
 function homeCard(i) {
   const title = i.map || i.doc || i.toolbox ? i.name : titleOfItem(i);
@@ -41484,15 +41491,15 @@ function drawHome(org, groups) {
   $("homeMine").innerHTML = mine.length ? mine.map(homeCard).join("")
     : `<li class="homeempty">Nothing of yours yet. What you make or add appears here first.</li>`;
   $("homeShared").innerHTML = shared.length ? shared.map(homeCard).join("")
-    : `<li class="homeempty">Nobody else has shared anything with the organization yet.</li>`;
+    : `<li class="homeempty">Nobody else has shared anything with the organization yet. What you share appears on their Home. <a href="#/content/mine">Share an item</a></li>`;
 
   const plural = (n, word) => `${num(n)} ${word}${n === 1 ? "" : "s"}`;
   // A group the reader is in, as Groups' *My groups* has them: any standing but outside.
   const joined = groups.filter(g => g.standing && g.standing !== "outside").slice(0, 6);
   const shownGroups = joined.map(g => `<li class="homegroup"><a href="#/group/${encodeURIComponent(g.name)}">
-      <span class="homegroupmark" aria-hidden="true">${h(String(g.title || g.name).trim().slice(0, 2).toUpperCase())}</span>
+      <span class="homegroupmark" aria-hidden="true">${h(homeInitials(g.title || g.name))}</span>
       <span class="homegrouptext"><span class="homegrouptitle" translate="no">${h(g.title || g.name)}</span>
-      <span class="homegroupmeta">${plural(Number(g.members || 0), "member")} · ${plural(Number(g.items || 0), "item")}</span></span></a></li>`);
+      <span class="homegroupmeta"><span>${plural(Number(g.members || 0), "member")}</span> · <span>${plural(Number(g.items || 0), "item")}</span></span></span></a></li>`);
   $("homeGroups").innerHTML = shownGroups.length ? shownGroups.join("")
     : `<li class="homeempty">You are in no group yet. <a href="#/groups">Find one to join</a></li>`;
 
@@ -44886,12 +44893,13 @@ new MutationObserver(drawAccountLabels).observe($("factorNotice"), { attributes:
 function drawAccountLabels() {
   const state = document.body.dataset.health;
   const bad = state && state !== "ok" ? document.body.dataset.healthWord : "";
-  const notes = [];
-  if (bad) notes.push(`server health: ${bad}`);
-  if (!$("factorNotice").hidden) notes.push("two-step sign-in is off");
-  const tail = notes.length ? `, ${notes.join(", ")}` : "";
-  $("barAvatar").setAttribute("aria-label", `Account${tail}`);
-  $("userMenu").querySelector("summary").setAttribute("aria-label", `Your account${tail}`);
+  const off = !$("factorNotice").hidden;
+  // Whole sentences, each one a catalogue entry: a name built from pieces was left half in English (ux review).
+  $("barAvatar").setAttribute("aria-label", bad && off ? `Account, server health: ${bad}, two-step sign-in is off`
+    : bad ? `Account, server health: ${bad}` : off ? "Account, two-step sign-in is off" : "Account");
+  $("userMenu").querySelector("summary").setAttribute("aria-label", bad && off
+    ? `Your account, server health: ${bad}, two-step sign-in is off`
+    : bad ? `Your account, server health: ${bad}` : off ? "Your account, two-step sign-in is off" : "Your account");
 }
 
 /** A reader who may not read the server's health has no dot for it. */

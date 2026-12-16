@@ -104,7 +104,10 @@ its iconography are its own. Studio keeps its blue ([GRATICULA-HYBRID.md](../des
    others shared with the organization, a group or the public; and the reader's groups. It invents no *featured* list,
    because nothing here can choose one.
 6. **The page band.** Content and Groups are headed by a band in Studio's accent, with the page's name on the left and
-   its scopes as tabs on the right. On a phone the head is as before and the scopes are in the filter sheet.
+   its scopes as tabs on the right. On a phone the head is as before and the scopes are in the filter sheet. Below
+   1,100 pixels the title takes the band's first row and the tabs its second, because Content's five scopes do not fit
+   beside the title in every language. The current tab is marked by a white bar under it as well as by its ground and
+   weight. On Groups the band is the page's width and the search and New group sit under it.
 7. **The top bar fits six entries** from 721 pixels up: the search box narrows, the Assistant button becomes its icon
    below 1,240 pixels, and below 940 pixels the mark stands for the product's name.
 
@@ -155,6 +158,17 @@ None recorded.
 
 1. **The owner confirms or rejects the seven `INFERRED` points of §5.**
 2. **A design review of Home, the cards and the band, in light and dark, at desktop, tablet and phone widths**, with
-   every finding fixed or answered.
+   every finding fixed or answered. **DISCHARGED 2026-12-16** — three ux-designer reviews on the local fixture (Home;
+   Content's band and cards; Groups and the top bar), each with the verdict *rework*, then fixed and measured again.
+   Fixed: a Turkish plural that swallowed the text after it, focus rings on the Home banner, Home cards, content-card
+   pictures and group cards, the Groups band squeezed beside its toolbar (192 pixels wide at 1,024), the band's scopes
+   cut at 800 pixels, the current tab told apart only by weight in dark, scope counts and the pressed List/Cards
+   button below contrast, "Organization" cut in the top bar at 721–800 pixels, the select-all word that was not the
+   checkbox's label, no card-level mark on a ticked card, group-card labels left in English, and two names built from
+   pieces that stayed half English (the account button, a group's *read items*). Answered, not changed: the selection
+   box covers a corner of a drawing, which is decoration while the box is a control in a fixed place; a sparse layer's
+   picture stays 3:2, the list's ratio, because the graticule is the point of an empty one; the folder chips above the
+   list below 1,100 pixels and a 12-pixel sideways scroll from the two-step notice below 760 pixels came before this
+   decision and are not its.
 3. **The Organization pages take the band too**, or the owner decides they should not. They have a strip of their own
    (Members, Settings) that is drawn by `drawSubpages`, and were left as they were.

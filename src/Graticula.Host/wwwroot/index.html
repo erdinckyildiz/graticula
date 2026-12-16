@@ -857,7 +857,7 @@
     <div class="panel widetable" id="contentTable">
       <table>
         <thead><tr>
-          <th class="tick"><input type="checkbox" id="contentPickAll" aria-label="Select every item of yours shown"></th>
+          <th class="tick"><label><input type="checkbox" id="contentPickAll" aria-label="Select all items of yours shown"><span class="tickword">Select all</span></label></th>
           <th colspan="2">Title</th><th class="col">Type</th><th class="col">Shared with</th><th><span class="sr-only">Actions</span></th>
         </tr></thead>
         <tbody id="contentRows"></tbody>
@@ -2264,7 +2264,7 @@
         <h1 id="homeOrg" translate="no" tabindex="-1"></h1>
         <p id="homeAbout" translate="no"></p>
         <form id="homeSearch" role="search">
-          <input type="search" id="homeQ" placeholder="Search for maps, layers, apps and groups" aria-label="Search Studio" autocomplete="off">
+          <input type="search" id="homeQ" placeholder="Search for maps, layers, apps and groups" aria-label="Search this organization's content" autocomplete="off">
           <button type="submit" class="primary">Search</button>
         </form>
       </div>
@@ -2275,7 +2275,7 @@
       <ul class="homecards" id="homeMine"></ul>
     </section>
     <section class="homeshelf" aria-labelledby="homeSharedTitle">
-      <div class="homeshelfhead"><h2 id="homeSharedTitle">Recently shared in your organization</h2><a href="#/content/organization">All of it</a></div>
+      <div class="homeshelfhead"><h2 id="homeSharedTitle">Recently shared in your organization</h2><a href="#/content/organization">All organization content</a></div>
       <ul class="homecards" id="homeShared"></ul>
     </section>
     <section class="homeshelf" aria-labelledby="homeGroupsTitle">

@@ -7281,6 +7281,13 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   :root header #globalSearch input { width: 200px; max-width: 22vw; }
   html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 12px; padding: 0 12px; }
 }
+/* Below 800 pixels the six tabs need about fifty pixels more (ux review: "Organization" was cut at 768): after the rules
+   above, which have the same weight. */
+@media (min-width: 721px) and (max-width: 800px) {
+  html:root header #globalSearch input { width: 86px; max-width: 12vw; }
+  html:root header #tabs a[data-tab], html:root header #tabs a[data-link] { padding: 0 4px; }
+  html:root header:has(#utilbar), html:root header:has(#globalSearch:not([hidden])) { column-gap: 8px; }
+}
 
 /* ── An item on a wide window (the redesign of 2026-11-02): no breadcrumb, a small thumbnail with a pencil, a title and one
       meta line, Open in Map Viewer / Share / ⋯ at the right, the tabs under it; Description and Layers on the left, Item
@@ -7963,6 +7970,8 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
 .viewtoggle .iconbtn svg { width: 18px; height: 18px; }
 .viewtoggle .iconbtn:hover { color: var(--ink); background: var(--surface-2); }
 .viewtoggle .iconbtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft, var(--surface-2)); }
+:root[data-theme="dark"] .viewtoggle .iconbtn[aria-pressed="true"] { color: #6aa6ff; }
+th.tick .tickword { display: none; }
 @media (max-width: 720px) { .viewtoggle { display: none; } }
 @media (min-width: 721px) {
   #view-content #contentTable.cards { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
@@ -7971,7 +7980,13 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   #contentTable.cards thead tr { display: flex; align-items: center; min-height: 40px; }
   #contentTable.cards thead th { display: none; padding: 0; border: 0; }
   #contentTable.cards thead th.tick { display: flex; align-items: center; width: auto; padding-inline-start: 4px; }
-  #contentTable.cards thead th.tick::after { content: "Select all"; margin-inline-start: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  #contentTable.cards thead th.tick { background: none; }
+  #contentTable.cards thead th.tick .tickword { display: inline; margin-inline-start: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  #contentTable.cards thead th.tick > label { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; }
+  /* The picture is a link and a tab stop; the list view rings its image, which the card has flattened (ux review). */
+  #contentTable.cards .thumblink:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  #contentTable.cards #contentRows tr.mediarow:has(td.tick input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #contentTable.cards .pill.withicon { display: inline-flex; align-items: center; gap: 5px; }
   #contentTable.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; }
   #contentTable.cards #contentRows tr.mediarow {
     display: grid; grid-template-columns: minmax(0, 1fr) 40px; grid-template-rows: auto 1fr; position: relative;
@@ -8021,8 +8036,8 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
     border: 0; border-radius: 0; background: none; color: rgba(255, 255, 255, .94); white-space: nowrap; text-decoration: none; font-size: 14.5px; }
   #view-content > .pagehead > #contentScopes a:hover { background: rgba(0, 0, 0, .12); }
   #view-content > .pagehead > #contentScopes a[aria-current="page"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600;
-    box-shadow: none; }
-  #view-content > .pagehead > #contentScopes a .count { color: rgba(255, 255, 255, .8); font-size: 12.5px; }
+    box-shadow: inset 0 -3px 0 #fff; }
+  #view-content > .pagehead > #contentScopes a .count { color: rgba(255, 255, 255, .94); font-size: 12.5px; }
   #view-content > .pagehead > #contentScopes a[aria-current="page"] .count { color: #fff; }
   #view-content > .pagehead > #contentScopes a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
   /* Groups: the scope switch becomes the band's tabs. */
@@ -8031,8 +8046,29 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   #view-groups > .pagehead > #groupScope button { min-height: 60px; padding: 0 18px; border: 0; border-radius: 0; background: none;
     color: rgba(255, 255, 255, .94); font: inherit; font-size: 14.5px; box-shadow: none; cursor: pointer; }
   #view-groups > .pagehead > #groupScope button:hover { background: rgba(0, 0, 0, .12); }
-  #view-groups > .pagehead > #groupScope button[aria-pressed="true"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600; }
+  #view-groups > .pagehead > #groupScope button[aria-pressed="true"] { background: rgba(0, 0, 0, .28); color: #fff; font-weight: 600;
+    box-shadow: inset 0 -3px 0 #fff; }
+  /* Groups: the band is the page's width, as Content's is; the search and New group go under it, at the right. The older
+     rule put the head and the toolbar on one row and left the band the remainder (ux review: 192 pixels at 1,024). */
+  :root #view-groups.on > .pagehead { grid-column: 1 / -1; grid-row: 1; }
+  :root #view-groups.on > .toolbar { grid-column: 1 / -1; grid-row: 2; }
+  :root #view-groups > .pagehead > #groupScope { align-self: stretch; margin-inline-start: 0; flex: 0 1 auto; min-width: 0;
+    overflow-x: auto; scrollbar-width: thin; }
+  /* A dark band is too dark to darken: there the current tab and hover are lighter. */
+  :root[data-theme="dark"] #view-content > .pagehead > #contentScopes a[aria-current="page"],
+  :root[data-theme="dark"] #view-groups > .pagehead > #groupScope button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+  :root[data-theme="dark"] #view-content > .pagehead > #contentScopes a:hover,
+  :root[data-theme="dark"] #view-groups > .pagehead > #groupScope button:hover { background: rgba(255, 255, 255, .08); }
   #view-groups > .pagehead > #groupScope button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+}
+/* Below 1,100 pixels the title and the tabs do not fit one row in every language (Content's five are 755 pixels in English,
+   791 in Turkish): the title takes the band's first row and the tabs its second, wrapping rather than hiding one. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  :root :is(#view-content, #view-groups) > .pagehead { flex-wrap: wrap; padding: 0; min-height: 0; }
+  :root :is(#view-content, #view-groups) > .pagehead > div:first-child { flex: 1 1 100%; padding: 14px 20px 4px; }
+  :root #view-content > .pagehead > #contentScopes, :root #view-groups > .pagehead > #groupScope { flex: 1 1 100%; flex-wrap: wrap;
+    overflow: visible; padding-inline: 6px; }
+  :root #view-content > .pagehead > #contentScopes a, :root #view-groups > .pagehead > #groupScope button { min-height: 44px; padding: 0 14px; }
 }
 :root[data-theme="dark"] { --band: #12305f; }
 /* The phone's place for the scopes lays them out as a child of the sheet. */
@@ -8045,12 +8081,15 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   #groupsTable.cards table, #groupsTable.cards tbody { display: block; width: 100%; min-width: 0; }
   #groupsTable.cards thead { display: none; }
   #groupsTable.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
-  #groupsTable.cards #groupRows tr.pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px;
+  #groupsTable.cards #groupRows tr.pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 4px;
     padding: 0 0 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); overflow: hidden;
     transition: box-shadow .15s, border-color .15s; }
   #groupsTable.cards #groupRows tr.pick:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
   #groupsTable.cards #groupRows td { display: block; padding: 0 14px; border: 0; min-width: 0; text-align: start; font-size: 13px; }
-  #groupsTable.cards #groupRows td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--muted); }
+  #groupsTable.cards #groupRows td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--muted); }
+  #groupsTable.cards #groupRows td[data-l-t]::before { content: attr(data-l-t); }
+  #groupsTable.cards #groupRows tr.pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #groupsTable.cards #groupRows td[data-l="Members may"] { grid-column: span 2; }
   #groupsTable.cards #groupRows td.name { grid-column: 1 / -1; padding: 0 0 4px; }
   #groupsTable.cards #groupRows td.name > a { display: block; padding: 10px 14px 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
   #groupsTable.cards #groupRows td.name > .val { padding: 0 14px; }
@@ -8073,13 +8112,14 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
     repeating-linear-gradient(90deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 48px),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 48px); }
 .homebannerin { max-width: 760px; margin: 0 auto; text-align: center; }
+.homebanner :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .homebanner h1 { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: #fff; }
 .homebanner p { margin: 8px 0 0; font-size: 15px; color: rgba(255, 255, 255, .82); }
 #homeSearch { display: flex; gap: 8px; margin-top: 24px; }
 #homeSearch input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; font: inherit; font-size: 15px; border: 0;
   border-radius: var(--round); background: #fff; color: #142033; }
 #homeSearch button { height: 44px; padding: 0 20px; }
-.homecreate { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 28px; }
+.homecreate { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 12px; margin-bottom: 28px; }
 .homecreatetile { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--rule); border-radius: var(--round-lg);
   background: var(--surface); color: var(--ink); text-decoration: none; }
 .homecreatetile:hover { border-color: var(--accent); }
@@ -8097,9 +8137,10 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   overflow: hidden; transition: box-shadow .15s, border-color .15s; }
 .homecard:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
 .homecard > a { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
-.homecard > a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.homecard > a:focus-visible { outline: none; }
+.homecard:has(> a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .homecardpic .thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--rule); }
-.homecardtitle { padding: 10px 12px 0; font-weight: 600; color: var(--accent-ink, var(--accent)); overflow-wrap: anywhere; }
+.homecardtitle { padding: 10px 12px 2px; font-weight: 600; color: var(--accent-ink, var(--accent)); overflow-wrap: anywhere; }
 .homecard > a:hover .homecardtitle { text-decoration: underline; }
 .homecardmeta { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 4px 12px 12px; font-size: 12.5px; color: var(--muted); }
 .homegroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -8119,6 +8160,9 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
   .homecards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .homebanner h1 { font-size: 24px; }
   #homeSearch button { padding: 0 14px; }
+  .homecreate { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+  .homecreatetile { padding: 10px; align-items: center; }
+  .homecreatetext span { display: none; }
 }
 
 /* The 44-pixel title link makes a group's or a member's card taller; the card's padding gives the height back, so a row is still two lines. */
