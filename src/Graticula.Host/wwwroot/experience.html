@@ -135,6 +135,28 @@
   .xbNav.steps { display: flex; align-items: center; gap: 8px; height: 100%; }
   .xbNav.steps button { border-color: var(--light-400); }
   .xbStepAt { flex: 1 1 auto; text-align: center; }
+  /* Cards (ADR-361 §5.16): their look as variables, so the pointed-at state falls back to the resting one. */
+  .xbCard { box-sizing: border-box; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: 4px;
+    background: var(--xb-bg, transparent); border: var(--xb-border, 0 solid transparent); box-shadow: var(--xb-shadow, none); }
+  .xbCard.lit:hover, .xbCard.lit:focus-within, a:focus-visible > .xbCard.lit { background: var(--xb-hbg, var(--xb-bg, transparent));
+    border: var(--xb-hborder, var(--xb-border, 0 solid transparent)); box-shadow: var(--xb-hshadow, var(--xb-shadow, none)); }
+  .xbCardFace, .xbCardFace > .xbLayout { width: 100%; height: 100%; }
+  .xbCard.swaps > .hover { display: none; }
+  .xbCard.swaps:hover > .rest, .xbCard.swaps:focus-within > .rest, a:focus-visible > .xbCard.swaps > .rest { display: none; }
+  .xbCard.swaps:hover > .hover, .xbCard.swaps:focus-within > .hover, a:focus-visible > .xbCard.swaps > .hover { display: block; }
+  .xbWidget > a, .xbWidget > button.xbOpens { display: block; width: 100%; height: 100%; color: inherit; text-decoration: none; }
+  /* Share (ADR-361 §5.16). */
+  .xbShare { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 4px; display: flex; flex-direction: column; gap: 6px; }
+  .xbShareTools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .xbShareTools > button, .xbShareTools > a, .xbShareOpen, .xbSharePanel button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--dark-300);
+    border-radius: 4px; background: var(--white); color: var(--dark-800); font: inherit; text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; }
+  .xbShareTools > a:hover, .xbShareTools > button:hover { background: var(--light-300); }
+  .xbShareTools > *:focus-visible, .xbShareOpen:focus-visible, .xbSharePanel button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbSharePanel { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .xbShareBox { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; }
+  .xbShareSays { margin: 0; }
+  .xbShareDialog { width: min(420px, 96vw); }
+  .xbShareDialog .xbDialogBody { box-sizing: border-box; height: auto; padding: 44px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
   .xbOpens { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; }
   .xbOpens:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   dialog.xbDialog { position: fixed; padding: 0; border: 1px solid var(--light-300); border-radius: 6px; background: var(--light);

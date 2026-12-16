@@ -231,8 +231,58 @@
     "common/text", "common/image", "common/button", "common/divider", "common/embed",
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
-    "common/navigator",
+    "common/navigator", "common/card", "common/share",
   ]);
+
+  /** What the Share widget offers, in Studio's order (format §5.8). */
+  const SHARE_ITEMS = ["sharelink", "email", "qrcode", "embed", "facebook", "twitter", "linkedin", "pinterest"];
+
+  /** The items a Share widget shows in its mode (`INLINE` or `POPUP`): those its list enables, or a link alone. */
+  function shareItems(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const mode = c.uiMode === "POPUP" ? c.popup : c.inline;
+    const list = isObject(mode) && Array.isArray(mode.items) ? mode.items : null;
+    if (!list) return ["sharelink"];
+    return list.filter(i => isObject(i) && i.enable !== false).map(i => String(i.id)).filter(id => SHARE_ITEMS.includes(id));
+  }
+
+  /** Where each social item shares an address, by its public share address (format §5.8). */
+  function shareTarget(id, url, title) {
+    const u = encodeURIComponent(url), tt = encodeURIComponent(title || "");
+    switch (id) {
+      case "email": return `mailto:?subject=${tt}&body=${u}`;
+      case "facebook": return `https://www.facebook.com/sharer/sharer.php?u=${u}`;
+      case "twitter": return `https://x.com/intent/tweet?url=${u}&text=${tt}`;
+      case "linkedin": return `https://www.linkedin.com/sharing/share-offsite/?url=${u}`;
+      case "pinterest": return `https://www.pinterest.com/pin/create/button/?url=${u}&description=${tt}`;
+      default: return null;
+    }
+  }
+
+  /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
+  const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
+    "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark"]);
+
+  /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
+  function holdsControls(model, widget, seen = new Set()) {
+    if (!isObject(widget) || seen.has(widget.id)) return false;
+    seen.add(widget.id);
+    for (const slot of Object.values(isObject(widget.layouts) ? widget.layouts : {})) {
+      for (const lid of Object.values(isObject(slot) ? slot : {})) {
+        for (const el of elements(model.layouts[lid])) {
+          if (el.sectionId) return true;
+          const w = el.widgetId ? model.widgets[el.widgetId] : null;
+          if (!isObject(w)) continue;
+          const kind = kindOf(w.uri), c = isObject(w.config) ? w.config : {};
+          if (CONTROLS.has(kind)) return true;
+          if (kind === "common/text" && /<a\b/i.test(String(c.text || ""))) return true;
+          if (kind === "common/image" && isObject(c.functionConfig) && isObject(c.functionConfig.linkParam) && c.functionConfig.linkParam.linkType && c.functionConfig.linkParam.linkType !== "NONE") return true;
+          if (holdsControls(model, w, seen)) return true;
+        }
+      }
+    }
+    return false;
+  }
 
   /** A widget's kind as a reader would name it, for a box saying it is not drawn here yet. */
   function kindName(kind) {
@@ -873,6 +923,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
+    SHARE_ITEMS, shareItems, shareTarget, holdsControls,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

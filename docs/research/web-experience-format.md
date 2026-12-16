@@ -215,6 +215,26 @@ section it changes and `data.views` its views; every one observed is `type: "AUT
 `underline` or `tertiary`; `vertical` turns it down the page; `standard` carries `scrollable`, `textAlign`, `gap`,
 `showText`, `showIcon` and `iconPosition`; `variant` (35) and `advanced` restyle it.
 
+### 5.7 Card (`common/card`)
+
+189 in 28 templates. A card holds a layout of its own in `layouts.DEFAULT`, and 124 hold a second in `layouts.HOVER`;
+every one of those layouts is `FIXED`, and between them they hold texts (476), images (234), buttons (144), dividers,
+four maps and three fixed layouts. The configuration describes the frame in two states, `DEFAULT` and `HOVER`, each
+`{ enable, backgroundStyle: { border: { type, color, width }, background: { color, fillType, image: { url } },
+boxShadow? } }`; `HOVER.enable` (95 of 189) turns the second state on. The rest is the builder's: `itemStyle` (`STYLE0`
+… `STYLE8`, the preset it started from), `direction` (`Horizontal` 181, `Vertical` 8), `isItemStyleConfirm`,
+`isOpenAdvabceSetting` (sic), `isInitialed`, `transitionInfo`, `cardLayout` (`Auto`, 65), and 40 carry `widgetWidth` /
+`widgetHeight`. A card may link (`linkParam`, 51): to a view (23), a page (16), or nowhere (`NONE`, 12).
+
+### 5.8 Share (`common/share`)
+
+Forty in 32 templates: `{ uiMode, popup: { icon, items, tooltip }, inline: { items, design } }`. `uiMode` is `INLINE`
+(the tools in a row) or `POPUP` (one button that opens them); each mode keeps its own list of
+`{ id, enable }` — `sharelink`, `qrcode`, `email`, `embed`, `facebook`, `twitter`, `pinterest`, `linkedin`. `inline.design`
+carries `direction`, `hideLabel`, `btnRad`, `btnColor`, `iconColor`, `size` and `labelColor`; 4 widgets carry
+`offPanel` at the widget's level. The social items are the sites' public share addresses, with the experience's
+address as their parameter.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

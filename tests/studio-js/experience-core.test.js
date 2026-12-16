@@ -136,10 +136,11 @@ test("the map, table and chart become dashboard widgets with the experience's id
   assert.equal(raw.desktopView.layout.rootElement.elements.length, 3);
 });
 
-test("the widgets ADR-361 draws are the first set; a share widget is not", () => {
+test("the widgets ADR-361 draws are the first set; a route-event widget is not", () => {
   assert.ok(X.FIRST_SET.has("common/text"));
   assert.ok(X.FIRST_SET.has("arcgis/arcgis-map"));
-  assert.ok(!X.FIRST_SET.has("common/share"));
+  assert.ok(X.FIRST_SET.has("common/share"));
+  assert.ok(!X.FIRST_SET.has("lrs/add-point-event"));
   assert.equal(X.kindOf("widgets/common/share/"), "common/share");
   assert.equal(X.kindName("arcgis/arcgis-map"), "Map");
   assert.equal(X.kindName("common/feature-report"), "Survey123");
@@ -397,4 +398,33 @@ test("a phone stacks a section as it stacks a widget", () => {
   } }, { text: { uri: "widgets/common/text/" } });
   assert.deepEqual(order.map(e => e.sectionId || e.widgetId), ["section_0", "text"]);
   assert.equal(order[0].stackHeight, "max(120px, 50vh)");
+});
+
+test("a share widget offers what its mode's list enables, and shares by each site's public address", () => {
+  const w = { config: { uiMode: "INLINE", inline: { items: [{ id: "facebook", enable: false }, { id: "qrcode", enable: true }, { id: "sharelink", enable: true }, { id: "mystery", enable: true }] },
+    popup: { items: [{ id: "email", enable: true }] } } };
+  assert.deepEqual(X.shareItems(w), ["qrcode", "sharelink"], "in the list's order, known ones only");
+  w.config.uiMode = "POPUP";
+  assert.deepEqual(X.shareItems(w), ["email"]);
+  assert.deepEqual(X.shareItems({ config: {} }), ["sharelink"], "a widget with no list still shares its link");
+  const url = "https://h.example/studio/experience.html?id=a b";
+  assert.equal(X.shareTarget("email", url, "T & U"), "mailto:?subject=T%20%26%20U&body=https%3A%2F%2Fh.example%2Fstudio%2Fexperience.html%3Fid%3Da%20b");
+  assert.match(X.shareTarget("facebook", url), /^https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=https%3A/);
+  assert.match(X.shareTarget("twitter", url, "T"), /^https:\/\/x\.com\/intent\/tweet\?url=.*&text=T$/);
+  assert.equal(X.shareTarget("qrcode", url), null, "a tool, not an address");
+});
+
+test("a card's link is not drawn round a control it holds", () => {
+  const raw = { widgets: {
+    card: { id: "card", uri: "widgets/common/card/", layouts: { DEFAULT: { LARGE: "l1" } } },
+    t1: { id: "t1", uri: "widgets/common/text/", config: { text: "<p>Plain</p>" } },
+    t2: { id: "t2", uri: "widgets/common/text/", config: { text: "<p><a href='x'>link</a></p>" } },
+    b: { id: "b", uri: "widgets/common/button/", config: {} },
+  }, layouts: { l1: { type: "FIXED", content: { 0: { widgetId: "t1" } } } }, pages: {} };
+  const m = () => X.read(raw);
+  assert.equal(X.holdsControls(m(), raw.widgets.card), false);
+  raw.layouts.l1.content[1] = { widgetId: "t2" };
+  assert.equal(X.holdsControls(m(), raw.widgets.card), true, "a text with a link in it");
+  raw.layouts.l1.content = { 0: { widgetId: "b" } };
+  assert.equal(X.holdsControls(m(), raw.widgets.card), true, "a button");
 });

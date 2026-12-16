@@ -85,6 +85,7 @@
     filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
     views: new Map(),    // a section's id → the view it shows
     view: null,          // the builder's: the view being edited, { section, view, width, height }
+    held: null,          // the builder's: a widget's own layout being edited, { widget, slot, width, height }
     window: null,     // the builder's: the window being edited instead of a page
     editSize: "LARGE", // the builder's: the screen size being edited
     splashed: false,  // whether the windows that open with the experience have opened
@@ -637,6 +638,217 @@
     syncNav(nav);
   };
 
+  /** A card's frame in one state (`DEFAULT`, `HOVER`): its border, colour and shadow, as CSS for `.xbCard`'s variables. */
+  function cardLook(look) {
+    const s = isObj(look) && isObj(look.backgroundStyle) ? look.backgroundStyle : {};
+    const out = {};
+    const b = isObj(s.border) ? s.border : {};
+    const width = X.length(b.width);
+    if (width && width !== "0px") out.border = `${width} ${["solid", "dashed", "dotted"].includes(b.type) ? b.type : "solid"} ${colour(b.color) || "var(--light-400)"}`;
+    const bg = isObj(s.background) ? colour(s.background.color) : null;
+    if (bg) out.bg = bg;
+    const sh = isObj(s.boxShadow) ? s.boxShadow : {};
+    const shc = colour(sh.color);
+    if (shc) out.shadow = [sh.offsetX, sh.offsetY, sh.blur, sh.spread].map(v => X.length(v) || "0px").join(" ") + ` ${shc}`;
+    return out;
+  }
+
+  /**
+   * A Card (ADR-361 §5.16, format §5.7): a frame holding a layout of its own, and when its `HOVER` state is on, a second
+   * layout shown while it is pointed at or has the focus. A link (a page, a view, a window, an address) makes the whole
+   * card one, unless the card holds a control, which a link cannot hold.
+   */
+  DRAW["common/card"] = (w, frame) => {
+    const c = isObj(w.config) ? w.config : {};
+    const card = document.createElement("div");
+    card.className = "xbCard";
+    const set = (prefix, look) => { for (const [k, v] of Object.entries(cardLook(look))) card.style.setProperty(`--xb-${prefix}${k}`, v); };
+    set("", c.DEFAULT);
+    const hover = isObj(c.HOVER) && c.HOVER.enable === true;
+    if (hover) { card.classList.add("lit"); set("h", c.HOVER); }
+    const face = slot => {
+      const f = document.createElement("div");
+      f.className = `xbCardFace ${slot === "HOVER" ? "hover" : "rest"}`;
+      f.appendChild(drawLayout(X.widgetLayout(w, slot, state.size, state.model.mainSize), document.createElement("div"), w));
+      return f;
+    };
+    card.appendChild(face("DEFAULT"));
+    // The builder shows the card at rest; its pointed-at state is edited on its own.
+    if (hover && !state.designing && isObj(w.layouts) && w.layouts.HOVER) { card.classList.add("swaps"); card.appendChild(face("HOVER")); }
+    const lp = isObj(c.linkParam) && c.linkParam.linkType && c.linkParam.linkType !== "NONE" ? c.linkParam : null;
+    frame.appendChild(lp && !state.designing && !X.holdsControls(state.model, w) ? linked(card, lp) : card);
+  };
+
+  /** The address a Share widget gives: this experience as a reader opens it, on the page shown. */
+  function shareUrl() {
+    const page = state.page && state.page !== state.model.home ? `#page=${encodeURIComponent(state.page)}` : "";
+    return `${location.origin}${location.pathname}?id=${encodeURIComponent(ITEM_ID)}${page}`;
+  }
+
+  /** The QR encoder, loaded from this server once (the console's `qrcode.js`, vendored, MIT). */
+  let qrLoading = null;
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve(true);
+    if (!qrLoading) qrLoading = new Promise(done => {
+      const tag = document.createElement("script");
+      tag.src = "qrcode.js";
+      tag.onload = () => done(true);
+      tag.onerror = () => done(false);
+      document.head.appendChild(tag);
+    });
+    return qrLoading;
+  }
+
+  /** An address as a QR code: whole pixels per module and four of quiet zone, black on white, as a camera reads it. */
+  async function drawQr(holder, text) {
+    if (!await loadQr()) { holder.textContent = t("The QR code could not be drawn."); return; }
+    const qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount(), quiet = 4, side = n + 2 * quiet;
+    let d = "";
+    for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.isDark(row, col)) d += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+    holder.innerHTML = `<svg viewBox="0 0 ${side} ${side}" width="${side * 3}" height="${side * 3}" role="img" aria-label="${h(t("QR code of this experience's address"))}"`
+      + ` shape-rendering="crispEdges"><rect width="${side}" height="${side}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+
+  /** Copies text, saying so in `says`; where the browser refuses, the text is put in a box, selected, to copy by hand. */
+  async function copyText(text, says, box) {
+    try {
+      await navigator.clipboard.writeText(text);
+      says.textContent = t("Copied.");
+    } catch {
+      if (box) { box.hidden = false; box.select(); }
+      says.textContent = t("Copy it from the box: the browser did not allow it here.");
+    }
+  }
+
+  /** A small modal window for Share: its content filled once, Escape and × close it, the focus goes back to `opener`. */
+  function shareWindow(label, opener, fill) {
+    const dlg = document.createElement("dialog");
+    dlg.className = "xbDialog xbShareDialog";
+    dlg.setAttribute("aria-label", label);
+    const close = document.createElement("button");
+    close.type = "button"; close.className = "xbDialogClose"; close.textContent = "×"; close.setAttribute("aria-label", t("Close"));
+    close.addEventListener("click", () => dlg.close());
+    const body = document.createElement("div");
+    body.className = "xbDialogBody";
+    dlg.append(close, body);
+    dlg.addEventListener("close", () => { dlg.remove(); if (opener.isConnected) opener.focus(); });
+    dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+    fill(body);
+    ($("xbApp") || document.body).appendChild(dlg);
+    dlg.showModal();
+    close.focus();
+  }
+
+  /** A Share widget's tools in `host`: each item it enables, in its order (format §5.8). */
+  function shareTools(w, host, inWindow = false) {
+    const items = X.shareItems(w);
+    const url = shareUrl();
+    const title = state.item.title || "";
+    const tools = document.createElement("div");
+    tools.className = "xbShareTools";
+    const says = document.createElement("p");
+    says.className = "xbShareSays";
+    says.setAttribute("aria-live", "polite");
+    const more = [];
+    const names = { facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", pinterest: "Pinterest" };
+    for (const id of items) {
+      if (id === "sharelink") {
+        const box = document.createElement("input");
+        box.type = "text"; box.readOnly = true; box.value = url; box.hidden = true; box.className = "xbShareBox";
+        box.setAttribute("aria-label", t("Address of this experience"));
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = t("Copy link");
+        b.addEventListener("click", () => copyText(url, says, box));
+        tools.appendChild(b);
+        more.push(box);
+      } else if (id === "email" || names[id]) {
+        const a = document.createElement("a");
+        a.href = X.shareTarget(id, url, title);
+        if (id !== "email") { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        a.innerHTML = id === "email" ? h(t("Email")) : `<span translate="no">${h(names[id])}</span><span class="xbSr"> ${h(t("(opens in a new tab)"))}</span>`;
+        tools.appendChild(a);
+      } else if ((id === "qrcode" || id === "embed") && !inWindow) {
+        // In a row the widget is a strip: the code opens in a window of its own rather than inside it.
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("aria-haspopup", "dialog");
+        b.textContent = t(id === "qrcode" ? "QR code" : "Embed code");
+        b.addEventListener("click", () => shareWindow(t(id === "qrcode" ? "QR code" : "Embed code"), b, body => {
+          const panel = document.createElement("div");
+          panel.className = "xbSharePanel";
+          const said = document.createElement("p");
+          said.className = "xbShareSays";
+          said.setAttribute("aria-live", "polite");
+          body.append(panel, said);
+          sharePanel(id, panel, url, title, said);
+        }));
+        tools.appendChild(b);
+      } else if (id === "qrcode" || id === "embed") {
+        const panel = document.createElement("div");
+        panel.className = "xbSharePanel";
+        panel.id = `xbShare-${w.id}-${id}`;
+        panel.hidden = true;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("aria-expanded", "false");
+        b.setAttribute("aria-controls", panel.id);
+        b.textContent = t(id === "qrcode" ? "QR code" : "Embed code");
+        b.addEventListener("click", () => {
+          const open = panel.hidden;
+          panel.hidden = !open;
+          b.setAttribute("aria-expanded", String(open));
+          if (open && !panel.dataset.drawn) {
+            panel.dataset.drawn = "1";
+            sharePanel(id, panel, url, title, says);
+          }
+        });
+        tools.appendChild(b);
+        more.push(panel);
+      }
+    }
+    host.append(tools, ...more, says);
+  }
+
+  /** A QR code of the address, or the code that embeds it with a button to copy it, drawn into `panel`. */
+  function sharePanel(id, panel, url, title, says) {
+    if (id === "qrcode") { drawQr(panel, url); return; }
+    const code = `<iframe src="${url}" width="100%" height="600" frameborder="0" allowfullscreen title="${title.replace(/"/g, "&quot;")}"></iframe>`;
+    const area = document.createElement("textarea");
+    area.readOnly = true; area.rows = 4; area.value = code; area.className = "xbShareBox";
+    area.setAttribute("aria-label", t("Embed code"));
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = t("Copy the code");
+    copy.addEventListener("click", () => copyText(code, says, area));
+    panel.append(area, copy);
+  }
+
+  /** A Share widget (ADR-361 §5.16, format §5.8): its tools in a row (`INLINE`), or behind one Share button (`POPUP`). */
+  DRAW["common/share"] = (w, frame) => {
+    const c = isObj(w.config) ? w.config : {};
+    const label = D.stripTags(w.label || "") || t("Share");
+    const wrap = document.createElement("div");
+    wrap.className = "xbShare";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    if (c.uiMode === "POPUP") {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "xbShareOpen";
+      b.setAttribute("aria-haspopup", "dialog");
+      b.textContent = t("Share");
+      b.addEventListener("click", () => { if (!state.designing) shareWindow(label, b, body => shareTools(w, body, true)); });
+      wrap.appendChild(b);
+    } else {
+      shareTools(w, wrap);
+    }
+    frame.appendChild(wrap);
+  };
+
   DRAW["common/menu"] = (w, frame) => {
     const c = w.config || {};
     const nav = document.createElement("nav");
@@ -861,6 +1073,19 @@
     main.dataset.page = state.page;
     main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
     // The builder edits a window as it opens: its own layout at its own size, on the page's colour (ADR-361 §5.13).
+    // The builder edits what a widget holds — a card, a sidebar's pane, a row — at the size it has (ADR-361 §5.16).
+    const holder = state.designing && state.held && isObj(m.widgets[state.held.widget]) ? m.widgets[state.held.widget] : null;
+    if (holder) {
+      main.classList.add("xbAsWindow");
+      main.style.width = state.held.width || "600px";
+      main.style.height = state.held.height || "400px";
+      main.dataset.held = state.held.widget;
+      main.setAttribute("aria-label", D.stripTags(holder.label || "") || X.kindName(X.kindOf(holder.uri)));
+      main.appendChild(drawLayout(X.widgetLayout(holder, state.held.slot, "LARGE", "LARGE"), document.createElement("div"), holder));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
     // The builder edits a view of a section at the size the section has on the page (ADR-361 §5.15).
     const view = state.designing && state.view && isObj(m.views[state.view.view]) ? m.views[state.view.view] : null;
     if (view) {

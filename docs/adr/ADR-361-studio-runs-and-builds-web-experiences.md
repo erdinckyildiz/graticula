@@ -117,7 +117,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -217,6 +217,23 @@ read in §4, and grows as each widget is built.
     `transition` and `autoPlay` (a view that changes by itself needs a pause the format does not carry, WCAG 2.2.2), a
     view's own `MEDIUM` and `SMALL` layouts in the builder (the reader's page uses them when they exist), a view's
     background image, and a navigator's icons and `variant` styles.
+16. **Card and Share, and what a widget holds.** *(Added 2026-12-17.)* A **Card** (format §5.7) is a frame with a layout
+    of its own; when its pointed-at state is on, a second layout replaces the first while it is pointed at **or has the
+    focus**, so a keyboard reaches what a pointer does. Its link — a page, a view, a window, an address — makes the whole
+    card one link, unless the card holds a control or a link of its own, which a link cannot hold: then the link is kept
+    in the configuration and not drawn. **Share** (format §5.8) copies the reader's address (into a box to copy by hand
+    where the browser refuses), writes an email, opens the four sites' public share addresses in a new tab, and gives a
+    QR code — drawn by the encoder the console already vendors — and an embed code, each in a small window when the
+    tools are in a row, since a row is a strip; behind one Share button they open inside its window. Brand icons are
+    not drawn: every tool is named in words. A new Share widget offers the link, email and a QR code, with the social
+    sites and the embed code off until the author turns them on *(INFERRED (u): the templates' own defaults differ
+    from widget to widget, and sending a reader to a third party is the author's choice)*. **What a widget holds** is
+    edited on its own: a card's two faces, a sidebar's two panes, and a fixed, row or column layout widget's contents
+    open alone on the canvas at the widget's size, as a window and a view are, and widgets added go into them — which is
+    how an experience made in Portal, with its widgets inside such layouts, becomes editable here. A new card's
+    pointed-at layout starts empty: a copy would put the same widgets in two layouts. **Not done:** a card's background
+    image, its `itemStyle` presets and its transition; Share's `hideLabel`, colours and sizes; moving a widget inside a
+    row or a column (adding and removing work).
 
 ## 6. Consequences
 
@@ -271,10 +288,10 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(t) above, for the owner's confirmation.
-- The builder's first version (§5.3): dragging inside a `ROW` or `COLUMN`, a `ROW`'s
-  span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
-  of condition 4, not a new decision.
+- INFERRED (a)–(u) above, for the owner's confirmation.
+- The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
+  §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
+  is a step of condition 4, not a new decision.
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.

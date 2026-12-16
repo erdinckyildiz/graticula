@@ -54,6 +54,8 @@
     select: '<path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M12 10l7 3-3 1-1 3-3-7z"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
     section: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 19v-3h10v3"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',
+    card: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="12" height="6" rx="1"/><path d="M6 16h8"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
     navigator: '<rect x="3" y="9" width="5" height="6" rx="1"/><rect x="10" y="9" width="5" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M4 18h3"/>',
   };
 
@@ -69,6 +71,8 @@
       // A section is not a widget: an element of the page holding views (format §3.2, ADR-361 §5.15).
       { kind: "section", name: "Section", icon: "section", w: 50, h: 40 },
       { kind: "common/navigator", name: "Navigator", icon: "navigator", w: 40, h: 7 },
+      { kind: "common/card", name: "Card", icon: "card", w: 25, h: 30 },
+      { kind: "common/share", name: "Share", icon: "share", w: 30, h: 8 },
     ] },
     { group: "Map", items: [
       { kind: "arcgis/arcgis-map", name: "Map", icon: "map", w: 60, h: 60 },
@@ -107,6 +111,20 @@
       case "common/table": return { layersConfig: [], arrangeType: "TABS" };
       case "common/list": return { maxItems: 100, itemsPerPage: 10, direction: "VERTICAL", pageStyle: "SCROLL", space: 10 };
       case "common/chart": return { template: "bar", tools: { cursorEnable: true } };
+      // A card at rest with a light border, its pointed-at state off, as the templates' first style writes it (format §5.7).
+      case "common/card": return JSON.parse('{"DEFAULT":{"enable":true,"backgroundStyle":{"border":{"type":"solid","color":"var(--light-400)","width":"1px"},'
+        + '"background":{"color":"","fillType":"fit","image":{"url":""}}}},"HOVER":{"enable":false,"backgroundStyle":{"border":{"type":"solid",'
+        + '"color":"var(--light-400)","width":"1px"},"boxShadow":{"offsetX":"0px","offsetY":"2px","blur":"8px","spread":"0px","color":"rgba(0,0,0,0.2)"},'
+        + '"background":{"color":"","fillType":"fit","image":{"url":""}}}},"itemStyle":"STYLE0","direction":"Horizontal","isItemStyleConfirm":true,'
+        + '"isOpenAdvabceSetting":false,"isInitialed":true,"transitionInfo":{"transition":{"type":"None","direction":"H"},"oneByOneEffect":null},"cardLayout":"Auto"}');
+      // Share: a link, an email, a QR code; the social networks and the embed code off until the author turns them on
+      // (format §5.8, INFERRED (u)).
+      case "common/share": {
+        const on = new Set(["sharelink", "email", "qrcode"]);
+        const items = () => X.SHARE_ITEMS.map(id => ({ id, enable: on.has(id) }));
+        return { uiMode: "INLINE", popup: { icon: "", items: items(), tooltip: "" },
+          inline: { items: items(), design: { direction: "HORIZONTAL", hideLabel: false, btnRad: 0, btnColor: "", iconColor: "", size: "default", labelColor: "var(--dark)" } } };
+      }
       // The Navigator's defaults as the templates write them (format §5.6); its section is set when it is added.
       case "common/navigator": return JSON.parse('{"data":{"type":"AUTO","section":"","views":[]},"display":{"advanced":false,"vertical":false,'
         + '"type":"nav","navStyle":"default","standard":{"scrollable":true,"textAlign":"center","gap":"0px","showText":true,"showIcon":false,"iconPosition":"start"}}}');
@@ -127,6 +145,7 @@
 
   const raw = () => S.raw;
   const pageLayoutId = () => {
+    if (S.held) return raw().widgets[S.held.widget] ? X.widgetLayout(raw().widgets[S.held.widget], S.held.slot, "LARGE", "LARGE") : null;
     const v = S.view && isObject(raw().views) ? raw().views[S.view.view] : null;
     if (v) return X.layoutFor(v.layout, "LARGE", "LARGE");
     const d = S.window && isObject(raw().dialogs) ? raw().dialogs[S.window] : null;
@@ -137,7 +156,7 @@
   const size = () => S.editSize || "LARGE";
   /** Whether the page being edited follows a larger size's layout at the size shown, rather than having its own. */
   const following = () => {
-    if (S.window || S.view || size() === "LARGE") return false;
+    if (S.window || S.view || S.held || size() === "LARGE") return false;
     const p = raw().pages[S.page];
     return !(p && isObject(p.layout) && p.layout[size()]);
   };
@@ -249,6 +268,8 @@
     const same = widgetsOfKind(kind).length;
     const w = { id, uri: `widgets/${kind}/`, version: raw().exbVersion || "1.17.0", label: same ? `${authored(offer.name)} ${same + 1}` : authored(offer.name), config: freshConfig(kind) };
     if (FOLLOWS_MAP.has(kind)) { const map = widgetsOfKind("arcgis/arcgis-map")[0]; if (map) w.useMapWidgetIds = [map.id]; }
+    // A card holds a layout of its own, empty, FIXED as every template's is (format §5.7).
+    if (kind === "common/card") w.layouts = { DEFAULT: { LARGE: newLayout() } };
     // A navigator follows a section of the page it is added to, or else the experience's first (format §5.6).
     if (kind === "common/navigator") w.config.data.section = sectionsHere()[0] || Object.keys(isObject(raw().sections) ? raw().sections : {})[0] || "";
     raw().widgets[id] = w;
@@ -283,6 +304,54 @@
     const l = raw().layouts[lid];
     if (l && isObject(l.content)) for (const el of Object.values(l.content)) if (el && el.widgetId) drop(el.widgetId);
     delete raw().layouts[lid];
+  }
+
+  /** A new empty FIXED layout; its id. */
+  function newLayout() {
+    const id = X.nextId(raw().layouts, "layout");
+    raw().layouts[id] = { type: "FIXED", content: {}, order: [] };
+    return id;
+  }
+
+  /** The slots a widget holds a layout in, each with what its settings call it (format §5.1, §5.7). */
+  function heldSlots(w) {
+    const kind = X.kindOf(w && w.uri);
+    const has = slot => isObject(w.layouts) && isObject(w.layouts[slot]) && X.widgetLayout(w, slot, "LARGE", "LARGE");
+    if (kind === "common/card") return [["DEFAULT", "Edit what it shows"], ...(has("HOVER") && w.config.HOVER && w.config.HOVER.enable ? [["HOVER", "Edit what it shows when pointed at"]] : [])];
+    if (kind === "layout/sidebar") return [["FIRST", "Edit the first pane"], ["SECOND", "Edit the second pane"]].filter(([s]) => has(s));
+    if (["layout/fixed", "layout/row", "layout/column"].includes(kind)) return has("DEFAULT") ? [["DEFAULT", "Edit what is in it"]] : [];
+    return [];
+  }
+
+  /**
+   * Edits what a widget holds — a card's faces, a sidebar's panes, a row or a column — alone on the canvas, at the size
+   * the widget has on the page, as a window is edited (ADR-361 §5.16). Back to the page from its settings.
+   */
+  function editHeld(id, slot) {
+    const w = raw().widgets[id];
+    if (!w || !X.widgetLayout(w, slot, "LARGE", "LARGE")) return;
+    const drawn = $("xbApp").querySelector(`.xbWidget[data-widget="${CSS.escape(id)}"]`);
+    const r = drawn ? drawn.getBoundingClientRect() : null;
+    const px = (n, lo, fallback) => (r && n >= lo ? `${Math.round(n)}px` : fallback);
+    S.held = { widget: id, slot, width: px(r && r.width, 120, "600px"), height: px(r && r.height, 80, "400px") };
+    S.window = null;
+    S.view = null;
+    S.editSize = "LARGE";
+    chosen = null;
+    page.render();
+    drawSettings();
+    tell(slot === "HOVER" ? `Editing what “${labelOf(w)}” shows when pointed at.` : `Editing what is in “${labelOf(w)}”.`);
+    focusSettings();
+  }
+
+  function leaveHeld() {
+    const id = S.held && S.held.widget;
+    S.held = null;
+    chosen = id && raw().widgets[id] ? id : null;
+    page.render();
+    drawSettings();
+    tell(`Editing the page “${D.stripTags((raw().pages[S.page] || {}).label || "") || S.page}”.`);
+    if (chosen) focusShield(chosen);
   }
 
   /** The sections a layout of the page being edited places, in its order. */
@@ -446,8 +515,8 @@
     $("xbApp").classList.toggle("xbFollows", following());
     for (const b of document.querySelectorAll("#xbSizes [data-size]")) b.setAttribute("aria-pressed", String(b.dataset.size === size()));
     for (const frame of $("xbApp").querySelectorAll(".xbWidget[data-widget]")) {
-      // What is in a section's view is chosen while that view is edited, not through the section on the page.
-      if (frame.parentElement && frame.parentElement.closest(".xbSectionFrame")) continue;
+      // What is in a section's view or a card is chosen while it is edited on its own, not through it on the page.
+      if (frame.parentElement && frame.parentElement.closest('.xbSectionFrame, .xbWidget[data-kind="common/card"]')) continue;
       const id = frame.dataset.widget;
       const w = itemOf(id);
       const cell = frame.parentElement;
@@ -491,7 +560,9 @@
     const empty = !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId))));
     $("xbApp").classList.toggle("xbEmptyPage", empty);
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
-      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.view
+      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.held
+        ? "This is empty. Drag a widget here from Insert, or choose one there."
+        : S.view
         ? "This view is empty. Drag a widget here from Insert, or choose one there."
         : S.window ? "This window is empty. Drag a widget here from Insert, or choose one there."
         : "This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
@@ -504,7 +575,7 @@
   function drawTargets() {
     const m = X.read(raw());
     const had = document.activeElement && document.activeElement.dataset ? (document.activeElement.dataset.targetPage || document.activeElement.dataset.targetWindow) : null;
-    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && !S.view && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
+    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && !S.view && !S.held && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
     const windows = Object.values(m.dialogs).filter(isObject).sort((a, b) => (a.index || 0) - (b.index || 0));
     $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}"${S.window === d.id ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
       || `<li class="xbHint">${h(t("None yet. A window opens from a button, or when the experience starts."))}</li>`;
@@ -517,6 +588,7 @@
     S.editSize = next;
     S.window = null;
     S.view = null;
+    S.held = null;
     chosen = null;
     page.render();
     drawSettings();
@@ -532,6 +604,7 @@
     chosen = null;
     S.window = windowId;
     S.view = null;
+    S.held = null;
     if (pageId && pageId !== S.page) {
       // The page is in the address, as a reader's is, so the builder's own Preview opens the same page.
       history.replaceState(null, "", `#mode=edit&page=${encodeURIComponent(pageId)}`);
@@ -555,6 +628,7 @@
     const px = (n, lo, fallback) => (r && n >= lo ? `${Math.round(n)}px` : fallback);
     S.view = { section: sid, view: vid, width: px(r && r.width, 120, "800px"), height: px(r && r.height, 80, "400px") };
     S.window = null;
+    S.held = null;
     S.editSize = "LARGE";
     S.views.set(sid, vid);
     chosen = null;
@@ -651,6 +725,12 @@
   /** Settings with no widget chosen: the page's or the window's own. */
   function targetSettings() {
     const m = X.read(raw());
+    if (S.held && raw().widgets[S.held.widget]) {
+      const w = raw().widgets[S.held.widget];
+      return `<h2>${h(t(S.held.slot === "HOVER" ? "When pointed at" : "What it holds"))}</h2>`
+        + `<p class="xbHint">${h(t(S.held.slot === "HOVER" ? "What “{0}” shows while it is pointed at or has the focus. Widgets added now go here." : "Inside “{0}”. Widgets added now go here.", labelOf(w)))}</p>`
+        + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
+    }
     if (S.view && sectionOf(S.view.section) && isObject(m.views[S.view.view])) {
       const v = m.views[S.view.view];
       const only = sectionOf(S.view.section).views.length < 2;
@@ -722,6 +802,11 @@
       $("xbTgOwn")?.focus();
     });
     const on = (id, fn) => $(id)?.addEventListener("change", e => { snapshot(); fn(e.target); changed(""); });
+    if (S.held) {
+      $("xbTgBack")?.addEventListener("click", leaveHeld);
+      $("xbSettings").onkeydown = null;
+      return;
+    }
     if (S.view) {
       const v = raw().views[S.view.view];
       on("xbTgName", el => { v.label = el.value.trim() || v.id; });
@@ -956,18 +1041,20 @@
         + field("xbSetFit", "Fit", `<select id="xbSetFit">${options([["FILL", t("Fill the frame")], ["FIT", t("Fit inside the frame")]], f.imageFillMode === "FIT" ? "FIT" : "FILL")}</select>`);
     } else if (kind === "common/button") {
       const f = c.functionConfig || (c.functionConfig = {});
-      const m = X.read(raw());
-      const lp = isObject(f.linkParam) ? f.linkParam : {};
-      const now = lp.linkType === "WEB_ADDRESS" ? "url" : lp.linkType === "PAGE" ? opensValue("page", lp.value) : lp.linkType === "DIALOG" ? opensValue("window", lp.value)
-        : lp.linkType === "VIEW" ? opensValue("view", lp.value) : "";
-      body += field("xbSetText", "Text", `<input id="xbSetText" type="text" value="${h(f.text || "")}" translate="no">`)
-        + field("xbSetOpens", "When clicked, opens", `<select id="xbSetOpens">${options([["", t("Nothing")], ["url", t("A web address")],
-          ...m.pageOrder.map(id => [opensValue("page", id), t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)]),
-          ...Object.values(m.dialogs).filter(isObject).map(d => [opensValue("window", d.id), t("The window “{0}”", D.stripTags(d.label || "") || d.id)]),
-          // A view of a section on this page, written `"<page>,<view>"` (format §3.2).
-          ...sectionsHere().flatMap(sid => sectionOf(sid).views.filter(v => isObject(raw().views[v])).map(v =>
-            [opensValue("view", [S.page, v].join(",")), t("The view “{0}” of “{1}”", viewLabel(sid, v), labelOf(sectionOf(sid)))]))], now)}</select>`)
-        + `<div id="xbSetUrlField"${now === "url" ? "" : " hidden"}>` + field("xbSetUrl", "Web address", `<input id="xbSetUrl" type="url" value="${h((lp.linkType === "WEB_ADDRESS" && lp.value) || "")}" placeholder="https://" aria-describedby="xbSetUrl-hint">`, "Opened in a new tab.") + `</div>`;
+      body += field("xbSetText", "Text", `<input id="xbSetText" type="text" value="${h(f.text || "")}" translate="no">`) + opensField(f.linkParam);
+    } else if (kind === "common/card") {
+      const hover = isObject(c.HOVER) && c.HOVER.enable === true;
+      body += `<label class="xbCheck"><input id="xbSetHover" type="checkbox"${hover ? " checked" : ""} aria-describedby="xbSetHover-hint"> ${h(t("Shows something else when pointed at"))}</label>`
+        + `<p class="xbHint" id="xbSetHover-hint">${h(t("A second layout, empty at first, shown while the card is pointed at or has the focus."))}</p>`
+        + opensField(c.linkParam)
+        + (X.holdsControls(X.read(raw()), w) ? `<p class="xbHint">${h(t("A card holding a button, a map or another control is not one link: its link is kept, and used once it holds none."))}</p>` : "");
+    } else if (kind === "common/share") {
+      const items = new Set(X.shareItems(w));
+      const names = { sharelink: "Copy link", email: "Email", qrcode: "QR code", embed: "Embed code", facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", pinterest: "Pinterest" };
+      body += field("xbSetShareMode", "Shown as", `<select id="xbSetShareMode">${options([["INLINE", t("Each way to share, in a row")], ["POPUP", t("One Share button that opens them")]], c.uiMode === "POPUP" ? "POPUP" : "INLINE")}</select>`)
+        + `<fieldset class="xbWhen"><legend>${h(t("Ways to share"))}</legend>`
+        + X.SHARE_ITEMS.map(id => `<label class="xbCheck"><input type="checkbox" data-share-item="${h(id)}"${items.has(id) ? " checked" : ""}> ${["facebook", "twitter", "linkedin", "pinterest"].includes(id) ? `<span translate="no">${h(names[id])}</span>` : h(t(names[id]))}</label>`).join("")
+        + `<p class="xbHint">${h(t("Facebook, X, LinkedIn and Pinterest open that site with this experience's address."))}</p></fieldset>`;
     } else if (kind === "common/divider") {
       body += field("xbSetDir", "Direction", `<select id="xbSetDir">${options([[FORMAT.across, t("Across")], [FORMAT.upDown, t("Up and down")]], /^vertical$/i.test(c.direction || "") ? FORMAT.upDown : FORMAT.across)}</select>`);
     } else if (kind === "common/embed") {
@@ -1003,9 +1090,11 @@
           + field("xbSetNavDir", "Direction", `<select id="xbSetNavDir">${options([["across", t("Across")], ["down", t("Up and down")]], d.vertical ? "down" : "across")}</select>`)
         : `<p class="xbHint">${h(t("Add a section first: a navigator changes the view a section shows."))}</p>`;
     } else {
-      body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
+      if (!heldSlots(w).length) body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
     if (READS_LAYER.has(kind)) body += actionsSettings(w);
+    const slots = heldSlots(w);
+    if (slots.length) body += `<div class="xbActions xbHeld">${slots.map(([slot, label]) => `<button type="button" data-edit-held="${h(slot)}">${h(t(label))}</button>`).join("")}</div>`;
     body += `<div class="xbActions">${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
     panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
     wireSettings(w, kind);
@@ -1056,6 +1145,7 @@
     $("xbSettings").onfocusin = () => { snapped = false; };
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => { before(); fn(el); changed(""); }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
+    for (const b of $("xbSettings").querySelectorAll("[data-edit-held]")) b.addEventListener("click", () => editHeld(w.id, b.dataset.editHeld));
     if (kind === "common/text") {
       const write = () => { c.text = X.textHtml($("xbSetText").value, Number($("xbSetSize").value) || 0, $("xbSetAlign").value); };
       on("xbSetText", "input", write); on("xbSetSize", "change", write); on("xbSetAlign", "change", write);
@@ -1065,16 +1155,29 @@
       on("xbSetFit", "change", el => { c.functionConfig.imageFillMode = el.value; });
     } else if (kind === "common/button") {
       on("xbSetText", "input", el => { c.functionConfig.text = el.value; });
-      on("xbSetUrl", "change", el => { c.functionConfig.linkParam = el.value.trim() ? { linkType: "WEB_ADDRESS", value: el.value.trim(), openType: "_blank" } : {}; });
-      on("xbSetOpens", "change", el => {
-        const v = el.value;
-        $("xbSetUrlField").hidden = v !== "url";
-        if (v === "url") { const u = $("xbSetUrl").value.trim(); c.functionConfig.linkParam = u ? { linkType: "WEB_ADDRESS", value: u, openType: "_blank" } : {}; }
-        else if (v.startsWith(opensValue("page", ""))) c.functionConfig.linkParam = { linkType: "PAGE", value: v.slice(5) };
-        else if (v.startsWith(opensValue("window", ""))) c.functionConfig.linkParam = { linkType: "DIALOG", value: v.slice(7) };
-        else if (v.startsWith(opensValue("view", ""))) c.functionConfig.linkParam = { linkType: "VIEW", value: v.slice(5), openType: "_self" };
-        else c.functionConfig.linkParam = {};
+      wireOpens(on, lp => { c.functionConfig.linkParam = lp; });
+    } else if (kind === "common/card") {
+      wireOpens(on, lp => { c.linkParam = lp; });
+      on("xbSetHover", "change", el => {
+        c.HOVER = { ...(isObject(c.HOVER) ? c.HOVER : {}), enable: el.checked };
+        // Its own layout, empty: a copy would put the same widgets in two places (format §5.7).
+        if (el.checked) { w.layouts = isObject(w.layouts) ? w.layouts : {}; if (!X.widgetLayout(w, "HOVER", "LARGE", "LARGE")) w.layouts.HOVER = { LARGE: newLayout() }; }
+        requestAnimationFrame(() => { drawSettings(); $("xbSetHover")?.focus(); });
       });
+    } else if (kind === "common/share") {
+      const lists = () => ["inline", "popup"].map(k => (c[k] = isObject(c[k]) ? c[k] : {}));
+      on("xbSetShareMode", "change", el => { c.uiMode = el.value; });
+      for (const box of $("xbSettings").querySelectorAll("[data-share-item]")) {
+        box.addEventListener("change", () => {
+          before();
+          for (const l of lists()) {
+            const items = Array.isArray(l.items) ? l.items : (l.items = X.SHARE_ITEMS.map(id => ({ id, enable: id === "sharelink" })));
+            const it = items.find(i => isObject(i) && i.id === box.dataset.shareItem);
+            if (it) it.enable = box.checked; else items.push({ id: box.dataset.shareItem, enable: box.checked });
+          }
+          changed("");
+        });
+      }
     } else if (kind === "common/divider") {
       on("xbSetDir", "change", el => { c.direction = el.value; });
     } else if (kind === "common/embed") {
@@ -1097,6 +1200,34 @@
       on("xbSetNavDir", "change", el => { d().vertical = el.value === "down"; });
     }
     wireCommon(w.id, before);
+  }
+
+  /** "When clicked, opens": nothing, an address, a page, a window, or a view of a section on this page. */
+  function opensField(link) {
+    const lp = isObject(link) ? link : {};
+    const m = X.read(raw());
+    const now = lp.linkType === "WEB_ADDRESS" ? "url" : lp.linkType === "PAGE" ? opensValue("page", lp.value) : lp.linkType === "DIALOG" ? opensValue("window", lp.value)
+      : lp.linkType === "VIEW" ? opensValue("view", lp.value) : "";
+    return field("xbSetOpens", "When clicked, opens", `<select id="xbSetOpens">${options([["", t("Nothing")], ["url", t("A web address")],
+        ...m.pageOrder.map(id => [opensValue("page", id), t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)]),
+        ...Object.values(m.dialogs).filter(isObject).map(d => [opensValue("window", d.id), t("The window “{0}”", D.stripTags(d.label || "") || d.id)]),
+        // A view of a section on this page, written `"<page>,<view>"` (format §3.2).
+        ...sectionsHere().flatMap(sid => sectionOf(sid).views.filter(v => isObject(raw().views[v])).map(v =>
+          [opensValue("view", [S.page, v].join(",")), t("The view “{0}” of “{1}”", viewLabel(sid, v), labelOf(sectionOf(sid)))]))], now)}</select>`)
+      + `<div id="xbSetUrlField"${now === "url" ? "" : " hidden"}>` + field("xbSetUrl", "Web address", `<input id="xbSetUrl" type="url" value="${h((lp.linkType === "WEB_ADDRESS" && lp.value) || "")}" placeholder="https://" aria-describedby="xbSetUrl-hint">`, "Opened in a new tab.") + `</div>`;
+  }
+
+  function wireOpens(on, write) {
+    on("xbSetUrl", "change", el => { write(el.value.trim() ? { linkType: "WEB_ADDRESS", value: el.value.trim(), openType: "_blank" } : {}); });
+    on("xbSetOpens", "change", el => {
+      const v = el.value;
+      $("xbSetUrlField").hidden = v !== "url";
+      if (v === "url") { const u = $("xbSetUrl").value.trim(); write(u ? { linkType: "WEB_ADDRESS", value: u, openType: "_blank" } : {}); }
+      else if (v.startsWith(opensValue("page", ""))) write({ linkType: "PAGE", value: v.slice(5) });
+      else if (v.startsWith(opensValue("window", ""))) write({ linkType: "DIALOG", value: v.slice(7) });
+      else if (v.startsWith(opensValue("view", ""))) write({ linkType: "VIEW", value: v.slice(5), openType: "_self" });
+      else write({});
+    });
   }
 
   /** Where an element is and how big, in percent of a FIXED layout: without a drag (WCAG 2.5.7), and exact. */
