@@ -49,12 +49,16 @@
     };
   })();
 
-  /** The language this page is in: the stored choice, the organization's, the browser's first one Graticula has, or English. */
+  /**
+   * The language this page is in: the organization's when it has set one, else the reader's choice kept in this browser,
+   * else the browser's first one Graticula has, else English. The organization's comes first by the owner's decision of
+   * 2026-12-16 ("genel ayarlarda dil ne ise o olacak"), which reversed ADR-351's order.
+   */
   function choose() {
+    if (ORG.language) return ORG.language;
     var kept = null;
     try { kept = root.localStorage && root.localStorage.getItem(STORE); } catch (e) { kept = null; }
     if (kept && LANGUAGES[kept]) return kept;
-    if (ORG.language) return ORG.language;
     var said = (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
     for (var i = 0; i < said.length; i++) {
       var code = String(said[i] || "").toLowerCase().split("-")[0];
@@ -473,7 +477,12 @@
         select.appendChild(option);
       }
       select.value = chosen();
-      committed(select, setLanguage);
+      // The organization has chosen: the select shows its language and cannot be changed (owner, 2026-12-16).
+      if (ORG.language) {
+        auto.textContent = t("Set by the organization ({0})", LANGUAGES[ORG.language]);
+        select.value = "auto";
+        select.disabled = true;
+      } else committed(select, setLanguage);
     }
     var numberPickers = document.querySelectorAll("select[data-number-pick]");
     for (var n = 0; n < numberPickers.length; n++) {

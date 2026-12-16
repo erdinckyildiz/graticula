@@ -61,8 +61,10 @@ already exist (ADR-351 §5.4). Nothing else asks.
 1. **The account menu and the sign-in page no longer have a language select.** Their markup and the styles only they
    used are removed: the globe, the English *· Language* beside the translated word, and the menu and drawer rows.
 2. **The language is chosen in two places only.** The organization sets a default in Organization › Settings ›
-   General. A member chooses their own in My profile. The order is the same as in ADR-351 §5.3: the member's choice,
-   else the organization's, else the browser's, else English.
+   General. A member chooses their own in My profile. The order is the same as in ADR-351 §5.3: ~~the member's choice,
+   else the organization's, else the browser's, else English~~ *(reversed 2026-12-16 by owner decision: the
+   organization's language when it has set one, else the member's choice, else the browser's, else English; a member
+   chooses only when the organization leaves it to each browser)*.
 
 ## 6. Consequences
 

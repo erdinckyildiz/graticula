@@ -59,18 +59,28 @@ the language only.**
    loads it (Studio, Server, System, Map Viewer, Scene, Dashboards, the stream and view pages, and the form app's fill
    page). Anyone may read it: the sign-in page and a public form are in the organization's language too. It is the same
    bytes under `/server/`, `/studio/` and `/system/` (ADR-034 condition 2).
-3. **Order:** the reader's choice kept in this browser, else the organization's default, else the browser's language,
-   else English. Numbers: the reader's style, else the organization's, else the language's own.
+3. **Order:** ~~the reader's choice kept in this browser, else the organization's default, else the browser's language,
+   else English.~~ **Changed 2026-12-16 by owner decision:** *"genel ayarlarda dil ne ise o olacak. profile göre dil mi
+   gösterilir"* — the language set here is the language. **The organization's language, when it has set one; else the
+   reader's choice kept in this browser; else the browser's language; else English.** Numbers: the reader's style, else
+   the organization's, else the language's own.
 4. **Organization › Settings › General** has a card *Language and number format*, shown to whoever holds
    `admin:manageServer`. **My profile** has a card with the reader's two selects, on one's own profile only; "Default
    (…)" names what the organization chose. ~~**The account menu** keeps the language select, and the sign-in page keeps
    its own.~~ *(Since 2026-12-16 neither does: the language is chosen in these two settings only —
    [ADR-357](ADR-357-the-language-is-chosen-in-settings-only.md).)*
-5. **The organization's card says when this browser's own choice hides the default** *(added 2026-12-16, by the owner's
-   report)*. The administrator is a member too: the owner set English here, kept Turkish in their own browser, saw the
-   page stay Turkish by §5.3's order, and read it as the setting not working. When `graticula-lang` is kept, the card
-   names that language and offers *Follow the organization's language*, which drops the browser's choice and reloads.
-   The order itself is unchanged.
+5. ~~**The organization's card says when this browser's own choice hides the default**, and offers to drop it.~~
+   *(Written and withdrawn the same day, 2026-12-16: the owner answered that a member's choice should not hide the
+   organization's language at all, which is §5.3 as it now reads.)* When the organization has set a language, My
+   profile's language select shows *Set by the organization (…)* and cannot be changed.
+
+`INFERRED` from the owner's sentence of 2026-12-16, listed for confirmation:
+
+- a. *Each member's browser language* stays a choice for the organization, and with it a member may still choose their
+  own in My profile.
+- b. The number format is unchanged: it is still a default a member may change. The owner spoke of the language.
+- c. A language a browser kept before the organization set one is not erased; it applies again if the organization
+  returns to *Each member's browser language*.
 
 ## 6. Consequences
 

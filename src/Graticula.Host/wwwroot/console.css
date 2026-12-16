@@ -1239,10 +1239,6 @@ img.thumb[src] { background-color: var(--map-ground);
 /* Above the workspace's ceiling the page is centred, so the two-step notice no longer reaches the window's edges: it is
    drawn as a box of its own rather than as a strip cut off at both ends. */
 @media (min-width: 1760px) { :root main#app > .factornotice#factorNotice { margin-top: calc(-1 * var(--gap-6) + 12px); border-width: 1px; border-radius: var(--round); } }
-#olMine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 12px; padding: 10px 12px;
-  border: 1px solid var(--rule); border-radius: var(--round); background: var(--surface-2); }
-#olMine[hidden] { display: none; }
-#olMine > p { margin: 0; flex: 1 1 280px; }
 .homecard .thumb.empty:not([data-note])::after, #contentTable.cards .thumb.empty:not([data-note])::after { content: none; }
 
 /*

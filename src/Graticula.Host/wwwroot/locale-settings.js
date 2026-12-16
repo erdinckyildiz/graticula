@@ -1,7 +1,8 @@
 /*
   Organization › Settings › General › Language and number format — ADR-351.
 
-  The language and number format a member sees until they choose their own in My profile, and what the sign-in page
+  The language every member sees (owner, 2026-12-16), the number format a member sees until they choose their own in
+  My profile, and what the sign-in page
   and public forms are shown in. Stored by PUT /admin/settings/locale; every page reads it from org-locale.js before
   i18n.js. Classic script beside console.js, so every name here starts with "ol" (one namespace for all of them).
 */
@@ -59,22 +60,6 @@
     numbers.value = r.numbers || "auto";
   }
 
-  /**
-   * A member's own choice in My profile wins over this default, and the administrator is a member: whoever set
-   * English here and kept Turkish for themselves saw nothing change and thought the setting broken (owner,
-   * 2026-12-16). The card says so, and offers to drop the browser's own choice.
-   */
-  function olMine() {
-    const box = $("olMine");
-    if (!box || typeof GraticulaI18n === "undefined" || !GraticulaI18n.chosen) return;
-    const mine = GraticulaI18n.chosen();
-    box.hidden = mine === "auto";
-    if (mine === "auto") return;
-    const name = (GraticulaI18n.languages || {})[mine] || mine;
-    $("olMineSays").textContent = GraticulaI18n.t(
-      "This browser keeps its own language, {0}, chosen in My profile, so these pages stay in it whatever is set here.", name);
-  }
-
   function olDraft() {
     return { language: $("olLanguage").value, numbers: $("olNumbers").value };
   }
@@ -95,7 +80,6 @@
       olFill(r);
       olSaved = { language: r.language || "auto", numbers: r.numbers || "auto" };
       olDraw();
-      olMine();
       card.hidden = false;
     } catch (e) {
       // A reader without the privilege is answered 403: the card stays away rather than saying so.
@@ -114,7 +98,7 @@
         body: JSON.stringify(olRequest(olDraft())),
       });
       olSaved = { language: r.language || "auto", numbers: r.numbers || "auto" };
-      olSay(say("Saved. Members who have not chosen their own see it the next time they open a page."));
+      olSay(say("Saved. Every member sees it the next time they open a page."));
       // Save turns itself off; the cursor goes to the sentence that says what happened.
       $("olSays").focus();
     } catch (e) {
@@ -130,7 +114,6 @@
     $("olLanguage").addEventListener("change", () => { olSay(""); olDraw(); });
     $("olNumbers").addEventListener("change", () => { olSay(""); olDraw(); });
     $("olSave").addEventListener("click", olSave);
-    $("olFollow")?.addEventListener("click", () => GraticulaI18n.setLanguage("auto"));
   }
 
   root.olLoad = olLoad;

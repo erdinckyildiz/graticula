@@ -1337,18 +1337,15 @@
     </div>
 
     <!--
-      ADR-351, owner 2026-12-14: the language and number format a member sees until they choose their own in My profile,
+      ADR-351, owner 2026-12-14 and 2026-12-16: the language every member sees (a member chooses only when it is left to
+      each browser), and the number format a member sees until they choose their own in My profile,
       as Portal's Organization › Settings › General sets a default language and region. Drawn by locale-settings.js;
       only for whoever holds admin:manageServer.
     -->
     <div class="panel pad settingcard" id="orgLocaleCard" hidden>
       <h4>Language and number format</h4>
-      <p class="hint">What members see until they choose their own in My profile, and what the sign-in page and public
-        forms are shown in.</p>
-      <div class="olmine" id="olMine" hidden>
-        <p class="hint" id="olMineSays"></p>
-        <button type="button" id="olFollow">Follow the organization's language</button>
-      </div>
+      <p class="hint">The language every member sees, and the sign-in page and public forms too. Left to each member's
+        browser, a member may choose their own in My profile. The number format is a default a member may change.</p>
       <label class="q" for="olLanguage">Default language</label>
       <select id="olLanguage"></select>
       <label class="q" for="olNumbers">Default number format</label>
@@ -3349,7 +3346,7 @@
         would take a setup in progress with it.
       -->
       <!--
-        ADR-351: a member's own language and number format, over the organization's default. Kept in this browser, as
+        ADR-351: a member's own language (only when the organization leaves it to each member) and number format. Kept in this browser, as
         the dark mode is; i18n.js fills and answers both selects. Shown on one's own profile only.
       -->
       <section class="profilesec" id="profilePrefs" aria-labelledby="pfPrefsTitle" hidden>
