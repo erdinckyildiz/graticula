@@ -47,6 +47,15 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 .xbFilterSet { margin: 0 0 12px; padding: 8px 10px 10px; border: 1px solid var(--rule-strong); border-radius: 4px; }
 .xbFilterSet legend { padding-inline: 4px; font-weight: 600; }
 .xbFilterSays:empty { display: none; }
+.xbTargets { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.xbTargets button { width: 100%; min-height: 28px; padding: 4px 8px; text-align: start; border: 1px solid transparent; border-radius: 4px;
+  background: transparent; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.xbTargets button:hover { background: var(--surface-2); }
+.xbTargets button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.xbTargets button:focus-visible, .xbAddTarget:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.xbHome { color: var(--muted); font-weight: 400; font-size: 12px; }
+.xbAddTarget { min-height: 28px; padding: 4px 10px; margin-block-end: 8px; border: 1px solid var(--control-edge); border-radius: 4px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 #xbOutline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 #xbOutline button { width: 100%; min-height: 28px; padding: 4px 8px; text-align: start; border: 1px solid transparent; border-radius: 4px;
   background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

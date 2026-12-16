@@ -83,6 +83,8 @@
     publishedText: null, // the published configuration as text
     onRendered: null, // the builder's hook: the page was drawn again
     filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
+    window: null,     // the builder's: the window being edited instead of a page
+    splashed: false,  // whether the windows that open with the experience have opened
   };
 
   function say(text, bad = false) {
@@ -470,6 +472,87 @@
     wrap.addEventListener("keydown", e => { if (e.key === "Escape" && boxBtn.getAttribute("aria-pressed") === "true") { press(false); boxBtn.focus(); } });
   }
 
+  /**
+   * A Menu widget (ADR-361 §5.13): the experience's pages a menu lists, each a link, the one shown marked as current.
+   * Drawn across, or down when its `type` says vertical; a drawer is drawn across too (INFERRED (p)).
+   */
+  DRAW["common/menu"] = (w, frame) => {
+    const c = w.config || {};
+    const nav = document.createElement("nav");
+    nav.className = `xbMenu ${/vertical/i.test(String(c.type || "")) ? "down" : "across"}`;
+    nav.setAttribute("aria-label", D.stripTags(w.label || "") || t("Pages"));
+    const ul = document.createElement("ul");
+    for (const id of X.visiblePages(state.model)) {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = `#page=${encodeURIComponent(id)}`;
+      a.textContent = D.stripTags(state.model.pages[id].label || "") || id;
+      a.setAttribute("translate", "no");
+      if (id === state.page) a.setAttribute("aria-current", "page");
+      li.appendChild(a);
+      ul.appendChild(li);
+    }
+    nav.appendChild(ul);
+    frame.appendChild(nav);
+  };
+
+  /**
+   * A window (ADR-361 §5.13, format §3.1) opened by a link or with the experience: its own layout in a dialog, the size
+   * it says, in the middle of the page. One that covers the page (`blockPage`) is modal and closes on a click outside it
+   * when it says so; one anchored to what opened it is drawn beside it and is not modal. Escape and × close it, and the
+   * focus goes back to what opened it.
+   */
+  function openDialog(id, opener = null) {
+    const d = state.model.dialogs[id];
+    if (!d) return;
+    const open = document.querySelector(`dialog.xbDialog[data-dialog="${CSS.escape(id)}"]`);
+    if (open) { open.focus(); return; }
+    const size = X.dialogSize(d, state.size, state.model.mainSize);
+    const el = document.createElement("dialog");
+    el.className = "xbDialog";
+    el.dataset.dialog = id;
+    el.setAttribute("aria-label", D.stripTags(d.label || "") || t("Window"));
+    el.style.width = `min(${size.width}, 96vw)`;
+    el.style.height = `min(${size.height}, 92vh)`;
+    const bg = colour(d.dialogBackground && d.dialogBackground.color);
+    if (bg) el.style.background = bg;
+    if (isObj(d.border) && d.border.width) el.style.border = `${X.length(d.border.width) || "1px"} ${d.border.type || "solid"} ${colour(d.border.color) || "var(--light-300)"}`;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "xbDialogClose";
+    close.setAttribute("aria-label", t("Close"));
+    close.textContent = "×";
+    const body = document.createElement("div");
+    body.className = "xbDialogBody";
+    body.appendChild(drawLayout(X.layoutFor(d.layout, state.size, state.model.mainSize), document.createElement("div")));
+    el.append(close, body);
+    // Inside the experience's own element, so it takes the experience's colours, not the console's theme.
+    ($("xbApp") || document.body).appendChild(el);
+    const modal = d.mode !== "ANCHORED" && d.blockPage !== false;
+    close.addEventListener("click", () => el.close());
+    el.addEventListener("close", () => { el.remove(); if (opener && opener.isConnected) opener.focus(); });
+    if (modal && d.closeWhenClickOverlay !== false) el.addEventListener("click", e => { if (e.target === el) el.close(); });
+    if (modal) el.showModal();
+    else {
+      el.show();
+      el.classList.add("anchored");
+      const r = opener ? opener.getBoundingClientRect() : null;
+      if (r) { el.style.insetBlockStart = `${Math.min(r.bottom + 6, window.innerHeight - 80)}px`; el.style.insetInlineStart = `${Math.max(8, Math.min(r.left, window.innerWidth - 320))}px`; }
+      el.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); el.close(); } });
+    }
+    close.focus();
+  }
+
+  const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+
+  /** The windows that open with the experience (`isSplash`), once a visit, in their order. */
+  function splash() {
+    if (state.splashed || state.designing) return;
+    state.splashed = true;
+    const first = Object.values(state.model.dialogs).filter(d => isObj(d) && d.isSplash === true).sort((a, b) => (a.index || 0) - (b.index || 0))[0];
+    if (first) openDialog(first.id);
+  }
+
   DRAW["common/divider"] = (w, frame) => {
     const c = w.config || {};
     const s = c.strokeStyle || {};
@@ -513,11 +596,20 @@
   };
 
   /**
-   * A link from a widget's `linkParam` (format §5): a web address, a page of this experience, or the top of the page.
-   * A dialog or a view is not opened yet; the element is drawn without a link rather than with a dead one.
+   * A link from a widget's `linkParam` (format §5): a web address, a page of this experience, the top of the page, or a
+   * window, which opens. A view is not opened yet; the element is drawn without a link rather than with a dead one.
    */
   function linked(el, link, asButton = false) {
     const l = link && typeof link === "object" ? link : {};
+    if (l.linkType === "DIALOG" && state.model.dialogs[l.value]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-haspopup", "dialog");
+      if (asButton) { b.className = el.className; b.append(...el.childNodes); } else { b.className = "xbOpens"; b.appendChild(el); }
+      if (el.getAttribute("aria-label")) b.setAttribute("aria-label", el.getAttribute("aria-label"));
+      b.addEventListener("click", () => openDialog(l.value, b));
+      return b;
+    }
     let href = null, target = null;
     if (l.linkType === "WEB_ADDRESS" && D.safeUrl(l.value)) { href = D.safeUrl(l.value); target = l.openType === "_self" ? null : "_blank"; }
     else if (l.linkType === "PAGE" && state.model.pages[l.value]) href = `#page=${encodeURIComponent(l.value)}`;
@@ -585,6 +677,20 @@
     main.className = "xbPage";
     main.dataset.page = state.page;
     main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
+    // The builder edits a window as it opens: its own layout at its own size, on the page's colour (ADR-361 §5.13).
+    const editing = state.designing && state.window && m.dialogs[state.window];
+    if (editing) {
+      const size = X.dialogSize(editing, "LARGE");
+      main.classList.add("xbAsWindow");
+      main.style.width = size.width;
+      main.style.height = size.height;
+      main.dataset.window = state.window;
+      main.setAttribute("aria-label", D.stripTags(editing.label || "") || t("Window"));
+      main.appendChild(drawLayout(X.layoutFor(editing.layout, "LARGE"), document.createElement("div")));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
     const id = X.layoutFor(page.layout, state.size, m.mainSize);
     // A phone with no layout of its own reads the larger one top to bottom (ADR-361 §5.5, INFERRED (g)).
     const stack = state.size === "SMALL" && !(page.layout && page.layout.SMALL);
@@ -595,6 +701,7 @@
     const unknown = app.querySelectorAll(".xbUnknown").length;
     if (!state.designing) say(state.draft ? (unknown ? "Draft. Some widgets are not drawn in Studio yet." : "Draft.") : "");
     drawEditLink();
+    splash();
     if (typeof state.onRendered === "function") state.onRendered();
   }
 

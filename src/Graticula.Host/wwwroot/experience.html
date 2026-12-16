@@ -103,6 +103,27 @@
   .xbDivider.h { position: absolute; inset: 50% 0 auto 0; border-top: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
   .xbDivider.v { position: absolute; inset-block: 0; inset-inline-start: 50%; border-inline-start: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
   .xbEmbed { border: 0; width: 100%; height: 100%; }
+  .xbMenu ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; height: 100%; align-items: center; flex-wrap: wrap; }
+  .xbMenu.down ul { flex-direction: column; align-items: stretch; }
+  .xbMenu a { display: block; padding: 6px 12px; border-radius: 4px; color: var(--dark-800); text-decoration: none; }
+  .xbMenu a:hover { background: var(--light-300); }
+  .xbMenu a[aria-current="page"] { color: var(--primary-700); box-shadow: inset 0 -2px 0 var(--primary); font-weight: 600; }
+  .xbMenu a:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbOpens { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; }
+  .xbOpens:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  dialog.xbDialog { position: fixed; padding: 0; border: 1px solid var(--light-300); border-radius: 6px; background: var(--light);
+    color: var(--dark-800); box-shadow: 0 8px 28px rgba(0,0,0,.28); overflow: hidden; }
+  dialog.xbDialog.anchored { margin: 0; z-index: 70; }
+  dialog.xbDialog::backdrop { background: rgba(16,24,38,.45); }
+  .xbDialogBody { position: relative; width: 100%; height: 100%; }
+  .xbDialogBody > .xbLayout { position: absolute; inset: 0; }
+  .xbDialogClose { position: absolute; z-index: 5; inset-block-start: 4px; inset-inline-end: 4px; width: 32px; height: 32px; border: 0;
+    border-radius: 4px; background: transparent; color: var(--dark-800); font-size: 20px; line-height: 1; cursor: pointer; }
+  .xbDialogClose:hover { background: var(--light-300); }
+  .xbDialogClose:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  /* The builder editing a window: the window's size, in the middle of the canvas. */
+  .xbPage.xbAsWindow { flex: 0 0 auto; margin: 32px auto; border: 1px solid var(--light-500, #c5c5c5); border-radius: 6px; background: var(--light);
+    box-shadow: 0 8px 28px rgba(0,0,0,.18); }
   .xbSelect { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px;
     background: var(--white); color: var(--dark-800); font-size: 13px; }
   .xbSelectTools { display: flex; flex-wrap: wrap; gap: 6px; }

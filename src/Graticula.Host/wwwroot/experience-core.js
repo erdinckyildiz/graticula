@@ -200,7 +200,7 @@
     "layout/fixed", "layout/row", "layout/column", "layout/sidebar",
     "common/text", "common/image", "common/button", "common/divider", "common/embed",
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
-    "common/table", "common/list", "common/chart", "common/filter", "common/select",
+    "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
   ]);
 
   /** A widget's kind as a reader would name it, for a box saying it is not drawn here yet. */
@@ -586,6 +586,46 @@
     };
   }
 
+  /**
+   * A new page (format §3): its own empty FIXED layout, listed last in `pageStructure`, shown in a menu. Returns its id.
+   */
+  function addPage(raw, label) {
+    raw.pages = isObject(raw.pages) ? raw.pages : {};
+    raw.layouts = isObject(raw.layouts) ? raw.layouts : {};
+    const id = nextId(raw.pages, "page");
+    const layout = nextId(raw.layouts, "layout");
+    raw.layouts[layout] = { type: "FIXED", content: {}, order: [] };
+    raw.pages[id] = { id, label: String(label || id), mode: "FIT_WINDOW", type: "NORMAL", layout: { LARGE: layout }, isDefault: false, isVisible: true };
+    raw.pageStructure = Array.isArray(raw.pageStructure) ? raw.pageStructure : [];
+    raw.pageStructure.push({ [id]: [] });
+    return id;
+  }
+
+  /**
+   * A new window (format §3.1): in the middle of the page, covering it until closed, its own empty FIXED layout. The keys
+   * are the ones every observed window carries; `label` is Studio's, for its name (INFERRED (q)). Returns its id.
+   */
+  function addDialog(raw, label) {
+    raw.dialogs = isObject(raw.dialogs) ? raw.dialogs : {};
+    raw.layouts = isObject(raw.layouts) ? raw.layouts : {};
+    const id = nextId(raw.dialogs, "dialog");
+    const layout = nextId(raw.layouts, "layout");
+    raw.layouts[layout] = { type: "FIXED", content: {}, order: [] };
+    raw.dialogs[id] = JSON.parse('{"mode":"FIXED","blockPage":true,"sizeMode":{"LARGE":{"position":"MIDDLE_CENTER","width":"480px","height":"360px",'
+      + '"offsetX":0,"offsetY":0,"widthMode":"CUSTOM","heightMode":"CUSTOM"}},"dialogBackground":{"color":"var(--light)","fillType":"fill",'
+      + '"image":{"url":""}},"overlayColor":"var(--dark-900)","isSplash":false,"closeWhenClickOverlay":true,"interactionType":null,'
+      + '"interactionStyles":null,"confirmBeforeClose":false,"alwaysShowConfirmation":false,"border":{"color":"var(--light-300)","type":"solid","width":"1px"}}');
+    Object.assign(raw.dialogs[id], { id, label: String(label || id), layout: { LARGE: layout }, index: Object.keys(raw.dialogs).length - 1 });
+    return id;
+  }
+
+  /** A window's size at a screen size, in CSS lengths, from its `sizeMode` (format §3.1); 480 × 360 px when it says none. */
+  function dialogSize(dialog, size, mainSize = "LARGE") {
+    const modes = isObject(dialog && dialog.sizeMode) ? dialog.sizeMode : {};
+    const m = modes[size] || modes[mainSize] || Object.values(modes).find(isObject) || {};
+    return { width: length(m.width) || "480px", height: length(m.height) || "360px", position: m.position || "MIDDLE_CENTER" };
+  }
+
   /** The next free id of a keyed collection, `prefix_N` (`widget_7`, `layout_3`, `dataSource_2`), as the format numbers them. */
   function nextId(collection, prefix) {
     let n = 0;
@@ -687,6 +727,7 @@
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
+    addPage, addDialog, dialogSize,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

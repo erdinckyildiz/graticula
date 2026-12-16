@@ -108,7 +108,7 @@ read in §4, and grows as each widget is built.
    drag drop yapmak, resize etmek istiyorum. o + işi mantıklı değil"* — are taken as applying here too *(INFERRED (c))*.
    **The first version is narrower, and says so:** it edits the `LARGE` layout only, and places, moves and resizes only
    on a `FIXED` layout — a widget in a `ROW` or `COLUMN` is chosen and set but not dragged, and a `ROW`'s span is not
-   yet changed by the builder (§8). A widget added by a click goes to the first place on the page it overlaps nothing
+   yet changed by the builder (§8). Pages and windows are §5.13. A widget added by a click goes to the first place on the page it overlaps nothing
    *(INFERRED (j))*; one dragged in goes where it is dropped. Keys do what the pointer does: arrows move by 1% (Shift,
    5%), Ctrl and an arrow resize, Delete removes. A new widget's name and first text are written in the author's
    language, as Portal's builder writes them *(INFERRED (i))*. Where the Embed widget keeps its address was not observed
@@ -116,7 +116,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11) and **select** (§5.12). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -169,6 +169,20 @@ read in §4, and grows as each widget is built.
     by itself. Every layer of the map is selectable while `mapInfo` is empty *(INFERRED (o); format §5.4)*. **Not done:**
     selecting by attributes, by another layer's shapes (`spatialSelection`), shapes other than the rectangle, and
     features the map has not drawn — the selection is of what the map holds, not a query of the whole layer.
+13. **Pages, windows and the menu.** *(Added 2026-12-16.)* The builder lists the pages and the windows under Insert, and
+    edits one at a time: a page as before, a window at its own size in the middle of the canvas. *Add a page* and *Add a
+    window* make one with its own empty `FIXED` layout (format §3, §3.1); with nothing chosen, Settings is the page's —
+    its name, whether it is the one the experience opens on, whether a menu lists it, Remove — or the window's — its
+    name, width and height, whether it opens with the experience, whether it covers the page, Remove. A page or a window
+    removed takes its widgets with it; a link to it is left, and the reader's page draws it as no link. A button opens a
+    web address, a page or a window. The reader's page opens a window as a dialog — modal when it covers the page, beside
+    what opened it when it is anchored — closed by ×, Escape or, when it says so, a click outside it, the focus going back
+    to what opened it; the first window that opens with the experience opens once a visit. The Menu widget lists the
+    pages a menu lists, the one shown marked current. Two shapes are Studio's own: the menu's `type` *(INFERRED (p): every
+    menu is drawn as a row of links; the one template menu was a drawer)* and a window's `label` *(INFERRED (q): no window
+    read had a name)*. **Not done:** views and sections, a page in a folder of `pageStructure`, anchoring a window from the
+    builder, a window's position other than the middle, its `MEDIUM` and `SMALL` sizes, *confirm before closing*, and an
+    image or text that opens a window.
 
 ## 6. Consequences
 
@@ -211,9 +225,9 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(o) above, for the owner's confirmation.
+- INFERRED (a)–(q) above, for the owner's confirmation.
 - The builder's first version (§5.3): the `MEDIUM` and `SMALL` layouts, dragging inside a `ROW` or `COLUMN`, a `ROW`'s
-  span, pages, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
+  span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
   of condition 4, not a new decision.
 - Views, sections, dialogs, header and footer are not in the first set. They are read and kept, and drawn as far as
   §5.4's widgets need them. Messages between widgets are §5.10, as far as a selection goes.

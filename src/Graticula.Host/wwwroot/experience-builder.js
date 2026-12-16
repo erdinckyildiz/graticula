@@ -52,6 +52,7 @@
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/>',
     select: '<path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M12 10l7 3-3 1-1 3-3-7z"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   };
 
   /** What the left panel offers, in groups, each with the size it starts at on a FIXED page (percent of the page). */
@@ -62,6 +63,7 @@
       { kind: "common/button", name: "Button", icon: "button", w: 14, h: 6 },
       { kind: "common/divider", name: "Divider", icon: "divider", w: 40, h: 3 },
       { kind: "common/embed", name: "Embed", icon: "embed", w: 40, h: 40 },
+      { kind: "common/menu", name: "Menu", icon: "menu", w: 40, h: 7 },
     ] },
     { group: "Map", items: [
       { kind: "arcgis/arcgis-map", name: "Map", icon: "map", w: 60, h: 60 },
@@ -100,6 +102,8 @@
       case "common/table": return { layersConfig: [], arrangeType: "TABS" };
       case "common/list": return { maxItems: 100, itemsPerPage: 10, direction: "VERTICAL", pageStyle: "SCROLL", space: 10 };
       case "common/chart": return { template: "bar", tools: { cursorEnable: true } };
+      // A menu across the page; the templates' only one was a drawer (format §5.5, INFERRED (p)).
+      case "common/menu": return { type: "horizontal" };
       // The Select widget's defaults as the templates write them (format §5.4).
       case "common/select": return JSON.parse('{"useMap":true,"dataAttributeInfo":{"allowGenerated":false,"dataSourceItems":[]},"mapInfo":{},'
         + '"interactiveTools":{"tools":["rectangle"],"partiallyWithin":true},"spatialSelection":{"enable":false,"useDataSources":[],'
@@ -114,7 +118,12 @@
   // ------------------------------------------------------------------------------------------- reading the page
 
   const raw = () => S.raw;
-  const pageLayoutId = () => { const p = raw().pages[S.page]; return p ? X.layoutFor(p.layout, "LARGE", "LARGE") : null; };
+  const pageLayoutId = () => {
+    const d = S.window && isObject(raw().dialogs) ? raw().dialogs[S.window] : null;
+    if (d) return X.layoutFor(d.layout, "LARGE", "LARGE");
+    const p = raw().pages[S.page];
+    return p ? X.layoutFor(p.layout, "LARGE", "LARGE") : null;
+  };
   const widgetsOfKind = kind => Object.values(raw().widgets).filter(w => isObject(w) && X.kindOf(w.uri) === kind);
   const labelOf = w => (w && typeof w.label === "string" && w.label) || X.kindName(X.kindOf(w && w.uri));
 
@@ -218,24 +227,23 @@
     focusShield(id);
   }
 
-  function removeWidget(id) {
-    const w = raw().widgets[id];
-    const at = placeOf(id);
-    if (!w) return;
-    snapshot();
-    if (at) { delete at.layout.content[at.key]; if (Array.isArray(at.layout.order)) at.layout.order = at.layout.order.filter(k => k !== at.key); }
-    // A layout the widget held goes with it, and the widgets in it (they had nowhere else to be).
-    const drop = wid => {
-      const x = raw().widgets[wid];
-      if (!x) return;
-      for (const slot of Object.values(isObject(x.layouts) ? x.layouts : {})) for (const lid of Object.values(isObject(slot) ? slot : {})) {
-        const l = raw().layouts[lid];
-        if (l && isObject(l.content)) for (const el of Object.values(l.content)) if (el && el.widgetId) drop(el.widgetId);
-        delete raw().layouts[lid];
-      }
-      delete raw().widgets[wid];
-    };
-    drop(id);
+  /** A widget gone, with the layouts it held and the widgets in them (they had nowhere else to be). */
+  function drop(wid) {
+    const x = raw().widgets[wid];
+    if (!x) return;
+    for (const slot of Object.values(isObject(x.layouts) ? x.layouts : {})) for (const lid of Object.values(isObject(slot) ? slot : {})) dropLayout(lid);
+    delete raw().widgets[wid];
+  }
+
+  /** A layout gone, with the widgets in it. */
+  function dropLayout(lid) {
+    const l = raw().layouts[lid];
+    if (l && isObject(l.content)) for (const el of Object.values(l.content)) if (el && el.widgetId) drop(el.widgetId);
+    delete raw().layouts[lid];
+  }
+
+  /** What pointed at a removed widget lets go of it. */
+  function tidy() {
     // A message of a removed widget goes, and an action pointing at one (format §6).
     for (const [mid, m] of Object.entries(isObject(raw().messageConfigs) ? raw().messageConfigs : {})) {
       if (!isObject(m) || !raw().widgets[m.widgetId]) { delete raw().messageConfigs[mid]; continue; }
@@ -244,6 +252,16 @@
     }
     // A legend or layer list that followed a removed map follows nothing.
     for (const x of Object.values(raw().widgets)) if (Array.isArray(x.useMapWidgetIds)) x.useMapWidgetIds = x.useMapWidgetIds.filter(m => raw().widgets[m]);
+  }
+
+  function removeWidget(id) {
+    const w = raw().widgets[id];
+    const at = placeOf(id);
+    if (!w) return;
+    snapshot();
+    if (at) { delete at.layout.content[at.key]; if (Array.isArray(at.layout.order)) at.layout.order = at.layout.order.filter(k => k !== at.key); }
+    drop(id);
+    tidy();
     chosen = null;
     const order = at && Array.isArray(at.layout.order) ? at.layout.order : [];
     const next = order.map(k => at.layout.content[k] && at.layout.content[k].widgetId).find(Boolean);
@@ -289,6 +307,11 @@
     insert.innerHTML = `<h2>Insert</h2><p class="xbHint">Drag a widget onto the page, or choose it to add it.</p>`
       + OFFER.map(g => `<h3>${h(t(g.group))}</h3><div class="xbTiles">${g.items.map(i =>
         `<button type="button" class="xbTile" data-kind="${h(i.kind)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i.icon]}</svg><span>${h(t(i.name))}</span></button>`).join("")}</div>`).join("")
+      // The pages and windows, each edited here in turn (ADR-361 §5.13).
+      + `<h3 id="xbPagesHead">Pages</h3><ul id="xbPages" class="xbTargets" aria-labelledby="xbPagesHead"></ul>`
+      + `<button type="button" id="xbAddPage" class="xbAddTarget">${h(t("Add a page"))}</button>`
+      + `<h3 id="xbWindowsHead">Pop-up windows</h3><ul id="xbWindows" class="xbTargets" aria-labelledby="xbWindowsHead"></ul>`
+      + `<button type="button" id="xbAddWindow" class="xbAddTarget">${h(t("Add a window"))}</button>`
       // Every widget on the page, in drawing order: the way to one hidden under another (ux review, 2026-12-16).
       + `<h3 id="xbOutlineHead">On this page</h3><ul id="xbOutline" aria-labelledby="xbOutlineHead"></ul>`;
     // Before the page in the document, so the keyboard reaches Insert, then the page, then Settings, as they are seen.
@@ -304,6 +327,10 @@
     $("xbPublish").addEventListener("click", publish);
     insert.addEventListener("pointerdown", startInsertDrag);
     insert.addEventListener("click", e => {
+      const target = e.target.closest("[data-target-page], [data-target-window]");
+      if (target) { editTarget(target.dataset.targetPage || null, target.dataset.targetWindow || null); return; }
+      if (e.target.closest("#xbAddPage")) { addTarget("page"); return; }
+      if (e.target.closest("#xbAddWindow")) { addTarget("window"); return; }
       const listed = e.target.closest("[data-outline]");
       if (listed) { choose(listed.dataset.outline); focusShield(listed.dataset.outline); return; }
       const tile = e.target.closest(".xbTile");
@@ -370,19 +397,155 @@
       document.body.appendChild(how);
     }
     drawOutline();
+    drawTargets();
     // The position fields follow a drag or a key, so that typing in one does not put the others back (ux check 2026-12-16).
     if (chosen && $("xbPosL")) {
       const p = placed((placeOf(chosen) || {}).el);
       for (const [id, v] of [["xbPosL", p.l], ["xbPosT", p.t], ["xbPosW", p.w], ["xbPosH", p.h]]) if (document.activeElement !== $(id)) $(id).value = v ?? "";
     }
-    const empty = !Object.keys(raw().widgets).length;
+    const lid = pageLayoutId();
+    const empty = !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => el.widgetId && raw().widgets[el.widgetId]));
     $("xbApp").classList.toggle("xbEmptyPage", empty);
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
-      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t("This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
+      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.window
+        ? "This window is empty. Drag a widget here from Insert, or choose one there."
+        : "This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
     }
   }
 
   function focusShield(id) { requestAnimationFrame(() => $(`xbShield-${id}`)?.focus()); }
+
+  /** Insert's pages and windows, the one being edited pressed. */
+  function drawTargets() {
+    const m = X.read(raw());
+    const had = document.activeElement && document.activeElement.dataset ? (document.activeElement.dataset.targetPage || document.activeElement.dataset.targetWindow) : null;
+    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}" aria-pressed="${!S.window && id === S.page}" translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
+    const windows = Object.values(m.dialogs).filter(isObject).sort((a, b) => (a.index || 0) - (b.index || 0));
+    $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}" aria-pressed="${S.window === d.id}" translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
+      || `<li class="xbHint">${h(t("None yet. A window opens from a button, or when the experience starts."))}</li>`;
+    if (had) document.querySelector(`#xbInsert [data-target-page="${CSS.escape(had)}"], #xbInsert [data-target-window="${CSS.escape(had)}"]`)?.focus();
+  }
+
+  /** Edits another page, or a window: the canvas shows it and Settings its own settings until a widget is chosen. */
+  function editTarget(pageId, windowId) {
+    chosen = null;
+    S.window = windowId;
+    if (pageId && pageId !== S.page) {
+      // The page is in the address, as a reader's is, so the builder's own Preview opens the same page.
+      history.replaceState(null, "", `#mode=edit&page=${encodeURIComponent(pageId)}`);
+    }
+    page.render();
+    drawSettings();
+    const m = X.read(raw());
+    const name = windowId ? D.stripTags((m.dialogs[windowId] || {}).label || "") || windowId : D.stripTags((m.pages[S.page] || {}).label || "") || S.page;
+    tell(windowId ? `Editing the window “${name}”.` : `Editing the page “${name}”.`);
+  }
+
+  function addTarget(kind) {
+    snapshot();
+    const m = X.read(raw());
+    if (kind === "page") {
+      const id = X.addPage(raw(), `${authored("Page")} ${m.pageOrder.length + 1}`);
+      changed("", false);
+      editTarget(id, null);
+      tell(`The page “${raw().pages[id].label}” was added. Not saved yet.`);
+    } else {
+      const id = X.addDialog(raw(), `${authored("Window")} ${Object.keys(m.dialogs).length + 1}`);
+      changed("", false);
+      editTarget(S.page, id);
+      tell(`The window “${raw().dialogs[id].label}” was added. Not saved yet.`);
+    }
+    focusSettings();
+  }
+
+  /** A page or a window gone, with what was on it. A link to it is left; the reader's page draws it as no link. */
+  function removeTarget() {
+    snapshot();
+    if (S.window) {
+      const d = raw().dialogs[S.window];
+      for (const lid of Object.values(isObject(d.layout) ? d.layout : {})) dropLayout(lid);
+      delete raw().dialogs[S.window];
+      tidy();
+      const name = D.stripTags(d.label || "") || d.id;
+      S.window = null;
+      changed(`The window “${name}” was removed. Not saved yet.`);
+    } else {
+      const m = X.read(raw());
+      if (m.pageOrder.length < 2) return;
+      const p = raw().pages[S.page];
+      for (const lid of Object.values(isObject(p.layout) ? p.layout : {})) dropLayout(lid);
+      delete raw().pages[S.page];
+      tidy();
+      const strip = list => (Array.isArray(list) ? list : []).filter(n => !(isObject(n) && Object.prototype.hasOwnProperty.call(n, p.id)))
+        .map(n => isObject(n) ? Object.fromEntries(Object.entries(n).map(([k, v]) => [k, strip(v)])) : n);
+      raw().pageStructure = strip(raw().pageStructure);
+      const rest = X.read(raw());
+      if (p.isDefault && rest.pageOrder[0]) raw().pages[rest.pageOrder[0]].isDefault = true;
+      history.replaceState(null, "", `#mode=edit&page=${encodeURIComponent(X.read(raw()).home || "")}`);
+      changed(`The page “${D.stripTags(p.label || "") || p.id}” was removed. Not saved yet.`);
+    }
+    drawSettings();
+    $("xbAddPage")?.focus();
+  }
+
+  /** A choice of the button's Opens: `page:<id>` or `window:<id>`, joined so that no reader of strings takes it for words. */
+  const opensValue = (kind, id) => [kind, id].join(":");
+
+  /** Settings with no widget chosen: the page's or the window's own. */
+  function targetSettings() {
+    const m = X.read(raw());
+    if (S.window && m.dialogs[S.window]) {
+      const d = m.dialogs[S.window];
+      const size = X.dialogSize(d, "LARGE");
+      const px = v => (/^(\d+(?:\.\d+)?)px$/.exec(v) || [])[1] || "";
+      return `<h2>${h(t("Window"))}</h2>`
+        + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(d.label || "")}" translate="no">`)
+        + field("xbTgW", "Width in pixels", `<input id="xbTgW" type="number" min="120" max="2000" step="10" value="${h(px(size.width))}">`)
+        + field("xbTgH", "Height in pixels", `<input id="xbTgH" type="number" min="80" max="2000" step="10" value="${h(px(size.height))}">`)
+        + `<label class="xbCheck"><input id="xbTgSplash" type="checkbox"${d.isSplash ? " checked" : ""}> ${h(t("Opens when the experience starts"))}</label>`
+        + `<label class="xbCheck"><input id="xbTgBlock" type="checkbox"${d.mode !== "ANCHORED" && d.blockPage !== false ? " checked" : ""}> ${h(t("Covers the page until it is closed"))}</label>`
+        + `<p class="xbHint">${h(t("A button opens it: choose the button, then this window under When clicked, opens."))}</p>`
+        + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger">${h(t("Remove this window"))}</button></div>`;
+    }
+    // Before the first drawing the page is not yet read from the address: the home page is the one shown.
+    const pid = S.page || m.home;
+    const p = m.pages[pid];
+    if (!p) return `<h2>${h(t("Settings"))}</h2>`;
+    const only = m.pageOrder.length < 2;
+    return `<h2>${h(t("Page"))}</h2>`
+      + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(p.label || "")}" translate="no">`)
+      + `<label class="xbCheck"><input id="xbTgHome" type="checkbox"${pid === m.home ? [" checked", " disabled"].join("") : ""}> ${h(t("The page the experience opens on"))}</label>`
+      + `<label class="xbCheck"><input id="xbTgMenu" type="checkbox"${p.isVisible !== false ? " checked" : ""}> ${h(t("Listed in a menu"))}</label>`
+      + `<p class="xbHint">${h(t("Choose a widget on the page to set it."))}</p>`
+      + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger"${only ? [" disabled", ' aria-describedby="xbTgOnly"'].join("") : ""}>${h(t("Remove this page"))}</button></div>`
+      + (only ? `<p class="xbHint" id="xbTgOnly">${h(t("An experience keeps at least one page."))}</p>` : "");
+  }
+
+  function wireTarget() {
+    const on = (id, fn) => $(id)?.addEventListener("change", e => { snapshot(); fn(e.target); changed(""); });
+    if (S.window) {
+      const d = raw().dialogs[S.window];
+      const size = () => {
+        d.sizeMode = isObject(d.sizeMode) ? d.sizeMode : {};
+        const m = isObject(d.sizeMode.LARGE) ? d.sizeMode.LARGE : (d.sizeMode.LARGE = { position: "MIDDLE_CENTER", offsetX: 0, offsetY: 0, widthMode: "CUSTOM", heightMode: "CUSTOM" });
+        const w = Number($("xbTgW").value), hh = Number($("xbTgH").value);
+        if (w >= 120) m.width = `${Math.round(w)}px`;
+        if (hh >= 80) m.height = `${Math.round(hh)}px`;
+      };
+      on("xbTgName", el => { d.label = el.value.trim() || d.id; });
+      on("xbTgW", size); on("xbTgH", size);
+      on("xbTgSplash", el => { d.isSplash = el.checked; });
+      on("xbTgBlock", el => { d.mode = el.checked ? "FIXED" : "ANCHORED"; d.blockPage = el.checked; });
+    } else {
+      const p = raw().pages[S.page || X.read(raw()).home];
+      if (!p) return;
+      on("xbTgName", el => { p.label = el.value.trim() || p.id; });
+      on("xbTgHome", el => { if (el.checked) for (const x of Object.values(raw().pages)) if (isObject(x)) x.isDefault = x.id === p.id; });
+      on("xbTgMenu", el => { p.isVisible = el.checked; });
+    }
+    $("xbTgRemove")?.addEventListener("click", removeTarget);
+    $("xbSettings").onkeydown = null;
+  }
 
   /** Insert's list of the page's widgets, top of the stack last, the chosen one marked. */
   function drawOutline() {
@@ -558,7 +721,8 @@
     if (!panel) return;
     const w = chosen && raw().widgets[chosen];
     if (!w) {
-      panel.innerHTML = `<h2>Settings</h2><p class="xbHint">Choose a widget on the page to set it.</p>`;
+      panel.innerHTML = targetSettings();
+      wireTarget();
       return;
     }
     const kind = X.kindOf(w.uri);
@@ -585,8 +749,14 @@
         + field("xbSetFit", "Fit", `<select id="xbSetFit">${options([["FILL", t("Fill the frame")], ["FIT", t("Fit inside the frame")]], f.imageFillMode === "FIT" ? "FIT" : "FILL")}</select>`);
     } else if (kind === "common/button") {
       const f = c.functionConfig || (c.functionConfig = {});
+      const m = X.read(raw());
+      const lp = isObject(f.linkParam) ? f.linkParam : {};
+      const now = lp.linkType === "WEB_ADDRESS" ? "url" : lp.linkType === "PAGE" ? opensValue("page", lp.value) : lp.linkType === "DIALOG" ? opensValue("window", lp.value) : "";
       body += field("xbSetText", "Text", `<input id="xbSetText" type="text" value="${h(f.text || "")}" translate="no">`)
-        + field("xbSetUrl", "Opens", `<input id="xbSetUrl" type="url" value="${h((f.linkParam && f.linkParam.linkType === "WEB_ADDRESS" && f.linkParam.value) || "")}" placeholder="https://" aria-describedby="xbSetUrl-hint">`, "A web address, opened in a new tab.");
+        + field("xbSetOpens", "When clicked, opens", `<select id="xbSetOpens">${options([["", t("Nothing")], ["url", t("A web address")],
+          ...m.pageOrder.map(id => [opensValue("page", id), t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)]),
+          ...Object.values(m.dialogs).filter(isObject).map(d => [opensValue("window", d.id), t("The window “{0}”", D.stripTags(d.label || "") || d.id)])], now)}</select>`)
+        + `<div id="xbSetUrlField"${now === "url" ? "" : " hidden"}>` + field("xbSetUrl", "Web address", `<input id="xbSetUrl" type="url" value="${h((lp.linkType === "WEB_ADDRESS" && lp.value) || "")}" placeholder="https://" aria-describedby="xbSetUrl-hint">`, "Opened in a new tab.") + `</div>`;
     } else if (kind === "common/divider") {
       body += field("xbSetDir", "Direction", `<select id="xbSetDir">${options([[FORMAT.across, t("Across")], [FORMAT.upDown, t("Up and down")]], /^vertical$/i.test(c.direction || "") ? FORMAT.upDown : FORMAT.across)}</select>`);
     } else if (kind === "common/embed") {
@@ -675,6 +845,14 @@
     } else if (kind === "common/button") {
       on("xbSetText", "input", el => { c.functionConfig.text = el.value; });
       on("xbSetUrl", "change", el => { c.functionConfig.linkParam = el.value.trim() ? { linkType: "WEB_ADDRESS", value: el.value.trim(), openType: "_blank" } : {}; });
+      on("xbSetOpens", "change", el => {
+        const v = el.value;
+        $("xbSetUrlField").hidden = v !== "url";
+        if (v === "url") { const u = $("xbSetUrl").value.trim(); c.functionConfig.linkParam = u ? { linkType: "WEB_ADDRESS", value: u, openType: "_blank" } : {}; }
+        else if (v.startsWith(opensValue("page", ""))) c.functionConfig.linkParam = { linkType: "PAGE", value: v.slice(5) };
+        else if (v.startsWith(opensValue("window", ""))) c.functionConfig.linkParam = { linkType: "DIALOG", value: v.slice(7) };
+        else c.functionConfig.linkParam = {};
+      });
     } else if (kind === "common/divider") {
       on("xbSetDir", "change", el => { c.direction = el.value; });
     } else if (kind === "common/embed") {

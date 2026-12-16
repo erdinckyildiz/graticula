@@ -305,3 +305,24 @@ test("a Select widget's selection on a layer is shared with the tables and lists
   assert.deepEqual(X.layerReaders(m, "wm", "op2"), []);
   assert.equal(X.FIRST_SET.has("common/select"), true);
 });
+
+test("a page and a window are added as the format writes them, each with its own empty layout", () => {
+  const raw = X.blank();
+  const p = X.addPage(raw, "Second");
+  assert.equal(p, "page_1");
+  assert.equal(raw.pages.page_1.label, "Second");
+  assert.equal(raw.layouts[raw.pages.page_1.layout.LARGE].type, "FIXED");
+  assert.deepEqual(raw.pageStructure, [{ page_0: [] }, { page_1: [] }]);
+  const m = X.read(raw);
+  assert.deepEqual(m.pageOrder, ["page_0", "page_1"]);
+  assert.equal(m.home, "page_0");
+  const d = X.addDialog(raw, "Help");
+  assert.equal(d, "dialog_0");
+  assert.equal(raw.dialogs.dialog_0.label, "Help");
+  assert.equal(raw.dialogs.dialog_0.mode, "FIXED");
+  assert.equal(raw.dialogs.dialog_0.blockPage, true);
+  assert.notEqual(raw.dialogs.dialog_0.layout.LARGE, raw.pages.page_1.layout.LARGE);
+  assert.deepEqual(X.dialogSize(raw.dialogs.dialog_0, "SMALL"), { width: "480px", height: "360px", position: "MIDDLE_CENTER" });
+  assert.deepEqual(X.dialogSize({ sizeMode: { LARGE: { width: "300px", height: "200px", position: null } } }, "LARGE"), { width: "300px", height: "200px", position: "MIDDLE_CENTER" });
+  assert.deepEqual(X.dialogSize({}, "LARGE"), { width: "480px", height: "360px", position: "MIDDLE_CENTER" });
+});

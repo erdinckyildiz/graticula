@@ -53,6 +53,30 @@ A page holds **one layout per screen size**. A size with no entry uses another's
 
 `header` and `footer` at the top level have the same per-size `layout`, a per-size `height` and a `backgroundColor`.
 
+`pageStructure` orders the pages, a list of one-key objects whose value lists the pages under it
+(`[{ "page_2": [] }, { "page_1": [] }]`); the page with `isDefault` is the one the experience opens on. A link to a page
+is `linkParam: { linkType: "PAGE", value: "<page id>" }`; Studio's address for one is `#page=<page id>`.
+
+### 3.1 Windows (`dialogs`)
+
+A window is a layout of its own that a link opens over the page. Of the 40 in the templates, 32 were `FIXED` (in the
+middle of the page, `blockPage` covering it), 8 `ANCHORED` (beside what opened them), and 2 opened with the experience
+(`isSplash`). Every one carried `id`, `mode`, `sizeMode`, `dialogBackground`, `overlayColor`, `layout`, `index` and
+`isSplash`; most `blockPage`, `confirmBeforeClose`, `alwaysShowConfirmation`, `interactionType`, `interactionStyles`,
+`border`, and 21 `closeWhenClickOverlay`:
+
+```json
+"dialog_2": { "id": "dialog_2", "mode": "FIXED", "blockPage": true,
+  "sizeMode": { "LARGE": { "position": "MIDDLE_CENTER", "width": "480px", "height": "360px", "offsetX": 0, "offsetY": 0,
+                           "widthMode": "CUSTOM", "heightMode": "CUSTOM" } },
+  "dialogBackground": { "color": "var(--light)", "fillType": "fill", "image": { "url": "" } }, "overlayColor": "var(--dark-900)",
+  "layout": { "LARGE": "layout_30" }, "index": 0, "isSplash": false, "border": { "color": "var(--light-300)", "type": "solid", "width": "2px" } }
+```
+
+A window's layouts were all `FIXED`. A button opens one with `linkParam: { linkType: "DIALOG", value: "<dialog id>" }`
+(43 links in the templates). **No window had a name** (`label`): where Portal's builder keeps it was not seen, and
+Studio writes `label` (ADR-361 (q)).
+
 ## 4. Layouts
 
 A layout is `{ "type", "content": { "<n>": element }, "order": ["<n>", …], "label"?, "setting"? }`. An element is
@@ -153,6 +177,12 @@ Observed in the templates (`useMapWidgetIds` names the map it selects on; `useDa
 `mapInfo` was empty in every one read, so what it holds when an author limits the selectable layers is not known;
 Studio takes an empty one as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds` and
 `partiallyWithin` (a feature touching the rectangle is selected) and keeps the rest as it came.
+
+### 5.5 Menu (`common/menu`)
+
+The only one in the templates was `{ "type": "drawer", "standard": { "icon": { "properties": { "size": 24 } } } }`. It
+lists the pages whose `isVisible` is not false, in `pageStructure`'s order. Studio writes `{ "type": "horizontal" }` and
+draws every type as a row of links, `vertical` as a column (ADR-361 (p)).
 
 ## 6. Messages and actions
 
