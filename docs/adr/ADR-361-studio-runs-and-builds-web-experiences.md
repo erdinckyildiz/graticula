@@ -117,7 +117,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), and the **widget controller** (§5.17). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -234,6 +234,21 @@ read in §4, and grows as each widget is built.
     pointed-at layout starts empty: a copy would put the same widgets in two layouts. **Not done:** a card's background
     image, its `itemStyle` presets and its transition; Share's `hideLabel`, colours and sizes; moving a widget inside a
     row or a column (adding and removing work).
+17. **The Widget Controller.** *(Added 2026-12-17.)* A **Widget Controller** (format §5.9) is a row of buttons, or a
+    column of them, each opening one widget — a legend, a layer list, a search, whatever the author put in it — in a
+    panel beside the row. The panel is a non-modal window: the reader can go on using the map while a legend is open.
+    Each button is named for its widget and says whether its panel is open (`aria-expanded`); the panel has its
+    widget's name, a close button that the focus goes to when it opens, and Escape, which closes it and gives the
+    focus back to its button. One panel at a time unless the controller says `onlyOpenOne: false`, and those named in
+    `openStarts` open with the page. The widgets in it are listed in the controller's own layout, so their order is
+    the buttons' order, and in the builder that list is edited as a card's faces are (§5.16): alone on the canvas,
+    with widgets added from the panel. A panel is as large as `behavior.size` says for its widget and, where it says
+    nothing, 320 × 420 pixels *(INFERRED (v): 16 of the 18 controllers in the templates carry an empty `size`, and
+    what Portal then uses was not measured)*. Its buttons show the widget's name in words when
+    `appearance.card.showLabel` is on and otherwise carry it as the button's accessible name, with the icon alone
+    seen. **Not done:** a panel dragged or resized by the reader, `displayType` other than `STACK` (every one
+    observed is), `alignment`, `arrangement`, `overflownStyle` and `appearance.space`, and the widget icons the
+    templates carry — a widget's icon is drawn from Studio's own set by its kind.
 
 ## 6. Consequences
 
@@ -288,7 +303,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(u) above, for the owner's confirmation.
+- INFERRED (a)–(v) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

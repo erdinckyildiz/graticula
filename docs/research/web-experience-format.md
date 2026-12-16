@@ -235,6 +235,21 @@ carries `direction`, `hideLabel`, `btnRad`, `btnColor`, `iconColor`, `size` and 
 `offPanel` at the widget's level. The social items are the sites' public share addresses, with the experience's
 address as their parameter.
 
+### 5.9 Widget Controller (`common/controller`)
+
+Eighteen in 16 templates (six more `arcgis/fly-controller` widgets are a different widget). The widgets it opens are
+not in its configuration: the controller has a layout of its own, `layouts.controller`, a layout per size
+(`FIXED` where a type is given; six carry none) whose elements are those widgets, in the order its buttons show them. Across the templates they are a layer list
+(18), a legend (18), a basemap gallery (17), a search (5), Draw (4), a Filter (4) and Edit (3). The configuration is
+`{ behavior, appearance }`:
+
+- `behavior`: `onlyOpenOne` (true in 15, false in 3), `openStarts` (the ids of the widgets open when the page
+  loads, 15), `displayType` (`STACK`, every one), `vertical` (a column of buttons rather than a row), `size` (an object
+  keyed by widget id of `{width, height}` in pixels — empty in 16; `424 × 448` and `527 × 278` in the other two),
+  `alignment` (10), `arrangement` (5), `overflownStyle` (4).
+- `appearance`: `space` (between the buttons), `advanced` (custom colours), and `card.showLabel` (the widget's name
+  under its icon).
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

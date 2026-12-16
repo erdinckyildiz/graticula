@@ -4,13 +4,13 @@
 "forms/fill.js:907"
 ],
 "\"{0}\" is not a condition Studio writes.": [
-"experience-core.js:492"
+"experience-core.js:538"
 ],
 "\"{0}\" is not a field name this dashboard can query.": [
 "dashboard-core.js:369"
 ],
 "\"{0}\" is not a field name.": [
-"experience-core.js:490"
+"experience-core.js:536"
 ],
 "\"{0}\" is not a number of days from 1 to 3650.": [
 "console.js:1972",
@@ -28,7 +28,7 @@
 "\"{0}\" is not a number.": [
 "console.js:31498",
 "dashboard-core.js:391",
-"experience-core.js:495"
+"experience-core.js:541"
 ],
 "\"{0}\" is not a whole number of megabytes.": [
 "console.js:19880"
@@ -193,7 +193,7 @@
 ],
 "(opens in a new tab)": [
 "console.js:40810",
-"experience.js:753"
+"experience.js:772"
 ],
 "(opens in a new tab).": [
 "console.js:7106"
@@ -628,13 +628,13 @@
 "console.js:3317"
 ],
 "A button for each view": [
-"experience-builder.js:1089"
+"experience-builder.js:1081"
 ],
 "A button opens it: choose the button, then this window under When clicked, opens.": [
-"experience-builder.js:754"
+"experience-builder.js:739"
 ],
 "A card holding a button, a map or another control is not one link: its link is kept, and used once it holds none.": [
-"experience-builder.js:1050"
+"experience-builder.js:1035"
 ],
 "A carousel": [
 "webmap-popup-designer.js:376"
@@ -809,7 +809,7 @@
 "raster-save.js:167"
 ],
 "A layer of a web map one of this page's maps shows.": [
-"experience-builder.js:1072"
+"experience-builder.js:1064"
 ],
 "A layer on the map is still shown only to whoever may read it; sharing the map does not share its layers.": [
 "console.js:7586"
@@ -1025,7 +1025,7 @@
 "console.js:29476"
 ],
 "A page on this server is shown here; one on another site is shown as a link.": [
-"experience-builder.js:1061"
+"experience-builder.js:1053"
 ],
 "A page size is a whole number of features, 1 or more — or empty for the server's.": [
 "console.js:22327"
@@ -1120,10 +1120,10 @@
 "console.js:31562"
 ],
 "A second layout, empty at first, shown while the card is pointed at or has the focus.": [
-"experience-builder.js:1048"
+"experience-builder.js:1033"
 ],
 "A section keeps at least one view.": [
-"experience-builder.js:742"
+"experience-builder.js:727"
 ],
 "A section this experience names is not in it.": [
 "experience.js:202"
@@ -1259,7 +1259,7 @@
 "console.js:38990"
 ],
 "A view of “{0}”. Widgets added now go into it.": [
-"experience-builder.js:738"
+"experience-builder.js:723"
 ],
 "A web address": [
 "experience-builder.js:1211"
@@ -1478,8 +1478,9 @@
 "analysis.js:59"
 ],
 "Across": [
-"experience-builder.js:1059",
-"experience-builder.js:1090"
+"experience-builder.js:1040",
+"experience-builder.js:1051",
+"experience-builder.js:1082"
 ],
 "Action": [
 "console.js:35724"
@@ -1554,16 +1555,16 @@
 "experience-builder.js:1501"
 ],
 "Add a map first: this widget shows what a map holds.": [
-"experience-builder.js:1070"
+"experience-builder.js:1062"
 ],
 "Add a map or another table, list or chart: choosing here can then move or filter it.": [
-"experience-builder.js:1113"
+"experience-builder.js:1105"
 ],
 "Add a member{0}": [
 "console.js:32322"
 ],
 "Add a page": [
-"experience-builder.js:457"
+"experience-builder.js:442"
 ],
 "Add a photo": [
 "console.js:17723",
@@ -1575,7 +1576,7 @@
 "index.html:3034"
 ],
 "Add a section first: a navigator changes the view a section shows.": [
-"experience-builder.js:1091"
+"experience-builder.js:1083"
 ],
 "Add a series": [
 "dashboard-designer.js:1760"
@@ -1609,7 +1610,7 @@
 "dashboard.js:571"
 ],
 "Add a window": [
-"experience-builder.js:459"
+"experience-builder.js:444"
 ],
 "Add an alternative (or)": [
 "dashboard-designer.js:1540"
@@ -1670,7 +1671,7 @@
 "console.js:45350"
 ],
 "Add data": [
-"experience-core.js:291"
+"experience-core.js:337"
 ],
 "Add element": [
 "dashboard-designer.js:211",
@@ -1878,7 +1879,7 @@
 "index.html:2353"
 ],
 "Address of this experience": [
-"experience.js:742"
+"experience.js:761"
 ],
 "Address point": [
 "locator-studio.js:41"
@@ -1938,16 +1939,16 @@
 "analysis.js:23"
 ],
 "Align to the centre": [
-"experience-builder.js:1036"
+"experience-builder.js:1021"
 ],
 "Align to the end": [
-"experience-builder.js:1036"
+"experience-builder.js:1021"
 ],
 "Align to the start": [
-"experience-builder.js:1036"
+"experience-builder.js:1021"
 ],
 "Alignment": [
-"experience-builder.js:1036"
+"experience-builder.js:1021"
 ],
 "All": [
 "arcade.js:1642",
@@ -2058,7 +2059,7 @@
 "form-designer.js:531"
 ],
 "Alternative text": [
-"experience-builder.js:1040"
+"experience-builder.js:1025"
 ],
 "Alternative text — what the image shows": [
 "webmap-popup-designer.js:277"
@@ -2171,7 +2172,7 @@
 "scene.html:521"
 ],
 "An experience keeps at least one page.": [
-"experience-builder.js:769"
+"experience-builder.js:754"
 ],
 "An expression element answers a dictionary; this one answered {0}.": [
 "popup-arcade.js:257"
@@ -2208,7 +2209,7 @@
 "experience.js:438"
 ],
 "An image on this server. One on another site is shown as a link.": [
-"experience-builder.js:1039"
+"experience-builder.js:1024"
 ],
 "An image service has no feature settings.": [
 "console.js:12810"
@@ -2864,14 +2865,14 @@
 "index.html:3291"
 ],
 "Back to the item": [
-"experience-builder.js:433"
+"experience-builder.js:418"
 ],
 "Back to the map": [
 "console.js:11165"
 ],
 "Back to the page": [
-"experience-builder.js:732",
-"experience-builder.js:740"
+"experience-builder.js:717",
+"experience-builder.js:725"
 ],
 "Back to the question in the form": [
 "form-designer.js:784"
@@ -2936,7 +2937,7 @@
 ],
 "Bars": [
 "dashboard-designer.js:1411",
-"experience-builder.js:1077"
+"experience-builder.js:1069"
 ],
 "Bars or lines over categories or dates": [
 "dashboard-designer.js:221"
@@ -2948,7 +2949,7 @@
 ],
 "Basemap gallery": [
 "dashboard-designer.js:36",
-"experience-core.js:290",
+"experience-core.js:336",
 "index.html:1040"
 ],
 "Basemap layer": [
@@ -3046,7 +3047,7 @@
 "Bookmarks": [
 "dashboard-designer.js:36",
 "dashboard.js:2593",
-"experience-builder.js:81"
+"experience-builder.js:61"
 ],
 "Boolean": [
 "arcade.js:1398",
@@ -3070,7 +3071,7 @@
 "forms/fill.js:238"
 ],
 "Bring to front": [
-"experience-builder.js:1098",
+"experience-builder.js:1090",
 "experience-builder.js:1282"
 ],
 "Bringing the machines back": [
@@ -3168,8 +3169,8 @@
 "console.js:15262"
 ],
 "Button": [
-"experience-builder.js:101",
-"experience-builder.js:67",
+"experience-builder.js:46",
+"experience-builder.js:81",
 "experience.js:461"
 ],
 "Buttons": [
@@ -3365,7 +3366,7 @@
 "scene.html:570"
 ],
 "Card": [
-"experience-builder.js:74"
+"experience-builder.js:53"
 ],
 "Cards": [
 "index.html:2317",
@@ -3644,8 +3645,8 @@
 ],
 "Chart": [
 "dashboard-designer.js:1404",
-"experience-builder.js:1077",
-"experience-builder.js:88"
+"experience-builder.js:1069",
+"experience-builder.js:68"
 ],
 "Charts, numbers and a map on one page": [
 "console.js:41514"
@@ -3851,7 +3852,7 @@
 "dashboard-designer.js:1397"
 ],
 "Choose a widget on the page to set it.": [
-"experience-builder.js:767"
+"experience-builder.js:752"
 ],
 "Choose an XLSForm workbook first.": [
 "console.js:37278"
@@ -3938,13 +3939,13 @@
 "console.js:27484"
 ],
 "Choosing in “{0}” no longer changes other widgets. Not saved yet.": [
-"experience-builder.js:1134"
+"experience-builder.js:1126"
 ],
 "Choosing in “{0}” now changes one other widget. Not saved yet.": [
-"experience-builder.js:1135"
+"experience-builder.js:1127"
 ],
 "Choosing in “{0}” now changes other widgets in {1} ways. Not saved yet.": [
-"experience-builder.js:1136"
+"experience-builder.js:1128"
 ],
 "Chosen by the viewer": [
 "webmap-popup-designer.js:376"
@@ -4508,8 +4509,8 @@
 ],
 "Copy link": [
 "console.js:6732",
-"experience-builder.js:1053",
-"experience.js:745"
+"experience-builder.js:1045",
+"experience.js:764"
 ],
 "Copy privileges from": [
 "console.js:3201"
@@ -4673,7 +4674,7 @@
 "console.js:11991"
 ],
 "Covers the page until it is closed": [
-"experience-builder.js:753"
+"experience-builder.js:738"
 ],
 "Create": [
 "console.js:11652",
@@ -5483,8 +5484,9 @@
 "scene.js:2068"
 ],
 "Direction": [
-"experience-builder.js:1059",
-"experience-builder.js:1090"
+"experience-builder.js:1040",
+"experience-builder.js:1051",
+"experience-builder.js:1082"
 ],
 "Directory": [
 "console.js:23121",
@@ -5632,7 +5634,7 @@
 "webmap-popup-designer.js:282"
 ],
 "Divider": [
-"experience-builder.js:68"
+"experience-builder.js:47"
 ],
 "Do not show this again": [
 "dashboard.js:688"
@@ -5801,7 +5803,7 @@
 "forms/fill.js:4787"
 ],
 "Draft, not published": [
-"experience-builder.js:502"
+"experience-builder.js:487"
 ],
 "Drafts": [
 "forms/fill.html:32",
@@ -5812,10 +5814,10 @@
 "forms/fill.js:4817"
 ],
 "Drag a widget onto the page, or choose it to add it.": [
-"experience-builder.js:452"
+"experience-builder.js:437"
 ],
 "Drag a widget onto the page, or choose one to add it. Drag it to move it and its corners to resize it; arrow keys move it too.": [
-"experience-builder.js:497"
+"experience-builder.js:482"
 ],
 "Drag a widget to move it. Drag the line between two widgets to resize them.": [
 "dashboard-designer.js:340"
@@ -6040,7 +6042,7 @@
 "dashboard-designer.js:1742"
 ],
 "Each way to share, in a row": [
-"experience-builder.js:1054"
+"experience-builder.js:1046"
 ],
 "Earliest": [
 "webmap-form.js:379"
@@ -6097,13 +6099,16 @@
 "console.js:17106"
 ],
 "Edit the first pane": [
-"experience-builder.js:321"
+"experience-builder.js:305"
 ],
 "Edit the items they shared themselves": [
 "index.html:2366"
 ],
 "Edit the second pane": [
-"experience-builder.js:321"
+"experience-builder.js:305"
+],
+"Edit the widgets it opens": [
+"experience-builder.js:306"
 ],
 "Edit title and details": [
 "console.js:10604",
@@ -6119,13 +6124,13 @@
 "console.js:43740"
 ],
 "Edit what is in it": [
-"experience-builder.js:322"
+"experience-builder.js:307"
 ],
 "Edit what it shows": [
-"experience-builder.js:320"
+"experience-builder.js:304"
 ],
 "Edit what it shows when pointed at": [
-"experience-builder.js:320"
+"experience-builder.js:304"
 ],
 "Edit {0}": [
 "assistant-settings.js:599",
@@ -6165,30 +6170,30 @@
 "console.js:12810"
 ],
 "Editing the layout for large screens.": [
-"experience-builder.js:595"
+"experience-builder.js:580"
 ],
 "Editing the layout for medium screens.": [
-"experience-builder.js:597"
+"experience-builder.js:582"
 ],
 "Editing the layout for phones.": [
-"experience-builder.js:599"
+"experience-builder.js:584"
 ],
 "Editing the page “{0}”.": [
-"experience-builder.js:353",
-"experience-builder.js:616",
-"experience-builder.js:648"
+"experience-builder.js:338",
+"experience-builder.js:601",
+"experience-builder.js:633"
 ],
 "Editing the view “{0}” of “{1}”.": [
-"experience-builder.js:637"
+"experience-builder.js:622"
 ],
 "Editing the window “{0}”.": [
-"experience-builder.js:616"
+"experience-builder.js:601"
 ],
 "Editing what is in “{0}”.": [
-"experience-builder.js:343"
+"experience-builder.js:328"
 ],
 "Editing what “{0}” shows when pointed at.": [
-"experience-builder.js:343"
+"experience-builder.js:328"
 ],
 "Editor": [
 "forms/fill.js:4940"
@@ -6259,15 +6264,16 @@
 "console.js:40811"
 ],
 "Email": [
-"experience-builder.js:1053",
-"experience.js:753"
+"experience-builder.js:1045",
+"experience.js:772"
 ],
 "Embed": [
-"experience-builder.js:69"
+"experience-builder.js:48"
 ],
 "Embed code": [
-"experience-builder.js:1053",
-"experience.js:764"
+"experience-builder.js:1045",
+"experience.js:779",
+"experience.js:780"
 ],
 "Embed in a website": [
 "scene.html:622"
@@ -6423,7 +6429,7 @@
 "console.js:41126"
 ],
 "Enter opens its settings. Arrow keys move it, with Shift in larger steps; Ctrl and an arrow key resize it. Delete removes it.": [
-"experience-builder.js:549"
+"experience-builder.js:534"
 ],
 "Enter sends; Shift+Enter starts a new line.": [
 "assistant-help.js:213"
@@ -6845,11 +6851,11 @@
 "network-studio.js:250"
 ],
 "Facebook": [
-"experience-builder.js:1053",
-"experience.js:737"
+"experience-builder.js:1045",
+"experience.js:756"
 ],
 "Facebook, X, LinkedIn and Pinterest open that site with this experience's address.": [
-"experience-builder.js:1057"
+"experience-builder.js:1049"
 ],
 "Facts": [
 "index.html:2584"
@@ -6899,7 +6905,7 @@
 "console.js:30954"
 ],
 "Feature info": [
-"experience-core.js:290"
+"experience-core.js:336"
 ],
 "Feature layer": [
 "console.js:10442",
@@ -7188,7 +7194,7 @@
 "forms/fill.js:375"
 ],
 "Fill the frame": [
-"experience-builder.js:1041"
+"experience-builder.js:1026"
 ],
 "Filter": [
 "arcade.js:1651",
@@ -7241,7 +7247,7 @@
 "dashboard-designer.js:225"
 ],
 "Filters “{0}”": [
-"experience-builder.js:1120"
+"experience-builder.js:1112"
 ],
 "Find": [
 "arcade.js:1496",
@@ -7311,10 +7317,10 @@
 "index.html:3045"
 ],
 "Fit": [
-"experience-builder.js:1041"
+"experience-builder.js:1026"
 ],
 "Fit inside the frame": [
-"experience-builder.js:1041"
+"experience-builder.js:1026"
 ],
 "Fixed now that people have signed in: changing it would make them new people here.": [
 "console.js:2642"
@@ -7326,7 +7332,7 @@
 "dashboard-designer.js:1959"
 ],
 "Flashes it": [
-"experience-builder.js:1118"
+"experience-builder.js:1110"
 ],
 "Flat — no elevation": [
 "scene.html:550"
@@ -7340,7 +7346,7 @@
 "arcade.js:3405"
 ],
 "Fly controller": [
-"experience-core.js:291"
+"experience-core.js:337"
 ],
 "Folder": [
 "console.js:22523",
@@ -7368,7 +7374,7 @@
 "console.js:2620"
 ],
 "Follow the larger layout again": [
-"experience-builder.js:780"
+"experience-builder.js:765"
 ],
 "Follows the server: {0}.": [
 "console.js:22908"
@@ -7842,7 +7848,7 @@
 "console.js:2464"
 ],
 "Give this size its own layout": [
-"experience-builder.js:782"
+"experience-builder.js:767"
 ],
 "Give this to {0}": [
 "console.js:18073"
@@ -8193,7 +8199,7 @@
 "scene.js:675"
 ],
 "Height in pixels": [
-"experience-builder.js:751"
+"experience-builder.js:736"
 ],
 "Heights {0} to {1}, not exaggerated": [
 "map.js:308"
@@ -8561,7 +8567,7 @@
 "Image": [
 "console.js:36062",
 "dashboard-designer.js:1320",
-"experience-builder.js:66"
+"experience-builder.js:45"
 ],
 "Image Service": [
 "scene.js:1278",
@@ -8569,7 +8575,7 @@
 "scene.js:1565"
 ],
 "Image address": [
-"experience-builder.js:1039"
+"experience-builder.js:1024"
 ],
 "Image address — https://…, or a field in braces": [
 "webmap-popup-designer.js:275"
@@ -8772,7 +8778,7 @@
 "webmap.js:1656"
 ],
 "Insert widgets": [
-"experience-builder.js:451"
+"experience-builder.js:436"
 ],
 "Insert: the index is out of the array's bounds.": [
 "arcade.js:1683"
@@ -8781,7 +8787,7 @@
 "webmap-popup-designer.js:205"
 ],
 "Inside “{0}”. Widgets added now go here.": [
-"experience-builder.js:731"
+"experience-builder.js:716"
 ],
 "Inspections map": [
 "index.html:3082"
@@ -9019,6 +9025,12 @@
 "map.js:132",
 "view.js:1413",
 "webmap.js:4435"
+],
+"It opens nothing yet. Add widgets to it with the button below.": [
+"experience-builder.js:1039"
+],
+"It opens: {0}.": [
+"experience-builder.js:1039"
 ],
 "It reads a row as": [
 "dashboard-designer.js:1821"
@@ -9628,7 +9640,7 @@
 "index.html:3353"
 ],
 "Large": [
-"experience-builder.js:439"
+"experience-builder.js:424"
 ],
 "Largest": [
 "analysis.js:227",
@@ -10036,8 +10048,8 @@
 "webmap-popup-rich.js:44"
 ],
 "LinkedIn": [
-"experience-builder.js:1053",
-"experience.js:737"
+"experience-builder.js:1045",
+"experience.js:756"
 ],
 "Links": [
 "dashboard.js:636"
@@ -10063,7 +10075,7 @@
 "assistant-studio.js:182"
 ],
 "Listed in a menu": [
-"experience-builder.js:765"
+"experience-builder.js:750"
 ],
 "Listed services": [
 "assistant-studio.js:182"
@@ -10102,7 +10114,7 @@
 "forms/fill.html:88"
 ],
 "Loading the layers…": [
-"experience-builder.js:1072",
+"experience-builder.js:1064",
 "experience-builder.js:1455"
 ],
 "Loading the map…": [
@@ -10113,7 +10125,7 @@
 "scene.html:446"
 ],
 "Loading the web maps…": [
-"experience-builder.js:1063"
+"experience-builder.js:1055"
 ],
 "Loading your layers…": [
 "stream-studio.js:40"
@@ -10471,8 +10483,8 @@
 "scene.html:488"
 ],
 "Map layers": [
-"experience-builder.js:80",
-"experience-core.js:290"
+"experience-builder.js:60",
+"experience-core.js:336"
 ],
 "Map legend": [
 "dashboard-core.js:22"
@@ -10511,7 +10523,7 @@
 "webmap.html:9"
 ],
 "Map “{0}”": [
-"experience-builder.js:1116"
+"experience-builder.js:1108"
 ],
 "Map. Arrow keys pan, plus and minus zoom, Enter shows the attributes of the feature at the centre.": [
 "view.html:333"
@@ -10643,21 +10655,21 @@
 "popup-elements.js:37"
 ],
 "Medium": [
-"experience-builder.js:440",
+"experience-builder.js:425",
 "forms/fill.js:3782",
 "forms/fill.js:3801"
 ],
 "Medium screens": [
-"experience-builder.js:776"
+"experience-builder.js:761"
 ],
 "Medium screens follow the large layout. To place widgets differently, give this size its own layout in the page's settings.": [
-"experience-builder.js:596"
+"experience-builder.js:581"
 ],
 "Medium screens now have a layout of their own, a copy of the larger one. Not saved yet.": [
-"experience-builder.js:790"
+"experience-builder.js:775"
 ],
 "Medium screens show the large layout, narrower.": [
-"experience-builder.js:781"
+"experience-builder.js:766"
 ],
 "Member": [
 "index.html:1543",
@@ -10756,7 +10768,7 @@
 "Menu": [
 "console.js:45178",
 "dashboard.html:54",
-"experience-builder.js:70"
+"experience-builder.js:49"
 ],
 "Merge layers": [
 "analysis.js:37"
@@ -11002,7 +11014,7 @@
 "form-designer.js:1495"
 ],
 "Movement": [
-"experience-builder.js:1117"
+"experience-builder.js:1109"
 ],
 "MultiLineString": [
 "console.js:29741",
@@ -11194,6 +11206,9 @@
 "Named symShowing, not symClassCount.": [
 "console.js:11991"
 ],
+"Names beside the icons": [
+"experience-builder.js:1042"
+],
 "Naming an existing service adds this layer to it at the next free index — that is how several related layers become one service. Leaving it empty gives the layer a single-layer service named after it.": [
 "console.js:29916"
 ],
@@ -11220,13 +11235,13 @@
 "analysis.js:65"
 ],
 "Navigator": [
-"experience-builder.js:73"
+"experience-builder.js:52"
 ],
 "Navy": [
 "org-theme.js:72"
 ],
 "Near me": [
-"experience-core.js:291"
+"experience-core.js:337"
 ],
 "Near-infrared band": [
 "console.js:41050"
@@ -11463,7 +11478,7 @@
 "console.js:658"
 ],
 "No address to show yet.": [
-"experience.js:943"
+"experience.js:1051"
 ],
 "No answer": [
 "console.js:27231"
@@ -12007,6 +12022,9 @@
 "No webhooks yet": [
 "console.js:43469"
 ],
+"No widget is in this controller yet.": [
+"experience.js:867"
+],
 "No {0}{1} lie within the current view. Move the view, or clear “Only within the current view”.": [
 "scene.js:1348"
 ],
@@ -12123,7 +12141,7 @@
 "locator-studio.js:393"
 ],
 "None yet. A window opens from a button, or when the experience starts.": [
-"experience-builder.js:581"
+"experience-builder.js:566"
 ],
 "None.": [
 "console.js:8789"
@@ -12160,7 +12178,7 @@
 "forms/fill.js:5883"
 ],
 "Not added: drop it on the page.": [
-"experience-builder.js:988"
+"experience-builder.js:973"
 ],
 "Not added: {0}": [
 "console.js:37326",
@@ -12857,7 +12875,7 @@
 "assistant-settings.js:270"
 ],
 "Nothing yet.": [
-"experience-builder.js:851"
+"experience-builder.js:836"
 ],
 "Nov": [
 "forms/xlsform-eval.js:680"
@@ -13071,7 +13089,7 @@
 "forms/fill.js:420"
 ],
 "On this page": [
-"experience-builder.js:461"
+"experience-builder.js:446"
 ],
 "On top of buildings and meshes": [
 "scene.js:450"
@@ -13137,7 +13155,7 @@
 "console.js:44030"
 ],
 "One Share button that opens them": [
-"experience-builder.js:1054"
+"experience-builder.js:1046"
 ],
 "One a line: its name, a bar, its address, as": [
 "dashboard-designer.js:465"
@@ -13245,6 +13263,9 @@
 ],
 "One value": [
 "dashboard-designer.js:1340"
+],
+"One widget open at a time": [
+"experience-builder.js:1041"
 ],
 "One-way field": [
 "network-studio.js:250",
@@ -13445,7 +13466,7 @@
 ],
 "Open it in a new tab": [
 "dashboard.js:2049",
-"experience.js:936"
+"experience.js:1044"
 ],
 "Open its form to compare.": [
 "forms/fill.js:457",
@@ -13560,7 +13581,7 @@
 "index.html:3297"
 ],
 "Opens when the experience starts": [
-"experience-builder.js:752"
+"experience-builder.js:737"
 ],
 "Opens when the image is clicked (optional)": [
 "webmap-popup-designer.js:276"
@@ -13778,12 +13799,12 @@
 "console.js:6965"
 ],
 "Page": [
-"experience-builder.js:64",
-"experience-builder.js:679",
-"experience-builder.js:762"
+"experience-builder.js:43",
+"experience-builder.js:664",
+"experience-builder.js:747"
 ],
 "Page address": [
-"experience-builder.js:1061"
+"experience-builder.js:1053"
 ],
 "Page size": [
 "console.js:8407",
@@ -13803,7 +13824,7 @@
 ],
 "Pages": [
 "console.js:44951",
-"experience-builder.js:456"
+"experience-builder.js:441"
 ],
 "Pages already open keep the old list until they are reloaded.": [
 "console.js:29041"
@@ -13818,7 +13839,7 @@
 "scene.js:1728"
 ],
 "Pans to it": [
-"experience-builder.js:1118"
+"experience-builder.js:1110"
 ],
 "Parameters": [
 "console.js:11905"
@@ -13920,19 +13941,19 @@
 "console.js:12719"
 ],
 "Phone": [
-"experience-builder.js:441"
+"experience-builder.js:426"
 ],
 "Phones": [
-"experience-builder.js:776"
+"experience-builder.js:761"
 ],
 "Phones follow the larger layout. To place widgets differently, give this size its own layout in the page's settings.": [
-"experience-builder.js:598"
+"experience-builder.js:583"
 ],
 "Phones now have a layout of their own, a copy of the larger one. Not saved yet.": [
-"experience-builder.js:790"
+"experience-builder.js:775"
 ],
 "Phones show the larger layout one widget under another, each the full width.": [
-"experience-builder.js:781"
+"experience-builder.js:766"
 ],
 "Photo attached. You can draw on it, or leave it as it is.": [
 "forms/fill.js:3787",
@@ -13964,7 +13985,7 @@
 "forms/fill.js:336"
 ],
 "Pie": [
-"experience-builder.js:1077"
+"experience-builder.js:1069"
 ],
 "Pie chart": [
 "dashboard-core.js:28",
@@ -13972,8 +13993,8 @@
 "popup-elements.js:320"
 ],
 "Pinterest": [
-"experience-builder.js:1053",
-"experience.js:737"
+"experience-builder.js:1045",
+"experience.js:756"
 ],
 "Pixel size": [
 "console.js:22145"
@@ -14100,8 +14121,8 @@
 "scene.js:880"
 ],
 "Pop-up windows": [
-"experience-builder.js:456",
-"experience-builder.js:458"
+"experience-builder.js:441",
+"experience-builder.js:443"
 ],
 "Pop-ups": [
 "scene.js:325",
@@ -14162,7 +14183,7 @@
 ],
 "Preview": [
 "dashboard-designer.js:1056",
-"experience-builder.js:432",
+"experience-builder.js:417",
 "form-designer.js:643"
 ],
 "Preview form": [
@@ -14184,7 +14205,7 @@
 "experience.js:627"
 ],
 "Previous and Next": [
-"experience-builder.js:1089"
+"experience-builder.js:1081"
 ],
 "Previous page": [
 "webmap.html:895"
@@ -14345,7 +14366,7 @@
 "network-studio.js:133"
 ],
 "Published, with changes in the draft": [
-"experience-builder.js:502"
+"experience-builder.js:487"
 ],
 "Published. The people you shared it with see this version now.": [
 "experience-builder.js:1600"
@@ -14448,8 +14469,9 @@
 "console.js:44172"
 ],
 "QR code": [
-"experience-builder.js:1053",
-"experience.js:764"
+"experience-builder.js:1045",
+"experience.js:779",
+"experience.js:780"
 ],
 "QR code of this experience's address": [
 "experience.js:711"
@@ -15243,16 +15265,16 @@
 "console.js:16763"
 ],
 "Remove this page": [
-"experience-builder.js:768"
+"experience-builder.js:753"
 ],
 "Remove this photo?": [
 "console.js:17814"
 ],
 "Remove this view": [
-"experience-builder.js:741"
+"experience-builder.js:726"
 ],
 "Remove this window": [
-"experience-builder.js:755"
+"experience-builder.js:740"
 ],
 "Remove thumbnail": [
 "console.js:36318"
@@ -16191,7 +16213,7 @@
 "locator-studio.js:327"
 ],
 "Screen size": [
-"experience-builder.js:438"
+"experience-builder.js:423"
 ],
 "Scripts and integrations that sign in as them with a password alone stop working now": [
 "console.js:2333"
@@ -16325,9 +16347,9 @@
 "console.js:27353"
 ],
 "Section": [
-"experience-builder.js:1088",
+"experience-builder.js:1080",
 "experience-builder.js:1272",
-"experience-builder.js:164"
+"experience-builder.js:147"
 ],
 "Sections": [
 "dashboard-designer.js:1056",
@@ -16346,7 +16368,7 @@
 "forms/fill.js:3606"
 ],
 "Select": [
-"experience-builder.js:83",
+"experience-builder.js:63",
 "experience.js:534"
 ],
 "Select all": [
@@ -16437,7 +16459,7 @@
 "stream.html:143"
 ],
 "Send to back": [
-"experience-builder.js:1098",
+"experience-builder.js:1090",
 "experience-builder.js:1282"
 ],
 "Sending changes to {0} {1}": [
@@ -17051,10 +17073,10 @@
 "console.js:24968"
 ],
 "Shows only what is chosen": [
-"experience-builder.js:1119"
+"experience-builder.js:1111"
 ],
 "Shows something else when pointed at": [
-"experience-builder.js:1047"
+"experience-builder.js:1032"
 ],
 "Side by side": [
 "dashboard-designer.js:1765"
@@ -17249,7 +17271,7 @@
 "scene.js:675"
 ],
 "Size in pixels": [
-"experience-builder.js:1035"
+"experience-builder.js:1020"
 ],
 "Sizes apply on a wide screen; a phone stacks the widgets one under another.": [
 "dashboard-designer.js:1389"
@@ -17629,7 +17651,7 @@
 "Statistic": [
 "dashboard-designer.js:1277",
 "dashboard-designer.js:1738",
-"experience-builder.js:1079"
+"experience-builder.js:1071"
 ],
 "Statistics": [
 "assistant-studio.js:45"
@@ -17650,7 +17672,7 @@
 "forms/fill.js:375"
 ],
 "Stays where it is": [
-"experience-builder.js:1118"
+"experience-builder.js:1110"
 ],
 "Stdev": [
 "arcade.js:1371",
@@ -18000,7 +18022,7 @@
 "index.html:193"
 ],
 "Survey123": [
-"experience-core.js:291"
+"experience-core.js:337"
 ],
 "Suspend": [
 "console.js:42464",
@@ -19011,7 +19033,7 @@
 "locator-studio.js:690"
 ],
 "The last change was undone. Not saved yet.": [
-"experience-builder.js:217"
+"experience-builder.js:200"
 ],
 "The last run {0}{1}: {2}.{3}": [
 "console.js:20162"
@@ -19378,7 +19400,7 @@
 "console.js:29065"
 ],
 "The page the experience opens on": [
-"experience-builder.js:764"
+"experience-builder.js:749"
 ],
 "The page the item was moved from, redrawn": [
 "console.js:39538"
@@ -19387,10 +19409,10 @@
 "experience-builder.js:1212"
 ],
 "The page “{0}” was added. Not saved yet.": [
-"experience-builder.js:682"
+"experience-builder.js:667"
 ],
 "The page “{0}” was removed with what was on it. Undo brings it back. Not saved yet.": [
-"experience-builder.js:716"
+"experience-builder.js:701"
 ],
 "The password is the one thing not filled in: it is sealed and this server does not": [
 "console.js:27481"
@@ -20009,7 +20031,7 @@
 "experience-builder.js:1303"
 ],
 "The view “{0}” was removed with what was in it. Undo brings it back. Not saved yet.": [
-"experience-builder.js:670"
+"experience-builder.js:655"
 ],
 "The visible range of {0} was set.": [
 "scene.js:556"
@@ -20027,10 +20049,10 @@
 "experience-builder.js:1213"
 ],
 "The window “{0}” was added. Not saved yet.": [
-"experience-builder.js:687"
+"experience-builder.js:672"
 ],
 "The window “{0}” was removed with what was in it. Undo brings it back. Not saved yet.": [
-"experience-builder.js:702"
+"experience-builder.js:687"
 ],
 "The workbook's name until you type another. Its layer is named after the form's": [
 "console.js:37239"
@@ -20444,7 +20466,7 @@
 "dashboard-designer.js:1798"
 ],
 "This is empty. Drag a widget here from Insert, or choose one there.": [
-"experience-builder.js:564"
+"experience-builder.js:549"
 ],
 "This is its mobile view, drawn because the screen is a phone's.": [
 "dashboard-core.js:161"
@@ -20717,7 +20739,7 @@
 "console.js:4669"
 ],
 "This page is empty. Drag a widget here from Insert, or choose one there.": [
-"experience-builder.js:568"
+"experience-builder.js:553"
 ],
 "This page keeps asking.": [
 "backups-restore.js:210"
@@ -20918,16 +20940,16 @@
 "console.js:44521"
 ],
 "This size follows the larger layout again. Not saved yet.": [
-"experience-builder.js:800"
+"experience-builder.js:785"
 ],
 "This size follows the larger layout again; the one widget placed only here was removed. Not saved yet.": [
-"experience-builder.js:798"
+"experience-builder.js:783"
 ],
 "This size follows the larger layout again; {0} widgets placed only here were removed. Not saved yet.": [
-"experience-builder.js:799"
+"experience-builder.js:784"
 ],
 "This size has a layout of its own. Widgets added here are placed only at this size.": [
-"experience-builder.js:779"
+"experience-builder.js:764"
 ],
 "This sliced the ISO string, so the page said 2026-09-29 in UTC while My content said Sep 30 in local time for the same save. -->": [
 "console.js:10504"
@@ -20957,7 +20979,7 @@
 "scene.js:1304"
 ],
 "This view is empty. Drag a widget here from Insert, or choose one there.": [
-"experience-builder.js:566"
+"experience-builder.js:551"
 ],
 "This viewer does not draw this kind of basemap layer.": [
 "webmap.js:749"
@@ -20985,7 +21007,7 @@
 "dashboard.js:1016"
 ],
 "This window is empty. Drag a widget here from Insert, or choose one there.": [
-"experience-builder.js:567"
+"experience-builder.js:552"
 ],
 "This year": [
 "dashboard-designer.js:1490",
@@ -21712,8 +21734,9 @@
 "webmap-popup-designer.js:284"
 ],
 "Up and down": [
-"experience-builder.js:1059",
-"experience-builder.js:1090"
+"experience-builder.js:1040",
+"experience-builder.js:1051",
+"experience-builder.js:1082"
 ],
 "Up to 16 MB. Survey123's XLSForm columns are read where they mean something here.": [
 "console.js:37206"
@@ -22039,7 +22062,7 @@
 "dashboard-designer.js:1443"
 ],
 "Value field": [
-"experience-builder.js:1080"
+"experience-builder.js:1072"
 ],
 "Value {0}": [
 "console.js:40422"
@@ -22140,8 +22163,8 @@
 ],
 "View": [
 "experience-builder.js:1296",
-"experience-builder.js:260",
-"experience-builder.js:737"
+"experience-builder.js:243",
+"experience-builder.js:722"
 ],
 "View all content": [
 "console.js:3403"
@@ -22153,7 +22176,7 @@
 "console.js:16763"
 ],
 "View {0}": [
-"experience-builder.js:173",
+"experience-builder.js:156",
 "experience.js:183"
 ],
 "Viewer": [
@@ -22310,7 +22333,7 @@
 "scene.js:488"
 ],
 "Ways to share": [
-"experience-builder.js:1055"
+"experience-builder.js:1047"
 ],
 "Weather": [
 "scene.js:2054"
@@ -22464,7 +22487,7 @@
 "console.js:24968"
 ],
 "What it holds": [
-"experience-builder.js:730"
+"experience-builder.js:715"
 ],
 "What it is": [
 "console.js:27329"
@@ -22630,7 +22653,7 @@
 "console.js:35680"
 ],
 "What “{0}” shows while it is pointed at or has the focus. Widgets added now go here.": [
-"experience-builder.js:731"
+"experience-builder.js:716"
 ],
 "Whatever an item's own sharing, this group's members read it once it is added.": [
 "console.js:1475"
@@ -22664,14 +22687,14 @@
 "change-tracking-studio.js:116"
 ],
 "When pointed at": [
-"experience-builder.js:730"
+"experience-builder.js:715"
 ],
 "When somebody signs in for the first time and has no account here": [
 "console.js:2464"
 ],
 "When something is chosen in it": [
-"experience-builder.js:1113",
-"experience-builder.js:1121"
+"experience-builder.js:1105",
+"experience-builder.js:1113"
 ],
 "When takes pairs of a condition and a result, then a default value.": [
 "arcade.js:1401"
@@ -22876,8 +22899,11 @@
 "dashboard-designer.js:663",
 "dashboard.js:843"
 ],
+"Widget controller": [
+"experience-builder.js:55"
+],
 "Widget settings": [
-"experience-builder.js:467"
+"experience-builder.js:452"
 ],
 "Widgets the layout does not place": [
 "dashboard.js:554"
@@ -22894,11 +22920,11 @@
 "scene.js:675"
 ],
 "Width in pixels": [
-"experience-builder.js:750"
+"experience-builder.js:735"
 ],
 "Window": [
-"experience-builder.js:684",
-"experience-builder.js:748"
+"experience-builder.js:669",
+"experience-builder.js:733"
 ],
 "Windows": [
 "console.js:2483",
@@ -23489,7 +23515,7 @@
 "scene.js:2447"
 ],
 "Zoom buttons": [
-"experience-builder.js:1064"
+"experience-builder.js:1056"
 ],
 "Zoom in": [
 "console.js:5390",
@@ -23553,7 +23579,7 @@
 "scene.js:1728"
 ],
 "Zooms to it": [
-"experience-builder.js:1118"
+"experience-builder.js:1110"
 ],
 "a bounded number of features": [
 "console.js:24002"
@@ -24355,7 +24381,7 @@
 ],
 "different kind of item": [
 "dashboard.js:430",
-"experience.js:1131"
+"experience.js:1239"
 ],
 "differs: changed by you and on the server": [
 "forms/fill.js:465",
@@ -24852,7 +24878,7 @@
 "console.js:39619"
 ],
 "home page": [
-"experience-builder.js:578"
+"experience-builder.js:563"
 ],
 "host names is refused. Nothing is deleted.": [
 "console.js:42463"
@@ -28282,7 +28308,7 @@
 "experience.js:367"
 ],
 "{0} is not drawn in Studio yet. Its settings are kept as they came.": [
-"experience-builder.js:1093"
+"experience-builder.js:1085"
 ],
 "{0} is not offered here.": [
 "raster-save.js:125"
@@ -29888,11 +29914,11 @@
 "dashboard-designer.js:970"
 ],
 "“{0}” added, with one view. Not saved yet.": [
-"experience-builder.js:262"
+"experience-builder.js:245"
 ],
 "“{0}” added. Not saved yet.": [
 "dashboard-designer.js:1177",
-"experience-builder.js:289"
+"experience-builder.js:273"
 ],
 "“{0}” added. Save the map to keep it.": [
 "webmap.js:6745"
@@ -29907,7 +29933,7 @@
 "dashboard-designer.js:852"
 ],
 "“{0}” brought to the front. Not saved yet.": [
-"experience-builder.js:420"
+"experience-builder.js:405"
 ],
 "“{0}” deleted. Not saved yet.": [
 "dashboard-designer.js:948"
@@ -29946,22 +29972,22 @@
 "dashboard-designer.js:216"
 ],
 "“{0}” moved: {1}% across, {2}% down. Not saved yet.": [
-"experience-builder.js:234"
+"experience-builder.js:217"
 ],
 "“{0}” names the expression '{1}', which the form does not have.": [
 "form-info.js:605"
 ],
 "“{0}” removed. Not saved yet.": [
-"experience-builder.js:408"
+"experience-builder.js:393"
 ],
 "“{0}” removed. Save the map to keep the change.": [
 "webmap.js:6770"
 ],
 "“{0}” resized: {1}% wide, {2}% high. Not saved yet.": [
-"experience-builder.js:234"
+"experience-builder.js:217"
 ],
 "“{0}” sent to the back. Not saved yet.": [
-"experience-builder.js:420"
+"experience-builder.js:405"
 ],
 "“{0}” shows {1} of {2}: {3}.": [
 "experience.js:275"

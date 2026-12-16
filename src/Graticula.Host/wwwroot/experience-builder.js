@@ -36,28 +36,7 @@
 
   // ------------------------------------------------------------------------------------------- the widgets offered
 
-  const ICON = {
-    text: '<path d="M5 6h14M12 6v13M9 19h6"/>',
-    image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
-    button: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M9 12h6"/>',
-    divider: '<path d="M3 12h18"/><path d="M7 7h10M7 17h10" opacity=".4"/>',
-    embed: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
-    map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
-    legend: '<rect x="4" y="5" width="4" height="4"/><rect x="4" y="15" width="4" height="4"/><path d="M11 7h9M11 17h9"/>',
-    layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
-    bookmark: '<path d="M6 3h12v18l-6-4-6 4V3z"/>',
-    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
-    table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16"/>',
-    list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
-    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-    filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/>',
-    select: '<path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M12 10l7 3-3 1-1 3-3-7z"/>',
-    menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
-    section: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 19v-3h10v3"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',
-    card: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="12" height="6" rx="1"/><path d="M6 16h8"/>',
-    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
-    navigator: '<rect x="3" y="9" width="5" height="6" rx="1"/><rect x="10" y="9" width="5" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M4 18h3"/>',
-  };
+  const ICON = X.ICON;
 
   /** What the left panel offers, in groups, each with the size it starts at on a FIXED page (percent of the page). */
   const OFFER = [
@@ -73,6 +52,7 @@
       { kind: "common/navigator", name: "Navigator", icon: "navigator", w: 40, h: 7 },
       { kind: "common/card", name: "Card", icon: "card", w: 25, h: 30 },
       { kind: "common/share", name: "Share", icon: "share", w: 30, h: 8 },
+      { kind: "common/controller", name: "Widget controller", icon: "controller", w: 20, h: 7 },
     ] },
     { group: "Map", items: [
       { kind: "arcgis/arcgis-map", name: "Map", icon: "map", w: 60, h: 60 },
@@ -125,6 +105,9 @@
         return { uiMode: "INLINE", popup: { icon: "", items: items(), tooltip: "" },
           inline: { items: items(), design: { direction: "HORIZONTAL", hideLabel: false, btnRad: 0, btnColor: "", iconColor: "", size: "default", labelColor: "var(--dark)" } } };
       }
+      // The Widget Controller's defaults as fifteen of eighteen write them: one panel open at a time (format §5.9).
+      case "common/controller": return JSON.parse('{"behavior":{"onlyOpenOne":true,"openStarts":[],"displayType":"STACK","vertical":false,"size":{},"alignment":"start"},'
+        + '"appearance":{"space":0,"advanced":false,"card":{"showLabel":false,"labelGrowth":10,"avatar":{"type":"primary","size":"default","shape":"circle"}}}}');
       // The Navigator's defaults as the templates write them (format §5.6); its section is set when it is added.
       case "common/navigator": return JSON.parse('{"data":{"type":"AUTO","section":"","views":[]},"display":{"advanced":false,"vertical":false,'
         + '"type":"nav","navStyle":"default","standard":{"scrollable":true,"textAlign":"center","gap":"0px","showText":true,"showIcon":false,"iconPosition":"start"}}}');
@@ -270,6 +253,7 @@
     if (FOLLOWS_MAP.has(kind)) { const map = widgetsOfKind("arcgis/arcgis-map")[0]; if (map) w.useMapWidgetIds = [map.id]; }
     // A card holds a layout of its own, empty, FIXED as every template's is (format §5.7).
     if (kind === "common/card") w.layouts = { DEFAULT: { LARGE: newLayout() } };
+    if (kind === "common/controller") w.layouts = { controller: { LARGE: newLayout() } };
     // A navigator follows a section of the page it is added to, or else the experience's first (format §5.6).
     if (kind === "common/navigator") w.config.data.section = sectionsHere()[0] || Object.keys(isObject(raw().sections) ? raw().sections : {})[0] || "";
     raw().widgets[id] = w;
@@ -319,6 +303,7 @@
     const has = slot => isObject(w.layouts) && isObject(w.layouts[slot]) && X.widgetLayout(w, slot, "LARGE", "LARGE");
     if (kind === "common/card") return [["DEFAULT", "Edit what it shows"], ...(has("HOVER") && w.config.HOVER && w.config.HOVER.enable ? [["HOVER", "Edit what it shows when pointed at"]] : [])];
     if (kind === "layout/sidebar") return [["FIRST", "Edit the first pane"], ["SECOND", "Edit the second pane"]].filter(([s]) => has(s));
+    if (kind === "common/controller") return has("controller") ? [["controller", "Edit the widgets it opens"]] : [];
     if (["layout/fixed", "layout/row", "layout/column"].includes(kind)) return has("DEFAULT") ? [["DEFAULT", "Edit what is in it"]] : [];
     return [];
   }
@@ -1048,6 +1033,13 @@
         + `<p class="xbHint" id="xbSetHover-hint">${h(t("A second layout, empty at first, shown while the card is pointed at or has the focus."))}</p>`
         + opensField(c.linkParam)
         + (X.holdsControls(X.read(raw()), w) ? `<p class="xbHint">${h(t("A card holding a button, a map or another control is not one link: its link is kept, and used once it holds none."))}</p>` : "");
+    } else if (kind === "common/controller") {
+      const be = isObject(c.behavior) ? c.behavior : {};
+      const held = X.controllerWidgets(X.read(raw()), w);
+      body += `<p class="xbHint">${h(held.length ? t("It opens: {0}.", held.map(id => labelOf(raw().widgets[id])).join(", ")) : t("It opens nothing yet. Add widgets to it with the button below."))}</p>`
+        + field("xbSetCtlDir", "Direction", `<select id="xbSetCtlDir">${options([["across", t("Across")], ["down", t("Up and down")]], be.vertical ? "down" : "across")}</select>`)
+        + `<label class="xbCheck"><input id="xbSetCtlOne" type="checkbox"${be.onlyOpenOne !== false ? " checked" : ""}> ${h(t("One widget open at a time"))}</label>`
+        + `<label class="xbCheck"><input id="xbSetCtlLabels" type="checkbox"${c.appearance && c.appearance.card && c.appearance.card.showLabel ? " checked" : ""}> ${h(t("Names beside the icons"))}</label>`;
     } else if (kind === "common/share") {
       const items = new Set(X.shareItems(w));
       const names = { sharelink: "Copy link", email: "Email", qrcode: "QR code", embed: "Embed code", facebook: "Facebook", twitter: "X", linkedin: "LinkedIn", pinterest: "Pinterest" };
@@ -1163,6 +1155,14 @@
         // Its own layout, empty: a copy would put the same widgets in two places (format §5.7).
         if (el.checked) { w.layouts = isObject(w.layouts) ? w.layouts : {}; if (!X.widgetLayout(w, "HOVER", "LARGE", "LARGE")) w.layouts.HOVER = { LARGE: newLayout() }; }
         requestAnimationFrame(() => { drawSettings(); $("xbSetHover")?.focus(); });
+      });
+    } else if (kind === "common/controller") {
+      const be = () => (c.behavior = isObject(c.behavior) ? c.behavior : {});
+      on("xbSetCtlDir", "change", el => { be().vertical = el.value === "down"; });
+      on("xbSetCtlOne", "change", el => { be().onlyOpenOne = el.checked; });
+      on("xbSetCtlLabels", "change", el => {
+        c.appearance = isObject(c.appearance) ? c.appearance : {};
+        c.appearance.card = { ...(isObject(c.appearance.card) ? c.appearance.card : {}), showLabel: el.checked };
       });
     } else if (kind === "common/share") {
       const lists = () => ["inline", "popup"].map(k => (c[k] = isObject(c[k]) ? c[k] : {}));

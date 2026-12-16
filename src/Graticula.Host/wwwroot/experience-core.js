@@ -231,8 +231,54 @@
     "common/text", "common/image", "common/button", "common/divider", "common/embed",
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
-    "common/navigator", "common/card", "common/share",
+    "common/navigator", "common/card", "common/share", "common/controller",
   ]);
+
+  /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
+  const ICON = Object.freeze({
+    text: '<path d="M5 6h14M12 6v13M9 19h6"/>',
+    image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
+    button: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M9 12h6"/>',
+    divider: '<path d="M3 12h18"/><path d="M7 7h10M7 17h10" opacity=".4"/>',
+    embed: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
+    map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    legend: '<rect x="4" y="5" width="4" height="4"/><rect x="4" y="15" width="4" height="4"/><path d="M11 7h9M11 17h9"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4V3z"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/>',
+    select: '<path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M12 10l7 3-3 1-1 3-3-7z"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    section: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 19v-3h10v3"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',
+    card: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="12" height="6" rx="1"/><path d="M6 16h8"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+    navigator: '<rect x="3" y="9" width="5" height="6" rx="1"/><rect x="10" y="9" width="5" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M4 18h3"/>',
+    controller: '<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="8" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/>',
+    basemap: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M7 10.2V15l5 3 5-3v-4.8"/>',
+    widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
+  });
+
+  /** A widget's icon by its kind; a kind without one of its own gets a plain frame. */
+  function iconOf(kind) {
+    const by = { "common/text": "text", "common/image": "image", "common/button": "button", "common/divider": "divider", "common/embed": "embed",
+      "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
+      "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
+      "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
+      "arcgis/basemap-gallery": "basemap" };
+    return ICON[by[kind]] || ICON.widget;
+  }
+
+  /**
+   * The widgets a Widget Controller opens, in its order (format §5.9): those its `controller` layout places; the
+   * controller's own layout is a list, not a place, so where they sit in it is not read.
+   */
+  function controllerWidgets(model, widget, size = "LARGE") {
+    const lid = widgetLayout(widget, "controller", size, model.mainSize);
+    return elements(model.layouts[lid]).map(el => el.widgetId).filter(id => id && isObject(model.widgets[id]));
+  }
 
   /** What the Share widget offers, in Studio's order (format §5.8). */
   const SHARE_ITEMS = ["sharelink", "email", "qrcode", "embed", "facebook", "twitter", "linkedin", "pinterest"];
@@ -923,7 +969,7 @@
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
-    SHARE_ITEMS, shareItems, shareTarget, holdsControls,
+    SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

@@ -428,3 +428,16 @@ test("a card's link is not drawn round a control it holds", () => {
   raw.layouts.l1.content = { 0: { widgetId: "b" } };
   assert.equal(X.holdsControls(m(), raw.widgets.card), true, "a button");
 });
+
+test("a widget controller opens the widgets its controller layout places, in their order", () => {
+  const raw = { widgets: {
+    ctl: { id: "ctl", uri: "widgets/common/controller/", layouts: { controller: { LARGE: "l1", SMALL: "l2" } } },
+    lg: { id: "lg", uri: "widgets/arcgis/legend/" }, ly: { id: "ly", uri: "widgets/arcgis/map-layers/" },
+  }, layouts: { l1: { type: "FIXED", order: ["1", "0"], content: { 0: { widgetId: "lg" }, 1: { widgetId: "ly" }, 2: { widgetId: "gone" } } },
+    l2: { type: "FIXED", content: { 0: { widgetId: "lg" } } } }, pages: {} };
+  const m = X.read(raw);
+  assert.deepEqual(X.controllerWidgets(m, raw.widgets.ctl), ["ly", "lg"], "the layout's order; a widget it names that is gone is left out");
+  assert.deepEqual(X.controllerWidgets(m, raw.widgets.ctl, "SMALL"), ["lg"], "a phone's own list");
+  assert.equal(X.iconOf("arcgis/legend"), X.ICON.legend);
+  assert.equal(X.iconOf("lrs/identify"), X.ICON.widget, "a kind without an icon gets a plain frame");
+});

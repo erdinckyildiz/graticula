@@ -849,6 +849,93 @@
     frame.appendChild(wrap);
   };
 
+  /**
+   * A Widget Controller (ADR-361 §5.17, format §5.9): a button for each widget it holds, each opening that widget in a
+   * panel beside it. One at a time when onlyOpenOne says so, as 15 of 18 do; the ones openStarts names are open at
+   * first. The panel is not modal: the map under it stays in reach; Escape and × close it and give the focus back.
+   */
+  DRAW["common/controller"] = (w, frame) => {
+    const m = state.model;
+    const ids = X.controllerWidgets(m, w, state.size);
+    const c = isObj(w.config) ? w.config : {};
+    const be = isObj(c.behavior) ? c.behavior : {};
+    const showLabel = isObj(c.appearance) && isObj(c.appearance.card) && c.appearance.card.showLabel === true;
+    const bar = document.createElement("div");
+    bar.className = `xbController ${be.vertical ? "down" : "across"}`;
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", D.stripTags(w.label || "") || t("Widget controller"));
+    if (!ids.length) { bar.innerHTML = `<p class="xbBox">${h(t("No widget is in this controller yet."))}</p>`; frame.appendChild(bar); return; }
+    const open = new Map(); // widget id → its panel
+    const closeOne = (id, back) => {
+      const panel = open.get(id);
+      if (!panel) return;
+      open.delete(id);
+      panel.close();
+      panel.remove();
+      const btn = bar.querySelector(`[data-opens="${CSS.escape(id)}"]`);
+      if (btn) { btn.setAttribute("aria-expanded", "false"); if (back) btn.focus(); }
+    };
+    const openOne = (id, btn, focus) => {
+      if (be.onlyOpenOne !== false) for (const other of [...open.keys()]) if (other !== id) closeOne(other, false);
+      const panel = document.createElement("dialog");
+      panel.className = "xbDialog anchored xbCtlPanel";
+      panel.id = `xbCtl-${w.id}-${id}`;
+      const name = D.stripTags(m.widgets[id].label || "") || X.kindName(X.kindOf(m.widgets[id].uri));
+      panel.setAttribute("aria-label", name);
+      const size = isObj(be.size) && isObj(be.size[id]) ? be.size[id] : {};
+      panel.style.width = `min(${X.length(size.width) || "320px"}, 94vw)`;
+      panel.style.height = `min(${X.length(size.height) || "420px"}, 80vh)`;
+      const close = document.createElement("button");
+      close.type = "button"; close.className = "xbDialogClose"; close.textContent = "×"; close.setAttribute("aria-label", t("Close"));
+      close.addEventListener("click", () => closeOne(id, true));
+      const head = document.createElement("p");
+      head.className = "xbCtlHead";
+      head.setAttribute("translate", "no");
+      head.textContent = name;
+      const body = document.createElement("div");
+      body.className = "xbCtlBody";
+      body.appendChild(drawWidget(id));
+      panel.append(head, close, body);
+      panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); closeOne(id, true); } });
+      ($("xbApp") || document.body).appendChild(panel);
+      panel.show();
+      const r = btn.getBoundingClientRect();
+      const width = panel.getBoundingClientRect().width;
+      const rtl = getComputedStyle(bar).direction === "rtl";
+      if (be.vertical) {
+        panel.style.insetBlockStart = `${Math.max(8, Math.min(r.top, window.innerHeight - panel.offsetHeight - 8))}px`;
+        panel.style.left = `${rtl ? Math.max(8, r.left - width - 6) : Math.min(r.right + 6, window.innerWidth - width - 8)}px`;
+      } else {
+        panel.style.insetBlockStart = `${Math.min(r.bottom + 6, window.innerHeight - 80)}px`;
+        panel.style.left = `${Math.max(8, Math.min(rtl ? r.right - width : r.left, window.innerWidth - width - 8))}px`;
+      }
+      open.set(id, panel);
+      btn.setAttribute("aria-expanded", "true");
+      if (focus) close.focus();
+    };
+    for (const id of ids) {
+      const x = m.widgets[id];
+      const name = D.stripTags(x.label || "") || X.kindName(X.kindOf(x.uri));
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.opens = id;
+      b.setAttribute("aria-expanded", "false");
+      b.setAttribute("aria-controls", `xbCtl-${w.id}-${id}`);
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf(X.kindOf(x.uri))}</svg><span${showLabel ? "" : ' class="xbSr"'} translate="no">${h(name)}</span>`;
+      if (!showLabel) b.title = name;
+      b.addEventListener("click", () => {
+        if (state.designing) return;
+        if (open.has(id)) closeOne(id, true); else openOne(id, b, true);
+      });
+      bar.appendChild(b);
+    }
+    frame.appendChild(bar);
+    if (!state.designing && Array.isArray(be.openStarts)) {
+      // After the page is drawn, so each panel finds its button where it is.
+      requestAnimationFrame(() => { for (const id of be.openStarts) { const b = bar.querySelector(`[data-opens="${CSS.escape(String(id))}"]`); if (b && b.isConnected) openOne(String(id), b, false); } });
+    }
+  };
+
   DRAW["common/menu"] = (w, frame) => {
     const c = w.config || {};
     const nav = document.createElement("nav");
