@@ -358,7 +358,9 @@
     box.className = "xbCoords";
     const where = document.createElement("span");
     where.className = "xbCoordsWhere";
-    const out = document.createElement("output");
+    // A span, not <output>: that is a status region, and this changes with every move of the pointer (fourth ux review).
+    const out = document.createElement("span");
+    out.className = "xbCoordsAt";
     out.setAttribute("dir", "ltr");
     box.append(where, out);
     if (systems.length > 1) {
@@ -410,12 +412,12 @@
     Object.assign(panel.style, { right: "auto", bottom: "auto", insetInlineEnd: "auto", insetBlockEnd: "auto" });
     if (vw < 600) {
       panel.classList.add("sheet");
-      Object.assign(panel.style, { left: "0px", width: "100vw", height: `min(${wanted.height}, 60vh)` });
+      Object.assign(panel.style, { left: "0px", width: "100vw", height: "auto", maxHeight: `min(${wanted.height}, 60vh)` });
       panel.style.top = `${vh - panel.offsetHeight}px`;
       return;
     }
     panel.style.width = `min(${wanted.width}, ${vw - 2 * edge}px)`;
-    panel.style.height = `min(${wanted.height}, ${vh - 2 * edge}px)`;
+    Object.assign(panel.style, { height: "auto", maxHeight: `min(${wanted.height}, ${vh - 2 * edge}px)` });
     const r = btn.getBoundingClientRect();
     const width = panel.offsetWidth, want = panel.offsetHeight;
     const rtl = getComputedStyle(bar).direction === "rtl";
@@ -432,7 +434,7 @@
     }
     panel.style.left = `${Math.max(edge, Math.min(left, vw - width - edge))}px`;
     panel.style.top = `${Math.max(edge, top)}px`;
-    if (room < want) panel.style.height = `${Math.max(120, room)}px`;
+    if (room < want) panel.style.maxHeight = `${Math.max(120, room)}px`;
   }
 
   /** Whether a map widget's map has been made, waiting up to fifteen seconds for the dashboard runtime to start it. */
@@ -985,6 +987,7 @@
       const panel = open.get(id);
       if (!panel) return;
       open.delete(id);
+      if (panel._off) panel._off();
       panel.close();
       panel.remove();
       const btn = bar.querySelector(`[data-opens="${CSS.escape(id)}"]`);
@@ -1022,6 +1025,11 @@
       ($("xbApp") || document.body).appendChild(panel);
       panel.show();
       placePanel(panel, btn, bar, wanted, !!be.vertical);
+      // The keyboard going elsewhere closes it, so it never covers what has the focus (fourth ux review). A pointer
+      // on the map does not: a legend stays open beside the map it explains.
+      const away = e => { if (!panel.contains(e.target) && e.target !== btn && e.target.matches(":focus-visible")) closeOne(id, false); };
+      document.addEventListener("focusin", away);
+      panel._off = () => document.removeEventListener("focusin", away);
       open.set(id, panel);
       btn.setAttribute("aria-expanded", "true");
       if (focus) close.focus();

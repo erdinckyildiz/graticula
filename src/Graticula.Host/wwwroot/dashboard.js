@@ -1955,8 +1955,9 @@
       const on = chosen.has(id);
       return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
         const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format, c.label));
+        // dir="auto" on the cell below: a date or a number keeps its own order in a right-to-left page.
         const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" tabindex="${i === stopAt ? 0 : -1}" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;
-        return `<td${numeric(c.name) ? ' class="num"' : ""} translate="no">${cell}</td>`;
+        return `<td${numeric(c.name) ? ' class="num"' : ""} translate="no" dir="auto">${cell}</td>`;
       }).join("")}</tr>`;
     }).join("");
     const count = result.rows.length;
@@ -2001,7 +2002,7 @@
       ? `<div class="dbRich">${D.fillTemplate(widget.raw.text, values, undefined, itemContext())}</div>`
       : `<dl>${Object.keys(row).filter(k => k !== result.idField && !((fieldOf(info, k) || {}).type === "esriFieldTypeGlobalID")).map(k => {
         const f = fieldOf(info, k);
-        return `<dt translate="no">${h((f && f.alias) || k)}</dt><dd translate="no">${h(values[k])}</dd>`;
+        return `<dt translate="no" dir="auto">${h((f && f.alias) || k)}</dt><dd translate="no" dir="auto">${h(values[k])}</dd>`;
       }).join("")}</dl>`;
     // The current family's details widget has no template: the app titled it "layer: display field value" and left the
     // object id and global id out (observed, 4.33.0, ADR-320 condition 3).
@@ -2010,13 +2011,18 @@
       ? `<p class="dbDetailsTitle" translate="no">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
     fill(body, `<div class="dbDetails">${title}${content}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
-        <span>${at + 1} / ${result.rows.length}</span>
+        <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
         <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
-    body.onclick = e => {
+    body.onclick = async e => {
       const b = e.target.closest("[data-step]");
       if (!b) return;
-      held.at = Math.max(0, Math.min(result.rows.length - 1, at + Number(b.dataset.step)));
-      DRAW.detailsWidget(widget, body, plan);
+      const step = Number(b.dataset.step);
+      held.at = Math.max(0, Math.min(result.rows.length - 1, at + step));
+      await DRAW.detailsWidget(widget, body, plan);
+      // The button pressed is disabled at either end: the focus goes to the other, not to the page (fourth ux review).
+      const same = body.querySelector(`[data-step="${step}"]`), other = body.querySelector(`[data-step="${-step}"]`);
+      if (same && same.disabled && other) other.focus();
+      say(`Record ${held.at + 1} of ${result.rows.length}.`);
     };
   };
 
@@ -2693,15 +2699,20 @@
   async function basemapPanel(ctx, panel) {
     panel.innerHTML = `<p class="dbToolNote">Loading the basemaps…</p>`;
     const gallery = await loadGallery();
-    const choices = [...gallery, { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }];
-    panel.innerHTML = `<ul class="dbList">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="false">${h(c.title)}</button></li>`).join("")}</ul>`;
+    // The map's own basemap first and pressed, so the list says what is drawn now (fourth ux review).
+    if (!ctx.baseFirst) ctx.baseFirst = [...ctx.baseNow];
+    const own = (ctx.webmap && ctx.webmap.baseMap && ctx.webmap.baseMap.title) || "The map's own basemap";
+    const choices = [{ id: "map", title: own }, ...gallery.filter(g => g.title !== own), { id: "osm", title: "OpenStreetMap" }, { id: "none", title: "No basemap" }];
+    const on = ctx.baseChoice || "map";
+    panel.innerHTML = `<ul class="dbList" aria-label="Basemap">${choices.map((c, i) => `<li><button type="button" class="dbToolRow" data-base="${i}" aria-pressed="${c.id === on}">${h(c.title)}</button></li>`).join("")}</ul>`;
     panel.addEventListener("click", e => {
       const b = e.target.closest("[data-base]");
       if (!b) return;
       const choice = choices[Number(b.dataset.base)];
       for (const l of ctx.baseNow) ctx.map.removeLayer(l);
       let fresh = [];
-      if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
+      if (choice.id === "map") fresh = [...ctx.baseFirst];
+      else if (choice.id === "osm") fresh = [new ol.layer.Tile({ source: new ol.source.XYZ({ url: OSM, attributions: "© OpenStreetMap contributors", maxZoom: 19 }) })];
       else if (choice.baseMap) {
         const VT = window.GraticulaVectorTiles;
         fresh = VT ? VT.basemapLayers(ol, choice.baseMap.baseMapLayers, { fetchJson: url => api(url), plainStyle: SYM.plainStyle(ol, "#b8c2cc"), origin: location.origin }).map(m => m.layer) : [];
@@ -2709,6 +2720,7 @@
       }
       fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
       ctx.baseNow = fresh;
+      ctx.baseChoice = choice.id;
       for (const other of panel.querySelectorAll("[data-base]")) other.setAttribute("aria-pressed", String(other === b));
       say(`Basemap: ${choice.title}.`);
     });

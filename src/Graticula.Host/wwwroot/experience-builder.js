@@ -60,7 +60,7 @@
       { kind: "arcgis/map-layers", name: "Map layers", icon: "layers", w: 20, h: 30 },
       { kind: "arcgis/bookmark", name: "Bookmarks", icon: "bookmark", w: 20, h: 30 },
       { kind: "arcgis/basemap-gallery", name: "Basemap gallery", icon: "basemap", w: 20, h: 30 },
-      { kind: "arcgis/coordinates", name: "Coordinates", icon: "coordinates", w: 25, h: 6 },
+      { kind: "arcgis/coordinates", name: "Coordinates", icon: "coordinates", w: 28, h: 9 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -572,7 +572,7 @@
       const holds = isSection(itemOf(id)) || (raw().widgets[id] && heldSlots(raw().widgets[id]).length > 0);
       const described = [fixed ? "xbMoveHow" : "", holds ? "xbHoldHow" : ""].filter(Boolean).join(" ");
       if (described) shield.setAttribute("aria-describedby", described);
-      if (holds) shield.title = t("Double-click to edit what it holds");
+      if (holds) shield.title = t("Press it twice to edit what it holds");
       // Widgets with no surface of their own have an edge while designing (third ux review, WCAG 1.4.11).
       if (EDGED.has(frame.dataset.kind)) shield.classList.add("xbEdge");
       frame.appendChild(shield);
@@ -598,7 +598,7 @@
       const how = document.createElement("p");
       how.id = "xbHoldHow";
       how.hidden = true;
-      how.textContent = t("Double-click it to edit what it holds; from the keyboard, Enter, then the button in its settings.");
+      how.textContent = t("Press it twice to edit what it holds; from the keyboard, Enter, then the button in its settings.");
       document.body.appendChild(how);
     }
     drawOutline();
@@ -908,7 +908,7 @@
 
   /** The first control of the chosen widget's settings, for Enter on its shield. */
   function focusSettings() {
-    requestAnimationFrame(() => $("xbSettings").querySelector("input, select, textarea, button")?.focus());
+    requestAnimationFrame(() => $("xbSettings").querySelector("input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)")?.focus());
   }
 
   function choose(id) {
@@ -988,7 +988,14 @@
     const now = Date.now(), twice = lastPress.id === id && now - lastPress.at < 450;
     lastPress = twice ? { id: null, at: 0 } : { id, at: now };
     if (!twice) return false;
-    if (isSection(itemOf(id))) { const s = sectionOf(id); if (s.views.length) { editView(id, S.views.get(id) || s.views[0]); return true; } return false; }
+    if (isSection(itemOf(id))) {
+      const s = sectionOf(id);
+      if (!s.views.length) return false;
+      editView(id, S.views.get(id) || s.views[0]);
+      // Opened by the pointer: Back, where Escape also works, rather than the Name field (fourth ux review).
+      requestAnimationFrame(() => requestAnimationFrame(() => $("xbTgBack")?.focus()));
+      return true;
+    }
     const slots = raw().widgets[id] ? heldSlots(raw().widgets[id]) : [];
     if (slots.length) { editHeld(id, slots[0][0]); return true; }
     return false;
@@ -1008,6 +1015,8 @@
     const id = shield.dataset.for;
     if (e.key === "Enter") { e.preventDefault(); choose(id); focusSettings(); return; }
     if (e.key === " ") { e.preventDefault(); choose(id); focusShield(id); return; }
+    // With nothing chosen, Escape on a shield inside a held layout or a view goes back to the page (fourth ux review).
+    if (e.key === "Escape" && !chosen && (S.held || S.view)) { e.preventDefault(); if (S.held) leaveHeld(); else leaveView(); return; }
     if (e.key === "Escape") { chosen = null; page.render(); drawSettings(); focusShield(id); return; }
     if (/^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); removeWidget(id); return; }
     const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
@@ -1180,7 +1189,8 @@
     } else {
       if (!heldSlots(w).length) body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
-    if (READS_LAYER.has(kind)) body += actionsSettings(w);
+    // Nothing is chosen in a Feature Info: it pages (fourth ux review).
+    if (READS_LAYER.has(kind) && kind !== "arcgis/feature-info") body += actionsSettings(w);
     const slots = heldSlots(w);
     if (slots.length) body += `<div class="xbActions xbHeld">${slots.map(([slot, label]) => `<button type="button" data-edit-held="${h(slot)}">${h(t(label))}</button>`).join("")}</div>`;
     body += `<div class="xbActions">${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;

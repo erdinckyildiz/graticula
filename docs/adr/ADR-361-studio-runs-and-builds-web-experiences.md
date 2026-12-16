@@ -342,6 +342,21 @@ is held at runtime on the server, and no migration.
    reaches it; and the top-left Back is every Studio builder's. Checked on the fixture by `exb_controller_check.py`
    (19 checks, English and Arabic), `exb_card_share_check.py` and every earlier script. Open until a fourth review
    passes.)*
+   *(2026-12-17, fourth review, of the third's fixes and of §5.18–5.20: every earlier fix verified by both, and
+   **rework** from both on what was new. The builder's six were taken, one by changing the code rather than the words:
+   entering a controller's widgets put the focus on its disabled first ↑ and so on the page; Escape did nothing from a
+   shield inside a held layout or a view, where the keyboard is; a view opened by pressing twice put the focus in a
+   field Escape cannot leave; *double-click* described a second press that also works by touch; Feature Info offered
+   actions for a choice nothing makes in it; Coordinates broke its hemisphere onto a hidden line. Of the reader's
+   eight, seven were taken: a controller's panel left open under the control the keyboard moved to — it now closes
+   when the keyboard leaves it, though not when the pointer goes to the map — and as tall as asked for two rows;
+   Coordinates was a status region by being an `<output>`; Feature Info lost the focus at its last record, said
+   nothing on paging and read its counter and dates backwards in Arabic; the basemap list pressed nothing at first —
+   it now starts with the web map's own basemap, pressed — had no name, and lost its pressed state in forced colours.
+   The details and basemap panels are the dashboard runtime's, so Dashboards gain the same. Not taken: a card whose
+   pointed-at face says something else than its rest face, which is what its author wrote. Checked by
+   `exb_controller_check.py` (22 checks), `exb_basemap_coords_check.py`, `exb_feature_info_check.py` (English and
+   Arabic) and every earlier script. Open until a fifth review passes.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

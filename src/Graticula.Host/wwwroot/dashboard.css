@@ -277,6 +277,7 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbToolRow { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 4px; min-height: 32px; color: var(--ink); font: inherit; cursor: pointer; border-radius: 4px; }
 .dbToolRow:hover, .dbToolRow:focus-visible { background: var(--surface-2); }
 .dbToolRow[aria-pressed="true"] { font-weight: 650; }
+@media (forced-colors: active) { .dbToolRow[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 .dbChecks label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
 .dbSearch label { display: block; font-size: 12.5px; margin-bottom: 4px; }
 .dbSearchRow { display: flex; gap: 6px; }
