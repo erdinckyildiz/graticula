@@ -117,7 +117,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -200,6 +200,23 @@ read in §4, and grows as each widget is built.
     it. Removing a widget removes it at every size. **Not done:** a layout of its own for a widget that holds others (a
     row, a column, a sidebar, which keep their large layout at every size), a window's sizes, and putting back at one
     size a widget removed there only — the builder has no *remove at this size*.
+15. **Sections, views and the navigator.** *(Added 2026-12-17, the first of the widgets the owner asked for that night:
+    *"eksik bileşenleri de koymaya başla"*, in the order of how many templates use them — format §5.) A section is a
+    place on a page that shows one of its views, each a layout of its own (format §3.2). The reader's page draws every
+    view of it once and shows one, so a map or a selection in a view keeps its state when the reader comes back; arrows
+    at its sides and dots along its bottom change the view when the section says so, round from the last to the first,
+    and so do a **Navigator** — a button for each view, or Previous and Next with where the section is (format §5.6) — and
+    a link to a view, which is an address (`#page=…&view=…`) so that it is a link and not a script. Every change is
+    announced (WCAG 4.1.3). Sections and views carry no name in any template; Studio writes `label` on both and names one
+    without it by its place *(INFERRED (s))*. A navigator shows its section's views in order; one that lists fewer
+    under a `type` other than `AUTO` shows those *(INFERRED (t): every observed one is `AUTO`)*. In the builder a
+    section is chosen, moved, resized, stacked and removed as a widget is, though it is not one: its settings list its
+    views, each opened to edit what is in it — the canvas shows that view alone at the section's size, as a window is
+    edited — and *Add a view* adds one; removing a section removes its views and what was in them, and a section no
+    layout places any more goes the same way. A button may open a view of a section on its page. **Not done:**
+    `transition` and `autoPlay` (a view that changes by itself needs a pause the format does not carry, WCAG 2.2.2), a
+    view's own `MEDIUM` and `SMALL` layouts in the builder (the reader's page uses them when they exist), a view's
+    background image, and a navigator's icons and `variant` styles.
 
 ## 6. Consequences
 
@@ -254,13 +271,13 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(r) above, for the owner's confirmation.
+- INFERRED (a)–(t) above, for the owner's confirmation.
 - The builder's first version (§5.3): dragging inside a `ROW` or `COLUMN`, a `ROW`'s
   span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
   of condition 4, not a new decision.
-- Views, sections, header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's
-  widgets need them. Windows (`dialogs`) joined it on 2026-12-16 (§5.13). Messages between widgets are §5.10, as far as
-  a selection goes.
+- Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
+  Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
+  widgets are §5.10, as far as a selection goes.
 
 ## 9. Dependencies
 

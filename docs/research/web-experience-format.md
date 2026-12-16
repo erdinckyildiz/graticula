@@ -77,6 +77,28 @@ A window's layouts were all `FIXED`. A button opens one with `linkParam: { linkT
 (43 links in the templates). **No window had a name** (`label`): where Portal's builder keeps it was not seen, and
 Studio writes `label` (ADR-361 (q)).
 
+### 3.2 Sections and views (`sections`, `views`)
+
+A section is a place on a layout that shows one of several **views**, each a layout of its own. 33 of the seventy
+templates have sections — 47 in all, holding 177 views. A section is not a widget: a layout places it with an element
+of its own type, `{ "type": "SECTION", "sectionId": "section_1", "bbox": …, "setting": … }` (110 such elements), and
+it is kept at the top level:
+
+```json
+"sections": { "section_1": { "id": "section_1", "views": ["view_1", "view_2", "view_3"],
+                             "arrowsNav": { "visible": true, "size": 32, "offset": 10 },
+                             "dotsNav": { "visible": false, "offset": 8, "size": 10 } } },
+"views": { "view_1": { "id": "view_1", "layout": { "LARGE": "layout_7", "MEDIUM": "layout_18", "SMALL": "layout_28" } } }
+```
+
+A section's keys: `id` and `views` always; `arrowsNav` and `dotsNav` (13 each), `transition` (12), `autoPlay` (4),
+`interval` (3). A view's: `id` and `layout` always; `backgroundColor`, `backgroundIMage` (sic) and `backgroundPosition`
+(46), `icon` (6). **No view and no section had a name**: Studio writes `label` on both and names one without it by its
+place, *View 2* (ADR-361 (s)). The first view is the one shown when the page opens.
+
+A link to a view is `linkParam: { linkType: "VIEW", value: "<page id>,<view id>", openType: "_self" }` (42 in the
+templates): that page, showing that view. Studio's address for one is `#page=<page id>&view=<view id>`.
+
 ## 4. Layouts
 
 A layout is `{ "type", "content": { "<n>": element }, "order": ["<n>", …], "label"?, "setting"? }`. An element is
@@ -184,6 +206,15 @@ The only one in the templates was `{ "type": "drawer", "standard": { "icon": { "
 lists the pages whose `isVisible` is not false, in `pageStructure`'s order. Studio writes `{ "type": "horizontal" }` and
 draws every type as a row of links, `vertical` as a column (ADR-361 (p)).
 
+### 5.6 Navigator (`common/navigator`)
+
+Forty in the templates, each `{ "data": { "type", "section", "views" }, "display": { … } }`. `data.section` names the
+section it changes and `data.views` its views; every one observed is `type: "AUTO"`, with `views` the section's own
+— so whether a navigator can list fewer views, and under which `type`, is not seen (ADR-361 (t)). `display.type` is
+`nav` (28: a button for each view) or `navButtonGroup` (12: previous and next); `navStyle` is `default`, `pills`,
+`underline` or `tertiary`; `vertical` turns it down the page; `standard` carries `scrollable`, `textAlign`, `gap`,
+`showText`, `showIcon` and `iconPosition`; `variant` (35) and `advanced` restyle it.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is
@@ -206,5 +237,6 @@ keeps every other message and action as it came.
 
 ## 7. Not yet read
 
-Views and sections (`views`, `sections`), dialogs, `dataActions`, `screenGroups` / `screens`, `pageStructure`, `widgetsManifest`, and the layout types marked above. Each
-is added here when the widget that needs it is built.
+`dataActions`, `screenGroups` / `screens` (7 `SCREEN_GROUP` elements), `widgetsManifest`, a section's `transition`,
+`autoPlay` and `interval`, and the layout types marked above. Each is added here when the widget that needs it is
+built.

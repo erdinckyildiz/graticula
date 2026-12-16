@@ -231,6 +231,7 @@
     "common/text", "common/image", "common/button", "common/divider", "common/embed",
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
+    "common/navigator",
   ]);
 
   /** A widget's kind as a reader would name it, for a box saying it is not drawn here yet. */
@@ -684,6 +685,84 @@
     return gone;
   }
 
+  // ------------------------------------------------------------------------------------------- sections and views
+
+  /** A section's views in their order, the ones the experience holds (format §3.2). */
+  function sectionViews(model, sectionId) {
+    const s = isObject(model.sections) ? model.sections[sectionId] : null;
+    const views = isObject(model.views) ? model.views : {};
+    return isObject(s) && Array.isArray(s.views) ? s.views.map(String).filter(v => isObject(views[v])) : [];
+  }
+
+  /**
+   * The views a Navigator steps through (format §5.6): every view of its section when `data.type` is `AUTO`, as all
+   * forty observed are; otherwise the ones `data.views` lists that the section still holds (INFERRED (t)).
+   */
+  function navigatorViews(model, widget) {
+    const data = isObject(widget && widget.config) && isObject(widget.config.data) ? widget.config.data : {};
+    const all = sectionViews(model, data.section);
+    if (!all.length) return { section: null, views: [] };
+    if (data.type !== "AUTO" && Array.isArray(data.views)) {
+      const listed = data.views.map(String).filter(v => all.includes(v));
+      if (listed.length) return { section: String(data.section), views: listed };
+    }
+    return { section: String(data.section), views: all };
+  }
+
+  /** A link to a view, `"<page>,<view>"` (format §3.2): the page, the view and its section, or null. */
+  function viewLink(model, value) {
+    const [pageId, viewId] = String(value || "").split(",");
+    if (!pageId || !viewId || !isObject(model.pages[pageId]) || !isObject(model.views[viewId])) return null;
+    const section = Object.keys(model.sections).find(s => sectionViews(model, s).includes(viewId));
+    return section ? { page: pageId, section, view: viewId } : null;
+  }
+
+  /** A new view at the end of a section: its own empty FIXED layout and Studio's `label` (INFERRED (s)). Returns its id. */
+  function addView(raw, sectionId, label) {
+    const s = isObject(raw.sections) ? raw.sections[sectionId] : null;
+    if (!isObject(s)) return null;
+    raw.views = isObject(raw.views) ? raw.views : {};
+    raw.layouts = isObject(raw.layouts) ? raw.layouts : {};
+    const id = nextId(raw.views, "view");
+    const layout = nextId(raw.layouts, "layout");
+    raw.layouts[layout] = { type: "FIXED", content: {}, order: [] };
+    raw.views[id] = { id, label: String(label || id), layout: { LARGE: layout } };
+    s.views = Array.isArray(s.views) ? [...s.views, id] : [id];
+    return id;
+  }
+
+  /**
+   * A new section on a layout (format §3.2): a `SECTION` element placed at `r` (percent) on a FIXED layout, holding one
+   * empty view. Returns its id.
+   */
+  function addSection(raw, layoutId, r, label, viewLabel) {
+    const layout = isObject(raw.layouts) ? raw.layouts[layoutId] : null;
+    if (!isObject(layout)) return null;
+    raw.sections = isObject(raw.sections) ? raw.sections : {};
+    const id = nextId(raw.sections, "section");
+    raw.sections[id] = { id, label: String(label || id), views: [] };
+    addView(raw, id, viewLabel);
+    layout.content = isObject(layout.content) ? layout.content : {};
+    layout.order = Array.isArray(layout.order) ? layout.order : [];
+    const key = nextKey(layout);
+    const el = { type: "SECTION", sectionId: id };
+    if (layout.type === "ROW") el.bbox = { left: 0, width: 12, height: "300px" };
+    else if (layout.type === "COLUMN") el.bbox = { height: "300px" };
+    else placeAt(el, r);
+    layout.content[key] = el;
+    layout.order.push(key);
+    return id;
+  }
+
+  /** The sections no layout places any more: what removing their element, page or view left behind. */
+  function unplacedSections(raw) {
+    const placed = new Set();
+    for (const l of Object.values(isObject(raw.layouts) ? raw.layouts : {})) {
+      for (const el of Object.values((isObject(l) && l.content) || {})) if (isObject(el) && el.sectionId) placed.add(String(el.sectionId));
+    }
+    return Object.keys(isObject(raw.sections) ? raw.sections : {}).filter(s => !placed.has(s));
+  }
+
   /** A window's size at a screen size, in CSS lengths, from its `sizeMode` (format §3.1); 480 × 360 px when it says none. */
   function dialogSize(dialog, size, mainSize = "LARGE") {
     const modes = isObject(dialog && dialog.sizeMode) ? dialog.sizeMode : {};
@@ -793,6 +872,7 @@
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
+    sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

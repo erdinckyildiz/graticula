@@ -129,3 +129,6 @@ body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: n
   .xbChosen > .xbShield, .xbHandle { border-color: Highlight; }
   .xbTile, #xbBar button, .xbActions button { border: 1px solid ButtonText; }
 }
+
+/* A section's edge, for its author only: a reader's page draws none (ADR-361 §5.15). 4.9:1 on white. */
+body.xbDesigning .xbSectionFrame > .xbSection { outline: 1px dashed #6b7385; outline-offset: -1px; }

@@ -83,6 +83,8 @@
     publishedText: null, // the published configuration as text
     onRendered: null, // the builder's hook: the page was drawn again
     filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
+    views: new Map(),    // a section's id → the view it shows
+    view: null,          // the builder's: the view being edited, { section, view, width, height }
     window: null,     // the builder's: the window being edited instead of a page
     editSize: "LARGE", // the builder's: the screen size being edited
     splashed: false,  // whether the windows that open with the experience have opened
@@ -139,14 +141,16 @@
       if (["stretch", "flex-start", "flex-end", "center"].includes(cfg.style.alignItems)) host.style.alignItems = cfg.style.alignItems;
     }
     for (const el of X.elements(layout)) {
-      if (el.type && el.type !== "WIDGET" && !el.widgetId) continue;
+      const section = el.type === "SECTION" && el.sectionId ? String(el.sectionId) : null;
+      if (el.type && el.type !== "WIDGET" && !el.widgetId && !section) continue;
       const cell = document.createElement("div");
       cell.className = "xbCell";
       cell.dataset.key = el.key;
       if (type === "FIXED") styleOf(cell, X.fixedStyle(el));
       else if (type === "ROW") styleOf(cell, X.rowStyle(el));
       else if (type === "COLUMN") styleOf(cell, X.columnStyle(el));
-      if (el.widgetId) cell.appendChild(drawWidget(el.widgetId));
+      if (section) cell.appendChild(drawSection(section));
+      else if (el.widgetId) cell.appendChild(drawWidget(el.widgetId));
       host.appendChild(cell);
     }
     return host;
@@ -159,15 +163,127 @@
     // Not FIXED to the builder: a stacked page is read, not placed (ADR-361 §5.14).
     host.dataset.layoutType = "STACKED";
     for (const el of X.stacked(layout, state.model.widgets)) {
-      if (!el.widgetId) continue;
+      const section = el.type === "SECTION" && el.sectionId ? String(el.sectionId) : null;
+      if (!el.widgetId && !section) continue;
       const cell = document.createElement("div");
       cell.className = "xbCell";
       cell.dataset.key = el.key;
       cell.style.height = el.stackHeight;
-      cell.appendChild(drawWidget(el.widgetId));
+      cell.appendChild(section ? drawSection(section) : drawWidget(el.widgetId));
       host.appendChild(cell);
     }
     return host;
+  }
+
+  // --------------------------------------------------------------------------------------------- sections and views
+
+  const sectionName = sid => D.stripTags(((state.model.sections[sid] || {}).label) || "") || t("Section");
+  /** A view's name: its `label`, or its place in the section, as the templates' views carry no name (INFERRED (s)). */
+  const viewName = (sid, vid) => D.stripTags(((state.model.views[vid] || {}).label) || "") || t("View {0}", X.sectionViews(state.model, sid).indexOf(vid) + 1);
+  /** The view a section shows: the one last chosen, or its first. */
+  const currentView = sid => { const views = X.sectionViews(state.model, sid); const at = state.views.get(sid); return views.includes(at) ? at : views[0]; };
+
+  /**
+   * A section (ADR-361 §5.15, format §3.2): its views drawn once, the one shown and the others hidden, so a map or a
+   * selection in a view keeps its state when the reader comes back to it. Arrows and dots change the view when the
+   * section says so (`arrowsNav`, `dotsNav`); so do a Navigator and a link to a view. No transition and no autoplay:
+   * a view that changes by itself needs a pause the format does not carry (WCAG 2.2.2).
+   */
+  function drawSection(sid) {
+    const m = state.model;
+    const s = m.sections[sid];
+    const frame = document.createElement("div");
+    frame.className = "xbWidget xbSectionFrame";
+    frame.dataset.widget = sid;
+    frame.dataset.kind = "section";
+    if (!isObj(s)) {
+      frame.classList.add("xbMissing");
+      frame.innerHTML = `<p class="xbBox">${h(t("A section this experience names is not in it."))}</p>`;
+      return frame;
+    }
+    const views = X.sectionViews(m, sid);
+    if (!views.length) { frame.innerHTML = `<p class="xbBox">${h(t("This section has no view yet."))}</p>`; return frame; }
+    const shown = state.designing && state.view && state.view.section === sid ? state.view.view : currentView(sid);
+    const region = document.createElement("section");
+    region.className = "xbSection";
+    region.dataset.section = sid;
+    region.setAttribute("aria-label", sectionName(sid));
+    for (const vid of views) {
+      const v = m.views[vid];
+      const pane = document.createElement("div");
+      pane.className = "xbView";
+      pane.dataset.view = vid;
+      pane.hidden = vid !== shown;
+      const bg = colour(v.backgroundColor);
+      if (bg) pane.style.background = bg;
+      // A phone with no layout of its own for the view reads it top to bottom, as a page (§5.5).
+      const stack = state.size === "SMALL" && !(isObj(v.layout) && v.layout.SMALL);
+      pane.appendChild(drawLayout(X.layoutFor(v.layout, state.size, m.mainSize), document.createElement("div"), null, stack));
+      region.appendChild(pane);
+    }
+    if (views.length > 1 && isObj(s.arrowsNav) && s.arrowsNav.visible) {
+      for (const [cls, label, by] of [["prev", "Previous view", -1], ["next", "Next view", 1]]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `xbArrow ${cls}`;
+        b.setAttribute("aria-label", t(label));
+        b.textContent = by < 0 ? "‹" : "›";
+        b.addEventListener("click", () => step(sid, by, views));
+        region.appendChild(b);
+      }
+    }
+    if (views.length > 1 && isObj(s.dotsNav) && s.dotsNav.visible) {
+      const dots = document.createElement("div");
+      dots.className = "xbDots";
+      dots.setAttribute("role", "group");
+      dots.setAttribute("aria-label", t("Views of “{0}”", sectionName(sid)));
+      for (const vid of views) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.view = vid;
+        b.setAttribute("aria-label", viewName(sid, vid));
+        if (vid === shown) b.setAttribute("aria-current", "true");
+        b.addEventListener("click", () => showView(sid, vid));
+        dots.appendChild(b);
+      }
+      region.appendChild(dots);
+    }
+    frame.appendChild(region);
+    return frame;
+  }
+
+  /** The next or previous view, round to the first after the last: an arrow never goes dead under the focus. */
+  function step(sid, by, views = X.sectionViews(state.model, sid)) {
+    if (!views.length) return;
+    const at = views.indexOf(currentView(sid));
+    showView(sid, views[(at + by + views.length) % views.length]);
+  }
+
+  /** A section shows another view: every drawing of it, its dots, and every navigator that follows it. */
+  function showView(sid, vid, announce = true) {
+    const views = X.sectionViews(state.model, sid);
+    if (!views.includes(vid)) return;
+    state.views.set(sid, vid);
+    for (const region of document.querySelectorAll(`.xbSection[data-section="${CSS.escape(sid)}"]`)) {
+      for (const pane of region.querySelectorAll(":scope > .xbView")) pane.hidden = pane.dataset.view !== vid;
+      for (const dot of region.querySelectorAll(":scope > .xbDots button")) {
+        if (dot.dataset.view === vid) dot.setAttribute("aria-current", "true"); else dot.removeAttribute("aria-current");
+      }
+    }
+    for (const nav of document.querySelectorAll(`.xbNav[data-section="${CSS.escape(sid)}"]`)) syncNav(nav);
+    if (announce) heard(t("“{0}” shows {1} of {2}: {3}.", sectionName(sid), views.indexOf(vid) + 1, views.length, viewName(sid, vid)));
+  }
+
+  /** A navigator marks the view its section shows. */
+  function syncNav(nav) {
+    const sid = nav.dataset.section;
+    const views = nav.dataset.views.split(" ");
+    const now = currentView(sid);
+    for (const b of nav.querySelectorAll("[data-view]")) {
+      if (b.dataset.view === now) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    }
+    const at = nav.querySelector(".xbStepAt");
+    if (at) at.textContent = t("{0} of {1}: {2}", views.indexOf(now) + 1, views.length, viewName(sid, now));
   }
 
   // --------------------------------------------------------------------------------------------- widgets
@@ -244,7 +360,8 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select"].includes(kind) ? "No map is chosen for this widget yet." : "";
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select"].includes(kind) ? "No map is chosen for this widget yet."
+      : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
     return frame;
@@ -491,6 +608,35 @@
    * A Menu widget (ADR-361 §5.13): the experience's pages a menu lists, each a link, the one shown marked as current.
    * Drawn across, or down when its `type` says vertical; a drawer is drawn across too (INFERRED (p)).
    */
+  /**
+   * A Navigator (ADR-361 §5.15, format §5.6): the views of a section, as tabs of buttons (`nav`) or as Previous and
+   * Next with where the section is (`navButtonGroup`); across or down (`vertical`), in the style it names.
+   */
+  DRAW["common/navigator"] = (w, frame) => {
+    const { section, views } = X.navigatorViews(state.model, w);
+    if (!section) return box(frame, w, "common/navigator");
+    const d = isObj(w.config) && isObj(w.config.display) ? w.config.display : {};
+    const nav = document.createElement("nav");
+    nav.className = ["xbNav", d.vertical ? "down" : "across", ["pills", "underline"].includes(d.navStyle) ? d.navStyle : ""].join(" ").trim();
+    nav.dataset.section = section;
+    nav.dataset.views = views.join(" ");
+    nav.setAttribute("aria-label", D.stripTags(w.label || "") || sectionName(section));
+    if (d.type === "navButtonGroup") {
+      nav.classList.add("steps");
+      nav.innerHTML = `<button type="button" data-step="-1">${h(t("Previous"))}</button><span class="xbStepAt" translate="no"></span>`
+        + `<button type="button" data-step="1">${h(t("Next"))}</button>`;
+    } else {
+      nav.innerHTML = `<ul>${views.map(v => `<li><button type="button" data-view="${h(v)}" translate="no">${h(viewName(section, v))}</button></li>`).join("")}</ul>`;
+    }
+    nav.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b || state.designing) return;
+      if (b.dataset.view) showView(section, b.dataset.view); else step(section, Number(b.dataset.step), views);
+    });
+    frame.appendChild(nav);
+    syncNav(nav);
+  };
+
   DRAW["common/menu"] = (w, frame) => {
     const c = w.config || {};
     const nav = document.createElement("nav");
@@ -634,6 +780,11 @@
     if (l.linkType === "WEB_ADDRESS" && D.safeUrl(l.value)) { href = D.safeUrl(l.value); target = l.openType === "_self" ? null : "_blank"; }
     else if (l.linkType === "PAGE" && state.model.pages[l.value]) href = `#page=${encodeURIComponent(l.value)}`;
     else if (l.linkType === "PAGE_TOP") href = "#";
+    else if (l.linkType === "VIEW") {
+      // `"<page>,<view>"`: that page, showing that view (format §3.2).
+      const v = X.viewLink(state.model, l.value);
+      if (v) href = `#page=${encodeURIComponent(v.page)}&view=${encodeURIComponent(v.view)}`;
+    }
     if (!href) {
       if (!asButton) return el;
       const b = document.createElement("button");
@@ -665,6 +816,12 @@
     return el;
   }
 
+  /** The view the address asks a section of its page to show (`#page=…&view=…`), as { section, view }, or null. */
+  function viewFromAddress() {
+    const m = /(?:^|[#&])view=([^&]+)/.exec(location.hash);
+    return m ? X.viewLink(state.model, [state.page, decodeURIComponent(m[1])].join(",")) : null;
+  }
+
   function pageFromAddress() {
     const m = /(?:^|[#&])page=([^&]+)/.exec(location.hash);
     const id = m ? decodeURIComponent(m[1]) : null;
@@ -677,6 +834,8 @@
     state.size = state.designing ? state.editSize || "LARGE" : X.sizeFor(window.innerWidth);
     const before = state.page;
     state.page = pageFromAddress();
+    const asked = viewFromAddress();
+    if (asked) state.views.set(asked.section, asked.view);
     const app = $("xbApp");
     app.innerHTML = "";
     app.dataset.size = state.size;
@@ -702,6 +861,21 @@
     main.dataset.page = state.page;
     main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
     // The builder edits a window as it opens: its own layout at its own size, on the page's colour (ADR-361 §5.13).
+    // The builder edits a view of a section at the size the section has on the page (ADR-361 §5.15).
+    const view = state.designing && state.view && isObj(m.views[state.view.view]) ? m.views[state.view.view] : null;
+    if (view) {
+      main.classList.add("xbAsWindow");
+      main.style.width = state.view.width || "800px";
+      main.style.height = state.view.height || "400px";
+      main.dataset.view = state.view.view;
+      const bg = colour(view.backgroundColor);
+      if (bg) main.style.background = bg;
+      main.setAttribute("aria-label", viewName(state.view.section, state.view.view));
+      main.appendChild(drawLayout(X.layoutFor(view.layout, "LARGE"), document.createElement("div")));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
     const editing = state.designing && state.window && m.dialogs[state.window];
     if (editing) {
       const size = X.dialogSize(editing, "LARGE");
@@ -782,7 +956,11 @@
     render();
     let last = state.size;
     window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
-    window.addEventListener("hashchange", () => { if (pageFromAddress() !== state.page) render(); });
+    window.addEventListener("hashchange", () => {
+      if (pageFromAddress() !== state.page) { render(); return; }
+      const v = viewFromAddress();
+      if (v) showView(v.section, v.view);
+    });
   }
 
   /** Edit, for someone who may change the experience: the builder on its draft (ADR-361 §5.3). */

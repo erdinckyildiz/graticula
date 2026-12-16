@@ -53,6 +53,8 @@
     filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/>',
     select: '<path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M12 10l7 3-3 1-1 3-3-7z"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    section: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 19v-3h10v3"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/>',
+    navigator: '<rect x="3" y="9" width="5" height="6" rx="1"/><rect x="10" y="9" width="5" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M4 18h3"/>',
   };
 
   /** What the left panel offers, in groups, each with the size it starts at on a FIXED page (percent of the page). */
@@ -64,6 +66,9 @@
       { kind: "common/divider", name: "Divider", icon: "divider", w: 40, h: 3 },
       { kind: "common/embed", name: "Embed", icon: "embed", w: 40, h: 40 },
       { kind: "common/menu", name: "Menu", icon: "menu", w: 40, h: 7 },
+      // A section is not a widget: an element of the page holding views (format §3.2, ADR-361 §5.15).
+      { kind: "section", name: "Section", icon: "section", w: 50, h: 40 },
+      { kind: "common/navigator", name: "Navigator", icon: "navigator", w: 40, h: 7 },
     ] },
     { group: "Map", items: [
       { kind: "arcgis/arcgis-map", name: "Map", icon: "map", w: 60, h: 60 },
@@ -102,6 +107,9 @@
       case "common/table": return { layersConfig: [], arrangeType: "TABS" };
       case "common/list": return { maxItems: 100, itemsPerPage: 10, direction: "VERTICAL", pageStyle: "SCROLL", space: 10 };
       case "common/chart": return { template: "bar", tools: { cursorEnable: true } };
+      // The Navigator's defaults as the templates write them (format §5.6); its section is set when it is added.
+      case "common/navigator": return JSON.parse('{"data":{"type":"AUTO","section":"","views":[]},"display":{"advanced":false,"vertical":false,'
+        + '"type":"nav","navStyle":"default","standard":{"scrollable":true,"textAlign":"center","gap":"0px","showText":true,"showIcon":false,"iconPosition":"start"}}}');
       // A menu across the page; the templates' only one was a drawer (format §5.5, INFERRED (p)).
       case "common/menu": return { type: "horizontal" };
       // The Select widget's defaults as the templates write them (format §5.4).
@@ -119,6 +127,8 @@
 
   const raw = () => S.raw;
   const pageLayoutId = () => {
+    const v = S.view && isObject(raw().views) ? raw().views[S.view.view] : null;
+    if (v) return X.layoutFor(v.layout, "LARGE", "LARGE");
     const d = S.window && isObject(raw().dialogs) ? raw().dialogs[S.window] : null;
     if (d) return X.layoutFor(d.layout, "LARGE", "LARGE");
     const p = raw().pages[S.page];
@@ -127,12 +137,22 @@
   const size = () => S.editSize || "LARGE";
   /** Whether the page being edited follows a larger size's layout at the size shown, rather than having its own. */
   const following = () => {
-    if (S.window || size() === "LARGE") return false;
+    if (S.window || S.view || size() === "LARGE") return false;
     const p = raw().pages[S.page];
     return !(p && isObject(p.layout) && p.layout[size()]);
   };
   const widgetsOfKind = kind => Object.values(raw().widgets).filter(w => isObject(w) && X.kindOf(w.uri) === kind);
-  const labelOf = w => (w && typeof w.label === "string" && w.label) || X.kindName(X.kindOf(w && w.uri));
+  const labelOf = w => (w && typeof w.label === "string" && w.label) || (isSection(w) ? authored("Section") : X.kindName(X.kindOf(w && w.uri)));
+  /** A section: chosen, moved and removed on the page as a widget is, though it is not one (format §3.2). */
+  const isSection = w => isObject(w) && !w.uri && Array.isArray(w.views);
+  const sectionOf = id => (isObject(raw().sections) && isObject(raw().sections[id]) ? raw().sections[id] : null);
+  /** What a shield or the outline names: a widget, or a section. */
+  const itemOf = id => raw().widgets[id] || sectionOf(id);
+  const viewLabel = (sid, vid) => {
+    const v = isObject(raw().views) ? raw().views[vid] : null;
+    const at = (sectionOf(sid) || { views: [] }).views.indexOf(vid);
+    return (v && typeof v.label === "string" && v.label) || t("View {0}", at + 1);
+  };
 
   /** Where a widget sits: the layout and the element's key, or null. */
   function placeOf(id) {
@@ -141,7 +161,7 @@
     for (const layoutId of own ? [own, ...ids.filter(k => k !== own)] : ids) {
       const layout = raw().layouts[layoutId];
       if (!isObject(layout) || !isObject(layout.content)) continue;
-      for (const [key, el] of Object.entries(layout.content)) if (isObject(el) && el.widgetId === id) return { layoutId, layout, key, el };
+      for (const [key, el] of Object.entries(layout.content)) if (isObject(el) && (el.widgetId === id || el.sectionId === id)) return { layoutId, layout, key, el };
     }
     return null;
   }
@@ -191,7 +211,7 @@
   function movedSay(id, resized) {
     const at = placeOf(id);
     const p = placed(at && at.el);
-    const name = labelOf(raw().widgets[id]);
+    const name = labelOf(itemOf(id));
     return resized ? `“${name}” resized: ${p.w}% wide, ${p.h}% high. Not saved yet.` : `“${name}” moved: ${p.l}% across, ${p.t}% down. Not saved yet.`;
   }
 
@@ -214,10 +234,23 @@
     const layout = layoutId && raw().layouts[layoutId];
     if (!offer || !layout) return;
     snapshot();
+    if (kind === "section") {
+      const spot = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
+      const n = Object.keys(isObject(raw().sections) ? raw().sections : {}).length;
+      const sid = X.addSection(raw(), layoutId, { l: clamp(spot.l, 0, 100 - offer.w), t: clamp(spot.t, 0, 100 - offer.h), w: offer.w, h: offer.h },
+        n ? `${authored("Section")} ${n + 1}` : authored("Section"), `${authored("View")} 1`);
+      chosen = sid;
+      changed(`“${raw().sections[sid].label}” added, with one view. Not saved yet.`);
+      drawSettings();
+      focusShield(sid);
+      return;
+    }
     const id = X.nextId(raw().widgets, "widget");
     const same = widgetsOfKind(kind).length;
     const w = { id, uri: `widgets/${kind}/`, version: raw().exbVersion || "1.17.0", label: same ? `${authored(offer.name)} ${same + 1}` : authored(offer.name), config: freshConfig(kind) };
     if (FOLLOWS_MAP.has(kind)) { const map = widgetsOfKind("arcgis/arcgis-map")[0]; if (map) w.useMapWidgetIds = [map.id]; }
+    // A navigator follows a section of the page it is added to, or else the experience's first (format §5.6).
+    if (kind === "common/navigator") w.config.data.section = sectionsHere()[0] || Object.keys(isObject(raw().sections) ? raw().sections : {})[0] || "";
     raw().widgets[id] = w;
     layout.content = isObject(layout.content) ? layout.content : {};
     layout.order = Array.isArray(layout.order) ? layout.order : [];
@@ -252,8 +285,28 @@
     delete raw().layouts[lid];
   }
 
+  /** The sections a layout of the page being edited places, in its order. */
+  function sectionsHere() {
+    const lid = pageLayoutId();
+    return lid ? X.elements(raw().layouts[lid]).map(el => el.sectionId).filter(s => s && sectionOf(s)) : [];
+  }
+
+  /** A section gone, with its views and what was in them. */
+  function dropSection(sid) {
+    const s = sectionOf(sid);
+    if (!s) return;
+    for (const vid of Array.isArray(s.views) ? s.views : []) {
+      const v = isObject(raw().views) ? raw().views[vid] : null;
+      for (const lid of Object.values(v && isObject(v.layout) ? v.layout : {})) dropLayout(lid);
+      if (isObject(raw().views)) delete raw().views[vid];
+    }
+    delete raw().sections[sid];
+  }
+
   /** What pointed at a removed widget lets go of it. */
   function tidy() {
+    // A section no layout places any more goes, with its views; a section inside one of them goes on the next round.
+    for (let left = X.unplacedSections(raw()); left.length; left = X.unplacedSections(raw())) for (const sid of left) dropSection(sid);
     // A message of a removed widget goes, and an action pointing at one (format §6).
     for (const [mid, m] of Object.entries(isObject(raw().messageConfigs) ? raw().messageConfigs : {})) {
       if (!isObject(m) || !raw().widgets[m.widgetId]) { delete raw().messageConfigs[mid]; continue; }
@@ -265,23 +318,24 @@
   }
 
   function removeWidget(id) {
-    const w = raw().widgets[id];
+    const w = itemOf(id);
     const at = placeOf(id);
     if (!w) return;
     snapshot();
     // From every layout it is placed in: one a screen size (ADR-361 §5.14).
     for (const l of Object.values(raw().layouts)) {
       if (!isObject(l) || !isObject(l.content)) continue;
-      for (const [k, el] of Object.entries(l.content)) if (isObject(el) && el.widgetId === id) {
+      for (const [k, el] of Object.entries(l.content)) if (isObject(el) && (el.widgetId === id || el.sectionId === id)) {
         delete l.content[k];
         if (Array.isArray(l.order)) l.order = l.order.filter(x => x !== k);
       }
     }
-    drop(id);
+    // A section goes with its views (tidy); a widget with the layouts it held.
+    if (!isSection(w)) drop(id);
     tidy();
     chosen = null;
     const order = at && Array.isArray(at.layout.order) ? at.layout.order : [];
-    const next = order.map(k => at.layout.content[k] && at.layout.content[k].widgetId).find(Boolean);
+    const next = order.map(k => at.layout.content[k] && (at.layout.content[k].widgetId || at.layout.content[k].sectionId)).find(Boolean);
     changed(`“${labelOf(w)}” removed. Not saved yet.`);
     drawSettings();
     if (next) focusShield(next); else $("xbInsert").querySelector("button")?.focus();
@@ -294,7 +348,7 @@
     snapshot();
     const order = (Array.isArray(at.layout.order) ? at.layout.order : Object.keys(at.layout.content)).map(String).filter(k => k !== at.key);
     at.layout.order = front ? [...order, at.key] : [at.key, ...order];
-    changed(front ? `“${labelOf(raw().widgets[id])}” brought to the front. Not saved yet.` : `“${labelOf(raw().widgets[id])}” sent to the back. Not saved yet.`);
+    changed(front ? `“${labelOf(itemOf(id))}” brought to the front. Not saved yet.` : `“${labelOf(itemOf(id))}” sent to the back. Not saved yet.`);
     focusShield(id);
   }
 
@@ -392,8 +446,10 @@
     $("xbApp").classList.toggle("xbFollows", following());
     for (const b of document.querySelectorAll("#xbSizes [data-size]")) b.setAttribute("aria-pressed", String(b.dataset.size === size()));
     for (const frame of $("xbApp").querySelectorAll(".xbWidget[data-widget]")) {
+      // What is in a section's view is chosen while that view is edited, not through the section on the page.
+      if (frame.parentElement && frame.parentElement.closest(".xbSectionFrame")) continue;
       const id = frame.dataset.widget;
-      const w = raw().widgets[id];
+      const w = itemOf(id);
       const cell = frame.parentElement;
       const fixed = cell && cell.classList.contains("xbCell") && cell.parentElement && cell.parentElement.dataset.layoutType === "FIXED";
       const shield = document.createElement("button");
@@ -432,11 +488,12 @@
       for (const [id, v] of [["xbPosL", p.l], ["xbPosT", p.t], ["xbPosW", p.w], ["xbPosH", p.h]]) if (document.activeElement !== $(id)) $(id).value = v ?? "";
     }
     const lid = pageLayoutId();
-    const empty = !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => el.widgetId && raw().widgets[el.widgetId]));
+    const empty = !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId))));
     $("xbApp").classList.toggle("xbEmptyPage", empty);
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
-      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.window
-        ? "This window is empty. Drag a widget here from Insert, or choose one there."
+      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.view
+        ? "This view is empty. Drag a widget here from Insert, or choose one there."
+        : S.window ? "This window is empty. Drag a widget here from Insert, or choose one there."
         : "This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
     }
   }
@@ -447,7 +504,7 @@
   function drawTargets() {
     const m = X.read(raw());
     const had = document.activeElement && document.activeElement.dataset ? (document.activeElement.dataset.targetPage || document.activeElement.dataset.targetWindow) : null;
-    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
+    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && !S.view && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
     const windows = Object.values(m.dialogs).filter(isObject).sort((a, b) => (a.index || 0) - (b.index || 0));
     $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}"${S.window === d.id ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
       || `<li class="xbHint">${h(t("None yet. A window opens from a button, or when the experience starts."))}</li>`;
@@ -459,6 +516,7 @@
     if (!["LARGE", "MEDIUM", "SMALL"].includes(next) || next === size()) return;
     S.editSize = next;
     S.window = null;
+    S.view = null;
     chosen = null;
     page.render();
     drawSettings();
@@ -473,6 +531,7 @@
   function editTarget(pageId, windowId) {
     chosen = null;
     S.window = windowId;
+    S.view = null;
     if (pageId && pageId !== S.page) {
       // The page is in the address, as a reader's is, so the builder's own Preview opens the same page.
       history.replaceState(null, "", `#mode=edit&page=${encodeURIComponent(pageId)}`);
@@ -482,6 +541,61 @@
     const m = X.read(raw());
     const name = windowId ? D.stripTags((m.dialogs[windowId] || {}).label || "") || windowId : D.stripTags((m.pages[S.page] || {}).label || "") || S.page;
     tell(windowId ? `Editing the window “${name}”.` : `Editing the page “${name}”.`);
+  }
+
+  /**
+   * Edits a view of a section: the canvas shows the view alone, at the size the section has on the page, and widgets
+   * added go into it (ADR-361 §5.15). Back to the page from its settings, or by choosing the page.
+   */
+  function editView(sid, vid) {
+    const s = sectionOf(sid);
+    if (!s || !s.views.includes(vid)) return;
+    const drawn = $("xbApp").querySelector(`.xbSection[data-section="${CSS.escape(sid)}"]`);
+    const r = drawn ? drawn.getBoundingClientRect() : null;
+    const px = (n, lo, fallback) => (r && n >= lo ? `${Math.round(n)}px` : fallback);
+    S.view = { section: sid, view: vid, width: px(r && r.width, 120, "800px"), height: px(r && r.height, 80, "400px") };
+    S.window = null;
+    S.editSize = "LARGE";
+    S.views.set(sid, vid);
+    chosen = null;
+    page.render();
+    drawSettings();
+    tell(`Editing the view “${viewLabel(sid, vid)}” of “${labelOf(s)}”.`);
+    focusSettings();
+  }
+
+  /** Back from a view to the page, the section chosen. */
+  function leaveView() {
+    const sid = S.view && S.view.section;
+    S.view = null;
+    chosen = sid && sectionOf(sid) ? sid : null;
+    page.render();
+    drawSettings();
+    tell(`Editing the page “${D.stripTags((raw().pages[S.page] || {}).label || "") || S.page}”.`);
+    if (chosen) focusShield(chosen);
+  }
+
+  /** A view gone, with what was in it; a section keeps at least one. */
+  function removeView() {
+    const { section: sid, view: vid } = S.view || {};
+    const s = sectionOf(sid);
+    if (!s || s.views.length < 2) return;
+    snapshot();
+    const name = viewLabel(sid, vid);
+    const v = raw().views[vid];
+    for (const lid of Object.values(v && isObject(v.layout) ? v.layout : {})) dropLayout(lid);
+    delete raw().views[vid];
+    s.views = s.views.filter(x => x !== vid);
+    for (const w of widgetsOfKind("common/navigator")) {
+      const d = w.config && w.config.data;
+      if (isObject(d) && Array.isArray(d.views)) d.views = d.views.filter(x => x !== vid);
+    }
+    tidy();
+    S.view = null;
+    chosen = sid;
+    changed(`The view “${name}” was removed with what was in it. Undo brings it back. Not saved yet.`);
+    drawSettings();
+    focusShield(sid);
   }
 
   function addTarget(kind) {
@@ -537,6 +651,16 @@
   /** Settings with no widget chosen: the page's or the window's own. */
   function targetSettings() {
     const m = X.read(raw());
+    if (S.view && sectionOf(S.view.section) && isObject(m.views[S.view.view])) {
+      const v = m.views[S.view.view];
+      const only = sectionOf(S.view.section).views.length < 2;
+      return `<h2>${h(t("View"))}</h2>`
+        + `<p class="xbHint">${h(t("A view of “{0}”. Widgets added now go into it.", labelOf(sectionOf(S.view.section))))}</p>`
+        + field("xbTgName", "Name", `<input id="xbTgName" type="text" value="${h(v.label || "")}" translate="no">`)
+        + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button>`
+        + `<button type="button" id="xbTgRemove" class="danger"${only ? [" disabled", ' aria-describedby="xbTgOnly"'].join("") : ""}>${h(t("Remove this view"))}</button></div>`
+        + (only ? `<p class="xbHint" id="xbTgOnly">${h(t("A section keeps at least one view."))}</p>` : "");
+    }
     if (S.window && m.dialogs[S.window]) {
       const d = m.dialogs[S.window];
       const size = X.dialogSize(d, "LARGE");
@@ -598,6 +722,14 @@
       $("xbTgOwn")?.focus();
     });
     const on = (id, fn) => $(id)?.addEventListener("change", e => { snapshot(); fn(e.target); changed(""); });
+    if (S.view) {
+      const v = raw().views[S.view.view];
+      on("xbTgName", el => { v.label = el.value.trim() || v.id; });
+      $("xbTgBack")?.addEventListener("click", leaveView);
+      $("xbTgRemove")?.addEventListener("click", removeView);
+      $("xbSettings").onkeydown = null;
+      return;
+    }
     if (S.window) {
       const d = raw().dialogs[S.window];
       const size = () => {
@@ -629,8 +761,8 @@
     const layoutId = pageLayoutId();
     const els = layoutId ? X.elements(raw().layouts[layoutId]) : [];
     const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.outline : null;
-    list.innerHTML = els.filter(el => el.widgetId && raw().widgets[el.widgetId]).map(el =>
-      `<li><button type="button" data-outline="${h(el.widgetId)}" aria-pressed="${el.widgetId === chosen}" translate="no">${h(labelOf(raw().widgets[el.widgetId]))}</button></li>`).join("")
+    list.innerHTML = els.map(el => (el.widgetId && raw().widgets[el.widgetId] ? el.widgetId : el.sectionId && sectionOf(el.sectionId) ? el.sectionId : null)).filter(Boolean).map(id =>
+      `<li><button type="button" data-outline="${h(id)}" aria-pressed="${id === chosen}" translate="no">${h(labelOf(itemOf(id)))}</button></li>`).join("")
       || `<li class="xbHint">${h(t("Nothing yet."))}</li>`;
     if (had) list.querySelector(`[data-outline="${CSS.escape(had)}"]`)?.focus();
   }
@@ -794,6 +926,12 @@
   function drawSettings() {
     const panel = $("xbSettings");
     if (!panel) return;
+    const sec = chosen && !raw().widgets[chosen] ? sectionOf(chosen) : null;
+    if (sec) {
+      panel.innerHTML = sectionSettings(sec);
+      wireSection(sec);
+      return;
+    }
     const w = chosen && raw().widgets[chosen];
     if (!w) {
       panel.innerHTML = targetSettings();
@@ -804,13 +942,7 @@
     const c = isObject(w.config) ? w.config : (w.config = {});
     let body = field("xbSetLabel", "Name", `<input id="xbSetLabel" type="text" value="${h(labelOf(w))}" translate="no">`);
     const at = placeOf(w.id);
-    if (isFixed(at)) {
-      // Without a drag (WCAG 2.5.7), and exact: where it is and how big, in percent of the page.
-      const p = placed(at.el);
-      const num = (id, label, v) => `<div class="xbField"><label for="${id}">${h(t(label))}</label><input id="${id}" type="number" min="0" max="100" step="1" value="${v ?? ""}"></div>`;
-      body += `<fieldset class="xbPlace"><legend>${h(t("Position and size, in % of the page"))}</legend>`
-        + num("xbPosL", "From the start", p.l) + num("xbPosT", "From the top", p.t) + num("xbPosW", "Width", p.w) + num("xbPosH", "Height", p.h) + `</fieldset>`;
-    }
+    body += placeFields(at);
     if (kind === "common/text") {
       const size = (/font-size:\s*(\d+)px/.exec(c.text || "") || [])[1] || "";
       const align = (/text-align:\s*(left|center|right|start|end)/.exec(c.text || "") || [])[1] || "start";
@@ -826,11 +958,15 @@
       const f = c.functionConfig || (c.functionConfig = {});
       const m = X.read(raw());
       const lp = isObject(f.linkParam) ? f.linkParam : {};
-      const now = lp.linkType === "WEB_ADDRESS" ? "url" : lp.linkType === "PAGE" ? opensValue("page", lp.value) : lp.linkType === "DIALOG" ? opensValue("window", lp.value) : "";
+      const now = lp.linkType === "WEB_ADDRESS" ? "url" : lp.linkType === "PAGE" ? opensValue("page", lp.value) : lp.linkType === "DIALOG" ? opensValue("window", lp.value)
+        : lp.linkType === "VIEW" ? opensValue("view", lp.value) : "";
       body += field("xbSetText", "Text", `<input id="xbSetText" type="text" value="${h(f.text || "")}" translate="no">`)
         + field("xbSetOpens", "When clicked, opens", `<select id="xbSetOpens">${options([["", t("Nothing")], ["url", t("A web address")],
           ...m.pageOrder.map(id => [opensValue("page", id), t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)]),
-          ...Object.values(m.dialogs).filter(isObject).map(d => [opensValue("window", d.id), t("The window “{0}”", D.stripTags(d.label || "") || d.id)])], now)}</select>`)
+          ...Object.values(m.dialogs).filter(isObject).map(d => [opensValue("window", d.id), t("The window “{0}”", D.stripTags(d.label || "") || d.id)]),
+          // A view of a section on this page, written `"<page>,<view>"` (format §3.2).
+          ...sectionsHere().flatMap(sid => sectionOf(sid).views.filter(v => isObject(raw().views[v])).map(v =>
+            [opensValue("view", [S.page, v].join(",")), t("The view “{0}” of “{1}”", viewLabel(sid, v), labelOf(sectionOf(sid)))]))], now)}</select>`)
         + `<div id="xbSetUrlField"${now === "url" ? "" : " hidden"}>` + field("xbSetUrl", "Web address", `<input id="xbSetUrl" type="url" value="${h((lp.linkType === "WEB_ADDRESS" && lp.value) || "")}" placeholder="https://" aria-describedby="xbSetUrl-hint">`, "Opened in a new tab.") + `</div>`;
     } else if (kind === "common/divider") {
       body += field("xbSetDir", "Direction", `<select id="xbSetDir">${options([[FORMAT.across, t("Across")], [FORMAT.upDown, t("Up and down")]], /^vertical$/i.test(c.direction || "") ? FORMAT.upDown : FORMAT.across)}</select>`);
@@ -858,6 +994,14 @@
       }
     } else if (kind === "common/filter") {
       body += filterSettings(w);
+    } else if (kind === "common/navigator") {
+      const all = Object.values(isObject(raw().sections) ? raw().sections : {}).filter(isObject);
+      const d = isObject(c.display) ? c.display : {};
+      body += all.length
+        ? field("xbSetSection", "Section", `<select id="xbSetSection">${options([["", t("None")], ...all.map(s => [s.id, labelOf(s)])], (c.data && c.data.section) || "")}</select>`)
+          + field("xbSetNavType", "Shown as", `<select id="xbSetNavType">${options([["nav", t("A button for each view")], ["navButtonGroup", t("Previous and Next")]], d.type === "navButtonGroup" ? "navButtonGroup" : "nav")}</select>`)
+          + field("xbSetNavDir", "Direction", `<select id="xbSetNavDir">${options([["across", t("Across")], ["down", t("Up and down")]], d.vertical ? "down" : "across")}</select>`)
+        : `<p class="xbHint">${h(t("Add a section first: a navigator changes the view a section shows."))}</p>`;
     } else {
       body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
@@ -928,6 +1072,7 @@
         if (v === "url") { const u = $("xbSetUrl").value.trim(); c.functionConfig.linkParam = u ? { linkType: "WEB_ADDRESS", value: u, openType: "_blank" } : {}; }
         else if (v.startsWith(opensValue("page", ""))) c.functionConfig.linkParam = { linkType: "PAGE", value: v.slice(5) };
         else if (v.startsWith(opensValue("window", ""))) c.functionConfig.linkParam = { linkType: "DIALOG", value: v.slice(7) };
+        else if (v.startsWith(opensValue("view", ""))) c.functionConfig.linkParam = { linkType: "VIEW", value: v.slice(5), openType: "_self" };
         else c.functionConfig.linkParam = {};
       });
     } else if (kind === "common/divider") {
@@ -945,28 +1090,88 @@
       wireActions(w);
     } else if (kind === "common/filter") {
       wireFilters(w);
+    } else if (kind === "common/navigator") {
+      const d = () => (c.display = isObject(c.display) ? c.display : {});
+      on("xbSetSection", "change", el => { c.data = { ...(isObject(c.data) ? c.data : {}), type: "AUTO", section: el.value, views: (sectionOf(el.value) || { views: [] }).views.slice() }; });
+      on("xbSetNavType", "change", el => { d().type = el.value; });
+      on("xbSetNavDir", "change", el => { d().vertical = el.value === "down"; });
     }
-    $("xbRemove").addEventListener("click", () => removeWidget(w.id));
-    $("xbFront")?.addEventListener("click", () => restack(w.id, true));
-    $("xbBack2")?.addEventListener("click", () => restack(w.id, false));
+    wireCommon(w.id, before);
+  }
+
+  /** Where an element is and how big, in percent of a FIXED layout: without a drag (WCAG 2.5.7), and exact. */
+  function placeFields(at) {
+    if (!isFixed(at)) return "";
+    const p = placed(at.el);
+    const num = (id, label, v) => `<div class="xbField"><label for="${id}">${h(t(label))}</label><input id="${id}" type="number" min="0" max="100" step="1" value="${v ?? ""}"></div>`;
+    return `<fieldset class="xbPlace"><legend>${h(t("Position and size, in % of the page"))}</legend>`
+      + num("xbPosL", "From the start", p.l) + num("xbPosT", "From the top", p.t) + num("xbPosW", "Width", p.w) + num("xbPosH", "Height", p.h) + `</fieldset>`;
+  }
+
+  /** Remove, front and back, the position fields and Escape: the same for a widget and a section. */
+  function wireCommon(id, before) {
+    $("xbRemove").addEventListener("click", () => removeWidget(id));
+    $("xbFront")?.addEventListener("click", () => restack(id, true));
+    $("xbBack2")?.addEventListener("click", () => restack(id, false));
     if ($("xbPosL")) {
       const place = el => {
-        const at = placeOf(w.id);
+        const at = placeOf(id);
         if (!at) return;
-        const v = id => Number($(id).value);
+        const v = f => Number($(f).value);
         const r = { l: v("xbPosL"), t: v("xbPosT"), w: v("xbPosW"), h: v("xbPosH") };
         if (Object.values(r).some(n => !Number.isFinite(n))) return;
         before();
         X.placeAt(at.el, r);
-        changed(movedSay(w.id, el.id === "xbPosW" || el.id === "xbPosH"));
+        changed(movedSay(id, el.id === "xbPosW" || el.id === "xbPosH"));
         // What was kept on the page is what the fields show.
         const p = placed(at.el);
         $("xbPosL").value = p.l; $("xbPosT").value = p.t; $("xbPosW").value = p.w; $("xbPosH").value = p.h;
       };
-      for (const id of ["xbPosL", "xbPosT", "xbPosW", "xbPosH"]) $(id).addEventListener("change", () => place($(id)));
+      for (const f of ["xbPosL", "xbPosT", "xbPosW", "xbPosH"]) $(f).addEventListener("change", () => place($(f)));
     }
     // Escape in the settings goes back to the widget on the page.
     $("xbSettings").onkeydown = e => { if (e.key === "Escape" && chosen && !e.target.closest("select")) { e.preventDefault(); focusShield(chosen); } };
+  }
+
+  /** A section's settings: its name and place, its views — each opened to edit it — and how a reader changes them. */
+  function sectionSettings(s) {
+    const at = placeOf(s.id);
+    const views = Array.isArray(s.views) ? s.views.filter(v => isObject(raw().views) && isObject(raw().views[v])) : [];
+    const arrows = isObject(s.arrowsNav) && s.arrowsNav.visible === true, dots = isObject(s.dotsNav) && s.dotsNav.visible === true;
+    return `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(t("Section"))}</p>`
+      + field("xbSetLabel", "Name", `<input id="xbSetLabel" type="text" value="${h(labelOf(s))}" translate="no">`)
+      + placeFields(at)
+      + `<h3 id="xbViewsHead">${h(t("Views"))}</h3><p class="xbHint" id="xbViewsHint">${h(t("Choose a view to edit what is in it. The first is shown when the page opens."))}</p>`
+      + `<ul class="xbTargets" aria-labelledby="xbViewsHead" aria-describedby="xbViewsHint">${views.map(v => `<li><button type="button" data-edit-view="${h(v)}" translate="no">${h(viewLabel(s.id, v))}</button></li>`).join("")}</ul>`
+      + `<button type="button" id="xbAddView" class="xbAddTarget">${h(t("Add a view"))}</button>`
+      + `<fieldset class="xbWhen"><legend>${h(t("The reader changes the view with"))}</legend>`
+      + `<label class="xbCheck"><input id="xbSetArrows" type="checkbox"${arrows ? " checked" : ""}> ${h(t("Arrows at its sides"))}</label>`
+      + `<label class="xbCheck"><input id="xbSetDots" type="checkbox"${dots ? " checked" : ""}> ${h(t("Dots along its bottom"))}</label>`
+      + `<p class="xbHint">${h(t("A Navigator widget, or a button that opens a view, changes it too."))}</p></fieldset>`
+      + `<div class="xbActions">${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
+  }
+
+  function wireSection(s) {
+    let snapped = false;
+    const before = () => { if (!snapped) { snapshot(); snapped = true; } };
+    $("xbSettings").onfocusin = () => { snapped = false; };
+    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("change", () => { before(); fn(el); changed(""); }); };
+    on("xbSetLabel", el => { s.label = el.value.trim() || s.id; });
+    on("xbSetArrows", el => { s.arrowsNav = { ...(isObject(s.arrowsNav) ? s.arrowsNav : { size: 32, offset: 10 }), visible: el.checked }; });
+    on("xbSetDots", el => { s.dotsNav = { ...(isObject(s.dotsNav) ? s.dotsNav : { size: 10, offset: 8 }), visible: el.checked }; });
+    for (const b of $("xbSettings").querySelectorAll("[data-edit-view]")) b.addEventListener("click", () => editView(s.id, b.dataset.editView));
+    $("xbAddView").addEventListener("click", () => {
+      snapshot();
+      const vid = X.addView(raw(), s.id, `${authored("View")} ${s.views.length + 1}`);
+      for (const w of widgetsOfKind("common/navigator")) {
+        const d = w.config && w.config.data;
+        if (isObject(d) && d.section === s.id && d.type === "AUTO" && Array.isArray(d.views)) d.views.push(vid);
+      }
+      changed("", false);
+      editView(s.id, vid);
+      tell(`The view “${viewLabel(s.id, vid)}” was added to “${labelOf(s)}”. Not saved yet.`);
+    });
+    wireCommon(s.id, before);
   }
 
   // ------------------------------------------------------------------------------------------- data choices

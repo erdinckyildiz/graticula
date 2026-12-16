@@ -363,3 +363,38 @@ test("a size given its own layout copies the one it followed; following again re
   assert.deepEqual(X.followLayout(raw, "page_0", "LARGE"), [], "the large layout is never removed");
   assert.equal(raw.pages.page_0.layout.LARGE, "layout_0");
 });
+
+test("a section holds views, a navigator steps through them, and a link names a page and a view", () => {
+  const raw = X.blank();
+  const page = Object.keys(raw.pages)[0];
+  const lid = raw.pages[page].layout.LARGE;
+  const sid = X.addSection(raw, lid, { l: 10, t: 10, w: 50, h: 40 }, "Story", "View 1");
+  assert.equal(sid, "section_0");
+  const el = Object.values(raw.layouts[lid].content).find(e => e.sectionId === sid);
+  assert.equal(el.type, "SECTION");
+  assert.equal(el.bbox.width, "50%");
+  const v2 = X.addView(raw, sid, "View 2");
+  const m = X.read(raw);
+  assert.deepEqual(X.sectionViews(m, sid), ["view_0", v2]);
+  assert.ok(raw.layouts[raw.views[v2].layout.LARGE], "a view has its own layout");
+  const nav = { uri: "widgets/common/navigator/", config: { data: { type: "AUTO", section: sid, views: [] } } };
+  assert.deepEqual(X.navigatorViews(m, nav), { section: sid, views: ["view_0", v2] });
+  nav.config.data = { type: "CUSTOM", section: sid, views: [v2, "view_gone"] };
+  assert.deepEqual(X.navigatorViews(m, nav).views, [v2], "a listed view the section no longer holds is left out");
+  assert.deepEqual(X.navigatorViews(m, { config: { data: { section: "nowhere" } } }), { section: null, views: [] });
+  assert.deepEqual(X.viewLink(m, `${page},${v2}`), { page, section: sid, view: v2 });
+  assert.equal(X.viewLink(m, `${page},view_gone`), null);
+  assert.equal(X.viewLink(m, "nonsense"), null);
+  assert.deepEqual(X.unplacedSections(raw), []);
+  delete raw.layouts[lid].content[Object.keys(raw.layouts[lid].content).find(k => raw.layouts[lid].content[k].sectionId === sid)];
+  assert.deepEqual(X.unplacedSections(raw), [sid], "a section no layout places is found");
+});
+
+test("a phone stacks a section as it stacks a widget", () => {
+  const order = X.stacked({ content: {
+    a: { type: "SECTION", sectionId: "section_0", bbox: { left: "0%", top: "0%", width: "100%", height: "50%" } },
+    b: { widgetId: "text", bbox: { left: "0%", top: "52%", width: "100%", height: "10%" } },
+  } }, { text: { uri: "widgets/common/text/" } });
+  assert.deepEqual(order.map(e => e.sectionId || e.widgetId), ["section_0", "text"]);
+  assert.equal(order[0].stackHeight, "max(120px, 50vh)");
+});
