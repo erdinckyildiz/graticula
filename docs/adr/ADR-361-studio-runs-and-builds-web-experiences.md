@@ -365,6 +365,12 @@ is held at runtime on the server, and no migration.
    now marks the sentences meant for the reader, and the page says them in its own language. One more was taken: the
    map's own basemap and a gallery entry of the same name were two rows saying the same thing. Open until a sixth
    review passes.)*
+   *(2026-12-17, sixth review, of those three: the announcement and the basemap list verified; the panel verified at
+   1440 px and **rework** on a phone, where the sheet ran 31 px off the bottom with its last control focused out of
+   sight (WCAG 2.4.11). Its place was computed from its height before its widget had drawn — hidden while the body was
+   empty. The sheet is now held to the bottom edge, and on a wide window the panel is placed by the most it may be
+   rather than by its height at that moment, growing upward from its button when it opens above it. The fixture
+   check now opens it on a phone and low on a page. Open until a seventh review passes.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

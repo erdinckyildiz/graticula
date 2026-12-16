@@ -405,36 +405,36 @@
   /**
    * A controller's panel beside its button and inside the window: below or beside it at the size asked for, cut to
    * the room there, above it when there is more room above; on a phone a sheet along the bottom (third ux review).
-   * `left` and `top` alone, with `right` and `bottom` cleared, so a right-to-left page does not pin it to its edge.
+   * `right` is always cleared, so a right-to-left page does not pin it to its edge; `bottom` holds it only above its
+   * button and on a phone, where it grows upward.
    */
   function placePanel(panel, btn, bar, wanted, vertical) {
     const vw = window.innerWidth, vh = window.innerHeight, gap = 6, edge = 8;
     Object.assign(panel.style, { right: "auto", bottom: "auto", insetInlineEnd: "auto", insetBlockEnd: "auto" });
     if (vw < 600) {
       panel.classList.add("sheet");
-      Object.assign(panel.style, { left: "0px", width: "100vw", height: "auto", maxHeight: `min(${wanted.height}, 60vh)` });
-      panel.style.top = `${vh - panel.offsetHeight}px`;
+      // Held to the bottom edge, not placed from a height measured before its widget has drawn (sixth ux review).
+      Object.assign(panel.style, { left: "0px", width: "100vw", height: "auto", maxHeight: `min(${wanted.height}, 60vh)`, top: "auto", bottom: "0px" });
       return;
     }
     panel.style.width = `min(${wanted.width}, ${vw - 2 * edge}px)`;
-    Object.assign(panel.style, { height: "auto", maxHeight: `min(${wanted.height}, ${vh - 2 * edge}px)` });
+    // Placed by the most it may be, not by its height now: its widget may not have drawn yet (sixth ux review).
+    const cap = Math.min(parseFloat(wanted.height) || 420, vh - 2 * edge);
     const r = btn.getBoundingClientRect();
-    const width = panel.offsetWidth, want = panel.offsetHeight;
+    const width = panel.offsetWidth;
     const rtl = getComputedStyle(bar).direction === "rtl";
-    let top, left, room;
-    if (vertical) {
-      left = rtl ? r.left - width - gap : r.right + gap;
-      top = Math.min(r.top, vh - want - edge);
-      room = vh - edge - Math.max(edge, top);
-    } else {
-      left = rtl ? r.right - width : r.left;
-      const below = vh - edge - (r.bottom + gap), above = r.top - gap - edge;
-      if (below >= want || below >= above) { top = r.bottom + gap; room = below; }
-      else { room = above; top = r.top - gap - Math.min(want, above); }
-    }
+    const left = vertical ? (rtl ? r.left - width - gap : r.right + gap) : (rtl ? r.right - width : r.left);
     panel.style.left = `${Math.max(edge, Math.min(left, vw - width - edge))}px`;
-    panel.style.top = `${Math.max(edge, top)}px`;
-    if (room < want) panel.style.maxHeight = `${Math.max(120, room)}px`;
+    panel.style.height = "auto";
+    if (vertical) {
+      const top = Math.max(edge, Math.min(r.top, vh - cap - edge));
+      Object.assign(panel.style, { top: `${top}px`, bottom: "auto", maxHeight: `${Math.max(120, Math.min(cap, vh - edge - top))}px` });
+      return;
+    }
+    const below = vh - edge - (r.bottom + gap), above = r.top - gap - edge;
+    if (below >= cap || below >= above) Object.assign(panel.style, { top: `${r.bottom + gap}px`, bottom: "auto", maxHeight: `${Math.max(120, Math.min(cap, below))}px` });
+    // Above its button, it grows upward from it.
+    else Object.assign(panel.style, { top: "auto", bottom: `${vh - (r.top - gap)}px`, maxHeight: `${Math.max(120, Math.min(cap, above))}px` });
   }
 
   /** Whether a map widget's map has been made, waiting up to fifteen seconds for the dashboard runtime to start it. */
