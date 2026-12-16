@@ -263,6 +263,14 @@ Two in the templates, each following a map by `useMapWidgetIds`. The configurati
 `{ id, name, wkid, displayUnit, elevationUnit, crs: { name, wkid, wkt } }` — the system's well-known text carried
 whole. Both list one system, Web Mercator (`3857`), with `displayUnit` empty and `elevationUnit` `METRIC`.
 
+### 5.12 Feature Info (`arcgis/feature-info`)
+
+Seven in the templates; with no data in a template, none names a layer, and two follow a map by `useMapWidgetIds`.
+Five carry `{ limitGraphics, maxGraphics, title, fields, media, attachments, lastEditInfo, noDataMessage, styleType,
+style }` — the booleans all `true`, `limitGraphics` `false`, `maxGraphics` 0, `noDataMessage` empty, `styleType`
+`usePopupDefined` (the web map's pop-up decides what is shown) and `style` a text colour, a font size and a
+background; the other two are empty. Bound to data, it names its layer by `useDataSources` as a list does.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

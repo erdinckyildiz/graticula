@@ -454,3 +454,24 @@ test("coordinates: the systems drawn here, once each, in the configuration's ord
   assert.deepEqual(X.coordinateText({ degrees: false }, [3230000.4, 5000000], "en"), { x: "3,230,000", y: "5,000,000" });
   assert.equal(X.coordinateText({ degrees: true }, [NaN, 1]), "");
 });
+
+test("feature info is the dashboard's details widget, and a table on its layer narrows it to the row picked there", () => {
+  const m = X.read({
+    dataSources: { ds1: { id: "ds1", type: "WEB_MAP", itemId: "map0001", childDataSourceJsons: { "op-7": { id: "op-7", type: "FEATURE_LAYER" } } } },
+    pages: { p: { id: "p", layout: { LARGE: "l" } } }, layouts: { l: { type: "FIXED", content: {} } },
+    widgets: {
+      tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+      fi: { id: "fi", uri: "widgets/arcgis/feature-info/", useDataSources: [{ dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }], config: { title: false, noDataMessage: "Pick a row." } },
+      lone: { id: "lone", uri: "widgets/arcgis/feature-info/", config: {} },
+    },
+  });
+  const d = X.toDashboard(m);
+  const byId = Object.fromEntries(d.raw.desktopView.widgets.map(w => [w.id, w]));
+  assert.equal(byId.fi.type, "detailsWidget");
+  assert.equal(byId.fi.showTitle, false);
+  assert.deepEqual(byId.fi.noDataState, { text: "Pick a row." });
+  assert.ok(!byId.lone, "one with no layer is not drawn");
+  assert.deepEqual(byId.tb.events, [{ type: "selectionChanged", actions: [{ type: "filter", targets: [{ targetId: "fi#main", by: "whereClause" }] }] }]);
+  assert.ok(X.layerReaders(m, "map0001", "op-7").includes("fi"));
+  assert.ok(X.FIRST_SET.has("arcgis/feature-info"));
+});

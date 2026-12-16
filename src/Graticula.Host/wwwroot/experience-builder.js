@@ -69,13 +69,14 @@
       { kind: "common/list", name: "List", icon: "list", w: 25, h: 45 },
       { kind: "common/chart", name: "Chart", icon: "chart", w: 35, h: 40 },
       { kind: "common/filter", name: "Filter", icon: "filter", w: 22, h: 20 },
+      { kind: "arcgis/feature-info", name: "Feature info", icon: "info", w: 25, h: 40 },
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
   const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates"]);
-  const READS_LAYER = new Set(["common/table", "common/list", "common/chart"]);
+  const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
   function freshConfig(kind) {
@@ -97,6 +98,8 @@
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
       case "common/table": return { layersConfig: [], arrangeType: "TABS" };
+      // As the templates' Feature Info widgets start (format §5.12).
+      case "arcgis/feature-info": return { title: true, fields: true, media: true, attachments: true, lastEditInfo: true, noDataMessage: "", styleType: "usePopupDefined" };
       case "common/list": return { maxItems: 100, itemsPerPage: 10, direction: "VERTICAL", pageStyle: "SCROLL", space: 10 };
       case "common/chart": return { template: "bar", tools: { cursorEnable: true } };
       // A card at rest with a light border, its pointed-at state off, as the templates' first style writes it (format §5.7).
@@ -1151,6 +1154,10 @@
         : `<p class="xbHint">${h(t("Add a map first: this widget shows what a map holds."))}</p>`;
     } else if (READS_LAYER.has(kind)) {
       body += field("xbSetLayer", "Layer", `<select id="xbSetLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`, "A layer of a web map one of this page's maps shows.");
+      if (kind === "arcgis/feature-info") {
+        body += `<label class="xbCheck"><input id="xbSetFiTitle" type="checkbox"${c.title === false ? "" : " checked"}> ${h(t("Show its title"))}</label>`
+          + `<p class="xbHint">${h(t("A row picked in a table or a list of the same layer shows here."))}</p>`;
+      }
       if (kind === "common/chart") {
         const chart = isObject(c.webChart) ? c.webChart : {};
         const s0 = Array.isArray(chart.series) && chart.series[0] ? chart.series[0] : {};
@@ -1226,6 +1233,7 @@
     $("xbSettings").onfocusin = () => { snapped = false; };
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => { before(); fn(el); changed(""); }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
+    on("xbSetFiTitle", "change", el => { w.config.title = el.checked; });
     for (const b of $("xbSettings").querySelectorAll("[data-edit-held]")) b.addEventListener("click", () => editHeld(w.id, b.dataset.editHeld));
     if (kind === "common/text") {
       const write = () => { c.text = X.textHtml($("xbSetText").value, Number($("xbSetSize").value) || 0, $("xbSetAlign").value); };

@@ -117,7 +117,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), the **widget controller** (§5.17) the **basemap gallery** (§5.18) and **coordinates** (§5.19). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), the **widget controller** (§5.17) the **basemap gallery** (§5.18), **coordinates** (§5.19) and **feature info** (§5.20). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -264,6 +264,17 @@ read in §4, and grows as each widget is built.
     and a new widget Studio writes lists nothing, since Portal's entries carry a WKT Studio would have to make up)*.
     **Not done:** other systems (a system Studio does not draw is passed over), elevation, `displayUnit`, and the
     click-to-pin mode.
+20. **Feature Info.** *(Added 2026-12-17.)* **Feature Info** (format §5.12) shows the records of one layer one at a
+    time, with Previous and Next and where it is among them; it is the dashboard runtime's details widget, so it looks
+    and reads as that does (ADR-320). A row picked in a table or a list reading the same layer narrows it to that row,
+    and letting the row go gives them all back; a Select widget's selection on the layer does the same *(INFERRED (x):
+    in Portal a selection belongs to the data source and every widget using it shows it — read from what the widget
+    is for, not measured; Studio writes it as the filter a dashboard's table puts on its details, which makes such a
+    table's rows pickable even where the experience names no action)*. `title` shows the layer's name and the
+    record's display value above it, and `noDataMessage` replaces *No data.* A Feature Info following a map alone,
+    with no layer of its own, is drawn as its box. **Not done:** the web map's pop-up — its field list, expressions,
+    media and attachments (`styleType: usePopupDefined`) — for which every field is listed instead; `lastEditInfo`;
+    `limitGraphics`; its style.
 
 ## 6. Consequences
 
@@ -335,7 +346,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(w) above, for the owner's confirmation.
+- INFERRED (a)–(x) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

@@ -232,6 +232,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
+    "arcgis/feature-info",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -259,6 +260,7 @@
     controller: '<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="8" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/>',
     basemap: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M7 10.2V15l5 3 5-3v-4.8"/>',
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
   });
 
@@ -268,7 +270,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -338,7 +340,8 @@
 
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
-    "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark"]);
+    "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -638,7 +641,7 @@
     for (const [id, w] of Object.entries(model.widgets)) {
       if (!isObject(w)) continue;
       const kind = kindOf(w.uri);
-      if (kind !== "common/table" && kind !== "common/list") continue;
+      if (kind !== "common/table" && kind !== "common/list" && kind !== "arcgis/feature-info") continue;
       const s = layerSource(model, useOf(w));
       if (s && s.type === "layerDataSource" && String(s.itemId) === String(itemId) && String(s.layerId) === String(layerId)) out.push(id);
     }
@@ -665,6 +668,14 @@
         if (tools.canLayers || tools.canMapLayers) mapTools.push({ type: "mapContentsTool" });
         if (tools.canLegend) mapTools.push({ type: "legendTool" });
         widgets.push({ type: "mapWidget", id, name, caption: "", itemId, mapTools, showNavigation: tools.canZoom !== false, showPopup: true });
+        drawn.add(id);
+      } else if (kind === "arcgis/feature-info") {
+        // The dashboard runtime's details widget: one record at a time with Previous and Next (format §5.12).
+        const source = layerSource(model, useOf(w));
+        if (!source) continue;
+        widgets.push({ type: "detailsWidget", id, name, caption: "", showTitle: c.title !== false,
+          ...(typeof c.noDataMessage === "string" && c.noDataMessage.trim() ? { noDataState: { text: c.noDataMessage.trim() } } : {}),
+          datasets: [main(source, { outFields: ["*"], maxFeatures: 2000 })] });
         drawn.add(id);
       } else if (kind === "common/table") {
         const layers = Array.isArray(c.layersConfig) ? c.layersConfig.filter(isObject) : [];
@@ -710,6 +721,19 @@
     }
     // A selection's actions (format §6), as the dashboard's events on the widget the selection is made in.
     const acts = selectionActions(model);
+    // A table or a list reading a Feature Info's layer narrows it to the rows picked there: in Portal a selection is
+    // the data source's, and every widget using it shows it (INFERRED (x)). Written as the filter a dashboard uses.
+    for (const [fid, fw] of Object.entries(model.widgets)) {
+      if (!isObject(fw) || kindOf(fw.uri) !== "arcgis/feature-info" || !drawn.has(fid)) continue;
+      const s = JSON.stringify(layerSource(model, useOf(fw)));
+      for (const [sid, sw] of Object.entries(model.widgets)) {
+        if (!isObject(sw) || !drawn.has(sid) || !["common/table", "common/list"].includes(kindOf(sw.uri))) continue;
+        if (JSON.stringify(layerSource(model, useOf(sw))) !== s) continue;
+        const list = acts.get(sid) || [];
+        if (!list.some(a => a.target === fid)) list.push({ action: "filter", target: fid, layer: null });
+        acts.set(sid, list);
+      }
+    }
     for (const w of widgets) { const events = dashboardEvents(acts.get(w.id)); if (events.length) w.events = events; }
     // A Filter widget's layers, each a source that nothing draws, filtering every widget reading that layer (format §5.3).
     const filters = new Map();

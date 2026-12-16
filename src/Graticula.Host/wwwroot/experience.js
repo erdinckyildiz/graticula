@@ -452,7 +452,7 @@
     const label = widget.label ? D.stripTags(widget.label) : X.kindName(kind);
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
-      : ["common/table", "common/list", "common/chart"].includes(kind) ? "No layer is chosen for this widget yet."
+      : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
       : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`

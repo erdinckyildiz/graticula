@@ -1076,7 +1076,7 @@
     const count = await redrawTargets(sourceId);
     // A chart, a list or a table shows what is selected in it, so it is drawn again too; a selector's own control
     // already shows it.
-    if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget"].includes(source.type)) await drawWidget(source);
+    if (["serialChartWidget", "pieChartWidget", "listWidget", "tableWidget", "detailsWidget"].includes(source.type)) await drawWidget(source);
     // A selection made elsewhere and only shared here (an experience's Select widget) does not move the map: the
     // reader's own zoom, pan and flash are for a row picked in it (ADR-361 §5.12, UX review 2).
     for (const e of options.act === false ? [] : source.events) for (const a of e.actions) {
@@ -1986,7 +1986,10 @@
     const main = got.main || Object.values(got)[0];
     if (!main) { fill(body, noData(widget)); return; }
     if (main.result.waiting) { fill(body, waitingLine(widget, main.result.waiting)); return; }
-    const result = main.result;
+    // A selection shared to it — an experience's Select widget (ADR-361 §5.20) — narrows it to the rows selected.
+    const chosen = selectedIds(widget);
+    const only = chosen.size ? main.result.rows.filter(r => chosen.has(String(valueOf(r, main.result.idField)))) : [];
+    const result = only.length ? { ...main.result, rows: only } : main.result;
     if (!result.rows.length) { fill(body, noData(widget)); return; }
     const info = result.layer.info;
     const held = state.drawn.get(widget.id);
