@@ -59,13 +59,16 @@ internal static partial class McpCatalog
             c => c.HoldsAny(Privilege.ContentCreate), CreateWebMapAsync),
 
         new("create_dashboard", "Create a dashboard",
-            "Makes a dashboard as a new item, private to you: an empty one with its title in the header, to be laid out in Studio's designer, "
-            + "or the one 'document' describes — ArcGIS Dashboards' JSON, which is not checked beyond being an object.",
+            "Makes a dashboard as a new item, private to you, with its title in the header. Send 'widgets' to fill it (the same objects as update_dashboard's addWidgets: "
+            + WidgetKinds + "), and the server writes each in the shape Studio's designer writes, lays them out in rows and wires each selector to the widgets and map layers that read its layer. "
+            + "Read 'notes' in the answer: a field that is mostly empty, a group field it chose for you, a selector with nothing to filter. "
+            + "Sent with neither, the dashboard is empty, to be laid out in Studio's designer; 'document' is ArcGIS Dashboards' whole JSON instead, which is not checked beyond being an object.",
             McpTiers.Edit, new McpAnnotations(false, false, false),
             new Schema()
                 .Text("title", "The dashboard's title.", required: true)
                 .Text("snippet", "A line on what it shows.")
-                .Json("document", "The whole dashboard (desktopView with widgets and layout).", "object")
+                .Json("widgets", "Widgets to put in it, as update_dashboard's addWidgets describes them.", "array")
+                .Json("document", "The whole dashboard (desktopView with widgets and layout); not with 'widgets'.", "object")
                 .Build(),
             c => c.HoldsAny(Privilege.ContentCreate), CreateDashboardAsync),
     ];
@@ -548,7 +551,26 @@ internal static partial class McpCatalog
             return McpToolResult.Bad("Sign in to make a dashboard: an item has an owner.");
         }
 
+        if (a["document"] is not null && a["widgets"] is not null)
+        {
+            throw new McpArgumentException("'document' is the whole dashboard; send 'widgets' without it.");
+        }
+
+        if (a["widgets"] is not null && a["widgets"] is not JsonArray)
+        {
+            throw new McpArgumentException("'widgets' is a list of widget objects.");
+        }
+
         JsonObject document = a["document"] is JsonObject whole ? (JsonObject)whole.DeepClone() : BlankDashboard(title);
+        List<string> notes = [];
+        List<string> changed = [];
+
+        // Built before the item is made, so a widget that cannot be made leaves no half-made dashboard behind.
+        if (await AddWidgetsAsync(c, document, a["widgets"] as JsonArray, "widgets", notes, changed, t).ConfigureAwait(false) is { } bad)
+        {
+            return bad;
+        }
+
         Dictionary<string, string> form = F();
         form["type"] = "Dashboard";
         form["title"] = title;
@@ -568,12 +590,29 @@ internal static partial class McpCatalog
             return McpToolResult.Refused(made, title);
         }
 
-        return McpToolResult.Ok(new JsonObject
+        JsonObject result = new()
         {
             ["id"] = id,
             ["title"] = title,
             ["designer"] = $"{c.Origin}/studio/dashboard.html?id={id}#mode=edit",
-        }, id, made.Status);
+        };
+
+        if (changed.Count > 0)
+        {
+            result["widgets"] = new JsonArray([.. AllWidgets(document).Select(w => (JsonNode)new JsonObject
+            {
+                ["id"] = w["id"]?.DeepClone(),
+                ["type"] = w["type"]?.DeepClone(),
+                ["name"] = w["name"]?.DeepClone(),
+            })]);
+        }
+
+        if (notes.Count > 0)
+        {
+            result["notes"] = new JsonArray([.. notes.Select(x => (JsonNode)x)]);
+        }
+
+        return McpToolResult.Ok(result, id, made.Status);
     }
 
     /// <summary>The current family's empty dashboard, as Studio's designer saves one (dashboard-core.js blankDashboard).</summary>

@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>a9d7bb97</code> · 2026-12-16 06:57</p>
+<p class="stamp">Şu commit’ten üretildi: <code>dcc669ae</code> · 2026-12-16 07:41</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">329</div><div class="kpi-l">ADR</div><div class="kpi-n">98 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">854/924</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">58 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi "><div class="kpi-v">330</div><div class="kpi-l">ADR</div><div class="kpi-n">98 koşulsuz kabul</div></div>
+<div class="kpi good"><div class="kpi-v">854/927</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">61 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
 <div class="kpi warn"><div class="kpi-v">34</div><div class="kpi-l">açık borç</div><div class="kpi-n">428 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8301</div><div class="kpi-l">test</div><div class="kpi-n">865 kaynak dosya, 385,004 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8303</div><div class="kpi-l">test</div><div class="kpi-n">865 kaynak dosya, 385,679 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">96 madde</span></div><p><b>58 ADR conditions</b> outstanding across 36 decisions — the largest commitment on this page.</p><p><b>34 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">99 madde</span></div><p><b>61 ADR conditions</b> outstanding across 37 decisions — the largest commitment on this page.</p><p><b>34 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -136,6 +136,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-356 · The dashboard builder takes ArcGIS</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
+<div class="bar"><div class="bar-l">ADR-358 · The assistant builds a whole dashb</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-076 · OAuth 2.0 authorization code with </div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-286 · ArcGIS Field Maps tasks are turned</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">2</div></div>
 <div class="bar"><div class="bar-l">ADR-312 · A hosted layer keeps and serves it</div><div class="bar-t"><div class="bar-f" style="width:33%"></div></div><div class="bar-n">2</div></div>
@@ -514,6 +515,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">355</td><td>A dashboard is drawn in its author&#x27;s look: the theme resource, an indicator&#x27;s conditional settings and icon, a widget&#x27;s colours, and only this server gets the session</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">2/3</td></tr>
 <tr><td class="id">356</td><td>The dashboard builder takes ArcGIS Dashboards&#x27; controls: axis, guide, accessibility and filter settings, a full-screen editor, segmented buttons and switches, and a data table under the preview</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">0/3</td></tr>
 <tr><td class="id">357</td><td>The language is chosen in settings only</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
+<tr><td class="id">358</td><td>The assistant builds a whole dashboard</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM</td><td class="num">0/3</td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -679,7 +681,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3260</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3262</div></div>
 <div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.2%"></div></div><div class="bar-n">1214</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.5%"></div></div><div class="bar-n">1092</div></div>
 <div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.4%"></div></div><div class="bar-n">664</div></div>
@@ -688,7 +690,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.5%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.0%"></div></div><div class="bar-n">131</div></div>
 <div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.8%"></div></div><div class="bar-n">124</div></div>
-<div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.3%"></div></div><div class="bar-n">106</div></div>
+<div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.2%"></div></div><div class="bar-n">106</div></div>
 <div class="bar"><div class="bar-l">Providers.MySql</div><div class="bar-t"><div class="bar-f" style="width:2.1%"></div></div><div class="bar-n">70</div></div>
 <div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:1.9%"></div></div><div class="bar-n">62</div></div>
 <div class="bar"><div class="bar-l">Offline.Sqlite</div><div class="bar-t"><div class="bar-f" style="width:1.7%"></div></div><div class="bar-n">57</div></div>
@@ -742,6 +744,8 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>dcc669ae</code><time>2026-12-16</time><span>The language is chosen in settings only, not in the menu or at sign-in (ADR-357)</span></li>
+<li><code>77ee69a6</code><time>2026-12-16</time><span>&quot;1 of 10&quot; and three filter counts are read in the reader&#x27;s language</span></li>
 <li><code>a9d7bb97</code><time>2026-12-16</time><span>Leaving New form open no longer shows it under Dashboards (ADR-353)</span></li>
 <li><code>b20f4ed3</code><time>2026-12-16</time><span>README: 2.0.17, a dashboard drawn in its author&#x27;s look, the builder&#x27;s controls, and layers only from this server (ADR-355, ADR-356, Q-242)</span></li>
 <li><code>5725bf3a</code><time>2026-12-16</time><span>The dashboard builder takes ArcGIS Dashboards&#x27; controls (ADR-356)</span></li>
@@ -754,8 +758,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>787e82b8</code><time>2026-12-14</time><span>Dashboard designer: a finger drags Move, right-to-left sides are tested code (ADR-354)</span></li>
 <li><code>f7ec1f7f</code><time>2026-12-14</time><span>Dashboard designer, second UX round: right-to-left sides, a strip Tab reaches, selector strips off their control (ADR-354)</span></li>
 <li><code>b9c08943</code><time>2026-12-14</time><span>Studio&#x27;s dashboard designer takes ArcGIS Dashboards&#x27; shape (ADR-354)</span></li>
-<li><code>f62d4d48</code><time>2026-12-14</time><span>v2.0.16: Studio&#x27;s Dashboards designer draws a chart&#x27;s second series, stacks it, and makes tabs (ADR-320 §13)</span></li>
-<li><code>dcd9c414</code><time>2026-12-14</time><span>v2.0.15: Dashboards open as they were made, measured against 521 real dashboards (ADR-320 §12)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

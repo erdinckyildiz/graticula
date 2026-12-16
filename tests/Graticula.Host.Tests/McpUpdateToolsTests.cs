@@ -53,6 +53,9 @@ public sealed class McpUpdateToolsTests
 
         public bool FormPublished { get; set; }
 
+        /// <summary>What a query of the trees layer answers: its species, counted.</summary>
+        public string GroupAnswer { get; set; } = """{"features":[{"attributes":{"species":"Oak","n":3}},{"attributes":{"species":"Elm","n":2}}]}""";
+
         public string? RefuseUpdate { get; set; }
 
         public Task<RestAnswer> SendAsync(RestRequest request, CancellationToken cancellationToken)
@@ -79,7 +82,7 @@ public sealed class McpUpdateToolsTests
 
             if (r.Path == "/rest/services/hosted/trees/FeatureServer/0/query")
             {
-                return Json("""{"features":[{"attributes":{"species":"Oak","n":3}},{"attributes":{"species":"Elm","n":2}}]}""");
+                return Json(GroupAnswer);
             }
 
             if (r.Path == "/rest/services/hosted/trees/FeatureServer")
@@ -591,9 +594,14 @@ public sealed class McpUpdateToolsTests
         Assert.Equal("{field/species}", widgets[2]!["text"]!.ToString().Split("</p>")[0].Replace("<p><b>", string.Empty, StringComparison.Ordinal).Replace("</b>", string.Empty, StringComparison.Ordinal));
         Assert.Equal(MapId, widgets[4]!["itemId"]!.ToString());
 
-        // Each widget is in the layout, which says so with its id.
-        JsonArray elements = saved["desktopView"]!["layout"]!["rootElement"]!["elements"]!.AsArray();
-        Assert.Equal(widgets.Select(w => w!["id"]!.ToString()), elements.Select(e => e!["id"]!.ToString()));
+        // Each widget is in the layout, in rows: the indicator in a short row of its own, the pie, list and details three
+        // to a row, the map in the next.
+        JsonObject root = saved["desktopView"]!["layout"]!["rootElement"]!.AsObject();
+        Assert.Equal("row", root["orientation"]!.ToString());
+        string[][] rows = [.. root["elements"]!.AsArray().Select(r => r!["elements"]!.AsArray().Select(e => e!["id"]!.ToString()).ToArray())];
+        string[] ids = [.. widgets.Select(w => w!["id"]!.ToString())];
+        Assert.Equal([[ids[0]], [ids[1], ids[2], ids[3]], [ids[4]]], rows);
+        Assert.True(root["elements"]![0]!["height"]!.GetValue<double>() < root["elements"]![1]!["height"]!.GetValue<double>());
         Assert.Equal(5, result["widgets"]!.AsArray().Count);
 
         // The save was the item's own update, with the dashboard as text.
@@ -627,19 +635,101 @@ public sealed class McpUpdateToolsTests
             ["addWidgets"] = new JsonArray(Parse($$"""{"type":"list","nextTo":"{{first}}","side":"below"}""")),
         }));
         JsonArray elements = portal.Data[BoardId]["desktopView"]!["layout"]!["rootElement"]!["elements"]!.AsArray();
-        Assert.Equal("stackLayoutElement", elements[0]!["type"]!.ToString());
-        Assert.Equal(2, elements[0]!["elements"]!.AsArray().Count);
+        JsonObject firstRow = elements[0]!.AsObject();
+        Assert.Equal("stackLayoutElement", firstRow["elements"]![0]!["type"]!.ToString());
+        Assert.Equal(2, firstRow["elements"]![0]!["elements"]!.AsArray().Count);
 
         Ok(await CallAsync(scope, "update_dashboard", new JsonObject { ["id"] = BoardId, ["removeWidgets"] = new JsonArray(first) }));
         JsonArray widgets = portal.Data[BoardId]["desktopView"]!["widgets"]!.AsArray();
         Assert.DoesNotContain(widgets, w => w!["id"]!.ToString() == first);
         Assert.Equal(2, widgets.Count);
 
-        // The stack that was left with one widget is gone: its widget stands in the root.
-        elements = portal.Data[BoardId]["desktopView"]!["layout"]!["rootElement"]!["elements"]!.AsArray();
-        Assert.All(elements, e => Assert.Equal("itemLayoutElement", e!["type"]!.ToString()));
-        Assert.Contains(elements, e => e!["id"]!.ToString() == second);
-        Assert.Equal(1.0, elements.Sum(e => e!["width"]!.GetValue<double>()), 6);
+        // The stack that was left with one widget is gone: its widget stands in the row, beside the second.
+        JsonArray row = portal.Data[BoardId]["desktopView"]!["layout"]!["rootElement"]!["elements"]![0]!["elements"]!.AsArray();
+        Assert.All(row, e => Assert.Equal("itemLayoutElement", e!["type"]!.ToString()));
+        Assert.Contains(row, e => e!["id"]!.ToString() == second);
+        Assert.Equal(1.0, row.Sum(e => e!["width"]!.GetValue<double>()), 6);
+    }
+
+    [Fact]
+    public async Task Update_dashboard_adds_every_kind_and_wires_each_selector_to_what_reads_its_layer()
+    {
+        (FakePortal portal, McpScope scope) = Setup();
+        portal.Items[ServiceItemId] = Parse($$"""{"id":"{{ServiceItemId}}","type":"Feature Service","title":"Trees","owner":"ayse","url":"{{Origin}}/rest/services/hosted/trees/FeatureServer"}""");
+        portal.Data[MapId] = Parse($$"""{"operationalLayers":[{"id":"a1","url":"{{Origin}}/rest/services/hosted/trees/FeatureServer/0"},{"id":"b2","url":"{{Origin}}/rest/services/hosted/trees/FeatureServer/1"}]}""");
+
+        JsonObject result = Ok(await CallAsync(scope, "update_dashboard", new JsonObject
+        {
+            ["id"] = BoardId,
+            ["addWidgets"] = new JsonArray(
+                Parse("""{"type":"categorySelector","layer":"hosted/trees/0"}"""),
+                Parse("""{"type":"numberSelector","layer":"hosted/trees/0","field":"height"}"""),
+                Parse("""{"type":"gauge","layer":"hosted/trees/0","max":40}"""),
+                Parse("""{"type":"text","text":"Trees of the city.\n\nUpdated <daily>."}"""),
+                Parse("""{"type":"chart","layer":"hosted/trees/0"}"""),
+                Parse("""{"type":"table","layer":"hosted/trees/0"}"""),
+                Parse($$"""{"type":"map","mapItemId":"{{MapId}}"}"""),
+                Parse("""{"type":"legend"}"""),
+                Parse("""{"type":"embed","url":"https://example.com/logo.png"}""")),
+        }));
+
+        JsonArray widgets = portal.Data[BoardId]["desktopView"]!["widgets"]!.AsArray();
+        Assert.Equal(["categorySelectorWidget", "numericSelectorWidget", "gaugeWidget", "richTextWidget", "serialChartWidget", "tableWidget", "mapWidget", "legendWidget", "embeddedContentWidget"],
+            widgets.Select(w => w!["type"]!.ToString()));
+        JsonObject Of(string type) => widgets.Single(w => w!["type"]!.ToString() == type)!.AsObject();
+        string IdOf(string type) => Of(type)["id"]!.ToString();
+
+        // Nothing the server keeps for itself is left in what is saved.
+        Assert.DoesNotContain("__filterBy", portal.Data[BoardId].ToJsonString(), StringComparison.Ordinal);
+
+        // The category selector filters the gauge, chart and table, and the map's layer drawn from the same layer; not the other map layer.
+        JsonArray targets = Of("categorySelectorWidget")["events"]![0]!["actions"]![0]!["targets"]!.AsArray();
+        Assert.Equal(
+            new[] { $"{IdOf("gaugeWidget")}#main", $"{IdOf("serialChartWidget")}#main", $"{IdOf("tableWidget")}#main", $"{IdOf("mapWidget")}#a1" }.Order(),
+            targets.Select(x => x!["targetId"]!.ToString()).Order());
+        Assert.Equal("species", Of("categorySelectorWidget")["datasets"]![0]!["groupByFields"]![0]!.ToString());
+
+        // The number selector says which field of each target it filters, by the name the app writes.
+        JsonObject numberTarget = Of("numericSelectorWidget")["events"]![0]!["actions"]![0]!["targets"]![0]!.AsObject();
+        Assert.Equal("filterField", numberTarget["fieldMap"]![0]!["sourceName"]!.ToString());
+        Assert.Equal("height", numberTarget["fieldMap"]![0]!["targetName"]!.ToString());
+
+        Assert.Equal(40, Of("gaugeWidget")["datasets"]![1]!["data"]!.GetValue<double>());
+        Assert.Equal("COUNT_OBJECTID", Of("gaugeWidget")["chartConfig"]!["series"]![0]!["x"]!.ToString());
+        Assert.Equal("<p>Trees of the city.</p><p>Updated &lt;daily&gt;.</p>", Of("richTextWidget")["text"]!.ToString());
+        Assert.Equal(["species", "height"], Of("tableWidget")["dataSettings"]!["valueFields"]!.AsArray().Select(x => x!.ToString()));
+        Assert.Equal("right", Of("tableWidget")["columnSettings"]![1]!["textAlign"]!.ToString());
+        Assert.Equal(IdOf("mapWidget"), Of("legendWidget")["mapWidgetId"]!.ToString());
+        Assert.Equal("image", Of("embeddedContentWidget")["contentType"]!.ToString());
+
+        // Four figures and controls share the first row; the map takes two of three places in its row.
+        JsonArray rows = portal.Data[BoardId]["desktopView"]!["layout"]!["rootElement"]!["elements"]!.AsArray();
+        Assert.Equal(4, rows[0]!["elements"]!.AsArray().Count);
+        JsonObject mapElement = rows.SelectMany(r => r!["elements"]!.AsArray()).Single(e => e!["id"]!.ToString() == IdOf("mapWidget"))!.AsObject();
+        Assert.Equal(2.0 / 3, mapElement["width"]!.GetValue<double>(), 6);
+        Assert.NotNull(result["notes"]);
+    }
+
+    [Fact]
+    public async Task A_chart_grouped_by_a_mostly_empty_field_says_so()
+    {
+        (FakePortal portal, McpScope scope) = Setup();
+        portal.GroupAnswer = """{"features":[{"attributes":{"species":null,"n":90}},{"attributes":{"species":"Oak","n":6}},{"attributes":{"species":"Elm","n":4}}]}""";
+
+        JsonObject named = Ok(await CallAsync(scope, "update_dashboard", new JsonObject
+        {
+            ["id"] = BoardId,
+            ["addWidgets"] = new JsonArray(Parse("""{"type":"chart","layer":"hosted/trees/0","groupBy":"species"}""")),
+        }));
+        Assert.Contains(named["notes"]!.AsArray(), n => n!.ToString().Contains("empty in 90", StringComparison.Ordinal));
+
+        // Not named, a mostly empty field is not chosen: the first text field is, and the answer says why.
+        JsonObject chosen = Ok(await CallAsync(scope, "update_dashboard", new JsonObject
+        {
+            ["id"] = BoardId,
+            ["addWidgets"] = new JsonArray(Parse("""{"type":"chart","layer":"hosted/trees/0"}""")),
+        }));
+        Assert.Contains(chosen["notes"]!.AsArray(), n => n!.ToString().Contains("most features filled", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -652,7 +742,12 @@ public sealed class McpUpdateToolsTests
             new() { ["id"] = MapId, ["removeWidgets"] = new JsonArray("x") },
             new() { ["id"] = BoardId },
             new() { ["id"] = BoardId, ["removeWidgets"] = new JsonArray("nope") },
-            new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"gauge"}""")) },
+            new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"sparkline"}""")) },
+            new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"text"}""")) },
+            new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"embed","url":"http://example.com/a.png"}""")) },
+            new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"numberSelector","layer":"hosted/trees/0","field":"species"}""")) },
+            new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"dateSelector","layer":"hosted/trees/0"}""")) },
+            new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"table","layer":"hosted/trees/0","fields":["nope"]}""")) },
             new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"map"}""")) },
             new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse($$"""{"type":"map","mapItemId":"{{FormId}}"}""")) },
             new() { ["id"] = BoardId, ["addWidgets"] = new JsonArray(Parse("""{"type":"indicator","layer":"hosted/trees"}""")) },

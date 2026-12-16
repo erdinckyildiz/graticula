@@ -16,7 +16,7 @@ namespace Graticula.Host.Mcp;
 internal static partial class McpCatalog
 {
     /// <summary>The most widgets one call adds.</summary>
-    public const int MostWidgetsAtOnce = 10;
+    public const int MostWidgetsAtOnce = 16;
 
     private static readonly string[] Slices = ["31,95,168", "184,66,46", "47,122,85", "146,98,13", "107,63,160", "11,97,87", "196,110,20", "90,90,90"];
 
@@ -94,29 +94,9 @@ internal static partial class McpCatalog
                 changed.Add($"removed '{name ?? gone}'");
             }
 
-            JsonArray? added = a["addWidgets"] as JsonArray;
-
-            if (added is { Count: > MostWidgetsAtOnce })
+            if (await AddWidgetsAsync(c, document, a["addWidgets"] as JsonArray, "addWidgets", notes, changed, t).ConfigureAwait(false) is { } bad)
             {
-                throw new McpArgumentException($"At most {MostWidgetsAtOnce} widgets are added at a time.");
-            }
-
-            foreach (JsonNode? node in added ?? [])
-            {
-                if (node is not JsonObject spec)
-                {
-                    throw new McpArgumentException("Each of 'addWidgets' is an object {type, ...}.");
-                }
-
-                (JsonObject? widget, McpToolResult? bad) = await BuildWidgetAsync(c, spec, document, notes, t).ConfigureAwait(false);
-
-                if (widget is null)
-                {
-                    return bad!;
-                }
-
-                AddDashboardWidget(document, widget, spec.Optional("nextTo"), spec.Optional("side") ?? "right");
-                changed.Add($"added '{widget["name"]}' ({widget["type"]})");
+                return bad;
             }
         }
 
@@ -164,13 +144,32 @@ internal static partial class McpCatalog
         "listWidget" => "List",
         "detailsWidget" => "Details",
         "mapWidget" => "Map",
+        "gaugeWidget" => "Gauge",
+        "tableWidget" => "Table",
+        "legendWidget" => "Map legend",
+        "richTextWidget" => "Rich text",
+        "embeddedContentWidget" => "Embedded content",
+        "categorySelectorWidget" => "Category selector",
+        "numericSelectorWidget" => "Number selector",
+        "dateSelectorWidget" => "Date selector",
         _ => throw new McpArgumentException($"'{type}' is not a widget this tool adds."),
     };
+
+    /// <summary>The kinds a widget spec names, in the order the tools' descriptions list them.</summary>
+    internal const string WidgetKinds = "indicator, gauge, chart, list, table, details, map, legend, text, embed, categorySelector, numberSelector or dateSelector";
+
+    /// <summary>Widgets that hold one figure or one control: they share a short band, four to a row (the grid's small kind).</summary>
+    private static bool IsSmallWidget(string type) => type is "indicatorWidget" or "gaugeWidget" or "richTextWidget"
+        or "categorySelectorWidget" or "numericSelectorWidget" or "dateSelectorWidget";
 
     /// <summary>A caption as the designer writes one: a heading of the text, escaped by the markup type.</summary>
     private static string Caption(string text) => $"<h3>{Graticula.Core.Markup.Html.Text(text)}</h3>";
 
     private static JsonNode Parse(string json) => JsonNode.Parse(json)!;
+
+    /// <summary>A chart text of a weight, as the designer's <c>TEXT</c> writes one, ready to put into JSON.</summary>
+    private static string ChartText(string weight) =>
+        new JsonObject { ["type"] = "chartText", ["visible"] = true, ["content"] = new JsonObject { ["type"] = "esriTS", ["angle"] = 0, ["font"] = new JsonObject { ["family"] = "inherit", ["style"] = "normal", ["weight"] = weight } } }.ToJsonString();
 
     private static JsonObject State() => (JsonObject)Parse("""{"verticalAlignment":"middle","showCaption":true,"showDescription":true}""");
 
@@ -196,13 +195,21 @@ internal static partial class McpCatalog
         "list" => "listWidget",
         "details" => "detailsWidget",
         "map" => "mapWidget",
+        "gauge" => "gaugeWidget",
+        "table" => "tableWidget",
+        "legend" => "legendWidget",
+        "text" => "richTextWidget",
+        "embed" => "embeddedContentWidget",
+        "categorySelector" => "categorySelectorWidget",
+        "numberSelector" => "numericSelectorWidget",
+        "dateSelector" => "dateSelectorWidget",
         "chart" => chart switch
         {
             null or "" or "bar" => "serialChartWidget",
             "pie" => "pieChartWidget",
             _ => throw new McpArgumentException("A chart is bar or pie."),
         },
-        var other => throw new McpArgumentException($"'{other}' is not a widget this tool adds: indicator, list, chart, map or details."),
+        var other => throw new McpArgumentException($"'{other}' is not a widget this tool adds: {WidgetKinds}."),
     };
 
     /// <summary>A new widget of a type, in the current family's shape — the designer's <c>template</c>.</summary>
@@ -290,6 +297,80 @@ internal static partial class McpCatalog
                 widget["scalebarStyle"] = "none";
                 widget["flashRepeats"] = 3;
                 break;
+            case "gaugeWidget":
+                // Whole, as the designer writes it: ArcGIS Dashboards stops with a fatal error on a gauge without its arc
+                // (measured 2026-11-24, ADR-320 condition 2), and draws no value without the two guides (observed, 4.33.0).
+                widget["valueType"] = "statistic";
+                widget["style"] = "progress";
+                widget["displayAsPercentage"] = false;
+                widget["datasets"] = Parse("""[{"type":"staticDataset","name":"min","data":0},{"type":"staticDataset","name":"max","data":100}]""");
+                widget["valueFormat"] = Format("value");
+                widget["chartConfig"] = Parse($$$"""
+                    {"version":"9.7.0","type":"chart","subType":"statisticGauge","innerRadius":75,"startAngle":-210,"endAngle":30,
+                     "axes":[{"type":"chartAxis","visible":true,"title":{{{ChartText("bold")}}},
+                       "valueFormat":{"type":"number","intlOptions":{"style":"decimal","notation":"standard","minimumFractionDigits":0,"maximumFractionDigits":1}},
+                       "lineSymbol":{"type":"esriSLS","style":"esriSLSSolid","color":[200,200,200,255],"width":0},
+                       "labels":{{{ChartText("normal")}}},
+                       "guides":[{"type":"chartGuide","name":"background","visible":true,"above":false,"start":"0%","end":"100%","tooltipReverseColor":true,"style":{"type":"esriSFS","style":"esriSFSSolid","color":[214,214,214,255]}},
+                         {"type":"chartGuide","name":"value","visible":true,"above":false,"start":"0%","tooltipReverseColor":true,"style":{"type":"esriSFS","style":"esriSFSSolid","color":[20,158,206,255]}}],
+                       "innerLabel":{"type":"chartText","visible":true,"content":{"type":"esriTS","angle":0,"font":{"family":"inherit","style":"normal","weight":"normal"},"verticalAlignment":"middle"}},
+                       "needle":{"type":"gaugeNeedle","visible":false,"startWidth":8,"endWidth":1,"innerRadius":0,"symbol":{"type":"esriSFS","style":"esriSFSSolid","color":[80,80,80,255]}},
+                       "ticks":{"type":"gaugeAxisTick","visible":false},"onlyShowFirstAndLastLabels":true}],
+                     "series":[{"type":"gaugeSeries","id":"main","name":"main","x":"{{{count1}}}","dataLabels":{{{ChartText("normal")}}},"dataTooltipVisible":true,"dataTooltipReverseColor":true}]}
+                    """);
+                widget["colorThresholds"] = new JsonArray();
+                break;
+            case "tableWidget":
+                // As the app writes one (observed, 4.33.0): the fields in dataSettings, each column's look in columnSettings.
+                widget["datasets"] = new JsonArray();
+                widget["dataSettings"] = Parse("""{"type":"features","valueFields":[]}""");
+                widget["columnSettings"] = new JsonArray();
+                widget["tableSettings"] = Parse("""
+                    {"layout":"fit-columns","scale":"medium","hoverText":false,"rowStriping":false,"selectionMode":"single",
+                     "verticalGrid":{"thickness":1},"horizontalGrid":{"thickness":1},"headerSettings":{"rule":{"thickness":3}}}
+                    """);
+                widget["editingEnabled"] = false;
+                widget["editColumnPlacement"] = "end";
+                break;
+            case "legendWidget":
+                widget["mapWidgetId"] = string.Empty;
+                break;
+            case "richTextWidget":
+                widget["text"] = "<p>Text</p>";
+                break;
+            case "embeddedContentWidget":
+                widget["url"] = string.Empty;
+                widget["contentType"] = "image";
+                widget["imageRefreshInterval"] = 0;
+                break;
+            case "categorySelectorWidget":
+                widget["category"] = Parse("""{"type":"groupByValues","nullLabel":"Null","blankLabel":"Blank","labelOverrides":[]}""");
+                widget["selection"] = Parse("""{"type":"single","operator":"equal","allowNone":true,"noneLabelPlacement":"first"}""");
+                widget["displayType"] = "dropdown";
+                widget["datasets"] = new JsonArray();
+                widget["events"] = new JsonArray();
+                break;
+            case "numericSelectorWidget":
+                // As the app writes one (observed, 4.33.0): no dataset, fixed limits, the defaults it filters with.
+                widget["datasets"] = new JsonArray();
+                widget["events"] = new JsonArray();
+                widget["displayType"] = "spinner";
+                widget["selectionType"] = "range";
+                widget["operator"] = "equal";
+                widget["allowNone"] = true;
+                widget["firstDefault"] = null;
+                widget["secondDefault"] = null;
+                widget["increment"] = 1;
+                widget["precision"] = 0;
+                widget["valueFormat"] = Parse("""{"name":"value","prefix":false,"style":"decimal","useGrouping":true}""");
+                widget["constraint"] = Parse("""{"type":"fixed","lowerLimit":0,"upperLimit":100}""");
+                widget["presentationMode"] = "dropdown";
+                break;
+            case "dateSelectorWidget":
+                widget["optionType"] = "datePicker";
+                widget["datePickerOption"] = Parse("""{"type":"datePicker","selectionType":"range","operator":"between","minDefaultValue":null,"maxDefaultValue":null}""");
+                widget["events"] = new JsonArray();
+                break;
             default:
                 throw new McpArgumentException($"'{type}' is not a widget this tool adds.");
         }
@@ -313,6 +394,48 @@ internal static partial class McpCatalog
         ["allowSummaryDownload"] = false,
     };
 
+    /// <summary>
+    /// Builds and lays out a call's widgets, then wires its selectors and legends; a failure to answer with, or null.
+    /// Shared by <c>update_dashboard</c>'s addWidgets and <c>create_dashboard</c>'s widgets.
+    /// </summary>
+    internal static async Task<McpToolResult?> AddWidgetsAsync(McpToolContext c, JsonObject document, JsonArray? specs, string argument,
+        List<string> notes, List<string> changed, CancellationToken t)
+    {
+        if (specs is { Count: > MostWidgetsAtOnce })
+        {
+            throw new McpArgumentException($"At most {MostWidgetsAtOnce} widgets are added at a time.");
+        }
+
+        List<JsonObject> added = [];
+
+        foreach (JsonNode? node in specs ?? [])
+        {
+            if (node is not JsonObject spec)
+            {
+                throw new McpArgumentException($"Each of '{argument}' is an object {{type, ...}}.");
+            }
+
+            (JsonObject? widget, McpToolResult? bad) = await BuildWidgetAsync(c, spec, document, notes, t).ConfigureAwait(false);
+
+            if (widget is null)
+            {
+                return bad!;
+            }
+
+            AddDashboardWidget(document, widget, spec.Optional("nextTo"), spec.Optional("side") ?? "right");
+            added.Add(widget);
+            changed.Add($"added '{widget["name"]}' ({widget["type"]})");
+        }
+
+        await WireAddedWidgetsAsync(c, document, added, notes, t).ConfigureAwait(false);
+
+        return null;
+    }
+
+    /// <summary>
+    /// A widget from a spec. Selectors and legends are wired after every widget of the call is in the dashboard
+    /// (<see cref="WireAddedWidgetsAsync"/>): what a selector filters, and the map a legend reads, may come after it.
+    /// </summary>
     private static async Task<(JsonObject? Widget, McpToolResult? Failure)> BuildWidgetAsync(
         McpToolContext c, JsonObject spec, JsonObject document, List<string> notes, CancellationToken t)
     {
@@ -324,24 +447,63 @@ internal static partial class McpCatalog
             widget["caption"] = Caption(caption);
         }
 
-        if (type == "mapWidget")
+        switch (type)
         {
-            string mapId = ItemId(spec.Optional("mapItemId") ?? throw new McpArgumentException("A map widget needs 'mapItemId': the item id of the web map it shows."));
-            (JsonObject? map, McpToolResult? refused) = await ReadItemAsync(c, mapId, t).ConfigureAwait(false);
-
-            if (map is null)
+            case "mapWidget":
             {
-                return (null, refused);
+                string mapId = ItemId(spec.Optional("mapItemId") ?? throw new McpArgumentException("A map widget needs 'mapItemId': the item id of the web map it shows."));
+                (JsonObject? map, McpToolResult? refused) = await ReadItemAsync(c, mapId, t).ConfigureAwait(false);
+
+                if (map is null)
+                {
+                    return (null, refused);
+                }
+
+                if (map["type"]?.ToString() != "Web Map")
+                {
+                    return (null, McpToolResult.Bad($"'{mapId}' is a {map["type"]}, not a web map."));
+                }
+
+                widget["itemId"] = mapId;
+
+                return (widget, null);
             }
 
-            if (map["type"]?.ToString() != "Web Map")
+            case "richTextWidget":
             {
-                return (null, McpToolResult.Bad($"'{mapId}' is a {map["type"]}, not a web map."));
+                string text = spec.Optional("text") ?? throw new McpArgumentException("A text widget needs 'text': what it says. A blank line starts a new paragraph.");
+                string[] paragraphs = [.. text.Replace("\r\n", "\n", StringComparison.Ordinal).Split("\n\n").Select(p => p.Trim()).Where(p => p.Length > 0)];
+                widget["text"] = paragraphs.Length == 0 ? "<p></p>"
+                    : string.Concat(paragraphs.Select(p => $"<p>{Graticula.Core.Markup.Html.Text(p).ToString().Replace("\n", "<br>", StringComparison.Ordinal)}</p>"));
+
+                return (widget, null);
             }
 
-            widget["itemId"] = mapId;
+            case "embeddedContentWidget":
+            {
+                string url = spec.Optional("url") ?? throw new McpArgumentException("An embed widget needs 'url': the https address of the picture, page or video it shows.");
 
-            return (widget, null);
+                if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? address) || address.Scheme != Uri.UriSchemeHttps)
+                {
+                    throw new McpArgumentException("An embed's 'url' is an https address.");
+                }
+
+                string content = spec.Optional("content") ?? (System.Text.RegularExpressions.Regex.IsMatch(address.AbsolutePath, @"\.(png|jpe?g|gif|webp|svg)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "image" : "document");
+
+                if (content is not ("image" or "document" or "video"))
+                {
+                    throw new McpArgumentException("An embed's 'content' is image, document or video.");
+                }
+
+                widget["url"] = address.AbsoluteUri;
+                widget["contentType"] = content;
+
+                return (widget, null);
+            }
+
+            case "legendWidget":
+                // Its map is named after every widget of the call is in (a map added after it in the same call counts).
+                return (widget, null);
         }
 
         if (spec.Optional("layer") is not { Length: > 0 } named)
@@ -379,6 +541,45 @@ internal static partial class McpCatalog
         JsonObject source = new() { ["type"] = "itemDataSource", ["itemId"] = itemId, ["layerId"] = layerNumber };
         JsonObject main = WidgetDataset(source);
         string layerTitle = layer["name"]?.ToString() ?? string.Empty;
+        LayerAt at = new(service, layerNumber);
+
+        JsonObject FieldNamed(string name, string what) =>
+            fields.FirstOrDefault(f => string.Equals(f["name"]?.ToString(), name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new McpArgumentException($"The layer has no field '{name}' {what}. Its fields: {string.Join(", ", fields.Select(f => f["name"]?.ToString()))}.");
+
+        // The selectors that carry no dataset: the layer and field they filter by are kept for the wiring.
+        if (type is "numericSelectorWidget" or "dateSelectorWidget")
+        {
+            string fieldName = spec.Optional("field") ?? throw new McpArgumentException($"A {(type == "dateSelectorWidget" ? "date" : "number")} selector needs 'field': the {(type == "dateSelectorWidget" ? "date" : "number")} field it filters by.");
+            JsonObject field = FieldNamed(fieldName, "to filter by");
+            string fieldType = field["type"]?.ToString() ?? string.Empty;
+            bool fits = type == "dateSelectorWidget"
+                ? fieldType is "esriFieldTypeDate" or "esriFieldTypeDateOnly" or "esriFieldTypeTimestampOffset"
+                : fieldType is "esriFieldTypeInteger" or "esriFieldTypeSmallInteger" or "esriFieldTypeBigInteger" or "esriFieldTypeDouble" or "esriFieldTypeSingle";
+
+            if (!fits)
+            {
+                throw new McpArgumentException($"'{field["name"]}' is a {fieldType.Replace("esriFieldType", string.Empty, StringComparison.Ordinal)} field; a {(type == "dateSelectorWidget" ? "date selector needs a date" : "number selector needs a number")} field.");
+            }
+
+            if (type == "numericSelectorWidget")
+            {
+                (double? low, double? high) = await RangeOfAsync(c, at, field["name"]!.ToString(), t).ConfigureAwait(false);
+
+                if (low is not null && high is not null)
+                {
+                    widget["constraint"] = new JsonObject { ["type"] = "fixed", ["lowerLimit"] = Math.Floor(low.Value), ["upperLimit"] = Math.Ceiling(high.Value) };
+                }
+                else
+                {
+                    notes.Add($"'{widget["name"]}' could not read the range of '{field["name"]}', so it runs from 0 to 100; set it in the designer.");
+                }
+            }
+
+            widget[SelectorFilterKey] = new JsonObject { ["itemId"] = itemId, ["layerId"] = layerNumber, ["field"] = field["name"]!.ToString() };
+
+            return (widget, null);
+        }
 
         string statisticType = spec.Optional("statistic")?.ToLowerInvariant() ?? "count";
 
@@ -389,9 +590,9 @@ internal static partial class McpCatalog
 
         string statisticField = statisticType == "count" ? oid : spec.Optional("field") ?? throw new McpArgumentException($"A {statisticType} is of a field: say 'field'.");
 
-        if (statisticType != "count" && !fields.Any(f => string.Equals(f["name"]?.ToString(), statisticField, StringComparison.OrdinalIgnoreCase)))
+        if (statisticType != "count")
         {
-            throw new McpArgumentException($"The layer has no field '{statisticField}'.");
+            statisticField = FieldNamed(statisticField, $"to take the {statisticType} of")["name"]!.ToString();
         }
 
         string statistic = StatisticName(statisticType, statisticField);
@@ -399,7 +600,7 @@ internal static partial class McpCatalog
 
         switch (type)
         {
-            case "indicatorWidget":
+            case "indicatorWidget" or "gaugeWidget":
                 main["statisticDefinitions"] = new JsonArray(definition);
 
                 if (widget["caption"] is null && layerTitle.Length > 0)
@@ -407,23 +608,51 @@ internal static partial class McpCatalog
                     widget["caption"] = Caption(statisticType == "count" ? $"Count of {layerTitle}" : $"{statisticType} of {statisticField}");
                 }
 
+                if (type == "gaugeWidget")
+                {
+                    widget["chartConfig"]!["series"]![0]!["x"] = statistic;
+
+                    // The arc's end: what was said, else the statistic over the whole layer, so a filtered value is
+                    // read against all of it. A gauge left at 0 to 100 showed a count of a million as a full arc.
+                    double? max = spec["max"] is JsonValue m && m.TryGetValue(out double said) ? said : await StatisticOfAsync(c, at, definition, t).ConfigureAwait(false);
+
+                    if (max is > 0)
+                    {
+                        ((JsonArray)widget["datasets"]!)[1]!["data"] = max.Value;
+                    }
+                    else
+                    {
+                        notes.Add($"'{widget["name"]}' runs from 0 to 100: say 'max' for the end of its arc.");
+                    }
+
+                    widget["datasets"]!.AsArray().Add(main);
+
+                    return (widget, null);
+                }
+
                 break;
-            case "serialChartWidget" or "pieChartWidget":
-                string group = spec.Optional("groupBy") ?? firstText ?? string.Empty;
+            case "serialChartWidget" or "pieChartWidget" or "categorySelectorWidget":
+            {
+                string? group = await GroupFieldAsync(c, at, fields, spec.Optional("groupBy") ?? spec.Optional("field"), widget["name"]!.ToString(), notes, t).ConfigureAwait(false);
 
-                if (group.Length == 0)
+                if (type == "categorySelectorWidget")
                 {
-                    notes.Add($"'{widget["name"]}' has no category: the layer has no text field, so say 'groupBy'.");
-                }
-                else if (!fields.Any(f => string.Equals(f["name"]?.ToString(), group, StringComparison.OrdinalIgnoreCase)))
-                {
-                    throw new McpArgumentException($"The layer has no field '{group}' to group by.");
-                }
-                else if (spec.Optional("groupBy") is null)
-                {
-                    notes.Add($"'{widget["name"]}' groups by '{group}', the layer's first text field; say 'groupBy' to choose another.");
+                    group ??= firstText ?? oid;
+                    main["groupByFields"] = new JsonArray(group);
+                    main["orderByFields"] = new JsonArray($"{group} asc");
+                    main["maxFeatures"] = 100;
+                    main["statisticDefinitions"] = new JsonArray(new JsonObject
+                    {
+                        ["statisticType"] = "count",
+                        ["onStatisticField"] = group,
+                        ["outStatisticFieldName"] = StatisticName("count", group),
+                    });
+                    widget[SelectorFilterKey] = new JsonObject { ["itemId"] = itemId, ["layerId"] = layerNumber, ["field"] = group };
+
+                    break;
                 }
 
+                group ??= string.Empty;
                 main["groupByFields"] = group.Length > 0 ? new JsonArray(group) : new JsonArray();
                 main["orderByFields"] = group.Length > 0 ? new JsonArray($"{statistic} DESC") : new JsonArray();
                 main["statisticDefinitions"] = new JsonArray(definition);
@@ -440,20 +669,49 @@ internal static partial class McpCatalog
                 }
 
                 break;
-            case "listWidget":
-                main["maxFeatures"] = 100;
-                string[] shown = [.. spec.Texts("fields") ?? [firstText ?? oid]];
+            }
 
-                foreach (string f in shown)
+            case "listWidget":
+            {
+                main["maxFeatures"] = 100;
+                string[] shown = [.. (spec.Texts("fields") ?? [firstText ?? oid]).Select(f => FieldNamed(f, "to list")["name"]!.ToString())];
+                widget["text"] = string.Concat(shown.Select((f, i) => i == 0 ? $"<p><b>{{field/{f}}}</b></p>" : $"<p>{{field/{f}}}</p>"));
+
+                // The bold first line is what a reader scans by: a field that is mostly empty leaves the list without one.
+                if (await EmptyShareAsync(c, at, fields.First(f => f["name"]!.ToString() == shown[0]), t).ConfigureAwait(false) is >= EmptyEnough and var empty)
                 {
-                    if (!fields.Any(x => string.Equals(x["name"]?.ToString(), f, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        throw new McpArgumentException($"The layer has no field '{f}' to list.");
-                    }
+                    notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{shown[0]}' is empty in {empty:P0} of the features, and it is the list's bold first line: put a field that is filled first."));
                 }
 
-                widget["text"] = string.Concat(shown.Select((f, i) => i == 0 ? $"<p><b>{{field/{f}}}</b></p>" : $"<p>{{field/{f}}}</p>"));
                 break;
+            }
+
+            case "tableWidget":
+            {
+                main["maxFeatures"] = 100;
+                string[] columns = spec.Texts("fields") is { } asked
+                    ? [.. asked.Select(f => FieldNamed(f, "to show")["name"]!.ToString())]
+                    : [.. fields.Where(f => f["type"]?.ToString() is not ("esriFieldTypeGeometry" or "esriFieldTypeOID" or "esriFieldTypeGlobalID")).Take(6).Select(f => f["name"]!.ToString())];
+                widget["dataSettings"] = new JsonObject { ["type"] = "features", ["valueFields"] = new JsonArray([.. columns.Select(n => (JsonNode)n)]) };
+                widget["columnSettings"] = new JsonArray([.. columns.Select(n =>
+                {
+                    JsonObject f = fields.First(x => x["name"]!.ToString() == n);
+                    bool numeric = f["type"]?.ToString() is "esriFieldTypeInteger" or "esriFieldTypeSmallInteger" or "esriFieldTypeBigInteger" or "esriFieldTypeDouble" or "esriFieldTypeSingle" or "esriFieldTypeOID";
+
+                    return (JsonNode)new JsonObject
+                    {
+                        ["title"] = f["alias"]?.ToString() is { Length: > 0 } alias ? alias : n,
+                        ["fieldName"] = n,
+                        ["textAlign"] = numeric ? "right" : "left",
+                        ["isBold"] = false,
+                        ["isItalic"] = false,
+                        ["isUnderlined"] = false,
+                    };
+                })]);
+
+                break;
+            }
+
             case "detailsWidget":
                 main["maxFeatures"] = 10;
                 break;
@@ -464,6 +722,268 @@ internal static partial class McpCatalog
         widget["datasets"] = new JsonArray(main);
 
         return (widget, null);
+    }
+
+    /// <summary>Where a widget's layer is: the service as folder/name and the layer's number.</summary>
+    private readonly record struct LayerAt(string Service, int Layer)
+    {
+        public string Query => $"/rest/services/{Service}/FeatureServer/{Layer}/query";
+    }
+
+    /// <summary>
+    /// The share of features at which a field counts as mostly empty. The 2026-12-16 dashboard grouped 1.66 million
+    /// buildings by a field that was null in 1.5 million of them, and its chart was one bar.
+    /// </summary>
+    private const double EmptyEnough = 0.5;
+
+    /// <summary>
+    /// The field a chart or a category selector groups by. One that was named is checked, and kept with a note when it
+    /// is mostly empty. Otherwise the first text field with between 2 and 25 values, no value held by one feature only,
+    /// and mostly filled (the designer's <c>groupFieldOf</c>, with the emptiness added); else the first text field, said.
+    /// </summary>
+    private static async Task<string?> GroupFieldAsync(McpToolContext c, LayerAt at, JsonObject[] fields, string? named, string widget,
+        List<string> notes, CancellationToken t)
+    {
+        if (named is { Length: > 0 })
+        {
+            JsonObject field = fields.FirstOrDefault(f => string.Equals(f["name"]?.ToString(), named, StringComparison.OrdinalIgnoreCase))
+                ?? throw new McpArgumentException($"The layer has no field '{named}' to group by. Its fields: {string.Join(", ", fields.Select(f => f["name"]?.ToString()))}.");
+            string name = field["name"]!.ToString();
+
+            if (await GroupsOfAsync(c, at, name, t).ConfigureAwait(false) is { } groups && groups.Empty >= EmptyEnough)
+            {
+                notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{name}' is empty in {groups.Empty:P0} of the features, so '{widget}' shows mostly one bar of nulls: group by a field that is filled, or filter the empty ones out in the designer."));
+            }
+
+            return name;
+        }
+
+        foreach (JsonObject field in fields.Where(f => f["type"]?.ToString() is "esriFieldTypeString" or "esriFieldTypeSmallInteger").Take(8))
+        {
+            string name = field["name"]!.ToString();
+
+            if (await GroupsOfAsync(c, at, name, t).ConfigureAwait(false) is { Distinct: >= 2 and <= 25, Largest: > 1 } groups && groups.Empty < EmptyEnough)
+            {
+                notes.Add($"'{widget}' groups by '{name}', which has {groups.Distinct} values; say 'groupBy' to choose another.");
+
+                return name;
+            }
+        }
+
+        string? first = fields.FirstOrDefault(f => f["type"]?.ToString() == "esriFieldTypeString")?["name"]?.ToString();
+        notes.Add(first is null
+            ? $"'{widget}' has no category: the layer has no text field, so say 'groupBy'."
+            : $"'{widget}' groups by '{first}', the layer's first text field; no text field has between 2 and 25 values with most features filled, so say 'groupBy' to choose another.");
+
+        return first;
+    }
+
+    /// <summary>A field's groups as the layer counts them: how many values, the largest group, and the share that is null or blank. Null when the layer does not answer.</summary>
+    private static async Task<(int Distinct, long Largest, double Empty)?> GroupsOfAsync(McpToolContext c, LayerAt at, string field, CancellationToken t)
+    {
+        Dictionary<string, string> query = F();
+        query["where"] = "1=1";
+        query["returnGeometry"] = "false";
+        query["groupByFieldsForStatistics"] = field;
+        query["outStatistics"] = new JsonArray(new JsonObject { ["statisticType"] = "count", ["onStatisticField"] = field, ["outStatisticFieldName"] = "n" }).ToJsonString();
+        RestAnswer answered = await c.Rest.SendAsync(new RestRequest("GET", at.Query, query), t).ConfigureAwait(false);
+
+        if (answered.Refused || answered.Json?["features"] is not JsonArray features)
+        {
+            return null;
+        }
+
+        int distinct = 0;
+        long largest = 0, total = 0, empty = 0;
+
+        foreach (JsonObject attributes in features.OfType<JsonObject>().Select(f => f["attributes"]).OfType<JsonObject>())
+        {
+            JsonNode? value = attributes.FirstOrDefault(p => string.Equals(p.Key, field, StringComparison.OrdinalIgnoreCase)).Value;
+            long n = attributes["n"] is JsonValue v && v.TryGetValue(out long count) ? count : 0;
+            total += n;
+
+            if (value is null || value.ToString().Length == 0)
+            {
+                empty += n;
+                continue;
+            }
+
+            distinct++;
+            largest = Math.Max(largest, n);
+        }
+
+        return (distinct, largest, total > 0 ? (double)empty / total : 0);
+    }
+
+    /// <summary>The share of a layer's features where a field is null (or blank, for text). Null when the layer does not count.</summary>
+    private static async Task<double?> EmptyShareAsync(McpToolContext c, LayerAt at, JsonObject field, CancellationToken t)
+    {
+        string name = field["name"]!.ToString();
+        string where = field["type"]?.ToString() == "esriFieldTypeString" ? $"{name} IS NULL OR {name} = ''" : $"{name} IS NULL";
+        long? all = await CountAsync(c, at, "1=1", t).ConfigureAwait(false);
+        long? empty = all is > 0 ? await CountAsync(c, at, where, t).ConfigureAwait(false) : null;
+
+        return all is > 0 && empty is not null ? (double)empty.Value / all.Value : null;
+    }
+
+    private static async Task<long?> CountAsync(McpToolContext c, LayerAt at, string where, CancellationToken t)
+    {
+        Dictionary<string, string> query = F();
+        query["where"] = where;
+        query["returnCountOnly"] = "true";
+        RestAnswer answered = await c.Rest.SendAsync(new RestRequest("GET", at.Query, query), t).ConfigureAwait(false);
+
+        return !answered.Refused && answered.Json?["count"] is JsonValue v && v.TryGetValue(out long n) ? n : null;
+    }
+
+    /// <summary>One statistic over the whole layer, or null when the layer does not answer.</summary>
+    private static async Task<double?> StatisticOfAsync(McpToolContext c, LayerAt at, JsonObject definition, CancellationToken t)
+    {
+        Dictionary<string, string> query = F();
+        query["where"] = "1=1";
+        query["returnGeometry"] = "false";
+        query["outStatistics"] = new JsonArray(definition.DeepClone()).ToJsonString();
+        RestAnswer answered = await c.Rest.SendAsync(new RestRequest("GET", at.Query, query), t).ConfigureAwait(false);
+        string name = definition["outStatisticFieldName"]!.ToString();
+
+        return !answered.Refused && answered.Json?["features"] is JsonArray { Count: 1 } features
+            && features[0]?["attributes"] is JsonObject attributes
+            && attributes.FirstOrDefault(p => string.Equals(p.Key, name, StringComparison.OrdinalIgnoreCase)).Value is JsonValue v
+            && v.TryGetValue(out double value) ? value : null;
+    }
+
+    /// <summary>A number field's least and greatest value, or nulls when the layer does not answer.</summary>
+    private static async Task<(double? Low, double? High)> RangeOfAsync(McpToolContext c, LayerAt at, string field, CancellationToken t)
+    {
+        double? low = await StatisticOfAsync(c, at, new JsonObject { ["statisticType"] = "min", ["onStatisticField"] = field, ["outStatisticFieldName"] = "low" }, t).ConfigureAwait(false);
+        double? high = await StatisticOfAsync(c, at, new JsonObject { ["statisticType"] = "max", ["onStatisticField"] = field, ["outStatisticFieldName"] = "high" }, t).ConfigureAwait(false);
+
+        return (low, high);
+    }
+
+    /// <summary>
+    /// What a selector made in this call filters by, kept on the widget until it is wired and then taken off: a
+    /// dashboard never carries it.
+    /// </summary>
+    private const string SelectorFilterKey = "__filterBy";
+
+    /// <summary>
+    /// After a call's widgets are in: each selector filters every other widget that reads its layer, and every map layer
+    /// drawn from it (the designer's targets, <c>{widget id}#{dataset}</c> and <c>{map id}#{layer id}</c>); each legend
+    /// reads the dashboard's first map.
+    /// </summary>
+    internal static async Task WireAddedWidgetsAsync(McpToolContext c, JsonObject document, IReadOnlyList<JsonObject> added, List<string> notes, CancellationToken t)
+    {
+        IReadOnlyList<JsonObject> all = AllWidgets(document);
+        string? firstMap = all.FirstOrDefault(w => w["type"]?.ToString() == "mapWidget" && w["itemId"]?.ToString() is { Length: > 0 })?["id"]?.ToString();
+
+        foreach (JsonObject legend in added.Where(w => w["type"]?.ToString() == "legendWidget"))
+        {
+            if (firstMap is null)
+            {
+                notes.Add($"'{legend["name"]}' has no map to show the legend of: add a map widget, then choose it in the designer.");
+            }
+            else
+            {
+                legend["mapWidgetId"] = firstMap;
+            }
+        }
+
+        Dictionary<string, List<(string MapId, string LayerId, string Url)>> mapLayers = [];
+
+        foreach (JsonObject selector in added.Where(w => w[SelectorFilterKey] is JsonObject))
+        {
+            JsonObject by = (JsonObject)selector[SelectorFilterKey]!;
+            selector.Remove(SelectorFilterKey);
+            string itemId = by["itemId"]!.ToString();
+            int layerId = by["layerId"]!.GetValue<int>();
+            string field = by["field"]!.ToString();
+            string sourceName = selector["type"]?.ToString() == "numericSelectorWidget" ? "filterField" : "value";
+            bool needsField = selector["type"]?.ToString() is "numericSelectorWidget" or "dateSelectorWidget";
+            JsonArray targets = [];
+
+            foreach (JsonObject other in all.Where(w => !ReferenceEquals(w, selector) && w["id"] is not null))
+            {
+                foreach (JsonObject dataset in (other["datasets"] as JsonArray ?? []).OfType<JsonObject>())
+                {
+                    if (dataset["type"]?.ToString() == "serviceDataset" && dataset["dataSource"] is JsonObject s
+                        && s["itemId"]?.ToString() == itemId && s["layerId"] is JsonValue l && l.TryGetValue(out int lid) && lid == layerId)
+                    {
+                        targets.Add(Target($"{other["id"]}#{dataset["name"]}"));
+                    }
+                }
+            }
+
+            string? serviceUrl = await ServiceUrlOfAsync(c, itemId, t).ConfigureAwait(false);
+
+            foreach (JsonObject map in all.Where(w => w["type"]?.ToString() == "mapWidget" && w["itemId"]?.ToString() is { Length: > 0 }))
+            {
+                string mapId = map["id"]!.ToString();
+
+                if (!mapLayers.TryGetValue(mapId, out List<(string MapId, string LayerId, string Url)>? layers))
+                {
+                    layers = await OperationalLayersAsync(c, map["itemId"]!.ToString(), t).ConfigureAwait(false);
+                    mapLayers[mapId] = layers;
+                }
+
+                foreach ((_, string opId, string url) in layers)
+                {
+                    if (serviceUrl is not null && url.TrimEnd('/').Equals($"{serviceUrl.TrimEnd('/')}/{layerId}", StringComparison.OrdinalIgnoreCase))
+                    {
+                        targets.Add(Target($"{mapId}#{opId}"));
+                    }
+                }
+            }
+
+            JsonObject Target(string key)
+            {
+                JsonObject target = new() { ["targetId"] = key, ["by"] = "whereClause", ["requiresSelection"] = false };
+
+                if (needsField)
+                {
+                    target["fieldMap"] = new JsonArray(new JsonObject { ["sourceName"] = sourceName, ["targetName"] = field });
+                }
+
+                return target;
+            }
+
+            if (targets.Count == 0)
+            {
+                notes.Add($"'{selector["name"]}' filters nothing yet: no other widget reads its layer. Choose what it filters in the designer.");
+                continue;
+            }
+
+            selector["events"] = new JsonArray(new JsonObject
+            {
+                ["type"] = "selectionChanged",
+                ["actions"] = new JsonArray(new JsonObject { ["type"] = "filter", ["targets"] = targets }),
+            });
+        }
+    }
+
+    /// <summary>A feature service item's address, or null when it cannot be read.</summary>
+    private static async Task<string?> ServiceUrlOfAsync(McpToolContext c, string itemId, CancellationToken t)
+    {
+        (JsonObject? item, _) = await ReadItemAsync(c, itemId, t).ConfigureAwait(false);
+
+        return item?["url"]?.ToString() is { Length: > 0 } url ? System.Text.RegularExpressions.Regex.Replace(url, @"/\d+/?$", string.Empty) : null;
+    }
+
+    /// <summary>A web map's operational layers that have an address: its widget's id is filled in by the caller.</summary>
+    private static async Task<List<(string MapId, string LayerId, string Url)>> OperationalLayersAsync(McpToolContext c, string webMapId, CancellationToken t)
+    {
+        RestAnswer data = await c.Rest.SendAsync(new RestRequest("GET", $"/sharing/rest/content/items/{webMapId}/data", F()), t).ConfigureAwait(false);
+        List<(string, string, string)> layers = [];
+
+        foreach (JsonObject op in (data.Json?["operationalLayers"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (op["id"]?.ToString() is { Length: > 0 } id && op["url"]?.ToString() is { Length: > 0 } url)
+            {
+                layers.Add((webMapId, id, url));
+            }
+        }
+
+        return layers;
     }
 
     /// <summary>The portal item of a feature service, found as the dashboard designer finds one: the search for feature services, by address.</summary>
@@ -669,7 +1189,14 @@ internal static partial class McpCatalog
             throw new McpArgumentException($"The dashboard's layout has no widget '{nextTo}' to put it beside.");
         }
 
-        if (hit is null || hit.Value.Parent is null || hit.Value.Parent["type"]?.ToString() == "tabsLayoutElement")
+        if (hit is null)
+        {
+            PlaceInGrid(root, item, widget["type"]?.ToString() ?? string.Empty);
+
+            return;
+        }
+
+        if (hit.Value.Parent is null || hit.Value.Parent["type"]?.ToString() == "tabsLayoutElement")
         {
             if (root["elements"] is not JsonArray)
             {
@@ -719,6 +1246,109 @@ internal static partial class McpCatalog
         };
         Rebalance(stack);
         siblings.Insert(at, stack);
+    }
+
+    /// <summary>
+    /// Where a widget goes when no neighbour is named: in rows, top to bottom. Figures and controls (indicators, gauges,
+    /// text, selectors) share a short row, four to a row; the rest three to a row, a map taking two places. Until
+    /// 2026-12-16 each went at the end of the root, beside the last: the assistant's "every widget" dashboard was five
+    /// columns the height of the page.
+    /// </summary>
+    private static void PlaceInGrid(JsonObject root, JsonObject item, string type)
+    {
+        if (root["elements"] is not JsonArray elements)
+        {
+            root["elements"] = elements = [];
+        }
+
+        // A root that runs across (the designer's, and every dashboard laid out before this) becomes the first row.
+        if (root["orientation"]?.ToString() != "row")
+        {
+            if (elements.Count > 0)
+            {
+                JsonObject first = new()
+                {
+                    ["type"] = "stackLayoutElement",
+                    ["id"] = Guid.NewGuid().ToString(),
+                    ["orientation"] = "col",
+                    ["width"] = 1,
+                    ["height"] = 1,
+                    ["elements"] = new JsonArray([.. elements.Select(e => e!.DeepClone())]),
+                };
+                elements.Clear();
+                elements.Add(first);
+            }
+
+            root["orientation"] = "row";
+        }
+
+        bool small = IsSmallWidget(type);
+        int places = type == "mapWidget" ? 2 : 1;
+        int room = small ? 4 : 3;
+        JsonObject? last = elements.Count > 0 ? elements[^1] as JsonObject : null;
+
+        if (last is not null && last["type"]?.ToString() == "stackLayoutElement" && last["orientation"]?.ToString() == "col"
+            && last["elements"] is JsonArray row && row.Count > 0 && row.All(e => e?["type"]?.ToString() == "itemLayoutElement")
+            && RowIsSmall(root, row) == small && RowPlaces(root, row) + places <= room)
+        {
+            row.Add(item);
+            int total = RowPlaces(root, row);
+
+            foreach (JsonObject kid in row.OfType<JsonObject>())
+            {
+                kid["width"] = (TypeOf(root, kid) == "mapWidget" ? 2.0 : 1.0) / total;
+                kid["height"] = 1;
+            }
+        }
+        else
+        {
+            item["width"] = 1;
+            elements.Add(new JsonObject
+            {
+                ["type"] = "stackLayoutElement",
+                ["id"] = Guid.NewGuid().ToString(),
+                ["orientation"] = "col",
+                ["width"] = 1,
+                ["height"] = 1,
+                ["elements"] = new JsonArray(item),
+            });
+        }
+
+        // A short row a third of a tall one: the share each row has of the page.
+        foreach (JsonObject r in elements.OfType<JsonObject>())
+        {
+            r["width"] = 1;
+            r["height"] = r["elements"] is JsonArray kids && kids.Count > 0 && RowIsSmall(root, kids) ? 1.0 : 3.0;
+        }
+
+        NormaliseFractions(root);
+    }
+
+    /// <summary>Whether a row holds figures and controls only: its widgets' types, read from the dashboard the root is in.</summary>
+    private static bool RowIsSmall(JsonObject root, JsonArray row) => row.OfType<JsonObject>().All(e => IsSmallWidget(TypeOf(root, e)));
+
+    private static int RowPlaces(JsonObject root, JsonArray row) => row.OfType<JsonObject>().Sum(e => TypeOf(root, e) == "mapWidget" ? 2 : 1);
+
+    /// <summary>A layout element's widget type, found in the dashboard the root belongs to.</summary>
+    private static string TypeOf(JsonObject root, JsonObject element)
+    {
+        if (element["type"]?.ToString() != "itemLayoutElement")
+        {
+            return string.Empty;
+        }
+
+        JsonNode? node = root;
+
+        while (node?.Parent is not null)
+        {
+            node = node.Parent;
+        }
+
+        string id = element["id"]?.ToString() ?? string.Empty;
+
+        return node is JsonObject raw
+            ? AllWidgets(raw).FirstOrDefault(w => w["id"]?.ToString() == id)?["type"]?.ToString() ?? string.Empty
+            : string.Empty;
     }
 
     /// <summary>Removes a widget from the list, the header's selectors, the layout and every action's targets (dashboard-core.js <c>removeWidget</c>).</summary>

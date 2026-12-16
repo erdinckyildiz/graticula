@@ -151,6 +151,8 @@ published again from its page in Studio (`republish`).
 
 ### 5.5 `update_dashboard`
 
+*(Amended 2026-12-16 by [ADR-358](ADR-358-the-assistant-builds-a-whole-dashboard.md): thirteen kinds rather than five, a layout in rows when no `nextTo` is named, selectors wired to what reads their layer, a group field chosen only when it is mostly filled, and `create_dashboard` takes the same `widgets`.)*
+
 Reads the item (it must be a `Dashboard`) and its data as the dashboard page does, and saves through the item's own `update`
 with the document as `text`, as the designer saves (`dashboard-designer.js` `save`). `addWidgets` — `indicator`, `list`,
 `chart` (`bar` or `pie`), `map` and `details` — each written in the shapes the designer writes (`template`, `setSource`):
