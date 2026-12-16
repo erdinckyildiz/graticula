@@ -88,7 +88,7 @@ widget that holds others — a layout widget, a map, a list, a sidebar — names
 | `common/image` | 664 | `functionConfig.imageParam.url`, `altText`, `toolTip`, `linkParam`, `scale`, `imageFillMode`; `styleConfig` |
 | `common/button` | 343 | `functionConfig.text`, `functionConfig.icon` (inline SVG, `position`), `functionConfig.linkParam`; `styleConfig.useCustom`, `customStyle` per state |
 | `common/divider` | 129 | `direction` (`Horizontal`/`Vertical`), `strokeStyle {type, color, size}`, `pointStart`, `pointEnd` |
-| `common/embed` | 2 | `embedType` (`url` …) |
+| `common/embed` | 2 | `embedType` (`url` …); the address's key was not observed — Studio writes `staticUrl` (ADR-361 INFERRED (h)) |
 | `arcgis/arcgis-map` | 67 | `toolConfig` (`canZoom`, `canHome`, `canSearch`, `canNavigation`, `canBaseMap` …), `isUseCustomMapState`, `initialMapState {viewPoint, extent, rotation, viewType}`, `initialMapDataSourceID`, `disableScroll`; `useDataSources` names the web map |
 | `arcgis/legend` | 13 | `useMapWidgetIds`; `respectLayerDefinitionExp` |
 | `arcgis/map-layers` | 12 | `useMapWidgetIds`; `useMapWidget` |

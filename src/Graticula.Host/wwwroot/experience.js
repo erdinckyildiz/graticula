@@ -17,6 +17,8 @@
   const QUERY = new URLSearchParams(location.search);
   const ITEM_ID = (QUERY.get("id") || "").trim();
   const WANT_DRAFT = QUERY.get("draft") === "true";
+  /** The builder is open when the address says `mode=edit`, as the dashboard designer is addressed (ADR-354). */
+  const EDITING = () => /(?:^|[#&])mode=edit(?:&|$)/.test(location.hash);
 
   // --------------------------------------------------------------------------------------------- the session
 
@@ -76,6 +78,8 @@
     me: null,
     manages: false,
     designing: false,
+    hasDraft: false,  // whether the item keeps a draft resource yet
+    published: false, // whether the item has a published configuration
     onRendered: null, // the builder's hook: the page was drawn again
   };
 
@@ -410,7 +414,8 @@
 
   function render() {
     state.model = X.read(state.raw);
-    state.size = X.sizeFor(window.innerWidth);
+    // The builder edits the large layout (ADR-361 §5.3); a reader gets the size of their window.
+    state.size = state.designing ? "LARGE" : X.sizeFor(window.innerWidth);
     state.page = pageFromAddress();
     const app = $("xbApp");
     app.innerHTML = "";
@@ -438,7 +443,8 @@
     app.appendChild(main);
     if (m.footer && page.footer === true) app.appendChild(band(m.footer, "xbFooter"));
     const unknown = app.querySelectorAll(".xbUnknown").length;
-    say(state.draft ? (unknown ? "Draft. Some widgets are not drawn in Studio yet." : "Draft.") : "");
+    if (!state.designing) say(state.draft ? (unknown ? "Draft. Some widgets are not drawn in Studio yet." : "Draft.") : "");
+    drawEditLink();
     if (typeof state.onRendered === "function") state.onRendered();
   }
 
@@ -471,20 +477,40 @@
     try { data = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/data`, { f: "json" }); } catch { data = null; }
     const published = data && typeof data === "object" && !data.__not_publish && data.pages ? data : null;
     let draft = null;
-    if (WANT_DRAFT || !published) {
+    const editing = EDITING() && state.manages;
+    if (WANT_DRAFT || editing || !published) {
       try { draft = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/resources/config/config.json`); } catch { draft = null; }
     }
-    if (WANT_DRAFT && draft && state.manages) { state.raw = draft; state.draft = true; }
+    state.hasDraft = !!(draft && draft.pages);
+    state.published = !!published;
+    // The builder edits the draft; with none yet, a copy of what is published, and with neither a blank page (format §1).
+    if (editing) { state.raw = state.hasDraft ? draft : published ? JSON.parse(JSON.stringify(published)) : X.blank(); state.draft = true; }
+    else if (WANT_DRAFT && state.hasDraft && state.manages) { state.raw = draft; state.draft = true; }
     else if (published) state.raw = published;
-    else if (draft && state.manages) { state.raw = draft; state.draft = true; }
+    else if (state.hasDraft && state.manages) { state.raw = draft; state.draft = true; }
     else { say(state.manages ? "This experience is empty." : "This experience has not been published yet.", true); return; }
 
+    if (editing && window.GraticulaExperienceBuilder) { state.designing = true; window.GraticulaExperienceBuilder.open(page); }
     render();
     let last = state.size;
-    window.addEventListener("resize", () => { const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
+    window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
     window.addEventListener("hashchange", () => { if (pageFromAddress() !== state.page) render(); });
   }
 
-  window.GraticulaExperiencePage = { state, api, render, say, drawWidget, get itemId() { return ITEM_ID; } };
+  /** Edit, for someone who may change the experience: the builder on its draft (ADR-361 §5.3). */
+  function drawEditLink() {
+    let link = $("xbEdit");
+    if (!state.manages || state.designing) { if (link) link.remove(); return; }
+    if (!link) {
+      link = document.createElement("a");
+      link.id = "xbEdit";
+      link.href = `/studio/experience.html?id=${encodeURIComponent(ITEM_ID)}&draft=true#mode=edit`;
+      link.textContent = t("Edit");
+      document.body.appendChild(link);
+    }
+  }
+
+  const page = { state, api, render, say, drawWidget, get itemId() { return ITEM_ID; } };
+  window.GraticulaExperiencePage = page;
   start();
 })();

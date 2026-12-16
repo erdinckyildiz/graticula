@@ -3961,7 +3961,8 @@ function route() {
 
   // <b>Studio's Forms and Dashboards apps — `#/forms`, `#/forms/shared`, `#/dashboards` (ADR-353)</b>, the galleries
   // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
-  if ((rest[0] === "forms" || rest[0] === "dashboards") && surface === "studio" && typeof showAppGallery === "function") {
+  // `#/experiences` is Experience Builder's home (ADR-361 §5.9).
+  if ((rest[0] === "forms" || rest[0] === "dashboards" || rest[0] === "experiences") && surface === "studio" && typeof showAppGallery === "function") {
     showAppGallery(rest[0], rest[1]);
     return;
   }
@@ -29505,6 +29506,11 @@ function drawItemKinds() {
         <span><b>Dashboard</b>
           <span>Indicators, charts, lists and a map that filter one another — an ArcGIS Dashboards item Studio draws and designs.</span></span>
       </button>
+      <button type="button" class="newtile" id="kindExperience">
+        <span class="glyph">${icon("document")}</span>
+        <span><b>Experience</b>
+          <span>A page of text, pictures, buttons, a map, tables and charts you build by placing widgets — an ArcGIS Experience Builder item.</span></span>
+      </button>
       <button type="button" class="newtile" id="kindLocator">
         <span class="glyph">${icon("locator")}</span>
         <span><b>Locator</b>
@@ -36291,7 +36297,7 @@ async function showDocumentItem(id) {
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
   // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
-  if (doc.kind === "form" || doc.kind === "dashboard") {
+  if (doc.kind === "form" || doc.kind === "dashboard" || doc.kind === "webexperience") {
     for (const link of document.querySelectorAll("#tabs a[data-tab]")) link.removeAttribute("aria-current");
   }
   $("docTitle").innerHTML = nameWithBreaks(doc.title);
@@ -36331,10 +36337,12 @@ async function showDocumentItem(id) {
     ${doc.kind === "streamservice" ? `<a class="btn primary" id="docOpenStream" href="/studio/stream.html?id=${encodeURIComponent(doc.id)}">Open live feed</a>` : ""}
     ${doc.kind === "dashboard" ? `<a class="btn primary" id="docOpenDashboard" href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}">Open dashboard</a>` : ""}
     ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
+    ${doc.kind === "webexperience" ? `<a class="btn primary" id="docOpenExperience" href="/studio/experience.html?id=${encodeURIComponent(doc.id)}${doc.manages ? "&amp;draft=true" : ""}">Open experience</a>` : ""}
+    ${doc.kind === "webexperience" && doc.manages ? `<a class="btn" id="docEditExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}&amp;draft=true#mode=edit">Edit experience</a>` : ""}
     ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
-    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
+    ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "webexperience" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
       rel="noopener noreferrer" aria-label="${doc.link ? "Open link" : "Open app"} (opens in a new tab)">${
       doc.link ? "Open link" : "Open app"} ${icon("external")}</a>` : ""}
     ${doc.kind === "form" ? (doc.manages ? `<button type="button" id="formDownload">Download XLSForm</button>` : "")

@@ -28,6 +28,7 @@
 <script src="ol.js"></script>
 <!-- The dashboard runtime draws an experience's map, table, list and chart (ADR-361 §5.4), in its own styles. -->
 <link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="experience-builder.css">
 
 <style>
   html, body { margin: 0; height: 100%; background: var(--light, #fff); }
@@ -118,6 +119,10 @@
   #xbSays { position: fixed; z-index: 50; inset-block-end: 12px; inset-inline-start: 50%; translate: -50% 0; margin: 0; padding: 8px 14px;
     border-radius: 6px; background: #22272e; color: #fff; font-size: 13px; max-width: min(640px, 92vw); }
   #xbSays.bad { background: #8a1c1c; }
+  /* Edit, for someone who may change the experience: out of the way, above everything the author placed. */
+  #xbEdit { position: fixed; z-index: 60; inset-block-end: 12px; inset-inline-end: 12px; padding: 6px 14px; border-radius: 4px;
+    background: #1565d8; color: #fff; font-size: 13px; text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  #xbEdit:focus-visible { outline: 2px solid #101826; outline-offset: 2px; }
   @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; } }
 </style>
 </head>
@@ -131,6 +136,7 @@
 <script src="vector-tiles.js" defer></script>
 <script src="dashboard.js" defer></script>
 <script src="experience-core.js" defer></script>
+<script src="experience-builder.js" defer></script>
 <script src="experience.js" defer></script>
 </body>
 </html>

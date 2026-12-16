@@ -136,3 +136,48 @@ test("the widgets ADR-361 draws are the first set; a share widget is not", () =>
 test("an image kept with the item is addressed through its resources", () => {
   assert.equal(X.resourceUrl("${appResourceUrl}/images/widget_1/a.png", "abc"), "/sharing/rest/content/items/abc/resources/images/widget_1/a.png");
 });
+
+test("a widget placed by the builder is written as the format writes a placed element, and kept on the page", () => {
+  const el = X.placeAt({ type: "WIDGET", widgetId: "widget_0", setting: { lockParent: true } }, { l: 10, t: 20, w: 30, h: 40 });
+  assert.deepEqual(el.bbox, { left: "10%", right: "60%", top: "20%", bottom: "40%", width: "30%", height: "40%" });
+  assert.deepEqual(el.setting.autoProps, { left: true, right: false, top: true, bottom: false });
+  assert.equal(el.setting.lockParent, true, "a setting the builder does not write is kept");
+  const off = X.placeAt({}, { l: 95, t: -5, w: 30, h: 0 });
+  assert.equal(off.bbox.left, "95%");
+  assert.equal(off.bbox.width, "5%", "never past the page's end");
+  assert.equal(off.bbox.top, "0%");
+  assert.equal(off.bbox.height, "1%", "never smaller than 1%");
+});
+
+test("a widget added by a click goes to the first free place, and below the last one when none is free", () => {
+  assert.deepEqual(X.freeSpot({ content: {} }, 30, 10), { l: 2, t: 2 });
+  const one = { content: { 0: X.placeAt({}, { l: 2, t: 2, w: 30, h: 10 }) } };
+  assert.deepEqual(X.freeSpot(one, 30, 10), { l: 32, t: 2 });
+  const full = { content: { 0: X.placeAt({}, { l: 0, t: 0, w: 100, h: 100 }) } };
+  assert.deepEqual(X.freeSpot(full, 30, 10), { l: 3, t: 3 });
+  // An element placed in pixels is not known in percent and does not hold its place.
+  assert.deepEqual(X.freeSpot({ content: { 0: { bbox: { left: "10px", top: "10px", width: "100px", height: "100px" } } } }, 30, 10), { l: 2, t: 2 });
+});
+
+test("a chart counts by the first text field unless told otherwise, and sums or averages a number when told", () => {
+  const fields = [{ name: "fid", type: "esriFieldTypeOID" }, { name: "n", type: "esriFieldTypeInteger" }, { name: "kind", type: "esriFieldTypeString" }, { name: "v", type: "esriFieldTypeDouble" }];
+  const first = X.chartOf(fields, null);
+  assert.equal(first.template, "bar");
+  assert.deepEqual(first.webChart.dataSource.query.outStatistics, [{ statisticType: "count", onStatisticField: "fid", outStatisticFieldName: "count_of_fid" }]);
+  assert.deepEqual(first.webChart.dataSource.query.groupByFieldsForStatistics, ["kind"]);
+  assert.equal(first.webChart.series[0].type, "barSeries");
+  const pie = X.chartOf(fields, { kind: "pie", x: "n", stat: "avg", on: "v" });
+  assert.equal(pie.template, "pie");
+  assert.equal(pie.webChart.series[0].type, "pieSeries");
+  assert.equal(pie.webChart.series[0].y, "avg_of_v");
+  assert.deepEqual(pie.webChart.dataSource.query.orderByFields, ["n ASC"]);
+  assert.equal(X.chartOf(fields, { stat: "drop table" }).webChart.dataSource.query.outStatistics[0].statisticType, "count", "an unknown statistic is a count");
+  assert.equal(X.chartOf([], null, "OID").webChart.dataSource.query.outStatistics[0].onStatisticField, "OID");
+});
+
+test("a text widget's paragraphs become lines and come back escaped, sized and aligned", () => {
+  assert.equal(X.textLines('<p style="x">One &amp; two</p><p>Three<br>Four</p>'), "One & two\nThree\nFour");
+  assert.equal(X.textHtml("a <b>\n\nc", 18, "center"), '<p style="text-align: center; font-size: 18px">a &lt;b&gt;</p><p style="text-align: center; font-size: 18px"><br></p><p style="text-align: center; font-size: 18px">c</p>');
+  assert.equal(X.textHtml("plain", 0, "start"), "<p>plain</p>");
+  assert.equal(X.textLines(X.textHtml("x \"y\" <z>", 0, "start")), "x \"y\" <z>");
+});

@@ -96,7 +96,9 @@ read in §4, and grows as each widget is built.
 1. **Storage is Portal's.** *(Owner's, by choosing the format.)* The builder saves the draft to the item resource
    `config/config.json`. Publish writes the same configuration as the item's data and sets `status: Published` and
    `publishVersion:<v>` in `typeKeywords`; an unpublished item's data is `{"__not_publish": true}`. A new item is
-   created on the first save, with the type keywords ArcGIS gives one (§4).
+   created by New item › *Experience* with that data and the type keywords ArcGIS gives one (§4); the builder's first
+   Save adds the draft resource and later ones replace it. Publish saves the draft, writes it as the item's data, and
+   replaces only the `status:` and `publishVersion:` keywords, keeping every other one *(INFERRED (k))*.
 2. **The runtime is at `/studio/experience.html?id=<item>`** *(INFERRED (a))* and draws the published configuration;
    with `draft=true`, to someone who may edit the item, it draws the draft. Sharing is the item's (ADR-264).
 3. **The builder is the same page in edit mode** *(INFERRED (b))*, as the dashboard designer is
@@ -104,6 +106,14 @@ read in §4, and grows as each widget is built.
    selected widget's settings. A widget is dragged in and moved by dragging; in a `FIXED` layout it is resized by its
    corners and edges; in a `ROW` by its span. The owner's words on the dashboard designer the same day — *"ben kartları
    drag drop yapmak, resize etmek istiyorum. o + işi mantıklı değil"* — are taken as applying here too *(INFERRED (c))*.
+   **The first version is narrower, and says so:** it edits the `LARGE` layout only, and places, moves and resizes only
+   on a `FIXED` layout — a widget in a `ROW` or `COLUMN` is chosen and set but not dragged, and a `ROW`'s span is not
+   yet changed by the builder (§8). A widget added by a click goes to the first place on the page it overlaps nothing
+   *(INFERRED (j))*; one dragged in goes where it is dropped. Keys do what the pointer does: arrows move by 1% (Shift,
+   5%), Ctrl and an arrow resize, Delete removes. A new widget's name and first text are written in the author's
+   language, as Portal's builder writes them *(INFERRED (i))*. Where the Embed widget keeps its address was not observed
+   in any item or template; the builder writes it as `staticUrl` *(INFERRED (h))*, and condition 3 is where that is
+   found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
    embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**. Every other widget is drawn as a
@@ -123,8 +133,11 @@ read in §4, and grows as each widget is built.
 8. **Clean room.** The templates and items are read as data. The builder's and widgets' JavaScript — in Portal and in
    the Developer Edition — is not read, and no template is shipped.
 9. **The app launcher's *Experience Builder* opens this builder** instead of the deployment page, and
-   [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1 is amended with it. The deployment page stays linked
-   from the builder's help, for the widgets drawn as boxes.
+   [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1 is amended with it: it opens `/studio/experiences`, a
+   third gallery beside Forms and Dashboards (*My experiences*, *Shared with me*, *New experience*), whose cards open the
+   runtime and the builder. New item has an *Experience* tile, and an experience's item page has *Open experience* and,
+   for someone who may edit it, *Edit experience*. The deployment page (ADR-321) is reached from `docs/deployment.md`
+   §9; the builder does not link to it yet (§8).
 
 ## 6. Consequences
 
@@ -151,7 +164,10 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(g) above, for the owner's confirmation.
+- INFERRED (a)–(k) above, for the owner's confirmation.
+- The builder's first version (§5.3): the `MEDIUM` and `SMALL` layouts, dragging inside a `ROW` or `COLUMN`, a `ROW`'s
+  span, pages, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
+  of condition 4, not a new decision.
 - Views, sections, dialogs, header and footer, and the message-and-action system between widgets are not in the first
   set. They are read and kept, and drawn as far as §5.4's widgets need them.
 

@@ -1,0 +1,745 @@
+/*
+  Studio's Experience Builder — ADR-361 §5.3. The runtime's page in edit mode: widgets on the left to drag onto the page
+  or add with a click, the page in the middle where a widget is moved by dragging it and resized by its corners and
+  edges, and the chosen widget's settings on the right. It edits the draft (the resource config/config.json); Save keeps
+  the draft, Publish makes it the item's data, as Portal's builder does (web-experience-format.md §1).
+
+  The first version edits the large layout, and places widgets on a FIXED layout; a widget inside a row or a column is
+  chosen and set but not dragged (ADR-361 §8). One global, GraticulaExperienceBuilder, because Studio's classic scripts
+  share one namespace.
+*/
+(function () {
+  "use strict";
+
+  const X = window.GraticulaExperience;
+  const D = window.GraticulaDashboard;
+  const $ = id => document.getElementById(id);
+  const h = D.escapeHtml;
+  // English, filled in; i18n.js translates what reaches the page.
+  const t = (s, ...a) => String(s).replace(/\{(\d+)\}/g, (m, i) => (a[i] ?? m));
+  /** A word the experience keeps — a new widget's name, its first text — in its author's language, as Portal's builder writes it. */
+  const authored = s => { const i = window.GraticulaI18n; try { return i && typeof i.translate === "function" ? i.translate(s) || s : s; } catch { return s; } };
+  const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  /**
+   * The format's own values, written as the format writes them (web-experience-format.md §1, §5.1). Parsed from one
+   * JSON text so that no reader of Studio's strings takes "Horizontal" or "status: Published" for words to translate.
+   */
+  const FORMAT = Object.freeze(JSON.parse('{"across":"Horizontal","upDown":"Vertical","line":"Style0","fit":"Fit","mapCentric":"MapCentric",'
+    + '"resultPanel":"Result_Panel","exb":"EXB Experience","web":"Web Experience","published":"status: Published","version":"publishVersion:"}'));
+
+  let page = null;      // GraticulaExperiencePage
+  let S = null;         // its state
+  let chosen = null;    // the chosen widget's id
+  let dirty = false;
+  let busy = false;
+  const undos = [];     // configurations before each change, newest last
+
+  // ------------------------------------------------------------------------------------------- the widgets offered
+
+  const ICON = {
+    text: '<path d="M5 6h14M12 6v13M9 19h6"/>',
+    image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
+    button: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M9 12h6"/>',
+    divider: '<path d="M3 12h18"/><path d="M7 7h10M7 17h10" opacity=".4"/>',
+    embed: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
+    map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    legend: '<rect x="4" y="5" width="4" height="4"/><rect x="4" y="15" width="4" height="4"/><path d="M11 7h9M11 17h9"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4V3z"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  };
+
+  /** What the left panel offers, in groups, each with the size it starts at on a FIXED page (percent of the page). */
+  const OFFER = [
+    { group: "Page", items: [
+      { kind: "common/text", name: "Text", icon: "text", w: 30, h: 10 },
+      { kind: "common/image", name: "Image", icon: "image", w: 25, h: 25 },
+      { kind: "common/button", name: "Button", icon: "button", w: 14, h: 6 },
+      { kind: "common/divider", name: "Divider", icon: "divider", w: 40, h: 3 },
+      { kind: "common/embed", name: "Embed", icon: "embed", w: 40, h: 40 },
+    ] },
+    { group: "Map", items: [
+      { kind: "arcgis/arcgis-map", name: "Map", icon: "map", w: 60, h: 60 },
+      { kind: "arcgis/legend", name: "Legend", icon: "legend", w: 20, h: 30 },
+      { kind: "arcgis/map-layers", name: "Map layers", icon: "layers", w: 20, h: 30 },
+      { kind: "arcgis/bookmark", name: "Bookmarks", icon: "bookmark", w: 20, h: 30 },
+      { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
+    ] },
+    { group: "Data", items: [
+      { kind: "common/table", name: "Table", icon: "table", w: 60, h: 35 },
+      { kind: "common/list", name: "List", icon: "list", w: 25, h: 45 },
+      { kind: "common/chart", name: "Chart", icon: "chart", w: 35, h: 40 },
+    ] },
+  ];
+  const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search"]);
+  const READS_LAYER = new Set(["common/table", "common/list", "common/chart"]);
+
+  /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
+  function freshConfig(kind) {
+    switch (kind) {
+      case "common/text": return { text: `<p>${h(authored("Text"))}</p>`, style: { verticalAlign: "start", wrap: true } };
+      case "common/image": return { functionConfig: { imageParam: {}, altText: "", toolTip: "", linkParam: {}, scale: FORMAT.fit, imageFillMode: "FILL" }, styleConfig: {} };
+      case "common/button": return { functionConfig: { text: authored("Button"), linkParam: {} }, styleConfig: {} };
+      case "common/divider": return { direction: FORMAT.across, strokeStyle: { type: FORMAT.line, color: "var(--dark-200)", size: "1px" },
+        pointStart: { pointStyle: "None", pointSize: 2 }, pointEnd: { pointStyle: "None", pointSize: 2 }, themeStyle: { quickStyleType: "None" } };
+      // Where the Embed widget keeps its address was not observed (format §5.1): `staticUrl` is INFERRED (ADR-361 (h)).
+      case "common/embed": return { embedType: "url", staticUrl: "" };
+      case "arcgis/arcgis-map": return { toolConfig: { canZoom: true, canHome: true, canSearch: false, canNavigation: true, canBaseMap: false }, isUseCustomMapState: false };
+      case "arcgis/legend": return {};
+      case "arcgis/map-layers": return { useMapWidget: true };
+      case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
+      case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
+      case "common/table": return { layersConfig: [], arrangeType: "TABS" };
+      case "common/list": return { maxItems: 100, itemsPerPage: 10, direction: "VERTICAL", pageStyle: "SCROLL", space: 10 };
+      case "common/chart": return { template: "bar", tools: { cursorEnable: true } };
+      default: return {};
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------- reading the page
+
+  const raw = () => S.raw;
+  const pageLayoutId = () => { const p = raw().pages[S.page]; return p ? X.layoutFor(p.layout, "LARGE", "LARGE") : null; };
+  const widgetsOfKind = kind => Object.values(raw().widgets).filter(w => isObject(w) && X.kindOf(w.uri) === kind);
+  const labelOf = w => (w && typeof w.label === "string" && w.label) || X.kindName(X.kindOf(w && w.uri));
+
+  /** Where a widget sits: the layout and the element's key, or null. */
+  function placeOf(id) {
+    for (const [layoutId, layout] of Object.entries(raw().layouts)) {
+      if (!isObject(layout) || !isObject(layout.content)) continue;
+      for (const [key, el] of Object.entries(layout.content)) if (isObject(el) && el.widgetId === id) return { layoutId, layout, key, el };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------------------------------- changes
+
+  function snapshot() {
+    undos.push(JSON.stringify(raw()));
+    if (undos.length > 50) undos.shift();
+    $("xbUndo").disabled = false;
+  }
+
+  function changed(sentence, redraw = true) {
+    dirty = true;
+    $("xbSave").disabled = false;
+    if (sentence) tell(sentence);
+    if (redraw) page.render();
+  }
+
+  function tell(sentence, bad = false) {
+    const p = $("xbBarSays");
+    p.textContent = t(sentence);
+    p.classList.toggle("bad", !!bad);
+  }
+
+  function undo() {
+    const last = undos.pop();
+    if (!last) return;
+    S.raw = JSON.parse(last);
+    if (chosen && !raw().widgets[chosen]) chosen = null;
+    $("xbUndo").disabled = !undos.length;
+    changed("The last change was undone. Not saved yet.");
+    drawSettings();
+  }
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  /** A FIXED element's place in percent, read back from what the page drew (the drawn cell is the truth after autoProps). */
+  function rectOf(cell) {
+    const host = cell.parentElement.getBoundingClientRect();
+    const r = cell.getBoundingClientRect();
+    return { l: ((r.left - host.left) / host.width) * 100, t: ((r.top - host.top) / host.height) * 100,
+      w: (r.width / host.width) * 100, h: (r.height / host.height) * 100 };
+  }
+
+  /** A new widget on the page: at `at` (percent of the page layout) or a little below the last one added. */
+  function addWidget(kind, at = null) {
+    const offer = OFFERED.get(kind);
+    const layoutId = pageLayoutId();
+    const layout = layoutId && raw().layouts[layoutId];
+    if (!offer || !layout) return;
+    snapshot();
+    const id = X.nextId(raw().widgets, "widget");
+    const same = widgetsOfKind(kind).length;
+    const w = { id, uri: `widgets/${kind}/`, version: raw().exbVersion || "1.17.0", label: same ? `${authored(offer.name)} ${same + 1}` : authored(offer.name), config: freshConfig(kind) };
+    if (FOLLOWS_MAP.has(kind)) { const map = widgetsOfKind("arcgis/arcgis-map")[0]; if (map) w.useMapWidgetIds = [map.id]; }
+    raw().widgets[id] = w;
+    layout.content = isObject(layout.content) ? layout.content : {};
+    layout.order = Array.isArray(layout.order) ? layout.order : [];
+    const key = X.nextKey(layout);
+    const el = { type: "WIDGET", widgetId: id };
+    if (layout.type === "ROW") el.bbox = { left: 0, width: 12, height: "300px" };
+    else if (layout.type === "COLUMN") el.bbox = { height: "300px" };
+    else {
+      const spot = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
+      X.placeAt(el, { l: clamp(spot.l, 0, 100 - offer.w), t: clamp(spot.t, 0, 100 - offer.h), w: offer.w, h: offer.h });
+    }
+    layout.content[key] = el;
+    layout.order.push(key);
+    chosen = id;
+    changed(`“${w.label}” added. Not saved yet.`);
+    drawSettings();
+    focusShield(id);
+  }
+
+  function removeWidget(id) {
+    const w = raw().widgets[id];
+    const at = placeOf(id);
+    if (!w) return;
+    snapshot();
+    if (at) { delete at.layout.content[at.key]; if (Array.isArray(at.layout.order)) at.layout.order = at.layout.order.filter(k => k !== at.key); }
+    // A layout the widget held goes with it, and the widgets in it (they had nowhere else to be).
+    const drop = wid => {
+      const x = raw().widgets[wid];
+      if (!x) return;
+      for (const slot of Object.values(isObject(x.layouts) ? x.layouts : {})) for (const lid of Object.values(isObject(slot) ? slot : {})) {
+        const l = raw().layouts[lid];
+        if (l && isObject(l.content)) for (const el of Object.values(l.content)) if (el && el.widgetId) drop(el.widgetId);
+        delete raw().layouts[lid];
+      }
+      delete raw().widgets[wid];
+    };
+    drop(id);
+    // A legend or layer list that followed a removed map follows nothing.
+    for (const x of Object.values(raw().widgets)) if (Array.isArray(x.useMapWidgetIds)) x.useMapWidgetIds = x.useMapWidgetIds.filter(m => raw().widgets[m]);
+    chosen = null;
+    changed(`“${labelOf(w)}” removed. Not saved yet.`);
+    drawSettings();
+    $("xbInsert").querySelector("button")?.focus();
+  }
+
+  // ------------------------------------------------------------------------------------------- the chrome
+
+  function open(p) {
+    page = p;
+    S = p.state;
+    document.body.classList.add("xbDesigning");
+    const bar = document.createElement("header");
+    bar.id = "xbBar";
+    bar.innerHTML = `
+      <a id="xbBack" href="/studio/item/${encodeURIComponent(page.itemId)}" aria-label="${h(t("Back to the item"))}">‹</a>
+      <span id="xbName" translate="no">${h(S.item.title || "")}</span>
+      <span id="xbState"></span>
+      <p id="xbBarSays" role="status" aria-live="polite"></p>
+      <span class="fill"></span>
+      <button type="button" id="xbUndo" disabled>Undo</button>
+      <a id="xbPreview" href="/studio/experience.html?id=${encodeURIComponent(page.itemId)}&amp;draft=true" target="_blank" rel="noopener">Preview</a>
+      <button type="button" id="xbSave" disabled>Save</button>
+      <button type="button" id="xbPublish" class="primary">Publish</button>`;
+    document.body.prepend(bar);
+
+    const insert = document.createElement("aside");
+    insert.id = "xbInsert";
+    insert.setAttribute("aria-label", t("Insert widgets"));
+    insert.innerHTML = `<h2>Insert</h2><p class="xbHint">Drag a widget onto the page, or choose it to add it.</p>`
+      + OFFER.map(g => `<h3>${h(t(g.group))}</h3><div class="xbTiles">${g.items.map(i =>
+        `<button type="button" class="xbTile" data-kind="${h(i.kind)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i.icon]}</svg><span>${h(t(i.name))}</span></button>`).join("")}</div>`).join("");
+    document.body.appendChild(insert);
+
+    const settings = document.createElement("aside");
+    settings.id = "xbSettings";
+    settings.setAttribute("aria-label", t("Widget settings"));
+    document.body.appendChild(settings);
+
+    $("xbUndo").addEventListener("click", undo);
+    $("xbSave").addEventListener("click", () => save());
+    $("xbPublish").addEventListener("click", publish);
+    insert.addEventListener("pointerdown", startInsertDrag);
+    insert.addEventListener("click", e => {
+      const tile = e.target.closest(".xbTile");
+      if (tile && !insertDragged) addWidget(tile.dataset.kind);
+      insertDragged = false;
+    });
+    window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+    document.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !e.target.closest("input, textarea, select")) { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+    });
+    S.onRendered = decorate;
+    sayState();
+    drawSettings();
+    // A first visit is told how the page works, once (as the dashboard designer does, ADR-354).
+    let seen = false;
+    try { seen = localStorage.getItem("graticula-xb-how") === "1"; localStorage.setItem("graticula-xb-how", "1"); } catch { /* private mode */ }
+    if (!seen) tell("Drag a widget onto the page. Drag it to move it, and its corners to resize it.");
+  }
+
+  function sayState() {
+    $("xbState").textContent = t(S.published ? (dirty || S.hasDraft ? "Published, with changes in the draft" : "Published") : "Draft, not published");
+  }
+
+  // ------------------------------------------------------------------------------------------- the canvas
+
+  /**
+   * After every draw: each widget gets a shield over it — the one thing that takes the pointer and the keyboard while
+   * designing, so that a map does not pan and a link does not open — and the chosen one its handles.
+   */
+  function decorate() {
+    for (const frame of $("xbApp").querySelectorAll(".xbWidget[data-widget]")) {
+      const id = frame.dataset.widget;
+      const w = raw().widgets[id];
+      const cell = frame.parentElement;
+      const fixed = cell && cell.classList.contains("xbCell") && cell.parentElement && cell.parentElement.dataset.layoutType === "FIXED";
+      const shield = document.createElement("button");
+      shield.type = "button";
+      shield.className = "xbShield";
+      shield.dataset.for = id;
+      shield.id = `xbShield-${id}`;
+      shield.setAttribute("aria-label", t("{0} ({1})", labelOf(w), X.kindName(frame.dataset.kind)));
+      shield.setAttribute("aria-pressed", String(id === chosen));
+      if (fixed) shield.setAttribute("aria-describedby", "xbMoveHow");
+      frame.appendChild(shield);
+      if (id === chosen) {
+        frame.classList.add("xbChosen");
+        if (fixed) for (const dir of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
+          const hd = document.createElement("span");
+          hd.className = `xbHandle ${dir}`;
+          hd.dataset.dir = dir;
+          hd.setAttribute("aria-hidden", "true");
+          frame.appendChild(hd);
+        }
+      }
+    }
+    if (!$("xbMoveHow")) {
+      const how = document.createElement("p");
+      how.id = "xbMoveHow";
+      how.hidden = true;
+      how.textContent = t("Arrow keys move it, with Shift by more. Ctrl and an arrow key resize it. Delete removes it.");
+      document.body.appendChild(how);
+    }
+    const empty = !Object.keys(raw().widgets).length;
+    $("xbApp").classList.toggle("xbEmptyPage", empty);
+    if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
+      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t("This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
+    }
+  }
+
+  function focusShield(id) { requestAnimationFrame(() => $(`xbShield-${id}`)?.focus()); }
+
+  function choose(id) {
+    if (chosen === id) return;
+    chosen = id;
+    page.render();
+    drawSettings();
+  }
+
+  // Pointer on the canvas: a shield chooses and moves; a handle resizes. The change is drawn live and written on release.
+  document.addEventListener("pointerdown", e => {
+    if (!S || !S.designing || e.button !== 0) return;
+    const handle = e.target.closest(".xbHandle");
+    const shield = handle ? null : e.target.closest(".xbShield");
+    if (!handle && !shield) return;
+    const frame = (handle || shield).closest(".xbWidget");
+    const id = frame.dataset.widget;
+    if (!handle && chosen !== id) {
+      chosen = id;
+      // Not redrawn yet: the drag below works on what is drawn; the handles come with the redraw on release.
+      for (const f of $("xbApp").querySelectorAll(".xbChosen")) f.classList.remove("xbChosen");
+      frame.classList.add("xbChosen");
+      drawSettings();
+    }
+    const cell = frame.parentElement;
+    if (!cell || !cell.parentElement || cell.parentElement.dataset.layoutType !== "FIXED") { page.render(); focusShield(id); return; }
+    e.preventDefault();
+    const host = cell.parentElement.getBoundingClientRect();
+    const start = rectOf(cell);
+    const x0 = e.clientX, y0 = e.clientY;
+    const dir = handle ? handle.dataset.dir : null;
+    let now = start, moved = false;
+    const shape = (dx, dy) => {
+      const px = (dx / host.width) * 100, py = (dy / host.height) * 100;
+      if (!dir) return { l: clamp(start.l + px, 0, 100 - start.w), t: clamp(start.t + py, 0, 100 - start.h), w: start.w, h: start.h };
+      let { l, t: tp, w, h: hg } = start;
+      if (dir.includes("e")) w = clamp(start.w + px, 2, 100 - start.l);
+      if (dir.includes("s")) hg = clamp(start.h + py, 2, 100 - start.t);
+      if (dir.includes("w")) { const nl = clamp(start.l + px, 0, start.l + start.w - 2); w = start.w + (start.l - nl); l = nl; }
+      if (dir.includes("n")) { const nt = clamp(start.t + py, 0, start.t + start.h - 2); hg = start.h + (start.t - nt); tp = nt; }
+      return { l, t: tp, w, h: hg };
+    };
+    const onMove = ev => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      moved = true;
+      document.body.classList.add("xbDragging");
+      now = shape(ev.clientX - x0, ev.clientY - y0);
+      Object.assign(cell.style, { left: `${now.l}%`, top: `${now.t}%`, width: `${now.w}%`, height: `${now.h}%`, right: "", bottom: "", transform: "" });
+    };
+    const onUp = () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
+      document.body.classList.remove("xbDragging");
+      if (moved) {
+        const at = placeOf(id);
+        if (at) {
+          snapshot();
+          X.placeAt(at.el, now);
+          changed(dir ? `“${labelOf(raw().widgets[id])}” resized. Not saved yet.` : `“${labelOf(raw().widgets[id])}” moved. Not saved yet.`);
+        }
+      } else page.render();
+      focusShield(id);
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onUp);
+  });
+
+  // Keys on a chosen widget: arrows move, Shift by more, Ctrl resizes; Delete removes; Escape lets go.
+  document.addEventListener("keydown", e => {
+    const shield = e.target.closest && e.target.closest(".xbShield");
+    if (!shield || !S || !S.designing) return;
+    const id = shield.dataset.for;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(id); focusShield(id); return; }
+    if (e.key === "Escape") { chosen = null; page.render(); drawSettings(); focusShield(id); return; }
+    if (/^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); removeWidget(id); return; }
+    const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
+    if (!dx && !dy) return;
+    const cell = shield.closest(".xbWidget").parentElement;
+    const at = placeOf(id);
+    if (!at || !cell || cell.parentElement.dataset.layoutType !== "FIXED") return;
+    e.preventDefault();
+    const step = e.shiftKey ? 5 : 1;
+    const r = rectOf(cell);
+    snapshot();
+    if (e.ctrlKey || e.metaKey) X.placeAt(at.el, { ...r, w: r.w + dx * step, h: r.h + dy * step });
+    else X.placeAt(at.el, { ...r, l: clamp(r.l + dx * step, 0, 100 - r.w), t: clamp(r.t + dy * step, 0, 100 - r.h) });
+    chosen = id;
+    changed(e.ctrlKey || e.metaKey ? `“${labelOf(raw().widgets[id])}” resized. Not saved yet.` : `“${labelOf(raw().widgets[id])}” moved. Not saved yet.`);
+    focusShield(id);
+  });
+
+  // ------------------------------------------------------------------------------------------- inserting by dragging
+
+  let insertDragged = false;
+
+  function startInsertDrag(e) {
+    const tile = e.target.closest(".xbTile");
+    if (!tile || e.button !== 0) return;
+    // A drag that ended on the page fires no click on the tile, so the flag is cleared here, not only by that click.
+    insertDragged = false;
+    const kind = tile.dataset.kind;
+    const x0 = e.clientX, y0 = e.clientY;
+    let ghost = null;
+    const onMove = ev => {
+      if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      if (!ghost) {
+        insertDragged = true;
+        ghost = document.createElement("div");
+        ghost.className = "xbGhost";
+        ghost.textContent = tile.textContent.trim();
+        document.body.appendChild(ghost);
+        document.body.classList.add("xbDragging");
+      }
+      ghost.style.left = `${ev.clientX + 8}px`;
+      ghost.style.top = `${ev.clientY + 8}px`;
+      const over = pageLayoutHost(ev.clientX, ev.clientY);
+      $("xbApp").classList.toggle("xbDropping", !!over);
+    };
+    const onUp = ev => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
+      document.body.classList.remove("xbDragging");
+      $("xbApp").classList.remove("xbDropping");
+      if (!ghost) return;
+      ghost.remove();
+      const host = pageLayoutHost(ev.clientX, ev.clientY);
+      if (!host) { tell("Not added: drop it on the page."); return; }
+      const r = host.getBoundingClientRect();
+      addWidget(kind, { x: ((ev.clientX - r.left) / r.width) * 100, y: ((ev.clientY - r.top) / r.height) * 100 });
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onUp);
+  }
+
+  /** The page's own layout under a point, or null. */
+  function pageLayoutHost(x, y) {
+    const host = $("xbApp").querySelector(".xbPage > .xbLayout");
+    if (!host) return null;
+    const r = host.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? host : null;
+  }
+
+  // ------------------------------------------------------------------------------------------- settings
+
+  const field = (id, label, control, hint = "") => `<div class="xbField"><label for="${id}">${h(t(label))}</label>${control}${hint ? `<p class="xbHint" id="${id}-hint">${h(t(hint))}</p>` : ""}</div>`;
+  const options = (list, value) => list.map(([v, l]) => `<option value="${h(v)}"${String(v) === String(value) ? " selected" : ""}>${h(l)}</option>`).join("");
+
+  /** The chosen widget's settings, or what the panel is for when none is chosen. */
+  function drawSettings() {
+    const panel = $("xbSettings");
+    if (!panel) return;
+    const w = chosen && raw().widgets[chosen];
+    if (!w) {
+      panel.innerHTML = `<h2>Settings</h2><p class="xbHint">Choose a widget on the page to set it.</p>`;
+      return;
+    }
+    const kind = X.kindOf(w.uri);
+    const c = isObject(w.config) ? w.config : (w.config = {});
+    let body = field("xbSetLabel", "Name", `<input id="xbSetLabel" type="text" value="${h(labelOf(w))}" translate="no">`);
+    if (kind === "common/text") {
+      const size = (/font-size:\s*(\d+)px/.exec(c.text || "") || [])[1] || "";
+      const align = (/text-align:\s*(left|center|right|start|end)/.exec(c.text || "") || [])[1] || "start";
+      body += field("xbSetText", "Text", `<textarea id="xbSetText" rows="5" translate="no">${h(X.textLines(c.text || ""))}</textarea>`)
+        + field("xbSetSize", "Size in pixels", `<input id="xbSetSize" type="number" min="8" max="96" value="${h(size)}" placeholder="14">`)
+        + field("xbSetAlign", "Alignment", `<select id="xbSetAlign">${options([["start", t("Start of the line")], ["center", t("Centre")], ["end", t("End of the line")]], align === "left" ? "start" : align === "right" ? "end" : align)}</select>`);
+    } else if (kind === "common/image") {
+      const f = c.functionConfig || (c.functionConfig = {});
+      body += field("xbSetUrl", "Image address", `<input id="xbSetUrl" type="url" value="${h((f.imageParam && f.imageParam.url) || "")}" aria-describedby="xbSetUrl-hint">`, "An image on this server. One on another site is shown as a link.")
+        + field("xbSetAlt", "Alternative text", `<input id="xbSetAlt" type="text" value="${h(f.altText || "")}">`)
+        + field("xbSetFit", "Fit", `<select id="xbSetFit">${options([["FILL", t("Fill the frame")], ["FIT", t("Fit inside the frame")]], f.imageFillMode === "FIT" ? "FIT" : "FILL")}</select>`);
+    } else if (kind === "common/button") {
+      const f = c.functionConfig || (c.functionConfig = {});
+      body += field("xbSetText", "Text", `<input id="xbSetText" type="text" value="${h(f.text || "")}" translate="no">`)
+        + field("xbSetUrl", "Opens", `<input id="xbSetUrl" type="url" value="${h((f.linkParam && f.linkParam.linkType === "WEB_ADDRESS" && f.linkParam.value) || "")}" placeholder="https://" aria-describedby="xbSetUrl-hint">`, "A web address, opened in a new tab.");
+    } else if (kind === "common/divider") {
+      body += field("xbSetDir", "Direction", `<select id="xbSetDir">${options([[FORMAT.across, t("Across")], [FORMAT.upDown, t("Up and down")]], /^vertical$/i.test(c.direction || "") ? FORMAT.upDown : FORMAT.across)}</select>`);
+    } else if (kind === "common/embed") {
+      body += field("xbSetUrl", "Page address", `<input id="xbSetUrl" type="url" value="${h(c.staticUrl || "")}" aria-describedby="xbSetUrl-hint">`, "A page on this server is shown here; one on another site is shown as a link.");
+    } else if (kind === "arcgis/arcgis-map") {
+      body += field("xbSetMap", "Web map", `<select id="xbSetMap"><option value="">${h(t("Loading the web maps…"))}</option></select>`)
+        + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`;
+    } else if (FOLLOWS_MAP.has(kind)) {
+      const maps = widgetsOfKind("arcgis/arcgis-map");
+      const now = (w.useMapWidgetIds || [])[0] || "";
+      body += maps.length
+        ? field("xbSetFollow", "Map", `<select id="xbSetFollow">${options([["", t("None")], ...maps.map(m => [m.id, labelOf(m)])], now)}</select>`)
+        : `<p class="xbHint">${h(t("Add a map first: this widget shows what a map holds."))}</p>`;
+    } else if (READS_LAYER.has(kind)) {
+      body += field("xbSetLayer", "Layer", `<select id="xbSetLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`, "A layer of a web map one of this page's maps shows.");
+      if (kind === "common/chart") {
+        const chart = isObject(c.webChart) ? c.webChart : {};
+        const s0 = Array.isArray(chart.series) && chart.series[0] ? chart.series[0] : {};
+        const st = (chart.dataSource && chart.dataSource.query && (chart.dataSource.query.outStatistics || [])[0]) || {};
+        body += field("xbSetKind", "Chart", `<select id="xbSetKind">${options([["bar", t("Bars")], ["pie", t("Pie")]], s0.type === "pieSeries" ? "pie" : "bar")}</select>`)
+          + field("xbSetCat", "Category field", `<select id="xbSetCat" data-now="${h(s0.x || "")}"></select>`)
+          + field("xbSetStat", "Statistic", `<select id="xbSetStat">${options([["count", t("Count")], ["sum", t("Sum")], ["avg", t("Average")]], st.statisticType || "count")}</select>`)
+          + field("xbSetVal", "Value field", `<select id="xbSetVal" data-now="${h(st.statisticType && st.statisticType !== "count" ? st.onStatisticField || "" : "")}"></select>`);
+      }
+    } else {
+      body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
+    }
+    body += `<div class="xbActions"><button type="button" id="xbRemove" class="danger">Remove</button></div>`;
+    panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
+    wireSettings(w, kind);
+  }
+
+  function wireSettings(w, kind) {
+    const c = w.config;
+    let snapped = false;
+    // One undo step per visit to a field, not one per key typed.
+    const before = () => { if (!snapped) { snapshot(); snapped = true; } };
+    $("xbSettings").onfocusin = () => { snapped = false; };
+    const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => { before(); fn(el); changed(""); }); };
+    on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
+    if (kind === "common/text") {
+      const write = () => { c.text = X.textHtml($("xbSetText").value, Number($("xbSetSize").value) || 0, $("xbSetAlign").value); };
+      on("xbSetText", "input", write); on("xbSetSize", "change", write); on("xbSetAlign", "change", write);
+    } else if (kind === "common/image") {
+      on("xbSetUrl", "change", el => { c.functionConfig.imageParam = el.value.trim() ? { url: el.value.trim(), imgSourceType: "BY_URL" } : {}; });
+      on("xbSetAlt", "change", el => { c.functionConfig.altText = el.value; });
+      on("xbSetFit", "change", el => { c.functionConfig.imageFillMode = el.value; });
+    } else if (kind === "common/button") {
+      on("xbSetText", "input", el => { c.functionConfig.text = el.value; });
+      on("xbSetUrl", "change", el => { c.functionConfig.linkParam = el.value.trim() ? { linkType: "WEB_ADDRESS", value: el.value.trim(), openType: "_blank" } : {}; });
+    } else if (kind === "common/divider") {
+      on("xbSetDir", "change", el => { c.direction = el.value; });
+    } else if (kind === "common/embed") {
+      on("xbSetUrl", "change", el => { c.staticUrl = el.value.trim(); });
+    } else if (kind === "arcgis/arcgis-map") {
+      fillWebMaps(w);
+      on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : ""));
+      on("xbSetZoom", "change", el => { c.toolConfig = { ...(c.toolConfig || {}), canZoom: el.checked }; });
+    } else if (FOLLOWS_MAP.has(kind)) {
+      on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
+    } else if (READS_LAYER.has(kind)) {
+      fillLayers(w, kind);
+    }
+    $("xbRemove").addEventListener("click", () => removeWidget(w.id));
+  }
+
+  // ------------------------------------------------------------------------------------------- data choices
+
+  async function fillWebMaps(w) {
+    const select = $("xbSetMap");
+    try {
+      const found = await page.api("/sharing/rest/search", { f: "json", q: 'type:"Web Map"', num: 100, sortField: "title", sortOrder: "asc" });
+      const now = X.webMapOf(X.read(raw()), w) || "";
+      const list = (found.results || []).map(r => [r.id, r.title || r.id]);
+      if ($("xbSetMap") !== select) return;
+      select.innerHTML = options([["", t("Choose a web map")], ...list], now);
+      if (!list.length) select.innerHTML = `<option value="">${h(t("No web map is shared with you"))}</option>`;
+    } catch (e) {
+      select.innerHTML = `<option value="">${h(t("The web maps could not be listed: {0}", e.message))}</option>`;
+    }
+  }
+
+  /** A map shows a web map through a data source of the experience, one per web map (format §5.2). */
+  function setWebMap(w, itemId, title) {
+    if (!itemId) { w.useDataSources = []; delete w.config.initialMapDataSourceID; return; }
+    raw().dataSources = isObject(raw().dataSources) ? raw().dataSources : {};
+    let ds = Object.values(raw().dataSources).find(d => d && d.type === "WEB_MAP" && d.itemId === itemId);
+    if (!ds) {
+      const id = X.nextId(raw().dataSources, "dataSource");
+      ds = raw().dataSources[id] = { id, type: "WEB_MAP", sourceLabel: title, itemId, portalUrl: location.origin };
+    }
+    w.useDataSources = [{ dataSourceId: ds.id, mainDataSourceId: ds.id }];
+    w.config.initialMapDataSourceID = ds.id;
+  }
+
+  const webmapCache = new Map();
+  const webmapData = itemId => {
+    if (!webmapCache.has(itemId)) webmapCache.set(itemId, page.api(`/sharing/rest/content/items/${encodeURIComponent(itemId)}/data`, { f: "json" }).catch(() => null));
+    return webmapCache.get(itemId);
+  };
+  const layerInfoCache = new Map();
+  const layerInfo = url => {
+    if (!layerInfoCache.has(url)) layerInfoCache.set(url, page.api(url, { f: "json" }).catch(() => null));
+    return layerInfoCache.get(url);
+  };
+
+  /** Every layer of every web map the experience's maps show, as `{ dsId, layerId, label, url }`. */
+  async function layerChoices() {
+    const out = [];
+    for (const ds of Object.values(raw().dataSources || {})) {
+      if (!ds || ds.type !== "WEB_MAP" || !ds.itemId) continue;
+      const wm = await webmapData(ds.itemId);
+      const walk = (layers, prefix) => {
+        for (const l of layers || []) {
+          if (!l || typeof l !== "object") continue;
+          if (Array.isArray(l.layers) && !l.url) { walk(l.layers, `${prefix}${l.title || l.id} › `); continue; }
+          if (l.url && l.id) out.push({ dsId: ds.id, layerId: String(l.id), label: `${ds.sourceLabel || ds.itemId} › ${prefix}${l.title || l.id}`, url: /\/\d+\/?$/.test(l.url) ? l.url.replace(/\/$/, "") : `${l.url.replace(/\/$/, "")}/${l.layerId ?? 0}` });
+        }
+      };
+      walk(wm && wm.operationalLayers, "");
+    }
+    return out;
+  }
+
+  const useOf = (dsId, layerId) => ({ dataSourceId: `${dsId}-${layerId}`, mainDataSourceId: `${dsId}-${layerId}`, rootDataSourceId: dsId });
+
+  async function fillLayers(w, kind) {
+    const select = $("xbSetLayer");
+    const choices = await layerChoices();
+    if ($("xbSetLayer") !== select) return;
+    const c = w.config;
+    const nowUse = kind === "common/table" ? ((c.layersConfig || [])[0] || {}).useDataSource : (w.useDataSources || [])[0];
+    const now = nowUse ? nowUse.dataSourceId : "";
+    select.innerHTML = choices.length
+      ? options([["", t("Choose a layer")], ...choices.map(x => [`${x.dsId}-${x.layerId}`, x.label])], now)
+      : `<option value="">${h(t("Add a map and choose its web map first"))}</option>`;
+    const current = choices.find(x => `${x.dsId}-${x.layerId}` === now);
+    if (kind === "common/chart") await fillChartFields(w, current);
+    select.addEventListener("change", async () => {
+      const pick = choices.find(x => `${x.dsId}-${x.layerId}` === select.value);
+      snapshot();
+      await setLayer(w, kind, pick);
+      changed("");
+      if (kind === "common/chart") await fillChartFields(w, pick);
+    });
+  }
+
+  /** A table, list or chart reads a layer: the table its fields, the chart a statistic by a category (format §5.1). */
+  async function setLayer(w, kind, pick) {
+    const c = w.config;
+    if (!pick) {
+      if (kind === "common/table") c.layersConfig = []; else w.useDataSources = [];
+      return;
+    }
+    const use = useOf(pick.dsId, pick.layerId);
+    const info = await layerInfo(pick.url);
+    const fields = ((info && info.fields) || []).filter(f => f && f.type !== "esriFieldTypeGeometry");
+    if (kind === "common/table") {
+      c.layersConfig = [{ id: `${use.dataSourceId}-table`, name: pick.label.split(" › ").pop(), useDataSource: use,
+        tableFields: fields.slice(0, 12).map((f, i) => ({ name: f.name, alias: f.alias || f.name, visible: i < 8 })),
+        enableSearch: false, enableEdit: false, enableSelect: true, selectMode: "SINGLE", allowCsv: false }];
+    } else {
+      w.useDataSources = [use];
+      if (kind === "common/chart") writeChart(w, info, null);
+    }
+  }
+
+  const CATEGORY = X.CATEGORY_TYPES, NUMERIC = X.NUMBER_TYPES;
+
+  /** A chart's statistic written into its widget (experience-core chartOf). */
+  function writeChart(w, info, choice) {
+    const made = X.chartOf((info && info.fields) || [], choice, info && info.objectIdField);
+    w.config.template = made.template;
+    w.config.webChart = made.webChart;
+  }
+
+  async function fillChartFields(w, pick) {
+    const cat = $("xbSetCat"), val = $("xbSetVal");
+    if (!cat || !val) return;
+    const info = pick ? await layerInfo(pick.url) : null;
+    const fields = ((info && info.fields) || []);
+    cat.innerHTML = options(fields.filter(f => CATEGORY.has(f.type)).map(f => [f.name, f.alias || f.name]), cat.dataset.now);
+    val.innerHTML = options(fields.filter(f => NUMERIC.has(f.type)).map(f => [f.name, f.alias || f.name]), val.dataset.now);
+    const stat = $("xbSetStat");
+    val.disabled = stat.value === "count";
+    const rewrite = () => { snapshot(); writeChart(w, info, { kind: $("xbSetKind").value, x: cat.value, stat: stat.value, on: val.value }); val.disabled = stat.value === "count"; changed(""); };
+    for (const el of [cat, val, stat, $("xbSetKind")]) el.onchange = rewrite;
+  }
+
+
+  // ------------------------------------------------------------------------------------------- saving
+
+  const owner = () => (S.item && S.item.owner) || (S.me && S.me.name) || "";
+
+  /** Save: the draft as the resource config/config.json, added the first time and replaced after (format §1). */
+  async function save(quiet = false) {
+    if (busy) return false;
+    busy = true;
+    $("xbSave").disabled = true;
+    if (!quiet) tell("Saving…");
+    const text = JSON.stringify(raw());
+    const path = op => `/sharing/rest/content/users/${encodeURIComponent(owner())}/items/${encodeURIComponent(page.itemId)}/${op}`;
+    const params = { f: "json", resourcesPrefix: "config", fileName: "config.json", text };
+    try {
+      try { await page.api(path(S.hasDraft ? "updateResources" : "addResources"), params, { method: "POST" }); }
+      catch (e) {
+        // Another tab may have added it, or a draft may have gone: the other call, once.
+        if (e.status === 409 || e.status === 404) await page.api(path(S.hasDraft ? "addResources" : "updateResources"), params, { method: "POST" });
+        else throw e;
+      }
+      S.hasDraft = true;
+      dirty = false;
+      sayState();
+      if (!quiet) tell("Saved as a draft. Publish to show it to the people it is shared with.");
+      return true;
+    } catch (e) {
+      $("xbSave").disabled = false;
+      tell(`Not saved: ${String(e.message).replace(/\.+$/, "")}. Try again.`, true);
+      return false;
+    } finally { busy = false; }
+  }
+
+  /** Publish: the draft saved, then written as the item's data with the keywords that say it is published (format §1). */
+  async function publish() {
+    if (!(await save(true))) return;
+    busy = true;
+    $("xbPublish").disabled = true;
+    tell("Publishing…");
+    try {
+      const v = raw().exbVersion || "1.17.0";
+      const keep = (S.item.typeKeywords || []).filter(k => !/^status: /i.test(k) && !/^publishVersion:/i.test(k));
+      const keywords = [...new Set([...keep, FORMAT.exb, FORMAT.web, FORMAT.published, FORMAT.version + v])];
+      await page.api(`/sharing/rest/content/users/${encodeURIComponent(owner())}/items/${encodeURIComponent(page.itemId)}/update`,
+        { f: "json", text: JSON.stringify(raw()), typeKeywords: keywords.join(",") }, { method: "POST" });
+      S.item.typeKeywords = keywords;
+      S.published = true;
+      dirty = false;
+      sayState();
+      tell("Published. The people it is shared with see this version now.");
+    } catch (e) {
+      tell(`Not published: ${String(e.message).replace(/\.+$/, "")}. The draft is saved.`, true);
+    } finally { busy = false; $("xbPublish").disabled = false; }
+  }
+
+  window.GraticulaExperienceBuilder = { open, addWidget, removeWidget, get chosen() { return chosen; } };
+})();

@@ -337,9 +337,117 @@
     return { raw, drawn, panels };
   }
 
+  /**
+   * A new experience: one page, an empty FIXED layout, nothing else — Studio's own blank, not a template of Esri's.
+   * The keys every observed configuration carries are present and empty (format §2).
+   */
+  function blank(version = "1.17.0") {
+    return {
+      pages: { page_0: { id: "page_0", label: "Page", mode: "FIT_WINDOW", type: "NORMAL", layout: { LARGE: "layout_0" }, isDefault: true, isVisible: true } },
+      layouts: { layout_0: { type: "FIXED", content: {}, order: [] } },
+      exbVersion: version, mainSizeMode: "LARGE", theme: "themes/default/", forBuilderAttributes: { lockLayout: false },
+      template: "blankfullscreen", widgets: {}, widgetsManifest: {}, views: {}, sections: {}, dialogs: {}, messageConfigs: {},
+      dataSources: {}, pageStructure: [{ page_0: [] }],
+    };
+  }
+
+  /** The next free id of a keyed collection, `prefix_N` (`widget_7`, `layout_3`, `dataSource_2`), as the format numbers them. */
+  function nextId(collection, prefix) {
+    let n = 0;
+    for (const k of Object.keys(collection || {})) {
+      const m = new RegExp(`^${prefix}_(\\d+)$`).exec(k);
+      if (m) n = Math.max(n, Number(m[1]) + 1);
+    }
+    while (collection && collection[`${prefix}_${n}`]) n++;
+    return `${prefix}_${n}`;
+  }
+
+  /** The next free content key of a layout: the format's are short numbers, local to the layout (format §4). */
+  function nextKey(layout) {
+    const keys = Object.keys((layout && layout.content) || {}).map(Number).filter(Number.isFinite);
+    return String(keys.length ? Math.max(...keys) + 1 : 0);
+  }
+
+  // ------------------------------------------------------------------------------------------- what the builder writes
+
+  const round1 = v => Math.round(v * 10) / 10;
+  const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  /**
+   * A FIXED element placed at `r` ({ l, t, w, h } in percent of its layout), written as the format writes a placed
+   * element: all six of its bbox lengths in percent, held by its start and top edges (format §4). Kept on the page and
+   * at least 1% in each direction.
+   */
+  function placeAt(el, r) {
+    const l = round1(clampTo(r.l, 0, 99)), tp = round1(clampTo(r.t, 0, 99));
+    const w = round1(clampTo(r.w, 1, 100 - l)), hg = round1(clampTo(r.h, 1, 100 - tp));
+    el.bbox = { left: `${l}%`, right: `${round1(100 - l - w)}%`, top: `${tp}%`, bottom: `${round1(100 - tp - hg)}%`, width: `${w}%`, height: `${hg}%` };
+    el.setting = { ...(isObject(el.setting) ? el.setting : {}), autoProps: { left: true, right: false, top: true, bottom: false }, hCenter: false, vCenter: false };
+    return el;
+  }
+
+  /**
+   * Where a widget added by a click goes on a FIXED layout: the first place, read in 5% steps from the top, that overlaps
+   * nothing placed in percent; with none free, a little below and to the end of the last one, never under it exactly.
+   */
+  function freeSpot(layout, w, hg) {
+    const pct = v => { const m = /^(-?[\d.]+)%$/.exec(String(v ?? "")); return m ? Number(m[1]) : null; };
+    const taken = Object.values((layout && layout.content) || {}).map(el => {
+      const b = isObject(el) && isObject(el.bbox) ? el.bbox : {};
+      const r = { l: pct(b.left), t: pct(b.top), w: pct(b.width), h: pct(b.height) };
+      return Object.values(r).some(v => v === null) ? null : r;
+    }).filter(Boolean);
+    const free = (l, tp) => taken.every(r => l + w <= r.l || r.l + r.w <= l || tp + hg <= r.t || r.t + r.h <= tp);
+    for (let tp = 2; tp + hg <= 100; tp += 5) for (let l = 2; l + w <= 100; l += 5) if (free(l, tp)) return { l, t: tp };
+    const last = taken[taken.length - 1];
+    return last ? { l: last.l + 3, t: last.t + 3 } : { l: 5, t: 5 };
+  }
+
+  const CATEGORY_TYPES = new Set(["esriFieldTypeString", "esriFieldTypeSmallInteger", "esriFieldTypeInteger", "esriFieldTypeDate"]);
+  const NUMBER_TYPES = new Set(["esriFieldTypeSmallInteger", "esriFieldTypeInteger", "esriFieldTypeDouble", "esriFieldTypeSingle"]);
+
+  /**
+   * A chart widget's `webChart` (format §5.1): one statistic of one field grouped by another, as one bar or pie series.
+   * `fields` are the layer's; `choice` is { kind, x, stat, on } or null for the first sensible one — the first text
+   * field, counted. A count counts the object id field.
+   */
+  function chartOf(fields, choice, objectIdField = null) {
+    const list = Array.isArray(fields) ? fields.filter(f => f && f.name) : [];
+    const oid = (list.find(f => f.type === "esriFieldTypeOID") || {}).name || objectIdField || "OBJECTID";
+    const x = (choice && choice.x) || (list.find(f => f.type === "esriFieldTypeString") || list.find(f => CATEGORY_TYPES.has(f.type)) || {}).name || "";
+    const stat = (choice && ["count", "sum", "avg", "min", "max"].includes(choice.stat)) ? choice.stat : "count";
+    const on = stat === "count" ? oid : (choice && choice.on) || (list.find(f => NUMBER_TYPES.has(f.type)) || {}).name || oid;
+    const out = `${stat}_of_${on}`;
+    const pie = !!(choice && choice.kind === "pie");
+    return {
+      template: pie ? "pie" : "bar",
+      webChart: {
+        version: "9.4.0", id: pie ? "pie" : "bar", type: "chart",
+        dataSource: { query: { groupByFieldsForStatistics: x ? [x] : [], outStatistics: [{ statisticType: stat, onStatisticField: on, outStatisticFieldName: out }], orderByFields: x ? [`${x} ASC`] : [], where: "" } },
+        series: [pie ? { type: "pieSeries", id: on, name: on, x, y: out, innerRadius: 0 } : { type: "barSeries", id: on, name: on, x, y: out }],
+        legend: { type: "chartLegend", visible: pie },
+      },
+    };
+  }
+
+  const escapeText = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  /** A text widget's HTML as plain lines, one per paragraph or break, for a textarea. */
+  function textLines(html) {
+    return String(html || "").replace(/<\/p>\s*<p[^>]*>/gi, "\n").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  }
+
+  /** Plain lines back as the text widget's paragraphs, escaped, with a size in pixels and an alignment if given. */
+  function textHtml(text, size, align) {
+    const style = [align && align !== "start" ? ["text-align", align].join(": ") : "", size ? ["font-size", `${Number(size)}px`].join(": ") : ""].filter(Boolean).join("; ");
+    return String(text).split("\n").map(line => `<p${style ? ` style="${style}"` : ""}>${escapeText(line) || "<br>"}</p>`).join("");
+  }
+
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked,
+    space, THEME_NAMES, FIRST_SET, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

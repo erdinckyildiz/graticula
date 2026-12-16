@@ -4,7 +4,7 @@
   bir yapıdan bahsetmiştim"*, and asked whether dashboards should have the same, *"Evet, Forms ile birlikte"*.
   ADR-353.
 
-  /studio/forms and /studio/dashboards. A card opens the item's own page, where a form shows Survey123's tabs (Overview,
+  /studio/forms, /studio/dashboards and /studio/experiences (ADR-361). A card opens the item's own page, where a form shows Survey123's tabs (Overview,
   Design, Analyze, Data, Collaborate — console.js's drawDocTabs) and a dashboard its Open and Edit; nothing a card offers
   is a second copy of those pages. New form is Survey123's New survey page cut to what this server makes: a blank form
   in the designer, an XLSForm workbook, or the assistant. New dashboard is New item's dashboard step.
@@ -32,7 +32,27 @@ const AG_APPS = {
     none: "You have no dashboards yet.", noneShared: "No dashboard is shared with you.",
     glyph: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-5"/>',
   },
+  // ADR-361 §5.9: Experience Builder's home, the experiences this server builds and runs.
+  experiences: {
+    kind: "webexperience", title: "Experience Builder", one: "experience", many: "experiences",
+    mine: "My experiences", shared: "Shared with me",
+    about: "Pages of text, pictures, maps, tables and charts, built by placing widgets.",
+    make: "New experience",
+    none: "You have no experiences yet.", noneShared: "No experience is shared with you.",
+    glyph: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+  },
 };
+
+/** Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js). */
+const AG_SAYS = {
+  forms: { search: "Search forms", reading: "Reading your forms…", failed: "Your forms could not be read: {0}",
+    none: "No form matches “{0}”.", one: "1 form", many: "{0} forms" },
+  dashboards: { search: "Search dashboards", reading: "Reading your dashboards…", failed: "Your dashboards could not be read: {0}",
+    none: "No dashboard matches “{0}”.", one: "1 dashboard", many: "{0} dashboards" },
+  experiences: { search: "Search experiences", reading: "Reading your experiences…", failed: "Your experiences could not be read: {0}",
+    none: "No experience matches “{0}”.", one: "1 experience", many: "{0} experiences" },
+};
+const agSay = (key, value = "") => String(AG_SAYS[agState.app][key]).replace("{0}", value);
 
 /** The gallery's state: which app, whose, what is typed, the order, how many are shown. */
 const agState = { app: "forms", scope: "mine", filter: "", sort: "modified", shown: 24, docs: null, mayCreate: true };
@@ -50,20 +70,18 @@ async function showAppGallery(app, scope) {
   agCloseMake(false);
   showView("view-apps", null);
   const a = AG_APPS[agState.app];
-  const forms = agState.app === "forms";
   document.title = `${a.title} · Graticula Studio`;
   $("agTitle").textContent = a.title;
   $("agAbout").textContent = a.about;
   $("agNew").textContent = a.make;
   $("agFilter").value = agState.filter;
-  // Whole sentences per app, not a word put into one: a translation has to see the sentence (i18n.js).
-  const search = forms ? "Search forms" : "Search dashboards";
+  const search = agSay("search");
   $("agFilter").setAttribute("aria-label", search);
   $("agFilter").placeholder = search;
   $("agSort").value = agState.sort;
   agDrawScopes();
   $("agGrid").innerHTML = "";
-  $("agSays").textContent = forms ? "Reading your forms…" : "Reading your dashboards…";
+  $("agSays").textContent = agSay("reading");
   $("agTitle").focus();
   try {
     const answer = await api("/content/documents");
@@ -71,7 +89,7 @@ async function showAppGallery(app, scope) {
     agState.mayCreate = answer?.mayCreate !== false;
   } catch (e) {
     agState.docs = null;
-    $("agSays").textContent = forms ? `Your forms could not be read: ${e.message || e}` : `Your dashboards could not be read: ${e.message || e}`;
+    $("agSays").textContent = agSay("failed", e.message || e);
     return;
   }
   agDraw();
@@ -212,16 +230,14 @@ function agDraw() {
   $("agFilter").hidden = !list.length && !searching;
   if (!list.length) {
     const typed = agState.filter.trim();
-    $("agSays").textContent = !searching ? "" : a.kind === "form" ? `No form matches “${typed}”.` : `No dashboard matches “${typed}”.`;
+    $("agSays").textContent = !searching ? "" : agSay("none", typed);
     $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none : a.noneShared)}</p>${
       agState.scope === "mine" && agState.mayCreate ? `<button type="button" class="primary" data-ag-new>${h(a.make)}</button>` : ""}</li>`;
     $("agMore").innerHTML = "";
     return;
   }
 
-  $("agSays").textContent = a.kind === "form"
-    ? (list.length === 1 ? "1 form" : `${num(list.length)} forms`)
-    : (list.length === 1 ? "1 dashboard" : `${num(list.length)} dashboards`);
+  $("agSays").textContent = list.length === 1 ? agSay("one") : agSay("many", num(list.length));
   $("agGrid").innerHTML = shown.map(d => agCard(d)).join("");
   $("agMore").innerHTML = list.length > shown.length
     ? `<button type="button" id="agShowMore">Show ${num(Math.min(AG_PAGE, list.length - shown.length))} more</button>` : "";
@@ -242,13 +258,16 @@ function agCard(d) {
   const ways = a.kind === "form"
     ? [["Overview", item, "o"], ...(d.manages ? [["Design", pathOf(`#/item/${id}/design`), "d"]] : []),
        ["Analyze", tab("analyze"), "a"], ["Data", tab("data"), "t"], ...(d.manages ? [["Collaborate", tab("collaborate"), "c"]] : [])]
+    : a.kind === "webexperience"
+    ? [["Open", `/studio/experience.html?id=${id}`, "o"], ...(d.manages ? [["Edit", `/studio/experience.html?id=${id}&draft=true#mode=edit`, "e"]] : []),
+       ["Details", item, "i"]]
     : [["Open", `/studio/dashboard.html?id=${id}`, "o"], ...(d.manages ? [["Edit", `/studio/dashboard.html?id=${id}#mode=edit`, "e"]] : []),
        ["Details", item, "i"]];
   const title = d.title || "Untitled";
   return `<li>
     <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}</div>
     <div class="agbody">
-      <h2><a href="${a.kind === "form" ? item : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
+      <h2><a href="${a.kind === "form" ? item : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
       <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}</div>
     </div>
@@ -276,6 +295,7 @@ function agClick(event) {
   }
   if (t.closest("#agNew, [data-ag-new]")) {
     if (agState.app === "dashboards") { agNewItem("kindDashboard"); return; }
+    if (agState.app === "experiences") { agNewItem("kindExperience"); return; }
     agOpenMake();
     return;
   }

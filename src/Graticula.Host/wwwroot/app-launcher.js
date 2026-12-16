@@ -29,9 +29,8 @@
     { key: "fieldmaps", name: "Field Maps", href: "/studio/content?app=fieldmaps",
       says: "Choose a map for ArcGIS Field Maps: its tasks and offline areas are in its Settings",
       icon: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7a2.5 2.5 0 0 1 2.5 2.5c0 2-2.5 4.5-2.5 4.5s-2.5-2.5-2.5-4.5A2.5 2.5 0 0 1 12 7z"/>' },
-    { key: "exb", name: "Experience Builder",
-      href: "https://github.com/erdinckyildiz/graticula/blob/main/docs/deployment.md#9-experience-builder-developer-edition-against-this-portal",
-      says: "Esri's Developer Edition, signed in to this portal. Opens the setup guide in a new tab", external: true,
+    // Studio's own builder since ADR-361 §5.9; Esri's Developer Edition against this portal stays in deployment.md §9.
+    { key: "exb", name: "Experience Builder", href: "/studio/experiences", says: "Your experiences, and a new one",
       icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>' },
   ];
 
