@@ -823,6 +823,17 @@
         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path
         d="M7 4v16M7 20l-3-3M7 20l3-3M14 6h7M14 12h5M14 18h3"/></svg></span>
       </span>
+      <!-- ADR-360: list or cards, as Portal's Content page offers both. The same rows either way (console.css draws a row as a
+           card), so selection, the menus, order and every filter are the list's own; the choice is kept for next time. -->
+      <span class="viewtoggle" role="group" aria-label="Show items as">
+        <button type="button" class="iconbtn" id="contentAsList" aria-pressed="true" title="List" aria-label="List"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+          focusable="false"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+        <button type="button" class="iconbtn" id="contentAsCards" aria-pressed="false" title="Cards" aria-label="Cards"><svg
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"
+          focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect
+          x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+      </span>
       <!-- ADR-135: idle is not a type, so it is its own choice and goes with any type. -->
       <label class="check"><input type="checkbox" id="contentIdle"> Only items not used in 30 days</label>
       <span class="val" id="contentCount" role="status"></span>

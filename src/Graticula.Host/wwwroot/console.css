@@ -1223,6 +1223,14 @@ button:hover .ico { opacity: 1; }
          background: var(--surface);
          box-shadow: 0 0 0 1px var(--rule), 0 1px 2px rgba(16, 24, 38, .05); }
 tr.pick:hover .thumb { box-shadow: 0 0 0 1px var(--rule-strong), 0 2px 6px -2px rgba(16, 24, 38, .12); }
+/* ADR-360: a layer's picture is drawn on nothing (a transparent PNG), so a sparse layer was a few dots on white. It is laid on
+   a map's paper with a faint graticule, as Portal's thumbnails sit on a map: the lines are a grid, not a place, so the
+   picture claims no geography it does not have. A picture with its own ground (a saved map, a photo) covers it. */
+img.thumb[src] { background-color: var(--map-ground);
+  background-image: linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
+  background-size: 14px 14px; background-position: -1px -1px; }
+:root { --map-ground: #eef3f7; --map-grid: rgba(21, 101, 216, .07); }
+:root[data-theme="dark"] { --map-ground: #101a2b; --map-grid: rgba(138, 184, 255, .07); }
 
 /*
   <b>While the picture is being fetched, the slot says so — D-58, from the design review.</b> A
@@ -6541,6 +6549,27 @@ ol.sfsteps > li > b { margin-inline-start: -30px; }
 :root[data-theme="dark"] .doctile[data-kind="docx"] { background: #1a2a45; color: #a9c6fb; }
 :root[data-theme="dark"] .doctile[data-kind="xlsx"], :root[data-theme="dark"] .doctile[data-kind="csv"] { background: #16301f; color: #a6e0b8; }
 :root[data-theme="dark"] .doctile[data-kind="pptx"] { background: #3a2614; color: #f6c69c; }
+/* ADR-360: an app's or a definition's drawing (DOC_ART), in four shades of its family: a1 the panels, a2 the quiet parts,
+   a3 the middle, a4 the strong marks; s2-s4 are the same shades as strokes. */
+.doctile.art { padding: 0; overflow: hidden; background: var(--art-bg); border-color: transparent; }
+.doctile.art svg { width: 100%; height: 100%; stroke: none; stroke-width: 0; }
+.doctile.art .a1 { fill: var(--art-1); } .doctile.art .a2 { fill: var(--art-2); }
+.doctile.art .a3 { fill: var(--art-3); } .doctile.art .a4 { fill: var(--art-4); }
+.doctile.art :is(.s2, .s3, .s4) { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.doctile.art .s2 { stroke: var(--art-2); } .doctile.art .s3 { stroke: var(--art-3); } .doctile.art .s4 { stroke: var(--art-4); stroke-width: 3; }
+.doctile.art[data-family="app"]   { --art-bg: #e9ecfb; --art-1: #fff; --art-2: #d3d9f6; --art-3: #aab5ee; --art-4: #4a5bd0; }
+.doctile.art[data-family="form"]  { --art-bg: #e3f3ec; --art-1: #fff; --art-2: #cde8dc; --art-3: #9ccfb7; --art-4: #1f7a55; }
+.doctile.art[data-family="scene"] { --art-bg: #fbf0e1; --art-1: #fff; --art-2: #f0dcc0; --art-3: #e3b77c; --art-4: #a4600f; }
+.doctile.art[data-family="live"]  { --art-bg: #fcebec; --art-1: #fff; --art-2: #f3d3d6; --art-3: #e59aa1; --art-4: #b3313d; }
+.doctile.art[data-family="place"] { --art-bg: #e4f1fb; --art-1: #fff; --art-2: #cfe3f5; --art-3: #94c0e8; --art-4: #1565d8; }
+.doctile.art[data-family="link"]  { --art-bg: #eceff3; --art-1: #fff; --art-2: #d9dee6; --art-3: #b3bccb; --art-4: #4d5b70; }
+:root[data-theme="dark"] .doctile.art { --art-1: #1b2537; --art-2: #26344c; }
+:root[data-theme="dark"] .doctile.art[data-family="app"]   { --art-bg: #161d3a; --art-3: #3c4a8f; --art-4: #9aa8ff; }
+:root[data-theme="dark"] .doctile.art[data-family="form"]  { --art-bg: #10281f; --art-3: #2f6b52; --art-4: #7fd6ad; }
+:root[data-theme="dark"] .doctile.art[data-family="scene"] { --art-bg: #2a1f10; --art-3: #7a5524; --art-4: #f0b25e; }
+:root[data-theme="dark"] .doctile.art[data-family="live"]  { --art-bg: #2c1418; --art-3: #7f3540; --art-4: #f49aa4; }
+:root[data-theme="dark"] .doctile.art[data-family="place"] { --art-bg: #0f2036; --art-3: #2c5c96; --art-4: #8ab8ff; }
+:root[data-theme="dark"] .doctile.art[data-family="link"]  { --art-bg: #1a212c; --art-3: #45526a; --art-4: #b8c3d6; }
 #view-document .docfile { overflow-wrap: anywhere; }
 #docSays progress, #docNewSays progress { vertical-align: middle; width: 12rem; max-width: 100%; }
 #docSays:empty { display: none; }
@@ -7904,6 +7933,52 @@ button.tiny.ghost[data-describe]:hover, button.tiny.ghost[data-item-categorize]:
 }
 @media (max-width: 720px) {
   #contentRows tr.mediarow td.col, #contentTable th.col { display: none; }
+}
+
+/* ── ADR-360: Content as cards, Portal's grid view. The rows are laid out as cards: the picture across the top, the tick on
+   it, the title and its facts below, the menu beside the title. Type and sharing return to the line under the title, as
+   on a phone. Below 721 pixels the phone's own card wins, so the toggle is not shown there. ── */
+.viewtoggle { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: var(--round); background: var(--surface); }
+.viewtoggle .iconbtn { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: calc(var(--round) - 2px);
+  background: none; color: var(--muted); cursor: pointer; }
+.viewtoggle .iconbtn svg { width: 18px; height: 18px; }
+.viewtoggle .iconbtn:hover { color: var(--ink); background: var(--surface-2); }
+.viewtoggle .iconbtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft, var(--surface-2)); }
+@media (max-width: 720px) { .viewtoggle { display: none; } }
+@media (min-width: 721px) {
+  #view-content #contentTable.cards { background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
+  #contentTable.cards table { display: block; min-width: 0; width: 100%; }
+  #contentTable.cards thead { display: block; }
+  #contentTable.cards thead tr { display: flex; align-items: center; min-height: 40px; }
+  #contentTable.cards thead th { display: none; padding: 0; border: 0; }
+  #contentTable.cards thead th.tick { display: flex; align-items: center; width: auto; padding-inline-start: 4px; }
+  #contentTable.cards thead th.tick::after { content: "Select all"; margin-inline-start: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  #contentTable.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; }
+  #contentTable.cards #contentRows tr.mediarow {
+    display: grid; grid-template-columns: minmax(0, 1fr) 40px; grid-template-rows: auto 1fr; position: relative;
+    background: var(--surface); border: 1px solid var(--rule); border-radius: var(--round-lg); overflow: hidden;
+    transition: box-shadow .15s, border-color .15s;
+  }
+  #contentTable.cards #contentRows tr.mediarow:hover { border-color: var(--rule-strong); box-shadow: 0 4px 14px -6px rgba(16, 24, 38, .18); }
+  #contentTable.cards #contentRows tr.mediarow td { display: block; padding: 0; border: 0; width: auto; max-width: none; min-width: 0; }
+  #contentTable.cards #contentRows tr.mediarow td.col { display: none; }
+  #contentTable.cards #contentRows tr.mediarow td.thumbcell { grid-column: 1 / -1; grid-row: 1; }
+  #contentTable.cards #contentRows tr.mediarow .thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 0; box-shadow: none;
+    border-bottom: 1px solid var(--rule); }
+  #contentTable.cards #contentRows tr.mediarow td.tick { position: absolute; top: 8px; inset-inline-start: 8px; z-index: 1;
+    background: var(--surface); border-radius: var(--round); padding: 4px 6px; box-shadow: 0 0 0 1px var(--rule); }
+  #contentTable.cards #contentRows tr.mediarow td.tick:empty { display: none; }
+  #contentTable.cards #contentRows tr.mediarow td.name { grid-column: 1; grid-row: 2; padding: 12px 0 14px 14px; }
+  #contentTable.cards #contentRows tr.mediarow td.acts { grid-column: 2; grid-row: 2; padding-top: 6px; text-align: center; }
+  #contentTable.cards #contentRows .svctitle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  #contentTable.cards #contentRows .svctitle > a { font-size: 15px; overflow-wrap: anywhere; }
+  #contentTable.cards #contentRows .svcdesc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    white-space: normal; margin: 4px 0 0; }
+  #contentTable.cards #contentRows .svcmeta { display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px 12px; margin-top: 8px; }
+  #contentTable.cards #contentRows .svcmeta > .sep { display: none !important; }
+  #contentTable.cards #contentRows .svcmeta > .dup, #contentTable.cards #contentRows .svctitle > .dup,
+  #contentTable.cards #contentRows .svcmeta > .dup + .sep { display: revert; }
+  #contentTable.cards #contentRows td.empty { grid-column: 1 / -1; display: block; }
 }
 
 /* The 44-pixel title link makes a group's or a member's card taller; the card's padding gives the height back, so a row is still two lines. */

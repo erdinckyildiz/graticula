@@ -6138,6 +6138,24 @@ function drawMyContentList() {
 }
 
 /**
+ * ADR-360: Content as a list or as cards. A class on the table and nothing else — the rows are the same rows, which the
+ * stylesheet lays out as cards — so the choice survives every redraw without any row template knowing about it.
+ */
+const CONTENT_VIEW_KEY = "graticula-content-view";
+function setContentView(view, remember = true) {
+  const cards = view === "cards";
+  $("contentTable")?.classList.toggle("cards", cards);
+  $("contentAsList")?.setAttribute("aria-pressed", String(!cards));
+  $("contentAsCards")?.setAttribute("aria-pressed", String(cards));
+  if (remember) try { localStorage.setItem(CONTENT_VIEW_KEY, cards ? "cards" : "list"); } catch { /* private window: not kept */ }
+}
+document.addEventListener("click", e => {
+  const button = e.target.closest?.("#contentAsList, #contentAsCards");
+  if (button) setContentView(button.id === "contentAsCards" ? "cards" : "list");
+});
+try { setContentView(localStorage.getItem(CONTENT_VIEW_KEY) || "list", false); } catch { /* no storage: the list */ }
+
+/**
  * <b>Type and Shared with are columns on a wide window</b> (the redesign of 2026-11-02, after DesktopContent): the four row
  * templates — a service, a web map, a file, a layer — each wrote the kind beside the name and the sharing first among the facts,
  * so the columns are read from what they drew rather than written four times. What a column repeats is marked `dup`, and the
@@ -6635,8 +6653,12 @@ async function showWebMapItem(id) {
   ].filter(Boolean).join(" · ");
 
   // ADR-119: the picture the Map Viewer took when the map was saved, in the head card as a layer's is.
+  // ADR-360: until then, its first layer of this server's, said as what it is.
+  const firstDrawn = layers.map(l => thumbnailFor(String(l.url || "").replace(/^https?:\/\/[^/]+/i, ""))).find(Boolean);
   $("mapThumb").innerHTML = map.thumbnail
     ? `<img class="thumb mapitemthumb" data-thumb="${h(map.thumbnail)}" alt="Picture of ${h(map.title)}, taken when it was last saved">`
+    : firstDrawn
+    ? `<img class="thumb mapitemthumb" data-thumb="${h(firstDrawn)}" alt="Picture of the first layer of ${h(map.title)}; the map's own is taken when it is saved in the Map Viewer">`
     : `<div class="thumb empty mapitemthumb" data-note="No picture yet"
          title="The picture is taken the first time the map is opened in the Map Viewer by somebody who can change it, and again whenever it is saved there."></div>`;
 
@@ -7775,6 +7797,9 @@ function mapRow(i) {
     ${pickCell(i, `webmap:${m.id}`)}
     <td class="thumbcell"><a class="thumblink" tabindex="-1" aria-hidden="true" href="${open}" title="Open ${h(i.name)}"
       >${m.thumbnail ? `<img class="thumb" alt="" loading="lazy" data-thumb="${h(m.thumbnail)}">`
+        // ADR-360: a map nobody has saved from the Map Viewer shows its first layer of this server's, as Portal shows a
+        // drawn picture rather than an empty slot.
+        : thumbnailFor(m.cover) ? `<img class="thumb" alt="" loading="lazy" data-thumb="${h(thumbnailFor(m.cover))}">`
         : `<div class="thumb empty mapthumb" aria-hidden="true"></div>`}</a></td>
     <td class="name" translate="no">
       <div class="svctitle"><a href="#/map/${encodeURIComponent(m.id)}">${h(i.name)}</a>
@@ -36101,8 +36126,64 @@ function docAsItem(d) {
   };
 }
 
-/** The tile a document shows where a service shows its picture: its kind's letters on the kind's own colour. */
-const docTile = (d, cls = "") => `<div class="thumb doctile ${cls}" data-kind="${h(d.kind || "")}" aria-hidden="true">${
+/**
+ * ADR-360: the picture an app or a service definition shows until it has one of its own — a drawing of what the kind is
+ * (a dashboard's panels, a form's fields, a scene's blocks), as Portal gives every item type a picture of its own rather
+ * than a letter code. Drawn in four shades of the tile's family (console.css, `.doctile.art`), so it follows the theme.
+ * A file keeps its letters: a PDF is told from a workbook by what it says it is.
+ */
+const DOC_ART = (() => {
+  const panel = (x, y, w, hh) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="3" class="a1"/>`;
+  const line = (x, y, w, cls = "a3") => `<rect x="${x}" y="${y}" width="${w}" height="3" rx="1.5" class="${cls}"/>`;
+  const browser = inner => `<rect x="6" y="6" width="108" height="68" rx="4" class="a1"/><rect x="6" y="6" width="108" height="10" rx="4" class="a2"/>`
+    + `<circle cx="12" cy="11" r="1.6" class="a4"/><circle cx="17" cy="11" r="1.6" class="a4"/><circle cx="22" cy="11" r="1.6" class="a4"/>${inner}`;
+  const blocks = `<path d="M10 66 L60 52 L110 66 L60 78 Z" class="a2"/>`
+    + `<path d="M30 60 L30 34 L42 30 L54 34 L54 64 L42 68 Z" class="a3"/><path d="M42 30 L54 34 L54 64 L42 68 Z" class="a4"/>`
+    + `<path d="M60 58 L60 20 L72 16 L84 20 L84 62 L72 66 Z" class="a3"/><path d="M72 16 L84 20 L84 62 L72 66 Z" class="a4"/>`
+    + `<path d="M88 62 L88 44 L96 41 L104 44 L104 64 L96 67 Z" class="a3"/><path d="M96 41 L104 44 L104 64 L96 67 Z" class="a4"/>`;
+  const link = `<rect x="6" y="6" width="108" height="68" rx="4" class="a1"/>`
+    + `<path d="M50 46 a9 9 0 0 1 0-12.7 l6-6 a9 9 0 0 1 12.7 12.7 l-3 3" class="s4"/>`
+    + `<path d="M70 34 a9 9 0 0 1 0 12.7 l-6 6 a9 9 0 0 1 -12.7 -12.7 l3 -3" class="s4"/>`;
+  const art = {
+    dashboard: panel(8, 8, 34, 22) + line(13, 14, 14, "a4") + line(13, 21, 22) + panel(46, 8, 66, 22)
+      + `<polyline points="51,25 61,19 70,22 80,14 90,18 100,12 107,15" class="s4"/>`
+      + panel(8, 34, 50, 38) + [14, 23, 32, 41].map((x, i) => `<rect x="${x}" y="${66 - [18, 26, 12, 22][i]}" width="6" height="${[18, 26, 12, 22][i]}" class="a4"/>`).join("")
+      + panel(62, 34, 50, 38) + `<circle cx="87" cy="53" r="13" class="a3"/><path d="M87 53 L87 40 A13 13 0 0 1 99.4 57 Z" class="a4"/>`,
+    form: `<rect x="24" y="5" width="72" height="70" rx="4" class="a1"/>` + line(32, 13, 34, "a4")
+      + [24, 40].map(y => line(32, y, 20) + `<rect x="32" y="${y + 5}" width="56" height="8" rx="2" class="a2"/>`).join("")
+      + `<rect x="32" y="60" width="22" height="9" rx="3" class="a4"/>`,
+    storymap: `<rect x="6" y="6" width="108" height="40" rx="4" class="a3"/><path d="M6 40 L36 22 L58 36 L80 18 L114 40 L114 42 a4 4 0 0 1 -4 4 H10 a4 4 0 0 1 -4 -4 Z" class="a4"/>`
+      + line(30, 54, 60, "a4") + line(20, 62, 80) + line(26, 69, 68),
+    webexperience: browser(`<rect x="12" y="21" width="28" height="48" rx="2" class="a2"/>` + line(16, 26, 18, "a4") + line(16, 33, 14) + line(16, 39, 16)
+      + `<rect x="44" y="21" width="64" height="48" rx="2" class="a3"/><path d="M44 52 L62 40 L76 50 L92 36 L108 46 L108 69 L44 69 Z" class="a4"/>`),
+    webscene: blocks, slpk: blocks, "3tz": blocks, meshlayer: blocks,
+    streamservice: `<rect x="6" y="6" width="108" height="68" rx="4" class="a1"/>`
+      + `<path d="M6 30 H114 M6 52 H114 M40 6 V74 M80 6 V74" class="s2"/>`
+      + [[30, 40], [64, 24], [92, 56]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" class="s3"/><circle cx="${x}" cy="${y}" r="4" class="a4"/>`).join(""),
+    locator: `<rect x="6" y="6" width="108" height="68" rx="4" class="a1"/><path d="M6 46 H114 M46 6 V74 M84 6 V74" class="s2"/>`
+      + `<rect x="14" y="13" width="64" height="11" rx="5.5" class="a2"/>` + line(20, 17, 30)
+      + `<path d="M74 66 C66 54 60 48 60 41 a14 14 0 0 1 28 0 C88 48 82 54 74 66 Z" class="a4"/><circle cx="74" cy="41" r="5" class="a1"/>`,
+    networkservice: `<rect x="6" y="6" width="108" height="68" rx="4" class="a1"/>`
+      + `<path d="M18 62 L42 44 L66 52 L82 28 L104 18 M42 44 L50 20 L82 28 M66 52 L98 58" class="s2"/>`
+      + `<path d="M18 62 L42 44 L66 52 L82 28 L104 18" class="s4"/>`
+      + [[18, 62], [42, 44], [66, 52], [82, 28], [104, 18], [50, 20], [98, 58]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" class="a4"/>`).join(""),
+    mcpcatalog: [[10, 10], [44, 10], [78, 10], [27, 44], [61, 44]].map(([x, y]) => `<rect x="${x}" y="${y}" width="30" height="26" rx="4" class="a1"/>`
+      + line(x + 6, y + 8, 18, "a4") + line(x + 6, y + 15, 12)).join(""),
+    featureservicelink: link, mapservicelink: link, vectortileservicelink: link, imageservicelink: link, documentlink: link,
+  };
+  art.webmappingapplication = art.webexperience;
+  return art;
+})();
+
+/** Which shades a kind's drawing takes: apps, forms, 3D, live, places and links each have their own. */
+const docArtFamily = kind => ({ form: "form", webscene: "scene", slpk: "scene", "3tz": "scene", meshlayer: "scene",
+  streamservice: "live", locator: "place", networkservice: "place" })[kind] || (/link$/.test(kind) ? "link" : "app");
+
+/** The tile a document shows where a service shows its picture: its kind's drawing, or a file's letters on its own colour. */
+const docTile = (d, cls = "") => DOC_ART[d.kind]
+  ? `<div class="thumb doctile art ${cls}" data-kind="${h(d.kind)}" data-family="${docArtFamily(d.kind)}" aria-hidden="true"><svg
+      viewBox="0 0 120 80" preserveAspectRatio="xMidYMid meet" focusable="false">${DOC_ART[d.kind]}</svg></div>`
+  : `<div class="thumb doctile ${cls}" data-kind="${h(d.kind || "")}" aria-hidden="true">${
   icon(d.link ? "external" : d.kind === "locator" ? "locator" : "document")}<span>${h(docBadge(d))}</span></div>`;
 
 function docRow(i) {

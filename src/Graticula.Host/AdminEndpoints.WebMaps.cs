@@ -76,14 +76,22 @@ internal static partial class AdminEndpoints
         }
 
         IReadOnlyList<WebMap> all = await maps.ListAsync(cancellation).ConfigureAwait(false);
+        WebMap[] shown = [.. all.Where(map => Readable(current, map))];
+
+        // ADR-360: a map saved without a picture - by Pro, by the assistant, through the portal - shows its first layer
+        // of this server's instead, as Portal shows a generated picture rather than an empty slot.
+        WebMap[] bare = [.. shown.Where(map => !map.HasThumbnail)];
+        IReadOnlyDictionary<string, IReadOnlyList<string>> layers = bare.Length == 0
+            ? new Dictionary<string, IReadOnlyList<string>>()
+            : await maps.FeatureServiceUrlsAsync([.. bare.Select(m => m.Id)], cancellation).ConfigureAwait(false);
 
         object[] readable =
         [
-            .. all
-                .Where(map => Readable(current, map))
+            .. shown
                 .OrderByDescending(map => map.Owner == current.Principal.Id)
                 .ThenByDescending(map => map.Modified)
-                .Select(map => Describe(current, map)),
+                .Select(map => Describe(current, map,
+                    map.HasThumbnail || !layers.TryGetValue(map.Id, out IReadOnlyList<string>? urls) ? null : CoverOf(urls))),
         ];
 
         await Results.Json(new
@@ -337,8 +345,41 @@ internal static partial class AdminEndpoints
     private static string NoMap(string id) =>
         $"No web map '{id}' that you can open. It may have been deleted, or it is not shared with you.";
 
+    /// <summary>
+    /// The first of a map's layers that this server draws, as the path its layer picture is asked for by
+    /// (<c>/rest/services/{service}/FeatureServer/{layer}</c>); null when none is. ADR-360.
+    /// </summary>
+    internal static string? CoverOf(IEnumerable<string> urls)
+    {
+        foreach (string url in urls)
+        {
+            int at = url.IndexOf("/rest/services/", StringComparison.OrdinalIgnoreCase);
+            int end = url.IndexOf("/FeatureServer/", StringComparison.OrdinalIgnoreCase);
+
+            if (at < 0 || end <= at)
+            {
+                continue;
+            }
+
+            string rest = url[(end + "/FeatureServer/".Length)..];
+            int digits = 0;
+
+            while (digits < rest.Length && char.IsAsciiDigit(rest[digits]))
+            {
+                digits++;
+            }
+
+            if (digits > 0 && (digits == rest.Length || rest[digits] is '/' or '?'))
+            {
+                return url[at..(end + "/FeatureServer/".Length + digits)];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>A map's description without its document, as a listing carries it.</summary>
-    private static object Describe(RequestPrincipal current, WebMap map) => new
+    private static object Describe(RequestPrincipal current, WebMap map, string? cover = null) => new
     {
         id = map.Id,
         title = map.Title,
@@ -354,6 +395,7 @@ internal static partial class AdminEndpoints
         contentFolder = map.ContentFolder,
         description = map.Description,
         thumbnail = map.HasThumbnail ? $"/content/webmaps/{map.Id}/thumbnail?v={map.Modified.ToUnixTimeSeconds()}" : null,
+        cover,
         // The groups it is shared with (ADR-079 condition 4) — named only to whoever manages it.
         groups = LayerAccess.MayManage(map.Owner, current.Principal, current.Authorization)
             ? map.SharedWithNames ?? [] : null,
