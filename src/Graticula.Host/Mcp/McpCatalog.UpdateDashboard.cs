@@ -770,23 +770,44 @@ internal static partial class McpCatalog
             return name;
         }
 
+        // A field whose values repeat, however empty: grouping by one whose every value differs - an id - draws one bar per feature.
+        (string Name, double Empty)? repeating = null;
+
         foreach (JsonObject field in fields.Where(f => f["type"]?.ToString() is "esriFieldTypeString" or "esriFieldTypeSmallInteger").Take(8))
         {
             string name = field["name"]!.ToString();
 
-            if (await GroupsOfAsync(c, at, name, t).ConfigureAwait(false) is { Distinct: >= 2 and <= 25, Largest: > 1 } groups
-                && (await EmptyShareAsync(c, at, field, t).ConfigureAwait(false) ?? groups.Empty) < EmptyEnough)
+            if (await GroupsOfAsync(c, at, name, t).ConfigureAwait(false) is not { Distinct: >= 2, Largest: > 1 } groups)
+            {
+                continue;
+            }
+
+            double empty = await EmptyShareAsync(c, at, field, t).ConfigureAwait(false) ?? groups.Empty;
+
+            if (groups.Distinct <= 25 && empty < EmptyEnough)
             {
                 notes.Add($"'{widget}' groups by '{name}', which has {groups.Distinct} values; say 'groupBy' to choose another.");
 
                 return name;
             }
+
+            if (repeating is null || empty < repeating.Value.Empty)
+            {
+                repeating = (name, empty);
+            }
+        }
+
+        if (repeating is { } fallback)
+        {
+            notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{widget}' groups by '{fallback.Name}', which is empty in {fallback.Empty * 100:0}% of the features; no text field has between 2 and 25 values with most features filled, so say 'groupBy' to choose another."));
+
+            return fallback.Name;
         }
 
         string? first = fields.FirstOrDefault(f => f["type"]?.ToString() == "esriFieldTypeString")?["name"]?.ToString();
         notes.Add(first is null
             ? $"'{widget}' has no category: the layer has no text field, so say 'groupBy'."
-            : $"'{widget}' groups by '{first}', the layer's first text field; no text field has between 2 and 25 values with most features filled, so say 'groupBy' to choose another.");
+            : $"'{widget}' groups by '{first}', the layer's first text field, though no text field has values that repeat; say 'groupBy' to choose another.");
 
         return first;
     }

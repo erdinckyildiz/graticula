@@ -723,13 +723,14 @@ public sealed class McpUpdateToolsTests
         }));
         Assert.Contains(named["notes"]!.AsArray(), n => n!.ToString().Contains("empty in 90", StringComparison.Ordinal));
 
-        // Not named, a mostly empty field is not chosen: the first text field is, and the answer says why.
+        // Not named, a mostly empty field is chosen only because nothing better repeats, and the answer says so:
+        // a field whose every value differs - an id - would draw one bar per feature.
         JsonObject chosen = Ok(await CallAsync(scope, "update_dashboard", new JsonObject
         {
             ["id"] = BoardId,
             ["addWidgets"] = new JsonArray(Parse("""{"type":"chart","layer":"hosted/trees/0"}""")),
         }));
-        Assert.Contains(chosen["notes"]!.AsArray(), n => n!.ToString().Contains("most features filled", StringComparison.Ordinal));
+        Assert.Contains(chosen["notes"]!.AsArray(), n => n!.ToString().Contains("groups by 'species', which is empty in 90", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -92,7 +92,10 @@ this cost.
    maximum.
 6. **The data is checked, and the answer says what was found.** A chart or category selector without `groupBy` gets
    the first text field with 2 to 25 values, where no value belongs to one feature only and the field is mostly filled.
-   Otherwise it gets the first text field, with a note saying why. A field that was named and is mostly empty is kept,
+   Otherwise it gets the least empty text field whose values repeat, with a note giving how empty it is, and the
+   first text field only when no field's values repeat. *(Amended 2026-12-16 after the New York probe on dev: the
+   first text field there was `overture_id`, one value per building, and the chart drew 1.6 million bars of one.)*
+   A field that was named and is mostly empty is kept,
    with a note. A list whose bold first line is mostly empty gets a note. The tool's description tells the model to
    read `notes` before it reports.
 7. **`INFERRED`:** "mostly empty" means null or blank in at least half of the features, counted with two count
