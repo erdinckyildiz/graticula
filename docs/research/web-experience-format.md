@@ -139,6 +139,21 @@ Studio's runtime reads `name`, the layer (`useDataSource`, else the first of `us
 `parts`, so a filter made in Portal's builder works here as long as its `sql` is there; the builder shows `parts` only
 when there is one clause of a name it writes, and otherwise keeps the expression as it came.
 
+### 5.4 Select (`common/select`)
+
+Observed in the templates (`useMapWidgetIds` names the map it selects on; `useDataSources` is `null`):
+
+```json
+{ "useMap": true, "dataAttributeInfo": { "allowGenerated": false, "dataSourceItems": [] }, "mapInfo": {},
+  "interactiveTools": { "tools": ["rectangle"], "partiallyWithin": true },
+  "spatialSelection": { "enable": false, "useDataSources": [], "relationships": ["Intersects"],
+                        "buffer": { "enable": false, "distance": 0, "unit": "Meters" } } }
+```
+
+`mapInfo` was empty in every one read, so what it holds when an author limits the selectable layers is not known;
+Studio takes an empty one as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds` and
+`partiallyWithin` (a feature touching the rectangle is selected) and keeps the rest as it came.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

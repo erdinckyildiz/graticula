@@ -288,3 +288,20 @@ test("a filter widget's filters filter every widget reading their layer, joined 
     [["xbf:filter:ds-op1", ["map#op1", "table#main"]], ["xbf:filter:ds-op2", ["map#op2", "list#main"]]]);
   assert.equal(d.raw.desktopView.layout.rootElement.elements.some(e => e.widgetId.startsWith("xbf:")), false, "nothing draws a filter's source");
 });
+
+test("a Select widget's selection on a layer is shared with the tables and lists reading that layer, not a chart's", () => {
+  const use = { dataSourceId: "ds-op1", mainDataSourceId: "ds-op1", rootDataSourceId: "ds" };
+  const m = X.read({
+    pages: {}, layouts: {},
+    dataSources: { ds: { id: "ds", type: "WEB_MAP", itemId: "wm" }, ds2: { id: "ds2", type: "WEB_MAP", itemId: "other" } },
+    widgets: {
+      table: { id: "table", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: use }] } },
+      list: { id: "list", uri: "widgets/common/list/", useDataSources: [use] },
+      chart: { id: "chart", uri: "widgets/common/chart/", useDataSources: [use] },
+      elsewhere: { id: "elsewhere", uri: "widgets/common/list/", useDataSources: [{ dataSourceId: "ds2-op1", rootDataSourceId: "ds2" }] },
+    },
+  });
+  assert.deepEqual(X.layerReaders(m, "wm", "op1"), ["table", "list"]);
+  assert.deepEqual(X.layerReaders(m, "wm", "op2"), []);
+  assert.equal(X.FIRST_SET.has("common/select"), true);
+});

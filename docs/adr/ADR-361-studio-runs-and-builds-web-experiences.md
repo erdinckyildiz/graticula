@@ -116,7 +116,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11) and **select** (§5.12). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -161,6 +161,14 @@ read in §4, and grows as each widget is built.
     builder reading Studio's filter is condition 3's to measure. **Not done:** a filter the reader fills in (a value asked
     when it is turned on), dates, more than one clause from Studio's builder, the other trigger types and arrangements
     (drawn as switches), and a filter on a layer that no widget on the page reads, which filters nothing.
+12. **Select widget.** *(Added 2026-12-16.)* Drawn beside the map it follows, with its layers and how many features of
+    each are selected: *Select by rectangle* draws on the map, *Select what is in view* selects what the map shows —
+    the way without a drag (WCAG 2.5.7) — and *Clear selection* lets go. The selection is outlined on the map and shared
+    with every table and list reading the same layer, which shows the rows as selected and does what its own selection
+    does (§5.10), as Experience Builder shares a selection across the widgets of one data source. It narrows nothing
+    by itself. Every layer of the map is selectable while `mapInfo` is empty *(INFERRED (o); format §5.4)*. **Not done:**
+    selecting by attributes, by another layer's shapes (`spatialSelection`), shapes other than the rectangle, and
+    features the map has not drawn — the selection is of what the map holds, not a query of the whole layer.
 
 ## 6. Consequences
 
@@ -203,7 +211,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(n) above, for the owner's confirmation.
+- INFERRED (a)–(o) above, for the owner's confirmation.
 - The builder's first version (§5.3): the `MEDIUM` and `SMALL` layouts, dragging inside a `ROW` or `COLUMN`, a `ROW`'s
   span, pages, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
   of condition 4, not a new decision.

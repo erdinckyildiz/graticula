@@ -103,6 +103,20 @@
   .xbDivider.h { position: absolute; inset: 50% 0 auto 0; border-top: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
   .xbDivider.v { position: absolute; inset-block: 0; inset-inline-start: 50%; border-inline-start: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
   .xbEmbed { border: 0; width: 100%; height: 100%; }
+  .xbSelect { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px;
+    background: var(--white); color: var(--dark-800); font-size: 13px; }
+  .xbSelectTools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbSelectTools button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--dark-300); border-radius: 4px; background: var(--white);
+    color: var(--dark-800); font: inherit; cursor: pointer; }
+  .xbSelectTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white); }
+  .xbSelectTools button:disabled { cursor: default; opacity: .6; }
+  .xbSelectTools button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbSelectLayers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbSelectLayers li { display: flex; justify-content: space-between; gap: 8px; }
+  .xbSelectLayers .n { color: var(--dark-800); font-variant-numeric: tabular-nums; }
+  .xbSelectSays { margin: 0; }
+  .xbSelectSays:empty { display: none; }
+  .xbBoxing { cursor: crosshair; }
   .xbFilter { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px;
     background: var(--white); color: var(--dark-800); }
   .xbFilterItem { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }

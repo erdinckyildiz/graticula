@@ -231,7 +231,7 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search"].includes(kind) ? "No map is chosen for this widget yet." : "";
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select"].includes(kind) ? "No map is chosen for this widget yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
     return frame;
@@ -385,6 +385,89 @@
       const where = X.filterWhere(w, s, filtersOn(w));
       await Dash.select(s.id, where ? { where } : null, [], { quiet: true });
     }
+  }
+
+  /**
+   * A Select widget (ADR-361 §5.12): the layers of the map it follows, each with how many of its features are selected;
+   * a rectangle drawn on the map, or the map's view, selects what is in it. The selection is outlined on the map and
+   * shared with every table and list reading the same layer, which shows it as its own and does what its own selection
+   * does (§5.10). Every layer of the map is selectable unless the widget's `mapInfo` says otherwise (INFERRED (o)).
+   */
+  DRAW["common/select"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/select");
+    const label = D.stripTags(w.label || "") || t("Select");
+    const wrap = document.createElement("div");
+    wrap.className = "xbSelect";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    wrap.innerHTML = `<div class="xbSelectTools">
+        <button type="button" class="xbSelectBox" aria-pressed="false">${h(t("Select by rectangle"))}</button>
+        <button type="button" class="xbSelectView">${h(t("Select what is in view"))}</button>
+        <button type="button" class="xbSelectClear" disabled>${h(t("Clear selection"))}</button></div>
+      <ul class="xbSelectLayers"><li>${h(t("Waiting for the map…"))}</li></ul>
+      <p class="xbSelectSays" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbSelectLayers").innerHTML = `<li>${h(t("The map this widget follows is not drawn here."))}</li>`; return; }
+      selectTool(w, ctx, wrap);
+    });
+  };
+
+  const ESRI_JSON = typeof ol !== "undefined" ? new ol.format.EsriJSON() : null;
+
+  /** The Select widget's tools on one drawn map. */
+  function selectTool(w, ctx, wrap) {
+    const layers = [...ctx.layers.values()].filter(l => l.source && l.info);
+    const list = wrap.querySelector(".xbSelectLayers");
+    const says = wrap.querySelector(".xbSelectSays");
+    const boxBtn = wrap.querySelector(".xbSelectBox"), viewBtn = wrap.querySelector(".xbSelectView"), clearBtn = wrap.querySelector(".xbSelectClear");
+    const chosen = new Map(); // operational layer id → selected features
+    const name = l => l.op.title || l.info.name || l.op.id;
+    const draw = () => {
+      list.innerHTML = layers.length ? layers.map(l => `<li><span translate="no">${h(name(l))}</span> <span class="n">${h(t("{0} selected", (chosen.get(l.op.id) || []).length))}</span></li>`).join("")
+        : `<li>${h(t("This map has no layer to select from."))}</li>`;
+      clearBtn.disabled = ![...chosen.values()].some(a => a.length);
+    };
+    draw();
+    if (!ctx.xbSelected) {
+      ctx.xbSelected = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 60, style: new ol.style.Style({
+        image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }) }),
+        stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.15)" }) }) });
+      ctx.map.addLayer(ctx.xbSelected);
+    }
+    const readers = new Set();
+    const apply = async extent => {
+      ctx.xbSelected.getSource().clear();
+      chosen.clear();
+      let total = 0;
+      for (const l of layers) {
+        const hit = extent ? l.source.getFeatures().filter(f => f.getGeometry() && f.getGeometry().intersectsExtent(extent)) : [];
+        chosen.set(l.op.id, hit);
+        total += hit.length;
+        for (const f of hit) ctx.xbSelected.getSource().addFeature(new ol.Feature(f.getGeometry().clone()));
+        const idField = l.info.objectIdField || "OBJECTID";
+        const ids = hit.map(f => { const p = f.getProperties(); const k = Object.keys(p).find(x => x.toLowerCase() === idField.toLowerCase()); return k ? p[k] : null; }).filter(v => v !== null);
+        const geometries = ESRI_JSON ? hit.map(f => ESRI_JSON.writeGeometryObject(f.getGeometry(), { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" })) : [];
+        for (const id of X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
+          readers.add(id);
+          await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true });
+        }
+      }
+      draw();
+      says.textContent = extent ? t(total === 1 ? "One feature selected." : "{0} features selected.", total) : t("Selection cleared.");
+    };
+    const box = new ol.interaction.DragBox({ condition: ol.events.condition.always });
+    box.setActive(false);
+    ctx.map.addInteraction(box);
+    box.on("boxend", () => apply(box.getGeometry().getExtent()));
+    const press = on => { box.setActive(on); boxBtn.setAttribute("aria-pressed", String(on)); ctx.map.getTargetElement().classList.toggle("xbBoxing", on); };
+    boxBtn.addEventListener("click", () => press(boxBtn.getAttribute("aria-pressed") !== "true"));
+    // Without a drag (WCAG 2.5.7): what the map shows now.
+    viewBtn.addEventListener("click", () => apply(ctx.map.getView().calculateExtent(ctx.map.getSize())));
+    clearBtn.addEventListener("click", () => { press(false); apply(null); viewBtn.focus(); });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && boxBtn.getAttribute("aria-pressed") === "true") { press(false); boxBtn.focus(); } });
   }
 
   DRAW["common/divider"] = (w, frame) => {

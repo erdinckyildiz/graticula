@@ -200,7 +200,7 @@
     "layout/fixed", "layout/row", "layout/column", "layout/sidebar",
     "common/text", "common/image", "common/button", "common/divider", "common/embed",
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
-    "common/table", "common/list", "common/chart", "common/filter",
+    "common/table", "common/list", "common/chart", "common/filter", "common/select",
   ]);
 
   /** A widget's kind as a reader would name it, for a box saying it is not drawn here yet. */
@@ -471,6 +471,22 @@
     return parts.length === 1 ? parts[0] : parts.map(p => `(${p})`).join(` ${filterJoin(widget)} `);
   }
 
+  /**
+   * The tables and lists that read one layer of a web map, by id: what a Select widget's selection on that layer is
+   * shared with (ADR-361 §5.12), as Experience Builder shares a selection with every widget of the same data source.
+   */
+  function layerReaders(model, itemId, layerId) {
+    const out = [];
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w)) continue;
+      const kind = kindOf(w.uri);
+      if (kind !== "common/table" && kind !== "common/list") continue;
+      const s = layerSource(model, useOf(w));
+      if (s && s.type === "layerDataSource" && String(s.itemId) === String(itemId) && String(s.layerId) === String(layerId)) out.push(id);
+    }
+    return out;
+  }
+
   function toDashboard(model) {
     const widgets = [];
     const drawn = new Set();
@@ -670,7 +686,7 @@
     space, THEME_NAMES, FIRST_SET, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
-    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere,
+    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

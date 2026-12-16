@@ -1949,7 +1949,8 @@
     const bodyRows = order.map(i => {
       const row = result.rows[i];
       const id = String(valueOf(row, result.idField));
-      const on = pickable && chosen.has(id);
+      // A selection made elsewhere — an experience's Select widget (ADR-361 §5.12) — shows even where rows cannot be picked.
+      const on = chosen.has(id);
       return `<tr data-i="${i}"${on ? ' class="on"' : ""}>${columns.map((c, ci) => {
         const text = h(displayValue(info, c.name, valueOf(row, c.name), c.format, c.label));
         const cell = pickable && ci === 0 ? `<button type="button" class="pickrow" tabindex="${i === stopAt ? 0 : -1}" data-i="${i}" data-key="tr-${h(id)}" aria-pressed="${on}">${text || "(blank)"}</button>` : text;

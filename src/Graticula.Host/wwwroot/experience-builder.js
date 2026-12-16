@@ -51,6 +51,7 @@
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/>',
+    select: '<path d="M4 4h4M4 4v4M20 4h-4M20 4v4M4 20h4M4 20v-4M12 10l7 3-3 1-1 3-3-7z"/>',
   };
 
   /** What the left panel offers, in groups, each with the size it starts at on a FIXED page (percent of the page). */
@@ -68,6 +69,7 @@
       { kind: "arcgis/map-layers", name: "Map layers", icon: "layers", w: 20, h: 30 },
       { kind: "arcgis/bookmark", name: "Bookmarks", icon: "bookmark", w: 20, h: 30 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
+      { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
     { group: "Data", items: [
       { kind: "common/table", name: "Table", icon: "table", w: 60, h: 35 },
@@ -77,7 +79,7 @@
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -98,6 +100,10 @@
       case "common/table": return { layersConfig: [], arrangeType: "TABS" };
       case "common/list": return { maxItems: 100, itemsPerPage: 10, direction: "VERTICAL", pageStyle: "SCROLL", space: 10 };
       case "common/chart": return { template: "bar", tools: { cursorEnable: true } };
+      // The Select widget's defaults as the templates write them (format §5.4).
+      case "common/select": return JSON.parse('{"useMap":true,"dataAttributeInfo":{"allowGenerated":false,"dataSourceItems":[]},"mapInfo":{},'
+        + '"interactiveTools":{"tools":["rectangle"],"partiallyWithin":true},"spatialSelection":{"enable":false,"useDataSources":[],'
+        + '"relationships":["Intersects"],"buffer":{"enable":false,"distance":0,"unit":"Meters"}}}');
       // The Filter widget's defaults as the templates write them (format §5.3); its filters are added in its settings.
       case "common/filter": return JSON.parse('{"logicalOperator":"AND","filterItems":[],"arrangeType":"BLOCK","triggerType":"TOGGLE",'
         + '"omitInternalStyle":false,"resetAll":false,"turnOffAll":false,"groupByLayer":false,"custom":false}');
