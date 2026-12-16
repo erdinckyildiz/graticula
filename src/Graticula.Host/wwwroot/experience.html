@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" data-dashboard-embed>
+<head>
+<meta charset="utf-8">
+<!-- First: the reader's language is chosen and its words loaded before anything writes one (ADR-349). -->
+<script src="org-locale.js"></script>
+<script src="i18n.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experience · Graticula</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!--
+  Studio's Experience Builder — ADR-361, by owner decision ("1": our own runtime and builder, in Experience Builder's
+  own format).
+
+  <b>A Web Experience item, drawn from its own configuration.</b> `?id=` names the item. The page reads the published
+  configuration (the item's data) or, with `draft=true` and to someone who may change the item, the draft the builder
+  keeps in the resource `config/config.json` (docs/research/web-experience-format.md §1). Layouts are placed as the format
+  places them; the widgets of ADR-361 §5.4 are drawn, and every other one is a named box whose configuration is kept.
+
+  <b>No inline script</b>, because the console's policy has no `'unsafe-inline'` and
+  `No_console_page_carries_an_inline_script` enforces it. The style block is allowed.
+-->
+
+<script src="session.js"></script>
+<link rel="stylesheet" href="fonts/plex.css">
+<link rel="stylesheet" href="ol.css">
+<script src="ol.js"></script>
+<!-- The dashboard runtime draws an experience's map, table, list and chart (ADR-361 §5.4), in its own styles. -->
+<link rel="stylesheet" href="dashboard.css">
+
+<style>
+  html, body { margin: 0; height: 100%; background: var(--light, #fff); }
+  body { font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 14px; color: var(--dark-800, #2b313a); }
+  /* The theme variables an experience writes its colours with (experience-core.js THEME_NAMES), as Studio's colours:
+     500 is the colour, lower steps mixed toward white, higher toward black. The light scale runs from white to grey. */
+  #xbApp {
+    --primary: #1565d8; --secondary: #f2b82e; --dark: #3b4450; --light: #ffffff; --black: #000000; --white: #ffffff;
+    --primary-100: color-mix(in srgb, var(--primary) 20%, white); --primary-200: color-mix(in srgb, var(--primary) 40%, white); --primary-300: color-mix(in srgb, var(--primary) 60%, white); --primary-400: color-mix(in srgb, var(--primary) 80%, white); --primary-500: var(--primary);
+    --primary-600: color-mix(in srgb, var(--primary) 80%, black); --primary-700: color-mix(in srgb, var(--primary) 60%, black); --primary-800: color-mix(in srgb, var(--primary) 40%, black); --primary-900: color-mix(in srgb, var(--primary) 20%, black);
+    --secondary-100: color-mix(in srgb, var(--secondary) 20%, white); --secondary-200: color-mix(in srgb, var(--secondary) 40%, white); --secondary-300: color-mix(in srgb, var(--secondary) 60%, white); --secondary-400: color-mix(in srgb, var(--secondary) 80%, white); --secondary-500: var(--secondary);
+    --secondary-600: color-mix(in srgb, var(--secondary) 80%, black); --secondary-700: color-mix(in srgb, var(--secondary) 60%, black); --secondary-800: color-mix(in srgb, var(--secondary) 40%, black); --secondary-900: color-mix(in srgb, var(--secondary) 20%, black);
+    --dark-100: color-mix(in srgb, var(--dark) 20%, white); --dark-200: color-mix(in srgb, var(--dark) 40%, white); --dark-300: color-mix(in srgb, var(--dark) 60%, white); --dark-400: color-mix(in srgb, var(--dark) 80%, white); --dark-500: var(--dark);
+    --dark-600: color-mix(in srgb, var(--dark) 80%, black); --dark-700: color-mix(in srgb, var(--dark) 60%, black); --dark-800: color-mix(in srgb, var(--dark) 40%, black); --dark-900: color-mix(in srgb, var(--dark) 20%, black);
+    --light-100: color-mix(in srgb, var(--light) 97%, var(--dark)); --light-200: color-mix(in srgb, var(--light) 93%, var(--dark)); --light-300: color-mix(in srgb, var(--light) 90%, var(--dark)); --light-400: color-mix(in srgb, var(--light) 87%, var(--dark)); --light-500: color-mix(in srgb, var(--light) 83%, var(--dark));
+    --light-600: color-mix(in srgb, var(--light) 80%, var(--dark)); --light-700: color-mix(in srgb, var(--light) 77%, var(--dark)); --light-800: color-mix(in srgb, var(--light) 73%, var(--dark)); --light-900: color-mix(in srgb, var(--light) 70%, var(--dark));
+    --ref-palette-white: var(--white); --ref-palette-neutral-200: var(--light-300);
+    --sys-color-primary-main: var(--primary); --sys-color-primary-dark: var(--primary-700);
+  }
+  /* The app fills the window: header, page, footer. A page in FIT_WINDOW mode fits; another scrolls. */
+  #xbApp { display: flex; flex-direction: column; min-height: 100%; height: 100%; }
+  #xbApp.scrolls { height: auto; }
+  .xbHeader, .xbFooter { flex: 0 0 auto; position: relative; }
+  .xbHeader > .xbLayout, .xbFooter > .xbLayout { height: 100%; }
+  .xbPage { flex: 1 1 auto; position: relative; min-height: 0; }
+  .xbPage > .xbLayout { position: absolute; inset: 0; }
+  #xbApp.scrolls .xbPage > .xbLayout { position: relative; min-height: 100vh; }
+  /* A phone reading a larger layout top to bottom scrolls. */
+  #xbApp.stacked { height: auto; }
+  #xbApp.stacked .xbPage > .xbLayout { position: relative; }
+  .xbStacked { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+  .xbStacked > .xbCell { flex: 0 0 auto; }
+
+  /* Layouts (format §4). */
+  .xbLayout { box-sizing: border-box; }
+  .xbFixed { position: relative; width: 100%; height: 100%; }
+  .xbRow { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: start; width: 100%; height: 100%; }
+  .xbColumn { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .xbFlow, .xbGrid, .xbFlex_row, .xbAccordion { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .xbCell { box-sizing: border-box; min-width: 0; min-height: 0; }
+  .xbCell > .xbWidget { width: 100%; height: 100%; }
+  .xbWidget { box-sizing: border-box; position: relative; overflow: hidden; }
+  .xbInner { width: 100%; height: 100%; }
+
+  /* Widgets. */
+  .xbText { display: flex; flex-direction: column; height: 100%; overflow: auto; overflow-wrap: anywhere; }
+  .xbText p { margin: 0; }
+  .xbImage { display: block; width: 100%; height: 100%; }
+  .xbImage.empty { background: var(--light-300); }
+  .xbButton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: 100%; height: 100%;
+    min-height: 32px; padding: 4px 12px; border: 1px solid var(--primary); border-radius: 4px; background: var(--primary); color: var(--white);
+    font: inherit; text-decoration: none; cursor: pointer; }
+  .xbButton:hover { background: var(--primary-600); }
+  .xbButton:focus-visible { outline: 2px solid var(--dark-800); outline-offset: 2px; }
+  button.xbButton:disabled { cursor: default; opacity: .85; }
+  .xbIcon { width: 16px; height: 16px; }
+  .xbDivider.h { position: absolute; inset: 50% 0 auto 0; border-top: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
+  .xbDivider.v { position: absolute; inset-block: 0; inset-inline-start: 50%; border-inline-start: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
+  .xbEmbed { border: 0; width: 100%; height: 100%; }
+  /* A data widget the dashboard runtime draws fills its cell; its own frame keeps its padding and title line. */
+  .xbDash { width: 100%; height: 100%; }
+  .xbDash > .dbWidget { width: 100%; height: 100%; box-sizing: border-box; }
+  .xbPanel { width: 100%; height: 100%; overflow: auto; background: var(--surface, #fff); padding: 8px; box-sizing: border-box; }
+  .xbSidebar { display: flex; width: 100%; height: 100%; position: relative; }
+  .xbSidebar.down { flex-direction: column; }
+  .xbPane { position: relative; min-width: 0; min-height: 0; overflow: auto; }
+  .xbPane.fills { flex: 1 1 auto; }
+  .xbPane > .xbLayout { min-height: 100%; }
+  .xbSidebar.across > .xbPane.folds { border-inline-end: 1px solid var(--light-500); }
+  .xbSidebar.down > .xbPane.folds { border-bottom: 1px solid var(--light-500); }
+  .xbToggle { position: absolute; z-index: 2; inset-block-start: 50%; inset-inline-start: 0; translate: 0 -50%; width: 20px; height: 48px;
+    border: 1px solid var(--light-500); border-radius: 0 4px 4px 0; background: var(--white); color: var(--dark-800); cursor: pointer; padding: 0; }
+  .xbSidebar.down > .xbToggle { inset-block-start: 0; inset-inline-start: 50%; translate: -50% 0; width: 48px; height: 20px; border-radius: 0 0 4px 4px; }
+  .xbToggle::before { content: "‹"; }
+  .xbToggle[aria-expanded="false"]::before { content: "›"; }
+  .xbToggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+  /* A widget not drawn here yet (ADR-361 §5.4): named, outlined, never mistaken for content. */
+  .xbBox { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; height: 100%; margin: 0;
+    padding: 8px; border: 1px dashed var(--dark-300); border-radius: 4px; background: color-mix(in srgb, var(--light-200) 70%, transparent);
+    color: var(--dark-800); font-size: 12px; overflow: hidden; }
+  .xbBox strong { font-size: 13px; }
+  /* A box too small for its sentence keeps its name. */
+  .xbUnknown { container-type: size; }
+  @container (max-height: 64px) { .xbBox span { display: none; } .xbBox { padding: 2px 6px; } .xbBox strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  .xbBox a { color: var(--primary-700); }
+
+  #xbSays { position: fixed; z-index: 50; inset-block-end: 12px; inset-inline-start: 50%; translate: -50% 0; margin: 0; padding: 8px 14px;
+    border-radius: 6px; background: #22272e; color: #fff; font-size: 13px; max-width: min(640px, 92vw); }
+  #xbSays.bad { background: #8a1c1c; }
+  @media (forced-colors: active) { .xbBox, .xbButton, .xbToggle { border: 1px solid CanvasText; } }
+</style>
+</head>
+<body>
+<div id="xbApp"></div>
+<p id="xbSays" role="status" aria-live="polite" hidden></p>
+<script src="arcade.js" defer></script>
+<script src="arcade-featureset.js" defer></script>
+<script src="dashboard-core.js" defer></script>
+<script src="esri-symbols.js" defer></script>
+<script src="vector-tiles.js" defer></script>
+<script src="dashboard.js" defer></script>
+<script src="experience-core.js" defer></script>
+<script src="experience.js" defer></script>
+</body>
+</html>

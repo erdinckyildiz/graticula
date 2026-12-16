@@ -1,0 +1,346 @@
+/*
+  Studio's Experience Builder runtime, the part with no page in it — ADR-361. It reads a Web Experience item's
+  configuration as docs/research/web-experience-format.md describes it: which layout a page draws at a screen size, where
+  an element of a layout goes, what a widget is, and which of Studio's colours a theme variable is. Written without the
+  DOM so that it runs, and is tested, in Node. One global, GraticulaExperience, because Studio's classic scripts share one
+  namespace.
+*/
+(function (root) {
+  "use strict";
+
+  const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
+
+  // ------------------------------------------------------------------------------------------- screen sizes
+
+  /**
+   * The three sizes an experience keeps a layout for. The widths are INFERRED (ADR-361 §5.5 (e)) until they are
+   * measured from Portal: a phone below 600 px, a tablet below 1024.
+   */
+  const SIZES = ["LARGE", "MEDIUM", "SMALL"];
+  const sizeFor = width => (width < 600 ? "SMALL" : width < 1024 ? "MEDIUM" : "LARGE");
+
+  /**
+   * The layout id a `{ LARGE, MEDIUM, SMALL }` map gives for a size. A size with no entry takes the next larger one's,
+   * then the main size's, then any (format §3: which one Portal takes is still to be measured).
+   */
+  function layoutFor(map, size, mainSize = "LARGE") {
+    if (!isObject(map)) return null;
+    if (map[size]) return map[size];
+    const larger = SIZES.slice(0, Math.max(0, SIZES.indexOf(size))).reverse();
+    for (const s of larger) if (map[s]) return map[s];
+    if (map[mainSize]) return map[mainSize];
+    for (const s of SIZES) if (map[s]) return map[s];
+    const any = Object.values(map).find(v => typeof v === "string");
+    return any || null;
+  }
+
+  // ------------------------------------------------------------------------------------------- reading
+
+  /** The kind a widget's `uri` names: `widgets/common/text/` is `common/text`. */
+  const kindOf = uri => String(uri || "").replace(/^widgets\//, "").replace(/\/+$/, "");
+
+  /** A configuration made safe to walk: every keyed collection an object, whatever the item held. */
+  function read(json) {
+    const c = isObject(json) ? json : {};
+    const obj = k => (isObject(c[k]) ? c[k] : {});
+    const pages = obj("pages");
+    const pageIds = Object.keys(pages);
+    // `pageStructure` is `[{ "page_0": [ { "page_1": [] } ] }, …]`: a page and the pages under it, in menu order.
+    const ordered = [];
+    const walk = list => {
+      if (!Array.isArray(list)) return;
+      for (const p of list) {
+        if (!isObject(p)) continue;
+        for (const [id, under] of Object.entries(p)) {
+          if (pages[id] && !ordered.includes(id)) ordered.push(id);
+          walk(under);
+        }
+      }
+    };
+    walk(c.pageStructure);
+    for (const id of pageIds) if (!ordered.includes(id)) ordered.push(id);
+    const home = ordered.find(id => pages[id].isDefault) || ordered[0] || null;
+    return {
+      raw: c,
+      version: String(c.exbVersion || ""),
+      mainSize: SIZES.includes(c.mainSizeMode) ? c.mainSizeMode : "LARGE",
+      theme: String(c.theme || "themes/default/"),
+      pages, pageOrder: ordered, home,
+      layouts: obj("layouts"), widgets: obj("widgets"), views: obj("views"), sections: obj("sections"),
+      dataSources: obj("dataSources"),
+      header: isObject(c.header) ? c.header : null,
+      footer: isObject(c.footer) ? c.footer : null,
+    };
+  }
+
+  /** The pages a page menu lists, in their order: every page not hidden from it. */
+  const visiblePages = model => model.pageOrder.filter(id => model.pages[id].isVisible !== false);
+
+  /** A layout's elements in drawing order, each with its key; an element the order forgets is drawn after. */
+  function elements(layout) {
+    if (!isObject(layout)) return [];
+    const content = isObject(layout.content) ? layout.content : {};
+    const order = Array.isArray(layout.order) ? layout.order.map(String).filter(k => content[k]) : [];
+    for (const k of Object.keys(content)) if (!order.includes(k)) order.push(k);
+    return order.map(k => ({ key: k, ...content[k] })).filter(e => !e.isPending || e.widgetId);
+  }
+
+  // ------------------------------------------------------------------------------------------- placement
+
+  /** A bbox length as CSS: `"22.4%"` and `"300px"` as they are, a bare number as pixels. */
+  function length(v) {
+    if (v === null || v === undefined || v === "") return null;
+    if (typeof v === "number" && Number.isFinite(v)) return `${v}px`;
+    const s = String(v).trim();
+    if (/^-?\d+(\.\d+)?(px|%|rem|em|vh|vw)$/.test(s)) return s;
+    if (/^-?\d+(\.\d+)?$/.test(s)) return `${s}px`;
+    if (s === "auto") return "auto";
+    return null;
+  }
+
+  /**
+   * Where an element of a FIXED layout goes (format §4): absolutely, by the edges `autoProps` holds, with the size the
+   * bbox gives. Without `autoProps` the left and top edges are held, as an element dragged onto the page is.
+   */
+  function fixedStyle(el) {
+    const b = isObject(el.bbox) ? el.bbox : {};
+    const s = isObject(el.setting) ? el.setting : {};
+    const auto = isObject(s.autoProps) ? s.autoProps : null;
+    const out = { position: "absolute" };
+    const w = length(b.width), hgt = length(b.height);
+    const hold = side => (auto ? auto[side] === true : side === "left" || side === "top");
+    // An edge held is placed by it; a free axis keeps the size. Holding both edges stretches between them.
+    const horizontal = hold("left") && hold("right") ? ["left", "right"] : hold("right") ? ["right"] : ["left"];
+    const vertical = hold("top") && hold("bottom") ? ["top", "bottom"] : hold("bottom") ? ["bottom"] : ["top"];
+    for (const side of horizontal) { const v = length(b[side]); if (v) out[side] = v; }
+    for (const side of vertical) { const v = length(b[side]); if (v) out[side] = v; }
+    if (horizontal.length === 1 && w) out.width = w;
+    if (vertical.length === 1 && hgt) out.height = hgt;
+    // A held edge with no value still needs one, or the element jumps to the corner.
+    if (horizontal.length === 1 && !out[horizontal[0]]) out[horizontal[0]] = "0px";
+    if (vertical.length === 1 && !out[vertical[0]]) out[vertical[0]] = "0px";
+    if (s.hCenter) { delete out.left; delete out.right; out.left = "50%"; out.transform = "translateX(-50%)"; }
+    if (s.vCenter) { delete out.top; delete out.bottom; out.top = "50%"; out.transform = `${out.transform ? out.transform + " " : ""}translateY(-50%)`; }
+    return out;
+  }
+
+  /**
+   * A FIXED layout read top to bottom, for a phone the page has no layout of its own for (ADR-361 §5.5, INFERRED (g)):
+   * its elements in reading order — by their top edge, then their left — each the full width and as tall as it was,
+   * a percentage of the page's height read as one of the window's, never under 120 px.
+   */
+  function stacked(layout) {
+    const at = (b, side) => { const v = parseFloat(isObject(b) ? b[side] : NaN); return Number.isFinite(v) ? v : 0; };
+    return elements(layout).map(el => {
+      const b = isObject(el.bbox) ? el.bbox : {};
+      const top = isObject(el.setting) && isObject(el.setting.autoProps) && el.setting.autoProps.bottom && !el.setting.autoProps.top
+        ? 100 - at(b, "bottom") - at(b, "height") : at(b, "top");
+      const hgt = String(b.height ?? "");
+      const height = /%$/.test(hgt) ? `max(120px, ${parseFloat(hgt)}vh)` : length(b.height) || "240px";
+      return { el, top, left: at(b, "left"), height };
+    }).sort((a, b) => a.top - b.top || a.left - b.left).map(x => ({ ...x.el, stackHeight: x.height }));
+  }
+
+  /** A ROW element: a span of the row's twelve columns, from `bbox.left`, with its height (format §4). */
+  function rowStyle(el) {
+    const b = isObject(el.bbox) ? el.bbox : {};
+    const s = isObject(el.setting) ? el.setting : {};
+    const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+    const left = clamp(Math.round(Number(b.left) || 0), 0, 11);
+    const span = clamp(Math.round(Number(b.width) || 12), 1, 12 - left);
+    const out = { gridColumn: `${left + 1} / span ${span}` };
+    const hgt = length(b.height);
+    if (s.heightMode === "fit" || s.heightMode === "FIT") out.alignSelf = "stretch";
+    else if (hgt && hgt !== "auto") out.height = hgt;
+    return out;
+  }
+
+  /** A COLUMN element: stacked, with its height, and its width when it is not the column's. */
+  function columnStyle(el) {
+    const b = isObject(el.bbox) ? el.bbox : {};
+    const out = {};
+    const hgt = length(b.height), w = length(b.width);
+    if (hgt && hgt !== "auto") out.height = hgt;
+    if (w && w !== "auto" && w !== "100%") out.width = w;
+    out.flex = "none";
+    return out;
+  }
+
+  /** `{ number: [t, r, b, l], unit }` as CSS padding. */
+  function padding(p) {
+    if (!isObject(p) || !Array.isArray(p.number)) return null;
+    const unit = /^(px|%|rem|em)$/.test(p.unit) ? p.unit : "px";
+    const n = p.number.slice(0, 4).map(x => (Number.isFinite(Number(x)) ? Number(x) : 0));
+    while (n.length < 4) n.push(n.length === 1 ? n[0] : n.length === 2 ? n[0] : n[1] ?? 0);
+    return n.map(x => `${x}${unit}`).join(" ");
+  }
+
+  /** A layout widget's space between elements: a number, or `{ distance, unit }`. */
+  function space(v) {
+    if (typeof v === "number" && Number.isFinite(v)) return `${v}px`;
+    if (isObject(v) && Number.isFinite(Number(v.distance))) return `${Number(v.distance)}${/^(px|%|rem|em)$/.test(v.unit) ? v.unit : "px"}`;
+    return "10px";
+  }
+
+  // ------------------------------------------------------------------------------------------- theme
+
+  /**
+   * The theme variables a configuration writes its colours with (format §2): the forty-one names the seventy templates
+   * use. experience.html defines each, as Studio's colours mixed toward white and black, so that an author's
+   * `var(--dark-800)` lands on a colour of the same weight. The values are Studio's, not Esri's.
+   */
+  const THEME_NAMES = ["primary", "secondary", "dark", "light", "black", "white",
+    ...["primary", "secondary", "dark", "light"].flatMap(n => [100, 200, 300, 400, 500, 600, 700, 800, 900].map(s => `${n}-${s}`)),
+    "ref-palette-white", "ref-palette-neutral-200", "sys-color-primary-main", "sys-color-primary-dark"];
+
+  // ------------------------------------------------------------------------------------------- widgets
+
+  /** The widgets ADR-361 §5.4 draws, by kind; every other kind is drawn as a named box and kept as it came. */
+  const FIRST_SET = new Set([
+    "layout/fixed", "layout/row", "layout/column", "layout/sidebar",
+    "common/text", "common/image", "common/button", "common/divider", "common/embed",
+    "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
+    "common/table", "common/list", "common/chart",
+  ]);
+
+  /** A widget's kind as a reader would name it, for a box saying it is not drawn here yet. */
+  function kindName(kind) {
+    const last = String(kind || "").split("/").pop() || "widget";
+    const named = { "arcgis-map": "Map", "map-layers": "Map layers", "feature-info": "Feature info", "basemap-gallery": "Basemap gallery",
+      "fly-controller": "Fly controller", "feature-report": "Survey123", "add-data": "Add data", "near-me": "Near me" };
+    return named[last] || last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, " ");
+  }
+
+  /** The layout a widget holds in a slot (`DEFAULT`, `FIRST`, `SECOND`) at a size. */
+  function widgetLayout(widget, slot, size, mainSize) {
+    const layouts = isObject(widget && widget.layouts) ? widget.layouts : {};
+    return layoutFor(layouts[slot], size, mainSize);
+  }
+
+  /** `${appResourceUrl}` in an image's address, as the item's resources (format §1). */
+  function resourceUrl(url, itemId) {
+    const s = String(url || "");
+    return s.replace(/\$\{appResourceUrl\}/g, `/sharing/rest/content/items/${encodeURIComponent(itemId || "")}/resources`);
+  }
+
+  // ------------------------------------------------------------------------------------------- data widgets
+
+  /**
+   * The data source a widget reads, as the dashboard runtime names one (ADR-320, dashboards-item-format.md §4). An
+   * experience names a layer of a web map as `<web map's data source>-<operational layer id>` (format §5.2); a feature
+   * layer item as its own data source with `itemId` and, perhaps, `layerId`. Null for what is neither.
+   */
+  function layerSource(model, use) {
+    const id = String((use && (use.mainDataSourceId || use.dataSourceId)) || "");
+    if (!id) return null;
+    const all = model.dataSources;
+    const own = all[id];
+    if (own && own.type === "FEATURE_LAYER" && own.itemId) return { type: "itemDataSource", itemId: own.itemId, layerId: Number(own.layerId) || 0 };
+    const rootId = (use && use.rootDataSourceId && all[use.rootDataSourceId]) ? use.rootDataSourceId
+      : Object.keys(all).filter(k => id.startsWith(k + "-")).sort((a, b) => b.length - a.length)[0];
+    const root = rootId ? all[rootId] : null;
+    if (!root || !root.itemId) return null;
+    const rest = id.slice(rootId.length + 1);
+    if (root.type === "WEB_MAP" && rest) return { type: "layerDataSource", itemId: root.itemId, layerId: rest };
+    if (root.type === "FEATURE_SERVICE" && rest !== "") return { type: "itemDataSource", itemId: root.itemId, layerId: Number(rest) || 0 };
+    return null;
+  }
+
+  /** The web map a map widget shows: its data source's item (format §5.1). */
+  function webMapOf(model, widget) {
+    const c = isObject(widget.config) ? widget.config : {};
+    const uses = Array.isArray(widget.useDataSources) ? widget.useDataSources : [];
+    const ids = [c.initialMapDataSourceID, ...uses.map(u => u && u.dataSourceId)].filter(Boolean);
+    for (const id of ids) {
+      const ds = model.dataSources[id];
+      if (ds && ds.type === "WEB_MAP" && ds.itemId) return ds.itemId;
+    }
+    return null;
+  }
+
+  /** The map widgets of an experience a widget follows (`useMapWidgetIds`), the first drawn one first. */
+  const mapsOf = widget => (Array.isArray(widget.useMapWidgetIds) ? widget.useMapWidgetIds.filter(id => typeof id === "string") : []);
+
+  /**
+   * An experience's data widgets written as a dashboard the dashboard runtime draws (ADR-361 §5.4): each widget keeps its
+   * id, so the experience asks for it by the id it already has. Answers `{ raw, drawn: Set, panels: Map }`: the dashboard
+   * JSON, which ids it holds, and the widgets drawn as a map's panel (legend, layer list, bookmarks, search).
+   */
+  function toDashboard(model) {
+    const widgets = [];
+    const drawn = new Set();
+    const panels = new Map();
+    const main = (source, extra = {}) => ({ type: "serviceDataset", name: "main", dataSource: source, ...extra });
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w)) continue;
+      const kind = kindOf(w.uri);
+      const c = isObject(w.config) ? w.config : {};
+      const name = typeof w.label === "string" ? w.label : "";
+      if (kind === "arcgis/arcgis-map") {
+        const itemId = webMapOf(model, w);
+        if (!itemId) continue;
+        const tools = isObject(c.toolConfig) ? c.toolConfig : {};
+        const mapTools = [];
+        if (tools.canSearch) mapTools.push({ type: "searchTool" });
+        if (tools.canBaseMap) mapTools.push({ type: "basemapGalleryTool" });
+        if (tools.canLayers || tools.canMapLayers) mapTools.push({ type: "mapContentsTool" });
+        if (tools.canLegend) mapTools.push({ type: "legendTool" });
+        widgets.push({ type: "mapWidget", id, name, caption: "", itemId, mapTools, showNavigation: tools.canZoom !== false, showPopup: true });
+        drawn.add(id);
+      } else if (kind === "common/table") {
+        const layers = Array.isArray(c.layersConfig) ? c.layersConfig.filter(isObject) : [];
+        const first = layers[0];
+        const source = first ? layerSource(model, first.useDataSource) : null;
+        if (!source) continue;
+        const fields = Array.isArray(first.tableFields) ? first.tableFields.filter(f => isObject(f) && typeof f.name === "string") : [];
+        widgets.push({ type: "tableWidget", id, name, caption: "", datasets: [main(source, { outFields: ["*"], maxFeatures: 2000 })],
+          columnSettings: fields.map(f => ({ fieldName: f.name, title: f.alias || f.name, visible: f.visible !== false })) });
+        drawn.add(id);
+      } else if (kind === "common/list") {
+        const uses = Array.isArray(w.useDataSources) ? w.useDataSources : [];
+        const source = layerSource(model, uses[0]);
+        if (!source) continue;
+        const order = Array.isArray(c.sorts) ? c.sorts : [];
+        widgets.push({ type: "listWidget", id, name, caption: "", text: "",
+          datasets: [main(source, { outFields: ["*"], maxFeatures: Number(c.maxItems) || 100,
+            orderByFields: order.filter(isObject).map(s => `${s.fieldName || s.field || ""} ${String(s.order || "ASC").toUpperCase()}`).filter(s => s.trim().length > 4) })] });
+        drawn.add(id);
+      } else if (kind === "common/chart") {
+        const chart = isObject(c.webChart) ? c.webChart : null;
+        const uses = Array.isArray(w.useDataSources) ? w.useDataSources : [];
+        const source = layerSource(model, uses[0]);
+        if (!chart || !source) continue;
+        const q = isObject(chart.dataSource) && isObject(chart.dataSource.query) ? chart.dataSource.query : {};
+        const series = Array.isArray(chart.series) ? chart.series.filter(isObject) : [];
+        const pie = series.length && series[0].type === "pieSeries";
+        widgets.push({ type: pie ? "pieChartWidget" : "serialChartWidget", id, name, caption: "", categoryType: "groupByValues",
+          category: { fieldName: (q.groupByFieldsForStatistics || [])[0] || (series[0] && series[0].x) || "" },
+          chartConfig: chart,
+          datasets: [main(source, {
+            groupByFields: Array.isArray(q.groupByFieldsForStatistics) ? q.groupByFieldsForStatistics : [],
+            statisticDefinitions: Array.isArray(q.outStatistics) ? q.outStatistics : [],
+            orderByFields: Array.isArray(q.orderByFields) ? q.orderByFields : [],
+          })] });
+        drawn.add(id);
+      } else if (kind === "arcgis/legend" || kind === "arcgis/map-layers" || kind === "arcgis/bookmark" || kind === "common/search") {
+        const map = mapsOf(w)[0] || null;
+        const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search" }[kind.split("/")[1]];
+        if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null });
+      }
+    }
+    const raw = {
+      version: "4.30.0", authoringApp: "graticula-experience", timeZone: "system",
+      desktopView: { type: "desktop", widgets,
+        layout: { type: "dockingLayout", rootElement: { type: "stackLayoutElement", id: "xb-root", orientation: "col", width: 1, height: 1,
+          elements: widgets.map(w => ({ type: "itemLayoutElement", id: `xb-${w.id}`, widgetId: w.id, width: 1, height: 1 })) } } },
+    };
+    return { raw, drawn, panels };
+  }
+
+  const api = {
+    SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
+    space, THEME_NAMES, FIRST_SET, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked,
+  };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.GraticulaExperience = api;
+})(typeof window !== "undefined" ? window : globalThis);

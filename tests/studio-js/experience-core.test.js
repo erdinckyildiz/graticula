@@ -1,0 +1,138 @@
+// Studio's Experience Builder runtime, the part with no page in it (ADR-361). Shapes as docs/research/web-experience-format.md
+// describes them, written by hand; no value is copied from an Esri template or a portal item.
+// Run: node --test tests/studio-js
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+const X = require(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "experience-core.js"));
+
+test("a size with no layout of its own takes the next larger one's, then the main size's", () => {
+  assert.equal(X.layoutFor({ LARGE: "a", MEDIUM: "b", SMALL: "c" }, "SMALL"), "c");
+  assert.equal(X.layoutFor({ LARGE: "a", MEDIUM: "b" }, "SMALL"), "b");
+  assert.equal(X.layoutFor({ LARGE: "a" }, "MEDIUM"), "a");
+  assert.equal(X.layoutFor({ SMALL: "c" }, "LARGE", "SMALL"), "c");
+  assert.equal(X.layoutFor(null, "LARGE"), null);
+});
+
+test("the window's width chooses the size", () => {
+  assert.equal(X.sizeFor(390), "SMALL");
+  assert.equal(X.sizeFor(900), "MEDIUM");
+  assert.equal(X.sizeFor(1440), "LARGE");
+});
+
+test("pages are read in pageStructure's order, pages under a page after it, and the default page is home", () => {
+  const m = X.read({
+    pages: { a: { id: "a" }, b: { id: "b", isDefault: true }, c: { id: "c" }, d: { id: "d", isVisible: false } },
+    pageStructure: [{ b: [{ c: [] }] }, { a: [] }],
+  });
+  assert.deepEqual(m.pageOrder, ["b", "c", "a", "d"]);
+  assert.equal(m.home, "b");
+  assert.deepEqual(X.visiblePages(m), ["b", "c", "a"]);
+});
+
+test("a layout's elements come in its order, the forgotten ones after, and an empty pending slot is left out", () => {
+  const els = X.elements({ order: ["2", "0"], content: { 0: { widgetId: "w0" }, 1: { widgetId: "w1" }, 2: { widgetId: "w2" }, 3: { isPending: true } } });
+  assert.deepEqual(els.map(e => e.widgetId), ["w2", "w0", "w1"]);
+});
+
+test("a FIXED element is held by the edges autoProps names, and keeps its size on a free axis", () => {
+  const leftTop = X.fixedStyle({ bbox: { left: "10%", top: "5%", width: "30%", height: "20%", right: "60%", bottom: "75%" } });
+  assert.deepEqual(leftTop, { position: "absolute", left: "10%", top: "5%", width: "30%", height: "20%" });
+  const rightBottom = X.fixedStyle({ bbox: { right: "2%", bottom: "3%", width: "100px", height: "40px" }, setting: { autoProps: { right: true, bottom: true } } });
+  assert.deepEqual(rightBottom, { position: "absolute", right: "2%", bottom: "3%", width: "100px", height: "40px" });
+  const stretched = X.fixedStyle({ bbox: { left: "0%", right: "0%", top: "0%", height: "50%" }, setting: { autoProps: { left: true, right: true, top: true } } });
+  assert.deepEqual(stretched, { position: "absolute", left: "0%", right: "0%", top: "0%", height: "50%" });
+});
+
+test("a ROW element spans the row's twelve columns from its left, never past the end", () => {
+  assert.deepEqual(X.rowStyle({ bbox: { left: 0, width: 9, height: "400px" } }), { gridColumn: "1 / span 9", height: "400px" });
+  assert.deepEqual(X.rowStyle({ bbox: { left: 10, width: 6 } }), { gridColumn: "11 / span 2" });
+  assert.deepEqual(X.rowStyle({ bbox: { left: 3, width: 3 }, setting: { heightMode: "fit" } }), { gridColumn: "4 / span 3", alignSelf: "stretch" });
+});
+
+test("lengths, padding and space are read in each of the shapes the format writes them", () => {
+  assert.equal(X.length(311), "311px");
+  assert.equal(X.length("22.4%"), "22.4%");
+  assert.equal(X.length("calc(1px)"), null);
+  assert.equal(X.padding({ number: [5, 10, 5, 10], unit: "px" }), "5px 10px 5px 10px");
+  assert.equal(X.space(10), "10px");
+  assert.equal(X.space({ distance: 20, unit: "px" }), "20px");
+});
+
+test("a phone reads a FIXED layout top to bottom, then left to right, a bottom-held element by where it ends up", () => {
+  const order = X.stacked({ content: {
+    a: { widgetId: "map", bbox: { left: "0%", top: "0%", height: "60%" } },
+    b: { widgetId: "side", bbox: { left: "62%", top: "0%", height: "100%" } },
+    c: { widgetId: "table", bbox: { left: "0%", bottom: "0%", height: "38%" }, setting: { autoProps: { left: true, bottom: true } } },
+  }, order: ["c", "b", "a"] });
+  assert.deepEqual(order.map(e => e.widgetId), ["map", "side", "table"]);
+  assert.equal(order[0].stackHeight, "max(120px, 60vh)");
+});
+
+test("experience.html gives a colour to every theme variable the templates use", () => {
+  const fs = require("node:fs");
+  const page = fs.readFileSync(path.join(__dirname, "..", "..", "src", "Graticula.Host", "wwwroot", "experience.html"), "utf8");
+  for (const name of X.THEME_NAMES) assert.match(page, new RegExp(`--${name}:`), name);
+  for (const name of ["dark-800", "light-400", "secondary-100", "ref-palette-neutral-200", "sys-color-primary-dark"]) assert.ok(X.THEME_NAMES.includes(name), name);
+});
+
+const MODEL = X.read({
+  pages: { p: { id: "p", layout: { LARGE: "l" } } },
+  dataSources: {
+    ds1: { id: "ds1", type: "WEB_MAP", itemId: "map0001" },
+    fl: { id: "fl", type: "FEATURE_LAYER", itemId: "item0002", layerId: 3 },
+  },
+  widgets: {
+    m: { id: "m", uri: "widgets/arcgis/arcgis-map/", config: { toolConfig: { canZoom: true, canSearch: true } }, useDataSources: [{ dataSourceId: "ds1" }] },
+    tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" },
+      tableFields: [{ name: "a", alias: "A" }, { name: "b", visible: false }] }] } },
+    ch: { id: "ch", uri: "widgets/common/chart/", useDataSources: [{ dataSourceId: "fl" }], config: { webChart: {
+      dataSource: { query: { groupByFieldsForStatistics: ["kind"], outStatistics: [{ statisticType: "count", onStatisticField: "oid", outStatisticFieldName: "n" }] } },
+      series: [{ type: "pieSeries", x: "kind", y: "n" }] } } },
+    lg: { id: "lg", uri: "widgets/arcgis/legend/", useMapWidgetIds: ["m"], config: {} },
+    bm: { id: "bm", uri: "widgets/arcgis/bookmark/", useMapWidgetIds: ["m"], config: { bookmarks: [{ name: "One", extent: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } }] } },
+    tx: { id: "tx", uri: "widgets/common/text/", config: { text: "<p>hi</p>" } },
+  },
+});
+
+test("a layer of a web map is named as the dashboard runtime names one, and so is a feature layer item", () => {
+  assert.deepEqual(X.layerSource(MODEL, { dataSourceId: "ds1-op-7" }), { type: "layerDataSource", itemId: "map0001", layerId: "op-7" });
+  assert.deepEqual(X.layerSource(MODEL, { dataSourceId: "fl" }), { type: "itemDataSource", itemId: "item0002", layerId: 3 });
+  assert.equal(X.layerSource(MODEL, { dataSourceId: "nowhere-1" }), null);
+});
+
+test("the map, table and chart become dashboard widgets with the experience's ids; legend and bookmarks become the map's panels", () => {
+  const { raw, drawn, panels } = X.toDashboard(MODEL);
+  assert.deepEqual([...drawn].sort(), ["ch", "m", "tb"]);
+  const byId = Object.fromEntries(raw.desktopView.widgets.map(w => [w.id, w]));
+  assert.equal(byId.m.type, "mapWidget");
+  assert.equal(byId.m.itemId, "map0001");
+  assert.deepEqual(byId.m.mapTools, [{ type: "searchTool" }]);
+  assert.equal(byId.tb.type, "tableWidget");
+  assert.deepEqual(byId.tb.datasets[0].dataSource, { type: "layerDataSource", itemId: "map0001", layerId: "op-7" });
+  assert.deepEqual(byId.tb.columnSettings, [{ fieldName: "a", title: "A", visible: true }, { fieldName: "b", title: "b", visible: false }]);
+  assert.equal(byId.ch.type, "pieChartWidget");
+  assert.deepEqual(byId.ch.datasets[0].groupByFields, ["kind"]);
+  assert.equal(byId.ch.datasets[0].statisticDefinitions[0].outStatisticFieldName, "n");
+  assert.equal(byId.ch.chartConfig.series[0].type, "pieSeries");
+  assert.deepEqual(panels.get("lg"), { kind: "legend", mapId: "m", bookmarks: null });
+  assert.equal(panels.get("bm").kind, "bookmarks");
+  assert.equal(panels.get("bm").bookmarks[0].name, "One");
+  assert.equal(raw.desktopView.layout.rootElement.elements.length, 3);
+});
+
+test("the widgets ADR-361 draws are the first set; a share widget is not", () => {
+  assert.ok(X.FIRST_SET.has("common/text"));
+  assert.ok(X.FIRST_SET.has("arcgis/arcgis-map"));
+  assert.ok(!X.FIRST_SET.has("common/share"));
+  assert.equal(X.kindOf("widgets/common/share/"), "common/share");
+  assert.equal(X.kindName("arcgis/arcgis-map"), "Map");
+  assert.equal(X.kindName("common/feature-report"), "Survey123");
+});
+
+test("an image kept with the item is addressed through its resources", () => {
+  assert.equal(X.resourceUrl("${appResourceUrl}/images/widget_1/a.png", "abc"), "/sharing/rest/content/items/abc/resources/images/widget_1/a.png");
+});

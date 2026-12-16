@@ -14,6 +14,13 @@
   const QUERY = new URLSearchParams(location.search);
   const ITEM_ID = (QUERY.get("id") || "").trim();
   const PHONE = window.matchMedia("(max-width: 760px)");
+  /**
+   * <b>Embedded, for the Experience runtime (ADR-361).</b> A page that marks its root `data-dashboard-embed` has no
+   * dashboard of its own: nothing starts, and the page asks for widgets one at a time through `embed` and `drawInto`,
+   * written in this runtime's own JSON. An experience's map, table, list and chart are drawn by the code that draws a
+   * dashboard's, rather than by a second copy of it.
+   */
+  const EMBEDDED = document.documentElement.hasAttribute("data-dashboard-embed");
 
   // --------------------------------------------------------------------------------------------- the session
 
@@ -361,6 +368,7 @@
 
   function say(text, bad = false) {
     const p = $("dbSays");
+    if (!p) { if (EMBEDDED && typeof state.onSay === "function") state.onSay(text, bad); return; }
     p.textContent = text;
     p.classList.toggle("bad", !!bad);
   }
@@ -692,7 +700,7 @@
   // A phone and a desktop are different views of a dashboard that has a mobile one: crossing the line redraws it. The
   // selections belong to the view's own widgets, so they start again.
   PHONE.addEventListener("change", () => {
-    if (!state.raw || state.designing) return;
+    if (!state.raw || state.designing || EMBEDDED) return;
     // A side panel moves between the side and the Filters button; its selections stay.
     if (!state.raw.mobileView) { if (state.model && state.model.side) render(); return; }
     state.selections = {};
@@ -1156,7 +1164,7 @@
       }
     }
   }
-  window.addEventListener("hashchange", () => { if (!state.designing) followAddress(false); });
+  window.addEventListener("hashchange", () => { if (!state.designing && !EMBEDDED) followAddress(false); });
 
   /** Takes the URL parameters this dashboard reads out of the address, without a reload or a history entry. */
   function dropAddressFilters() {
@@ -2871,7 +2879,7 @@
     }
   }
 
-  $("dbRefresh").addEventListener("click", async () => {
+  $("dbRefresh")?.addEventListener("click", async () => {
     say("Refreshing…");
     layerInfos.clear();
     const results = await loadAll([...state.model.widgets.values()].filter(w => w.type !== "mapWidget"));
@@ -2902,12 +2910,12 @@
     button.tabIndex = extra ? 0 : -1;
   }
 
-  $("dbFiltersToggle").addEventListener("click", () => {
+  $("dbFiltersToggle")?.addEventListener("click", () => {
     const toggle = $("dbFiltersToggle");
     toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
   });
 
-  $("dbClear").addEventListener("click", async () => {
+  $("dbClear")?.addEventListener("click", async () => {
     const sources = new Set([...Object.keys(state.selections), ...Object.keys(state.defaults || {})]);
     const defaults = state.defaults || {};
     // Back to where the dashboard opened: the selectors' defaults are chosen again, everything else cleared.
@@ -2940,11 +2948,57 @@
     return frame;
   }
 
+  /**
+   * The embedded page's start (ADR-361): the host's item and a dashboard JSON made from its widgets, read as `render`
+   * would read them, and nothing drawn until `drawInto` asks.
+   */
+  function embed({ item, raw, me = null, manages = false, onSay = null }) {
+    for (const t of state.timers) clearInterval(t);
+    state.timers = [];
+    state.drawn.clear();
+    state.maps.clear();
+    state.item = item;
+    state.raw = raw;
+    state.me = me;
+    state.manages = manages;
+    state.onSay = onSay;
+    state.selections = {};
+    state.model = D.read(state.raw, { mobile: false });
+    state.wiring = D.wiring(state.model);
+  }
+
+  /** One widget of the embedded dashboard drawn into `host`, filling it; the frame is answered. */
+  function drawInto(id, host) {
+    const frame = preview(id, host);
+    if (frame) frame.classList.add("dbEmbedded");
+    return frame;
+  }
+
+  /** A map tool's panel drawn into `host` for a map drawn here: legend, layers, bookmarks or search (ADR-361 §5.4). */
+  async function drawPanel(kind, mapId, host, options = {}) {
+    const ctx = await state.maps.get(mapId);
+    if (!ctx) return false;
+    const draw = { legend: legendPanel, layers: layersPanel, bookmarks: bookmarksPanel, search: searchPanel }[kind];
+    if (!draw) return false;
+    // An experience's bookmark widget keeps its own bookmarks rather than the web map's (web-experience-format.md §5.1).
+    draw(kind === "bookmarks" && Array.isArray(options.bookmarks) ? { ...ctx, webmap: { ...ctx.webmap, bookmarks: options.bookmarks } } : ctx, host);
+    return true;
+  }
+
+  /** A map drawn here framed on an extent in its own spatial reference: an experience's initial map state. */
+  async function fitMap(mapId, extent) {
+    const ctx = await state.maps.get(mapId);
+    const box = ctx && extentInMap(extent);
+    if (box) ctx.map.getView().fit(box);
+    return !!box;
+  }
+
   const page = {
     state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
+    embed, drawInto, drawPanel, fitMap,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;
 
-  start();
+  if (!EMBEDDED) start();
 })();

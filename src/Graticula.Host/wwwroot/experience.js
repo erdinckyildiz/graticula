@@ -1,0 +1,490 @@
+/*
+  Studio's Experience Builder runtime — ADR-361. The page around experience-core.js: it reads a Web Experience item,
+  chooses the page and the screen size, draws each layout as the format places it and each widget of ADR-361 §5.4 it
+  can draw, and shows every other widget as a named box. Everything is inside one function, leaving one global
+  (GraticulaExperiencePage) for the builder, because Studio's classic scripts share one namespace.
+*/
+(function () {
+  "use strict";
+
+  const X = window.GraticulaExperience;
+  const D = window.GraticulaDashboard;
+  const Dash = window.GraticulaDashboardPage;
+  const $ = id => document.getElementById(id);
+  const h = D.escapeHtml;
+  // English, filled in; i18n.js translates what reaches the page, patterns included, as on every Studio page.
+  const t = (s, ...a) => String(s).replace(/\{(\d+)\}/g, (m, i) => (a[i] ?? m));
+  const QUERY = new URLSearchParams(location.search);
+  const ITEM_ID = (QUERY.get("id") || "").trim();
+  const WANT_DRAFT = QUERY.get("draft") === "true";
+
+  // --------------------------------------------------------------------------------------------- the session
+
+  let token = (() => { try { return sessionStorage.getItem("gis-token"); } catch { return null; } })();
+
+  /** Trades the browsing cookie for a token of this tab's own, as the map viewer and dashboards do (ADR-023 §4c). */
+  async function exchangeSession() {
+    try {
+      const r = await fetch("/rest/auth/session", { method: "POST", credentials: "same-origin" });
+      if (!r.ok) return false;
+      const body = await r.json();
+      if (!body || typeof body.token !== "string" || !body.token) return false;
+      token = body.token;
+      try { sessionStorage.setItem("gis-token", token); } catch { /* private mode */ }
+      return true;
+    } catch { return false; }
+  }
+
+  /** A request to this server; ArcGIS refusals inside a 200 fail as an HTTP error does. The token goes nowhere else. */
+  async function api(url, params = null, options = {}) {
+    const headers = { Accept: "application/json" };
+    let where = null;
+    try { where = new URL(url, location.href); } catch { /* not an address */ }
+    const own = !where || where.origin === location.origin;
+    if (token && own) headers.Authorization = "Bearer " + token;
+    let target = url;
+    const init = { headers, method: options.method || "GET", credentials: own ? "same-origin" : "omit" };
+    if (params) {
+      const body = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, String(v));
+      const text = body.toString();
+      if (init.method === "GET" && text.length + url.length < 1800) target = `${url}${url.includes("?") ? "&" : "?"}${text}`;
+      else { init.method = "POST"; init.body = body; headers["Content-Type"] = "application/x-www-form-urlencoded"; }
+    }
+    const response = await fetch(target, init);
+    const raw = await response.text();
+    let body = null;
+    try { body = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
+    const envelope = body && typeof body === "object" && body.error;
+    if (!response.ok || envelope) {
+      const failure = new Error((envelope && envelope.message) || `${response.status} ${response.statusText || ""}`.trim());
+      failure.status = (envelope && Number(envelope.code)) || response.status;
+      throw failure;
+    }
+    return body;
+  }
+
+  // --------------------------------------------------------------------------------------------- the page state
+
+  const state = {
+    item: null,       // the portal item
+    raw: null,        // the configuration drawn: the published one, or the draft
+    draft: false,     // whether `raw` is the draft
+    model: null,      // X.read(raw)
+    page: null,       // the page drawn
+    size: null,       // the screen size drawn
+    me: null,
+    manages: false,
+    designing: false,
+    onRendered: null, // the builder's hook: the page was drawn again
+  };
+
+  function say(text, bad = false) {
+    const line = $("xbSays");
+    line.textContent = text ? t(text) : "";
+    line.classList.toggle("bad", !!bad);
+    line.hidden = !text;
+  }
+
+  // --------------------------------------------------------------------------------------------- colours
+
+  /** A colour from the configuration, kept only if it is a colour: a theme variable, hex, rgb(a) or hsl(a), or a name. */
+  function colour(c) {
+    const s = String(c || "").trim();
+    if (/^var\(--[a-z0-9-]+\)$/i.test(s) || /^#[0-9a-f]{3,8}$/i.test(s) || /^(rgb|hsl)a?\([\d\s.,%/]+\)$/i.test(s) || /^[a-z]{3,20}$/i.test(s)) return s;
+    return "";
+  }
+
+  // --------------------------------------------------------------------------------------------- layouts
+
+  const styleOf = (el, css) => { for (const [k, v] of Object.entries(css)) if (v !== null && v !== undefined) el.style[k] = v; };
+
+  /**
+   * One layout drawn into `host`: FIXED places each element on the host's area, ROW on twelve columns, COLUMN stacks;
+   * a layout type not read yet stacks too, so nothing in it is lost (format §4). `owner` is the layout widget's config.
+   */
+  function drawLayout(layoutId, host, owner = null, stack = false) {
+    const layout = state.model.layouts[layoutId];
+    const type = layout && layout.type ? String(layout.type) : "FIXED";
+    if (stack && type === "FIXED") return drawStacked(layout, layoutId, host);
+    host.classList.add("xbLayout", `xb${type.charAt(0)}${type.slice(1).toLowerCase()}`);
+    host.dataset.layout = layoutId || "";
+    host.dataset.layoutType = type;
+    if (!layout) return host;
+    const cfg = owner && owner.config ? owner.config : {};
+    const pad = X.padding((cfg.style && cfg.style.padding) || (layout.setting && layout.setting.padding));
+    if (pad) host.style.padding = pad;
+    if (type === "ROW" || type === "COLUMN") host.style.gap = X.space(cfg.space);
+    if (type === "COLUMN" && cfg.style) {
+      const just = { "flex-start": "flex-start", "flex-end": "flex-end", center: "center", "space-between": "space-between", "space-around": "space-around" };
+      if (just[cfg.style.justifyContent]) host.style.justifyContent = just[cfg.style.justifyContent];
+      if (["stretch", "flex-start", "flex-end", "center"].includes(cfg.style.alignItems)) host.style.alignItems = cfg.style.alignItems;
+    }
+    for (const el of X.elements(layout)) {
+      if (el.type && el.type !== "WIDGET" && !el.widgetId) continue;
+      const cell = document.createElement("div");
+      cell.className = "xbCell";
+      cell.dataset.key = el.key;
+      if (type === "FIXED") styleOf(cell, X.fixedStyle(el));
+      else if (type === "ROW") styleOf(cell, X.rowStyle(el));
+      else if (type === "COLUMN") styleOf(cell, X.columnStyle(el));
+      if (el.widgetId) cell.appendChild(drawWidget(el.widgetId));
+      host.appendChild(cell);
+    }
+    return host;
+  }
+
+  /** A FIXED layout read top to bottom at full width, for a phone the page has no layout for (X.stacked). */
+  function drawStacked(layout, layoutId, host) {
+    host.classList.add("xbLayout", "xbStacked");
+    host.dataset.layout = layoutId || "";
+    host.dataset.layoutType = "FIXED";
+    for (const el of X.stacked(layout)) {
+      if (!el.widgetId) continue;
+      const cell = document.createElement("div");
+      cell.className = "xbCell";
+      cell.dataset.key = el.key;
+      cell.style.height = el.stackHeight;
+      cell.appendChild(drawWidget(el.widgetId));
+      host.appendChild(cell);
+    }
+    return host;
+  }
+
+  // --------------------------------------------------------------------------------------------- widgets
+
+  const DRAW = {};
+
+  /** The frame every widget is drawn in, carrying its id and kind for the builder. */
+  function drawWidget(id) {
+    const widget = state.model.widgets[id];
+    const frame = document.createElement("div");
+    frame.className = "xbWidget";
+    frame.dataset.widget = id;
+    if (!widget) {
+      frame.classList.add("xbMissing");
+      frame.innerHTML = `<p class="xbBox">${h(t("A widget this experience names is not in it."))}</p>`;
+      return frame;
+    }
+    const kind = X.kindOf(widget.uri);
+    frame.dataset.kind = kind;
+    if (state.dash && state.dash.drawn.has(id)) return drawData(id, widget, kind, frame);
+    if (state.dash && state.dash.panels.has(id)) return drawMapPanel(id, frame);
+    const draw = DRAW[kind];
+    if (!draw) return box(frame, widget, kind);
+    try { draw(widget, frame); } catch (e) { box(frame, widget, kind, e.message); }
+    return frame;
+  }
+
+  /**
+   * A map, table, list or chart, drawn by the dashboard runtime from the dashboard JSON experience-core made of it
+   * (ADR-361 §5.4). A map framed on the experience's own initial extent once it is drawn.
+   */
+  function drawData(id, widget, kind, frame) {
+    const host = document.createElement("div");
+    host.className = "xbDash";
+    frame.appendChild(host);
+    Dash.drawInto(id, host);
+    const c = widget.config || {};
+    if (kind === "arcgis/arcgis-map" && c.isUseCustomMapState && c.initialMapState && c.initialMapState.extent) {
+      whenMap(id).then(ok => { if (ok) Dash.fitMap(id, c.initialMapState.extent); });
+    }
+    return frame;
+  }
+
+  /** A legend, layer list, bookmarks or search following a map drawn here: the map's own panel, once the map is. */
+  function drawMapPanel(id, frame) {
+    const p = state.dash.panels.get(id);
+    const host = document.createElement("div");
+    host.className = "xbPanel";
+    host.innerHTML = `<p class="dbToolNote">${h(t("Waiting for the map…"))}</p>`;
+    frame.appendChild(host);
+    whenMap(p.mapId).then(ok => {
+      if (!ok) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
+      host.innerHTML = "";
+      Dash.drawPanel(p.kind, p.mapId, host, { bookmarks: p.bookmarks });
+    });
+    return frame;
+  }
+
+  /** Whether a map widget's map has been made, waiting up to fifteen seconds for the dashboard runtime to start it. */
+  async function whenMap(mapId) {
+    if (!state.dash || !state.dash.drawn.has(mapId)) return false;
+    for (let i = 0; i < 150; i++) {
+      const made = Dash.state.maps.get(mapId);
+      if (made) return !!(await made);
+      await new Promise(r => setTimeout(r, 100));
+    }
+    return false;
+  }
+
+  /** A widget not drawn here yet: its name and kind in an outlined box (ADR-361 §5.4). Its config is left as it came. */
+  function box(frame, widget, kind, why = "") {
+    frame.classList.add("xbUnknown");
+    const label = widget.label ? D.stripTags(widget.label) : X.kindName(kind);
+    frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
+      + `<span>${h(why ? t("Could not be drawn: {0}", why) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
+    return frame;
+  }
+
+  for (const kind of ["layout/fixed", "layout/row", "layout/column"]) {
+    DRAW[kind] = (w, frame) => {
+      const inner = document.createElement("div");
+      inner.className = "xbInner";
+      frame.appendChild(drawLayout(X.widgetLayout(w, "DEFAULT", state.size, state.model.mainSize), inner, w));
+    };
+  }
+
+  /**
+   * A sidebar: two panes, side by side (`HORIZONTAL`) or stacked (`VERTICAL`); `size` is the collapsible pane's
+   * (`collapseSide`), and the toggle folds it away. Drawn open: what `defaultState` means is not measured yet (format §6).
+   */
+  DRAW["layout/sidebar"] = (w, frame) => {
+    const c = w.config || {};
+    const across = c.direction !== "VERTICAL";
+    const folding = c.collapseSide === "FIRST" ? "FIRST" : "SECOND";
+    const wrap = document.createElement("div");
+    wrap.className = `xbSidebar ${across ? "across" : "down"}`;
+    for (const slot of ["FIRST", "SECOND"]) {
+      const pane = document.createElement("div");
+      pane.className = `xbPane ${slot === folding ? "folds" : "fills"}`;
+      if (slot === folding) {
+        const size = X.length(c.size) || "300px";
+        pane.style.flex = `0 0 ${size}`;
+        pane.id = `xbPane-${w.id}`;
+      }
+      pane.appendChild(drawLayout(X.widgetLayout(w, slot, state.size, state.model.mainSize), document.createElement("div")));
+      wrap.appendChild(pane);
+    }
+    if (!c.toggleBtn || c.toggleBtn.visible !== false) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "xbToggle";
+      btn.setAttribute("aria-controls", `xbPane-${w.id}`);
+      btn.setAttribute("aria-expanded", "true");
+      btn.setAttribute("aria-label", t("Hide the side panel"));
+      btn.addEventListener("click", () => {
+        const pane = wrap.querySelector(".folds");
+        const open = pane.hidden;
+        pane.hidden = !open;
+        btn.setAttribute("aria-expanded", String(open));
+        btn.setAttribute("aria-label", t(open ? "Hide the side panel" : "Show the side panel"));
+      });
+      wrap.appendChild(btn);
+    }
+    frame.appendChild(wrap);
+  };
+
+  DRAW["common/text"] = (w, frame) => {
+    const c = w.config || {};
+    const div = document.createElement("div");
+    div.className = "xbText";
+    div.setAttribute("translate", "no");
+    const align = { start: "flex-start", center: "center", end: "flex-end" }[c.style && c.style.verticalAlign] || "flex-start";
+    div.style.justifyContent = align;
+    if (c.style && c.style.wrap === false) div.style.whiteSpace = "nowrap";
+    div.innerHTML = D.sanitizeHtml(c.text || "");
+    frame.appendChild(div);
+  };
+
+  DRAW["common/image"] = (w, frame) => {
+    const f = (w.config && w.config.functionConfig) || {};
+    const p = f.imageParam || {};
+    const src = D.safeUrl(X.resourceUrl(p.url || p.originalUrl, state.item.id), true);
+    if (!src) { frame.innerHTML = `<div class="xbImage empty" role="img" aria-label="${h(t("No image chosen"))}"></div>`; return; }
+    if (!ownUrl(src)) { offsite(frame, "An image from another site is shown here.", src); return; }
+    const img = document.createElement("img");
+    img.className = "xbImage";
+    img.src = src;
+    img.alt = f.altText || "";
+    if (f.toolTip) img.title = f.toolTip;
+    img.style.objectFit = /^fit$/i.test(f.imageFillMode || "") || (/^fit$/i.test(f.scale || "") && !/^fill$/i.test(f.imageFillMode || "")) ? "contain" : "cover";
+    frame.appendChild(linked(img, f.linkParam));
+  };
+
+  DRAW["common/button"] = (w, frame) => {
+    const f = (w.config && w.config.functionConfig) || {};
+    const text = String(f.text || "") || D.stripTags(w.label || "");
+    const el = linked(document.createElement("span"), f.linkParam, true);
+    el.classList.add("xbButton");
+    const icon = f.icon && f.icon.data && typeof f.icon.data.svg === "string" ? f.icon.data.svg : "";
+    if (icon) {
+      const img = document.createElement("img");
+      img.className = "xbIcon";
+      img.alt = "";
+      img.src = "data:image/svg+xml," + encodeURIComponent(icon);
+      if (f.icon.position === "RIGHT") el.append(document.createTextNode(text), img); else el.append(img, document.createTextNode(text));
+    } else el.textContent = text;
+    if (!text && icon) el.setAttribute("aria-label", D.stripTags(w.label || "") || t("Button"));
+    frame.appendChild(el);
+  };
+
+  DRAW["common/divider"] = (w, frame) => {
+    const c = w.config || {};
+    const s = c.strokeStyle || {};
+    const line = document.createElement("div");
+    const upright = /^vertical$/i.test(c.direction || "");
+    line.className = `xbDivider ${upright ? "v" : "h"}`;
+    line.setAttribute("role", "separator");
+    if (upright) line.setAttribute("aria-orientation", "vertical");
+    line.style.setProperty("--xb-line", colour(s.color) || "var(--dark-100)");
+    line.style.setProperty("--xb-line-size", X.length(s.size) || "1px");
+    line.style.setProperty("--xb-line-style", /dash/i.test(String(s.type)) ? "dashed" : /dot/i.test(String(s.type)) ? "dotted" : "solid");
+    frame.appendChild(line);
+  };
+
+  /** An address on this server, or null: another site is never framed or drawn here (ADR-320 §5.3, ADR-361). */
+  function ownUrl(url) {
+    try { const u = new URL(url, location.href); return u.origin === location.origin ? u : null; } catch { return null; }
+  }
+
+  /** A line saying what is on another site, with a link that opens it in its own tab. */
+  function offsite(frame, what, url) {
+    let host = "";
+    try { host = new URL(url).host; } catch { /* not an address */ }
+    frame.innerHTML = `<p class="xbBox">${h(t(what))} <a href="${h(url)}" target="_blank" rel="noopener noreferrer">${h(t("Open it in a new tab"))}</a>${host ? ` (${h(host)})` : ""}.</p>`;
+  }
+
+  /** Embedded content by address: this server's in a frame, another site's as a link (ADR-320 §5.3). */
+  DRAW["common/embed"] = (w, frame) => {
+    const c = w.config || {};
+    const url = c.embedType === "url" ? D.safeUrl(String(c.staticUrl || c.expression || c.url || "")) : null;
+    if (!url || !/^(https?:|\/)/i.test(url)) { frame.innerHTML = `<p class="xbBox">${h(t("No address to show yet."))}</p>`; return; }
+    const own = ownUrl(url);
+    if (!own) { offsite(frame, "A page from another site is embedded here.", url); return; }
+    const f = document.createElement("iframe");
+    f.className = "xbEmbed";
+    f.src = own.href;
+    f.title = D.stripTags(w.label || "") || t("Embedded content");
+    f.sandbox.add("allow-scripts", "allow-popups", "allow-forms");
+    f.referrerPolicy = "no-referrer";
+    frame.appendChild(f);
+  };
+
+  /**
+   * A link from a widget's `linkParam` (format §5): a web address, a page of this experience, or the top of the page.
+   * A dialog or a view is not opened yet; the element is drawn without a link rather than with a dead one.
+   */
+  function linked(el, link, asButton = false) {
+    const l = link && typeof link === "object" ? link : {};
+    let href = null, target = null;
+    if (l.linkType === "WEB_ADDRESS" && D.safeUrl(l.value)) { href = D.safeUrl(l.value); target = l.openType === "_self" ? null : "_blank"; }
+    else if (l.linkType === "PAGE" && state.model.pages[l.value]) href = `#page=${encodeURIComponent(l.value)}`;
+    else if (l.linkType === "PAGE_TOP") href = "#";
+    if (!href) {
+      if (!asButton) return el;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.disabled = true;
+      b.className = el.className;
+      return b;
+    }
+    const a = document.createElement("a");
+    a.href = href;
+    if (target) { a.target = target; a.rel = "noopener noreferrer"; }
+    if (asButton) { a.className = el.className; return a; }
+    a.appendChild(el);
+    return a;
+  }
+
+  // --------------------------------------------------------------------------------------------- the page
+
+  /** A band above or below the page: the header or the footer, its own layout at this size, its own height and colour. */
+  function band(spec, cls) {
+    const el = document.createElement(cls === "xbHeader" ? "header" : "footer");
+    el.className = cls;
+    const hgt = X.length(X.layoutFor(spec.height, state.size, state.model.mainSize) || (spec.height && spec.height.LARGE)) || "60px";
+    el.style.height = hgt;
+    const bg = colour(spec.backgroundColor);
+    if (bg) el.style.background = bg;
+    const id = X.layoutFor(spec.layout, state.size, state.model.mainSize);
+    if (id) el.appendChild(drawLayout(id, document.createElement("div")));
+    return el;
+  }
+
+  function pageFromAddress() {
+    const m = /(?:^|[#&])page=([^&]+)/.exec(location.hash);
+    const id = m ? decodeURIComponent(m[1]) : null;
+    return id && state.model.pages[id] ? id : state.model.home;
+  }
+
+  function render() {
+    state.model = X.read(state.raw);
+    state.size = X.sizeFor(window.innerWidth);
+    state.page = pageFromAddress();
+    const app = $("xbApp");
+    app.innerHTML = "";
+    app.dataset.size = state.size;
+    const m = state.model;
+    // The data widgets as a dashboard, handed to the dashboard runtime before anything asks it to draw (ADR-361 §5.4).
+    state.dash = X.toDashboard(m);
+    Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad) => { if (bad) say(text, true); } });
+    const page = m.pages[state.page];
+    document.title = `${state.item.title || t("Experience")} · Graticula`;
+    if (!page) { say("This experience has no page yet.", true); return; }
+    const bg = colour(page.bodyBackgroundColor);
+    app.style.background = bg || "var(--light)";
+    app.classList.toggle("scrolls", page.mode && page.mode !== "FIT_WINDOW");
+    if (m.header && page.header !== false) app.appendChild(band(m.header, "xbHeader"));
+    const main = document.createElement("main");
+    main.className = "xbPage";
+    main.dataset.page = state.page;
+    main.setAttribute("aria-label", D.stripTags(page.label || "") || state.item.title || t("Experience"));
+    const id = X.layoutFor(page.layout, state.size, m.mainSize);
+    // A phone with no layout of its own reads the larger one top to bottom (ADR-361 §5.5, INFERRED (g)).
+    const stack = state.size === "SMALL" && !(page.layout && page.layout.SMALL);
+    app.classList.toggle("stacked", stack);
+    main.appendChild(drawLayout(id, document.createElement("div"), null, stack));
+    app.appendChild(main);
+    if (m.footer && page.footer === true) app.appendChild(band(m.footer, "xbFooter"));
+    const unknown = app.querySelectorAll(".xbUnknown").length;
+    say(state.draft ? (unknown ? "Draft. Some widgets are not drawn in Studio yet." : "Draft.") : "");
+    if (typeof state.onRendered === "function") state.onRendered();
+  }
+
+  async function start() {
+    if (!ITEM_ID || !/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) {
+      say("This page opens an experience: its address needs ?id= and the experience item's id.", true);
+      return;
+    }
+    try { state.me = await api("/rest/whoami"); } catch { state.me = null; }
+    if (state.me && state.me.authenticated && !token) await exchangeSession();
+    try {
+      state.item = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}`, { f: "json" });
+    } catch (e) {
+      say(e.status === 403 || e.status === 401 || e.status === 498
+        ? (state.me && state.me.authenticated ? "This experience is not shared with you." : "This experience is not shared publicly. Sign in to Studio to open it.")
+        : e.status === 404 || e.status === 400 ? "There is no experience with this id." : `The experience could not be read: ${e.message}`, true);
+      return;
+    }
+    if (state.item.type !== "Web Experience") {
+      say(`This item is a ${state.item.type || "different kind of item"}, not an experience.`, true);
+      return;
+    }
+    try {
+      const doc = await api(`/content/documents/${encodeURIComponent(ITEM_ID)}`);
+      state.manages = !!(doc && doc.manages);
+    } catch { state.manages = false; }
+
+    // The published configuration is the item's data; the draft is the resource the builder saves (format §1).
+    let data = null;
+    try { data = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/data`, { f: "json" }); } catch { data = null; }
+    const published = data && typeof data === "object" && !data.__not_publish && data.pages ? data : null;
+    let draft = null;
+    if (WANT_DRAFT || !published) {
+      try { draft = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/resources/config/config.json`); } catch { draft = null; }
+    }
+    if (WANT_DRAFT && draft && state.manages) { state.raw = draft; state.draft = true; }
+    else if (published) state.raw = published;
+    else if (draft && state.manages) { state.raw = draft; state.draft = true; }
+    else { say(state.manages ? "This experience is empty." : "This experience has not been published yet.", true); return; }
+
+    render();
+    let last = state.size;
+    window.addEventListener("resize", () => { const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
+    window.addEventListener("hashchange", () => { if (pageFromAddress() !== state.page) render(); });
+  }
+
+  window.GraticulaExperiencePage = { state, api, render, say, drawWidget, get itemId() { return ITEM_ID; } };
+  start();
+})();

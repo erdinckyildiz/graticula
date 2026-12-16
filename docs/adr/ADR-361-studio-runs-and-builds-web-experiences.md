@@ -110,8 +110,13 @@ read in §4, and grows as each widget is built.
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
-   a page has no layout for the size *(INFERRED (e); the widths are measured from Portal before condition 2)*.
-6. **Data.** A `WEB_MAP` data source opens through Studio's map code; a layer in it is addressed by
+   a page has no layout for the size *(INFERRED (e); the widths are measured from Portal before condition 2)*. A phone
+   with no layout of its own is the exception: a `FIXED` layout is read top to bottom, then left to right, each widget the
+   full width and as tall as it was, rather than shrunk to the phone's width until nothing in it can be read
+   *(INFERRED (g); measured 2026-12-16 on the fixture, where the shrunk layout put a legend in a 120 px column)*.
+6. **Data.** The map, table, list and chart are drawn by the dashboard runtime ([ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md)), from a dashboard written in memory of
+   the experience's widgets, each keeping its id; the legend, layer list, bookmarks and search are that map's own panels.
+   One copy of that code, not a second. A `WEB_MAP` data source opens through Studio's map code; a layer in it is addressed by
    `<dataSource>-<layer id>` as §4 shows. A data source whose `portalUrl` is another portal is read from this one by item
    id *(INFERRED (f): an experience moved here usually brought its maps with it)*.
 7. **ADR-321 stands.** The Developer Edition remains the road to every widget this runtime does not draw.
@@ -146,7 +151,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(f) above, for the owner's confirmation.
+- INFERRED (a)–(g) above, for the owner's confirmation.
 - Views, sections, dialogs, header and footer, and the message-and-action system between widgets are not in the first
   set. They are read and kept, and drawn as far as §5.4's widgets need them.
 
