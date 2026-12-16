@@ -258,8 +258,9 @@ is held at runtime on the server, and no migration.
 - The builder's first version (§5.3): dragging inside a `ROW` or `COLUMN`, a `ROW`'s
   span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
   of condition 4, not a new decision.
-- Views, sections, dialogs, header and footer are not in the first set. They are read and kept, and drawn as far as
-  §5.4's widgets need them. Messages between widgets are §5.10, as far as a selection goes.
+- Views, sections, header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's
+  widgets need them. Windows (`dialogs`) joined it on 2026-12-16 (§5.13). Messages between widgets are §5.10, as far as
+  a selection goes.
 
 ## 9. Dependencies
 
