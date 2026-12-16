@@ -110,10 +110,10 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Phase 1 — Implementation</div>
 <h1>Control Room</h1>
 <p class="lede">Everything below is read out of the repository at build time — the ADR headers, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> and git. Nothing on this page is typed by hand, because the two versions that were went stale within a day.</p>
-<p class="stamp">Generated from commit <code>b9d61c7a</code> · 2026-12-16 01:33</p>
+<p class="stamp">Generated from commit <code>a9d7bb97</code> · 2026-12-16 06:57</p>
 </header>
 <section><h2>Where it stands</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">328</div><div class="kpi-l">ADRs</div><div class="kpi-n">97 accepted outright</div></div>
+<div class="kpi "><div class="kpi-v">329</div><div class="kpi-l">ADRs</div><div class="kpi-n">98 accepted outright</div></div>
 <div class="kpi good"><div class="kpi-v">854/924</div><div class="kpi-l">ADR conditions discharged</div><div class="kpi-n">58 live · 12 deferred with their decision</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">open questions</div><div class="kpi-n">246 answered</div></div>
 <div class="kpi warn"><div class="kpi-v">34</div><div class="kpi-l">open debts</div><div class="kpi-n">428 repaid · 23 waiting on a trigger</div></div>
@@ -513,6 +513,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">354</td><td>The dashboard designer takes ArcGIS Dashboards&#x27; shape: a rail, + targets on the dashboard, and a configure dialog with a live preview</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">1/2</td></tr>
 <tr><td class="id">355</td><td>A dashboard is drawn in its author&#x27;s look: the theme resource, an indicator&#x27;s conditional settings and icon, a widget&#x27;s colours, and only this server gets the session</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">2/3</td></tr>
 <tr><td class="id">356</td><td>The dashboard builder takes ArcGIS Dashboards&#x27; controls: axis, guide, accessibility and filter settings, a full-screen editor, segmented buttons and switches, and a data table under the preview</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">0/3</td></tr>
+<tr><td class="id">357</td><td>The language is chosen in settings only</td><td><span class="pill good">ACCEPTED</span></td><td class="muted-t">MEDIUM</td><td class="num"></td></tr>
 </tbody></table></div></section>
 <section><h2>Open questions</h2>
 <p class="sub">Uncertainty is recorded rather than hidden. An empty list here would mean the recording stopped, not that the uncertainty did.</p>
@@ -741,6 +742,9 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Recent work</h2><ol class="log">
+<li><code>a9d7bb97</code><time>2026-12-16</time><span>Leaving New form open no longer shows it under Dashboards (ADR-353)</span></li>
+<li><code>b20f4ed3</code><time>2026-12-16</time><span>README: 2.0.17, a dashboard drawn in its author&#x27;s look, the builder&#x27;s controls, and layers only from this server (ADR-355, ADR-356, Q-242)</span></li>
+<li><code>5725bf3a</code><time>2026-12-16</time><span>The dashboard builder takes ArcGIS Dashboards&#x27; controls (ADR-356)</span></li>
 <li><code>b9d61c7a</code><time>2026-12-16</time><span>A dashboard that names no corners has soft ones, by owner decision (ADR-355 §5.8, condition 1)</span></li>
 <li><code>6d05cbd3</code><time>2026-12-15</time><span>Q-242 moves to Answered, where the status page counts it</span></li>
 <li><code>a59bef19</code><time>2026-12-15</time><span>Q-242 answered: a dashboard reads layers only from this server (owner, 2026-12-15)</span></li>
@@ -752,9 +756,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>b9c08943</code><time>2026-12-14</time><span>Studio&#x27;s dashboard designer takes ArcGIS Dashboards&#x27; shape (ADR-354)</span></li>
 <li><code>f62d4d48</code><time>2026-12-14</time><span>v2.0.16: Studio&#x27;s Dashboards designer draws a chart&#x27;s second series, stacks it, and makes tabs (ADR-320 §13)</span></li>
 <li><code>dcd9c414</code><time>2026-12-14</time><span>v2.0.15: Dashboards open as they were made, measured against 521 real dashboards (ADR-320 §12)</span></li>
-<li><code>0bff28d0</code><time>2026-12-13</time><span>v2.0.14: the README names Studio&#x27;s Forms and Dashboards apps and points at 2.0.13</span></li>
-<li><code>547a319f</code><time>2026-12-13</time><span>v2.0.13: Studio has apps — an app launcher, and Forms and Dashboards as Survey123&#x27;s website and Dashboards&#x27; home (ADR-353)</span></li>
-<li><code>e0384bc8</code><time>2026-12-13</time><span>v2.0.12: an organization&#x27;s language, and a weekly report to graticula.com</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · generated by <code>tools/status-page.py</code></p></footer>
 </main>

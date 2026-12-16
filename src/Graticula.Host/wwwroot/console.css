@@ -6797,7 +6797,6 @@ tr:not(.pick) > td.name:has(> .rowmeta) > a { text-decoration: underline; text-u
   }
   #drawerAccount #myProfile[hidden] { display: none; }
   /* The two pickers keep the drawer's inline padding, as its other entries do. */
-  #drawerAccount .langpick { padding-inline: 16px; min-height: 48px; }
   #drawerAccount #signout[style*="display: none"], #drawerAccount #signout[style*="display:none"] { display: none; }
   #drawerAccount #myProfile:hover, #drawerAccount #themeToggle:hover, #drawerAccount #signout:hover { background: var(--surface-2); }
   #utilbar #userMenu { display: none; }
@@ -8634,23 +8633,16 @@ button.primary.asstsend { padding: 0; }
   #asstPanel .asstlog { flex: 0 0 auto; min-height: 0; overflow: visible; }
 }
 #asstSetCard .asstset-says { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
-/* ADR-349: the language a reader chose, in the account menu and under sign-in. */
+/* ADR-349: the language a reader chose. Since 2026-12-16 only in My profile, beside the organization's default in
+   Organization › Settings › General: the account menu and the sign-in page no longer ask (owner, ADR-357). */
 .langpick { display: flex; align-items: center; gap: var(--gap-2); min-height: 36px; font-size: 14px; }
-/* The one control a reader who cannot read the page must still find: a globe, and "Language" in English
-   beside the translated word, which says nothing new when the page is English (ADR-349 review finding 11). */
-.langpick .langglobe { width: 16px; height: 16px; flex: none; color: var(--muted); }
 .langpick select { margin-inline-start: auto; inline-size: 12rem; max-inline-size: 60%; }
-/* No icon of its own, so its words start where Language's start after the globe (UX review 2026-12-14). */
-/* ADR-351: the label over its select, as the profile form's are, not beside it as in the account menu. */
+/* ADR-351: the label over its select, as the profile form's are. */
 #view-user #profilePrefs .langpick { display: block; min-height: 0; }
 #view-user #profilePrefs select { display: block; inline-size: 100%; margin: var(--gap-1) 0 0; }
 #orgLocaleCard .row { margin-top: var(--gap-4); }
 #orgLocaleCard select { inline-size: 18rem; max-inline-size: 100%; }
-/* "Organization default (Türkçe)" is longer than the menu's row: the select goes under its label rather than cut it. */
-#userMenu .langpick { flex-wrap: wrap; }
-#userMenu .langpick select { min-inline-size: 13rem; }
-:root[lang="en"] .langen, :root:not([lang]) .langen { display: none; }
-.langen { color: var(--muted); }
+/* "Organization default (Türkçe)" is a long choice: the select goes under its label rather than cut it. */
 
 /* Devanagari's marks sit above and below the line, and Latin leading crowds them (ADR-349 review finding 14). */
 :root:lang(hi) body { line-height: 1.6; }
@@ -8660,7 +8652,6 @@ button.primary.asstsend { padding: 0; }
 [dir="rtl"] :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], textarea) { unicode-bidi: plaintext; }
 [dir="rtl"] [translate="no"] { unicode-bidi: isolate; }
 .langpick select { min-height: 32px; }
-.signin-lang { justify-content: flex-start; margin-top: var(--gap-3); color: var(--muted); font-size: 13.5px; }
 
 /* ═══════════════════════════════════════════ Compact density — ADR-350 §2 (owner, 2026-12-13: "üçünü de yap") */
 /*
@@ -8754,6 +8745,6 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
    account part seven 48-pixel rows, and Sign out ended 28 pixels below an 844-pixel phone — PhoneLayoutTests found it, the
    console suite being off CI. 44 pixels is still the touch target; the rows lose four pixels each, not a control. */
 @media (max-width: 720px) {
-  #drawerAccount #myProfile, #drawerAccount #themeToggle, #drawerAccount #signout, #drawerAccount .langpick { min-height: 44px; }
+  #drawerAccount #myProfile, #drawerAccount #themeToggle, #drawerAccount #signout { min-height: 44px; }
   :root #navDrawer #tabs a[data-tab], :root #navDrawer #tabs a[data-link] { min-height: 44px; }
 }

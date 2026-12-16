@@ -92,7 +92,8 @@ Item titles and names elsewhere are not yet all marked (condition 3).
 4. **Languages:** English, Turkish (`tr`), German (`de`), Spanish (`es`), Hindi (`hi`) and Arabic (`ar`). A reader
    chooses one under the account menu or under sign-in, or *Browser's language*. *(Since 2026-12-14 the organization
    may set a default that comes before the browser's, and a member chooses in My profile too —
-   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md).)*
+   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md). Since 2026-12-16 the account menu and
+   the sign-in page no longer ask — [ADR-357](ADR-357-the-language-is-chosen-in-settings-only.md).)*
 4a. **Arabic is drawn right to left.** `i18n.js` sets `dir="rtl"` on the page, and every style sheet says start and end
    rather than left and right (`margin-inline-start`, `text-align: start`, `inset-inline-start`), which in a
    left-to-right page mean exactly what the physical properties meant, so English is drawn as before.

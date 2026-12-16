@@ -219,8 +219,6 @@
             <!-- Where the two-step notice's "Not now" leaves it: set up while the account has none (the phone layout fix of 2026-11-02). -->
             <a id="accountTwoStep" href="/studio/" hidden>Set up two-step sign-in</a>
             <button id="themeToggle" type="button">Dark mode</button>
-            <!-- ADR-349: the reader's language, kept in this browser; i18n.js fills and answers every such select. -->
-            <label class="langpick"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select id="menuLanguage" data-language-pick></select></label>
             <button id="signout" style="display:none">Sign out</button>
           </div>
         </details>
@@ -446,7 +444,6 @@
     -->
     <p class="signin-stranger" id="signinStranger">No account? What this server shares publicly is in its
       <a href="/rest/services?f=html">services directory</a>, open without signing in.</p>
-    <label class="langpick signin-lang"><svg class="langglobe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>Language<span class="langen" translate="no" lang="en"> · Language</span> <select id="signinLanguage" data-language-pick></select></label>
   </form>
 </div>
 

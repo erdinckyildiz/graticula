@@ -63,8 +63,9 @@ the language only.**
    else English. Numbers: the reader's style, else the organization's, else the language's own.
 4. **Organization › Settings › General** has a card *Language and number format*, shown to whoever holds
    `admin:manageServer`. **My profile** has a card with the reader's two selects, on one's own profile only; "Default
-   (…)" names what the organization chose. **The account menu** keeps the language select, and the sign-in page keeps
-   its own.
+   (…)" names what the organization chose. ~~**The account menu** keeps the language select, and the sign-in page keeps
+   its own.~~ *(Since 2026-12-16 neither does: the language is chosen in these two settings only —
+   [ADR-357](ADR-357-the-language-is-chosen-in-settings-only.md).)*
 
 ## 6. Consequences
 
