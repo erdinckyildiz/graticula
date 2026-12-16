@@ -371,6 +371,11 @@ is held at runtime on the server, and no migration.
    empty. The sheet is now held to the bottom edge, and on a wide window the panel is placed by the most it may be
    rather than by its height at that moment, growing upward from its button when it opens above it. The fixture
    check now opens it on a phone and low on a page. Open until a seventh review passes.)*
+   *(2026-12-17, seventh review, of the panel's placement alone: **pass**, both panels in English and Arabic at
+   390, 768 and 1440 px and low on a page, every focused control inside the window and unobscured. With it every
+   finding of the third to sixth reviews is verified fixed or recorded above as declined. The seventh was narrow by
+   design, so this condition is not marked discharged here: whether a full review of the builder is still owed is the
+   owner's call.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
