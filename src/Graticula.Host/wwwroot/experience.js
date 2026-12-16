@@ -82,6 +82,7 @@
     published: false, // whether the item has a published configuration
     publishedText: null, // the published configuration as text
     onRendered: null, // the builder's hook: the page was drawn again
+    filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
   };
 
   function say(text, bad = false) {
@@ -328,6 +329,64 @@
     frame.appendChild(el);
   };
 
+  /**
+   * A Filter widget (ADR-361 §5.11): a switch for each of its filters. A filter that is on narrows every map layer,
+   * table, list and chart reading its layer; filters on one layer join as the widget says, AND unless OR.
+   */
+  DRAW["common/filter"] = (w, frame) => {
+    const items = X.filterItems(w);
+    if (!items.length) { frame.innerHTML = `<p class="xbBox">${h(t("No filter is set up in this widget yet."))}</p>`; return; }
+    const on = filtersOn(w);
+    const group = document.createElement("div");
+    group.className = "xbFilter";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", D.stripTags(w.label || "") || t("Filter"));
+    for (const f of items) {
+      const row = document.createElement("label");
+      row.className = "xbFilterItem";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.setAttribute("role", "switch");
+      box.checked = on.has(f.index);
+      box.disabled = !f.sql || !f.use;
+      const name = document.createElement("span");
+      name.setAttribute("translate", "no");
+      name.textContent = f.name || f.sql || t("Filter");
+      row.append(box, name);
+      box.addEventListener("change", () => {
+        if (box.checked) on.add(f.index); else on.delete(f.index);
+        applyFilters(w);
+      });
+      group.appendChild(row);
+    }
+    frame.appendChild(group);
+  };
+
+  /** The filters of a Filter widget that are on: at first those set to be on when the experience opens. */
+  function filtersOn(w) {
+    if (!state.filterOn.has(w.id)) state.filterOn.set(w.id, new Set(X.filterItems(w).filter(f => f.auto).map(f => f.index)));
+    return state.filterOn.get(w.id);
+  }
+
+  /** Every Filter widget's selections, given to the dashboard runtime before anything is drawn, so nothing draws twice. */
+  function presetFilters() {
+    for (const w of Object.values(state.model.widgets)) {
+      if (!w || X.kindOf(w.uri) !== "common/filter") continue;
+      for (const s of X.filterSources(state.model, w).values()) {
+        const where = X.filterWhere(w, s, filtersOn(w));
+        if (where) Dash.state.selections[s.id] = { where };
+      }
+    }
+  }
+
+  /** A Filter widget's switches changed: each of its layers' sources selects again, and what reads them is drawn again. */
+  async function applyFilters(w) {
+    for (const s of X.filterSources(state.model, w).values()) {
+      const where = X.filterWhere(w, s, filtersOn(w));
+      await Dash.select(s.id, where ? { where } : null, [], { quiet: true });
+    }
+  }
+
   DRAW["common/divider"] = (w, frame) => {
     const c = w.config || {};
     const s = c.strokeStyle || {};
@@ -429,6 +488,9 @@
     // The data widgets as a dashboard, handed to the dashboard runtime before anything asks it to draw (ADR-361 §5.4).
     state.dash = X.toDashboard(m);
     Dash.embed({ item: state.item, raw: state.dash.raw, me: state.me, manages: state.manages, onSay: (text, bad) => { if (bad) say(text, true); } });
+    // The builder shows each filter as the experience opens with it, so a change to "on when it opens" shows at once.
+    if (state.designing) state.filterOn.clear();
+    presetFilters();
     const page = m.pages[state.page];
     document.title = `${state.item.title || t("Experience")} · Graticula`;
     if (!page) { say("This experience has no page yet.", true); return; }

@@ -110,6 +110,35 @@ layer inside a web map is `<root id>-<layer id>` (`dataSource_1-1954901eadb-laye
 chart's statistics — declares it in `outputDataSources` and at the top level as `type: FEATURE_LAYER` with
 `isOutputFromWidget: true` and `originDataSources`.
 
+### 5.3 Filter (`common/filter`)
+
+Every Filter widget read — in the templates and in the nine QA items — had **no filter in it**, so what follows is in
+two parts. *Observed*, the widget's defaults:
+
+```json
+{ "logicalOperator": "AND", "filterItems": [], "arrangeType": "BLOCK", "triggerType": "TOGGLE",
+  "omitInternalStyle": false, "resetAll": false, "turnOffAll": false, "groupByLayer": false, "custom": false }
+```
+
+*INFERRED* (ADR-361 (n)), a filter item, as Studio writes and reads it. The expression's shape is the one ArcGIS's
+public API reference gives for an SQL expression (`logicalOperator`, `parts`, `sql`, `displaySQL`); the operator names
+are its public clause-operator names. Nothing here was read from an item:
+
+```jsonc
+{ "name": "Parks",
+  "useDataSource": { "dataSourceId": "dataSource_1-op1", "mainDataSourceId": "dataSource_1-op1", "rootDataSourceId": "dataSource_1" },
+  "sqlExprObj": { "logicalOperator": "AND",
+                  "parts": [{ "type": "SINGLE", "jimuFieldName": "kind", "operator": "STRING_OPERATOR_IS",
+                              "valueOptions": { "sourceType": "USER_INPUT", "inputEditor": "TEXT_BOX", "value": [{ "value": "park", "label": "park" }] } }],
+                  "sql": "kind = 'park'", "displaySQL": "kind = 'park'" },
+  "autoApplyWhenWidgetOpen": false, "collapseFilterExprs": false }
+```
+
+Studio's runtime reads `name`, the layer (`useDataSource`, else the first of `useDataSources`), `sqlExprObj.sql` and
+`autoApplyWhenWidgetOpen`, and joins the filters that are on for one layer by `logicalOperator`. It does not read
+`parts`, so a filter made in Portal's builder works here as long as its `sql` is there; the builder shows `parts` only
+when there is one clause of a name it writes, and otherwise keeps the expression as it came.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

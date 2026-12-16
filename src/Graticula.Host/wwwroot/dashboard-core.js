@@ -693,6 +693,9 @@
    */
   function selectionPredicate(selection, target, sourceField) {
     if (!selection) return null;
+    // An experience's Filter widget (ADR-361 §5.11): its selection is the SQL of its filters that are on, on the layer
+    // its targets read.
+    if (typeof selection.where === "string") return selection.where.trim() || null;
     const mapped = name => {
       const hit = (target.fieldMap || []).find(m => m.source === name) || (target.fieldMap || [])[0];
       return hit && hit.target ? hit.target : name;
@@ -732,6 +735,7 @@
 
   /** Whether a selection holds nothing: no values, no features, no range, no filter. */
   function emptySelection(selection) {
+    if (selection && typeof selection.where === "string") return !selection.where.trim();
     return !selection || (selection.values && !selection.values.length) || (selection.objectIds && !selection.objectIds.length)
       || (!selection.values && !selection.objectIds && !selection.filter && !selection.extent
         && (selection.min ?? "") === "" && (selection.max ?? "") === "");

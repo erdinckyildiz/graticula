@@ -50,6 +50,7 @@
     table: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/>',
   };
 
   /** What the left panel offers, in groups, each with the size it starts at on a FIXED page (percent of the page). */
@@ -72,6 +73,7 @@
       { kind: "common/table", name: "Table", icon: "table", w: 60, h: 35 },
       { kind: "common/list", name: "List", icon: "list", w: 25, h: 45 },
       { kind: "common/chart", name: "Chart", icon: "chart", w: 35, h: 40 },
+      { kind: "common/filter", name: "Filter", icon: "filter", w: 22, h: 20 },
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
@@ -96,6 +98,9 @@
       case "common/table": return { layersConfig: [], arrangeType: "TABS" };
       case "common/list": return { maxItems: 100, itemsPerPage: 10, direction: "VERTICAL", pageStyle: "SCROLL", space: 10 };
       case "common/chart": return { template: "bar", tools: { cursorEnable: true } };
+      // The Filter widget's defaults as the templates write them (format §5.3); its filters are added in its settings.
+      case "common/filter": return JSON.parse('{"logicalOperator":"AND","filterItems":[],"arrangeType":"BLOCK","triggerType":"TOGGLE",'
+        + '"omitInternalStyle":false,"resetAll":false,"turnOffAll":false,"groupByLayer":false,"custom":false}');
       default: return {};
     }
   }
@@ -600,6 +605,8 @@
           + field("xbSetStat", "Statistic", `<select id="xbSetStat">${options([["count", t("Count")], ["sum", t("Sum")], ["avg", t("Average")]], st.statisticType || "count")}</select>`)
           + field("xbSetVal", "Value field", `<select id="xbSetVal" data-now="${h(st.statisticType && st.statisticType !== "count" ? st.onStatisticField || "" : "")}"></select>`);
       }
+    } else if (kind === "common/filter") {
+      body += filterSettings(w);
     } else {
       body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
@@ -675,6 +682,8 @@
     } else if (READS_LAYER.has(kind)) {
       fillLayers(w, kind);
       wireActions(w);
+    } else if (kind === "common/filter") {
+      wireFilters(w);
     }
     $("xbRemove").addEventListener("click", () => removeWidget(w.id));
     $("xbFront")?.addEventListener("click", () => restack(w.id, true));
@@ -823,6 +832,125 @@
     for (const el of [cat, val, stat, $("xbSetKind")]) el.onchange = rewrite;
   }
 
+
+  // ------------------------------------------------------------------------------------------- the Filter widget
+
+  /** The conditions offered, by the field's kind: the runtime's `CLAUSES` names without their prefix. */
+  const conditions = kind => kind === "NUMBER"
+    ? [["IS", t("is equal to")], ["IS_NOT", t("is not")], ["IS_AT_LEAST", t("is at least")], ["IS_AT_MOST", t("is at most")]]
+    : [["IS", t("is equal to")], ["IS_NOT", t("is not")], ["CONTAINS", t("contains the text")]];
+
+  /**
+   * A Filter widget's settings (ADR-361 §5.11): how its filters join, and each filter — its name, its layer, one
+   * condition on one field, and whether it is on when the experience opens. A filter made in Portal's builder with a
+   * condition Studio cannot show keeps it, and only its name and its first state are changed here.
+   */
+  function filterSettings(w) {
+    const c = w.config;
+    const items = X.filterItems(w);
+    let body = field("xbFJoin", "When more than one filter is on", `<select id="xbFJoin">${options([["AND", t("Show what matches all of them")], ["OR", t("Show what matches any of them")]], X.filterJoin(w))}</select>`);
+    const raws = Array.isArray(c.filterItems) ? c.filterItems : [];
+    for (const f of items) {
+      const i = f.index;
+      const made = raws[i] && raws[i].sqlExprObj && !f.part;
+      body += `<fieldset class="xbFilterSet" data-fi="${i}"><legend>${h(t("Filter {0}", items.indexOf(f) + 1))}</legend>`
+        + field(`xbFName-${i}`, "Name", `<input id="xbFName-${i}" type="text" value="${h(f.name)}" translate="no">`)
+        + field(`xbFLayer-${i}`, "Layer", `<select id="xbFLayer-${i}"><option value="">${h(t("Loading the layers…"))}</option></select>`)
+        + (made
+          ? `<p class="xbHint">${h(t("Its condition was made elsewhere and is kept: {0}", f.sql))}</p>`
+          : field(`xbFField-${i}`, "Field", `<select id="xbFField-${i}"></select>`)
+            + field(`xbFOp-${i}`, "Condition", `<select id="xbFOp-${i}"></select>`)
+            + field(`xbFVal-${i}`, "Value", `<input id="xbFVal-${i}" type="text" value="${h(f.part ? String(((f.part.valueOptions || {}).value || [])[0]?.value ?? "") : "")}" translate="no">`))
+        + `<label class="xbCheck"><input id="xbFAuto-${i}" type="checkbox"${f.auto ? " checked" : ""}> ${h(t("On when the experience opens"))}</label>`
+        + `<p class="xbHint xbFilterSays" id="xbFSays-${i}" aria-live="polite"></p>`
+        + `<button type="button" data-fremove="${i}">${h(t("Remove this filter"))}</button></fieldset>`;
+    }
+    if (!items.length) body += `<p class="xbHint">${h(t("No filter yet. Each filter is a switch the reader turns on to see only what matches it."))}</p>`;
+    return body + `<button type="button" id="xbFAdd">${h(t("Add a filter"))}</button>`;
+  }
+
+  async function wireFilters(w) {
+    const c = w.config;
+    c.filterItems = Array.isArray(c.filterItems) ? c.filterItems : [];
+    const label = labelOf(w);
+    $("xbFJoin").addEventListener("change", e => { snapshot(); c.logicalOperator = e.target.value; changed(""); });
+    $("xbFAdd").addEventListener("click", () => {
+      snapshot();
+      c.filterItems.push({ name: authored("Filter"), useDataSource: null, sqlExprObj: null, autoApplyWhenWidgetOpen: false, collapseFilterExprs: false });
+      changed(`A filter was added to “${label}”. Not saved yet.`);
+      drawSettings();
+      $(`xbFName-${c.filterItems.length - 1}`)?.focus();
+    });
+    for (const b of document.querySelectorAll("#xbSettings [data-fremove]")) b.addEventListener("click", () => {
+      snapshot();
+      c.filterItems.splice(Number(b.dataset.fremove), 1);
+      changed(`A filter was removed from “${label}”. Not saved yet.`);
+      drawSettings();
+      $("xbFAdd")?.focus();
+    });
+    const choices = await layerChoices();
+    if (!$("xbFJoin")) return;
+    for (const f of X.filterItems(w)) wireFilter(w, f, choices);
+  }
+
+  /** One filter's fields: its layer's fields listed, and every change written back as the filter item. */
+  async function wireFilter(w, f, choices) {
+    const i = f.index;
+    const c = w.config;
+    const layer = $(`xbFLayer-${i}`), fieldEl = $(`xbFField-${i}`), op = $(`xbFOp-${i}`), val = $(`xbFVal-${i}`);
+    const nowLayer = f.use ? f.use.dataSourceId || f.use.mainDataSourceId : "";
+    layer.innerHTML = choices.length
+      ? options([["", t("Choose a layer")], ...choices.map(x => [`${x.dsId}-${x.layerId}`, x.label])], nowLayer)
+      : `<option value="">${h(t("Add a map and choose its web map first"))}</option>`;
+    let fields = [];
+    const kindOfField = name => { const x = fields.find(y => y.name === name); return x && NUMERIC.has(x.type) ? "NUMBER" : "STRING"; };
+    const fillOps = (want) => {
+      if (!op) return;
+      const list = conditions(kindOfField(fieldEl.value));
+      op.innerHTML = options(list, list.some(([v]) => v === want) ? want : "IS");
+    };
+    const fillFields = async () => {
+      if (!fieldEl) return;
+      const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layer.value);
+      const info = pick ? await layerInfo(pick.url) : null;
+      fields = ((info && info.fields) || []).filter(x => x && (CATEGORY.has(x.type) || NUMERIC.has(x.type)));
+      const now = f.part ? f.part.jimuFieldName : fieldEl.value;
+      fieldEl.innerHTML = options([["", t("Choose a field")], ...fields.map(x => [x.name, x.alias || x.name])], now);
+      fillOps(f.part ? String(f.part.operator || "").replace(/^(STRING|NUMBER)_OPERATOR_/, "") : op && op.value);
+    };
+    await fillFields();
+    const says = $(`xbFSays-${i}`);
+    const write = () => {
+      snapshot();
+      const old = c.filterItems[i] || {};
+      const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layer.value);
+      const use = pick ? useOf(pick.dsId, pick.layerId) : null;
+      const name = $(`xbFName-${i}`).value.trim();
+      const auto = $(`xbFAuto-${i}`).checked;
+      says.textContent = "";
+      if (!fieldEl) {
+        // A condition made elsewhere: kept, with its name and first state as set here.
+        c.filterItems[i] = { ...old, name, autoApplyWhenWidgetOpen: auto };
+      } else if (!use || !fieldEl.value || val.value === "") {
+        c.filterItems[i] = { ...old, name, useDataSource: use, sqlExprObj: null, autoApplyWhenWidgetOpen: auto };
+        says.textContent = t("Choose a layer and a field and give a value; until then the reader cannot turn this filter on.");
+      } else {
+        try {
+          c.filterItems[i] = { ...old, ...X.filterItem({ name, use, fieldName: fieldEl.value, operator: `${kindOfField(fieldEl.value)}_OPERATOR_${op.value}`, value: val.value, auto }) };
+        } catch (e) {
+          says.textContent = t("Not written: {0}", e.message);
+          return;
+        }
+      }
+      changed(`The filter “${name || t("Filter")}” of “${labelOf(w)}” was changed. Not saved yet.`);
+    };
+    layer.addEventListener("change", async () => { if (fieldEl) fieldEl.value = ""; await fillFields(); write(); });
+    fieldEl?.addEventListener("change", () => { fillOps(op.value); write(); });
+    op?.addEventListener("change", write);
+    val?.addEventListener("change", write);
+    $(`xbFName-${i}`).addEventListener("change", write);
+    $(`xbFAuto-${i}`).addEventListener("change", write);
+  }
 
   // ------------------------------------------------------------------------------------------- saving
 

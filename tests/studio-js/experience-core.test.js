@@ -236,3 +236,55 @@ test("the builder writes a selection's actions as the format does, keeping actio
   X.setSelectionActions(raw, "list", []);
   assert.deepEqual(raw.messageConfigs, {}, "a message with no action goes");
 });
+
+test("a filter's condition is written as SQL a layer query takes, and refuses what is not a field or a number", () => {
+  assert.equal(X.clauseSql("kind", "STRING_OPERATOR_IS", "park"), "kind = 'park'");
+  assert.equal(X.clauseSql("kind", "STRING_OPERATOR_IS_NOT", "O'Hara"), "kind <> 'O''Hara'");
+  assert.equal(X.clauseSql("name", "STRING_OPERATOR_CONTAINS", "50%"), "name LIKE '%50%%'");
+  assert.equal(X.clauseSql("pop", "NUMBER_OPERATOR_IS_AT_LEAST", "1000"), "pop >= 1000");
+  assert.equal(X.clauseSql("año", "NUMBER_OPERATOR_IS_AT_MOST", "-2.5"), "año <= -2.5");
+  assert.throws(() => X.clauseSql("pop; DROP", "NUMBER_OPERATOR_IS", "1"));
+  assert.throws(() => X.clauseSql("pop", "NUMBER_OPERATOR_IS", "lots"));
+  assert.throws(() => X.clauseSql("pop", "NUMBER_OPERATOR_IS", ""));
+  assert.throws(() => X.clauseSql("pop", "DATE_OPERATOR_IS_ON", "1"));
+});
+
+test("a filter widget's filters filter every widget reading their layer, joined as the widget says", () => {
+  const use = { dataSourceId: "ds-op1", mainDataSourceId: "ds-op1", rootDataSourceId: "ds" };
+  const other = { dataSourceId: "ds-op2", mainDataSourceId: "ds-op2", rootDataSourceId: "ds" };
+  const parks = X.filterItem({ name: "Parks", use, fieldName: "kind", operator: "STRING_OPERATOR_IS", value: "park", auto: true });
+  assert.equal(parks.sqlExprObj.sql, "kind = 'park'");
+  assert.equal(parks.sqlExprObj.parts[0].jimuFieldName, "kind");
+  const raw = {
+    pages: {}, layouts: {},
+    dataSources: { ds: { id: "ds", type: "WEB_MAP", itemId: "wm" } },
+    widgets: {
+      map: { id: "map", uri: "widgets/arcgis/arcgis-map/", useDataSources: [{ dataSourceId: "ds" }] },
+      table: { id: "table", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: use }] } },
+      list: { id: "list", uri: "widgets/common/list/", useDataSources: [other] },
+      filter: { id: "filter", uri: "widgets/common/filter/", label: "Kinds", config: { logicalOperator: "OR", filterItems: [
+        parks,
+        X.filterItem({ name: "Big", use, fieldName: "area", operator: "NUMBER_OPERATOR_IS_AT_LEAST", value: "10" }),
+        { name: "Half made", useDataSource: other, sqlExprObj: null },
+        // One made in Portal's builder, with two clauses: its SQL is read, its parts are not shown.
+        { name: "Portal's", useDataSources: [other], sqlExprObj: { parts: [{}, {}], sql: "a = 1 AND b = 2" }, autoApplyWhenWidgetOpen: true },
+      ] } },
+    },
+  };
+  const m = X.read(raw);
+  const items = X.filterItems(m.widgets.filter);
+  assert.deepEqual(items.map(f => [f.name, f.sql, f.auto, !!f.part]),
+    [["Parks", "kind = 'park'", true, true], ["Big", "area >= 10", false, true], ["Half made", "", false, false], ["Portal's", "a = 1 AND b = 2", true, false]]);
+  const sources = X.filterSources(m, m.widgets.filter);
+  assert.deepEqual([...sources.keys()], ["xbf:filter:ds-op1", "xbf:filter:ds-op2"]);
+  const one = sources.get("xbf:filter:ds-op1");
+  assert.equal(X.filterWhere(m.widgets.filter, one, new Set([0, 1])), "(kind = 'park') OR (area >= 10)");
+  assert.equal(X.filterWhere(m.widgets.filter, one, new Set([1])), "area >= 10");
+  assert.equal(X.filterWhere(m.widgets.filter, one, new Set()), "");
+  assert.equal(X.filterWhere(m.widgets.filter, sources.get("xbf:filter:ds-op2"), new Set([2])), "", "a filter with no condition adds none");
+  const d = X.toDashboard(m);
+  const made = d.raw.desktopView.widgets.filter(w => w.type === "xbFilter");
+  assert.deepEqual(made.map(w => [w.id, w.events[0].actions[0].targets.map(t => t.targetId)]),
+    [["xbf:filter:ds-op1", ["map#op1", "table#main"]], ["xbf:filter:ds-op2", ["map#op2", "list#main"]]]);
+  assert.equal(d.raw.desktopView.layout.rootElement.elements.some(e => e.widgetId.startsWith("xbf:")), false, "nothing draws a filter's source");
+});

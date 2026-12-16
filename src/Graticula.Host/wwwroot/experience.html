@@ -103,6 +103,11 @@
   .xbDivider.h { position: absolute; inset: 50% 0 auto 0; border-top: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
   .xbDivider.v { position: absolute; inset-block: 0; inset-inline-start: 50%; border-inline-start: var(--xb-line-size) var(--xb-line-style) var(--xb-line); }
   .xbEmbed { border: 0; width: 100%; height: 100%; }
+  .xbFilter { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 8px;
+    background: var(--white); color: var(--dark-800); }
+  .xbFilterItem { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+  .xbFilterItem input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .xbFilterItem:has(input:disabled) { cursor: default; opacity: .7; }
   /* A data widget the dashboard runtime draws fills its cell; its own frame keeps its padding and title line. */
   .xbDash { width: 100%; height: 100%; }
   .xbDash > .dbWidget { width: 100%; height: 100%; box-sizing: border-box; }

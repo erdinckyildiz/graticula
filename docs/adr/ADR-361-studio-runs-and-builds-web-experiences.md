@@ -116,7 +116,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**. Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -151,6 +151,16 @@ read in §4, and grows as each widget is built.
     behaviour, if it has one, when an experience has no message at all — Studio's runtime then does nothing
     *(INFERRED (m): only what the configuration says; nothing in the nine QA items or the templates shows the implicit
     case either way)*.
+11. **Filter widget.** *(Added 2026-12-16.)* Drawn as a switch for each filter (`triggerType: TOGGLE`, the default);
+    a filter that is on narrows every map layer, table, list and chart reading its layer, through the dashboard runtime's
+    filter actions, as a selection does (§5.10) — the filter becomes a source of the runtime that nothing draws. Filters
+    on one layer join as the widget's `logicalOperator` says. The builder adds the widget and its filters: a name, a
+    layer, one condition on one text or number field (*is equal to*, *is not*, *contains the text*; *is at least*, *is at
+    most*), and whether it is on when the experience opens. **The filter item's shape is INFERRED (n):** no item or
+    template read had one (format §5.3), so the builder writes the public API reference's SQL expression, and Portal's
+    builder reading Studio's filter is condition 3's to measure. **Not done:** a filter the reader fills in (a value asked
+    when it is turned on), dates, more than one clause from Studio's builder, the other trigger types and arrangements
+    (drawn as switches), and a filter on a layer that no widget on the page reads, which filters nothing.
 
 ## 6. Consequences
 
@@ -193,7 +203,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(m) above, for the owner's confirmation.
+- INFERRED (a)–(n) above, for the owner's confirmation.
 - The builder's first version (§5.3): the `MEDIUM` and `SMALL` layouts, dragging inside a `ROW` or `COLUMN`, a `ROW`'s
   span, pages, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each is a step
   of condition 4, not a new decision.

@@ -200,7 +200,7 @@
     "layout/fixed", "layout/row", "layout/column", "layout/sidebar",
     "common/text", "common/image", "common/button", "common/divider", "common/embed",
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
-    "common/table", "common/list", "common/chart",
+    "common/table", "common/list", "common/chart", "common/filter",
   ]);
 
   /** A widget's kind as a reader would name it, for a box saying it is not drawn here yet. */
@@ -368,6 +368,109 @@
     return (selectionActions(model).get(sourceId) || []).map(a => ({ action: a.action, target: a.target }));
   }
 
+  // ------------------------------------------------------------------------------------------- the Filter widget
+
+  /**
+   * A Filter widget's filters (format §5.3): `{ index, name, use, sql, auto, part }`. A filter's layer is its
+   * `useDataSource` (or the first of `useDataSources`), its condition the SQL of its `sqlExprObj`; `auto` is whether it
+   * is on when the experience opens; `part` the first clause, when it is one Studio's builder can show. The item's shape
+   * is INFERRED (ADR-361 (n)): no item or template read had a filter in it.
+   */
+  function filterItems(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    return (Array.isArray(c.filterItems) ? c.filterItems : []).map((f, index) => {
+      if (!isObject(f)) return null;
+      const use = isObject(f.useDataSource) ? f.useDataSource : (Array.isArray(f.useDataSources) ? f.useDataSources.find(isObject) : null) || null;
+      const expr = isObject(f.sqlExprObj) ? f.sqlExprObj : {};
+      const parts = Array.isArray(expr.parts) ? expr.parts : [];
+      const part = parts.length === 1 && isObject(parts[0]) && CLAUSES[parts[0].operator] ? parts[0] : null;
+      return { index, name: typeof f.name === "string" ? f.name : "", use, sql: typeof expr.sql === "string" ? expr.sql.trim() : "", auto: f.autoApplyWhenWidgetOpen === true, part };
+    }).filter(Boolean);
+  }
+
+  /** How filters on the same layer join: the widget's `logicalOperator`, AND unless it says OR. */
+  const filterJoin = widget => (isObject(widget && widget.config) && String(widget.config.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND");
+
+  /**
+   * The clauses Studio's builder writes, by the format's operator names (ArcGIS's public `ClauseOperator` names, INFERRED
+   * (n)): the SQL each makes of a field and one value.
+   */
+  const CLAUSES = {
+    STRING_OPERATOR_IS: "=", STRING_OPERATOR_IS_NOT: "<>", STRING_OPERATOR_CONTAINS: "LIKE",
+    NUMBER_OPERATOR_IS: "=", NUMBER_OPERATOR_IS_NOT: "<>", NUMBER_OPERATOR_IS_AT_LEAST: ">=", NUMBER_OPERATOR_IS_AT_MOST: "<=",
+  };
+
+  /**
+   * One clause as SQL: a field, an operator of `CLAUSES` and a value. A number field takes a number; text is quoted with
+   * its quotes doubled, and *contains* matches anywhere in it. Throws on a field name or a number that is not one.
+   */
+  function clauseSql(fieldName, operator, value) {
+    const f = String(fieldName || "");
+    if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(f)) throw new Error(`"${f}" is not a field name.`);
+    const op = CLAUSES[operator];
+    if (!op) throw new Error(`"${operator}" is not a condition Studio writes.`);
+    const v = String(value ?? "");
+    if (operator.startsWith("NUMBER_")) {
+      if (v.trim() === "" || !Number.isFinite(Number(v))) throw new Error(`"${v}" is not a number.`);
+      return `${f} ${op} ${Number(v)}`;
+    }
+    const q = s => "'" + s.replace(/'/g, "''") + "'";
+    return op === "LIKE" ? `${f} LIKE ${q("%" + v + "%")}` : `${f} ${op} ${q(v)}`;
+  }
+
+  /**
+   * A filter item as the builder writes it (format §5.3, INFERRED (n)): its name, its layer, one clause, and whether it
+   * is on when the experience opens. `sql` and `displaySQL` are the same text; the runtime reads `sql`.
+   */
+  function filterItem({ name, use, fieldName, operator, value, auto = false }) {
+    const sql = clauseSql(fieldName, operator, value);
+    return {
+      name: String(name || ""), useDataSource: use || null,
+      sqlExprObj: { logicalOperator: "AND", parts: [{ type: "SINGLE", jimuFieldName: fieldName, operator,
+        valueOptions: { sourceType: "USER_INPUT", inputEditor: "TEXT_BOX", value: [{ value: operator.startsWith("NUMBER_") ? Number(value) : String(value), label: String(value) }] } }],
+        sql, displaySQL: sql },
+      autoApplyWhenWidgetOpen: !!auto, collapseFilterExprs: false,
+    };
+  }
+
+  /** The widgets that read a layer, as filter targets of the dashboard runtime: a map's layer, a data widget's `main`. */
+  function layerTargets(model, use) {
+    const src = layerSource(model, use);
+    if (!src) return [];
+    const same = s => s && s.type === src.type && String(s.itemId) === String(src.itemId) && String(s.layerId) === String(src.layerId);
+    const out = [];
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w)) continue;
+      const kind = kindOf(w.uri);
+      if (kind === "arcgis/arcgis-map" && src.type === "layerDataSource" && webMapOf(model, w) === src.itemId) out.push({ targetId: `${id}#${src.layerId}`, by: "whereClause" });
+      else if (SELECTION_SOURCES.has(kind) && same(layerSource(model, useOf(w)))) out.push({ targetId: `${id}#main`, by: "whereClause" });
+    }
+    return out;
+  }
+
+  /**
+   * A Filter widget's sources for the dashboard runtime: one per layer its filters name, `xbf:<widget>:<data source>`,
+   * each with the filters on that layer. A source's selection is `{ where }`, the SQL of the filters that are on.
+   */
+  function filterSources(model, widget) {
+    const out = new Map();
+    for (const f of filterItems(widget)) {
+      const ds = f.use && (f.use.mainDataSourceId || f.use.dataSourceId);
+      if (!ds) continue;
+      const id = `xbf:${widget.id}:${ds}`;
+      if (!out.has(id)) out.set(id, { id, use: f.use, items: [] });
+      out.get(id).items.push(f);
+    }
+    return out;
+  }
+
+  /** The SQL of the filters of one source that are on (`on` holds item indexes), joined as the widget says, or "". */
+  function filterWhere(widget, source, on) {
+    const parts = source.items.filter(f => on.has(f.index) && f.sql).map(f => f.sql);
+    if (!parts.length) return "";
+    return parts.length === 1 ? parts[0] : parts.map(p => `(${p})`).join(` ${filterJoin(widget)} `);
+  }
+
   function toDashboard(model) {
     const widgets = [];
     const drawn = new Set();
@@ -433,13 +536,24 @@
     // A selection's actions (format §6), as the dashboard's events on the widget the selection is made in.
     const acts = selectionActions(model);
     for (const w of widgets) { const events = dashboardEvents(acts.get(w.id)); if (events.length) w.events = events; }
+    // A Filter widget's layers, each a source that nothing draws, filtering every widget reading that layer (format §5.3).
+    const filters = new Map();
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || kindOf(w.uri) !== "common/filter") continue;
+      for (const s of filterSources(model, w).values()) {
+        const targets = layerTargets(model, s.use);
+        filters.set(s.id, { widgetId: id, targets });
+        if (targets.length) widgets.push({ type: "xbFilter", id: s.id, name: typeof w.label === "string" ? w.label : "",
+          events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
+      }
+    }
     const raw = {
       version: "4.30.0", authoringApp: "graticula-experience", timeZone: "system",
       desktopView: { type: "desktop", widgets,
         layout: { type: "dockingLayout", rootElement: { type: "stackLayoutElement", id: "xb-root", orientation: "col", width: 1, height: 1,
-          elements: widgets.map(w => ({ type: "itemLayoutElement", id: `xb-${w.id}`, widgetId: w.id, width: 1, height: 1 })) } } },
+          elements: widgets.filter(w => w.type !== "xbFilter").map(w => ({ type: "itemLayoutElement", id: `xb-${w.id}`, widgetId: w.id, width: 1, height: 1 })) } } },
     };
-    return { raw, drawn, panels };
+    return { raw, drawn, panels, filters };
   }
 
   /**
@@ -556,6 +670,7 @@
     space, THEME_NAMES, FIRST_SET, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
+    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;

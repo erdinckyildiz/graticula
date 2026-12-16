@@ -2995,7 +2995,7 @@
 
   const page = {
     state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
-    embed, drawInto, drawPanel, fitMap,
+    embed, drawInto, drawPanel, fitMap, select,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;
