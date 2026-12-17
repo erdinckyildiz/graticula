@@ -651,9 +651,12 @@ test("a Swipe reads its map's two sides as the web map's layer ids, and where th
   const o = X.swipeOptions({ config: { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL",
     swipeMapViewList: { "widget_1-ds_4": { leadingLayersId: ["widget_1-ds_4-roads"], trailingLayersId: ["widget_1-ds_4-rivers", "widget_1-ds_4-lakes"] } },
     styleConfig: { defaultActivation: true, sliderPosition: { distance: 65, unit: "%" } } } }, "widget_1", "ds_4");
-  assert.deepEqual(o, { oneMap: true, leading: ["roads"], trailing: ["rivers", "lakes"], position: 65, on: true });
+  assert.deepEqual(o, { oneMap: true, leading: ["roads"], trailing: ["rivers", "lakes"], position: 65, on: true, divider: "", handle: "" });
+  const styled = X.swipeOptions({ config: { styleConfig: { dividerColor: "var(--secondary-800)", handleColor: "#abdacc; background:url(x)" } } }, "widget_1", "ds_4");
+  assert.equal(styled.divider, "var(--secondary-800)");
+  assert.equal(styled.handle, "", "anything but a colour is not taken");
   const none = X.swipeOptions({ config: { swipeMode: "SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES", styleConfig: { defaultActivation: false } } }, "widget_1", "ds_4");
-  assert.deepEqual(none, { oneMap: false, leading: [], trailing: [], position: 50, on: false });
+  assert.deepEqual(none, { oneMap: false, leading: [], trailing: [], position: 50, on: false, divider: "", handle: "" });
 });
 
 test("a My Location follows the reader only when it says so, and zooms to its scale", () => {

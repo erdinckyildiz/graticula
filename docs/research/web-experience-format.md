@@ -392,6 +392,27 @@ theme variable), `fieldsToExport` and `returnIntersectedPolygons`; beside it `di
 `onlyShowLayersResult`, `showDistFromInputLocation` and `saveFeatures` (enabled in none). `generalSettings`:
 `noResultsFoundText`, `promptTextMessage`, `highlightColor`, `keepResultsWhenClosed` and `noResultMsgStyleSettings`.
 
+### 5.18 Swipe (`arcgis/swipe`)
+
+31 in the public survey, 30 distinct. It follows a map (28). `swipeMode` is `SWIPE_BETWEEN_LAYERS_OF_ONE_MAP` (28)
+or `SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES` (1); `swipeStyle` is `SIMPLE_HORIZONTAL` in all 29 that name one — a
+divider that moves across, from left to right. `swipeMapViewList` is keyed by the map widget and its data source
+joined by a dash (`widget_0-dataSource_1`), and each holds `leadingLayersId` and `trailingLayersId`: the layers
+drawn left and right of the divider, each named by the map widget, the data source and the web map's layer id, joined
+by dashes. `styleConfig` holds `defaultActivation` (true in 15 of 20), `sliderPosition: { distance, unit: "%" }`
+(50 in 7 of 13, then 80, 65 and 40), `dividerColor` and `handleColor` (a colour or a theme variable),
+`toggleLayerVisibility`, `isAllowDeactivateLayers` and `detailsVisibility`. `scrollMapViewList` (6) and
+`mapUseDataSourcesOrderList` (5) belong to the two-map and scroll modes.
+
+### 5.19 My Location (`arcgis/my-location`)
+
+19 in the public survey, 9 distinct. It follows a map (9). `watchLocation` (true in 4 of 5) follows the reader as
+they move; `watchLocationSettings` says how often its track is kept (`streaming: { type: DISTANCE | TIME, interval,
+unit }`, `manualPathTracing`). `zoomScale` is the scale it goes to (10000 in 2 of 4), `zoomToLocation` whether it goes
+there at all, `defaultActivation` whether it asks on opening (true in 2 of 3), `highlightInfo` holds
+`showCompassOrientation`, `showLocationAccuracy` and `symbolColor` (`#007AC2` in all four), and `highlightLocation`,
+`showRuntimeLayers`, `selectedFields`, `timeOut` and `arrangement` (`PANEL` or `TOOLBAR`) complete it.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

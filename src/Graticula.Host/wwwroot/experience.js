@@ -676,7 +676,7 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me"].includes(kind) ? "No map is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
@@ -1588,6 +1588,216 @@
       if (e.key === "Escape") { e.preventDefault(); stopPick(); says.textContent = t("Choosing a point is stopped."); pick.focus(); }
       else if (e.key === "Enter") { e.preventDefault(); stopPick(); search({ point: view.getCenter() }); }
     });
+  }
+
+  /**
+   * A Swipe (ADR-361 §5.27, format §5.18): the layers it names on the left of a divider and those on the right, one
+   * map, each drawn only on its own side. The divider is dragged on the map, or moved with the slider in the panel,
+   * which is the way without dragging (WCAG 2.5.7); a button turns the swipe off, and every layer is drawn whole.
+   * Left and right are the map's, not the reading direction's: a map is not mirrored in Arabic, so neither is the
+   * slider that moves its divider (INFERRED (ee)).
+   */
+  DRAW["arcgis/swipe"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/swipe");
+    const m = state.model.widgets[mapId] || {};
+    const o = X.swipeOptions(w, mapId, ((m.useDataSources || [])[0] || {}).dataSourceId);
+    if (!o.oneMap) { frame.innerHTML = `<p class="xbBox">${h(t("This swipe compares two maps. Only a swipe between the layers of one map is drawn here."))}</p>`; return; }
+    if (!o.leading.length && !o.trailing.length) { frame.innerHTML = `<p class="xbBox">${h(t("No layer is chosen for this swipe yet."))}</p>`; return; }
+    const uid = `xbSw-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbSwipe";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Swipe"));
+    wrap.innerHTML = `<button type="button" class="xbSwipeOn" aria-pressed="${o.on}">${h(t("Swipe"))}</button>
+      <label for="${uid}-p">${h(t("Divider position"))}</label>
+      <input type="range" id="${uid}-p" dir="ltr" min="0" max="100" step="1" value="${Math.round(o.position)}">
+      <div class="xbSwipeSides"><div><h3>${h(t("Left of the divider"))}</h3><ul class="xbSwipeL"></ul></div>
+        <div><h3>${h(t("Right of the divider"))}</h3><ul class="xbSwipeR"></ul></div></div>
+      <p class="xbSwipeSays" role="status" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbSwipeSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      swipeTool(o, ctx, wrap, uid);
+    });
+  };
+
+  /** The Swipe's divider on one drawn map. */
+  function swipeTool(o, ctx, wrap, uid) {
+    const on = wrap.querySelector(".xbSwipeOn"), range = wrap.querySelector(`#${uid}-p`), says = wrap.querySelector(".xbSwipeSays");
+    const lang = document.documentElement.lang || undefined;
+    let at = o.position, active = o.on;
+    const sides = [["left", o.leading, wrap.querySelector(".xbSwipeL")], ["right", o.trailing, wrap.querySelector(".xbSwipeR")]];
+    const keys = [];
+    for (const [side, ids, list] of sides) {
+      for (const id of ids) {
+        const l = ctx.layers.get(id);
+        const li = document.createElement("li");
+        const name = document.createElement("span");
+        name.setAttribute("translate", "no"); name.setAttribute("dir", "auto");
+        name.textContent = (l && (l.op.title || (l.info && l.info.name))) || id;
+        li.append(name);
+        if (!l || !l.layer) { const n = document.createElement("span"); n.className = "xbHint"; n.textContent = ` ${t("(not on this map)")}`; li.append(n); }
+        list.append(li);
+        if (!l || !l.layer) continue;
+        // The layer is clipped to its side for as long as the swipe is on; the clip is undone once it is drawn.
+        keys.push(l.layer.on("prerender", e => {
+          if (!active) return;
+          const size = ctx.map.getSize();
+          if (!size) return;
+          const x = size[0] * at / 100;
+          const [x0, x1] = side === "left" ? [0, x] : [x, size[0]];
+          const c = e.context;
+          if (c && typeof c.save === "function") {
+            const tl = ol.render.getRenderPixel(e, [x0, 0]), tr = ol.render.getRenderPixel(e, [x1, 0]);
+            const bl = ol.render.getRenderPixel(e, [x0, size[1]]), br = ol.render.getRenderPixel(e, [x1, size[1]]);
+            c.save();
+            c.beginPath();
+            c.moveTo(tl[0], tl[1]); c.lineTo(bl[0], bl[1]); c.lineTo(br[0], br[1]); c.lineTo(tr[0], tr[1]);
+            c.closePath();
+            c.clip();
+          } else if (c && typeof c.scissor === "function") {
+            // A layer drawn with WebGL is cut with a scissor instead.
+            const ratio = c.canvas.width / size[0];
+            c.enable(c.SCISSOR_TEST);
+            c.scissor(Math.round(x0 * ratio), 0, Math.max(0, Math.round((x1 - x0) * ratio)), c.canvas.height);
+          }
+        }));
+        keys.push(l.layer.on("postrender", e => {
+          if (!active) return;
+          const c = e.context;
+          if (c && typeof c.restore === "function") c.restore();
+          else if (c && typeof c.disable === "function") c.disable(c.SCISSOR_TEST);
+        }));
+      }
+    }
+    // The divider on the map: a line, and a handle that is dragged. The slider in the panel is its keyboard.
+    const bar = document.createElement("div");
+    bar.className = "xbSwipeBar ol-unselectable";
+    if (o.divider) bar.style.setProperty("--xb-swipe-line", o.divider);
+    if (o.handle) bar.style.setProperty("--xb-swipe-handle", o.handle);
+    bar.innerHTML = `<span class="xbSwipeHandle" aria-hidden="true"></span>`;
+    ctx.map.getViewport().appendChild(bar);
+    const handle = bar.querySelector(".xbSwipeHandle");
+    const pct = n => (Math.round(n) / 100).toLocaleString(lang, { style: "percent" });
+    const place = () => {
+      bar.hidden = !active;
+      bar.style.left = `${at}%`;
+      range.value = String(Math.round(at));
+      range.setAttribute("aria-valuetext", t("Divider at {0} of the map, from the left", pct(at)));
+      range.disabled = !active;
+      on.setAttribute("aria-pressed", String(active));
+      ctx.map.render();
+    };
+    place();
+    range.addEventListener("input", () => { at = Number(range.value); place(); });
+    on.addEventListener("click", () => {
+      active = !active;
+      place();
+      says.textContent = active ? t("Swipe is on. Each layer is drawn on its own side of the divider.") : t("Swipe is off. Every layer is drawn whole.");
+    });
+    let dragging = null;
+    handle.addEventListener("pointerdown", e => {
+      e.preventDefault(); e.stopPropagation();
+      dragging = e.pointerId;
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener("pointermove", e => {
+      if (dragging !== e.pointerId) return;
+      e.stopPropagation();
+      const r = ctx.map.getViewport().getBoundingClientRect();
+      at = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
+      place();
+    });
+    const drop = e => { if (dragging === e.pointerId) { dragging = null; handle.releasePointerCapture(e.pointerId); } };
+    handle.addEventListener("pointerup", drop);
+    handle.addEventListener("pointercancel", drop);
+    // The map's own drag does not begin on the handle.
+    for (const ev of ["pointerdown", "mousedown", "touchstart", "click", "dblclick"]) handle.addEventListener(ev, e => e.stopPropagation());
+  }
+
+  /**
+   * A My Location (ADR-361 §5.28, format §5.19): a button that asks the browser where the reader is, marks it on the map
+   * with how sure the browser is, and goes there at the widget's scale. Where the widget follows the reader, the mark
+   * moves as they do and the map with it. Nothing is sent to the server, and nothing is kept.
+   */
+  DRAW["arcgis/my-location"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/my-location");
+    const o = X.myLocationOptions(w);
+    const wrap = document.createElement("div");
+    wrap.className = "xbLoc";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("My location"));
+    wrap.innerHTML = `<button type="button" class="xbLocGo" aria-pressed="false">${h(t("Show my location"))}</button>
+      <p class="xbLocSays" role="status" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbLocSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      locationTool(o, ctx, wrap);
+    });
+  };
+
+  /** My Location on one drawn map. */
+  function locationTool(o, ctx, wrap) {
+    const go = wrap.querySelector(".xbLocGo"), says = wrap.querySelector(".xbLocSays");
+    const lang = document.documentElement.lang || undefined;
+    const src = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 72, style: f => f.get("accuracy")
+      ? new ol.style.Style({ fill: new ol.style.Fill({ color: "rgba(0,122,194,.12)" }), stroke: new ol.style.Stroke({ color: o.colour, width: 1 }) })
+      : new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: o.colour }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) }) }) }));
+    const view = ctx.map.getView();
+    let watch = null, first = true;
+    const off = text => {
+      if (watch !== null) navigator.geolocation.clearWatch(watch);
+      watch = null;
+      src.clear();
+      go.setAttribute("aria-pressed", "false");
+      go.textContent = t("Show my location");
+      if (text !== undefined) says.textContent = text;
+    };
+    const metres = n => D.measureText("length", n, "metric", lang);
+    const found = pos => {
+      const c = ol.proj.fromLonLat([pos.coords.longitude, pos.coords.latitude], view.getProjection());
+      src.clear();
+      if (o.accuracy && pos.coords.accuracy > 0) src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular([pos.coords.longitude, pos.coords.latitude], pos.coords.accuracy, 64).transform("EPSG:4326", view.getProjection()), accuracy: true }));
+      src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(c) }));
+      if (first || o.follow) {
+        // The widget's scale, as a resolution in the map's units: a scale of 1:n is n × 0.0254 / 96 metres to a pixel.
+        const mpu = view.getProjection().getMetersPerUnit() || 1;
+        const res = first ? Math.min(view.getResolution() || Infinity, o.scale * 0.0254 / 96 / mpu) : view.getResolution();
+        view.animate({ center: c, resolution: res, duration: first ? 400 : 200 });
+      }
+      if (first) {
+        says.textContent = pos.coords.accuracy > 0 ? t("Your location is shown, to within {0}.", metres(pos.coords.accuracy)) : t("Your location is shown.");
+        if (o.follow) says.textContent += ` ${t("The map follows you as you move.")}`;
+      }
+      first = false;
+    };
+    const failed = err => {
+      const text = !err ? t("This browser cannot share its location on this page.")
+        : err.code === 1 ? t("Your location was not shared. Allow this site to use your location in the browser's settings, then try again.")
+          : err.code === 3 ? t("Finding your location took too long. Try again.")
+            : t("Your location could not be found. Try again.");
+      off(text);
+    };
+    const start = () => {
+      if (!("geolocation" in navigator) || !window.isSecureContext) { failed(null); return; }
+      first = true;
+      go.setAttribute("aria-pressed", "true");
+      go.textContent = t("Hide my location");
+      says.textContent = t("Finding your location…");
+      const opts = { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 };
+      if (o.follow) watch = navigator.geolocation.watchPosition(found, failed, opts);
+      else navigator.geolocation.getCurrentPosition(p => { if (go.getAttribute("aria-pressed") === "true") found(p); }, failed, opts);
+    };
+    go.addEventListener("click", () => {
+      if (go.getAttribute("aria-pressed") === "true") off(t("Your location is no longer shown."));
+      else start();
+    });
+    if (o.start) start();
   }
 
   /** The farthest a Near Me searches, in metres: half the earth's circumference. */

@@ -846,7 +846,13 @@
     return { oneMap: (c.swipeMode || "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP") === "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP",
       leading: (Array.isArray(view.leadingLayersId) ? view.leadingLayersId : []).map(strip),
       trailing: (Array.isArray(view.trailingLayersId) ? view.trailingLayersId : []).map(strip),
-      position: Number.isFinite(at) ? Math.max(0, Math.min(100, at)) : 50, on: style.defaultActivation !== false };
+      position: Number.isFinite(at) ? Math.max(0, Math.min(100, at)) : 50, on: style.defaultActivation !== false,
+      divider: colourOf(style.dividerColor), handle: colourOf(style.handleColor) };
+  }
+
+  /** An author's colour where it is one: a hex colour or a theme variable, `""` otherwise. */
+  function colourOf(v) {
+    return typeof v === "string" && /^(#[0-9a-f]{3,8}|var\(--[\w-]+\))$/i.test(v.trim()) ? v.trim() : "";
   }
 
   /** A My Location's choices (format §5.19): whether it follows the reader as they move, and the scale it zooms to. */

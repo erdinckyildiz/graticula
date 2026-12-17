@@ -148,6 +148,22 @@
   @media (max-width: 599px) { .xbDraw button { min-height: 44px; } }
   .xbNear { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
   .xbNearHead { margin: 0; font-size: 1rem; }
+  .xbSwipe, .xbLoc { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbSwipe button, .xbLoc button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; align-self: flex-start; }
+  .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbSwipe button[aria-pressed="true"]:hover, .xbLoc button[aria-pressed="true"]:hover { color: var(--white, #fff); }
+  .xbSwipe input[type=range] { width: 100%; min-height: 24px; }
+  .xbSwipeSides { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .xbSwipeSides h3 { margin: 0 0 4px; font-size: .875rem; }
+  .xbSwipeSides ul { margin: 0; padding-inline-start: 18px; }
+  .xbSwipeSays, .xbLocSays { margin: 0; color: var(--dark-800); }
+  .xbSwipe :is(button, input):focus-visible, .xbLoc button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbSwipeBar { position: absolute; top: 0; bottom: 0; width: 3px; z-index: 5; background: var(--xb-swipe-line, #fff); box-shadow: 0 0 0 1px rgba(0,0,0,.45); transform: translateX(-50%); pointer-events: none; }
+  .xbSwipeBar[hidden] { display: none; }
+  .xbSwipeHandle { position: absolute; top: 50%; left: 50%; width: 32px; height: 44px; transform: translate(-50%, -50%); border-radius: 6px; background: var(--xb-swipe-handle, var(--primary, #076fe5)); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: ew-resize; pointer-events: auto; touch-action: none; }
+  .xbSwipeHandle::before { content: ""; position: absolute; inset: 12px 10px; border-inline: 2px solid #fff; }
+  @media (max-width: 599px) { .xbSwipe button, .xbLoc button { min-height: 44px; } .xbSwipe input[type=range] { min-height: 44px; } }
+  @media (forced-colors: active) { .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .xbSwipeBar { forced-color-adjust: none; background: CanvasText; } .xbSwipeHandle { forced-color-adjust: none; background: ButtonText; border-color: ButtonFace; } }
   .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
   .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }

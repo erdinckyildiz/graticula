@@ -65,6 +65,8 @@
       { kind: "common/print", name: "Print", icon: "print", w: 22, h: 34 },
       { kind: "arcgis/draw", name: "Draw", icon: "draw", w: 22, h: 26 },
       { kind: "arcgis/near-me", name: "Near me", icon: "nearme", w: 24, h: 45 },
+      { kind: "arcgis/swipe", name: "Swipe", icon: "swipe", w: 22, h: 30 },
+      { kind: "arcgis/my-location", name: "My location", icon: "mylocation", w: 18, h: 12 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -79,7 +81,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -105,6 +107,12 @@
       case "arcgis/draw": return { drawMode: "continuous", drawingTools: [...X.DRAW_TOOLS], measurementsInfo: { enableMeasurements: false } };
       // Its search is per map, keyed by the map's data source, and written when a layer is chosen (format §5.17).
       case "arcgis/near-me": return { configInfo: {}, generalSettings: { noResultsFoundText: "", promptTextMessage: "", keepResultsWhenClosed: true } };
+      // One map, divided down the middle and on when the page opens: the survey's common case (format §5.18).
+      case "arcgis/swipe": return { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL", swipeMapViewList: {},
+        styleConfig: { defaultActivation: true, sliderPosition: { distance: 50, unit: "%" } } };
+      // Follows the reader, at 1:10,000, with how sure the browser is shown (format §5.19).
+      case "arcgis/my-location": return { watchLocation: true, zoomScale: 10000, defaultActivation: false,
+        highlightInfo: { showCompassOrientation: true, showLocationAccuracy: true, symbolColor: "#007AC2" } };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -1227,6 +1235,23 @@
           + field("xbSetNmNone", "When nothing is found", `<input id="xbSetNmNone" type="text" dir="auto" maxlength="200" value="${h(o.noResults)}" placeholder="${h(t("No results found."))}">`)
           + `<fieldset class="xbWhen" id="xbSetNmLayers"><legend>${h(t("Layers to search"))}</legend><p class="xbHint">${h(t(mapDs ? "Loading the layers…" : "Choose a map, and its web map, first."))}</p></fieldset>`;
       }
+      if (kind === "arcgis/swipe") {
+        const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
+        const o = X.swipeOptions(w, now, mapDs);
+        body += `<fieldset class="xbWhen" id="xbSetSwLayers"><legend>${h(t("Layers on each side"))}</legend><p class="xbHint">${h(t(mapDs ? "Loading the layers…" : "Choose a map, and its web map, first."))}</p></fieldset>`
+          + field("xbSetSwAt", "Divider starts at (%)", `<input id="xbSetSwAt" type="number" min="0" max="100" step="1" value="${Math.round(o.position)}">`, "From the map's left edge.")
+          + `<label class="xbCheck"><input id="xbSetSwOn" type="checkbox"${o.on ? " checked" : ""}> ${h(t("Swipe is on when the page opens"))}</label>`;
+      }
+      if (kind === "arcgis/my-location") {
+        const o = X.myLocationOptions(w);
+        const scales = [[1000, "1:1,000"], [2500, "1:2,500"], [5000, "1:5,000"], [10000, "1:10,000"], [25000, "1:25,000"], [50000, "1:50,000"]];
+        if (!scales.some(([v]) => v === o.scale)) scales.push([o.scale, `1:${o.scale}`]);
+        body += field("xbSetLcScale", "Zoom to", `<select id="xbSetLcScale">${options(scales.map(([v, l]) => [v, l]), o.scale)}</select>`)
+          + `<label class="xbCheck"><input id="xbSetLcFollow" type="checkbox"${o.follow ? " checked" : ""}> ${h(t("Follow the reader as they move"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetLcAcc" type="checkbox"${o.accuracy ? " checked" : ""}> ${h(t("Show how accurate the location is"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetLcStart" type="checkbox"${o.start ? " checked" : ""}> ${h(t("Ask for the location when the page opens"))}</label>`
+          + `<p class="xbHint">${h(t("The browser asks the reader first. The location stays in their browser; it is not sent to the server."))}</p>`;
+      }
       if (kind === "arcgis/draw") {
         const o = X.drawOptions(w);
         const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
@@ -1397,6 +1422,20 @@
     on("xbSetNmNone", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), noResultsFoundText: el.value.trim() }; });
     on("xbSetNmUnit", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.distanceUnits = el.value; });
     if (kind === "arcgis/near-me") fillNearLayers(w, nearOf);
+    const styleOf = () => (w.config.styleConfig = isObject(w.config.styleConfig) ? w.config.styleConfig : {});
+    $("xbSetSwAt")?.addEventListener("change", e => {
+      before();
+      const n = Math.max(0, Math.min(100, Math.round(Number(e.target.value))));
+      e.target.value = String(Number.isFinite(n) ? n : 50);
+      styleOf().sliderPosition = { distance: Number.isFinite(n) ? n : 50, unit: "%" };
+      changed("");
+    });
+    on("xbSetSwOn", "change", el => { styleOf().defaultActivation = el.checked; });
+    if (kind === "arcgis/swipe") fillSwipeLayers(w);
+    on("xbSetLcScale", "change", el => { w.config.zoomScale = Number(el.value); });
+    on("xbSetLcFollow", "change", el => { w.config.watchLocation = el.checked; });
+    on("xbSetLcStart", "change", el => { w.config.defaultActivation = el.checked; });
+    on("xbSetLcAcc", "change", el => { w.config.highlightInfo = { ...(isObject(w.config.highlightInfo) ? w.config.highlightInfo : {}), showLocationAccuracy: el.checked }; });
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });
     on("xbSetDrMeasure", "change", el => { w.config.measurementsInfo = { ...(isObject(w.config.measurementsInfo) ? w.config.measurementsInfo : {}), enableMeasurements: el.checked }; });
     // One shape stays chosen: a Draw with none would offer nothing.
@@ -1460,7 +1499,7 @@
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
       // Near Me's layers are the followed map's: another map lists its own.
-      if (kind === "arcgis/near-me") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
+      if (kind === "arcgis/near-me" || kind === "arcgis/swipe") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
     } else if (READS_LAYER.has(kind)) {
       fillLayers(w, kind);
       wireActions(w);
@@ -1700,6 +1739,37 @@
       if (focus) box.querySelector(focus)?.focus();
     };
     render();
+  }
+
+  /**
+   * Swipe's layers: for each layer of the map it follows, which side of the divider it is drawn on, or neither. A
+   * layer is on one side at most; Portal names it by the map, the map's data source and the layer (format §5.18).
+   */
+  async function fillSwipeLayers(w) {
+    const box = $("xbSetSwLayers");
+    if (!box) return;
+    const mapId = (w.useMapWidgetIds || [])[0];
+    const ds = (((raw().widgets[mapId] || {}).useDataSources || [])[0] || {}).dataSourceId;
+    if (!ds) return;
+    const choices = (await layerChoices()).filter(x => x.dsId === ds);
+    if ($("xbSetSwLayers") !== box) return;
+    const o = X.swipeOptions(w, mapId, ds);
+    const sides = [["left", t("Left")], ["right", t("Right")], ["", t("Neither")]];
+    const sideOf = id => o.leading.includes(id) ? "left" : o.trailing.includes(id) ? "right" : "";
+    box.innerHTML = `<legend>${h(t("Layers on each side"))}</legend>` + (choices.length ? choices.map((x, i) =>
+      `<div class="xbField"><label for="xbSwL${i}" translate="no" dir="auto">${h(x.label)}</label><select id="xbSwL${i}" data-swipe-layer="${h(x.layerId)}">${options(sides, sideOf(x.layerId))}</select></div>`).join("")
+      + `<p class="xbHint">${h(t("Each layer is drawn only on its own side of the divider. A layer on neither side is drawn whole."))}</p>`
+      : `<p class="xbHint">${h(t("This map's web map has no layers."))}</p>`);
+    for (const sel of box.querySelectorAll("[data-swipe-layer]")) sel.addEventListener("change", () => {
+      snapshot();
+      const all = [...box.querySelectorAll("[data-swipe-layer]")];
+      const name = id => `${mapId}-${ds}-${id}`;
+      w.config.swipeMode = "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP";
+      w.config.swipeMapViewList = { ...(isObject(w.config.swipeMapViewList) ? w.config.swipeMapViewList : {}), [`${mapId}-${ds}`]: {
+        leadingLayersId: all.filter(s => s.value === "left").map(s => name(s.dataset.swipeLayer)),
+        trailingLayersId: all.filter(s => s.value === "right").map(s => name(s.dataset.swipeLayer)) } };
+      changed("");
+    });
   }
 
   async function fillLayers(w, kind) {

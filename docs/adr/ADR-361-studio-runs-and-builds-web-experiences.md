@@ -365,6 +365,25 @@ read in §4, and grows as each widget is built.
     location, a line or an area drawn as the location, the display field and highlight colour in the builder,
     grouping and sorting by a field, the feature's details or popup in the list, directions, exporting, saving the
     features, the author's text styles, and `includeFeaturesOutsideMapArea`.
+27. **Swipe.** *(Added 2026-12-17.)* **Swipe** (format §5.18) follows a map and draws the layers it names left of a
+    divider only on the left, and those it names right of it only on the right; the others are drawn whole. Each is
+    clipped as it is drawn — a canvas clip, or a scissor for a layer drawn with WebGL — so nothing is drawn twice. The
+    divider is dragged by its handle on the map, and the slider in the panel moves it without dragging (WCAG 2.5.7)
+    and says where it is; a button turns the swipe off and on. Left and right are the map's: a map is not mirrored in
+    Arabic, so neither is the slider *(INFERRED (ee))*. The divider's and handle's colours are the author's where
+    they are a colour or a theme variable. The builder puts each layer of the map on the left, the right or neither,
+    and sets where the divider starts and whether the swipe is on when the page opens. **Not done:** a swipe between
+    two maps (`SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES`, 1 in 29) and the scroll mode, which are said rather than drawn;
+    a vertical divider; and turning layers off from the panel (`isAllowDeactivateLayers`).
+28. **My Location.** *(Added 2026-12-17.)* **My Location** (format §5.19) follows a map. Its button asks the browser
+    where the reader is, marks it with a circle as wide as the browser says it is accurate, goes there at the
+    widget's scale, and says how accurate it is; pressed again, it takes the mark away. Where the widget follows the
+    reader, the mark moves as they do and the map with it. Where the reader refuses, the status says how to allow it;
+    a page that is not secure, or a browser with no location, is said too. The location stays in the browser — it is
+    not sent to the server — and nothing is kept. Where the widget says so, it asks on opening, as the author chose.
+    The builder sets the scale, following, the accuracy circle and asking on opening. **Not done:** the compass
+    heading, the track kept while following (`watchLocationSettings`), `highlightLocation`'s features near the
+    reader, and the toolbar arrangement.
 
 ## 6. Consequences
 
@@ -526,7 +545,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(dd) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(ee) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.
