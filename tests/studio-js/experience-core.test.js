@@ -563,3 +563,56 @@ test("a Query's asking clauses, one by one", () => {
   assert.throws(() => X.queryClause({ field: "F; DROP", operator: "STRING_OPERATOR_IS" }, "x"), /not a field name/);
   assert.throws(() => c("STRING_OPERATOR_SOUNDS_LIKE", "x"), /not a condition/);
 });
+
+test("a Print offers its own templates the server composes, the formats it allows, and starts where it says", () => {
+  const o = X.printOptions({ config: {
+    printCustomTemplate: [
+      { label: "Wide", layout: "A4 Landscape", format: "png32", layoutOptions: { titleText: "Parcels" } },
+      { label: "Odd", layout: "Poster 2x3" },
+      { label: "Picture", layout: "MAP_ONLY" },
+    ],
+    formatList: ["pdf", "png32", "svg", "jpg"], defaultFormat: "svg", commonSetting: { exportOptions: { dpi: 600 } } } });
+  assert.deepEqual(o.templates.map(t => t.layout), ["A4 Landscape", "MAP_ONLY"]);
+  assert.deepEqual(o.formats, ["pdf", "png32", "jpg"]);
+  assert.equal(o.format, "png32", "a format the server does not write is not the default; the first template's is");
+  assert.equal(o.title, "Parcels");
+  assert.equal(o.dpi, 300);
+});
+
+test("a Print with nothing of its own offers every layout and format the server has", () => {
+  const o = X.printOptions({ config: {} });
+  assert.equal(o.templates.length, X.PRINT_LAYOUTS.length);
+  assert.equal(o.templates.at(-1).label, "Map only");
+  assert.deepEqual(o.formats, [...X.PRINT_FORMATS]);
+  assert.equal(o.format, "pdf");
+  assert.equal(o.title, "");
+  assert.equal(o.dpi, 96);
+});
+
+test("what a print draws is written as Export Web Map takes it", () => {
+  const json = X.printWebMap({ extent: [1, 2, 3, 4], layers: [
+    { id: "a", title: "Roads", url: "/rest/services/r/FeatureServer/0", opacity: 0.5, where: "kind = 'A'", drawingInfo: { renderer: { type: "simple" } } },
+    { id: "b", url: "" },
+    { id: "c", title: "Plain", url: "/rest/services/p/FeatureServer/0" },
+  ], baseMap: { baseMapLayers: [] }, title: "Plan", dpi: 150, width: 800.4, height: 600 });
+  assert.deepEqual(json.mapOptions.extent, { xmin: 1, ymin: 2, xmax: 3, ymax: 4, spatialReference: { wkid: 102100 } });
+  assert.equal(json.operationalLayers.length, 2, "a layer with no address is not sent");
+  assert.deepEqual(json.operationalLayers[0].layerDefinition, { definitionExpression: "kind = 'A'", drawingInfo: { renderer: { type: "simple" } } });
+  assert.equal(json.operationalLayers[0].opacity, 0.5);
+  assert.equal("layerDefinition" in json.operationalLayers[1], false);
+  assert.deepEqual(json.exportOptions, { dpi: 150, outputSize: [800, 600] });
+  assert.equal(json.layoutOptions.titleText, "Plan");
+  assert.deepEqual(json.baseMap, { baseMapLayers: [] });
+});
+
+test("a Draw offers the tools it lists that Studio has, in Portal's order, and keeps a tool on only in continuous mode", () => {
+  assert.deepEqual(X.drawOptions({ config: { drawingTools: ["circle", "text", "point"], drawMode: "continuous", measurementsInfo: { enableMeasurements: true } } }),
+    { tools: ["point", "circle"], continuous: true, measure: true });
+  assert.deepEqual(X.drawOptions({ config: { drawingTools: ["text"], drawMode: "single" } }), { tools: [...X.DRAW_TOOLS], continuous: false, measure: false });
+  assert.deepEqual(X.drawOptions({}), { tools: [...X.DRAW_TOOLS], continuous: true, measure: false });
+});
+
+test("a template named as one of the server's layouts is the server's, said in the reader's language; another name is the author's", () => {
+  const o = X.printOptions({ config: { printCustomTemplate: [{ label: "A4 Portrait", layout: "A4 Portrait" }, { label: "MAP_ONLY", layout: "MAP_ONLY" }, { label: "Site plan", layout: "A3 Landscape" }] } });
+  assert.deepEqual(o.templates.map(t => [t.label, t.own]), [["A4 Portrait", false], ["Map only", false], ["Site plan", true]]);
+});

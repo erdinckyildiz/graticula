@@ -316,6 +316,35 @@ read in §4, and grows as each widget is built.
     (`useSpatialFilter`, buffers, drawing); `cascade` between asking clauses; sort options; the result's own data
     source (`outputDataSourceId`), so other widgets cannot act on a query's results; `arrangeType` `INLINE`; and
     the date-and-time editor, read as days.
+24. **Print.** *(Added 2026-12-17.)* **Print** (format §5.15) follows a map and asks for a title, a layout and a file
+    format; Print sends what the map shows — its extent, the layers switched on, each with the condition it is drawn
+    with (its own definition and any filter on it), and the basemap in use — to this server's print service
+    (`Utilities/PrintingTools`, ADR-265) as the `Web_Map_as_JSON` of ArcGIS's Export Web Map task, and lists each
+    file as a link, newest first. The layouts are the widget's own templates where it lists them and the server
+    composes them, else the server's nine; the formats are those the widget allows of the four the server writes.
+    The server's layouts are said in the reader's language; an author's template keeps its name. The print service
+    is always this server's *(INFERRED (bb): a widget's `useUtility` names a portal utility, and the experience has
+    no other print service to reach; a new widget names none)*. The builder sets the title, the layout the reader
+    starts on — written as the widget's templates with that one first, as Portal lists them — the formats offered
+    and the one it starts on. Each print's link carries the time it was made, and the list can be cleared.
+    **Not done:** the template's own options (author, copyright, legend, scale bar units, north arrow, output
+    spatial reference, DPI and size per print), `printExtentType` other than the current extent, the preview and
+    `modeType`, and a basemap from outside this server, which the print service leaves out with a note.
+25. **Draw.** *(Added 2026-12-17.)* **Draw** (format §5.16) follows a map and offers a button for each shape it
+    lists that Studio draws — point, line, polygon, rectangle, circle, in that order, and all five when it lists
+    none of them. A line and a polygon are drawn point by point, a rectangle and a circle by dragging; without a
+    pointer, as Measurement's, the map's centre is marked and Enter on the map adds it — Shift+Enter finishes a line
+    or a polygon, and a rectangle or a circle takes two Enters, corner to corner or centre to edge — and Escape
+    cancels what is being drawn, or lets the shape go when nothing is begun. Each point added by key is said, a
+    point on the last one is refused, and a line or an area with no size is not drawn. Undo takes back the last
+    point while a line or an area is being drawn, and otherwise the last drawing; Clear takes all of them, and the
+    count is said after each. With `measurementsInfo.enableMeasurements`, each drawing's length or area is said in metric units. A shape
+    stays chosen after a drawing in `continuous` mode — the only one the survey showed — and in any other mode lets
+    go after one *(INFERRED (cc))*. The drawings are the reader's, for that visit: nothing is saved, and a print
+    does not carry them. The builder chooses the shapes (one is always kept), the mode and whether measurements are
+    said. **Not done:** `text`, symbols and colours, editing a drawing once made, the measurement labels on the map
+    and their decimal places, snapping and the other `drawOptions`, `arrangement` `Toolbar`, redo, freehand, and
+    3D. In Arabic an area's unit stays the symbol (`km²`) where a length's is translated, as in Measurement.
 
 ## 6. Consequences
 
@@ -446,11 +475,27 @@ is held at runtime on the server, and no migration.
    Declined: `%` and `_` typed into a *contains* answer stay wildcards, as they are in the SQL the answer becomes,
    because the server's WHERE grammar has no `ESCAPE` to make them literal — adding one is a query-path change, not
    a widget fix.)*
+   *(2026-12-17, eleventh review, §5.24 Print: **rework**, nothing critical. A request that never reached the
+   server said the browser's own English *Failed to fetch*; two prints with the same settings were two links with
+   one name; the builder could not choose the starting layout or narrow the formats; the success did not name the
+   print; a settings hint was not tied to its field — in every widget's settings, not only Print's; the filled
+   button did not change on hover; and it was 36 px high on a phone. All fixed: the failure is said in the reader's
+   words, in Query too; each link ends with its time and says it opens a new tab; the builder has both settings;
+   the success names the title; every hint describes its field; and printed files can be cleared. Declined: the
+   comma and dash between the link's parts stay ASCII in Arabic, as punctuation alone cannot be a catalogue key and
+   the reading order is right; and the empty space under the button on a phone, which is the experience's layout.)*
+   *(2026-12-17, twelfth review: the eleventh's fixes **pass**; one more — the last format box stays ticked with
+   no reason given — is fixed with a hint, and the same for Draw's shapes. §5.25 Draw: **rework**. A point added by
+   key was not said; a line or polygon with no size was drawn; Undo during a line took away a finished drawing;
+   Escape with nothing begun said *cancelled*; the buttons were 34 px on a phone; and *pressed* was a border alone in
+   forced colours. All fixed as §5.25 says. Left: area units are not translated in Arabic, which is the shared
+   measurement text Measurement uses too, and is for both or neither; redo, freehand, symbols, editing a drawing and
+   labels on the map, recorded as not done.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa) above, for the owner's confirmation.
+- INFERRED (a)–(z), (aa), (bb) and (cc) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

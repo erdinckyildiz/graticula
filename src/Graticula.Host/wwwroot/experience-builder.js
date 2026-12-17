@@ -62,6 +62,8 @@
       { kind: "arcgis/basemap-gallery", name: "Basemap gallery", icon: "basemap", w: 20, h: 30 },
       { kind: "arcgis/coordinates", name: "Coordinates", icon: "coordinates", w: 28, h: 9 },
       { kind: "arcgis/measurement", name: "Measurement", icon: "measure", w: 22, h: 22 },
+      { kind: "common/print", name: "Print", icon: "print", w: 22, h: 34 },
+      { kind: "arcgis/draw", name: "Draw", icon: "draw", w: 22, h: 26 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -76,7 +78,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -96,6 +98,10 @@
       // No system listed: latitude and longitude (INFERRED (w)); Portal's lists carry a WKT Studio does not write.
       case "arcgis/coordinates": return {};
       case "arcgis/measurement": return { enableDistance: true, defaultDistanceUnit: "metric", enableArea: true, defaultAreaUnit: "metric", arrangement: "CLASSIC" };
+      // The formats and layouts this server prints; no print service is named, as it is always this server's (INFERRED (bb)).
+      case "common/print": return { formatList: [...X.PRINT_FORMATS], defaultFormat: "pdf", commonSetting: { layoutOptions: { titleText: "" }, exportOptions: { dpi: 96 } } };
+      // The shapes Studio draws, kept on after each drawing, lengths and areas not said: the survey's common case (format §5.16).
+      case "arcgis/draw": return { drawMode: "continuous", drawingTools: [...X.DRAW_TOOLS], measurementsInfo: { enableMeasurements: false } };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -1120,7 +1126,7 @@
 
   // ------------------------------------------------------------------------------------------- settings
 
-  const field = (id, label, control, hint = "") => `<div class="xbField"><label for="${id}">${h(t(label))}</label>${control}${hint ? `<p class="xbHint" id="${id}-hint">${h(t(hint))}</p>` : ""}</div>`;
+  const field = (id, label, control, hint = "") => `<div class="xbField"><label for="${id}">${h(t(label))}</label>${hint ? control.replace(new RegExp(`id="${id}"`), `id="${id}" aria-describedby="${id}-hint"`) : control}${hint ? `<p class="xbHint" id="${id}-hint">${h(t(hint))}</p>` : ""}</div>`;
   const options = (list, value) => list.map(([v, l]) => `<option value="${h(v)}"${String(v) === String(value) ? " selected" : ""}>${h(l)}</option>`).join("");
 
   /** The chosen widget's settings, or what the panel is for when none is chosen. */
@@ -1203,6 +1209,25 @@
           + `<label class="xbCheck"><input id="xbSetMeArea" type="checkbox"${o.area ? " checked" : ""}> ${h(t("Area"))}</label>`
           + field("xbSetMeAreaUnit", "Area unit", `<select id="xbSetMeAreaUnit">${options(areas, o.areaUnit)}</select>`)
           + `<p class="xbHint">${h(t("The reader can change the unit while measuring."))}</p>`;
+      }
+      if (kind === "arcgis/draw") {
+        const o = X.drawOptions(w);
+        const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
+        body += `<fieldset class="xbWhen"><legend>${h(t("Shapes"))}</legend>${X.DRAW_TOOLS.map(x =>
+            `<label class="xbCheck"><input type="checkbox" data-draw-tool="${x}" aria-describedby="xbDrToolsHint"${o.tools.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbDrToolsHint">${h(t("At least one shape stays offered."))}</p></fieldset>`
+          + `<label class="xbCheck"><input id="xbSetDrKeep" type="checkbox"${o.continuous ? " checked" : ""}> ${h(t("Keep a shape chosen after each drawing"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetDrMeasure" type="checkbox"${o.measure ? " checked" : ""}> ${h(t("Say each drawing's length or area"))}</label>`
+          + `<p class="xbHint">${h(t("What a reader draws stays on their screen for that visit; it is not saved."))}</p>`;
+      }
+      if (kind === "common/print") {
+        const o = X.printOptions(w);
+        const names = { pdf: "PDF", png32: "PNG (32-bit)", png8: "PNG (8-bit)", jpg: "JPG" };
+        body += field("xbSetPrTitle", "Title", `<input id="xbSetPrTitle" type="text" dir="auto" maxlength="200" value="${h(o.title)}">`, "The reader can change it before printing.")
+          + field("xbSetPrLayout", "Layout the reader starts on", `<select id="xbSetPrLayout">${options(o.templates.map(tp => [tp.layout, tp.own ? tp.label : t(tp.label)]), o.templates[0] && o.templates[0].layout)}</select>`)
+          + `<fieldset class="xbWhen"><legend>${h(t("Formats offered"))}</legend>${X.PRINT_FORMATS.map(f =>
+              `<label class="xbCheck"><input type="checkbox" data-print-format="${f}" aria-describedby="xbPrFormatsHint"${o.formats.includes(f) ? " checked" : ""}> ${h(t(names[f] || f))}</label>`).join("")}<p class="xbHint" id="xbPrFormatsHint">${h(t("At least one format stays offered."))}</p></fieldset>`
+          + field("xbSetPrFormat", "File format", `<select id="xbSetPrFormat">${options(o.formats.map(f => [f, t(names[f] || f)]), o.format)}</select>`)
+          + `<p class="xbHint">${h(t("Prints are made by this server's print service, with the layouts it has."))}</p>`;
       }
     } else if (READS_LAYER.has(kind)) {
       body += field("xbSetLayer", "Layer", `<select id="xbSetLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`, "A layer of a web map one of this page's maps shows.");
@@ -1295,6 +1320,41 @@
     on("xbSetMeArea", "change", el => { w.config.enableArea = el.checked; if (!el.checked) { w.config.enableDistance = true; const d = $("xbSetMeDist"); if (d) d.checked = true; } });
     on("xbSetMeDistUnit", "change", el => { w.config.defaultDistanceUnit = el.value; });
     on("xbSetMeAreaUnit", "change", el => { w.config.defaultAreaUnit = el.value; });
+    on("xbSetPrTitle", "change", el => {
+      const cs = w.config.commonSetting = isObject(w.config.commonSetting) ? w.config.commonSetting : {};
+      cs.layoutOptions = { ...(isObject(cs.layoutOptions) ? cs.layoutOptions : {}), titleText: el.value.trim() };
+    });
+    on("xbSetPrFormat", "change", el => { w.config.defaultFormat = el.value; });
+    // The starting layout is the first of the widget's templates, as Portal lists them (format §5.15): the list is
+    // written with the chosen one first, the rest in their order.
+    on("xbSetPrLayout", "change", el => {
+      const o = X.printOptions(w);
+      const chosen = o.templates.find(tp => tp.layout === el.value);
+      const rest = o.templates.filter(tp => tp !== chosen);
+      w.config.printCustomTemplate = [chosen, ...rest].filter(Boolean).map(tp => ({ label: tp.label,
+        layout: tp.layout, layoutTemplate: tp.layout, format: w.config.defaultFormat || o.format }));
+    });
+    // One format stays offered, and the starting one is one of those offered.
+    for (const box of $("xbSettings").querySelectorAll("[data-print-format]")) box.addEventListener("change", () => {
+      before();
+      const boxes = [...$("xbSettings").querySelectorAll("[data-print-format]")];
+      if (!boxes.some(b => b.checked)) box.checked = true;
+      w.config.formatList = boxes.filter(b => b.checked).map(b => b.dataset.printFormat);
+      if (!w.config.formatList.includes(w.config.defaultFormat)) w.config.defaultFormat = w.config.formatList[0];
+      changed("");
+      const sel = $("xbSetPrFormat"), names = { pdf: "PDF", png32: "PNG (32-bit)", png8: "PNG (8-bit)", jpg: "JPG" };
+      if (sel) sel.innerHTML = options(w.config.formatList.map(f => [f, t(names[f] || f)]), w.config.defaultFormat);
+    });
+    on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });
+    on("xbSetDrMeasure", "change", el => { w.config.measurementsInfo = { ...(isObject(w.config.measurementsInfo) ? w.config.measurementsInfo : {}), enableMeasurements: el.checked }; });
+    // One shape stays chosen: a Draw with none would offer nothing.
+    for (const box of $("xbSettings").querySelectorAll("[data-draw-tool]")) box.addEventListener("change", () => {
+      before();
+      const boxes = [...$("xbSettings").querySelectorAll("[data-draw-tool]")];
+      if (!boxes.some(b => b.checked)) box.checked = true;
+      w.config.drawingTools = boxes.filter(b => b.checked).map(b => b.dataset.drawTool);
+      changed("");
+    });
     for (const b of $("xbSettings").querySelectorAll("[data-edit-held]")) b.addEventListener("click", () => editHeld(w.id, b.dataset.editHeld));
     if (kind === "common/text") {
       const write = () => { c.text = X.textHtml($("xbSetText").value, Number($("xbSetSize").value) || 0, $("xbSetAlign").value); };

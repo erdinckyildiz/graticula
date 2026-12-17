@@ -2724,6 +2724,8 @@
       fresh.forEach((l, i) => ctx.map.getLayers().insertAt(i, l));
       ctx.baseNow = fresh;
       ctx.baseChoice = choice.id;
+      ctx.baseMap = choice.id === "map" ? null : choice.baseMap
+        || { title: "OpenStreetMap", baseMapLayers: [{ id: "osm", layerType: "OpenStreetMap", visibility: true, opacity: 1 }] };
       for (const other of panel.querySelectorAll("[data-base]")) other.setAttribute("aria-pressed", String(other === b));
       say(`Basemap: ${choice.title}.`);
     });

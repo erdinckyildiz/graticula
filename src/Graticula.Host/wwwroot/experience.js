@@ -676,7 +676,7 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement"].includes(kind) ? "No map is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
@@ -850,7 +850,7 @@
     const form = wrap.querySelector("form"), says = wrap.querySelector(".xbQSays"), results = wrap.querySelector(".xbQResults"), pager = wrap.querySelector(".xbQPager");
     let layer;
     try { layer = await Dash.layerFor(X.layerSource(state.model, q.use)); }
-    catch (e) { form.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", e.message))}</p>`; return; }
+    catch (e) { form.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; return; }
     const info = layer.info || {};
     const fields = Array.isArray(info.fields) ? info.fields : [];
     const fieldOf = n => fields.find(f => String(f.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
@@ -1072,6 +1072,268 @@
       selectTool(w, ctx, wrap);
     });
   };
+
+  /**
+   * A Print (ADR-361 §5.24, format §5.15): a title, a layout and a file format, and Print sends what the map it follows
+   * shows — its extent, the layers switched on with the conditions they are drawn with, and the basemap in use — to
+   * this server's print service. Each print is listed as a link to its file, newest first.
+   */
+  /** Why a request failed, in words a reader can act on: the browser's own "Failed to fetch" is neither (eleventh ux review). */
+  const failure = e => (e instanceof TypeError ? t("The server could not be reached. Check the connection and try again.") : (e && e.message) || String(e));
+
+  DRAW["common/print"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/print");
+    const o = X.printOptions(w);
+    const uid = `xbP-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const wrap = document.createElement("form");
+    wrap.className = "xbPrint";
+    wrap.noValidate = true;
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Print"));
+    const fmtName = f => ({ pdf: "PDF", png32: "PNG (32-bit)", png8: "PNG (8-bit)", jpg: "JPG" })[f] || f;
+    // The server's own layouts are said in the reader's language; an author's template keeps the name it was given.
+    const layoutName = tp => (tp.own ? tp.label : t(tp.label));
+    wrap.innerHTML = `<label for="${uid}-t">${h(t("Title"))}</label><input type="text" id="${uid}-t" class="xbPTitle" dir="auto" maxlength="200">
+      <label for="${uid}-l">${h(t("Layout"))}</label><select id="${uid}-l" class="xbPLayout">${o.templates.map((tp, i) =>
+        `<option value="${i}" dir="auto" translate="${tp.own ? "no" : "yes"}">${h(layoutName(tp))}</option>`).join("")}</select>
+      <label for="${uid}-f">${h(t("File format"))}</label><select id="${uid}-f" class="xbPFormat">${o.formats.map(f =>
+        `<option value="${f}"${f === o.format ? " selected" : ""}>${h(t(fmtName(f)))}</option>`).join("")}</select>
+      <div class="xbPActions"><button type="submit" class="xbPGo">${h(t("Print"))}</button></div>
+      <p class="xbPSays" role="status" aria-live="polite"></p>
+      <h3 class="xbPHead" hidden>${h(t("Printed files"))}</h3><ul class="xbPResults" hidden></ul>
+      <button type="button" class="xbPClear" hidden>${h(t("Clear printed files"))}</button>`;
+    frame.appendChild(wrap);
+    const title = wrap.querySelector(".xbPTitle"), says = wrap.querySelector(".xbPSays"), go = wrap.querySelector(".xbPGo");
+    title.value = o.title;
+    let busy = false;
+    wrap.querySelector(".xbPClear").addEventListener("click", () => {
+      wrap.querySelector(".xbPResults").replaceChildren();
+      for (const el of wrap.querySelectorAll(".xbPResults, .xbPHead, .xbPClear")) el.hidden = true;
+      go.focus();
+      says.textContent = t("Printed files cleared.");
+    });
+    wrap.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (busy) return;
+      const ok = await whenMap(mapId);
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx || !ctx.map.getSize()) { says.textContent = t("The map this widget follows is not drawn here."); return; }
+      busy = true;
+      go.setAttribute("aria-disabled", "true");
+      says.textContent = t("Printing…");
+      const tp = o.templates[Number(wrap.querySelector(".xbPLayout").value)] || o.templates[0];
+      const format = wrap.querySelector(".xbPFormat").value;
+      const name = title.value.trim();
+      try {
+        const size = ctx.map.getSize();
+        const conditions = D.mapLayerConditions(Dash.state.model, mapId, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
+        const layers = [...ctx.layers.values()].filter(l => l.layer && l.layer.getVisible() && l.url).map(l => ({
+          id: l.op.id, title: l.op.title, url: l.url, opacity: l.layer.getOpacity(),
+          where: D.and((l.op.layerDefinition || {}).definitionExpression || "", conditions[l.op.id] || ""),
+          drawingInfo: (l.op.layerDefinition || {}).drawingInfo }));
+        const json = X.printWebMap({ extent: ctx.map.getView().calculateExtent(size), wkid: 102100, layers, dpi: o.dpi,
+          baseMap: ctx.baseMap || (ctx.webmap && ctx.webmap.baseMap), title: name, width: size[0], height: size[1] });
+        const body = await Dash.api(`${location.origin}/rest/services/Utilities/PrintingTools/GPServer/Export%20Web%20Map%20Task/execute`,
+          { f: "json", Web_Map_as_JSON: JSON.stringify(json), Format: format.toUpperCase(), Layout_Template: tp.layout });
+        const out = (Array.isArray(body && body.results) ? body.results : []).find(r => r && /^output_file$/i.test(r.paramName));
+        const url = out && out.value && out.value.url;
+        if (!url) throw new Error((body && body.error && body.error.message) || t("the print service returned no file"));
+        const list = wrap.querySelector(".xbPResults");
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        // Separate nodes, so the page's translator says the layout and the format in the reader's language and leaves
+        // the title as it was typed.
+        const part = (text, own) => { const sp = document.createElement("span"); sp.textContent = text; if (own) { sp.setAttribute("translate", "no"); sp.setAttribute("dir", "auto"); } return sp; };
+        const at = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { timeStyle: "short" }).format(new Date());
+        a.append(name ? part(name, true) : part(t("Untitled")), " — ", part(layoutName(tp), tp.own), ", ", part(t(fmtName(format))), ", ", part(at, true));
+        const tab = part(t("(opens in a new tab)"));
+        tab.className = "xbSr";
+        a.append(" ", tab);
+        li.appendChild(a);
+        list.prepend(li);
+        list.hidden = false;
+        wrap.querySelector(".xbPHead").hidden = false;
+        wrap.querySelector(".xbPClear").hidden = false;
+        says.textContent = name ? t("“{0}” is printed. It is the first in Printed files.", name) : t("The print is ready: it is the first in Printed files.");
+      } catch (err) {
+        says.textContent = t("Could not print: {0}", failure(err));
+      } finally {
+        busy = false;
+        go.removeAttribute("aria-disabled");
+      }
+    });
+  };
+
+  /**
+   * A Draw (ADR-361 §5.25, format §5.16): a tool for each shape it lists, which draws on the map it follows. A line
+   * and an area are drawn point by point, a rectangle and a circle by dragging; without a pointer, the map's centre is
+   * marked, and Enter on the map adds it (Shift+Enter finishes), as Measurement does. Undo takes the last drawing
+   * away and Clear all of them. The drawings are the reader's, for this visit: nothing is saved.
+   */
+  DRAW["arcgis/draw"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/draw");
+    const o = X.drawOptions(w);
+    const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
+    const wrap = document.createElement("div");
+    wrap.className = "xbDraw";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Draw"));
+    wrap.innerHTML = `<div class="xbDrawTools">${o.tools.map(x => `<button type="button" data-tool="${x}" aria-pressed="false">${h(t(names[x]))}</button>`).join("")}</div>
+      <p class="xbDrawKeys" hidden><button type="button" data-key="add">${h(t("Add a point at the map's centre"))}</button>
+        <button type="button" data-key="finish">${h(t("Finish"))}</button></p>
+      <div class="xbDrawEdit"><button type="button" data-edit="undo" disabled>${h(t("Undo"))}</button>
+        <button type="button" data-edit="clear" disabled>${h(t("Clear"))}</button></div>
+      <p class="xbDrawSays" role="status" aria-live="polite">${h(t("Choose a shape to draw on the map."))}</p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbDrawSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      drawTool(o, ctx, wrap);
+    });
+  };
+
+  /** The Draw widget's tools on one drawn map. */
+  function drawTool(o, ctx, wrap) {
+    const ink = "#00796b";
+    const source = new ol.source.Vector();
+    const marks = new ol.source.Vector();
+    const look = new ol.style.Style({ stroke: new ol.style.Stroke({ color: ink, width: 2 }), fill: new ol.style.Fill({ color: "rgba(0,121,107,.15)" }),
+      image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+    ctx.map.addLayer(new ol.layer.Vector({ source, zIndex: 61, style: look }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: marks, zIndex: 62, style: look }));
+    const says = wrap.querySelector(".xbDrawSays"), keys = wrap.querySelector(".xbDrawKeys");
+    const finishKey = keys.querySelector('[data-key="finish"]');
+    const undo = wrap.querySelector('[data-edit="undo"]'), clear = wrap.querySelector('[data-edit="clear"]');
+    const target = ctx.map.getTargetElement();
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+    const LOCALE = document.documentElement.lang || undefined;
+    // `sketch`: a line or polygon has begun; `added`: the points the keys added to it, said one by one (twelfth ux review).
+    let draw = null, tool = null, first = null, sketch = false, added = 0, last = null;
+    const count = () => source.getFeatures().length;
+    const edits = () => {
+      const none = !count();
+      // A button about to be disabled under the focus hands it to the tools, so the focus is not dropped on the page.
+      if (none && (document.activeElement === undo || document.activeElement === clear)) wrap.querySelector("[data-tool]")?.focus();
+      undo.disabled = none && !sketch; clear.disabled = none;
+    };
+    const stop = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; }
+      first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
+      if (keys.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
+      keys.hidden = true; tool = null;
+      for (const b of wrap.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", "false");
+    };
+    const add = geometry => {
+      const type = geometry.getType();
+      // A line or an area with no size is not a drawing: said, and not kept (twelfth ux review).
+      if ((type === "LineString" && !ol.sphere.getLength(geometry)) || (type === "Polygon" && !ol.sphere.getArea(geometry))) {
+        says.textContent = t("The shape has no size, so it was not drawn. Pan the map between its points.");
+        edits();
+        return;
+      }
+      source.addFeature(new ol.Feature(geometry));
+      const text = !o.measure ? "" : type === "LineString" ? D.measureText("length", ol.sphere.getLength(geometry), "metric", LOCALE)
+        : type === "Polygon" ? D.measureText("area", ol.sphere.getArea(geometry), "metric", LOCALE) : "";
+      says.textContent = text ? t("Drawn: {0}. Drawings on the map: {1}.", text, count()) : t("Drawn. Drawings on the map: {0}.", count());
+      edits();
+      if (!o.continuous) stop();
+    };
+    const howTo = {
+      point: "Click on the map to add a point, or press Enter on the map to add one at its centre.",
+      polyline: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+      polygon: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+      rectangle: "Drag on the map to draw it; or press Enter on the map at one corner, pan to the opposite corner and press Enter again.",
+      circle: "Drag on the map from its centre; or press Enter on the map at the centre, pan to the edge and press Enter again.",
+    };
+    const start = name => {
+      stop();
+      tool = name;
+      wrap.querySelector(`[data-tool="${name}"]`).setAttribute("aria-pressed", "true");
+      const type = { point: "Point", polyline: "LineString", polygon: "Polygon", rectangle: "Circle", circle: "Circle" }[name];
+      draw = new ol.interaction.Draw({ type, ...(name === "rectangle" ? { geometryFunction: ol.interaction.Draw.createBox() } : {}) });
+      draw.on("drawstart", () => { sketch = true; edits(); });
+      draw.on("drawabort", () => { sketch = false; added = 0; last = null; edits(); });
+      draw.on("drawend", ev => {
+        sketch = false; added = 0; last = null;
+        const g = ev.feature.getGeometry();
+        // A circle is kept as the polygon it looks like, so it is measured, and could be printed, as one.
+        add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g);
+      });
+      ctx.map.addInteraction(draw);
+      cross.hidden = false;
+      keys.hidden = false;
+      finishKey.hidden = !(name === "polyline" || name === "polygon");
+      says.textContent = t(howTo[name]);
+    };
+    // The map's centre, used as the next point of what is being drawn.
+    const centre = () => {
+      if (!draw) return;
+      const c = ctx.map.getView().getCenter();
+      if (tool === "point") return add(new ol.geom.Point(c));
+      if (tool === "polyline" || tool === "polygon") {
+        if (last && last[0] === c[0] && last[1] === c[1]) { says.textContent = t("Pan the map before adding the next point: it would be on the last one."); return; }
+        draw.appendCoordinates([c]);
+        last = c; added += 1; sketch = true; edits();
+        says.textContent = t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", added);
+        return;
+      }
+      if (!first) {
+        first = c;
+        marks.clear(); marks.addFeature(new ol.Feature(new ol.geom.Point(c)));
+        says.textContent = t(tool === "circle" ? "Centre set. Pan to the edge and press Enter again." : "First corner set. Pan to the opposite corner and press Enter again.");
+        return;
+      }
+      const a = first;
+      first = null; marks.clear();
+      const g = tool === "circle" ? ol.geom.Polygon.fromCircle(new ol.geom.Circle(a, Math.hypot(c[0] - a[0], c[1] - a[1])), 64)
+        : ol.geom.Polygon.fromExtent(ol.extent.boundingExtent([a, c]));
+      if (!ol.extent.getArea(g.getExtent())) { says.textContent = t("Pan the map before pressing Enter again: the shape has no size yet."); first = a; marks.addFeature(new ol.Feature(new ol.geom.Point(a))); return; }
+      add(g);
+    };
+    // Escape takes back what is being drawn; with nothing begun, it lets the shape go.
+    const cancel = () => {
+      if (!draw) return false;
+      if (!sketch && !first) { stop(); says.textContent = t("Choose a shape to draw on the map."); return true; }
+      draw.abortDrawing(); first = null; sketch = false; added = 0; last = null; marks.clear(); edits();
+      says.textContent = t("Drawing cancelled.");
+      return true;
+    };
+    target.addEventListener("keydown", e => {
+      if (!draw || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape" && cancel()) { e.preventDefault(); return; }
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (e.shiftKey && (tool === "polyline" || tool === "polygon")) draw.finishDrawing(); else centre();
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && cancel()) e.preventDefault(); });
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      if (b.dataset.tool) { if (b.getAttribute("aria-pressed") === "true") { stop(); says.textContent = t("Choose a shape to draw on the map."); } else start(b.dataset.tool); }
+      else if (b.dataset.key === "add") centre();
+      else if (b.dataset.key === "finish") draw && draw.finishDrawing();
+      else if (b.dataset.edit === "undo" && sketch && draw && (tool === "polyline" || tool === "polygon")) {
+        // While a line or an area is being drawn, Undo takes back its last point, as a sketch does.
+        draw.removeLastPoint();
+        added = Math.max(0, added - 1); last = null;
+        says.textContent = t("Point removed.");
+      } else if (b.dataset.edit === "undo") {
+        const all = source.getFeatures();
+        if (all.length) source.removeFeature(all[all.length - 1]);
+        says.textContent = t("Undone. Drawings on the map: {0}.", count());
+        edits();
+      } else if (b.dataset.edit === "clear") {
+        source.clear();
+        says.textContent = t("Cleared.");
+        edits();
+      }
+    });
+  }
 
   const ESRI_JSON = typeof ol !== "undefined" ? new ol.format.EsriJSON() : null;
 

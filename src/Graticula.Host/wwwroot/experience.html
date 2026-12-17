@@ -117,6 +117,35 @@
   .xbQPager button { font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbQuery :is(button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   @media (forced-colors: active) { .xbQResults button[aria-current=true] { border: 2px solid Highlight; } }
+  .xbPrint { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .xbPrint > label { font-weight: 600; margin-top: 6px; }
+  .xbPrint input, .xbPrint select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
+  .xbPActions { margin-top: 10px; }
+  .xbPGo { font: inherit; min-height: 36px; padding: 4px 18px; border-radius: 4px; border: 1px solid var(--primary); background: var(--primary); color: var(--white, #fff); cursor: pointer; }
+  .xbPGo[aria-disabled=true] { opacity: .6; cursor: progress; }
+  .xbPGo:hover:not([aria-disabled=true]) { background: var(--primary-600); border-color: var(--primary-600); }
+  .xbPClear { align-self: flex-start; font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbPClear[hidden], .xbPResults[hidden] { display: none; }
+  @media (max-width: 599px) { .xbPGo { width: 100%; min-height: 44px; } }
+  /* The dashboard's button:hover turns text to the accent's ink, which on a filled accent button reads as nothing. */
+  :is(.xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton):hover:not(:disabled) {
+    color: var(--white, #fff); }
+  .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
+  .xbPHead { margin: 8px 0 0; font-size: 1rem; }
+  .xbPResults { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .xbPrint :is(button, input, select, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbDraw { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .xbDrawTools, .xbDrawEdit, .xbDrawKeys { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .xbDrawKeys[hidden] { display: none; }
+  .xbDraw button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbDraw button[hidden] { display: none; }
+  .xbDraw button:disabled { opacity: .55; cursor: default; }
+  .xbDraw button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbDraw button[aria-pressed="true"]:hover:not(:disabled) { color: var(--white, #fff); }
+  .xbDrawSays { margin: 0; color: var(--dark-800); }
+  .xbDraw button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (forced-colors: active) { .xbDraw button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 2px solid Highlight; } }
+  @media (max-width: 599px) { .xbDraw button { min-height: 44px; } }
   /* ADR-361 §5.21: grid splits and tabs, the flow row, the accordion */
   .xbGrid, .xbGridPart { width: 100%; height: 100%; display: flex; }
   .xbSplit { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }

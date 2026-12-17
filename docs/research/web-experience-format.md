@@ -352,6 +352,30 @@ those clauses alone (`displaySQL` shows the asking ones as `?`). Operators seen:
 `MULTIPLE_PREDEFINED_SELECTOR` 1 (their `value` the list, `{ value, label }`). `resultTitleExpression` names fields
 in braces (`{Survey_Township}`), and is absent in 214.
 
+### 5.15 Print (`common/print`)
+
+Five in the templates and samples, three distinct configurations; it follows a map by `useMapWidgetIds` (two) and
+names a print service by `useUtility: { utilityId }` (two). The config is
+`{ modeType: "CLASSIC" | "COMPACT", printServiceType, printTemplateType, formatList?, defaultFormat?, commonSetting,
+printCustomTemplate?, layoutChoiceList?, enablePreview?, previewBackgroundColor?, previewOutLine?, hasInitBorder? }`
+— `printServiceType` and `printTemplateType` were `CUSTOMIZE` in all three. `commonSetting` holds what every template
+shares: `layoutOptions.titleText`, `exportOptions.dpi` (96 in all), `printExtentType` (`CURRENT MAP EXTENT`),
+`wkid`, `outScale`, `scalePreserved`, and the `enable…` switches for what the reader may change (title, quality,
+map print extents, feature attribution, output spatial reference). `printCustomTemplate` is a list of templates,
+each `{ label, layout, layoutTemplate, format, exportOptions, layoutOptions: { titleText, scalebarUnit, legend,
+elementOverrides }, enable… }`; the layouts named were the eight paper sizes `A3`/`A4`/`Letter ANSI A`/`Tabloid ANSI B`
+in `Landscape` and `Portrait`, and `MAP_ONLY`. `formatList` (one widget) listed `pdf`, `png32`, `png8`, `jpg`, `gif`,
+`eps`, `svg`, `svgz`, `aix` and `tiff`; `defaultFormat` was `pdf`.
+
+### 5.16 Draw (`arcgis/draw`)
+
+Twelve in the templates and samples, three distinct configurations, each following a map. The config is
+`{ arrangement: "Panel" | "Toolbar", drawMode: "continuous", drawingTools: [], drawingElevationMode3D,
+measurementsInfo, measurementsUnitsInfos, drawOptions?, isDisplayCanvasLayer?, layerListMode? }`. `drawingTools`
+listed `point`, `polyline`, `polygon`, `rectangle` and `circle` in all three and `text` in one.
+`measurementsInfo` is `{ enableMeasurements, decimalPlaces: { point, line, area }, fontsColor, fontsSize, haloColor,
+haloSize }`; `drawOptions` (one) carries the sketch's tooltip, snapping, grid, guide and import/export switches.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

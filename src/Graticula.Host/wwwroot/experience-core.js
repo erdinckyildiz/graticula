@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -320,6 +320,8 @@
     basemap: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M7 10.2V15l5 3 5-3v-4.8"/>',
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+    draw: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+    print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
@@ -343,7 +345,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -414,7 +416,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -821,6 +823,71 @@
   }
 
   /** A result's title by the query's `resultTitleExpression` — its `{field}` names filled from the record — or "". */
+  /** The drawing tools Studio draws with, in the order Portal lists them (format §5.16); `text` is not one yet. */
+  const DRAW_TOOLS = Object.freeze(["point", "polyline", "polygon", "rectangle", "circle"]);
+
+  /**
+   * A Draw's choices (format §5.16): the tools it lists that Studio has, every one when it lists none of them; whether
+   * a tool stays on after a drawing — `continuous`, the only mode the survey showed, and any other read as one drawing
+   * at a time (INFERRED (cc)); and whether each drawing's length or area is said.
+   */
+  function drawOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const listed = (Array.isArray(c.drawingTools) ? c.drawingTools : []).map(String).filter(x => DRAW_TOOLS.includes(x));
+    return { tools: listed.length ? DRAW_TOOLS.filter(x => listed.includes(x)) : [...DRAW_TOOLS],
+      continuous: c.drawMode === undefined || c.drawMode === "continuous",
+      measure: isObject(c.measurementsInfo) && c.measurementsInfo.enableMeasurements === true };
+  }
+
+  /** The page layouts and file formats this server's print service writes (PrintEndpoints, ADR-265). */
+  const PRINT_LAYOUTS = Object.freeze(["A3 Landscape", "A3 Portrait", "A4 Landscape", "A4 Portrait", "Letter ANSI A Landscape",
+    "Letter ANSI A Portrait", "Tabloid ANSI B Landscape", "Tabloid ANSI B Portrait", "MAP_ONLY"]);
+  const PRINT_FORMATS = Object.freeze(["pdf", "png32", "png8", "jpg"]);
+
+  /**
+   * A Print's choices (format §5.15): its own templates where it lists them, else every layout the print service has;
+   * the formats it allows of those the service writes; the title it starts with. A template naming a layout this
+   * server does not compose is left out rather than sent to be refused. The print service is always this server's
+   * own, whatever utility the experience names (INFERRED (bb)).
+   */
+  function printOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const common = isObject(c.commonSetting) ? c.commonSetting : {};
+    const own = (Array.isArray(c.printCustomTemplate) ? c.printCustomTemplate : []).filter(isObject)
+      .map(t => ({ label: String(t.label || t.layout || ""), layout: String(t.layout || t.layoutTemplate || ""), title: isObject(t.layoutOptions) ? t.layoutOptions.titleText : undefined, format: t.format }))
+      // A server layout's own name, as the builder writes it, is said in the reader's language; any other is the author's.
+      .map(t => ({ ...t, label: t.label === "MAP_ONLY" ? "Map only" : t.label, own: !(PRINT_LAYOUTS.includes(t.label) || t.label === "MAP_ONLY" || t.label === "Map only") }))
+      .filter(t => PRINT_LAYOUTS.includes(t.layout));
+    const templates = own.length ? own : PRINT_LAYOUTS.map(l => ({ label: l === "MAP_ONLY" ? "Map only" : l, layout: l, own: false }));
+    const listed = (Array.isArray(c.formatList) ? c.formatList : []).map(f => String(f).toLowerCase()).filter(f => PRINT_FORMATS.includes(f));
+    const formats = listed.length ? listed : [...PRINT_FORMATS];
+    const wanted = [c.defaultFormat, own[0] && own[0].format].map(f => String(f || "").toLowerCase()).find(f => formats.includes(f));
+    const titleOf = v => (typeof v === "string" ? v : "");
+    return { templates, formats, format: wanted || formats[0],
+      title: titleOf(isObject(common.layoutOptions) ? common.layoutOptions.titleText : undefined) || titleOf(own[0] && own[0].title),
+      dpi: Math.max(48, Math.min(300, Number(isObject(common.exportOptions) ? common.exportOptions.dpi : 0) || 96)) };
+  }
+
+  /**
+   * What a print is asked to draw, as ArcGIS's Export Web Map task takes it (`Web_Map_as_JSON`): the view's extent,
+   * the layers shown — bottom first, each with the condition its map draws it with — and the basemap in use.
+   */
+  function printWebMap(view) {
+    const v = isObject(view) ? view : {};
+    const sr = { wkid: Number(v.wkid) || 102100 };
+    const e = Array.isArray(v.extent) ? v.extent : [0, 0, 0, 0];
+    return {
+      mapOptions: { extent: { xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: sr }, spatialReference: sr },
+      operationalLayers: (Array.isArray(v.layers) ? v.layers : []).filter(l => isObject(l) && l.url).map(l => ({
+        id: String(l.id || ""), title: String(l.title || ""), url: String(l.url), opacity: Number.isFinite(l.opacity) ? l.opacity : 1, visibility: true,
+        ...(l.where || l.drawingInfo ? { layerDefinition: { ...(l.where ? { definitionExpression: l.where } : {}), ...(l.drawingInfo ? { drawingInfo: l.drawingInfo } : {}) } } : {}),
+      })),
+      ...(isObject(v.baseMap) ? { baseMap: v.baseMap } : {}),
+      exportOptions: { dpi: Number(v.dpi) || 96, ...(v.width && v.height ? { outputSize: [Math.round(v.width), Math.round(v.height)] } : {}) },
+      layoutOptions: { titleText: String(v.title || "") },
+    };
+  }
+
   function queryTitle(template, attributes) {
     const a = isObject(attributes) ? attributes : {};
     const value = name => { const k = Object.keys(a).find(x => x.toLowerCase() === String(name).trim().toLowerCase()); const v = k === undefined ? null : a[k]; return v === null || v === undefined ? "" : String(v); };
@@ -1215,7 +1282,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
