@@ -2793,6 +2793,36 @@
     };
   }
 
+  /**
+   * The units a measurement is said in (web-experience-format §5.13): each a symbol, how many metres (or square
+   * metres) one is, and the decimals shown. `metric` and `imperial` choose the smaller or the larger of a pair by
+   * the size measured.
+   */
+  const LENGTH_UNITS = {
+    meters: ["m", 1, 0], kilometers: ["km", 1000, 2], feet: ["ft", 0.3048, 0], "us-feet": ["ftUS", 1200 / 3937, 0],
+    yards: ["yd", 0.9144, 0], miles: ["mi", 1609.344, 2], "nautical-miles": ["nmi", 1852, 2],
+  };
+  const AREA_UNITS = {
+    "square-meters": ["m²", 1, 0], "square-kilometers": ["km²", 1e6, 2], hectares: ["ha", 1e4, 2],
+    acres: ["ac", 4046.8564224, 2], "square-feet": ["ft²", 0.09290304, 0], "square-us-feet": ["ftUS²", (1200 / 3937) ** 2, 0],
+    "square-yards": ["yd²", 0.83612736, 0], "square-miles": ["mi²", 2589988.110336, 2],
+  };
+
+  /** A length in metres or an area in square metres, said in a unit, as 1.25 km. An unknown unit is `metric`. */
+  function measureText(kind, value, unit, locale) {
+    const area = kind === "area";
+    const table = area ? AREA_UNITS : LENGTH_UNITS;
+    let u = table[unit] ? unit : null;
+    if (!u) {
+      const imperial = unit === "imperial";
+      if (area) u = imperial ? (value >= AREA_UNITS["square-miles"][1] ? "square-miles" : "square-feet") : value >= 1e6 ? "square-kilometers" : "square-meters";
+      else u = imperial ? (value >= LENGTH_UNITS.miles[1] ? "miles" : "feet") : value >= 1000 ? "kilometers" : "meters";
+    }
+    const [symbol, size, digits] = table[u];
+    const n = Number(value) / size;
+    return `${(Number.isFinite(n) ? n : 0).toLocaleString(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits && n < 100 ? digits : 0 })} ${symbol}`;
+  }
+
   /** A file name from a widget's name: letters, digits, spaces, dashes and underscores, never empty. */
   function fileName(text, extension) {
     const base = String(text || "").replace(/<[^>]*>/g, "").replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 80) || "data";
@@ -2815,7 +2845,7 @@
     newId, blankDashboard, containers, addWidget, removeWidget, moveWidget, resizeWidget, findElement, placeWidget, duplicateWidget, treeSide, sharedGapSide,
     isStackType, currentSeriesKind, chartMode, seriesDrawnAs, seriesJson, splitChart, setChartCategory, renameChartStatistic,
     featureSeries, featureSeriesOf, groupedChart, setSeriesKind, setStacking, stackingOf, stackable, MAX_SPLIT_SERIES,
-    tabOf, tabWith, renameTab, moveTab, untab, findParentOf,
+    tabOf, tabWith, renameTab, moveTab, untab, findParentOf, measureText, LENGTH_UNITS, AREA_UNITS,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;

@@ -475,3 +475,48 @@ test("feature info is the dashboard's details widget, and a table on its layer n
   assert.ok(X.layerReaders(m, "map0001", "op-7").includes("fi"));
   assert.ok(X.FIRST_SET.has("arcgis/feature-info"));
 });
+
+test("a GRID layout is a tree of splits, tabs and leaves; a missing child and a loop are passed over", () => {
+  const L = { type: "GRID", setting: { rootItem: "2" }, content: {
+    0: { type: "WIDGET", widgetId: "w10", gridType: 3, bbox: { width: 39.57 }, parent: "2" },
+    1: { type: "WIDGET", widgetId: "w7", gridType: 3, parent: "4", bbox: { width: 100 } },
+    2: { gridType: 1, bbox: { width: 100 }, children: ["0", "4", "9"] },
+    3: { type: "SECTION", sectionId: "s1", gridType: 3, parent: "4", bbox: { width: 100 } },
+    4: { gridType: 2, parent: "2", bbox: { width: 60.43 }, children: ["1", "3", "2"], activeTab: 1 },
+    5: { gridType: 3, isPending: true, bbox: { width: 50 } },
+  } };
+  const t = X.gridTree(L);
+  assert.equal(t.kind, "down");
+  assert.deepEqual(t.children.map(c => [c.kind, c.share]), [["leaf", 39.57], ["tabs", 60.43]]);
+  assert.equal(t.children[0].widgetId, "w10");
+  assert.equal(t.children[1].activeTab, 1);
+  assert.deepEqual(t.children[1].children.map(c => c.widgetId || c.sectionId), ["w7", "s1"]);
+  assert.equal(X.gridTree({ content: { a: { gridType: 0, children: ["b"] }, b: { gridType: 3, isPending: true } } }).children[0].empty, true);
+  assert.equal(X.gridTree({ content: {} }), null);
+});
+
+test("a FLEX_ROW element's box and an accordion's open items", () => {
+  assert.deepEqual(X.flowStyle({ bbox: { width: "1160px", height: "39px" }, setting: { autoProps: { height: "AUTO", width: "STRETCH" }, style: { alignSelf: "center" } } }),
+    { width: "100%", height: "auto", alignSelf: "center" });
+  assert.deepEqual(X.flowStyle({ bbox: { width: "100.00px", height: "100px" }, setting: { heightMode: "ratio", aspectRatio: 1, autoProps: { height: "CUSTOM" } } }),
+    { width: "100.00px", aspectRatio: "1" });
+  assert.deepEqual(X.flowStyle({ bbox: { width: "200px", height: "39px" } }), { width: "200px", height: "39px" });
+  const acc = (c) => ({ uri: "widgets/layout/accordion/", config: c });
+  assert.deepEqual([...X.accordionOpen(acc({ expandedItems: ["b", "gone", "a"] }), ["a", "b", "c"])], ["b", "a"]);
+  assert.deepEqual([...X.accordionOpen(acc({ expandedItems: ["b", "a"], singleMode: true }), ["a", "b"])], ["b"]);
+  assert.deepEqual([...X.accordionOpen(acc({}), ["a"])], []);
+});
+
+test("a Measurement follows its map as the dashboard's measure panel, with its units", () => {
+  const m = X.read({ pages: { p: { id: "p", layout: { LARGE: "l" }, isDefault: true } }, layouts: { l: { type: "FIXED", content: {
+      0: { type: "WIDGET", widgetId: "map", bbox: {} }, 1: { type: "WIDGET", widgetId: "me", bbox: {} } } } },
+    widgets: { map: { id: "map", uri: "widgets/arcgis/arcgis-map/", config: { initialMapDataSourceID: "ds" } },
+      me: { id: "me", uri: "widgets/arcgis/measurement/", useMapWidgetIds: ["map"], config: { enableDistance: true, defaultDistanceUnit: "feet", enableArea: false, defaultAreaUnit: "acres" } } },
+    dataSources: { ds: { id: "ds", type: "WEB_MAP", itemId: "wm" } } });
+  const dash = X.toDashboard(m, "LARGE");
+  const p = dash.panels.get("me");
+  assert.equal(p.kind, "measure");
+  assert.equal(p.mapId, "map");
+  assert.deepEqual(p.measure, { distance: true, area: false, distanceUnit: "feet", areaUnit: "acres" });
+  assert.deepEqual(X.measureOptions({ config: { enableDistance: false, enableArea: false } }), { distance: true, area: true, distanceUnit: "metric", areaUnit: "metric" });
+});

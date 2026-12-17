@@ -275,6 +275,32 @@ read in §4, and grows as each widget is built.
     with no layer of its own, is drawn as its box. **Not done:** the web map's pop-up — its field list, expressions,
     media and attachments (`styleType: usePopupDefined`) — for which every field is listed instead; `lastEditInfo`;
     `limitGraphics`; its style.
+21. **Grid, flow row and accordion.** *(Added 2026-12-17.)* The three layouts an imported experience most often
+    holds that Studio did not draw (format §4.1–4.3). A **grid** is a tree: its splits share their place by the
+    per cent each part carries, `splitSize` apart in `splitColor`, and its tabs are a tab list — arrow keys, Home
+    and End, as the ARIA tabs pattern has it — over one panel at a time, opening on `activeTab` and keeping the
+    reader's choice through a redraw *(INFERRED (y): `gridType` 0 is side by side and 1 is one above the other —
+    measured from shares, not stated anywhere read)*. A place with no widget (`isPending`) is drawn empty, and says
+    *Empty* only to the author. A **flow row** wraps its elements left to right at their size, stretched, or square
+    by `aspectRatio`. An **accordion** gives each widget a heading — a button inside an `h3`, with `aria-expanded`
+    and a labelled region — opens the widgets of `expandedItems`, one at a time under `singleMode`, and offers
+    *Expand all* under `showToggleAll` *(INFERRED (z): an accordion whose `expandedItems` is absent opens with
+    every panel closed — 79 of the 146 carry none, and the alternative, all open, would make `singleMode` mean
+    nothing at first sight)*. While designing, every panel is open so each widget can be chosen.
+    In the builder, what each holds is edited on its own, as a row's is (§5.16): its widgets are chosen and
+    their settings changed, and a widget removed from a grid leaves its place empty, as the format keeps one, so
+    the other parts keep their shares. **Not done:** adding a widget into any of the three — where it would go is
+    not decided, and the builder says so rather than placing it where the reader would not find it; dragging a
+    split (`resizable`); a grid's `style`, `expandable` and `paddingColor`; an accordion's header colours,
+    icons and widget icons; the `FLOW` layout, still drawn stacked.
+22. **Measurement.** *(Added 2026-12-17.)* **Measurement** (format §5.13) follows a map and is the dashboard
+    runtime's measure panel (ADR-320), which an experience now configures: distance, area or both, each in the unit
+    the widget names — `metric` and `imperial` choose the smaller or larger unit by the size measured — and the
+    reader can change the unit, the last result said again in it. A widget switching both off offers both, as one
+    offering nothing would be a box; the builder keeps one of the two on. Measuring needs no pointer: while a
+    measurement is on, the map is panned with the arrow keys and *Add a point at the map's centre* and *Finish*
+    draw it (WCAG 2.1.1). **Not done:** `arrangement` (both are drawn as the panel), snapping, and units the survey
+    did not show (a unit Studio does not know starts as metric).
 
 ## 6. Consequences
 
@@ -376,11 +402,21 @@ is held at runtime on the server, and no migration.
    finding of the third to sixth reviews is verified fixed or recorded above as declined. The seventh was narrow by
    design, so this condition is not marked discharged here: whether a full review of the builder is still owed is the
    owner's call.)*
+   *(2026-12-17, eighth review, of §5.21's grid, flow row and accordion, reader and builder in two parts: **rework**
+   both. Fixed: a grid of text alone was 0 px tall on a phone (WCAG 1.4.10) — a phone now reads a grid top to bottom;
+   the selected tab was hard to tell in forced colours; the tab list had no name; an accordion panel was a region
+   inside its widget's own; Arabic lacked the new words because the language scripts were not rebuilt; the
+   builder's hint promised what it then refused, its tiles looked open inside these layouts, a widget chosen in a
+   hidden tab stayed hidden, focus after a delete landed on a closed tile, an empty place and a flow row's elements
+   had no visible edge, and an accordion's headings looked live while designing. An empty tab is no longer offered
+   to the reader. Declined: one widget's two names in the outline and on its shield, from the third review's rule
+   that a name inside its kind is said once. The measure panel's results were never in the catalog and so never
+   translated, in dashboards either; found while checking §5.22, and fixed for both.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
 
-- INFERRED (a)–(x) above, for the owner's confirmation.
+- INFERRED (a)–(z) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

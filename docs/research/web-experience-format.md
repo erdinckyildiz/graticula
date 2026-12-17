@@ -111,9 +111,52 @@ the builder has not been given yet. `order` is the drawing order; content keys a
 | `ROW` | 1,047 | 12 columns. `bbox.left` is the starting column and `bbox.width` the span (`{"left":0,"width":9}`); `bbox.height` in px; `setting.heightMode: "fit"` fills the row |
 | `COLUMN` | 688 | Stacked. `bbox.width` and `bbox.height` in px or %; the layout's `setting.padding` is `{ "number": [t, r, b, l], "unit": "px" }` |
 | `FLOW` | 107 | Not yet read |
-| `GRID` | 57 | Not yet read |
-| `FLEX_ROW` | 12 | Not yet read |
-| `ACCORDION` | 6 | Not yet read |
+| `GRID` | 57 | A tree of splits and tabs — §4.1 |
+| `FLEX_ROW` | 12 | A wrapping row — §4.2 |
+| `ACCORDION` | 6 | Headings that open their widget — §4.3 |
+
+The three below were read on 2026-12-17 from the 600 public Web Experience items of the survey (554 readable), where
+they are commoner than in the templates: `layout/grid` in 49 items (348 widgets), `layout/flowrow` in 39 (181) and
+`layout/accordion` in 24 (146). A grid widget is not the only holder of a `GRID`: 84 of the 432 `GRID` layouts
+seen are a page's own.
+
+### 4.1 `GRID`
+
+```jsonc
+{ "type": "GRID",
+  "content": { "<key>": { "gridType": 0, "bbox": { "width": 61.5 }, "children": ["<key>", …], "parent"?: "<key>", "activeTab"?: 1 },
+               "<key>": { "gridType": 3, "type": "WIDGET" | "SECTION", "widgetId" | "sectionId", "isPending"?: true,
+                        "bbox": { "width": 38.5 }, "parent": "<key>", "expandable"?: false } },
+  "setting": { "rootItem": "<key>", "splitSize": 1, "splitColor": "rgba(0,0,0,0)", "resizable": false,
+               "style"?, "expandable"?, "paddingColor"? } }
+```
+
+A tree from `rootItem`. A node with `children` splits its place among them; a node without is a leaf holding a widget or
+a section, or nothing when `isPending`. `bbox.width` is a child's share of its parent along the split, in per cent —
+the shares of one parent's children add to 100. `gridType` says how a parent splits: **2** is tabs, one child shown at
+a time and `activeTab` the one shown first; **0** and **1** are the two directions, and which is which was not stated
+anywhere read *(INFERRED (y) in ADR-361: 0 side by side, 1 one above the other — small text shares under 20 % sat under
+type 1 twenty-three times and under type 0 never, as a title row would, and a map at 69 % sat under type 0 beside tabs at
+31 %)*. **3** marks a leaf. `splitSize` is the gap between parts in pixels (1 in 200 layouts, absent in 146) and
+`splitColor` its colour; `resizable` (true in 40) lets the reader drag a split.
+
+### 4.2 `FLEX_ROW`
+
+Elements in `order`, left to right, wrapping. The widget's config carries the row's own settings:
+`{ space, style: { padding: { number: [n], unit }, justifyContent, alignItems } }` — `justifyContent` `flex-start` 88,
+`space-between` 46, `center` 40, `flex-end` 7. An element is
+`{ bbox: { width: "200px", height: "80px" }, setting: { autoProps: { width: "AUTO" | "STRETCH", height: "AUTO" | "CUSTOM" | "STRETCH" }, heightMode?: "ratio", aspectRatio?, style?: { alignSelf } } }`:
+`STRETCH` fills the row, `AUTO` takes its content's size, and a `ratio` height follows `aspectRatio` (1 is square).
+
+### 4.3 `ACCORDION`
+
+Elements in `order`, each `{ type: "WIDGET", widgetId, bbox: { height: "<n>px" }, setting: { autoProps: { height: "AUTO" } } }`
+— a widget under a heading of its label. The widget's config:
+`{ gap, padding, header: { showWidgetIcon, textStyle, padding, collapsedColor, expandedColor, expandIcon, collapseIcon,
+togglePosition }, panel: { borderRadius, padding, border, backgroundColor }, singleMode, showToggleAll, useQuickStyle,
+expandedItems }`. `singleMode` (true in 28 of 146) lets one panel be open at a time; `showToggleAll` (true in 24) adds a
+button that opens or closes them all; `expandedItems` (present in 67) lists the widgets open at first. `gap` is 0 in
+67 and 4 in 48; `togglePosition` is absent in 121, `left` in 16 and `right` in 9.
 
 ## 5. Widgets
 
@@ -271,6 +314,15 @@ style }` — the booleans all `true`, `limitGraphics` `false`, `maxGraphics` 0, 
 `usePopupDefined` (the web map's pop-up decides what is shown) and `style` a text colour, a font size and a
 background; the other two are empty. Bound to data, it names its layer by `useDataSources` as a list does.
 
+### 5.13 Measurement (`arcgis/measurement`)
+
+Not in the templates; in the public survey, 91 items and 196 widgets. Each follows a map by `useMapWidgetIds` and
+carries `{ enableDistance, defaultDistanceUnit, enableArea, defaultAreaUnit, arrangement }`, with `disableSnapping`
+in 14. Both measurements are on in 195 of the 196. Distance units seen: `metric` 73, `feet` 73, `miles` 20,
+`us-feet` 18, `imperial` 8, `meters` 4; area units: `metric` 73, `acres` 68, `square-feet` 21, `imperial` 12,
+`square-us-feet` 9, `square-miles` 8, `square-meters` 3, `hectares` 1, `square-kilometers` 1. `arrangement` is
+`CLASSIC` 123 or `TOOLBAR` 73.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is
@@ -294,5 +346,6 @@ keeps every other message and action as it came.
 ## 7. Not yet read
 
 `dataActions`, `screenGroups` / `screens` (7 `SCREEN_GROUP` elements), `widgetsManifest`, a section's `transition`,
-`autoPlay` and `interval`, and the layout types marked above. Each is added here when the widget that needs it is
+`autoPlay` and `interval`, the `FLOW` layout, a grid's `style`, `expandable` and `paddingColor`, and an accordion's
+header colours and icons. Each is added here when the widget that needs it is
 built.

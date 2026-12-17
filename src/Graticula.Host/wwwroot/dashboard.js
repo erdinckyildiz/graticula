@@ -2794,41 +2794,87 @@
   }
 
   /** Measure a distance or an area on the map, drawn and read on the sphere. */
-  function measurePanel(ctx, panel) {
+  /**
+   * Distance and area drawn on the map. `options` is an experience's Measurement (ADR-361 §5.22): which of the two
+   * it offers, and the unit each starts in; the reader can change the unit, and the last result is said again in it.
+   */
+  function measurePanel(ctx, panel, options = {}) {
+    const offers = [["LineString", "Distance", options.distance !== false], ["Polygon", "Area", options.area !== false]].filter(o => o[2]);
+    const units = { LineString: options.distanceUnit || "metric", Polygon: options.areaUnit || "metric" };
+    const choices = {
+      LineString: [["metric", "Metric"], ["imperial", "Imperial"], ["meters", "Meters"], ["kilometers", "Kilometers"], ["feet", "Feet"],
+        ["us-feet", "US survey feet"], ["yards", "Yards"], ["miles", "Miles"], ["nautical-miles", "Nautical miles"]],
+      Polygon: [["metric", "Metric"], ["imperial", "Imperial"], ["square-meters", "Square meters"], ["square-kilometers", "Square kilometers"],
+        ["hectares", "Hectares"], ["acres", "Acres"], ["square-feet", "Square feet"], ["square-us-feet", "Square US survey feet"],
+        ["square-yards", "Square yards"], ["square-miles", "Square miles"]],
+    };
+    // A unit the widget names that is not in the list is shown as metric rather than lost from the choice.
+    for (const k of Object.keys(units)) if (!choices[k].some(c => c[0] === units[k])) units[k] = "metric";
+    let mode = offers[0] ? offers[0][0] : "LineString";
+    const uid = `dbUnit${Math.random().toString(36).slice(2, 8)}`;
     panel.innerHTML = `<div class="dbMeasure" role="group" aria-label="Measure">
-      <button type="button" data-measure="LineString" aria-pressed="false">Distance</button>
-      <button type="button" data-measure="Polygon" aria-pressed="false">Area</button>
+      ${offers.map(o => `<button type="button" data-measure="${o[0]}" aria-pressed="false">${o[1]}</button>`).join("")}
       <button type="button" data-measure="clear">Clear</button></div>
-      <p class="dbToolNote" role="status" aria-live="polite">Choose Distance or Area, then click on the map; double-click to finish.</p>`;
+      <p class="dbMeasureUnit"><label for="${uid}">Unit</label> <select id="${uid}"></select></p>
+      <p class="dbMeasureKeys" hidden><button type="button" data-measure-key="add">Add a point at the map's centre</button>
+      <button type="button" data-measure-key="finish">Finish</button></p>
+      <p class="dbToolNote" role="status" aria-live="polite">${offers.length > 1 ? "Choose Distance or Area, then click on the map; double-click to finish." : offers.length && offers[0][0] === "Polygon" ? "Choose Area, then click on the map; double-click to finish." : offers.length ? "Choose Distance, then click on the map; double-click to finish." : ""}</p>`;
     const note = panel.querySelector(".dbToolNote");
+    const unitSel = panel.querySelector("select");
+    const fillUnits = () => { unitSel.innerHTML = choices[mode].map(([v, n]) => `<option value="${v}"${v === units[mode] ? " selected" : ""}>${n}</option>`).join(""); };
+    fillUnits();
+    let last = null;
+    const said = (geom, done) => {
+      const area = geom.getType() === "Polygon";
+      const text = D.measureText(area ? "area" : "length", area ? ol.sphere.getArea(geom) : ol.sphere.getLength(geom), units[area ? "Polygon" : "LineString"], LOCALE);
+      // Each sentence whole, so the translator finds its words (the template built from a variable was never in the catalog).
+      if (area) return done ? `Area: ${text}.` : `Area ${text}`;
+      return done ? `Distance: ${text}.` : `Distance ${text}`;
+    };
+    unitSel.addEventListener("change", () => {
+      units[mode] = unitSel.value;
+      if (last && (last.getType() === "Polygon") === (mode === "Polygon")) note.textContent = said(last, true);
+    });
     const source = new ol.source.Vector();
     const layer = new ol.layer.Vector({ source, zIndex: 60, style: new ol.style.Style({
       stroke: new ol.style.Stroke({ color: "#d4002b", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(212,0,43,.12)" }),
       image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: "#d4002b" }) }) }) });
     ctx.map.addLayer(layer);
     let draw = null;
-    const nf = (v, digits) => v.toLocaleString(LOCALE, { maximumFractionDigits: digits });
-    const sayLength = m => (m >= 1000 ? `${nf(m / 1000, 2)} km` : `${nf(m, 0)} m`);
-    const sayArea = m2 => (m2 >= 1e6 ? `${nf(m2 / 1e6, 2)} km²` : `${nf(m2, 0)} m²`);
-    const stop = () => { if (draw) { ctx.map.removeInteraction(draw); draw = null; } for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false"); };
+    const keys = panel.querySelector(".dbMeasureKeys");
+    const stop = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; }
+      for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false");
+      if (keys.contains(document.activeElement)) panel.querySelector(`[data-measure="${mode}"]`)?.focus();
+      keys.hidden = true;
+    };
+    // Without a pointer: the map is panned with the arrow keys, and each press adds its centre (WCAG 2.1.1).
+    keys.addEventListener("click", e => {
+      const k = e.target.closest("[data-measure-key]");
+      if (!k || !draw) return;
+      if (k.dataset.measureKey === "add") draw.appendCoordinates([ctx.map.getView().getCenter()]);
+      else draw.finishDrawing();
+    });
     panel._onClose = stop;
     panel.addEventListener("click", e => {
       const b = e.target.closest("[data-measure]");
       if (!b) return;
       stop();
-      if (b.dataset.measure === "clear") { source.clear(); note.textContent = "Cleared."; return; }
+      if (b.dataset.measure === "clear") { source.clear(); last = null; note.textContent = "Cleared."; return; }
       source.clear();
+      last = null;
+      if (mode !== b.dataset.measure) { mode = b.dataset.measure; fillUnits(); }
       b.setAttribute("aria-pressed", "true");
       draw = new ol.interaction.Draw({ source, type: b.dataset.measure });
+      keys.hidden = false;
       draw.on("drawstart", ev => {
         ev.feature.getGeometry().on("change", g => {
-          const geom = g.target;
-          note.textContent = geom.getType() === "Polygon" ? `Area ${sayArea(ol.sphere.getArea(geom))}` : `Distance ${sayLength(ol.sphere.getLength(geom))}`;
+          note.textContent = said(g.target, false);
         });
       });
       draw.on("drawend", ev => {
-        const geom = ev.feature.getGeometry();
-        note.textContent = geom.getType() === "Polygon" ? `Area: ${sayArea(ol.sphere.getArea(geom))}.` : `Distance: ${sayLength(ol.sphere.getLength(geom))}.`;
+        last = ev.feature.getGeometry();
+        note.textContent = said(last, true);
         stop();
       });
       ctx.map.addInteraction(draw);
@@ -2999,8 +3045,9 @@
   async function drawPanel(kind, mapId, host, options = {}) {
     const ctx = await state.maps.get(mapId);
     if (!ctx) return false;
-    const draw = { legend: legendPanel, layers: layersPanel, bookmarks: bookmarksPanel, search: searchPanel, basemap: basemapPanel }[kind];
+    const draw = { legend: legendPanel, layers: layersPanel, bookmarks: bookmarksPanel, search: searchPanel, basemap: basemapPanel, measure: measurePanel }[kind];
     if (!draw) return false;
+    if (kind === "measure") { measurePanel(ctx, host, options.measure || {}); return true; }
     // An experience's bookmark widget keeps its own bookmarks rather than the web map's (web-experience-format.md §5.1).
     draw(kind === "bookmarks" && Array.isArray(options.bookmarks) ? { ...ctx, webmap: { ...ctx.webmap, bookmarks: options.bookmarks } } : ctx, host);
     return true;

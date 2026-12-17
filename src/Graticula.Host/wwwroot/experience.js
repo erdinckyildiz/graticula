@@ -84,6 +84,8 @@
     onRendered: null, // the builder's hook: the page was drawn again
     filterOn: new Map(), // a Filter widget's id → the indexes of its filters that are on
     views: new Map(),    // a section's id → the view it shows
+    folds: new Map(),    // an accordion's id → the set of its widgets the reader has open
+    tabs: new Map(),     // a grid's tabs (layout id + node key) → the tab the reader chose
     view: null,          // the builder's: the view being edited, { section, view, width, height }
     held: null,          // the builder's: a widget's own layout being edited, { widget, slot, width, height }
     window: null,     // the builder's: the window being edited instead of a page
@@ -136,6 +138,14 @@
     const pad = X.padding((cfg.style && cfg.style.padding) || (layout.setting && layout.setting.padding));
     if (pad) host.style.padding = pad;
     if (type === "ROW" || type === "COLUMN") host.style.gap = X.space(cfg.space);
+    if (type === "GRID") return drawGrid(layout, layoutId, host, owner ? D.stripTags(owner.label || "") : "");
+    if (type === "ACCORDION") return drawAccordion(layout, host, owner);
+    if (type === "FLEX_ROW") {
+      host.style.gap = X.space(cfg.space);
+      const st = cfg.style || {};
+      if (["flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly"].includes(st.justifyContent)) host.style.justifyContent = st.justifyContent;
+      if (["stretch", "flex-start", "flex-end", "center", "baseline"].includes(st.alignItems)) host.style.alignItems = st.alignItems;
+    }
     if (type === "COLUMN" && cfg.style) {
       const just = { "flex-start": "flex-start", "flex-end": "flex-end", center: "center", "space-between": "space-between", "space-around": "space-around" };
       if (just[cfg.style.justifyContent]) host.style.justifyContent = just[cfg.style.justifyContent];
@@ -150,10 +160,218 @@
       if (type === "FIXED") styleOf(cell, X.fixedStyle(el));
       else if (type === "ROW") styleOf(cell, X.rowStyle(el));
       else if (type === "COLUMN") styleOf(cell, X.columnStyle(el));
+      else if (type === "FLEX_ROW") styleOf(cell, X.flowStyle(el));
       if (section) cell.appendChild(drawSection(section));
       else if (el.widgetId) cell.appendChild(drawWidget(el.widgetId));
       host.appendChild(cell);
     }
+    return host;
+  }
+
+  /** A cell holding a widget or a section; an empty one holds nothing, and says so only to the builder. */
+  function gridLeaf(node) {
+    const cell = document.createElement("div");
+    cell.className = "xbCell xbGridLeaf";
+    cell.dataset.key = node.key;
+    if (node.sectionId) cell.appendChild(drawSection(node.sectionId));
+    else if (node.widgetId) cell.appendChild(drawWidget(node.widgetId));
+    else {
+      cell.classList.add("empty");
+      if (state.designing) cell.innerHTML = `<span class="xbGridEmpty">${h(t("Empty"))}</span>`;
+    }
+    return cell;
+  }
+
+  /** What a tab is called: its widget's or section's label. */
+  function tabName(node) {
+    if (node.sectionId) return sectionName(node.sectionId);
+    const w = node.widgetId ? state.model.widgets[node.widgetId] : null;
+    return (w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : t("Empty"));
+  }
+
+  /**
+   * A GRID layout (ADR-361 §5.21, format §4.1): splits share their side by `bbox.width`, `splitSize` apart in
+   * `splitColor`; tabs are a tab list over one panel at a time, opening on `activeTab`. Dragging a split is not
+   * offered — `resizable` is kept as it came.
+   */
+  function drawGrid(layout, layoutId, host, name = "") {
+    const s = layout.setting || {};
+    const gap = Number.isFinite(Number(s.splitSize)) && Number(s.splitSize) >= 0 ? `${Number(s.splitSize)}px` : "1px";
+    const line = colour(s.splitColor);
+    const tree = X.gridTree(layout);
+    const node = n => {
+      if (n.kind === "leaf") return gridLeaf(n);
+      if (n.kind === "tabs") return gridTabs(n, layoutId, name);
+      const box = document.createElement("div");
+      box.className = `xbSplit ${n.kind}`;
+      box.style.gap = gap;
+      if (line) box.style.background = line;
+      const total = n.children.reduce((a, c) => a + (c.share || 0), 0) || n.children.length;
+      for (const c of n.children) {
+        const part = node(c);
+        part.style.flex = `${(c.share || total / n.children.length) / total} 1 0`;
+        box.appendChild(part);
+      }
+      return box;
+    };
+    if (tree) host.appendChild(node(tree));
+    return host;
+  }
+
+  /** A GRID's tabs: arrow keys, Home and End move along the list (the ARIA tabs pattern), and the choice is kept. */
+  function gridTabs(n, layoutId, name = "") {
+    const box = document.createElement("div");
+    box.className = "xbGridTabs";
+    const list = document.createElement("div");
+    list.className = "xbTabList";
+    list.setAttribute("role", "tablist");
+    // Named for its grid, so a screen reader says more than "tab list" (eighth ux review).
+    list.setAttribute("aria-label", name || t("Grid"));
+    box.appendChild(list);
+    const memo = `${layoutId}#${n.key}`;
+    const kept = state.tabs.get(memo);
+    let at = Number.isInteger(kept) && kept < n.children.length ? kept : n.activeTab;
+    const base = `xbTab-${String(layoutId).replace(/[^\w-]/g, "_")}-${n.key}`;
+    const tabs = [], panels = [];
+    n.children.forEach((c, i) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "xbTab";
+      tab.id = `${base}-t${i}`;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", `${base}-p${i}`);
+      tab.textContent = c.kind === "leaf" ? tabName(c) : t("Tab {0}", i + 1);
+      list.appendChild(tab);
+      const panel = document.createElement("div");
+      panel.className = "xbTabPanel";
+      panel.id = `${base}-p${i}`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.appendChild(c.kind === "leaf" ? gridLeaf(c) : drawGridNode(c, layoutId, name));
+      // An empty tab is the author's to fill; the reader is not offered it (eighth ux review).
+      if (c.kind === "leaf" && c.empty && !state.designing) { tab.hidden = true; tab.dataset.empty = "true"; }
+      box.appendChild(panel);
+      tabs.push(tab); panels.push(panel);
+    });
+    const show = (i, focus) => {
+      at = i;
+      state.tabs.set(memo, i);
+      tabs.forEach((tab, k) => { tab.setAttribute("aria-selected", String(k === i)); tab.tabIndex = k === i ? 0 : -1; });
+      panels.forEach((p, k) => { p.hidden = k !== i; });
+      if (focus) tabs[i].focus();
+    };
+    tabs.forEach((tab, i) => tab.addEventListener("click", () => show(i, false)));
+    const live = tabs.map((tab, i) => i).filter(i => !tabs[i].hidden);
+    if (live.length && !live.includes(at)) at = live[0];
+    list.addEventListener("keydown", e => {
+      const rtl = getComputedStyle(list).direction === "rtl";
+      const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[e.key];
+      let to = null;
+      const k = live.indexOf(at);
+      if (step) to = live[(k + step + live.length) % live.length];
+      else if (e.key === "Home") to = live[0];
+      else if (e.key === "End") to = live[live.length - 1];
+      if (to === null) return;
+      e.preventDefault();
+      show(to, true);
+    });
+    if (tabs.length) show(at, false);
+    return box;
+  }
+
+  /** One node of a GRID tree drawn on its own, for a tab that holds a split. */
+  function drawGridNode(n, layoutId, name = "") {
+    const layout = state.model.layouts[layoutId] || { setting: {} };
+    const s = layout.setting || {};
+    const host = document.createElement("div");
+    host.className = "xbGridPart";
+    return drawGrid({ type: "GRID", setting: { ...s, rootItem: n.key }, content: layout.content || {} }, layoutId, host, name);
+  }
+
+  /**
+   * An ACCORDION (ADR-361 §5.21, format §4.3): a heading button per widget opens its panel; `singleMode` keeps one
+   * open, `showToggleAll` offers all at once. It opens on `expandedItems`, none when it lists none (INFERRED (z)); the
+   * builder shows every panel open, so each can be chosen.
+   */
+  function drawAccordion(layout, host, owner) {
+    const c = owner && owner.config ? owner.config : {};
+    const id = owner ? String(owner.id) : String(host.dataset.layout);
+    const items = X.elements(layout).filter(el => el.widgetId);
+    const ids = items.map(el => String(el.widgetId));
+    if (!state.folds.has(id)) state.folds.set(id, X.accordionOpen(owner, ids));
+    const open = state.folds.get(id);
+    const single = c.singleMode === true;
+    host.style.gap = X.space(Number.isFinite(Number(c.gap)) ? Number(c.gap) : 4);
+    const panelPad = X.padding(c.panel && c.panel.padding);
+    const base = `xbAcc-${id.replace(/[^\w-]/g, "_")}`;
+    const rows = [];
+    let all = null;
+    if (c.showToggleAll === true && !single && items.length > 1 && !state.designing) {
+      all = document.createElement("button");
+      all.type = "button";
+      all.className = "xbAccAll";
+      host.appendChild(all);
+    }
+    const sync = () => {
+      for (const r of rows) {
+        const on = state.designing || open.has(r.wid);
+        r.btn.setAttribute("aria-expanded", String(on));
+        r.panel.hidden = !on;
+      }
+      if (all) {
+        const every = ids.every(w => open.has(w));
+        all.textContent = t(every ? "Collapse all" : "Expand all");
+        all.dataset.every = String(every);
+      }
+    };
+    items.forEach((el, i) => {
+      const wid = String(el.widgetId);
+      const item = document.createElement("div");
+      item.className = "xbAccItem";
+      const head = document.createElement("h3");
+      head.className = "xbAccHead";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = `${base}-h${i}`;
+      btn.setAttribute("aria-controls", `${base}-p${i}`);
+      if (c.header && c.header.togglePosition === "left") btn.classList.add("lead");
+      // Every panel is open while designing, so a heading opens nothing then, and says so (eighth ux review).
+      if (state.designing) { btn.setAttribute("aria-disabled", "true"); btn.title = t("Every panel is open while you design."); }
+      const w = state.model.widgets[wid];
+      btn.innerHTML = `<span class="xbAccName">${h((w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : wid))}</span>`
+        + `<svg class="xbAccMark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>`;
+      head.appendChild(btn);
+      const panel = document.createElement("div");
+      panel.className = "xbAccPanel xbCell";
+      panel.id = `${base}-p${i}`;
+      panel.dataset.key = el.key;
+      const auto = el.setting && el.setting.autoProps && el.setting.autoProps.height === "AUTO";
+      const tall = X.length(el.bbox && el.bbox.height);
+      panel.style.height = !auto && tall && tall !== "auto" ? tall : "auto";
+      if (auto || !tall) panel.classList.add("auto");
+      if (panelPad) panel.style.padding = panelPad;
+      const bg = colour(c.panel && c.panel.backgroundColor);
+      if (bg) panel.style.background = bg;
+      panel.appendChild(drawWidget(wid));
+      item.append(head, panel);
+      host.appendChild(item);
+      rows.push({ wid, btn, panel });
+      btn.addEventListener("click", () => {
+        if (state.designing) return;
+        if (open.has(wid)) open.delete(wid);
+        else { if (single) open.clear(); open.add(wid); }
+        sync();
+      });
+    });
+    if (all) all.addEventListener("click", () => {
+      if (state.designing) return;
+      const every = ids.every(w => open.has(w));
+      open.clear();
+      if (!every) ids.forEach(w => open.add(w));
+      sync();
+      heard(t(every ? "All sections are collapsed." : "All sections are expanded."));
+    });
+    sync();
     return host;
   }
 
@@ -339,7 +557,7 @@
       if (!ok) { host.innerHTML = `<p class="dbToolNote">${h(t("The map this widget follows is not drawn here."))}</p>`; return; }
       host.innerHTML = "";
       if (p.kind === "coordinates") drawCoordinates(state.model.widgets[id], p.mapId, host);
-      else Dash.drawPanel(p.kind, p.mapId, host, { bookmarks: p.bookmarks });
+      else Dash.drawPanel(p.kind, p.mapId, host, { bookmarks: p.bookmarks, measure: p.measure });
     });
     return frame;
   }
@@ -455,14 +673,14 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates"].includes(kind) ? "No map is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
     return frame;
   }
 
-  for (const kind of ["layout/fixed", "layout/row", "layout/column"]) {
+  for (const kind of ["layout/fixed", "layout/row", "layout/column", "layout/grid", "layout/flowrow", "layout/accordion"]) {
     DRAW[kind] = (w, frame) => {
       const inner = document.createElement("div");
       inner.className = "xbInner";

@@ -85,6 +85,60 @@
   .xbFlow, .xbGrid, .xbFlex_row, .xbAccordion { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .xbCell { box-sizing: border-box; min-width: 0; min-height: 0; }
   .xbCell > .xbWidget { width: 100%; height: 100%; }
+  /* ADR-361 §5.21: grid splits and tabs, the flow row, the accordion */
+  .xbGrid, .xbGridPart { width: 100%; height: 100%; display: flex; }
+  .xbSplit { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .xbSplit.across { flex-direction: row; }
+  .xbSplit.down { flex-direction: column; }
+  .xbGrid > .xbSplit, .xbGridPart > .xbSplit, .xbGrid > .xbCell, .xbGrid > .xbGridTabs { width: 100%; height: 100%; }
+  .xbSplit > * { min-width: 0; min-height: 0; background: var(--light); }
+  .xbGridLeaf { position: relative; }
+  .xbGridLeaf.empty { display: grid; place-items: center; }
+  .xbGridEmpty { color: var(--dark-600); font-size: .8125rem; }
+  .xbGridTabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .xbTabList { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--light-500); flex: 0 0 auto; }
+  .xbTab { font: inherit; font-size: .875rem; padding: 8px 14px; min-height: 36px; border: 0; background: none; color: var(--dark-700);
+    border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
+  .xbTab[aria-selected=true] { color: var(--dark-900); border-bottom-color: var(--primary); font-weight: 600; }
+  .xbTab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbTabPanel { flex: 1 1 0; min-height: 0; position: relative; display: flex; }
+  .xbTabPanel[hidden] { display: none; }
+  .xbTabPanel > * { flex: 1 1 0; min-width: 0; }
+  .xbFlex_row { display: flex; flex-wrap: wrap; align-content: flex-start; width: 100%; height: 100%; }
+  .xbAccordion { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: auto; }
+  .xbAccAll { align-self: flex-end; font: inherit; font-size: .8125rem; padding: 6px 10px; min-height: 32px; border: 1px solid var(--light-500);
+    border-radius: 4px; background: var(--light); color: var(--dark-800); cursor: pointer; }
+  .xbAccItem { flex: 0 0 auto; border: 1px solid var(--light-500); border-radius: 4px; overflow: hidden; }
+  .xbAccHead { margin: 0; font: inherit; }
+  .xbAccHead > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; font: inherit;
+    font-weight: 600; text-align: start; background: var(--light-200); color: var(--dark-900); cursor: pointer; }
+  .xbAccHead > button.lead { flex-direction: row-reverse; justify-content: flex-end; }
+  .xbAccHead > button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .xbAccName { flex: 1 1 auto; min-width: 0; }
+  .xbAccHead > button.lead .xbAccName { flex: 0 1 auto; }
+  .xbAccMark { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
+  .xbAccHead > button[aria-expanded=true] .xbAccMark { transform: rotate(180deg); }
+  .xbAccPanel { position: relative; }
+  .xbAccPanel.auto > .xbWidget { height: auto; min-height: 120px; }
+  @media (prefers-reduced-motion: reduce) { .xbAccMark { transition: none; } }
+  @media (forced-colors: active) { .xbTab { border-bottom-color: Canvas; } .xbTab[aria-selected=true] { border-bottom-color: Highlight; }
+    .xbAccHead > button { border-bottom: 1px solid CanvasText; } }
+  /* A phone reads a grid top to bottom: each part as tall as it needs, a map as tall as a map (eighth ux review, 1.4.10). */
+  @media (max-width: 599px) {
+    .xbGrid, .xbGridPart { height: auto; min-height: 100%; }
+    .xbSplit, .xbSplit.across { flex-direction: column; height: auto; }
+    .xbSplit > * { flex: 0 0 auto !important; }
+    .xbGridLeaf > .xbWidget { height: auto; min-height: 48px; }
+    .xbGridLeaf > .xbWidget[data-kind="arcgis/arcgis-map"], .xbGridLeaf > .xbWidget[data-kind="common/table"],
+    .xbGridLeaf > .xbWidget[data-kind="common/chart"] { height: 320px; }
+    .xbGridLeaf.empty { display: none; }
+    .xbGridTabs { height: auto; }
+    .xbTabPanel { min-height: 240px; }
+  }
+  .xbGridEmpty { font-size: .8125rem; }
+  body.xbDesigning .xbGridLeaf.empty { outline: 1px dashed var(--dark-500); outline-offset: -6px; }
+  body.xbDesigning .xbFlex_row > .xbCell { outline: 1px dashed var(--dark-400); outline-offset: 1px; }
+  .xbAccHead > button[aria-disabled=true] { cursor: default; }
   .xbWidget { box-sizing: border-box; position: relative; overflow: hidden; }
   .xbInner { width: 100%; height: 100%; }
 

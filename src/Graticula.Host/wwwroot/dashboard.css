@@ -285,6 +285,11 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbMeasure { display: flex; gap: 6px; flex-wrap: wrap; }
 .dbMeasure button { min-height: 32px; }
 .dbMeasure button[aria-pressed="true"] { background: var(--accent-soft, var(--surface-2)); font-weight: 650; }
+.dbMeasureUnit { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
+.dbMeasureUnit select { min-height: 32px; font: inherit; }
+.dbMeasureKeys { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.dbMeasureKeys[hidden] { display: none; }
+.dbMeasureKeys button { min-height: 32px; }
 
 .dbList { list-style: none; margin: 0; padding: 0; }
 .dbList li + li { border-top: 1px solid var(--rule); }

@@ -52,6 +52,8 @@ body.xbDesigning #xbApp[data-size="SMALL"] { justify-self: center; inline-size: 
 /* The page is drawn at the size's own width even where the column is narrower; the canvas then scrolls sideways (ux review 2). */
 body.xbDesigning #xbApp[data-size="MEDIUM"] > * { min-inline-size: 820px; box-sizing: border-box; }
 body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-sizing: border-box; }
+.xbTile[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
+.xbClosed { color: var(--danger, #a5342a); font-weight: 600; }
 #xbSizes { display: inline-flex; border: 1px solid var(--control-edge); border-radius: 4px; }
 #xbSizes button { min-height: 32px; padding: 4px 10px; border: 0; border-inline-start: 1px solid var(--control-edge); background: var(--surface);
   color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }

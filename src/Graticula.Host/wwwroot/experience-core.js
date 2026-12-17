@@ -172,6 +172,65 @@
   }
 
   /** A ROW element: a span of the row's twelve columns, from `bbox.left`, with its height (format §4). */
+  /**
+   * A GRID layout's tree (format §4.1): from `setting.rootItem`, each node a split side by side (`gridType` 0), one
+   * above the other (1) — the reading of INFERRED (y) — tabs (2), or a leaf (3) holding a widget or a section; a
+   * leaf `isPending` holds nothing. A split's children carry their share as `bbox.width` along the split. A child
+   * named but missing, and a node seen twice, are passed over.
+   */
+  function gridTree(layout) {
+    const content = isObject(layout) && isObject(layout.content) ? layout.content : {};
+    const setting = isObject(layout && layout.setting) ? layout.setting : {};
+    const rootKey = content[setting.rootItem] ? String(setting.rootItem)
+      : Object.keys(content).find(k => isObject(content[k]) && content[k].parent === undefined && Array.isArray(content[k].children));
+    const seen = new Set();
+    const node = key => {
+      const e = content[key];
+      if (!isObject(e) || seen.has(key)) return null;
+      seen.add(key);
+      const share = Number(isObject(e.bbox) ? e.bbox.width : NaN);
+      const base = { key, share: Number.isFinite(share) && share > 0 ? share : null };
+      if (Array.isArray(e.children)) {
+        const kind = e.gridType === 2 ? "tabs" : e.gridType === 1 ? "down" : "across";
+        const children = e.children.map(String).map(node).filter(Boolean);
+        const at = Number(e.activeTab);
+        return { ...base, kind, children, activeTab: kind === "tabs" && Number.isInteger(at) && at >= 0 && at < children.length ? at : 0 };
+      }
+      if (e.type === "SECTION" && e.sectionId) return { ...base, kind: "leaf", sectionId: String(e.sectionId) };
+      if (e.widgetId) return { ...base, kind: "leaf", widgetId: String(e.widgetId) };
+      return { ...base, kind: "leaf", empty: true };
+    };
+    return rootKey ? node(rootKey) : null;
+  }
+
+  /**
+   * A FLEX_ROW element's box (format §4.2): `autoProps` `STRETCH` fills the row, `AUTO` takes its content's size,
+   * anything else the bbox's; a height of `heightMode: ratio` follows `aspectRatio`; `style.alignSelf` as it came.
+   */
+  function flowStyle(el) {
+    const b = isObject(el.bbox) ? el.bbox : {};
+    const s = isObject(el.setting) ? el.setting : {};
+    const a = isObject(s.autoProps) ? s.autoProps : {};
+    const out = {};
+    out.width = a.width === "STRETCH" ? "100%" : a.width === "AUTO" ? "auto" : length(b.width) || "auto";
+    const ratio = Number(s.aspectRatio);
+    if (s.heightMode === "ratio" && ratio > 0) out.aspectRatio = String(ratio);
+    else out.height = a.height === "STRETCH" ? "100%" : a.height === "AUTO" ? "auto" : length(b.height) || "auto";
+    const align = isObject(s.style) ? s.style.alignSelf : null;
+    if (["flex-start", "flex-end", "center", "stretch", "baseline"].includes(align)) out.alignSelf = align;
+    return out;
+  }
+
+  /**
+   * The widgets an accordion opens with (format §4.3): those of `expandedItems` it holds, the first of them alone in
+   * `singleMode`; none when it lists none (INFERRED (z)).
+   */
+  function accordionOpen(widget, ids) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const listed = Array.isArray(c.expandedItems) ? c.expandedItems.map(String).filter(id => ids.includes(id)) : [];
+    return new Set(c.singleMode === true ? listed.slice(0, 1) : listed);
+  }
+
   function rowStyle(el) {
     const b = isObject(el.bbox) ? el.bbox : {};
     const s = isObject(el.setting) ? el.setting : {};
@@ -232,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -260,9 +319,22 @@
     controller: '<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="8" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/>',
     basemap: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M7 10.2V15l5 3 5-3v-4.8"/>',
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
   });
+
+  /**
+   * A Measurement's choices (format §5.13): distance and area unless one is switched off — and both when both are,
+   * as a widget offering nothing would be a box — and the unit each starts in.
+   */
+  function measureOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const none = c.enableDistance === false && c.enableArea === false;
+    return { distance: none || c.enableDistance !== false, area: none || c.enableArea !== false,
+      distanceUnit: typeof c.defaultDistanceUnit === "string" ? c.defaultDistanceUnit : "metric",
+      areaUnit: typeof c.defaultAreaUnit === "string" ? c.defaultAreaUnit : "metric" };
+  }
 
   /** A widget's icon by its kind; a kind without one of its own gets a plain frame. */
   function iconOf(kind) {
@@ -270,7 +342,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -341,7 +413,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -368,7 +440,7 @@
   function kindName(kind) {
     const last = String(kind || "").split("/").pop() || "widget";
     const named = { "arcgis-map": "Map", "map-layers": "Map layers", "feature-info": "Feature info", "basemap-gallery": "Basemap gallery",
-      "fly-controller": "Fly controller", "feature-report": "Survey123", "add-data": "Add data", "near-me": "Near me" };
+      "fly-controller": "Fly controller", "feature-report": "Survey123", "add-data": "Add data", "near-me": "Near me", flowrow: "Flow row" };
     return named[last] || last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, " ");
   }
 
@@ -713,10 +785,11 @@
           })] });
         drawn.add(id);
       } else if (kind === "arcgis/legend" || kind === "arcgis/map-layers" || kind === "arcgis/bookmark" || kind === "common/search"
-        || kind === "arcgis/basemap-gallery" || kind === "arcgis/coordinates") {
+        || kind === "arcgis/basemap-gallery" || kind === "arcgis/coordinates" || kind === "arcgis/measurement") {
         const map = mapsOf(w)[0] || null;
-        const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search", "basemap-gallery": "basemap", coordinates: "coordinates" }[kind.split("/")[1]];
-        if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null });
+        const panel = { legend: "legend", "map-layers": "layers", bookmark: "bookmarks", search: "search", "basemap-gallery": "basemap", coordinates: "coordinates", measurement: "measure" }[kind.split("/")[1]];
+        if (map) panels.set(id, { kind: panel, mapId: map, bookmarks: kind === "arcgis/bookmark" && Array.isArray(c.bookmarks) && c.bookmarks.length ? c.bookmarks : null,
+          ...(kind === "arcgis/measurement" ? { measure: measureOptions(w) } : {}) });
       }
     }
     // A selection's actions (format §6), as the dashboard's events on the widget the selection is made in.
@@ -1019,7 +1092,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

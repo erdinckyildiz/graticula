@@ -61,6 +61,7 @@
       { kind: "arcgis/bookmark", name: "Bookmarks", icon: "bookmark", w: 20, h: 30 },
       { kind: "arcgis/basemap-gallery", name: "Basemap gallery", icon: "basemap", w: 20, h: 30 },
       { kind: "arcgis/coordinates", name: "Coordinates", icon: "coordinates", w: 28, h: 9 },
+      { kind: "arcgis/measurement", name: "Measurement", icon: "measure", w: 22, h: 22 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -75,7 +76,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -94,6 +95,7 @@
       case "arcgis/basemap-gallery": return { basemapsType: "ORGANIZATION", customBasemaps: [] };
       // No system listed: latitude and longitude (INFERRED (w)); Portal's lists carry a WKT Studio does not write.
       case "arcgis/coordinates": return {};
+      case "arcgis/measurement": return { enableDistance: true, defaultDistanceUnit: "metric", enableArea: true, defaultAreaUnit: "metric", arrangement: "CLASSIC" };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -246,6 +248,12 @@
     const layoutId = pageLayoutId();
     const layout = layoutId && raw().layouts[layoutId];
     if (!offer || !layout) return;
+    // Where a grid, a flow row or an accordion puts a new widget is not decided yet (ADR-361 §5.21): nothing is added
+    // into one, and the builder says so rather than placing it somewhere the reader would not find it.
+    if (["GRID", "FLEX_ROW", "ACCORDION"].includes(layout.type)) {
+      tell(t("Studio cannot add widgets to a grid, a flow row or an accordion yet. Go back to the page to add it there."), true);
+      return;
+    }
     snapshot();
     if (kind === "section") {
       const spot = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
@@ -315,7 +323,7 @@
     if (kind === "common/card") return [["DEFAULT", "Edit what it shows"], ...(has("HOVER") && w.config.HOVER && w.config.HOVER.enable ? [["HOVER", "Edit what it shows when pointed at"]] : [])];
     if (kind === "layout/sidebar") return [["FIRST", "Edit the first pane"], ["SECOND", "Edit the second pane"]].filter(([s]) => has(s));
     if (kind === "common/controller") return has("controller") ? [["controller", "Edit the widgets it opens"]] : [];
-    if (["layout/fixed", "layout/row", "layout/column"].includes(kind)) return has("DEFAULT") ? [["DEFAULT", "Edit what is in it"]] : [];
+    if (["layout/fixed", "layout/row", "layout/column", "layout/grid", "layout/flowrow", "layout/accordion"].includes(kind)) return has("DEFAULT") ? [["DEFAULT", "Edit what is in it"]] : [];
     return [];
   }
 
@@ -433,6 +441,8 @@
     for (const l of Object.values(raw().layouts)) {
       if (!isObject(l) || !isObject(l.content)) continue;
       for (const [k, el] of Object.entries(l.content)) if (isObject(el) && (el.widgetId === id || el.sectionId === id)) {
+        // A grid keeps the place, empty, so its splits keep their shares (format §4.1).
+        if (l.type === "GRID") { delete el.widgetId; delete el.sectionId; delete el.type; el.isPending = true; continue; }
         delete l.content[k];
         if (Array.isArray(l.order)) l.order = l.order.filter(x => x !== k);
       }
@@ -441,11 +451,11 @@
     if (!isSection(w)) drop(id);
     tidy();
     chosen = null;
-    const order = at && Array.isArray(at.layout.order) ? at.layout.order : [];
+    const order = at && Array.isArray(at.layout.order) && at.layout.order.length ? at.layout.order : at && isObject(at.layout.content) ? Object.keys(at.layout.content) : [];
     const next = order.map(k => at.layout.content[k] && (at.layout.content[k].widgetId || at.layout.content[k].sectionId)).find(Boolean);
     changed(`“${labelOf(w)}” removed. Not saved yet.`);
     drawSettings();
-    if (next) focusShield(next); else $("xbInsert").querySelector("button")?.focus();
+    if (next) focusShield(next); else ($("xbTgBack") || $("xbInsert").querySelector("button"))?.focus();
   }
 
   /** Front and back: a FIXED layout draws its elements in `order`, the last on top (format §4). */
@@ -552,6 +562,24 @@
     if (top && following()) top.dataset.layoutType = "FOLLOWS";
     $("xbApp").classList.toggle("xbFollows", following());
     for (const b of document.querySelectorAll("#xbSizes [data-size]")) b.setAttribute("aria-pressed", String(b.dataset.size === size()));
+    // A widget chosen in a tab not shown brings its tab forward, so what is chosen is seen (eighth ux review, 2.4.11).
+    const hiddenChosen = chosen && $("xbApp").querySelector(`.xbTabPanel[hidden] .xbWidget[data-widget="${CSS.escape(chosen)}"]`);
+    if (hiddenChosen) document.getElementById(hiddenChosen.closest(".xbTabPanel").getAttribute("aria-labelledby"))?.click();
+    const heldKind = S.held && raw().widgets[S.held.widget] ? X.kindOf(raw().widgets[S.held.widget].uri) : "";
+    const closed = ["layout/grid", "layout/flowrow", "layout/accordion"].includes(heldKind);
+    let note = $("xbInsertClosed");
+    if (!note) {
+      note = document.createElement("p");
+      note.id = "xbInsertClosed";
+      note.className = "xbHint xbClosed";
+      note.textContent = t("Studio cannot add widgets to a grid, a flow row or an accordion yet. Go back to the page to add it there.");
+      $("xbInsert").querySelector(".xbHint")?.after(note);
+    }
+    note.hidden = !closed;
+    for (const tile of $("xbInsert").querySelectorAll(".xbTile")) {
+      if (closed) { tile.setAttribute("aria-disabled", "true"); tile.setAttribute("aria-describedby", "xbInsertClosed"); }
+      else { tile.removeAttribute("aria-disabled"); tile.removeAttribute("aria-describedby"); }
+    }
     for (const frame of $("xbApp").querySelectorAll(".xbWidget[data-widget]")) {
       // What is in a section's view or a card is chosen while it is edited on its own, not through it on the page.
       if (frame.parentElement && frame.parentElement.closest('.xbSectionFrame, .xbWidget[data-kind="common/card"]')) continue;
@@ -780,7 +808,9 @@
     if (S.held && raw().widgets[S.held.widget]) {
       const w = raw().widgets[S.held.widget];
       return `<h2>${h(t(S.held.slot === "HOVER" ? "When pointed at" : "What it holds"))}</h2>`
-        + `<p class="xbHint">${h(t(S.held.slot === "HOVER" ? "What “{0}” shows while it is pointed at or has the focus. Widgets added now go here." : "Inside “{0}”. Widgets added now go here.", labelOf(w)))}</p>`
+        + `<p class="xbHint">${h(t(S.held.slot === "HOVER" ? "What “{0}” shows while it is pointed at or has the focus. Widgets added now go here."
+          : ["layout/grid", "layout/flowrow", "layout/accordion"].includes(X.kindOf(w.uri)) ? "Inside “{0}”. Choose a widget to change its settings; Studio cannot add widgets here yet."
+          : "Inside “{0}”. Widgets added now go here.", labelOf(w)))}</p>`
         + (X.kindOf(w.uri) === "common/controller" ? ctlOrder(w) : "")
         + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
     }
@@ -908,7 +938,7 @@
 
   /** The first control of the chosen widget's settings, for Enter on its shield. */
   function focusSettings() {
-    requestAnimationFrame(() => $("xbSettings").querySelector("input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)")?.focus());
+    requestAnimationFrame(() => $("xbSettings").querySelector(":is(input, select, textarea, button):not(:disabled)")?.focus());
   }
 
   function choose(id) {
@@ -1161,6 +1191,19 @@
       body += maps.length
         ? field("xbSetFollow", "Map", `<select id="xbSetFollow">${options([["", t("None")], ...maps.map(m => [m.id, labelOf(m)])], now)}</select>`)
         : `<p class="xbHint">${h(t("Add a map first: this widget shows what a map holds."))}</p>`;
+      if (kind === "arcgis/measurement") {
+        const o = X.measureOptions(w);
+        const lengths = [["metric", t("Metric")], ["imperial", t("Imperial")], ["meters", t("Meters")], ["kilometers", t("Kilometers")], ["feet", t("Feet")],
+          ["us-feet", t("US survey feet")], ["yards", t("Yards")], ["miles", t("Miles")], ["nautical-miles", t("Nautical miles")]];
+        const areas = [["metric", t("Metric")], ["imperial", t("Imperial")], ["square-meters", t("Square meters")], ["square-kilometers", t("Square kilometers")],
+          ["hectares", t("Hectares")], ["acres", t("Acres")], ["square-feet", t("Square feet")], ["square-us-feet", t("Square US survey feet")],
+          ["square-yards", t("Square yards")], ["square-miles", t("Square miles")]];
+        body += `<label class="xbCheck"><input id="xbSetMeDist" type="checkbox"${o.distance ? " checked" : ""}> ${h(t("Distance"))}</label>`
+          + field("xbSetMeDistUnit", "Distance unit", `<select id="xbSetMeDistUnit">${options(lengths, o.distanceUnit)}</select>`)
+          + `<label class="xbCheck"><input id="xbSetMeArea" type="checkbox"${o.area ? " checked" : ""}> ${h(t("Area"))}</label>`
+          + field("xbSetMeAreaUnit", "Area unit", `<select id="xbSetMeAreaUnit">${options(areas, o.areaUnit)}</select>`)
+          + `<p class="xbHint">${h(t("The reader can change the unit while measuring."))}</p>`;
+      }
     } else if (READS_LAYER.has(kind)) {
       body += field("xbSetLayer", "Layer", `<select id="xbSetLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`, "A layer of a web map one of this page's maps shows.");
       if (kind === "arcgis/feature-info") {
@@ -1244,6 +1287,11 @@
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => { before(); fn(el); changed(""); }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
     on("xbSetFiTitle", "change", el => { w.config.title = el.checked; });
+    // One of distance and area stays on: a Measurement with neither would offer nothing.
+    on("xbSetMeDist", "change", el => { w.config.enableDistance = el.checked; if (!el.checked) { w.config.enableArea = true; const a = $("xbSetMeArea"); if (a) a.checked = true; } });
+    on("xbSetMeArea", "change", el => { w.config.enableArea = el.checked; if (!el.checked) { w.config.enableDistance = true; const d = $("xbSetMeDist"); if (d) d.checked = true; } });
+    on("xbSetMeDistUnit", "change", el => { w.config.defaultDistanceUnit = el.value; });
+    on("xbSetMeAreaUnit", "change", el => { w.config.defaultAreaUnit = el.value; });
     for (const b of $("xbSettings").querySelectorAll("[data-edit-held]")) b.addEventListener("click", () => editHeld(w.id, b.dataset.editHeld));
     if (kind === "common/text") {
       const write = () => { c.text = X.textHtml($("xbSetText").value, Number($("xbSetSize").value) || 0, $("xbSetAlign").value); };
