@@ -2333,25 +2333,28 @@
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Edit"));
     wrap.innerHTML = (o.description ? `<p class="xbHint" translate="no" dir="auto">${h(o.description)}</p>` : "")
-      + `<div class="xbEditHome" hidden>
+      + `<p class="xbEditSays" role="status" aria-live="polite"></p>
+        <div class="xbEditHome" hidden>
           <div class="xbEditAddPart"><h3 class="xbEditH" id="${uid}-ah">${h(t("Add a feature"))}</h3><ul class="xbEditAdd" aria-labelledby="${uid}-ah"></ul></div>
           <div class="xbEditPickPart"><h3 class="xbEditH">${h(t("Change a feature"))}</h3>
-          <p><button type="button" data-ed="pick" aria-pressed="false">${h(t("Choose a feature on the map"))}</button></p></div>
+          <p class="xbEditActs"><button type="button" data-ed="pick" aria-pressed="false">${h(t("Choose a feature on the map"))}</button>
+          <button type="button" data-ed="under" hidden>${h(t("Use the map's centre"))}</button></p></div>
         </div>
         <div class="xbEditDraw" hidden><p class="xbHint xbEditHow"></p>
           <p class="xbEditActs"><button type="button" data-ed="place">${h(t("Add the map's centre"))}</button>
+          <button type="button" data-ed="back" hidden>${h(t("Remove the last point"))}</button>
           <button type="button" data-ed="finish" hidden>${h(t("Finish"))}</button><button type="button" data-ed="stop">${h(t("Cancel"))}</button></p></div>
         <form class="xbEditForm" novalidate hidden>
           <h3 class="xbEditTitle" tabindex="-1"></h3>
-          <p class="xbHint xbEditShape"></p>
+          <p class="xbEditName" translate="no" dir="auto" hidden></p>
+          <p class="xbHint xbEditShape" hidden></p>
           <p class="xbEditMove" hidden><button type="button" data-ed="move">${h(t("Move it to the map's centre"))}</button></p>
           <div class="xbEditFields"></div>
           <p class="xbEditActs"><button type="submit" class="xbEditSave">${h(t("Save"))}</button><button type="button" data-ed="cancel">${h(t("Cancel"))}</button>
           <button type="button" data-ed="delete" class="xbEditDel" hidden>${h(t("Delete"))}</button></p>
-          <p class="xbEditSure" hidden><span>${h(t("Delete this feature? This cannot be undone."))}</span>
-          <button type="button" data-ed="yes">${h(t("Delete it"))}</button><button type="button" data-ed="no">${h(t("Keep it"))}</button></p>
-        </form>
-        <p class="xbEditSays" role="status" aria-live="polite"></p>`;
+          <p class="xbEditSure" hidden><span id="${uid}-q">${h(t("Delete this feature? This cannot be undone."))}</span>
+          <button type="button" data-ed="yes" class="xbEditYes" aria-describedby="${uid}-q">${h(t("Delete it"))}</button><button type="button" data-ed="no" aria-describedby="${uid}-q">${h(t("Keep it"))}</button></p>
+        </form>`;
     frame.appendChild(wrap);
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
@@ -2369,12 +2372,19 @@
     const lang = document.documentElement.lang || undefined;
     const view = ctx.map.getView(), target = ctx.map.getTargetElement();
     const iso = s => `\u2068${s}\u2069`;
+    let sayAt = 0;
     const say = (...sentences) => {
-      says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const parts = sentences.filter(Boolean).flatMap((x, i) => {
         const sp = document.createElement("span");
         sp.textContent = x;
         return i ? [" ", sp] : [sp];
-      }));
+      });
+      // The same words again are emptied first, so a screen reader hears them again (twenty-first review).
+      const same = says.textContent && says.textContent === parts.map(x => (typeof x === "string" ? x : x.textContent)).join("");
+      const at = ++sayAt;
+      if (!same) { says.replaceChildren(...parts); return; }
+      says.replaceChildren();
+      setTimeout(() => { if (at === sayAt) says.replaceChildren(...parts); }, 60);
     };
     const valueOf = (row, name) => {
       if (!row) return null;
@@ -2405,7 +2415,8 @@
     const addList = wrap.querySelector(".xbEditAdd");
     wrap.querySelector(".xbEditAddPart").hidden = !adders.length;
     wrap.querySelector(".xbEditPickPart").hidden = !pickable.length;
-    addList.innerHTML = adders.map(r => `<li><button type="button" data-add="${ready.indexOf(r)}"><span translate="no" dir="auto">${h(r.title)}</span></button></li>`).join("");
+    // Named by its layer, described by the heading it is under; drawn as an action, not as a box to type in (twenty-first review).
+    addList.innerHTML = adders.map(r => `<li><button type="button" class="xbEditAddOne" data-add="${ready.indexOf(r)}" aria-describedby="${uid}-ah"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span translate="no" dir="auto">${h(r.title)}</span></button></li>`).join("");
     home.hidden = false;
     say("");
 
@@ -2419,11 +2430,22 @@
     if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
     let draw = null, drawing = null, placed = 0, last = null, picking = null, modify = null, current = null, saving = false, from = null;
     const release = () => setTimeout(() => { if (!draw && !picking && !modify) ctx.claimed = false; }, 400);
+    // On a phone the map is above the widget, out of sight while the widget asks for it (twenty-first review).
+    const narrow = () => window.innerWidth < 600;
+    const showMap = () => { if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" }); };
+    const back = () => {
+      if (!drawing || drawing.r.type === "Point" || !draw) return;
+      if (!placed && !last) { say(t("There is no point to remove yet.")); return; }
+      draw.removeLastPoint();
+      placed = Math.max(0, placed - 1); last = null;
+      say(t("Point removed."));
+    };
 
     // ---- choosing a feature on the map: a click, or Enter on the map for what is under its centre
     const stopPick = () => {
       if (picking) { ctx.map.un("singleclick", picking); picking = null; release(); }
       pick.setAttribute("aria-pressed", "false");
+      wrap.querySelector('[data-ed="under"]').hidden = true;
       target.style.cursor = "";
       cross.hidden = !draw;
     };
@@ -2442,6 +2464,7 @@
       if (!hit) { say(t("There is no feature you can change there. Choose another place, or press Escape on the map to stop.")); return; }
       stopPick();
       const attrs = hit.f.getProperties();
+      wrap.querySelector('[data-ed="under"]').hidden = true;
       open(hit.r, attrs, hit.f.getGeometry(), false, valueOf(attrs, hit.r.oidField), pick);
     };
 
@@ -2457,8 +2480,8 @@
     };
     const drawn = (r, g, button) => {
       if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
-        say(t("The shape has no size, so it was not drawn. Pan the map between its points."));
         startDraw(r, button);
+        say(t("The shape has no size, so it was not drawn. Pan the map between its points."));
         return;
       }
       stopDraw();
@@ -2478,9 +2501,11 @@
       home.hidden = true;
       drawBox.hidden = false;
       drawBox.querySelector('[data-ed="finish"]').hidden = r.type === "Point";
+      drawBox.querySelector('[data-ed="back"]').hidden = r.type === "Point";
       drawBox.querySelector(".xbEditHow").textContent = t(how[r.type]);
       say(t("Draw the new feature of {0}.", iso(r.title)));
-      drawBox.querySelector('[data-ed="place"]').focus();
+      drawBox.querySelector('[data-ed="place"]').focus({ preventScroll: narrow() });
+      showMap();
     };
     const place = () => {
       if (!drawing) return;
@@ -2523,7 +2548,14 @@
         ctx.claimed = true;
       }
       title.textContent = isNew ? t("New feature of {0}", iso(r.title)) : t("A feature of {0}", iso(r.title));
-      wrap.querySelector(".xbEditShape").textContent = canShape ? t("Drag the shape's points on the map to change it.") : "";
+      // Which one it is, by the layer's display field, so the reader can tell before they change or delete it.
+      const named = wrap.querySelector(".xbEditName");
+      const shown = isNew ? null : valueOf(attrs, r.info.displayField || "");
+      named.textContent = shown === null || shown === undefined || shown === "" ? "" : String(shown);
+      named.hidden = !named.textContent;
+      const shapeHint = wrap.querySelector(".xbEditShape");
+      shapeHint.textContent = canShape ? t("Drag the shape's points on the map to change it.") : "";
+      shapeHint.hidden = !canShape;
       wrap.querySelector(".xbEditMove").hidden = !canShape;
       const fixed = !isNew && !(r.update && r.attributes);
       fieldsBox.innerHTML = r.fields.map((f, i) => {
@@ -2537,8 +2569,9 @@
           control = `<select ${common}><option value="">${h(t("No value"))}</option>${value && !known ? `<option value="${h(value)}" selected>${h(value)}</option>` : ""}${f.codes.map(c =>
             `<option value="${h(String(c.code))}"${String(c.code) === value ? " selected" : ""} translate="no">${h(c.name)}</option>`).join("")}</select>`;
         } else if (f.type === "date") control = `<input type="date" ${common} value="${h(value)}">`;
-        else if (f.type === "text" && f.length > 255) control = `<textarea ${common} rows="3" maxlength="${f.length}" dir="auto">${h(value)}</textarea>`;
-        else control = `<input type="text" ${common} value="${h(value)}"${f.type === "text" ? ` dir="auto"${f.length ? ` maxlength="${f.length}"` : ""}` : ` inputmode="${f.type === "integer" ? "numeric" : "decimal"}"`}>`;
+        // A length past 64 k is a database's "no limit", not a long text (twenty-first review).
+        else if (f.type === "text" && f.length > 255 && f.length <= 65535) control = `<textarea ${common} rows="3" maxlength="${f.length}" dir="auto">${h(value)}</textarea>`;
+        else control = `<input type="text" ${common} value="${h(value)}"${f.type === "text" ? ` dir="auto"${f.length && f.length <= 65535 ? ` maxlength="${f.length}"` : ""}` : ` inputmode="${f.type === "integer" ? "numeric" : "decimal"}"`}>`;
         return `<div class="xbEditField"><label for="${id}"><span translate="no" dir="auto">${h(f.alias)}</span>${f.required ? ` <span class="xbEditReq">${h(t("Required"))}</span>` : ""}</label>
           ${control}<p class="xbFieldError" id="${id}-e" hidden></p></div>`;
       }).join("") || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`;
@@ -2581,9 +2614,9 @@
       esri.spatialReference = { wkid: 102100, latestWkid: 3857 };
       return esri;
     };
-    const settle = async sentence => {
+    const settle = async (sentence, r0) => {
       const back = close();
-      await ctx.refilter();
+      if (typeof Dash.refreshLayer === "function") await Dash.refreshLayer(r0.url); else await ctx.refilter();
       say(sentence);
       (back && back.isConnected && !back.closest("[hidden]") ? back : pick.closest("[hidden]") ? addList.querySelector("button") : pick)?.focus();
     };
@@ -2603,7 +2636,7 @@
         const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", ...edit }, { method: "POST" });
         const result = ((answer || {})[isNew ? "addResults" : "updateResults"] || [])[0];
         if (!result || result.success === false) { say(t("Not saved."), ((result || {}).error || {}).description || ""); return; }
-        await settle(isNew ? t("The feature is added to {0}.", iso(r.title)) : t("The feature is saved."));
+        await settle(isNew ? t("The feature is added to {0}.", iso(r.title)) : t("The feature is saved."), r);
       } catch (err) {
         say(t("Not saved."), err.status === 403 || err.status === 498 || err.status === 499 ? t("You may not have access to it.") : err.message || "");
       } finally {
@@ -2620,7 +2653,7 @@
         const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", deletes: String(oid) }, { method: "POST" });
         const result = ((answer || {}).deleteResults || [])[0];
         if (!result || result.success === false) { sure.hidden = true; say(t("Not deleted."), ((result || {}).error || {}).description || ""); wrap.querySelector(".xbEditDel").focus(); return; }
-        await settle(t("The feature is deleted."));
+        await settle(t("The feature is deleted."), r);
       } catch (err) {
         sure.hidden = true;
         say(t("Not deleted."), err.message || "");
@@ -2634,11 +2667,18 @@
       if (e.target.closest("button, a, input, select, textarea")) return;
       if (drawing) {
         if (e.key === "Escape") { e.preventDefault(); cancelDraw(); }
+        else if (e.keyCode === 8) { e.preventDefault(); back(); }
         else if (e.key === "Enter") { e.preventDefault(); if (e.shiftKey && drawing.r.type !== "Point") draw.finishDrawing(); else place(); }
       } else if (picking) {
         if (e.key === "Escape") { e.preventDefault(); stopPick(); say(t("Choosing a feature is stopped.")); pick.focus(); }
         else if (e.key === "Enter") { e.preventDefault(); chooseAt(ctx.map.getPixelFromCoordinate(view.getCenter())); }
       }
+    });
+    wrap.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || e.target.closest("select")) return;
+      if (drawing) { e.preventDefault(); cancelDraw(); }
+      else if (picking) { e.preventDefault(); stopPick(); say(t("Choosing a feature is stopped.")); pick.focus(); }
+      else if (!sure.hidden) { e.preventDefault(); sure.hidden = true; wrap.querySelector(".xbEditDel").focus(); }
     });
     wrap.addEventListener("click", e => {
       const b = e.target.closest("button");
@@ -2653,8 +2693,12 @@
         picking = ev => chooseAt(ev.pixel);
         ctx.claimed = true;
         ctx.map.on("singleclick", picking);
+        wrap.querySelector('[data-ed="under"]').hidden = false;
         say(t("Click a feature on the map, or pan the map until it is under the centre and press Enter on the map."));
-      } else if (act === "place") place();
+        showMap();
+      } else if (act === "under") { if (picking) chooseAt(ctx.map.getPixelFromCoordinate(view.getCenter())); }
+      else if (act === "back") back();
+      else if (act === "place") place();
       else if (act === "finish") { if (draw) draw.finishDrawing(); }
       else if (act === "stop") cancelDraw();
       else if (act === "move" && current) {
@@ -2668,7 +2712,7 @@
         const back = close();
         say(was.isNew ? t("Nothing was added.") : first || was.moved || Object.keys(changed).length ? t("Your changes are not saved.") : t("Nothing has changed."));
         (back && back.isConnected ? back : pick)?.focus();
-      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); }
+      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); say(t("Delete this feature? This cannot be undone.")); }
       else if (act === "no") { sure.hidden = true; wrap.querySelector(".xbEditDel").focus(); }
       else if (act === "yes") remove();
     });

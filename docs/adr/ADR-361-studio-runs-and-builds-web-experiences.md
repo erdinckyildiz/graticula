@@ -667,6 +667,23 @@ is held at runtime on the server, and no migration.
    mixed spellings; and the form showed buttons before the map was drawn. Left: the widget's own scroll box inside a
    scrolling column, as every widget on the page has, and the route's colours, which are drawn on the map's canvas
    where the theme's tokens do not reach.)*
+   *(2026-12-18, twenty-first review, §5.32 Edit: **rework**. Its Critical, taken and fixed: after a save or a delete
+   only the map was asked again, so a table on the same layer still counted the old rows — the page now draws again
+   every widget that reads the edited layer. Major, fixed: the delete question was not tied to its answers — it now
+   describes both and is said in the status; Delete and *Delete it* turned the accent's blue on hover — they keep the
+   danger colour, and *Delete it* is filled; an area with no size was refused in a sentence overwritten at once — the
+   refusal now stands; on a phone the map was out of sight while the widget asked for it — it is brought into view;
+   the add buttons looked like boxes to type in and were named by their layer alone — they are drawn as actions,
+   described by their heading; choosing a feature by keyboard meant going back to the map — *Use the map's centre*
+   is offered while choosing, and Escape on the widget stops drawing, choosing or the question; the Turkish answers
+   *Sil* / *Silme* and the choosing sentence are rewritten. Part of M5 taken: the status line is moved above the
+   form, where a long form does not push it out of sight; the owner's floating *Edit* link covering a field is not
+   taken — only the owner sees it and the widget's end padding lets anything under it be scrolled clear. Minor,
+   fixed: the chosen feature is named by the layer's display field; a text without a real limit is a single line;
+   no empty hint; hover on Save and the pressed button; read-only fields dashed; 44 px controls on a phone; a
+   sentence said twice is said again; key names set apart in Arabic; in the builder a layer with every choice off
+   says so and Remove names its layer; *Remove the last point* (and Backspace on the map) while drawing. Left: the
+   builder's canvas shows the widget's instruction only until a map is drawn.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

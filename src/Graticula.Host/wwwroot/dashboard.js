@@ -3079,8 +3079,28 @@
     return !!box;
   }
 
+  /**
+   * Draws again every widget that reads the layer at `url`, and asks every map again: after an edit, so a table or a
+   * chart on the layer does not go on showing what was there before (ADR-361 §5.32, twenty-first review).
+   */
+  async function refreshLayer(url) {
+    const bare = u => String(u || "").replace(/\/+$/, "").toLowerCase();
+    const want = bare(url);
+    const again = [];
+    for (const widget of state.model.widgets.values()) {
+      if (!widget.drawn || widget.type === "mapWidget" || !state.drawn.has(widget.id)) continue;
+      for (const d of widget.datasets || []) {
+        if (!d.source) continue;
+        try { if (bare((await layerFor(d.source)).url) === want) { again.push(widget); break; } } catch { /* said in the widget */ }
+      }
+    }
+    await Promise.all(again.map(w => drawWidget(w)));
+    for (const ctx of state.maps.values()) { const c = await ctx; if (c) await c.refilter(); }
+    return again.length;
+  }
+
   const page = {
-    state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
+    state, api, render, say, layerFor, refreshLayer, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
     embed, drawInto, drawPanel, fitMap, select, rendererStyle,
     get itemId() { return ITEM_ID; },
   };

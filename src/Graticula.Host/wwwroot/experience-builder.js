@@ -1876,9 +1876,13 @@
       const listed = new Set(rows.map(l => l.useDataSource.dataSourceId));
       const left = choices.filter(x => !listed.has(`${x.dsId}-${x.layerId}`));
       box.innerHTML = `<legend>${h(t("Layers to edit"))}</legend>`
-        + (rows.length ? rows.map((l, i) => `<fieldset class="xbEdRow"><legend><span translate="no" dir="auto">${h(l.name || l.useDataSource.dataSourceId)}</span></legend>
-            ${flags.map(([key, label, d]) => `<label class="xbCheck"><input type="checkbox" data-ed-flag="${key}" data-ed-row="${i}"${(typeof l[key] === "boolean" ? l[key] : d) ? " checked" : ""}> ${h(label)}</label>`).join("")}
-            <button type="button" class="xbNmRemove" data-ed-remove="${i}">${h(t("Remove"))}</button></fieldset>`).join("")
+        + (rows.length ? rows.map((l, i) => {
+          const on = flags.map(([key, , d]) => (typeof l[key] === "boolean" ? l[key] : d));
+          return `<fieldset class="xbEdRow"><legend><span translate="no" dir="auto" id="xbEdName${i}">${h(l.name || l.useDataSource.dataSourceId)}</span></legend>
+            ${flags.map(([key, label], k) => `<label class="xbCheck"><input type="checkbox" data-ed-flag="${key}" data-ed-row="${i}"${on[k] ? " checked" : ""}> ${h(label)}</label>`).join("")}
+            ${on.some(Boolean) ? "" : `<p class="xbHint">${h(t("Readers cannot change this layer: choose at least one."))}</p>`}
+            <button type="button" class="xbNmRemove" data-ed-remove="${i}" aria-describedby="xbEdName${i}">${h(t("Remove"))}</button></fieldset>`;
+        }).join("")
           : `<p class="xbHint">${h(t("No layer is edited yet."))}</p>`)
         + (left.length ? `<div class="xbField"><label for="xbEdAdd">${h(t("Add a layer"))}</label><select id="xbEdAdd">${options(left.map(x => [`${x.dsId}-${x.layerId}`, x.label]), "")}</select>
             <button type="button" id="xbEdAddGo" class="xbNmAddGo">${h(t("Add"))}</button></div>`
@@ -1892,6 +1896,7 @@
         // Changing a feature is either of its two halves (format §5.23).
         l.updateRecords = l.updateAttributes !== false || l.updateGeometries !== false;
         store();
+        render(`[data-ed-row="${cb.dataset.edRow}"][data-ed-flag="${cb.dataset.edFlag}"]`);
       });
       for (const b of box.querySelectorAll("[data-ed-remove]")) b.addEventListener("click", () => {
         snapshot();
