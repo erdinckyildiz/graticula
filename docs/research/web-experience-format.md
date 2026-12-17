@@ -423,6 +423,18 @@ in, each `{ name, label, defaultPattern, currentPattern, enabled, isCustom }` �
 (`defaultPointSymbol`, a picture marker). `addressSettings` names a geocoding service for `address` — Esri's world
 geocoder in 21 — with `maxSuggestions`, `minCandidateScore` and `displayFullAddress`.
 
+### 5.21 Add Data (`common/add-data`)
+
+222 in the public survey, 31 distinct. It names no map: no instance has `useMapWidgetIds`, and none is the target of
+another widget's action. `itemCategoriesInfo` lists the search's scopes in order, each `{ id, type, enabled,
+customLabel, curatedFilter }`; `type` is `MY_CONTENT`, `MY_GROUP`, `MY_ORGANIZATION`, `PUBLIC`, `LIVING_ATLAS` (each in
+all 29 that have the list) or `CURATED` (28, `id` `CURATED_1`…), with `enabled` false in 59 of 176 and a
+`curatedFilter` that is a portal search (`group:<id>` in 6; `owner:` with `tags:` in most others). `customLabel` is
+the scope's name where it is not empty (28 of 176). `disableAddBySearch` (1), `disableAddByUrl` (7) and
+`disableAddByFile` (3) switch a way off; `disableRenaming` (2), `disableExport` (1), `notAllowedExportFormat` and
+`displayedItemTypeCategories` (2) shape what an added layer offers; `placeholderText` (4) is shown before anything
+is added.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

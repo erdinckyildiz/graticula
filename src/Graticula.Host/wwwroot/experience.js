@@ -1959,6 +1959,296 @@
     });
   }
 
+  /**
+   * An Add Data (ADR-361 §5.30, format §5.21): the reader adds layers to the page's map for as long as the page is open
+   * — found by a search of this portal, given by an address on this server, or read from a file on their computer.
+   * Nothing is saved, nothing goes to the server but the requests that read the layer, and a file never leaves the
+   * browser. With more than one map on the page, the reader chooses which one (INFERRED (gg)).
+   */
+  DRAW["common/add-data"] = (w, frame) => {
+    const named = Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [];
+    const maps = Object.entries(state.model.widgets || {})
+      .filter(([id, m]) => m && X.kindOf(m.uri) === "arcgis/arcgis-map" && state.dash && state.dash.drawn.has(id))
+      .sort((a, b) => (named.includes(b[0]) ? 1 : 0) - (named.includes(a[0]) ? 1 : 0));
+    if (!maps.length) return box(frame, w, "common/add-data");
+    const o = X.addDataOptions(w);
+    const uid = `xbAdd${++addDataCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbAdd";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Add data"));
+    const ways = [["search", t("Search")], ["url", t("URL")], ["file", t("File")]].filter(([k]) => o[k]);
+    const scopeName = s => s.label || t(X.ADD_SCOPES[s.type]);
+    wrap.innerHTML = `${maps.length > 1 ? `<p class="xbAddTo"><label for="${uid}-m">${h(t("Add to map"))}</label>
+        <select id="${uid}-m">${maps.map(([id, m]) => `<option value="${h(id)}" translate="no">${h(D.stripTags(m.label || "") || id)}</option>`).join("")}</select></p>` : ""}
+      ${ways.length > 1 ? `<div class="xbAddTabs" role="tablist" aria-label="${h(t("Ways to add data"))}">${ways.map(([k, name], i) =>
+        `<button type="button" role="tab" id="${uid}-t-${k}" aria-controls="${uid}-p-${k}" aria-selected="${i ? "false" : "true"}"${i ? ' tabindex="-1"' : ""}>${h(name)}</button>`).join("")}</div>` : ""}
+      ${o.search ? `<form class="xbAddPanel" id="${uid}-p-search" data-way="search">
+        <p><label for="${uid}-s">${h(t("Search in"))}</label> <select id="${uid}-s">${o.scopes.map((s, i) => `<option value="${i}">${h(scopeName(s))}</option>`).join("")}</select></p>
+        <p class="xbAddRow"><label class="xbSr" for="${uid}-q">${h(t("Search for layers"))}</label><input id="${uid}-q" type="search" placeholder="${h(t("Name or tag"))}">
+        <button type="submit">${h(t("Search"))}</button></p>
+        <ul class="xbAddFound" aria-label="${h(t("Layers found"))}"></ul></form>` : ""}
+      ${o.url ? `<form class="xbAddPanel" id="${uid}-p-url" data-way="url" novalidate>
+        <p><label for="${uid}-u">${h(t("Address of a layer or file on this server"))}</label></p>
+        <p class="xbAddRow"><input id="${uid}-u" type="url" dir="ltr" aria-describedby="${uid}-uh" spellcheck="false"><button type="submit">${h(t("Add"))}</button></p>
+        <p class="xbHint" id="${uid}-uh">${h(t("A feature layer or service, or a GeoJSON, CSV, KML or GPX file."))}</p>
+        <p class="xbFieldError" id="${uid}-ue" hidden></p></form>` : ""}
+      ${o.file ? `<div class="xbAddPanel" id="${uid}-p-file" data-way="file">
+        <p><label for="${uid}-f">${h(t("Choose a file"))}</label></p>
+        <p><input id="${uid}-f" type="file" accept=".geojson,.json,.csv,.kml,.gpx" aria-describedby="${uid}-fh"></p>
+        <p class="xbHint" id="${uid}-fh">${h(t("GeoJSON, CSV, KML or GPX, up to 20 MB. The file is read here and is not uploaded."))}</p></div>` : ""}
+      <p class="xbAddSays" role="status" aria-live="polite"></p>
+      <h3 class="xbAddHead" tabindex="-1">${h(t("Added"))}</h3>
+      <p class="xbAddNone">${h(o.placeholder || t("Nothing has been added yet."))}</p>
+      <ul class="xbAddList"></ul>`;
+    // With more than one way, each is a tab's panel and only the first is shown.
+    if (ways.length > 1) for (const [i, [k]] of ways.entries()) {
+      const panel = wrap.querySelector(`[data-way="${k}"]`);
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", uid + "-t-" + k);
+      panel.hidden = i > 0;
+    }
+    frame.appendChild(wrap);
+    addDataTool(o, maps.map(([id]) => id), wrap, uid);
+  };
+  let addDataCount = 0;
+
+  /** The colours added layers are drawn in, in turn, where they bring no drawing of their own. */
+  const ADD_COLOURS = ["#c2410c", "#0f766e", "#7c3aed", "#b91c1c", "#1d4ed8", "#4d7c0f"];
+
+  /** Add Data on the page's maps. */
+  function addDataTool(o, mapIds, wrap, uid) {
+    const says = wrap.querySelector(".xbAddSays"), list = wrap.querySelector(".xbAddList"), none = wrap.querySelector(".xbAddNone");
+    const head = wrap.querySelector(".xbAddHead"), pickMap = wrap.querySelector(`#${uid}-m`);
+    const lang = document.documentElement.lang || undefined;
+    const count = n => new Intl.NumberFormat(lang).format(n);
+    const name = s => `\u2066${s}\u2069`;
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    let added = 0;
+    const ctxOf = async () => {
+      const id = pickMap ? pickMap.value : mapIds[0];
+      return (await whenMap(id)) ? Dash.state.maps.get(id) : null;
+    };
+
+    // Tabs: one way of adding shown at a time; arrows move between them, as a tab list's keys do.
+    const tabs = [...wrap.querySelectorAll('[role="tab"]')];
+    const choose = tab => {
+      for (const x of tabs) {
+        const on = x === tab;
+        x.setAttribute("aria-selected", String(on));
+        x.tabIndex = on ? 0 : -1;
+        wrap.querySelector(`#${x.getAttribute("aria-controls")}`).hidden = !on;
+      }
+    };
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => choose(tab));
+      tab.addEventListener("keydown", e => {
+        const i = tabs.indexOf(tab), rtl = getComputedStyle(wrap).direction === "rtl";
+        const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -i, End: tabs.length - 1 - i }[e.key];
+        if (step === undefined) return;
+        e.preventDefault();
+        const next = tabs[(i + step + tabs.length) % tabs.length];
+        choose(next);
+        next.focus();
+      });
+    }
+
+    /** The layer drawn on the map and listed, from features already in the map's projection. */
+    const place = async (title, features, look, extra = {}) => {
+      const ctx = await ctxOf();
+      if (!ctx) { say(t("The map is not drawn here.")); return null; }
+      if (!features.length) { say(t("{0} has nothing to draw.", name(title))); return null; }
+      const source = new ol.source.Vector({ features });
+      const layer = new ol.layer.Vector({ source, style: look, zIndex: 40 });
+      ctx.map.addLayer(layer);
+      const id = `added-${++added}`;
+      ctx.layers.set(id, { op: { id, title }, layer, info: extra.info || null, url: extra.url || null, added: true, features: source });
+      const li = document.createElement("li");
+      li.dataset.added = id;
+      li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span>
+        <span class="xbAddActs"><button type="button" data-act="zoom"></button><button type="button" data-act="remove"></button></span>`;
+      li.querySelector(".xbAddName").textContent = title;
+      li.querySelector(".xbHint").textContent = features.length === 1 ? t("1 feature") : t("{0} features", count(features.length));
+      const zoom = li.querySelector('[data-act="zoom"]'), remove = li.querySelector('[data-act="remove"]');
+      zoom.textContent = t("Zoom to");
+      remove.textContent = t("Remove");
+      zoom.setAttribute("aria-label", t("Zoom to {0}", title));
+      remove.setAttribute("aria-label", t("Remove {0}", title));
+      const fit = () => {
+        const e = source.getExtent();
+        if (!ol.extent.isEmpty(e)) ctx.map.getView().fit(e, { padding: [40, 40, 40, 40], maxZoom: 17, duration: 300 });
+      };
+      zoom.addEventListener("click", fit);
+      remove.addEventListener("click", () => {
+        ctx.map.removeLayer(layer);
+        ctx.layers.delete(id);
+        const next = li.nextElementSibling || li.previousElementSibling;
+        li.remove();
+        none.hidden = !!list.children.length;
+        say(t("Removed {0}.", name(title)));
+        (next ? next.querySelector('[data-act="remove"]') : head).focus();
+      });
+      list.append(li);
+      none.hidden = true;
+      fit();
+      return features.length;
+    };
+
+    /** Features read from a file or address, by its kind. */
+    const readText = async (kind, text, title) => {
+      const ctx = await ctxOf();
+      if (!ctx) { say(t("The map is not drawn here.")); return; }
+      const proj = ctx.map.getView().getProjection();
+      const colour = ADD_COLOURS[added % ADD_COLOURS.length];
+      let features;
+      if (kind === "csv") {
+        const read = X.csvPoints(text);
+        if (!read) { say(t("{0} has no latitude and longitude columns.", name(title)), t("Name them latitude and longitude, or lat and lon.")); return; }
+        features = read.rows.map(r => { const f = new ol.Feature({ ...r.attrs }); f.setGeometry(new ol.geom.Point(ol.proj.fromLonLat([r.lon, r.lat], proj))); return f; });
+        const n = await place(title, features, window.GraticulaEsriSymbols.plainStyle(ol, colour));
+        if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)),
+          read.skipped ? (read.skipped === 1 ? t("1 row had no location and was left out.") : t("{0} rows had no location and were left out.", count(read.skipped))) : "");
+        return;
+      }
+      const format = kind === "kml" ? new ol.format.KML({ extractStyles: false, showPointNames: false })
+        : kind === "gpx" ? new ol.format.GPX() : new ol.format.GeoJSON();
+      try { features = format.readFeatures(text, { dataProjection: "EPSG:4326", featureProjection: proj }); }
+      catch { say(t("{0} could not be read as {1}.", name(title), kind.toUpperCase())); return; }
+      const n = await place(title, features.filter(f => f.getGeometry()), window.GraticulaEsriSymbols.plainStyle(ol, colour));
+      if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)));
+    };
+
+    /** A feature layer of this server: its features, read a page at a time up to 10,000, drawn by its own renderer. */
+    const addLayer = async (url, fallbackTitle) => {
+      const ctx = await ctxOf();
+      if (!ctx) { say(t("The map is not drawn here.")); return; }
+      let info;
+      try { info = await Dash.api(url, { f: "json" }); } catch (e) { say(t("{0} could not be read.", name(fallbackTitle || url)), e.status === 403 || e.status === 498 || e.status === 499 ? t("You may not have access to it.") : ""); return; }
+      const title = (info && info.name) || fallbackTitle || url;
+      if (!info || !info.geometryType) { say(t("{0} is not a layer with features to draw.", name(title))); return; }
+      say(t("Reading {0}…", name(title)));
+      const features = [];
+      const page = Math.min(2000, Number(info.maxRecordCount) || 2000);
+      for (let offset = 0; offset < 10000; offset += page) {
+        let body;
+        try { body = await Dash.api(`${url}/query`, { f: "json", where: "1=1", outFields: "*", returnGeometry: "true", outSR: "4326", resultOffset: String(offset), resultRecordCount: String(page) }); }
+        catch { if (!features.length) { say(t("{0} could not be read.", name(title))); return; } break; }
+        features.push(...ESRI_JSON.readFeatures(body, { dataProjection: "EPSG:4326", featureProjection: ctx.map.getView().getProjection() }));
+        if (!body.exceededTransferLimit || !(body.features || []).length) break;
+      }
+      const look = Dash.rendererStyle(info.drawingInfo, ADD_COLOURS[added % ADD_COLOURS.length]);
+      const n = await place(title, features, look.style, { info, url });
+      if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)), n >= 10000 ? t("Only the first 10,000 are drawn.") : "");
+    };
+
+    /** A service of this server: each of its feature layers. */
+    const addService = async (url, fallbackTitle) => {
+      let info;
+      try { info = await Dash.api(url, { f: "json" }); } catch { say(t("{0} could not be read.", name(fallbackTitle || url))); return; }
+      const layers = (info && Array.isArray(info.layers) ? info.layers : []).filter(l => l && !(Array.isArray(l.subLayerIds) && l.subLayerIds.length)).slice(0, 10);
+      if (!layers.length) { say(t("{0} has no layers to add.", name(fallbackTitle || url))); return; }
+      for (const l of layers) await addLayer(`${url}/${l.id}`, l.name);
+    };
+
+    /** A file's text, read here, by its name's extension. */
+    const addFile = async file => {
+      const kind = { geojson: "geojson", json: "geojson", csv: "csv", kml: "kml", gpx: "gpx" }[(/\.([a-z]+)$/i.exec(file.name) || [])[1]?.toLowerCase()];
+      if (!kind) { say(t("{0} is not a GeoJSON, CSV, KML or GPX file.", name(file.name))); return; }
+      if (file.size > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(file.name))); return; }
+      say(t("Reading {0}…", name(file.name)));
+      await readText(kind, await file.text(), file.name.replace(/\.[^.]+$/, ""));
+    };
+
+    const fileInput = wrap.querySelector(`#${uid}-f`);
+    if (fileInput) {
+      fileInput.addEventListener("change", async () => { const f = fileInput.files && fileInput.files[0]; if (f) await addFile(f); fileInput.value = ""; });
+      const panel = fileInput.closest(".xbAddPanel");
+      panel.addEventListener("dragover", e => { e.preventDefault(); panel.classList.add("xbAddDrop"); });
+      panel.addEventListener("dragleave", () => panel.classList.remove("xbAddDrop"));
+      panel.addEventListener("drop", async e => { e.preventDefault(); panel.classList.remove("xbAddDrop"); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) await addFile(f); });
+    }
+
+    const urlForm = wrap.querySelector('[data-way="url"]');
+    if (urlForm) {
+      const input = urlForm.querySelector(`#${uid}-u`), err = urlForm.querySelector(`#${uid}-ue`);
+      const refuse = text => { err.textContent = text; err.hidden = false; input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", [uid + "-ue", uid + "-uh"].join(" ")); input.focus(); };
+      input.addEventListener("input", () => { err.hidden = true; input.removeAttribute("aria-invalid"); input.setAttribute("aria-describedby", `${uid}-uh`); });
+      urlForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const at = X.addDataUrl(input.value, location.origin);
+        if (at.kind === "invalid") return refuse(t("Enter an address that starts with https://."));
+        if (at.kind === "elsewhere") return refuse(t("Only addresses on this server can be added. This page may not read from other servers."));
+        if (at.kind === "unknown") return refuse(t("This address is not a feature layer, a service, or a GeoJSON, CSV, KML or GPX file."));
+        if (at.kind === "layer") return addLayer(at.url);
+        if (at.kind === "service") return addService(at.url);
+        const title = decodeURIComponent(new URL(at.url).pathname.split("/").pop() || "").replace(/\.[^.]+$/, "") || at.url;
+        say(t("Reading {0}…", name(title)));
+        let text;
+        try { const r = await fetch(at.url, { credentials: "same-origin" }); if (!r.ok) throw new Error(String(r.status)); text = await r.text(); }
+        catch { say(t("{0} could not be read.", name(title))); return; }
+        if (text.length > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(title))); return; }
+        await readText(at.kind, text, title);
+      });
+    }
+
+    const searchForm = wrap.querySelector('[data-way="search"]');
+    if (searchForm) {
+      const found = searchForm.querySelector(".xbAddFound"), scope = searchForm.querySelector(`#${uid}-s`), q = searchForm.querySelector(`#${uid}-q`);
+      let me = null;
+      searchForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        if (!me) { try { me = await Dash.api(`${location.origin}/sharing/rest/community/self`, { f: "json" }); } catch { me = {}; } }
+        const s = o.scopes[Number(scope.value) || 0];
+        const query = X.addDataQuery(s, q.value, me || {});
+        found.replaceChildren();
+        if (query === null) {
+          say(!me || !me.username ? t("Sign in to search {0}.", (s.label || t(X.ADD_SCOPES[s.type]))) : t("You are not in any group."));
+          return;
+        }
+        say(t("Searching…"));
+        let body;
+        try { body = await Dash.api(`${location.origin}/sharing/rest/search`, { f: "json", q: query, num: "20", sortField: "title" }); }
+        catch { say(t("The search could not be made.")); return; }
+        const items = (body && Array.isArray(body.results) ? body.results : []);
+        if (!items.length) { say(t("No layers were found.")); return; }
+        for (const item of items) {
+          const li = document.createElement("li");
+          li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span> <button type="button"></button>`;
+          li.querySelector(".xbAddName").textContent = item.title || item.id;
+          li.querySelector(".xbHint").textContent = t(item.type || "");
+          const add = li.querySelector("button");
+          add.textContent = t("Add");
+          add.setAttribute("aria-label", t("Add {0}", item.title || item.id));
+          add.addEventListener("click", async () => {
+            add.disabled = true;
+            if (item.type === "Feature Service" && item.url) {
+              const at = X.addDataUrl(item.url, location.origin);
+              if (at.kind === "layer") await addLayer(at.url, item.title);
+              else if (at.kind === "service") await addService(at.url, item.title);
+              else say(t("{0} is on another server and cannot be added here.", name(item.title || item.id)));
+            } else {
+              const kind = { GeoJson: "geojson", CSV: "csv", KML: "kml" }[item.type];
+              say(t("Reading {0}…", name(item.title || item.id)));
+              try {
+                const r = await fetch(`${location.origin}/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { credentials: "same-origin", headers: token ? { Authorization: "Bearer " + token } : {} });
+                if (!r.ok) throw new Error(String(r.status));
+                await readText(kind, await r.text(), item.title || item.id);
+              } catch { say(t("{0} could not be read.", name(item.title || item.id))); }
+            }
+            add.disabled = false;
+            add.focus();
+          });
+          found.append(li);
+        }
+        say(items.length === 1 ? t("1 layer found.") : t("{0} layers found.", count(items.length)));
+      });
+    }
+  }
+
   /** The farthest a Near Me searches, in metres: half the earth's circumference. */
   const NEAR_MAX = 20037508;
 

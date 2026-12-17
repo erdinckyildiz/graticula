@@ -3081,7 +3081,7 @@
 
   const page = {
     state, api, render, say, layerFor, itemOf, webmapOf, layerInfoOf, operationalLayers, layerUrl, preview, dataTable,
-    embed, drawInto, drawPanel, fitMap, select,
+    embed, drawInto, drawPanel, fitMap, select, rendererStyle,
     get itemId() { return ITEM_ID; },
   };
   window.GraticulaDashboardPage = page;

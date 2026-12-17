@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -321,6 +321,7 @@
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
     swipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18M9 12h-3M15 12h3"/>',
+    adddata: '<path d="M12 4v10M7 9l5-5 5 5"/><path d="M4 15v4h16v-4"/>',
     convert: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     mylocation: '<path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
     nearme: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
@@ -349,7 +350,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -420,7 +421,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -1038,6 +1039,109 @@
     return { formats: list.length ? [...new Set(list)] : ["dd", "dms", "utm", "mgrs"], scale: Number.isFinite(scale) && scale > 0 ? scale : 50000 };
   }
 
+  /** Add Data's search scopes (format §5.21), named as the builder names them. */
+  const ADD_SCOPES = Object.freeze({ MY_CONTENT: "My content", MY_GROUP: "My groups", MY_ORGANIZATION: "My organization",
+    PUBLIC: "Public", CURATED: "Curated" });
+
+  /**
+   * An Add Data's choices (format §5.21): which ways of adding it offers — a search of the portal, a URL, a file — and,
+   * for the search, its scopes in order, a curated one with its filter. Living Atlas is Esri's, so it is not a scope
+   * here; `livingAtlas` says the widget asked for it.
+   */
+  function addDataOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const listed = (Array.isArray(c.itemCategoriesInfo) ? c.itemCategoriesInfo : []).filter(isObject);
+    let scopes = listed.filter(x => x.enabled !== false && ADD_SCOPES[x.type] && (x.type !== "CURATED" || typeof x.curatedFilter === "string" && x.curatedFilter.trim()))
+      .map(x => ({ id: String(x.id || x.type), type: x.type, label: typeof x.customLabel === "string" ? x.customLabel.trim() : "", filter: x.type === "CURATED" ? x.curatedFilter.trim() : "" }));
+    if (!listed.length) scopes = ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"].map(type => ({ id: type, type, label: "", filter: "" }));
+    return { search: c.disableAddBySearch !== true && scopes.length > 0, url: c.disableAddByUrl !== true, file: c.disableAddByFile !== true,
+      scopes, livingAtlas: listed.some(x => x.type === "LIVING_ATLAS" && x.enabled !== false),
+      placeholder: typeof c.placeholderText === "string" ? c.placeholderText : "" };
+  }
+
+  /** The item types Add Data finds and can draw. */
+  const ADD_TYPES = Object.freeze(["Feature Service", "GeoJson", "CSV", "KML"]);
+
+  /**
+   * The portal search for one of Add Data's scopes and what the reader typed: the layer types it can add, in that
+   * scope; null where the scope holds nothing for this reader — no groups, or no one signed in.
+   */
+  function addDataQuery(scope, text, me = {}) {
+    const words = String(text || "").replace(/[()"\\:]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
+    const types = `(${ADD_TYPES.map(x => `type:"${x}"`).join(" OR ")})`;
+    const groups = (Array.isArray(me.groups) ? me.groups : []).map(g => (isObject(g) ? g.id : g)).filter(g => /^[\w-]+$/.test(String(g || "")));
+    const where = scope.type === "MY_CONTENT" ? (me.username ? `owner:${me.username}` : null)
+      : scope.type === "MY_GROUP" ? (groups.length ? `(${groups.map(g => `group:${g}`).join(" OR ")})` : null)
+        : scope.type === "MY_ORGANIZATION" ? (me.orgId ? `orgid:${me.orgId}` : null)
+          : scope.type === "PUBLIC" ? "access:public"
+            : scope.type === "CURATED" ? `(${scope.filter})` : null;
+    return where === null ? null : [types, where, words].filter(Boolean).join(" ");
+  }
+
+  /**
+   * What an address given to Add Data is (format §5.21): a layer, or a service of layers, of this server, or a GeoJSON,
+   * CSV, KML or GPX file on it. Anything on another server is `elsewhere`: the page may only fetch from its own.
+   */
+  function addDataUrl(text, origin) {
+    let u;
+    try { u = new URL(String(text || "").trim(), origin); } catch (e) { return { kind: "invalid" }; }
+    if (!/^https?:$/.test(u.protocol) || !String(text || "").trim()) return { kind: "invalid" };
+    if (u.origin !== new URL(origin).origin) return { kind: "elsewhere", url: u.href };
+    const path = u.pathname.replace(/\/+$/, "");
+    const clean = u.origin + path;
+    if (/\/(FeatureServer|MapServer)\/\d+$/i.test(path)) return { kind: "layer", url: clean };
+    if (/\/(FeatureServer|MapServer)$/i.test(path)) return { kind: "service", url: clean };
+    const ext = (/\.([a-z]+)$/i.exec(path) || [])[1];
+    const kind = { geojson: "geojson", json: "geojson", csv: "csv", kml: "kml", gpx: "gpx" }[String(ext || "").toLowerCase()];
+    return kind ? { kind, url: u.href } : { kind: "unknown", url: u.href };
+  }
+
+  /**
+   * A CSV's points: its fields, the columns that hold latitude and longitude — by their names, in English or Turkish
+   * — and its rows with both, numbers read as numbers. The separator is the header's: comma, semicolon or tab. Null
+   * when no column names a latitude and a longitude.
+   */
+  function csvPoints(text) {
+    const src = String(text || "").replace(/^\uFEFF/, "");
+    const first = src.split(/\r?\n/, 1)[0] || "";
+    const sep = [",", ";", "\t"].map(s => [s, first.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = [];
+    let row = [], cell = "", quoted = false;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (quoted) {
+        if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') quoted = false;
+        else cell += ch;
+      } else if (ch === '"' && !cell) quoted = true;
+      else if (ch === sep) { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && src[i + 1] === "\n") i++;
+        row.push(cell); cell = "";
+        if (row.some(x => x !== "")) rows.push(row);
+        row = [];
+      } else cell += ch;
+    }
+    row.push(cell);
+    if (row.some(x => x !== "")) rows.push(row);
+    if (rows.length < 1) return null;
+    const fields = rows[0].map(f => f.trim());
+    const find = re => fields.findIndex(f => re.test(f));
+    const lat = find(/^(lat|latitude|y|ycoord|y_coord|point_y|enlem)$/i), lon = find(/^(lon|lng|long|longitude|x|xcoord|x_coord|point_x|boylam)$/i);
+    if (lat < 0 || lon < 0) return null;
+    const num = v => { const t = String(v).trim(); return /^[-+]?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?$/i.test(t) ? Number(t.replace(",", ".")) : t; };
+    const out = [];
+    let skipped = 0;
+    for (const r of rows.slice(1)) {
+      const y = Number(String(r[lat] ?? "").trim().replace(",", ".")), x = Number(String(r[lon] ?? "").trim().replace(",", "."));
+      if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(y) > 90 || Math.abs(x) > 180 || String(r[lat] ?? "").trim() === "") { skipped += 1; continue; }
+      const attrs = {};
+      fields.forEach((f, i) => { attrs[f || `field${i + 1}`] = num(r[i] ?? ""); });
+      out.push({ lon: x, lat: y, attrs });
+    }
+    return { fields, lat: fields[lat], lon: fields[lon], rows: out, skipped };
+  }
+
   /** A My Location's choices (format §5.19): whether it follows the reader as they move, and the scale it zooms to. */
   function myLocationOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
@@ -1549,7 +1653,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

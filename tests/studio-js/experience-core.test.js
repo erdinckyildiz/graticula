@@ -733,3 +733,43 @@ test("two latitudes, or two longitudes, are not a place", () => {
   assert.equal(X.parseCoordinate("39 N 32 N"), null);
   assert.equal(X.parseCoordinate("39E, 32W"), null);
 });
+
+test("an Add Data offers the ways and scopes it names; Living Atlas is not one here", () => {
+  const o = X.addDataOptions({ config: { disableAddByUrl: true, placeholderText: "Nothing yet", itemCategoriesInfo: [
+    { id: "MY_CONTENT", type: "MY_CONTENT", enabled: true, customLabel: "" }, { id: "LIVING_ATLAS", type: "LIVING_ATLAS", enabled: true },
+    { id: "PUBLIC", type: "PUBLIC", enabled: false }, { id: "CURATED_1", type: "CURATED", enabled: true, customLabel: "Census", curatedFilter: "owner:census" }] } });
+  assert.deepEqual(o, { search: true, url: false, file: true, livingAtlas: true, placeholder: "Nothing yet",
+    scopes: [{ id: "MY_CONTENT", type: "MY_CONTENT", label: "", filter: "" }, { id: "CURATED_1", type: "CURATED", label: "Census", filter: "owner:census" }] });
+  assert.deepEqual(X.addDataOptions({}).scopes.map(s => s.type), ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"]);
+});
+
+test("Add Data searches the layer types it can draw, in the scope chosen", () => {
+  const me = { username: "ann", orgId: "ORG1", groups: [{ id: "g1" }, { id: "g2" }] };
+  assert.equal(X.addDataQuery({ type: "MY_CONTENT" }, "roads", me), '(type:"Feature Service" OR type:"GeoJson" OR type:"CSV" OR type:"KML") owner:ann roads');
+  assert.match(X.addDataQuery({ type: "MY_GROUP" }, "", me), /\(group:g1 OR group:g2\)$/);
+  assert.match(X.addDataQuery({ type: "MY_ORGANIZATION" }, 'a "b" (c)', me), /orgid:ORG1 a b c$/);
+  assert.match(X.addDataQuery({ type: "CURATED", filter: "tags:x" }, "", me), /\(tags:x\)$/);
+  assert.equal(X.addDataQuery({ type: "MY_GROUP" }, "", { username: "ann" }), null, "no groups, nothing to search");
+});
+
+test("Add Data tells this server's layers, services and files from addresses elsewhere", () => {
+  const o = "https://gis.example";
+  assert.deepEqual(X.addDataUrl("https://gis.example/rest/services/a/FeatureServer/0/", o), { kind: "layer", url: "https://gis.example/rest/services/a/FeatureServer/0" });
+  assert.equal(X.addDataUrl("/rest/services/a/MapServer", o).kind, "service");
+  assert.equal(X.addDataUrl("https://gis.example/files/x.GeoJSON", o).kind, "geojson");
+  assert.equal(X.addDataUrl("https://gis.example/files/x.csv?y=1", o).kind, "csv");
+  assert.equal(X.addDataUrl("https://other.example/rest/services/a/FeatureServer/0", o).kind, "elsewhere");
+  assert.equal(X.addDataUrl("ftp://gis.example/x.csv", o).kind, "invalid");
+  assert.equal(X.addDataUrl("", o).kind, "invalid");
+  assert.equal(X.addDataUrl("https://gis.example/page.html", o).kind, "unknown");
+});
+
+test("a CSV's points are found by its column names, its separator by its header", () => {
+  const a = X.csvPoints('name,Latitude,Longitude,pop\n"Ankara, centre",39.92,32.85,5000000\nnowhere,,,\nİzmir,38.42,27.14,"4,3"\n');
+  assert.equal(a.lat, "Latitude"); assert.equal(a.rows.length, 2); assert.equal(a.skipped, 1);
+  assert.deepEqual(a.rows[0], { lon: 32.85, lat: 39.92, attrs: { name: "Ankara, centre", Latitude: 39.92, Longitude: 32.85, pop: 5000000 } });
+  const b = X.csvPoints("ad;enlem;boylam\r\nKızılay;39,92;32,85\r\n");
+  assert.deepEqual([b.rows[0].lat, b.rows[0].lon, b.rows[0].attrs.ad], [39.92, 32.85, "Kızılay"]);
+  assert.equal(X.csvPoints("a,b\n1,2\n"), null, "no latitude column");
+  assert.equal(X.csvPoints("lat,lon\n95,10\n").rows.length, 0, "out of range is skipped");
+});

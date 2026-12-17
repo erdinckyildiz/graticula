@@ -402,6 +402,25 @@ read in §4, and grows as each widget is built.
     shown, at least one, and the scale. **Not done:** `address`, which needs a geocoder (the format names Esri's);
     the author's own patterns (`currentPattern`) and custom notations; the polar caps, which are UPS; and the point
     symbol, which is drawn as Studio's own mark.
+30. **Add Data.** *(Added 2026-12-18.)* **Add Data** (format §5.21) lets a reader add layers to the page's map for the
+    visit: found by a search of this portal, given by an address, or read from a file on their computer. The ways are
+    tabs. The search looks for the layer types Studio draws — feature services, GeoJSON, CSV and KML items — in the
+    scopes the widget lists (My content, My groups, My organization, Public, and the author's curated searches, each
+    under its own label); the three of them that need a reader are said to need one when nobody is signed in. An
+    address may name a feature layer, a feature or map service (each of its feature layers, up to ten), or a GeoJSON,
+    CSV, KML or GPX file, **on this server only**: the experience page may only fetch from its own origin, and an
+    address elsewhere is refused at the field and says why. A file — GeoJSON, CSV with latitude and longitude columns
+    (English or Turkish names, comma or semicolon, decimal point or comma), KML or GPX, up to 20 MB — is read in the
+    browser and never uploaded; a CSV's rows with no location are counted and said. A layer of this server is read a
+    page at a time up to 10,000 features and drawn by its own renderer, through the dashboard runtime's renderer code;
+    a file in the next of six colours *(INFERRED (hh): the 10,000 and 20 MB limits)*. Each added layer is listed with
+    *Zoom to* and *Remove*, its features open the map's pop-up, and nothing is saved. The widget names no map
+    (`useMapWidgetIds` is absent in the survey's instances); it adds to the page's map, and with more than one map the
+    reader chooses which *(INFERRED (gg))*. The builder chooses the ways (at least one), the four portal scopes (at
+    least one; Living Atlas and curated searches are kept as they came), and the text shown before anything is added.
+    **Not done:** Living Atlas, which is Esri's content; addresses on other servers, which the page's content policy
+    forbids; shapefile zips; renaming an added layer (`disableRenaming`) and exporting it (`disableExport`,
+    `notAllowedExportFormat`); and `displayedItemTypeCategories`.
 
 ## 6. Consequences
 
@@ -591,7 +610,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(ff) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(hh) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

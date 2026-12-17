@@ -68,6 +68,7 @@
       { kind: "arcgis/swipe", name: "Swipe", icon: "swipe", w: 22, h: 30 },
       { kind: "arcgis/my-location", name: "My location", icon: "mylocation", w: 18, h: 12 },
       { kind: "arcgis/coordinate-conversion", name: "Coordinate conversion", icon: "convert", w: 26, h: 50 },
+      { kind: "common/add-data", name: "Add data", icon: "adddata", w: 24, h: 50 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -117,6 +118,10 @@
       // The notations the survey shows on, in its order, at its common scale; address is not one (format §5.20).
       case "arcgis/coordinate-conversion": return { generalSettings: { zoomScale: 50000 }, inputSettings: { defaultCoordinate: "dd" },
         outputSettings: ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy"].map(name => ({ name, label: name.toUpperCase(), enabled: ["dd", "dms", "utm", "mgrs"].includes(name), isCustom: false })) };
+      // Search, address and file, over the four scopes of this portal; Living Atlas is kept off, as it is not this
+      // server's (format §5.21).
+      case "common/add-data": return { itemCategoriesInfo: [["MY_CONTENT", true], ["MY_GROUP", true], ["MY_ORGANIZATION", true], ["PUBLIC", true], ["LIVING_ATLAS", false]]
+        .map(([type, enabled]) => ({ id: type, type, enabled, customLabel: "" })), placeholderText: "" };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -1203,6 +1208,19 @@
       body += field("xbSetDir", "Direction", `<select id="xbSetDir">${options([[FORMAT.across, t("Across")], [FORMAT.upDown, t("Up and down")]], /^vertical$/i.test(c.direction || "") ? FORMAT.upDown : FORMAT.across)}</select>`);
     } else if (kind === "common/embed") {
       body += field("xbSetUrl", "Page address", `<input id="xbSetUrl" type="url" value="${h(c.staticUrl || "")}" aria-describedby="xbSetUrl-hint">`, "A page on this server is shown here; one on another site is shown as a link.");
+    } else if (kind === "common/add-data") {
+      const o = X.addDataOptions(w);
+      const listed = Array.isArray(c.itemCategoriesInfo) ? c.itemCategoriesInfo.filter(isObject) : [];
+      const scopeOn = type => (listed.length ? listed.some(x => x.type === type && x.enabled !== false) : type !== "LIVING_ATLAS");
+      const ways = { search: "Search this portal", url: "An address on this server", file: "A file from the reader's computer" };
+      const scopes = { MY_CONTENT: "My content", MY_GROUP: "My groups", MY_ORGANIZATION: "My organization", PUBLIC: "Public" };
+      const curated = listed.filter(x => x.type === "CURATED" && x.enabled !== false).length;
+      body += `<fieldset class="xbWhen" aria-describedby="xbAdWaysHint"><legend>${h(t("Ways to add data"))}</legend>${Object.keys(ways).map(k =>
+          `<label class="xbCheck"><input type="checkbox" data-add-way="${k}"${o[k] || (k === "search" && c.disableAddBySearch !== true) ? " checked" : ""}> ${h(t(ways[k]))}</label>`).join("")}<p class="xbHint" id="xbAdWaysHint">${h(t("At least one way stays offered."))}</p></fieldset>`
+        + `<fieldset class="xbWhen" aria-describedby="xbAdScopesHint"><legend>${h(t("Search in"))}</legend>${Object.keys(scopes).map(k =>
+          `<label class="xbCheck"><input type="checkbox" data-add-scope="${k}"${scopeOn(k) ? " checked" : ""}> ${h(t(scopes[k]))}</label>`).join("")}<p class="xbHint" id="xbAdScopesHint">${h(t("At least one stays offered. My content, My groups and My organization need the reader to be signed in."))}${curated ? ` ${h(curated === 1 ? t("The experience's curated search is kept as it is.") : t("The experience's {0} curated searches are kept as they are.", curated))}` : ""}</p></fieldset>`
+        + field("xbSetAdEmpty", "Text before anything is added", `<input id="xbSetAdEmpty" type="text" dir="auto" maxlength="200" value="${h(c.placeholderText || "")}" placeholder="${h(t("Nothing has been added yet."))}">`, "Left empty, the reader sees the text shown in the box.")
+        + `<p class="xbHint">${h(t("What a reader adds is drawn on this page's map for that visit and is not saved. Only layers and files of this server, and files from the reader's computer, can be added."))}</p>`;
     } else if (kind === "arcgis/arcgis-map") {
       body += field("xbSetMap", "Web map", `<select id="xbSetMap"><option value="">${h(t("Loading the web maps…"))}</option></select>`)
         + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`;
@@ -1528,6 +1546,27 @@
       on("xbSetDir", "change", el => { c.direction = el.value; });
     } else if (kind === "common/embed") {
       on("xbSetUrl", "change", el => { c.staticUrl = el.value.trim(); });
+    } else if (kind === "common/add-data") {
+      for (const sel of ["[data-add-way]", "[data-add-scope]"]) {
+        keepOne(sel);
+        for (const b of $("xbSettings").querySelectorAll(sel)) b.addEventListener("change", () => keepOne(sel));
+      }
+      const flags = { search: "disableAddBySearch", url: "disableAddByUrl", file: "disableAddByFile" };
+      for (const box of $("xbSettings").querySelectorAll("[data-add-way]")) box.addEventListener("change", () => {
+        before();
+        c[flags[box.dataset.addWay]] = !box.checked;
+        changed("");
+      });
+      // The scopes keep their order and any the builder does not show (Living Atlas, curated searches) as they came.
+      for (const box of $("xbSettings").querySelectorAll("[data-add-scope]")) box.addEventListener("change", () => {
+        before();
+        const list = Array.isArray(c.itemCategoriesInfo) && c.itemCategoriesInfo.length ? c.itemCategoriesInfo.filter(isObject)
+          : ["MY_CONTENT", "MY_GROUP", "MY_ORGANIZATION", "PUBLIC"].map(type => ({ id: type, type, enabled: true, customLabel: "" }));
+        if (!list.some(x => x.type === box.dataset.addScope)) list.push({ id: box.dataset.addScope, type: box.dataset.addScope, enabled: true, customLabel: "" });
+        c.itemCategoriesInfo = list.map(x => (x.type === box.dataset.addScope ? { ...x, enabled: box.checked } : x));
+        changed("");
+      });
+      on("xbSetAdEmpty", "change", el => { c.placeholderText = el.value.trim(); });
     } else if (kind === "arcgis/arcgis-map") {
       fillWebMaps(w);
       on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : ""));
