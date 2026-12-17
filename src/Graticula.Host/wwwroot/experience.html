@@ -267,6 +267,8 @@
   body.xbDesigning .xbFlex_row > .xbCell { outline: 1px dashed var(--dark-400); outline-offset: 1px; }
   .xbAccHead > button[aria-disabled=true] { cursor: default; }
   .xbWidget { box-sizing: border-box; position: relative; overflow: hidden; }
+  /* A column whose widgets are taller than its frame scrolls, rather than cutting off what is below (ADR-361 review 18). */
+  .xbWidget:has(> .xbColumn) { overflow-y: auto; overflow-x: hidden; }
   .xbInner { width: 100%; height: 100%; }
 
   /* Widgets. */

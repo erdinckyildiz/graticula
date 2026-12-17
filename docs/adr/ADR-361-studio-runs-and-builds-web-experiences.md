@@ -583,6 +583,10 @@ is held at runtime on the server, and no migration.
    every scrolling panel (Near Me, Swipe, My Location, Print too), and Draw's and Print's groups take the same
    one-hint, last-box-disabled form. The parser read every real-world form the review tried, ASCII quotes, `geo:`
    and Google's paste among them. It also confirmed the sixteenth's fix: a location never found now ends.)*
+   *(2026-12-18, eighteenth review, verifying the seventeenth: seven of nine **pass**. Two Major: in Arabic the
+   coordinate said back in the status was turned round, as it was set into a right-to-left sentence unisolated —
+   it is now isolated left to right; and a COLUMN whose widgets are taller than its frame cut off what was below, so
+   at 1440 and 1280 a mouse could not reach the last Copy — such a column now scrolls, for every widget in it.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

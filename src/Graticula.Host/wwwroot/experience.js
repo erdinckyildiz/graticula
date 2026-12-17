@@ -1904,7 +1904,8 @@
         view.animate({ center: c, resolution: o.scale * 0.0254 / 96 / mpu, duration: 400 });
       }
       // What was read is said back, so a place read the wrong way round is heard — and the map may be out of sight.
-      const where = all.dd;
+      // Isolated left to right, so a right-to-left sentence does not turn the coordinate's parts round.
+      const where = `\u2066${all.dd}\u2069`;
       say(how === "typed" ? t("Read as {0}.", where) : how === "centre" ? t("The map's centre is {0}.", where) : t("Chosen on the map: {0}.", where),
         go ? t("Marked on the map, and the map moved there.") : t("Marked on the map."));
     };
