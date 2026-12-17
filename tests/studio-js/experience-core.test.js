@@ -664,3 +664,67 @@ test("a My Location follows the reader only when it says so, and zooms to its sc
     { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2" });
   assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2" });
 });
+
+test("UTM where its value is known exactly: a zone's origin, its edge on the equator, and 45° on its meridian", () => {
+  const o = X.toUtm(0, 3);
+  assert.ok(o.zone === 31 && Math.abs(o.easting - 500000) < 1e-6 && Math.abs(o.northing) < 1e-6);
+  const e = X.toUtm(0, 0, 31);
+  assert.ok(Math.abs(e.easting - 166021.4431) < 0.001, String(e.easting));
+  // The meridian arc to 45° on WGS 84 is 4,984,944.378 m; on the central meridian northing is that times 0.9996.
+  const m = X.toUtm(45, 3);
+  assert.ok(Math.abs(m.northing - 4984944.378 * 0.9996) < 0.01, String(m.northing));
+  assert.equal(X.toUtm(-0.5, 3).northing > 9900000, true, "south of the equator, from the false northing");
+  const g = X.toMgrs(38.8895, -77.0353);
+  assert.equal(`${g.zone}${g.band}${g.square}`, "18SUJ", "the Washington Monument's square");
+});
+
+test("UTM and MGRS go there and back within a metre, north and south, east and west", () => {
+  for (const [lat, lon] of [[39.9208, 32.8541], [-33.8568, 151.2153], [-54.8, -68.3], [0.0001, 0.0001], [83.5, 20], [-79.9, -179.9], [60, 5]]) {
+    const u = X.toUtm(lat, lon);
+    const [la, lo] = X.fromUtm(u.zone, u.north, u.easting, u.northing);
+    assert.ok(Math.abs(la - lat) < 1e-8 && Math.abs(lo - lon) < 1e-8, `${lat},${lon} → ${la},${lo}`);
+    const m = X.coordinateFormats(lat, lon).mgrs;
+    const [ma, mo] = X.fromMgrs(m);
+    // A reference to the metre: within two metres of the place, measured as metres.
+    const dy = (ma - lat) * 111320, dx = (mo - lon) * 111320 * Math.cos(lat * Math.PI / 180);
+    assert.ok(Math.hypot(dx, dy) < 2, `${m} → ${ma},${mo}`);
+  }
+  assert.equal(X.utmZone(60, 5), 32, "south-west Norway is zone 32");
+  assert.equal(X.utmZone(78, 10), 33, "Svalbard");
+  assert.equal(X.toUtm(85, 0), null, "the polar caps are UPS, not converted");
+});
+
+test("a place in each notation", () => {
+  const f = X.coordinateFormats(39.92080, 32.85410);
+  assert.equal(f.dd, "39.92080° N, 32.85410° E");
+  assert.equal(f.ddm, "39° 55.248′ N, 32° 51.246′ E");
+  assert.equal(f.dms, "39° 55′ 14.9″ N, 32° 51′ 14.8″ E");
+  assert.match(f.utm, /^36S \d{6} \d{7}$/);
+  assert.match(f.mgrs, /^36S[A-Z]{2}\d{10}$/);
+  assert.equal(f.usng.replace(/ /g, ""), f.mgrs);
+  assert.equal(X.coordinateFormats(-12.5, -45.25).dd, "12.50000° S, 45.25000° W");
+  assert.equal(X.coordinateFormats(10.999999, 0).dms.split(",")[0], "11° 0′ 0.0″ N", "a second that rounds to 60 carries");
+});
+
+test("what a reader types is read as latitude and longitude", () => {
+  const near = (a, b) => a && Math.abs(a[0] - b[0]) < 1e-5 && Math.abs(a[1] - b[1]) < 1e-5;
+  const ank = [39.9208, 32.8541];
+  for (const s of ["39.9208, 32.8541", "39.9208,32.8541", "39.9208 32.8541", "39.9208N 32.8541E", "N39.9208 E32.8541",
+    "32.8541E, 39.9208N", "39.9208; 32.8541", "39,9208; 32,8541", "39° 55.248′ N, 32° 51.246′ E", "39° 55′ 14.88″ N, 32° 51′ 14.76″ E",
+    "39 55 14.88 N 32 51 14.76 E"]) assert.ok(near(X.parseCoordinate(s), ank), s);
+  assert.ok(near(X.parseCoordinate("-33.8568, 151.2153"), [-33.8568, 151.2153]));
+  assert.ok(near(X.parseCoordinate("33.8568S, 151.2153E"), [-33.8568, 151.2153]));
+  const f = X.coordinateFormats(...ank);
+  assert.ok(Math.abs(X.parseCoordinate(f.utm)[0] - ank[0]) < 2e-5);
+  assert.ok(Math.abs(X.parseCoordinate(f.mgrs)[1] - ank[1]) < 2e-5);
+  assert.ok(Math.abs(X.parseCoordinate(f.usng)[1] - ank[1]) < 2e-5);
+  assert.ok(near(X.parseCoordinate("18S UJ 23487 06483"), [38.88948, -77.03528]) || Math.abs(X.parseCoordinate("18S UJ 23487 06483")[0] - 38.889484) < 3e-5);
+  for (const bad of ["", "hello", "91, 10", "10, 181", "39 61 0 N, 32 0 0 E", "1 2 3"]) assert.equal(X.parseCoordinate(bad), null, bad);
+});
+
+test("a Coordinate Conversion shows the notations it enables, in its order", () => {
+  const o = X.conversionOptions({ config: { generalSettings: { zoomScale: 5000 }, outputSettings: [
+    { name: "dms", enabled: true }, { name: "address", enabled: true }, { name: "dd", enabled: false }, { name: "mgrs", enabled: true }] } });
+  assert.deepEqual(o, { formats: ["dms", "mgrs"], scale: 5000 });
+  assert.deepEqual(X.conversionOptions({}), { formats: ["dd", "dms", "utm", "mgrs"], scale: 50000 });
+});

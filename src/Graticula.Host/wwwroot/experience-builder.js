@@ -67,6 +67,7 @@
       { kind: "arcgis/near-me", name: "Near me", icon: "nearme", w: 24, h: 45 },
       { kind: "arcgis/swipe", name: "Swipe", icon: "swipe", w: 22, h: 30 },
       { kind: "arcgis/my-location", name: "My location", icon: "mylocation", w: 18, h: 12 },
+      { kind: "arcgis/coordinate-conversion", name: "Coordinate conversion", icon: "convert", w: 26, h: 50 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -81,7 +82,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -113,6 +114,9 @@
       // Follows the reader, at 1:10,000, with how sure the browser is shown (format §5.19).
       case "arcgis/my-location": return { watchLocation: true, zoomScale: 10000, defaultActivation: false,
         highlightInfo: { showCompassOrientation: true, showLocationAccuracy: true, symbolColor: "#007AC2" } };
+      // The notations the survey shows on, in its order, at its common scale; address is not one (format §5.20).
+      case "arcgis/coordinate-conversion": return { generalSettings: { zoomScale: 50000 }, inputSettings: { defaultCoordinate: "dd" },
+        outputSettings: ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy"].map(name => ({ name, label: name.toUpperCase(), enabled: ["dd", "dms", "utm", "mgrs"].includes(name), isCustom: false })) };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -1253,6 +1257,15 @@
           + `<p class="xbHint" id="xbLcStartHint">${h(t("Some browsers do not ask when the request is not a click, and the reader then has to press the button."))}</p>`
           + `<p class="xbHint">${h(t("The browser asks the reader first. The location stays in their browser; it is not sent to the server."))}</p>`;
       }
+      if (kind === "arcgis/coordinate-conversion") {
+        const o = X.conversionOptions(w);
+        const names = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds", utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y" };
+        const scales = [[1000, "1:1,000"], [5000, "1:5,000"], [10000, "1:10,000"], [50000, "1:50,000"], [250000, "1:250,000"]];
+        if (!scales.some(([v]) => v === o.scale)) scales.push([o.scale, `1:${o.scale}`]);
+        body += `<fieldset class="xbWhen"><legend>${h(t("Notations shown"))}</legend>${Object.keys(names).map(x =>
+            `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}" aria-describedby="xbCcHint"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one notation stays shown. The reader can type a place in any of them."))}</p></fieldset>`
+          + field("xbSetCcScale", "Zoom to", `<select id="xbSetCcScale">${options(scales, o.scale)}</select>`, "The scale a typed place is shown at.");
+      }
       if (kind === "arcgis/draw") {
         const o = X.drawOptions(w);
         const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
@@ -1434,6 +1447,18 @@
     on("xbSetSwOn", "change", el => { styleOf().defaultActivation = el.checked; });
     if (kind === "arcgis/swipe") fillSwipeLayers(w);
     on("xbSetLcScale", "change", el => { w.config.zoomScale = Number(el.value); });
+    on("xbSetCcScale", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), zoomScale: Number(el.value) }; });
+    // One notation stays shown; the order is the widget's, with any newly shown one put back in its place.
+    for (const box of $("xbSettings").querySelectorAll("[data-cc-format]")) box.addEventListener("change", () => {
+      before();
+      const boxes = [...$("xbSettings").querySelectorAll("[data-cc-format]")];
+      if (!boxes.some(b => b.checked)) box.checked = true;
+      const on = new Set(boxes.filter(b => b.checked).map(b => b.dataset.ccFormat));
+      const list = Array.isArray(w.config.outputSettings) ? w.config.outputSettings.filter(isObject) : [];
+      for (const b of boxes) if (!list.some(x => x.name === b.dataset.ccFormat)) list.push({ name: b.dataset.ccFormat, label: b.dataset.ccFormat.toUpperCase(), isCustom: false });
+      w.config.outputSettings = list.map(x => (boxes.some(b => b.dataset.ccFormat === x.name) ? { ...x, enabled: on.has(x.name) } : x));
+      changed("");
+    });
     on("xbSetLcFollow", "change", el => { w.config.watchLocation = el.checked; });
     on("xbSetLcStart", "change", el => { w.config.defaultActivation = el.checked; });
     on("xbSetLcAcc", "change", el => { w.config.highlightInfo = { ...(isObject(w.config.highlightInfo) ? w.config.highlightInfo : {}), showLocationAccuracy: el.checked }; });

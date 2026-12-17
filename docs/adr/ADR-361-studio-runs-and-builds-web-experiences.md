@@ -388,6 +388,18 @@ read in §4, and grows as each widget is built.
     The builder sets the scale, following, the accuracy circle and asking on opening. **Not done:** the compass
     heading, the track kept while following (`watchLocationSettings`), `highlightLocation`'s features near the
     reader, and the toolbar arrangement.
+29. **Coordinate Conversion.** *(Added 2026-12-18.)* **Coordinate Conversion** (format §5.20) follows a map. A place
+    is typed — latitude and longitude in decimal degrees, degrees and minutes, or degrees, minutes and seconds, with
+    hemisphere letters or signs; UTM; MGRS or USNG — chosen on the map, or the map's centre, and is written in each
+    notation the widget shows, each with a button that copies it. A typed place is marked and gone to at the widget's
+    scale. UTM is the transverse Mercator on WGS 84 by Krüger's series to the third order, as Karney (2011) sets it
+    out, and MGRS and USNG name its 100 km squares by the published lettering; both are written here, as Tier 1 text
+    rather than a projection library, because they are a few formulas and a lettering table and a library's types
+    would reach the widget *(INFERRED (ff))*. An MGRS reference read back is the middle of the square it names. What
+    cannot be read is refused at the field, with the forms it reads beside it. The builder chooses the notations
+    shown, at least one, and the scale. **Not done:** `address`, which needs a geocoder (the format names Esri's);
+    the author's own patterns (`currentPattern`) and custom notations; the polar caps, which are UPS; and the point
+    symbol, which is drawn as Studio's own mark.
 
 ## 6. Consequences
 
@@ -555,11 +567,16 @@ is held at runtime on the server, and no migration.
    sentence of a status is its own node. Declined: scrolling the map into view on a phone when the location is
    found, which would take the focused button off the screen — the status says the location is on the map instead;
    and renaming the pressed button, as *Show my location, pressed* is how Near Me's *Choose a point* reads too.)*
+   *(2026-12-18, sixteenth review, verifying the fifteenth: seven of eight fixes **pass**; the eighth passed as asked
+   but made a new Major — a location never found left *Still looking* standing for ever. Fixed: before the first fix
+   an error ends the search and says so; after it, following goes on and the accuracy line says when the location
+   was last found. The accuracy line now sits above the status, so a long status cannot push it out of a short
+   widget. Left: the Latin unit in Arabic, the shared measurement text again.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(ee) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(ff) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

@@ -413,6 +413,16 @@ there at all, `defaultActivation` whether it asks on opening (true in 2 of 3), `
 `showCompassOrientation`, `showLocationAccuracy` and `symbolColor` (`#007AC2` in all four), and `highlightLocation`,
 `showRuntimeLayers`, `selectedFields`, `timeOut` and `arrangement` (`PANEL` or `TOOLBAR`) complete it.
 
+### 5.20 Coordinate Conversion (`arcgis/coordinate-conversion`)
+
+52 in the public survey, 29 distinct. It follows a map (28). `outputSettings` lists the notations it writes a place
+in, each `{ name, label, defaultPattern, currentPattern, enabled, isCustom }` — `dd`, `ddm`, `dms`, `utm`, `mgrs`,
+`usng`, `xy` and `address`, in the widget's order, with `enabled` false for those it hides (51 of 180).
+`inputSettings` holds `defaultCoordinate` (`dd` in 23, `xy` 5, `address` 1) and the input `format` pattern
+(`Y°N, X°E` in 22: latitude first). `generalSettings` holds `zoomScale` (50000 in 26 of 29) and the point symbol
+(`defaultPointSymbol`, a picture marker). `addressSettings` names a geocoding service for `address` — Esri's world
+geocoder in 21 — with `maxSuggestions`, `minCandidateScore` and `displayFullAddress`.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -321,6 +321,7 @@
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
     swipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18M9 12h-3M15 12h3"/>',
+    convert: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     mylocation: '<path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
     nearme: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     draw: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
@@ -348,7 +349,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -419,7 +420,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -853,6 +854,186 @@
   /** An author's colour where it is one: a hex colour or a theme variable, `""` otherwise. */
   function colourOf(v) {
     return typeof v === "string" && /^(#[0-9a-f]{3,8}|var\(--[\w-]+\))$/i.test(v.trim()) ? v.trim() : "";
+  }
+
+  /*
+   * Coordinate Conversion (format §5.20). UTM is the transverse Mercator on WGS 84 by Krüger's series to the third
+   * order, as Karney (2011, "Transverse Mercator with an accuracy of a few nanometers") sets it out — well under a
+   * millimetre within a zone. MGRS and USNG name UTM's 100 km squares by the published lettering (NGA TM 8358.1);
+   * the polar caps, which are UPS, are not converted.
+   */
+  const UTM = (() => {
+    const a = 6378137, f = 1 / 298.257223563, n = f / (2 - f), k0 = 0.9996;
+    const A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64);
+    const alpha = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+    const beta = [n / 2 - 2 * n * n / 3 + 37 * n ** 3 / 96, n * n / 48 + n ** 3 / 15, 17 * n ** 3 / 480];
+    const delta = [2 * n - 2 * n * n / 3 - 2 * n ** 3, 7 * n * n / 3 - 8 * n ** 3 / 5, 56 * n ** 3 / 15];
+    const e2n = 2 * Math.sqrt(n) / (1 + n);
+    return { A, alpha, beta, delta, e2n, k0 };
+  })();
+  const BANDS = "CDEFGHJKLMNPQRSTUVWX";
+  const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+
+  /** The UTM zone of a place, with Norway's and Svalbard's exceptions. */
+  function utmZone(lat, lon) {
+    const x = ((lon + 180) % 360 + 360) % 360 - 180;
+    let z = Math.min(60, Math.floor((x + 180) / 6) + 1);
+    if (lat >= 56 && lat < 64 && x >= 3 && x < 12) z = 32;
+    if (lat >= 72 && lat < 84 && x >= 0 && x < 42) z = x < 9 ? 31 : x < 21 ? 33 : x < 33 ? 35 : 37;
+    return z;
+  }
+
+  /** WGS 84 latitude and longitude to UTM in a zone: `{ zone, band, north, easting, northing }`, or null at the poles. */
+  function toUtm(lat, lon, zone) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -80 || lat > 84) return null;
+    const z = zone || utmZone(lat, lon);
+    const lon0 = rad((z - 1) * 6 - 180 + 3);
+    const phi = rad(lat), lam = rad(lon) - lon0;
+    const t = Math.sinh(Math.atanh(Math.sin(phi)) - UTM.e2n * Math.atanh(UTM.e2n * Math.sin(phi)));
+    const xi = Math.atan2(t, Math.cos(lam)), eta = Math.atanh(Math.sin(lam) / Math.sqrt(1 + t * t));
+    let e = eta, nn = xi;
+    UTM.alpha.forEach((al, i) => { const j = 2 * (i + 1); e += al * Math.cos(j * xi) * Math.sinh(j * eta); nn += al * Math.sin(j * xi) * Math.cosh(j * eta); });
+    const north = lat >= 0;
+    return { zone: z, band: BANDS[Math.min(19, Math.floor((lat + 80) / 8))], north,
+      easting: 500000 + UTM.k0 * UTM.A * e, northing: (north ? 0 : 10000000) + UTM.k0 * UTM.A * nn };
+  }
+
+  /** UTM back to WGS 84 `[lat, lon]`. */
+  function fromUtm(zone, north, easting, northing) {
+    const xi = (northing - (north ? 0 : 10000000)) / (UTM.k0 * UTM.A), eta = (easting - 500000) / (UTM.k0 * UTM.A);
+    let x = xi, y = eta;
+    UTM.beta.forEach((b, i) => { const j = 2 * (i + 1); x -= b * Math.sin(j * xi) * Math.cosh(j * eta); y -= b * Math.cos(j * xi) * Math.sinh(j * eta); });
+    const chi = Math.asin(Math.sin(x) / Math.cosh(y));
+    let phi = chi;
+    UTM.delta.forEach((d, i) => { phi += d * Math.sin(2 * (i + 1) * chi); });
+    const lon = deg(Math.atan2(Math.sinh(y), Math.cos(x))) + (zone - 1) * 6 - 180 + 3;
+    return [deg(phi), ((lon + 540) % 360) - 180];
+  }
+
+  const MGRS_COLS = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"], MGRS_ROWS = "ABCDEFGHJKLMNPQRSTUV";
+
+  /** WGS 84 to MGRS's parts: `{ zone, band, square, easting, northing }`, the last two within the square, in metres. */
+  function toMgrs(lat, lon) {
+    const u = toUtm(lat, lon);
+    if (!u) return null;
+    const col = MGRS_COLS[(u.zone - 1) % 3][Math.floor(u.easting / 100000) - 1];
+    const row = MGRS_ROWS[(Math.floor(u.northing / 100000) + (u.zone % 2 === 0 ? 5 : 0)) % 20];
+    return { zone: u.zone, band: u.band, square: col + row, easting: Math.floor(u.easting % 100000), northing: Math.floor(u.northing % 100000) };
+  }
+
+  /**
+   * An MGRS or USNG reference back to `[lat, lon]`: the middle of the square it names at the precision given, which is
+   * nearer the place than its corner by half a square; null if it is not one.
+   */
+  function fromMgrs(text) {
+    const m = /^\s*(\d{1,2})\s*([C-HJ-NP-X])\s*([A-HJ-NP-Z])([A-HJ-NP-V])\s*(\d*)\s*(\d*)\s*$/i.exec(String(text || ""));
+    if (!m) return null;
+    const zone = Number(m[1]), band = m[2].toUpperCase();
+    if (zone < 1 || zone > 60) return null;
+    let digits = m[5] + m[6];
+    if (digits.length % 2 || digits.length > 10) return null;
+    const half = digits.length / 2, scale = 10 ** (5 - half);
+    const ce = MGRS_COLS[(zone - 1) % 3].indexOf(m[3].toUpperCase()), rr = MGRS_ROWS.indexOf(m[4].toUpperCase());
+    if (ce < 0 || rr < 0) return null;
+    const easting = (ce + 1) * 100000 + (half ? Number(digits.slice(0, half)) * scale : 0) + (half ? scale : 100000) / 2;
+    let northing = ((rr - (zone % 2 === 0 ? 5 : 0) + 20) % 20) * 100000 + (half ? Number(digits.slice(half)) * scale : 0) + (half ? scale : 100000) / 2;
+    const north = band >= "N";
+    // The row letters repeat every 2,000 km: the band says which repetition.
+    const bandLat = -80 + BANDS.indexOf(band) * 8;
+    const floor = toUtm(bandLat, (zone - 1) * 6 - 180 + 3, zone);
+    // The band's lowest northing is on the zone's central meridian; a square's corner may sit up to a square below it.
+    const least = floor ? floor.northing : 0;
+    while (northing < least - 100000) northing += 2000000;
+    return fromUtm(zone, north, easting, northing);
+  }
+
+  /**
+   * A place written in each of Coordinate Conversion's notations (format §5.20): `dd`, `ddm`, `dms` with hemispheres,
+   * `utm` as zone and band, `mgrs` run together and `usng` spaced; `xy` is the map's own, given apart.
+   */
+  function coordinateFormats(lat, lon, lang = "en") {
+    const out = {};
+    const num = (v, d) => new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }).format(v);
+    const ns = lat < 0 ? "S" : "N", ew = lon < 0 ? "W" : "E";
+    const la = Math.abs(lat), lo = Math.abs(lon);
+    out.dd = `${num(la, 5)}° ${ns}, ${num(lo, 5)}° ${ew}`;
+    const dm = v => { const d = Math.floor(v); let mm = (v - d) * 60; if (Number(mm.toFixed(3)) >= 60) return `${d + 1}° ${num(0, 3)}′`; return `${d}° ${num(mm, 3)}′`; };
+    out.ddm = `${dm(la)} ${ns}, ${dm(lo)} ${ew}`;
+    const dms = v => {
+      let d = Math.floor(v), mm = Math.floor((v - d) * 60), s = ((v - d) * 60 - mm) * 60;
+      if (Number(s.toFixed(1)) >= 60) { s = 0; mm += 1; }
+      if (mm >= 60) { mm = 0; d += 1; }
+      return `${d}° ${mm}′ ${num(s, 1)}″`;
+    };
+    out.dms = `${dms(la)} ${ns}, ${dms(lo)} ${ew}`;
+    const u = toUtm(lat, lon);
+    out.utm = u ? `${u.zone}${u.band} ${Math.floor(u.easting)} ${Math.floor(u.northing)}` : "";
+    const g = toMgrs(lat, lon);
+    const five = v => String(v).padStart(5, "0");
+    out.mgrs = g ? `${g.zone}${g.band}${g.square}${five(g.easting)}${five(g.northing)}` : "";
+    out.usng = g ? `${g.zone}${g.band} ${g.square} ${five(g.easting)} ${five(g.northing)}` : "";
+    return out;
+  }
+
+  /**
+   * What a reader typed, as `[lat, lon]`, or null: decimal degrees or degrees, minutes and seconds — latitude first,
+   * as the widget's input format has it, a hemisphere letter or a sign for each — UTM as `36S 487814 4418000`, or an
+   * MGRS or USNG reference. A comma is a decimal mark only where no other separates the two numbers.
+   */
+  function parseCoordinate(text) {
+    const s = String(text || "").trim().replace(/[\u200e\u200f]/g, "");
+    if (!s) return null;
+    const g = fromMgrs(s);
+    if (g) return g;
+    const u = /^(\d{1,2})\s*([C-HJ-NP-X])\s+(\d{3,7}(?:[.,]\d+)?)\s*(?:m?E)?\s+(\d{1,8}(?:[.,]\d+)?)\s*(?:m?N)?$/i.exec(s);
+    if (u) {
+      const zone = Number(u[1]);
+      if (zone < 1 || zone > 60) return null;
+      return fromUtm(zone, u[2].toUpperCase() >= "N", Number(u[3].replace(",", ".")), Number(u[4].replace(",", ".")));
+    }
+    // Two angles, parted by a semicolon or slash; by a comma and a space; by a hemisphere letter between them; by a
+    // lone comma; or, for two plain numbers, by a space.
+    const pair = () => {
+      for (const re of [/\s*[;/]\s*/, /\s*,\s+/]) { const q = s.split(re); if (q.length === 2) return q; }
+      const lead = /^([NSEW][^NSEW]+?)\s*,?\s*([NSEW].+)$/i.exec(s);
+      if (lead) return [lead[1], lead[2]];
+      const h = /^(.*?\d[^NSEW]*[NSEW])\s*,?\s*(.+)$/i.exec(s);
+      if (h && /\d/.test(h[2])) return [h[1], h[2]];
+      const c = s.split(",");
+      if (c.length === 2) return c;
+      if (c.length === 4) return [`${c[0]}.${c[1]}`, `${c[2]}.${c[3]}`];
+      const w = s.split(/\s+/);
+      return w.length === 2 ? w : null;
+    };
+    const parts = pair();
+    if (!parts) return null;
+    const angle = p => {
+      const t = p.trim().toUpperCase().replace(/(\d),(\d)/g, "$1.$2");
+      const hemi = /([NSEW])\s*$/.exec(t) || /^([NSEW])\s*/.exec(t);
+      const nums = (t.match(/[-+]?\d+(?:\.\d+)?/g) || []).map(Number);
+      if (!nums.length || nums.length > 3) return null;
+      const [d, mm = 0, ss = 0] = nums;
+      if (mm < 0 || mm >= 60 || ss < 0 || ss >= 60) return null;
+      let v = Math.abs(d) + mm / 60 + ss / 3600;
+      if (d < 0 || /^-/.test(t) || (hemi && "SW".includes(hemi[1]))) v = -v;
+      return { v, hemi: hemi ? hemi[1] : "" };
+    };
+    const [a, b] = parts.map(angle);
+    if (!a || !b) return null;
+    // Latitude first, unless the hemispheres say the other way round.
+    const [lat, lon] = (a.hemi && "EW".includes(a.hemi)) || (b.hemi && "NS".includes(b.hemi)) ? [b.v, a.v] : [a.v, b.v];
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    return [lat, lon];
+  }
+
+  /** A Coordinate Conversion's choices (format §5.20): the notations it shows, in its order, and the scale it zooms to. */
+  function conversionOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const known = ["dd", "ddm", "dms", "utm", "mgrs", "usng", "xy"];
+    const list = (Array.isArray(c.outputSettings) ? c.outputSettings : []).filter(x => isObject(x) && known.includes(x.name) && x.enabled !== false).map(x => x.name);
+    const general = isObject(c.generalSettings) ? c.generalSettings : {};
+    const scale = Number(general.zoomScale);
+    return { formats: list.length ? [...new Set(list)] : ["dd", "dms", "utm", "mgrs"], scale: Number.isFinite(scale) && scale > 0 ? scale : 50000 };
   }
 
   /** A My Location's choices (format §5.19): whether it follows the reader as they move, and the scale it zooms to. */
@@ -1366,7 +1547,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

@@ -148,6 +148,25 @@
   @media (max-width: 599px) { .xbDraw button { min-height: 44px; } }
   .xbNear { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
   .xbNearHead { margin: 0; font-size: 1rem; }
+  .xbConv { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbConv form { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+  .xbConvRow { display: flex; gap: 6px; }
+  .xbConvRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
+  .xbConvRow input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbConv button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbConv button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbConv button[aria-pressed="true"]:hover { color: var(--white, #fff); }
+  .xbConv .xbHint { margin: 0; }
+  .xbConvEx { display: block; unicode-bidi: isolate; text-align: start; }
+  .xbConvSays { margin: 0; color: var(--dark-800); }
+  .xbConvOut { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .xbConvOut[hidden] { display: none; }
+  .xbConvOut dt { font-weight: 600; font-size: .8125rem; }
+  .xbConvOut dd { margin: 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .xbConvVal { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .xbConv :is(button, input):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (max-width: 599px) { .xbConv button, .xbConvRow input { min-height: 44px; } }
+  @media (forced-colors: active) { .xbConv button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
   .xbSwipe, .xbLoc { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
   .xbSwipe button, .xbLoc button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; align-self: flex-start; }
   .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }

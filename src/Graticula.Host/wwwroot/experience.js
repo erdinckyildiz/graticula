@@ -676,7 +676,7 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location"].includes(kind) ? "No map is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
@@ -1732,7 +1732,7 @@
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("My location"));
     wrap.innerHTML = `<div class="xbLocActs"><button type="button" class="xbLocGo" aria-pressed="false">${h(t("Show my location"))}</button>
       <button type="button" class="xbLocFollow" hidden>${h(t("Follow me again"))}</button></div>
-      <p class="xbLocSays" role="status" aria-live="polite"></p><p class="xbLocAcc"></p>`;
+      <p class="xbLocAcc"></p><p class="xbLocSays" role="status" aria-live="polite"></p>`;
     frame.appendChild(wrap);
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
@@ -1751,7 +1751,7 @@
       ? new ol.style.Style({ fill: new ol.style.Fill({ color: "rgba(0,122,194,.12)" }), stroke: new ol.style.Stroke({ color: o.colour, width: 1 }) })
       : new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: o.colour }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) }) }) }));
     const view = ctx.map.getView();
-    let watch = null, first = true, last = null, paused = false, moving = false;
+    let watch = null, first = true, last = null, lastAt = null, paused = false, moving = false;
     // The status is said once for each thing that happens; how accurate the location is changes with every fix, so it
     // is written beside it, where it is read when the reader looks and not said each time.
     const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
@@ -1785,7 +1785,7 @@
     const found = pos => {
       if (go.getAttribute("aria-pressed") !== "true") return;
       const c = ol.proj.fromLonLat([pos.coords.longitude, pos.coords.latitude], view.getProjection());
-      last = c;
+      last = c; lastAt = new Date();
       src.clear();
       if (o.accuracy && pos.coords.accuracy > 0) src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular([pos.coords.longitude, pos.coords.latitude], pos.coords.accuracy, 64).transform("EPSG:4326", view.getProjection()), accuracy: true }));
       src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(c) }));
@@ -1799,9 +1799,10 @@
       first = false;
     };
     const failed = err => {
-      // While following, a fix that is late or lost for a moment is not the end of it: the browser keeps looking.
-      if (watch !== null && err && err.code !== 1) {
-        if (first) say(t("Still looking for your location…"));
+      // While following, a fix that is late or lost for a moment once the reader has been found is not the end of it:
+      // the browser keeps looking, and the mark says when it was last right. Before the first fix it is the end.
+      if (watch !== null && !first && err && err.code !== 1) {
+        acc.textContent = t("Last found at {0}.", new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(lastAt || new Date()));
         return;
       }
       const text = !err ? t("This browser cannot share its location on this page.")
@@ -1831,6 +1832,117 @@
       go.focus();
     });
     if (o.start) start();
+  }
+
+  /** What each of Coordinate Conversion's notations is called. */
+  const CONVERSION_NAMES = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds",
+    utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y" };
+
+  /**
+   * A Coordinate Conversion (ADR-361 §5.29, format §5.20): a place typed in any notation it reads, chosen on the map,
+   * or the map's centre, written in each notation the widget shows, with a button to copy each. A typed place is
+   * marked and gone to at the widget's scale; one chosen on the map is marked where it is.
+   */
+  DRAW["arcgis/coordinate-conversion"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/coordinate-conversion");
+    const o = X.conversionOptions(w);
+    const uid = `xbCc-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbConv";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Coordinate conversion"));
+    wrap.innerHTML = `<form class="xbConvIn" novalidate><label for="${uid}-c">${h(t("Coordinate"))}</label>
+        <div class="xbConvRow"><input type="text" id="${uid}-c" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="${uid}-h">
+        <button type="submit">${h(t("Go to"))}</button></div>
+        <p class="xbNearError" id="${uid}-e" hidden></p>
+        <p class="xbHint" id="${uid}-h">${h(t("Latitude and longitude in degrees, UTM or MGRS, for example:"))} <span class="xbConvEx" dir="ltr" translate="no">39.9208, 32.8541 · 39° 55′ 15″ N, 32° 51′ 15″ E · 36S 487814 4418555 · 36SVK8781418555</span></p></form>
+      <div class="xbNearWhere"><button type="button" data-cc="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>
+        <button type="button" data-cc="centre">${h(t("Use the map's centre"))}</button></div>
+      <p class="xbConvSays" role="status" aria-live="polite"></p>
+      <dl class="xbConvOut" hidden>${o.formats.map(f => `<div><dt id="${uid}-${f}">${h(t(CONVERSION_NAMES[f]))}</dt>
+        <dd><span class="xbConvVal" data-cc-out="${f}" dir="ltr" translate="no"></span>
+        <button type="button" data-cc-copy="${f}" aria-describedby="${uid}-${f}">${h(t("Copy"))}</button></dd></div>`).join("")}</dl>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbConvSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      conversionTool(o, ctx, wrap, uid);
+    });
+  };
+
+  /** Coordinate Conversion on one drawn map. */
+  function conversionTool(o, ctx, wrap, uid) {
+    const says = wrap.querySelector(".xbConvSays"), out = wrap.querySelector(".xbConvOut"), input = wrap.querySelector(`#${uid}-c`);
+    const err = wrap.querySelector(`#${uid}-e`), pick = wrap.querySelector('[data-cc="pick"]');
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView();
+    const src = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 72, style: new ol.style.Style({ image: new ol.style.Circle({ radius: 7,
+      fill: new ol.style.Fill({ color: "#c81d6d" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) }));
+    const unsay = () => { input.removeAttribute("aria-invalid"); input.setAttribute("aria-describedby", `${uid}-h`); err.hidden = true; err.textContent = ""; };
+    input.addEventListener("input", unsay);
+    const show = (lat, lon, go) => {
+      const c = ol.proj.fromLonLat([lon, lat], view.getProjection());
+      src.clear();
+      src.addFeature(new ol.Feature(new ol.geom.Point(c)));
+      const all = X.coordinateFormats(lat, lon, "en");
+      const xy = new Intl.NumberFormat("en", { maximumFractionDigits: 2, useGrouping: false });
+      all.xy = `${xy.format(c[0])}, ${xy.format(c[1])}`;
+      for (const el of out.querySelectorAll("[data-cc-out]")) el.textContent = all[el.dataset.ccOut] || "—";
+      out.hidden = false;
+      if (go) {
+        const mpu = view.getProjection().getMetersPerUnit() || 1;
+        view.animate({ center: c, resolution: o.scale * 0.0254 / 96 / mpu, duration: 400 });
+      }
+      says.textContent = t("Converted. The place is marked on the map.");
+    };
+    let picking = null;
+    const stopPick = () => {
+      if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); }
+      pick.setAttribute("aria-pressed", "false");
+      ctx.map.getTargetElement().style.cursor = "";
+    };
+    const fromMap = (coord, go) => { const [lon, lat] = ol.proj.toLonLat(coord, view.getProjection()); show(lat, ((lon + 540) % 360) - 180, go); };
+    wrap.querySelector(".xbConvIn").addEventListener("submit", e => {
+      e.preventDefault();
+      stopPick();
+      const p = X.parseCoordinate(input.value);
+      if (!p) {
+        err.textContent = input.value.trim() ? t("This is not a coordinate Studio reads. Use one of the forms shown below.") : t("Enter a coordinate.");
+        err.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", `${uid}-e ${uid}-h`);
+        input.focus();
+        return;
+      }
+      unsay();
+      show(p[0], p[1], true);
+    });
+    wrap.addEventListener("click", async e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.cc === "pick") {
+        if (picking) { stopPick(); says.textContent = ""; return; }
+        pick.setAttribute("aria-pressed", "true");
+        ctx.map.getTargetElement().style.cursor = "crosshair";
+        says.textContent = t("Click on the map, or press Enter on it to use its centre.");
+        picking = ev => { stopPick(); fromMap(ev.coordinate, false); };
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking);
+      } else if (b.dataset.cc === "centre") { stopPick(); fromMap(view.getCenter(), false); }
+      else if (b.dataset.ccCopy) {
+        const text = (out.querySelector(`[data-cc-out="${b.dataset.ccCopy}"]`) || {}).textContent || "";
+        try { await navigator.clipboard.writeText(text); says.textContent = t("Copied: {0}", t(CONVERSION_NAMES[b.dataset.ccCopy])); }
+        catch (x) { says.textContent = t("Could not copy. Select the text and copy it yourself."); }
+      }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); says.textContent = ""; } });
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!picking || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape") { e.preventDefault(); stopPick(); says.textContent = t("Choosing a point is stopped."); pick.focus(); }
+      else if (e.key === "Enter") { e.preventDefault(); stopPick(); fromMap(view.getCenter(), false); }
+    });
   }
 
   /** The farthest a Near Me searches, in metres: half the earth's circumference. */
