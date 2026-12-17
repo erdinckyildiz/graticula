@@ -1531,10 +1531,18 @@
       const e = elevOf();
       const entry = e && (e.addedElevationLayers || []).find(l => isObject(l) && l.id === e.groundLayerId);
       const now = entry && list.some(x => x.url === entry.elevationLayerUrl) ? entry.elevationLayerUrl : "";
-      sel.innerHTML = options([["", t("This organization's elevation surface")], ...list.map(x => [x.url, x.title])], now);
+      sel.innerHTML = options([["", list.length ? t("Default: {0}", list[0].title) : t("This organization's elevation surface")],
+        ...list.map(x => [x.url, x.title])], now);
       sel.disabled = false;
+      sel.title = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "";
+      if (!list.length) {
+        const hint = $("xbSetElGround-hint");
+        if (hint) { hint.className = "xbFieldError"; hint.setAttribute("role", "status");
+          hint.textContent = t("This organization has no elevation surface yet, so readers cannot draw a profile. An administrator marks an image service as one on its page."); }
+      }
     }).catch(() => {});
     on("xbSetElGround", "change", el => {
+      el.title = el.selectedOptions[0] ? el.selectedOptions[0].textContent : "";
       const e = elevOf();
       if (!e) return;
       if (!el.value) { e.addedElevationLayers = []; e.groundLayerId = ""; return; }

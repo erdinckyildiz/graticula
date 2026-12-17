@@ -908,10 +908,10 @@ test("a profile samples its own server's ground, else the organisation's surface
 test("samples along a line are read as distance and elevation", () => {
   const s = (id, x, y, value) => ({ locationId: id, location: { x, y }, value });
   const p = X.profileOf({ samples: [s(1, 32.01, 39.9, "910"), s(0, 32.0, 39.9, "900.5"), s(2, 32.02, 39.9, "NoData"), s(3, 32.03, 39.9, "905 1")] });
-  assert.equal(p.length, 3);
-  assert.deepEqual(p.map(x => x.z), [900.5, 910, 905]);
+  assert.equal(p.length, 4, "a sample off the surface is kept");
+  assert.deepEqual(p.map(x => x.z), [900.5, 910, null, 905]);
   assert.ok(Math.abs(p[1].d - X.geodesicMetres([32.0, 39.9], [32.01, 39.9])) < 1e-6);
-  assert.ok(Math.abs(p[2].d - 3 * p[1].d) < 1, "a sample with no value keeps its distance");
+  assert.ok(Math.abs(p[3].d - 3 * p[1].d) < 1);
   assert.ok(Math.abs(X.geodesicMetres([0, 0], [1, 0]) - 111195) < 1);
 });
 
@@ -923,6 +923,17 @@ test("a profile's statistics", () => {
   assert.ok(Math.abs(st.maxPositiveSlope - 45) < 1e-9);
   assert.ok(Math.abs(st.maxNegativeSlope - Math.atan(0.5) * 180 / Math.PI) < 1e-9);
   assert.equal(X.profileStats([{ d: 0, z: 1 }]), null);
+  assert.equal(st.covered, 300);
+});
+
+test("a line partly off the surface keeps its length, and its statistics are read from the part on it", () => {
+  const st = X.profileStats([{ d: 0, z: 100 }, { d: 100, z: 200 }, { d: 200, z: null }, { d: 300, z: null }, { d: 400, z: 50 }]);
+  assert.equal(st.maxDistance, 400, "the whole line");
+  assert.equal(st.covered, 100, "only the stretch with elevations at both ends");
+  assert.equal(st.elevationGain, 100); assert.equal(st.elevationLoss, 0, "no descent is read across the gap");
+  assert.equal(st.minElevation, 50); assert.equal(st.avgElevation, 150);
+  assert.equal(X.profileStats([{ d: 0, z: null }, { d: 100, z: 5 }]), null, "one sample on the surface is no profile");
+  assert.ok(X.profileCsv([{ d: 0, z: null, x: 1, y: 2 }], false).endsWith("0.0000,,1.000000,2.000000\r\n"));
 });
 
 test("axis ticks are round numbers, and a profile writes as CSV", () => {

@@ -1281,7 +1281,8 @@
 
   /**
    * A `getSamples` answer along a line, read as the profile: `[{ x, y, d, z }]` in sample order, `d` the distance from
-   * the start in metres and `z` the elevation; a sample with no value is left out, its distance kept for the next.
+   * the start in metres and `z` the elevation — null where the sample has none, off the surface, so the profile keeps
+   * the whole line's length (twenty-third review).
    */
   function profileOf(answer) {
     const samples = (isObject(answer) && Array.isArray(answer.samples) ? answer.samples : []).filter(s => isObject(s) && isObject(s.location))
@@ -1294,8 +1295,8 @@
       if (prev) d += geodesicMetres(prev, p);
       prev = p;
       const z = Number(String(s.value ?? "").split(/[ ,;]/)[0]);
-      if (s.value === null || s.value === undefined || s.value === "" || !Number.isFinite(z)) continue;
-      out.push({ x: p[0], y: p[1], d, z });
+      const none = s.value === null || s.value === undefined || s.value === "" || !Number.isFinite(z);
+      out.push({ x: p[0], y: p[1], d, z: none ? null : z });
     }
     return out;
   }
@@ -1303,14 +1304,18 @@
   /**
    * A profile's statistics (format §5.24), lengths in metres and slopes in degrees: its length, lowest, highest and
    * mean elevation (weighted by distance), the climb and the descent, and the steepest and mean slope up and down.
+   * The length is the whole line's; the rest is read from the stretches on the surface, whose length is `covered`.
    */
   function profileStats(points) {
-    const p = Array.isArray(points) ? points : [];
+    const all = (Array.isArray(points) ? points : []).filter(x => x && Number.isFinite(x.d));
+    const p = all.filter(x => Number.isFinite(x.z));
     if (p.length < 2) return null;
-    let gain = 0, loss = 0, area = 0, maxUp = 0, maxDown = 0, up = [], down = [];
-    for (let i = 1; i < p.length; i++) {
-      const dz = p[i].z - p[i - 1].z, dd = p[i].d - p[i - 1].d;
-      area += (p[i].z + p[i - 1].z) / 2 * dd;
+    let gain = 0, loss = 0, area = 0, maxUp = 0, maxDown = 0, up = [], down = [], covered = 0;
+    for (let i = 1; i < all.length; i++) {
+      if (!Number.isFinite(all[i].z) || !Number.isFinite(all[i - 1].z)) continue;
+      const dz = all[i].z - all[i - 1].z, dd = all[i].d - all[i - 1].d;
+      covered += dd;
+      area += (all[i].z + all[i - 1].z) / 2 * dd;
       if (dz > 0) gain += dz; else loss -= dz;
       if (dd > 0) {
         const slope = Math.atan(dz / dd) * 180 / Math.PI;
@@ -1318,10 +1323,10 @@
         if (slope < 0) { down.push([-slope, dd]); maxDown = Math.max(maxDown, -slope); }
       }
     }
-    const zs = p.map(x => x.z), length = p[p.length - 1].d - p[0].d;
+    const zs = p.map(x => x.z), length = all[all.length - 1].d - all[0].d;
     const mean = list => { const w = list.reduce((a, [, dd]) => a + dd, 0); return w ? list.reduce((a, [s, dd]) => a + s * dd, 0) / w : 0; };
-    return { maxDistance: length, minElevation: Math.min(...zs), maxElevation: Math.max(...zs),
-      avgElevation: length > 0 ? area / length : zs.reduce((a, b) => a + b, 0) / zs.length, elevationGain: gain, elevationLoss: loss,
+    return { maxDistance: length, covered, minElevation: Math.min(...zs), maxElevation: Math.max(...zs),
+      avgElevation: covered > 0 ? area / covered : zs.reduce((a, b) => a + b, 0) / zs.length, elevationGain: gain, elevationLoss: loss,
       maxPositiveSlope: maxUp, maxNegativeSlope: maxDown, avgPositiveSlope: mean(up), avgNegativeSlope: mean(down) };
   }
 
@@ -1337,11 +1342,14 @@
     return out;
   }
 
-  /** A profile as CSV: distance and elevation in the units shown, a header the reader's spreadsheet names columns by. */
+  /**
+   * A profile as CSV: distance and elevation in the units shown, a header the reader's spreadsheet names columns by;
+   * a sample off the surface keeps its row with the elevation empty.
+   */
   function profileCsv(points, imperial) {
     const dk = imperial ? 1609.344 : 1000, zk = imperial ? 0.3048 : 1;
     const head = imperial ? "distance_mi,elevation_ft,longitude,latitude" : "distance_km,elevation_m,longitude,latitude";
-    return [head, ...(points || []).map(p => [(p.d / dk).toFixed(4), (p.z / zk).toFixed(2), p.x.toFixed(6), p.y.toFixed(6)].join(","))].join("\r\n") + "\r\n";
+    return [head, ...(points || []).map(p => [(p.d / dk).toFixed(4), Number.isFinite(p.z) ? (p.z / zk).toFixed(2) : "", p.x.toFixed(6), p.y.toFixed(6)].join(","))].join("\r\n") + "\r\n";
   }
 
   /** A Coordinate Conversion's choices (format §5.20): the notations it shows, in its order, and the scale it zooms to. */

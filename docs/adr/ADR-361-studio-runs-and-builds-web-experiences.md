@@ -470,7 +470,8 @@ read in §4, and grows as each widget is built.
     CSV where `allowExport` is not off, and clears it. The ground the experience names is a role rather than a server:
     an image service of this server is used as named, and any other — Esri's world elevation, which 49 of the 51
     surveyed grounds name — is answered by the organisation's own surface, the image service marked as elevation
-    that a search finds *(INFERRED (oo))*. Where it has none, the reader is told so. Units are metric unless the
+    that a search finds *(INFERRED (oo))*. Where it has none, the reader is told so. A line partly off the surface keeps
+    its whole length; the statistics are read from the stretches on it, and the widget says how much that is. Units are metric unless the
     experience names feet, yards or miles; 50 of 51 name none. The widget opens ready to draw only when the reader
     asks — `isDrawToolActive`, true in 11 of 38, is not read *(INFERRED (qq))*, as a tool that takes the map's
     clicks as soon as the page opens takes them from every other widget on it. The builder chooses the ground among
@@ -711,6 +712,27 @@ is held at runtime on the server, and no migration.
    *Keep it* — it leaves with its box, and while open it is heard rather than shown twice. Minor, fixed: hover on the
    add buttons, the empty status's gap, and the builder's warning, now tied to the layer's choices and announced.
    Left: a point placed in a shape with no size is dropped with the shape.)*
+   *(2026-12-18, twenty-third review, §5.33 Elevation profile: **rework**. Its Critical, taken and fixed: a line
+   running partly off the surface was reported as only the part on it — length, axis and statistics — and nothing
+   said so, because samples with no value were dropped; every sample is now kept, the line keeps its whole length,
+   the statistics are read from the stretches on the surface, the chart is empty where the surface is not, and a
+   sentence says how much of the line the profile covers. Majors fixed: the elevation numbers crossed the axis in
+   Arabic (the chart inherited the page's direction); on a phone the drawing buttons were below the screen — a bar on
+   the map repeats them, as Edit's does, the hint says tap, and a tap on the chart sets its place; the builder said
+   nothing when the organisation has no surface — it now warns that readers cannot draw a profile. A *Show on map*
+   button was not added: at a phone's size the map and the chart cannot both be in view, and a button that scrolls
+   to one takes the other away. Minor, fixed: points clicked are said, as keyed ones are; the sketch is drawn in the
+   profile's colour; a larger marker; an explanatory line before drawing; the reader's no-surface sentence no longer
+   describes an administrator's procedure; the read failure gives a next step; 12 px chart text. Left: the Arabic
+   symbol for metres, which is the shared measurement formatter's and already the owner's to decide.)*
+   *(2026-12-18, twenty-fourth review, §5.33 Elevation profile, round two: the Critical and the three Majors
+   verified in English, Turkish and Arabic; **accept**, with ten Minor. Fixed: the default ground's name was cut off
+   in the closed list — it is now *Default: name*, with the full text as its title; the phone's status and chart hint
+   still named keys — a touch phone is told to tap; the access failure gives a next step; a gap shorter than 2 % of
+   the line went unsaid — any sample off the surface is now said, and *the parts* when there are two. Left: the bar
+   covering the map's attribution while drawing, a hatched band for the uncovered stretch, choosing the touch wording
+   and 44 px targets by the pointer rather than the width (the rule every widget here shares), and an icon and a link
+   in the builder's warning.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
