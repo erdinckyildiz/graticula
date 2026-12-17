@@ -1214,12 +1214,13 @@
       const scopeOn = type => (listed.length ? listed.some(x => x.type === type && x.enabled !== false) : type !== "LIVING_ATLAS");
       const ways = { search: "Search this portal", url: "An address on this server", file: "A file from the reader's computer" };
       const scopes = { MY_CONTENT: "My content", MY_GROUP: "My groups", MY_ORGANIZATION: "My organization", PUBLIC: "Public" };
-      const curated = listed.filter(x => x.type === "CURATED" && x.enabled !== false).length;
+      const curated = listed.filter(x => x.type === "CURATED" && x.enabled !== false);
       body += `<fieldset class="xbWhen" aria-describedby="xbAdWaysHint"><legend>${h(t("Ways to add data"))}</legend>${Object.keys(ways).map(k =>
           `<label class="xbCheck"><input type="checkbox" data-add-way="${k}"${o[k] || (k === "search" && c.disableAddBySearch !== true) ? " checked" : ""}> ${h(t(ways[k]))}</label>`).join("")}<p class="xbHint" id="xbAdWaysHint">${h(t("At least one way stays offered."))}</p></fieldset>`
-        + `<fieldset class="xbWhen" aria-describedby="xbAdScopesHint"><legend>${h(t("Search in"))}</legend>${Object.keys(scopes).map(k =>
-          `<label class="xbCheck"><input type="checkbox" data-add-scope="${k}"${scopeOn(k) ? " checked" : ""}> ${h(t(scopes[k]))}</label>`).join("")}<p class="xbHint" id="xbAdScopesHint">${h(t("At least one stays offered. My content, My groups and My organization need the reader to be signed in."))}${curated ? ` ${h(curated === 1 ? t("The experience's curated search is kept as it is.") : t("The experience's {0} curated searches are kept as they are.", curated))}` : ""}</p></fieldset>`
-        + field("xbSetAdEmpty", "Text before anything is added", `<input id="xbSetAdEmpty" type="text" dir="auto" maxlength="200" value="${h(c.placeholderText || "")}" placeholder="${h(t("Nothing has been added yet."))}">`, "Left empty, the reader sees the text shown in the box.")
+        + `<fieldset class="xbWhen" id="xbAdScopes" aria-describedby="xbAdScopesHint"${c.disableAddBySearch === true ? " disabled" : ""}><legend>${h(t("Search in"))}</legend>${Object.keys(scopes).map(k =>
+          `<label class="xbCheck"><input type="checkbox" data-add-scope="${k}"${scopeOn(k) ? " checked" : ""}> ${h(t(scopes[k]))}</label>`).join("")}${curated.map(x =>
+          `<p class="xbHint" data-add-curated><span translate="no" dir="auto">${h(x.customLabel || t("Curated"))}</span> — ${h(t("a curated search, kept as it came"))}</p>`).join("")}<p class="xbHint" id="xbAdScopesHint">${h(curated.length ? t("My content, My groups and My organization need the reader to be signed in.") : t("At least one stays offered. My content, My groups and My organization need the reader to be signed in."))}</p></fieldset>`
+        + field("xbSetAdEmpty", "Text before anything is added", `<input id="xbSetAdEmpty" type="text" dir="auto" maxlength="200" value="${h(c.placeholderText || "")}" placeholder="${h(t("Nothing has been added yet."))}">`, "Left empty, readers see “Nothing has been added yet.”")
         + `<p class="xbHint">${h(t("What a reader adds is drawn on this page's map for that visit and is not saved. Only layers and files of this server, and files from the reader's computer, can be added."))}</p>`;
     } else if (kind === "arcgis/arcgis-map") {
       body += field("xbSetMap", "Web map", `<select id="xbSetMap"><option value="">${h(t("Loading the web maps…"))}</option></select>`)
@@ -1547,7 +1548,9 @@
     } else if (kind === "common/embed") {
       on("xbSetUrl", "change", el => { c.staticUrl = el.value.trim(); });
     } else if (kind === "common/add-data") {
-      for (const sel of ["[data-add-way]", "[data-add-scope]"]) {
+      // A curated search is a scope too: with one, every portal scope may be switched off.
+      const curatedHere = !!$("xbSettings").querySelector("[data-add-curated]");
+      for (const sel of ["[data-add-way]", ...(curatedHere ? [] : ["[data-add-scope]"])]) {
         keepOne(sel);
         for (const b of $("xbSettings").querySelectorAll(sel)) b.addEventListener("change", () => keepOne(sel));
       }
@@ -1555,6 +1558,8 @@
       for (const box of $("xbSettings").querySelectorAll("[data-add-way]")) box.addEventListener("change", () => {
         before();
         c[flags[box.dataset.addWay]] = !box.checked;
+        // The scopes are the search's: with the search off they are kept, but cannot be changed.
+        if (box.dataset.addWay === "search") $("xbAdScopes").disabled = !box.checked;
         changed("");
       });
       // The scopes keep their order and any the builder does not show (Living Atlas, curated searches) as they came.

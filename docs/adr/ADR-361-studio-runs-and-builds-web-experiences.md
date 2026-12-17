@@ -606,6 +606,16 @@ is held at runtime on the server, and no migration.
    coordinate said back in the status was turned round, as it was set into a right-to-left sentence unisolated —
    it is now isolated left to right; and a COLUMN whose widgets are taller than its frame cut off what was below, so
    at 1440 and 1280 a mouse could not reach the last Copy — such a column now scrolls, for every widget in it.)*
+   *(2026-12-18, nineteenth review, §5.30 Add Data: **rework**. Its Critical — the widget's foot out of reach at
+   1280×800 — was measured on the widget's own scroll box only; the column around it scrolls since the eighteenth
+   (744 px shown of 870), so it is not taken. Taken, all fixed: the search said *20 layers found* of 27 — it now says
+   how many there are and offers *Show more*; the results pushed the tabs and the added list out of sight — they
+   now scroll on their own, under the status, and the heading counts what was added; one layer could be added twice
+   — an added item's button says *Added*, and adding it again by address or file says it is on the map and goes to
+   it; a message from one tab stayed under another — a tab change clears it; in the builder the scopes stayed
+   changeable with the search off, a curated scope went unnamed and did not count toward the one kept — all three
+   fixed. Minor, fixed: a file named two ways while read, the item type untranslated, Arabic counts in the status
+   without their plural forms, the empty-text hint. Left: 34 px targets, as every widget on the page has.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

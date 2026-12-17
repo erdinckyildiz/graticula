@@ -1986,8 +1986,7 @@
       ${o.search ? `<form class="xbAddPanel" id="${uid}-p-search" data-way="search">
         <p><label for="${uid}-s">${h(t("Search in"))}</label> <select id="${uid}-s">${o.scopes.map((s, i) => `<option value="${i}">${h(scopeName(s))}</option>`).join("")}</select></p>
         <p class="xbAddRow"><label class="xbSr" for="${uid}-q">${h(t("Search for layers"))}</label><input id="${uid}-q" type="search" placeholder="${h(t("Name or tag"))}">
-        <button type="submit">${h(t("Search"))}</button></p>
-        <ul class="xbAddFound" aria-label="${h(t("Layers found"))}"></ul></form>` : ""}
+        <button type="submit">${h(t("Search"))}</button></p></form>` : ""}
       ${o.url ? `<form class="xbAddPanel" id="${uid}-p-url" data-way="url" novalidate>
         <p><label for="${uid}-u">${h(t("Address of a layer or file on this server"))}</label></p>
         <p class="xbAddRow"><input id="${uid}-u" type="url" dir="ltr" aria-describedby="${uid}-uh" spellcheck="false"><button type="submit">${h(t("Add"))}</button></p>
@@ -1998,6 +1997,7 @@
         <p><input id="${uid}-f" type="file" accept=".geojson,.json,.csv,.kml,.gpx" aria-describedby="${uid}-fh"></p>
         <p class="xbHint" id="${uid}-fh">${h(t("GeoJSON, CSV, KML or GPX, up to 20 MB. The file is read here and is not uploaded."))}</p></div>` : ""}
       <p class="xbAddSays" role="status" aria-live="polite"></p>
+      ${o.search ? `<ul class="xbAddFound" aria-label="${h(t("Layers found"))}"${ways[0][0] === "search" ? "" : " hidden"}></ul><p class="xbAddMore" hidden><button type="button">${h(t("Show more"))}</button></p>` : ""}
       <h3 class="xbAddHead" tabindex="-1">${h(t("Added"))}</h3>
       <p class="xbAddNone">${h(o.placeholder || t("Nothing has been added yet."))}</p>
       <ul class="xbAddList"></ul>`;
@@ -2029,6 +2029,16 @@
       return i ? [" ", sp] : [sp];
     }));
     let added = 0;
+    const onMap = new Map();   // key -> { li, from } for what this widget added and has not removed
+    const recount = () => { head.textContent = onMap.size ? t("Added ({0})", count(onMap.size)) : t("Added"); };
+    /** Whether a key is on the map already; if so, says so and puts focus on its Zoom to. */
+    const already = (key, title) => {
+      const held = key && onMap.get(key);
+      if (!held) return false;
+      say(t("{0} is already on the map.", name(title)));
+      held.li.querySelector('[data-act="zoom"]').focus();
+      return true;
+    };
     const ctxOf = async () => {
       const id = pickMap ? pickMap.value : mapIds[0];
       return (await whenMap(id)) ? Dash.state.maps.get(id) : null;
@@ -2043,6 +2053,9 @@
         x.tabIndex = on ? 0 : -1;
         wrap.querySelector(`#${x.getAttribute("aria-controls")}`).hidden = !on;
       }
+      says.replaceChildren();
+      const searching = tab.id.endsWith("-t-search");
+      for (const el of wrap.querySelectorAll(".xbAddFound, .xbAddMore")) el.hidden = !searching || (el.classList.contains("xbAddMore") && !el.dataset.more);
     };
     for (const tab of tabs) {
       tab.addEventListener("click", () => choose(tab));
@@ -2069,6 +2082,7 @@
       ctx.layers.set(id, { op: { id, title }, layer, info: extra.info || null, url: extra.url || null, added: true, features: source });
       const li = document.createElement("li");
       li.dataset.added = id;
+      if (extra.key) onMap.set(extra.key, { li, from: extra.from || null });
       li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span>
         <span class="xbAddActs"><button type="button" data-act="zoom"></button><button type="button" data-act="remove"></button></span>`;
       li.querySelector(".xbAddName").textContent = title;
@@ -2088,18 +2102,22 @@
         ctx.layers.delete(id);
         const next = li.nextElementSibling || li.previousElementSibling;
         li.remove();
+        if (extra.key) onMap.delete(extra.key);
+        recount();
+        if (extra.from && ![...onMap.values()].some(x => x.from === extra.from)) freed(extra.from);
         none.hidden = !!list.children.length;
         say(t("Removed {0}.", name(title)));
         (next ? next.querySelector('[data-act="remove"]') : head).focus();
       });
       list.append(li);
+      recount();
       none.hidden = true;
       fit();
       return features.length;
     };
 
     /** Features read from a file or address, by its kind. */
-    const readText = async (kind, text, title) => {
+    const readText = async (kind, text, title, key = null, from = null) => {
       const ctx = await ctxOf();
       if (!ctx) { say(t("The map is not drawn here.")); return; }
       const proj = ctx.map.getView().getProjection();
@@ -2109,7 +2127,7 @@
         const read = X.csvPoints(text);
         if (!read) { say(t("{0} has no latitude and longitude columns.", name(title)), t("Name them latitude and longitude, or lat and lon.")); return; }
         features = read.rows.map(r => { const f = new ol.Feature({ ...r.attrs }); f.setGeometry(new ol.geom.Point(ol.proj.fromLonLat([r.lon, r.lat], proj))); return f; });
-        const n = await place(title, features, window.GraticulaEsriSymbols.plainStyle(ol, colour));
+        const n = await place(title, features, window.GraticulaEsriSymbols.plainStyle(ol, colour), { key, from });
         if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)),
           read.skipped ? (read.skipped === 1 ? t("1 row had no location and was left out.") : t("{0} rows had no location and were left out.", count(read.skipped))) : "");
         return;
@@ -2118,12 +2136,13 @@
         : kind === "gpx" ? new ol.format.GPX() : new ol.format.GeoJSON();
       try { features = format.readFeatures(text, { dataProjection: "EPSG:4326", featureProjection: proj }); }
       catch { say(t("{0} could not be read as {1}.", name(title), kind.toUpperCase())); return; }
-      const n = await place(title, features.filter(f => f.getGeometry()), window.GraticulaEsriSymbols.plainStyle(ol, colour));
+      const n = await place(title, features.filter(f => f.getGeometry()), window.GraticulaEsriSymbols.plainStyle(ol, colour), { key, from });
       if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)));
     };
 
     /** A feature layer of this server: its features, read a page at a time up to 10,000, drawn by its own renderer. */
-    const addLayer = async (url, fallbackTitle) => {
+    const addLayer = async (url, fallbackTitle, from = null) => {
+      if (already(url, fallbackTitle || url)) return 0;
       const ctx = await ctxOf();
       if (!ctx) { say(t("The map is not drawn here.")); return; }
       let info;
@@ -2141,17 +2160,20 @@
         if (!body.exceededTransferLimit || !(body.features || []).length) break;
       }
       const look = Dash.rendererStyle(info.drawingInfo, ADD_COLOURS[added % ADD_COLOURS.length]);
-      const n = await place(title, features, look.style, { info, url });
+      const n = await place(title, features, look.style, { info, url, key: url, from });
       if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)), n >= 10000 ? t("Only the first 10,000 are drawn.") : "");
+      return n || 0;
     };
 
     /** A service of this server: each of its feature layers. */
-    const addService = async (url, fallbackTitle) => {
+    const addService = async (url, fallbackTitle, from = null) => {
       let info;
       try { info = await Dash.api(url, { f: "json" }); } catch { say(t("{0} could not be read.", name(fallbackTitle || url))); return; }
       const layers = (info && Array.isArray(info.layers) ? info.layers : []).filter(l => l && !(Array.isArray(l.subLayerIds) && l.subLayerIds.length)).slice(0, 10);
       if (!layers.length) { say(t("{0} has no layers to add.", name(fallbackTitle || url))); return; }
-      for (const l of layers) await addLayer(`${url}/${l.id}`, l.name);
+      let n = 0;
+      for (const l of layers) n += await addLayer(`${url}/${l.id}`, l.name, from);
+      return n;
     };
 
     /** A file's text, read here, by its name's extension. */
@@ -2159,8 +2181,11 @@
       const kind = { geojson: "geojson", json: "geojson", csv: "csv", kml: "kml", gpx: "gpx" }[(/\.([a-z]+)$/i.exec(file.name) || [])[1]?.toLowerCase()];
       if (!kind) { say(t("{0} is not a GeoJSON, CSV, KML or GPX file.", name(file.name))); return; }
       if (file.size > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(file.name))); return; }
-      say(t("Reading {0}…", name(file.name)));
-      await readText(kind, await file.text(), file.name.replace(/\.[^.]+$/, ""));
+      const title = file.name.replace(/\.[^.]+$/, "");
+      const key = `file:${file.name}:${file.size}:${file.lastModified}`;
+      if (already(key, title)) return;
+      say(t("Reading {0}…", name(title)));
+      await readText(kind, await file.text(), title, key);
     };
 
     const fileInput = wrap.querySelector(`#${uid}-f`);
@@ -2186,65 +2211,106 @@
         if (at.kind === "layer") return addLayer(at.url);
         if (at.kind === "service") return addService(at.url);
         const title = decodeURIComponent(new URL(at.url).pathname.split("/").pop() || "").replace(/\.[^.]+$/, "") || at.url;
+        if (already(at.url, title)) return;
         say(t("Reading {0}…", name(title)));
         let text;
         try { const r = await fetch(at.url, { credentials: "same-origin" }); if (!r.ok) throw new Error(String(r.status)); text = await r.text(); }
         catch { say(t("{0} could not be read.", name(title))); return; }
         if (text.length > 20 * 1024 * 1024) { say(t("{0} is larger than 20 MB.", name(title))); return; }
-        await readText(at.kind, text, title);
+        await readText(at.kind, text, title, at.url);
       });
     }
 
     const searchForm = wrap.querySelector('[data-way="search"]');
+    const buttons = new Map();   // item id -> its Add button, while it is listed
+    /** An item's Add button once nothing it added is on the map any more. */
+    function freed(from) {
+      const b = buttons.get(from);
+      if (b) { b.disabled = false; b.textContent = t("Add"); }
+    }
     if (searchForm) {
-      const found = searchForm.querySelector(".xbAddFound"), scope = searchForm.querySelector(`#${uid}-s`), q = searchForm.querySelector(`#${uid}-q`);
-      let me = null;
+      const found = wrap.querySelector(".xbAddFound"), more = wrap.querySelector(".xbAddMore"), scope = searchForm.querySelector(`#${uid}-s`), q = searchForm.querySelector(`#${uid}-q`);
+      const typeName = { "Feature Service": "Feature service", GeoJson: "GeoJSON", CSV: "CSV", KML: "KML" };
+      let me = null, query = null, next = -1, total = 0;
+      const row = item => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span> <button type="button"></button>`;
+        li.querySelector(".xbAddName").textContent = item.title || item.id;
+        li.querySelector(".xbHint").textContent = t(typeName[item.type] || item.type || "");
+        const add = li.querySelector("button");
+        const label = item.title || item.id;
+        const isOn = () => [...onMap.values()].some(x => x.from === item.id);
+        add.setAttribute("aria-label", t("Add {0}", label));
+        add.textContent = isOn() ? t("Added") : t("Add");
+        add.disabled = isOn();
+        buttons.set(item.id, add);
+        add.addEventListener("click", async () => {
+          add.disabled = true;
+          let n = 0;
+          if (item.type === "Feature Service" && item.url) {
+            const at = X.addDataUrl(item.url, location.origin);
+            if (at.kind === "layer") n = await addLayer(at.url, item.title, item.id);
+            else if (at.kind === "service") n = await addService(at.url, item.title, item.id);
+            else say(t("{0} is on another server and cannot be added here.", name(label)));
+          } else {
+            const kind = { GeoJson: "geojson", CSV: "csv", KML: "kml" }[item.type];
+            say(t("Reading {0}…", name(label)));
+            try {
+              const r = await fetch(`${location.origin}/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { credentials: "same-origin", headers: token ? { Authorization: "Bearer " + token } : {} });
+              if (!r.ok) throw new Error(String(r.status));
+              await readText(kind, await r.text(), label, `item:${item.id}`, item.id);
+            } catch { say(t("{0} could not be read.", name(label))); }
+          }
+          // Added, the button says so and stays off until what it added is removed; otherwise it can be tried again.
+          if (isOn() || n) { add.textContent = t("Added"); add.disabled = true; }
+          else { add.disabled = false; add.focus(); }
+        });
+        return li;
+      };
+      const fetchPage = async start => {
+        let body;
+        try { body = await Dash.api(`${location.origin}/sharing/rest/search`, { f: "json", q: query, num: "20", start: String(start), sortField: "title" }); }
+        catch { say(t("The search could not be made.")); return null; }
+        const items = body && Array.isArray(body.results) ? body.results : [];
+        total = Math.max(Number(body && body.total) || 0, items.length);
+        next = Number(body && body.nextStart) || -1;
+        return items;
+      };
+      const tell = () => {
+        const shown = found.children.length;
+        more.dataset.more = next > 0 && shown < total ? "1" : "";
+        more.hidden = !more.dataset.more;
+        if (!shown) say(t("No layers were found."));
+        else if (shown < total) say(t("Showing {0} of {1} layers.", count(shown), count(total)), t("Type a name to narrow the list."));
+        else say(shown === 1 ? t("1 layer found.") : t("{0} layers found.", count(shown)));
+      };
       searchForm.addEventListener("submit", async e => {
         e.preventDefault();
         if (!me) { try { me = await Dash.api(`${location.origin}/sharing/rest/community/self`, { f: "json" }); } catch { me = {}; } }
         const s = o.scopes[Number(scope.value) || 0];
-        const query = X.addDataQuery(s, q.value, me || {});
+        query = X.addDataQuery(s, q.value, me || {});
         found.replaceChildren();
+        buttons.clear();
+        more.hidden = true; more.dataset.more = "";
         if (query === null) {
           say(!me || !me.username ? t("Sign in to search {0}.", (s.label || t(X.ADD_SCOPES[s.type]))) : t("You are not in any group."));
           return;
         }
         say(t("Searching…"));
-        let body;
-        try { body = await Dash.api(`${location.origin}/sharing/rest/search`, { f: "json", q: query, num: "20", sortField: "title" }); }
-        catch { say(t("The search could not be made.")); return; }
-        const items = (body && Array.isArray(body.results) ? body.results : []);
-        if (!items.length) { say(t("No layers were found.")); return; }
-        for (const item of items) {
-          const li = document.createElement("li");
-          li.innerHTML = `<span class="xbAddName" translate="no" dir="auto"></span> <span class="xbHint"></span> <button type="button"></button>`;
-          li.querySelector(".xbAddName").textContent = item.title || item.id;
-          li.querySelector(".xbHint").textContent = t(item.type || "");
-          const add = li.querySelector("button");
-          add.textContent = t("Add");
-          add.setAttribute("aria-label", t("Add {0}", item.title || item.id));
-          add.addEventListener("click", async () => {
-            add.disabled = true;
-            if (item.type === "Feature Service" && item.url) {
-              const at = X.addDataUrl(item.url, location.origin);
-              if (at.kind === "layer") await addLayer(at.url, item.title);
-              else if (at.kind === "service") await addService(at.url, item.title);
-              else say(t("{0} is on another server and cannot be added here.", name(item.title || item.id)));
-            } else {
-              const kind = { GeoJson: "geojson", CSV: "csv", KML: "kml" }[item.type];
-              say(t("Reading {0}…", name(item.title || item.id)));
-              try {
-                const r = await fetch(`${location.origin}/sharing/rest/content/items/${encodeURIComponent(item.id)}/data`, { credentials: "same-origin", headers: token ? { Authorization: "Bearer " + token } : {} });
-                if (!r.ok) throw new Error(String(r.status));
-                await readText(kind, await r.text(), item.title || item.id);
-              } catch { say(t("{0} could not be read.", name(item.title || item.id))); }
-            }
-            add.disabled = false;
-            add.focus();
-          });
-          found.append(li);
-        }
-        say(items.length === 1 ? t("1 layer found.") : t("{0} layers found.", count(items.length)));
+        const items = await fetchPage(1);
+        if (!items) return;
+        found.append(...items.map(row));
+        tell();
+      });
+      more.querySelector("button").addEventListener("click", async () => {
+        const first = found.children.length;
+        const items = await fetchPage(next);
+        if (!items) return;
+        found.append(...items.map(row));
+        tell();
+        // Focus goes to the first row shown, so the reader carries on where the list grew.
+        const b = found.children[first] && found.children[first].querySelector("button");
+        if (b && !b.disabled) b.focus(); else more.hidden || more.querySelector("button").focus();
       });
     }
   }
