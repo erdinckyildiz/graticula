@@ -71,6 +71,7 @@
       { kind: "common/add-data", name: "Add data", icon: "adddata", w: 24, h: 50 },
       { kind: "arcgis/directions", name: "Directions", icon: "directions", w: 26, h: 60 },
       { kind: "common/edit", name: "Edit", icon: "edit", w: 26, h: 60 },
+      { kind: "arcgis/elevation-profile", name: "Elevation profile", icon: "profile", w: 30, h: 50 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -85,7 +86,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -126,6 +127,9 @@
         .map(([type, enabled]) => ({ id: type, type, enabled, customLabel: "" })), placeholderText: "" };
       // No route utility: the page uses this organisation's route service (format §5.22, INFERRED (ii)).
       // Drawn on a map, as all six of the survey's are; its layers are added in its settings (format §5.23).
+      // Its ground and units live under the map's data source, written when the map is chosen (format §5.24).
+      case "arcgis/elevation-profile": return { configInfo: {}, generalSettings: { allowExport: true, buttonStyle: "ICONTEXT", isDrawToolActive: false,
+        isSelectToolActive: false, keepResultsWhenClosed: true, showAxisTitles: true, showGridAxis: true, showLegend: true }, useMapWidget: true };
       case "common/edit": return { editMode: "GEOMETRY", layersConfig: [], description: "", noDataMessage: "" };
       case "arcgis/directions": return { routeConfig: { presetStart: null, presetEnd: null }, searchConfig: { dataConfig: [] } };
       case "arcgis/map-layers": return { useMapWidget: true };
@@ -1291,6 +1295,15 @@
             `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one stays shown. Readers can type degrees, UTM, MGRS or USNG whether they are shown or not."))}</p></fieldset>`
           + field("xbSetCcScale", "Zoom scale", `<select id="xbSetCcScale">${options(scales, o.scale)}</select>`, "The scale a typed place is shown at.");
       }
+      if (kind === "arcgis/elevation-profile") {
+        const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
+        const o = X.elevationOptions(w, mapDs);
+        body += (mapDs ? field("xbSetElGround", "Ground", `<select id="xbSetElGround"><option value="">${h(t("Loading the elevation surfaces…"))}</option></select>`, "The elevation surface a profile is read from.")
+            : `<p class="xbHint">${h(t("Choose a map, and its web map, first."))}</p>`)
+          + field("xbSetElUnits", "Units", `<select id="xbSetElUnits">${options([["metric", t("Kilometers and meters")], ["imperial", t("Miles and feet")]], o.imperial ? "imperial" : "metric")}</select>`)
+          + `<label class="xbCheck"><input id="xbSetElExport" type="checkbox"${o.allowExport ? " checked" : ""}> ${h(t("Readers can download the profile"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetElTitles" type="checkbox"${o.axisTitles ? " checked" : ""}> ${h(t("Axis titles"))}</label>`;
+      }
       if (kind === "common/edit") {
         const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
         body += field("xbSetEdDesc", "Instructions", `<input id="xbSetEdDesc" type="text" dir="auto" maxlength="300" value="${h(X.editOptions(w).description)}">`, "Shown above the editing tools.")
@@ -1495,6 +1508,42 @@
     on("xbSetLcScale", "change", el => { w.config.zoomScale = Number(el.value); });
     on("xbSetDirUnits", "change", el => { w.config.unit = el.value; });
     on("xbSetEdDesc", "change", el => { w.config.description = el.value.trim(); });
+    // An Elevation Profile's ground and units, under the map's data source as Portal writes them (format §5.24).
+    const elevOf = () => {
+      const mapId = (w.useMapWidgetIds || [])[0];
+      const ds = (((raw().widgets[mapId] || {}).useDataSources || [])[0] || {}).dataSourceId;
+      if (!ds) return null;
+      w.config.configInfo = isObject(w.config.configInfo) ? w.config.configInfo : {};
+      w.config.activeDataSource = ds;
+      const ci = w.config.configInfo[ds] = isObject(w.config.configInfo[ds]) ? w.config.configInfo[ds] : {};
+      ci.elevationLayersSettings = { addedElevationLayers: [], groundLayerId: "", elevationUnit: "", linearUnit: "", showVolumetricObjLineInGraph: false,
+        ...(isObject(ci.elevationLayersSettings) ? ci.elevationLayersSettings : {}) };
+      return ci.elevationLayersSettings;
+    };
+    const generalOf = () => (w.config.generalSettings = isObject(w.config.generalSettings) ? w.config.generalSettings : {});
+    on("xbSetElUnits", "change", el => { const e = elevOf(); if (e) { e.linearUnit = el.value === "imperial" ? "miles" : ""; e.elevationUnit = el.value === "imperial" ? "feet" : ""; } });
+    on("xbSetElExport", "change", el => { generalOf().allowExport = el.checked; });
+    on("xbSetElTitles", "change", el => { generalOf().showAxisTitles = el.checked; });
+    if ($("xbSetElGround")) page.api("/sharing/rest/search", { f: "json", q: ["typekeywords", JSON.stringify(["Elevation", "3D", "Layer"].join(" "))].join(":"), num: "50", sortField: "title" }).then(found => {
+      const sel = $("xbSetElGround");
+      if (!sel) return;
+      const list = ((found && found.results) || []).filter(x => x && x.url);
+      const e = elevOf();
+      const entry = e && (e.addedElevationLayers || []).find(l => isObject(l) && l.id === e.groundLayerId);
+      const now = entry && list.some(x => x.url === entry.elevationLayerUrl) ? entry.elevationLayerUrl : "";
+      sel.innerHTML = options([["", t("This organization's elevation surface")], ...list.map(x => [x.url, x.title])], now);
+      sel.disabled = false;
+    }).catch(() => {});
+    on("xbSetElGround", "change", el => {
+      const e = elevOf();
+      if (!e) return;
+      if (!el.value) { e.addedElevationLayers = []; e.groundLayerId = ""; return; }
+      const id = `ground-${Date.now()}`;
+      const stats = X.PROFILE_STATS.map(name => ({ name, label: name, enabled: true }));
+      e.addedElevationLayers = [{ id, label: el.selectedOptions[0].textContent, elevationLayerUrl: el.value, useDataSource: null, displayStatistics: true,
+        selectedStatistics: stats, style: { lineColor: "#b54900", lineThickness: 2, lineType: "solid-line" } }];
+      e.groundLayerId = id;
+    });
     if (kind === "common/edit") fillEditLayers(w);
     // Which route service the page will use, said where the author can act on it.
     if ($("xbDirRoute")) page.api("/sharing/rest/portals/self", { f: "json" }).then(self => {
@@ -1610,7 +1659,7 @@
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
       // Near Me's layers are the followed map's: another map lists its own.
-      if (kind === "arcgis/near-me" || kind === "arcgis/swipe" || kind === "common/edit") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
+      if (kind === "arcgis/near-me" || kind === "arcgis/swipe" || kind === "common/edit" || kind === "arcgis/elevation-profile") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
     } else if (READS_LAYER.has(kind)) {
       fillLayers(w, kind);
       wireActions(w);

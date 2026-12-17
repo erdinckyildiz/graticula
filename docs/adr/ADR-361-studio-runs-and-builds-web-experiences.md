@@ -459,6 +459,25 @@ read in §4, and grows as each widget is built.
     `children` is read as its fields in its place *(INFERRED (nn))* — the
     web map's form, `liveDataEditing`, `initialReshapeMode`, and a keyboard way to move one point of a line or area —
     a shape is moved whole to the map's centre instead.
+33. **Elevation profile.** *(Added 2026-12-18.)* **Elevation profile** (format §5.24) follows a map. A reader draws
+    a line — clicks, or Enter on the map for its centre and Shift+Enter to finish — and the line is sampled at two
+    hundred evenly spaced points by `getSamples` on an elevation image service of this server
+    ([ADR-182](ADR-182-an-image-service-can-be-an-elevation-surface.md)). The profile is drawn as a chart with the distance along
+    the bottom and the elevation up the side; the chart is a slider, walked by the arrow keys, Page Up and Page Down,
+    Home and End or the pointer, and the point it is on is marked on the line on the map. The widget says the line's
+    length and the range of its elevation, lists the statistics the experience chooses — of the ten it names, under
+    this page's own names rather than the labels in the configuration *(INFERRED (pp))* — downloads the profile as
+    CSV where `allowExport` is not off, and clears it. The ground the experience names is a role rather than a server:
+    an image service of this server is used as named, and any other — Esri's world elevation, which 49 of the 51
+    surveyed grounds name — is answered by the organisation's own surface, the image service marked as elevation
+    that a search finds *(INFERRED (oo))*. Where it has none, the reader is told so. Units are metric unless the
+    experience names feet, yards or miles; 50 of 51 name none. The widget opens ready to draw only when the reader
+    asks — `isDrawToolActive`, true in 11 of 38, is not read *(INFERRED (qq))*, as a tool that takes the map's
+    clicks as soon as the page opens takes them from every other widget on it. The builder chooses the ground among
+    the organisation's surfaces, and sets the units, export and axis titles. **Not done:** choosing a line already
+    on the map (`isSelectToolActive`, `profileSettings.layers`, `selectionModeOptions`), more than one ground drawn
+    at once, the legend, assets (`assetSettings`), volumetric objects, `keepResultsWhenClosed`, and the configuration
+    of a 3D scene's map.
 
 ## 6. Consequences
 
@@ -696,7 +715,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(nn) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(qq) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

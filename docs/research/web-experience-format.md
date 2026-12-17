@@ -458,6 +458,22 @@ editable, editAuthority, esriType, type, format, subDescription }` — `editable
 (text), `selfSnapping`, `featureSnapping`, `defaultSnapLayers`, `snapSettingMode` (`FLEXIBLE`), `relatedRecords`,
 `templateFilter`, `tooltip`, `liveDataEditing`, `initialReshapeMode`, and `mapViewsConfig.<view>.customizeLayers`.
 
+### 5.24 Elevation Profile (`arcgis/elevation-profile`)
+
+40 in the public survey, 38 distinct. All follow a map (`useMapWidgetIds`, with `useMapWidget: true`). `config` is
+`{ useMapWidget, activeDataSource, generalSettings, configInfo }`. `configInfo` is keyed by the map's data sources —
+one in 29, two in 6, four in 3 — and `activeDataSource` names the one in use. An entry has `profileSettings`
+(`isProfileSettingsEnabled`, `isCustomizeOptionEnabled`, `selectionModeOptions`, `supportAddedLayers`, `layers[]`:
+the lines a reader may choose), `elevationLayersSettings` and `assetSettings`; 21 older entries keep
+`profileChartSettings` instead (`elevationLayerURL`, `linearUnit`, `groundColor`, `displayStatistics`,
+`selectedStatistics`), and one `advanceOptions`. `elevationLayersSettings` is `{ addedElevationLayers[],
+groundLayerId, linearUnit, elevationUnit, showVolumetricObjLineInGraph, volumetricObjSettingsOptions }`: each layer
+`{ id, label, useDataSource, elevationLayerUrl, style, displayStatistics, selectedStatistics }`, its URL Esri's
+`Terrain3D` image service in 49 of 51; `selectedStatistics` lists all ten statistics, by name with an `enabled`
+flag, in every one. The units are `""` in 50 and `feet` in 1. `generalSettings` is `{ allowExport (true in 36),
+buttonStyle, isDrawToolActive (true in 11), isSelectToolActive (true in 2), showAxisTitles, showGridAxis,
+showLegend, keepResultsWhenClosed }`.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

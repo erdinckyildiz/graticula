@@ -2320,6 +2320,272 @@
    * or chosen on the map; a route solved by this organisation's route service (ADR-322), drawn on the map with its
    * length and time; and its steps, each going to its part of the route. Nothing is saved.
    */
+  DRAW["arcgis/elevation-profile"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/elevation-profile");
+    const m = state.model.widgets[mapId] || {};
+    const o = X.elevationOptions(w, ((m.useDataSources || [])[0] || {}).dataSourceId);
+    const uid = `xbEl${++elevCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbElev";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Elevation profile"));
+    wrap.innerHTML = `<p class="xbElevSays" role="status" aria-live="polite"></p>
+      <div class="xbElevHome" hidden><p class="xbElevActs"><button type="button" data-el="draw">${h(t("Draw a profile line"))}</button></p></div>
+      <div class="xbElevDraw" hidden><p class="xbHint xbElevHow"></p>
+        <p class="xbElevActs"><button type="button" data-el="place">${h(t("Add the map's centre"))}</button>
+        <button type="button" data-el="back">${h(t("Remove the last point"))}</button><button type="button" data-el="finish">${h(t("Finish"))}</button>
+        <button type="button" data-el="stop">${h(t("Cancel"))}</button></p></div>
+      <div class="xbElevOut" hidden>
+        <h3 class="xbElevHead" tabindex="-1" id="${uid}-h">${h(t("Elevation profile"))}</h3>
+        <div class="xbElevChart" role="slider" tabindex="0" aria-labelledby="${uid}-h" aria-describedby="${uid}-k" aria-valuemin="0"><svg aria-hidden="true" focusable="false"></svg></div>
+        <p class="xbHint" id="${uid}-k">${h(t("Use the arrow keys on the chart to move along the line; the place is marked on the map."))}</p>
+        <dl class="xbElevStats"></dl>
+        <p class="xbElevActs"><button type="button" data-el="csv">${h(t("Download as CSV"))}</button>
+        <button type="button" data-el="again">${h(t("Draw another line"))}</button><button type="button" data-el="clear">${h(t("Clear the profile"))}</button></p>
+      </div>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbElevSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      elevTool(o, ctx, wrap, uid);
+    });
+  };
+  let elevCount = 0;
+  /** The organisation's elevation surface, asked for once per page. */
+  let elevHelper = null;
+
+  /** An Elevation Profile on one drawn map. */
+  async function elevTool(o, ctx, wrap, uid) {
+    const says = wrap.querySelector(".xbElevSays"), home = wrap.querySelector(".xbElevHome"), drawBox = wrap.querySelector(".xbElevDraw");
+    const out = wrap.querySelector(".xbElevOut"), chart = wrap.querySelector(".xbElevChart"), svg = chart.querySelector("svg"), stats = wrap.querySelector(".xbElevStats");
+    const drawButton = wrap.querySelector('[data-el="draw"]');
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView(), target = ctx.map.getTargetElement();
+    const say = (...sentences) => {
+      says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+        const sp = document.createElement("span");
+        sp.textContent = x;
+        return i ? [" ", sp] : [sp];
+      }));
+    };
+    // ---- the surface it samples
+    say(t("Loading…"));
+    if (!elevHelper) elevHelper = Dash.api(`${location.origin}/sharing/rest/search`, { f: "json", q: ["typekeywords", JSON.stringify(["Elevation", "3D", "Layer"].join(" "))].join(":"), num: "1", sortField: "title" })
+      .then(b => ((b && b.results) || [])[0]).catch(() => null);
+    const found = await elevHelper;
+    const url = X.groundServiceUrl(o.ground, found && found.url, location.origin);
+    if (!url) { say(t("This organization has no elevation surface yet. An administrator marks an image service as one on its page; until then no profile can be drawn.")); return; }
+    home.hidden = false;
+    say("");
+
+    // ---- units
+    const lengthText = metres => D.measureText("length", metres, o.imperial ? "imperial" : "metric", lang);
+    const [zSymbol, zSize] = D.LENGTH_UNITS[o.imperial ? "feet" : "meters"];
+    const heightText = z => `${(z / zSize).toLocaleString(lang, { maximumFractionDigits: 0 })} ${zSymbol}`;
+    const slopeText = s => `${s.toLocaleString(lang, { maximumFractionDigits: 1 })}°`;
+
+    // ---- what is drawn on the map: the line, and the place the chart points at
+    const lineSource = new ol.source.Vector(), markSource = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: lineSource, zIndex: 64, style: [
+      new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 6 }) }),
+      new ol.style.Style({ stroke: new ol.style.Stroke({ color: o.colour, width: 3 }) })] }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: markSource, zIndex: 65, style: new ol.style.Style({
+      image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: o.colour }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) }));
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+
+    // ---- drawing the line: clicks, or Enter on the map for its centre and Shift+Enter to finish
+    let draw = null, sketchFeature = null, last = null, profile = null, at = 0;
+    const points = () => { const g = sketchFeature && sketchFeature.getGeometry(); return g ? Math.max(0, g.getCoordinates().length - 1) : 0; };
+    const narrow = () => window.innerWidth < 600;
+    const stopDraw = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
+      sketchFeature = null; last = null; cross.hidden = true; drawBox.hidden = true;
+    };
+    const startDraw = () => {
+      stopDraw();
+      draw = new ol.interaction.Draw({ type: "LineString" });
+      draw.on("drawstart", ev => { sketchFeature = ev.feature; });
+      draw.on("drawabort", () => { sketchFeature = null; });
+      draw.on("drawend", ev => { sketchFeature = null; const g = ev.feature.getGeometry(); setTimeout(() => sample(g), 0); });
+      ctx.map.addInteraction(draw);
+      ctx.claimed = true;
+      cross.hidden = false;
+      home.hidden = true; out.hidden = true; drawBox.hidden = false;
+      drawBox.querySelector(".xbElevHow").textContent = t("Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.");
+      say(t("Draw the line to profile."));
+      drawBox.querySelector('[data-el="place"]').focus({ preventScroll: narrow() });
+      if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" });
+    };
+    const place = () => {
+      if (!draw) return;
+      const c = view.getCenter();
+      if (last && last[0] === c[0] && last[1] === c[1]) { say(t("Pan the map before adding the next point: it would be on the last one.")); return; }
+      draw.appendCoordinates([c]);
+      last = c;
+      say(t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", points() || 1));
+    };
+    const back = () => {
+      if (!draw) return;
+      if (!points()) { say(t("There is no point to remove yet.")); return; }
+      draw.removeLastPoint(); last = null;
+      say(t("Point removed."));
+    };
+    const cancelDraw = () => {
+      stopDraw();
+      if (profile) out.hidden = false; else home.hidden = false;
+      say(t("Drawing cancelled."));
+      (profile ? wrap.querySelector('[data-el="again"]') : drawButton).focus();
+    };
+
+    // ---- sampling the surface along the line
+    const sample = async g => {
+      if (!ol.sphere.getLength(g)) { startDraw(); say(t("The shape has no size, so it was not drawn. Pan the map between its points.")); return; }
+      stopDraw();
+      const coords = g.getCoordinates().map(c => ol.proj.toLonLat(c));
+      lineSource.clear(); markSource.clear();
+      lineSource.addFeature(new ol.Feature(g.clone()));
+      say(t("Reading the elevations…"));
+      let answer;
+      try {
+        answer = await Dash.api(`${url}/getSamples`, { f: "json", geometryType: "esriGeometryPolyline",
+          geometry: JSON.stringify({ paths: [coords], spatialReference: { wkid: 4326 } }), sampleCount: "200", returnFirstValueOnly: "true" });
+      } catch (e) {
+        home.hidden = false; lineSource.clear();
+        say(t("The elevations could not be read."), e.status === 403 || e.status === 498 || e.status === 499 ? t("You may not have access to it.") : "");
+        drawButton.focus();
+        return;
+      }
+      const p = X.profileOf(answer);
+      if (p.length < 2) { home.hidden = false; lineSource.clear(); say(t("The line is outside the elevation surface, so it has no profile.")); drawButton.focus(); return; }
+      profile = p;
+      at = 0;
+      show();
+      const st = X.profileStats(p);
+      say(t("Profile drawn."), t("It is {0} long; its elevation is between {1} and {2}.", lengthText(st.maxDistance), heightText(st.minElevation), heightText(st.maxElevation)));
+      wrap.querySelector(".xbElevHead").focus();
+    };
+
+    // ---- the chart, its statistics and the place it points at
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (name, attrs, text) => { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); if (text !== undefined) e.textContent = text; return e; };
+    let scale = null;
+    const render = () => {
+      if (!profile) return;
+      const W = Math.max(240, Math.round(chart.clientWidth || 300)), H = 190;
+      const left = o.axisTitles ? 62 : 48, bottom = o.axisTitles ? 40 : 24, top = 10, right = 12;
+      const dUnit = o.imperial ? (profile[profile.length - 1].d >= 1609.344 ? "miles" : "feet") : (profile[profile.length - 1].d >= 2000 ? "kilometers" : "meters");
+      const [dSymbol, dSize] = D.LENGTH_UNITS[dUnit];
+      const zs = profile.map(p => p.z / zSize), dMax = profile[profile.length - 1].d / dSize;
+      const yt = X.niceTicks(Math.min(...zs), Math.max(...zs), 4), xt = X.niceTicks(0, dMax, Math.max(2, Math.floor(W / 90)));
+      const y0 = Math.min(yt[0] ?? Math.min(...zs), Math.min(...zs)), y1 = Math.max(yt[yt.length - 1] ?? Math.max(...zs), Math.max(...zs));
+      const sx = d => left + (d / dSize) / (dMax || 1) * (W - left - right), sy = z => top + (1 - (z / zSize - y0) / ((y1 - y0) || 1)) * (H - top - bottom);
+      scale = { sx, sy, left, right, W };
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.setAttribute("width", String(W)); svg.setAttribute("height", String(H));
+      svg.replaceChildren();
+      const ink = "#4a5560";
+      for (const v of yt) {
+        const y = top + (1 - (v - y0) / ((y1 - y0) || 1)) * (H - top - bottom);
+        if (o.grid) svg.appendChild(el("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: "#dde3ea" }));
+        svg.appendChild(el("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 11, fill: ink }, v.toLocaleString(lang)));
+      }
+      for (const v of xt) {
+        const x = left + v / (dMax || 1) * (W - left - right);
+        if (o.grid) svg.appendChild(el("line", { x1: x, x2: x, y1: top, y2: H - bottom, stroke: "#dde3ea" }));
+        svg.appendChild(el("text", { x, y: H - bottom + 14, "text-anchor": "middle", "font-size": 11, fill: ink }, v.toLocaleString(lang)));
+      }
+      if (o.axisTitles) {
+        svg.appendChild(el("text", { x: (left + W - right) / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: ink }, t("Distance ({0})", dSymbol)));
+        const yTitle = el("text", { x: 0, y: 0, "text-anchor": "middle", "font-size": 11, fill: ink, transform: `translate(12 ${(top + H - bottom) / 2}) rotate(-90)` }, t("Elevation ({0})", zSymbol));
+        svg.appendChild(yTitle);
+      }
+      const line = profile.map((p, i) => `${i ? "L" : "M"}${sx(p.d).toFixed(1)} ${sy(p.z).toFixed(1)}`).join(" ");
+      svg.appendChild(el("path", { d: `${line} L${sx(profile[profile.length - 1].d).toFixed(1)} ${H - bottom} L${sx(0).toFixed(1)} ${H - bottom} Z`, fill: o.colour, "fill-opacity": 0.18 }));
+      svg.appendChild(el("path", { d: line, fill: "none", stroke: o.colour, "stroke-width": 2 }));
+      svg.appendChild(el("line", { x1: left, x2: W - right, y1: H - bottom, y2: H - bottom, stroke: ink }));
+      svg.appendChild(el("line", { x1: left, x2: left, y1: top, y2: H - bottom, stroke: ink }));
+      svg.appendChild(el("line", { class: "xbElevAt", x1: 0, x2: 0, y1: top, y2: H - bottom, stroke: "#1f2a35", "stroke-dasharray": "3 3" }));
+      svg.appendChild(el("circle", { class: "xbElevDot", r: 5, cx: 0, cy: 0, fill: o.colour, stroke: "#fff", "stroke-width": 2 }));
+      mark();
+    };
+    const mark = () => {
+      if (!profile || !scale) return;
+      const p = profile[at];
+      const x = scale.sx(p.d), y = scale.sy(p.z);
+      const guide = svg.querySelector(".xbElevAt"), dot = svg.querySelector(".xbElevDot");
+      guide.setAttribute("x1", x); guide.setAttribute("x2", x);
+      dot.setAttribute("cx", x); dot.setAttribute("cy", y);
+      chart.setAttribute("aria-valuemax", String(profile.length - 1));
+      chart.setAttribute("aria-valuenow", String(at));
+      chart.setAttribute("aria-valuetext", t("Distance from the start {0}, elevation {1}", lengthText(p.d), heightText(p.z)));
+      markSource.clear();
+      markSource.addFeature(new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([p.x, p.y]))));
+    };
+    const show = () => {
+      home.hidden = true; drawBox.hidden = true; out.hidden = false;
+      const st = X.profileStats(profile);
+      const names = { maxDistance: "Length", minElevation: "Lowest elevation", maxElevation: "Highest elevation", avgElevation: "Mean elevation",
+        elevationGain: "Elevation gain", elevationLoss: "Elevation loss", maxPositiveSlope: "Steepest climb", maxNegativeSlope: "Steepest descent",
+        avgPositiveSlope: "Mean climb", avgNegativeSlope: "Mean descent" };
+      const value = n => (n === "maxDistance" ? lengthText(st[n]) : /Slope$/.test(n) ? slopeText(st[n]) : heightText(st[n]));
+      stats.hidden = !o.showStats || !o.stats.length;
+      stats.innerHTML = o.stats.map(n => `<div><dt>${h(t(names[n]))}</dt><dd>${h(value(n))}</dd></div>`).join("");
+      wrap.querySelector('[data-el="csv"]').hidden = !o.allowExport;
+      render();
+    };
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (!out.hidden) render(); }).observe(chart);
+    chart.addEventListener("keydown", e => {
+      if (!profile) return;
+      const n = profile.length, big = Math.max(1, Math.round(n / 10));
+      const next = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1, PageUp: at + big, PageDown: at - big, Home: 0, End: n - 1 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      at = Math.max(0, Math.min(n - 1, next));
+      mark();
+    });
+    chart.addEventListener("pointermove", e => {
+      if (!profile || !scale) return;
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (scale.W / (r.width || scale.W));
+      let best = 0;
+      for (let i = 1; i < profile.length; i++) if (Math.abs(scale.sx(profile[i].d) - x) < Math.abs(scale.sx(profile[best].d) - x)) best = i;
+      if (best !== at) { at = best; mark(); }
+    });
+
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!draw || e.target.closest("button, a, input, select, textarea")) return;
+      if (e.key === "Escape") { e.preventDefault(); cancelDraw(); }
+      else if (e.keyCode === 8) { e.preventDefault(); back(); }
+      else if (e.key === "Enter") { e.preventDefault(); if (e.shiftKey) draw.finishDrawing(); else place(); }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && draw) { e.preventDefault(); cancelDraw(); } });
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button[data-el]");
+      if (!b) return;
+      const act = b.dataset.el;
+      if (act === "draw" || act === "again") startDraw();
+      else if (act === "place") place();
+      else if (act === "back") back();
+      else if (act === "finish") { if (draw) draw.finishDrawing(); }
+      else if (act === "stop") cancelDraw();
+      else if (act === "csv" && profile) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([X.profileCsv(profile, o.imperial)], { type: "text/csv" }));
+        a.download = ["elevation", "profile.csv"].join("-");
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        say(t("The profile is downloaded."));
+      } else if (act === "clear") {
+        profile = null; lineSource.clear(); markSource.clear();
+        out.hidden = true; home.hidden = false;
+        say(t("The profile is cleared."));
+        drawButton.focus();
+      }
+    });
+  }
+
   DRAW["common/edit"] = (w, frame) => {
     const o = X.editOptions(w);
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];

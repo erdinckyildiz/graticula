@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -323,6 +323,7 @@
     swipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18M9 12h-3M15 12h3"/>',
     directions: '<path d="M6 20V9a3 3 0 0 1 3-3h9"/><path d="M15 3l3 3-3 3"/><circle cx="6" cy="20" r="1.5"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/>',
+    profile: '<path d="M3 19l5-8 4 4 4-9 5 13z"/><path d="M3 21h18"/>',
     adddata: '<path d="M12 4v10M7 9l5-5 5 5"/><path d="M4 15v4h16v-4"/>',
     convert: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     mylocation: '<path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
@@ -352,7 +353,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -423,7 +424,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -450,7 +451,7 @@
   function kindName(kind) {
     const last = String(kind || "").split("/").pop() || "widget";
     const named = { "arcgis-map": "Map", "map-layers": "Map layers", "feature-info": "Feature info", "basemap-gallery": "Basemap gallery",
-      "fly-controller": "Fly controller", "feature-report": "Survey123", "add-data": "Add data", "near-me": "Near me", flowrow: "Flow row" };
+      "fly-controller": "Fly controller", "feature-report": "Survey123", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row" };
     return named[last] || last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, " ");
   }
 
@@ -1228,6 +1229,121 @@
     return String(value);
   }
 
+  /** The statistics an Elevation Profile can say, in the order Portal's widget lists them (format §5.24). */
+  const PROFILE_STATS = Object.freeze(["maxDistance", "minElevation", "maxElevation", "avgElevation", "elevationGain", "elevationLoss",
+    "maxPositiveSlope", "maxNegativeSlope", "avgPositiveSlope", "avgNegativeSlope"]);
+
+  /**
+   * An Elevation Profile's choices (format §5.24), read under the map's data source as Near Me's are: the ground it
+   * samples (`elevationLayersSettings`, the entry `groundLayerId` names; the older `profileChartSettings` where that is
+   * all there is), its units, the statistics it shows and its colour, and the general switches.
+   */
+  function elevationOptions(widget, mapSourceId) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const infos = isObject(c.configInfo) ? c.configInfo : {};
+    const info = isObject(infos[mapSourceId]) ? infos[mapSourceId] : isObject(infos[c.activeDataSource]) ? infos[c.activeDataSource] : Object.values(infos).find(isObject) || {};
+    const layers = isObject(info.elevationLayersSettings) ? info.elevationLayersSettings : null;
+    const chart = isObject(info.profileChartSettings) ? info.profileChartSettings : {};
+    const added = layers && Array.isArray(layers.addedElevationLayers) ? layers.addedElevationLayers.filter(isObject) : [];
+    const entry = added.find(l => l.id === layers.groundLayerId) || added[0] || null;
+    const url = entry ? entry.elevationLayerUrl : chart.elevationLayerURL;
+    const ground = typeof url === "string" && url ? { url, label: entry && typeof entry.label === "string" ? entry.label : "" } : null;
+    const chosen = (entry && Array.isArray(entry.selectedStatistics) ? entry.selectedStatistics : Array.isArray(chart.selectedStatistics) ? chart.selectedStatistics : null);
+    const stats = chosen ? PROFILE_STATS.filter(n => chosen.some(s => isObject(s) && s.name === n && s.enabled !== false)) : [...PROFILE_STATS];
+    const unit = String((layers && layers.linearUnit) || chart.linearUnit || "").toLowerCase();
+    const colour = (entry && isObject(entry.style) && entry.style.lineColor) || chart.groundColor;
+    const g = isObject(c.generalSettings) ? c.generalSettings : {};
+    return { ground, imperial: ["miles", "feet", "yards", "us-feet"].includes(unit), stats,
+      showStats: entry ? entry.displayStatistics !== false : chart.displayStatistics !== false,
+      colour: typeof colour === "string" && /^#[0-9a-f]{6}$/i.test(colour) ? colour : "#b54900",
+      allowExport: g.allowExport !== false, axisTitles: g.showAxisTitles === true, grid: g.showGridAxis !== false };
+  }
+
+  /**
+   * The elevation service a profile samples: its ground, where that is an image service of this server; else the
+   * organisation's elevation surface found by the page (INFERRED (oo)) — Esri's world elevation, which nearly every
+   * surveyed widget names, names a role rather than a server; else none.
+   */
+  function groundServiceUrl(ground, found, origin) {
+    const own = u => { try { return new URL(u, origin).origin === new URL(origin).origin; } catch (e) { return false; } };
+    const clean = u => String(u || "").trim().replace(/\/+$/, "");
+    if (ground && ground.url && own(ground.url) && /\/ImageServer$/i.test(clean(ground.url))) return clean(new URL(ground.url, origin).href);
+    return found && own(found) && /\/ImageServer$/i.test(clean(found)) ? clean(new URL(found, origin).href) : null;
+  }
+
+  /** The distance between two longitude/latitude points on the sphere ArcGIS measures geodesics on, in metres. */
+  function geodesicMetres(a, b) {
+    const R = 6371008.8, rad = Math.PI / 180;
+    const dLat = (b[1] - a[1]) * rad, dLon = (b[0] - a[0]) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  /**
+   * A `getSamples` answer along a line, read as the profile: `[{ x, y, d, z }]` in sample order, `d` the distance from
+   * the start in metres and `z` the elevation; a sample with no value is left out, its distance kept for the next.
+   */
+  function profileOf(answer) {
+    const samples = (isObject(answer) && Array.isArray(answer.samples) ? answer.samples : []).filter(s => isObject(s) && isObject(s.location))
+      .sort((a, b) => (Number(a.locationId) || 0) - (Number(b.locationId) || 0));
+    const out = [];
+    let d = 0, prev = null;
+    for (const s of samples) {
+      const p = [Number(s.location.x), Number(s.location.y)];
+      if (!p.every(Number.isFinite)) continue;
+      if (prev) d += geodesicMetres(prev, p);
+      prev = p;
+      const z = Number(String(s.value ?? "").split(/[ ,;]/)[0]);
+      if (s.value === null || s.value === undefined || s.value === "" || !Number.isFinite(z)) continue;
+      out.push({ x: p[0], y: p[1], d, z });
+    }
+    return out;
+  }
+
+  /**
+   * A profile's statistics (format §5.24), lengths in metres and slopes in degrees: its length, lowest, highest and
+   * mean elevation (weighted by distance), the climb and the descent, and the steepest and mean slope up and down.
+   */
+  function profileStats(points) {
+    const p = Array.isArray(points) ? points : [];
+    if (p.length < 2) return null;
+    let gain = 0, loss = 0, area = 0, maxUp = 0, maxDown = 0, up = [], down = [];
+    for (let i = 1; i < p.length; i++) {
+      const dz = p[i].z - p[i - 1].z, dd = p[i].d - p[i - 1].d;
+      area += (p[i].z + p[i - 1].z) / 2 * dd;
+      if (dz > 0) gain += dz; else loss -= dz;
+      if (dd > 0) {
+        const slope = Math.atan(dz / dd) * 180 / Math.PI;
+        if (slope > 0) { up.push([slope, dd]); maxUp = Math.max(maxUp, slope); }
+        if (slope < 0) { down.push([-slope, dd]); maxDown = Math.max(maxDown, -slope); }
+      }
+    }
+    const zs = p.map(x => x.z), length = p[p.length - 1].d - p[0].d;
+    const mean = list => { const w = list.reduce((a, [, dd]) => a + dd, 0); return w ? list.reduce((a, [s, dd]) => a + s * dd, 0) / w : 0; };
+    return { maxDistance: length, minElevation: Math.min(...zs), maxElevation: Math.max(...zs),
+      avgElevation: length > 0 ? area / length : zs.reduce((a, b) => a + b, 0) / zs.length, elevationGain: gain, elevationLoss: loss,
+      maxPositiveSlope: maxUp, maxNegativeSlope: maxDown, avgPositiveSlope: mean(up), avgNegativeSlope: mean(down) };
+  }
+
+  /** Round tick values for a chart's axis between `min` and `max`, about `count` of them. */
+  function niceTicks(min, max, count = 5) {
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return [];
+    if (max === min) { max = min + 1; }
+    const raw = (max - min) / Math.max(1, count);
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || 10 * mag;
+    const out = [];
+    for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) out.push(Number(v.toFixed(10)));
+    return out;
+  }
+
+  /** A profile as CSV: distance and elevation in the units shown, a header the reader's spreadsheet names columns by. */
+  function profileCsv(points, imperial) {
+    const dk = imperial ? 1609.344 : 1000, zk = imperial ? 0.3048 : 1;
+    const head = imperial ? "distance_mi,elevation_ft,longitude,latitude" : "distance_km,elevation_m,longitude,latitude";
+    return [head, ...(points || []).map(p => [(p.d / dk).toFixed(4), (p.z / zk).toFixed(2), p.x.toFixed(6), p.y.toFixed(6)].join(","))].join("\r\n") + "\r\n";
+  }
+
   /** A Coordinate Conversion's choices (format §5.20): the notations it shows, in its order, and the scale it zooms to. */
   function conversionOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
@@ -1852,7 +1968,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

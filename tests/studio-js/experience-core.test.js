@@ -880,3 +880,54 @@ test("a control's text is read as its field's value, or said why not", () => {
   assert.equal(X.fieldText(f("date"), Date.UTC(2026, 11, 17)), "2026-12-17");
   assert.equal(X.fieldText(f("text"), null), "");
 });
+
+test("an Elevation Profile reads its ground, units, statistics and switches under the map's data source", () => {
+  const stat = (name, enabled = true) => ({ name, label: name, enabled });
+  const w = { config: { activeDataSource: "ds1", generalSettings: { allowExport: false, showAxisTitles: true, showGridAxis: true },
+    configInfo: { ds1: { elevationLayersSettings: { groundLayerId: "g2", linearUnit: "", elevationUnit: "",
+      addedElevationLayers: [{ id: "g1", label: "Other", elevationLayerUrl: "https://x/ImageServer" },
+        { id: "g2", label: "Terrain3D", elevationLayerUrl: "https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer",
+          displayStatistics: true, selectedStatistics: [stat("avgElevation"), stat("maxDistance"), stat("elevationGain", false)], style: { lineColor: "#b54900" } }] } } } } };
+  const o = X.elevationOptions(w, "ds1");
+  assert.equal(o.ground.label, "Terrain3D");
+  assert.deepEqual(o.stats, ["maxDistance", "avgElevation"], "in the widget's order, the enabled ones");
+  assert.deepEqual([o.imperial, o.allowExport, o.axisTitles, o.grid, o.colour], [false, false, true, true, "#b54900"]);
+  const old = X.elevationOptions({ config: { configInfo: { a: { profileChartSettings: { elevationLayerURL: "https://h/ImageServer", linearUnit: "miles", groundColor: "#123456" } } } } }, "zz");
+  assert.deepEqual([old.ground.url, old.imperial, old.colour, old.stats.length], ["https://h/ImageServer", true, "#123456", 10]);
+  assert.equal(X.elevationOptions({}, "a").ground, null);
+});
+
+test("a profile samples its own server's ground, else the organisation's surface", () => {
+  const o = "https://gis.example", mine = "https://gis.example/rest/services/hosted/dem/ImageServer";
+  assert.equal(X.groundServiceUrl({ url: mine + "/" }, null, o), mine);
+  assert.equal(X.groundServiceUrl({ url: "https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer" }, mine, o), mine);
+  assert.equal(X.groundServiceUrl(null, "https://elsewhere.example/ImageServer", o), null);
+  assert.equal(X.groundServiceUrl({ url: "https://gis.example/rest/services/x/MapServer" }, null, o), null);
+});
+
+test("samples along a line are read as distance and elevation", () => {
+  const s = (id, x, y, value) => ({ locationId: id, location: { x, y }, value });
+  const p = X.profileOf({ samples: [s(1, 32.01, 39.9, "910"), s(0, 32.0, 39.9, "900.5"), s(2, 32.02, 39.9, "NoData"), s(3, 32.03, 39.9, "905 1")] });
+  assert.equal(p.length, 3);
+  assert.deepEqual(p.map(x => x.z), [900.5, 910, 905]);
+  assert.ok(Math.abs(p[1].d - X.geodesicMetres([32.0, 39.9], [32.01, 39.9])) < 1e-6);
+  assert.ok(Math.abs(p[2].d - 3 * p[1].d) < 1, "a sample with no value keeps its distance");
+  assert.ok(Math.abs(X.geodesicMetres([0, 0], [1, 0]) - 111195) < 1);
+});
+
+test("a profile's statistics", () => {
+  const st = X.profileStats([{ d: 0, z: 100 }, { d: 100, z: 200 }, { d: 200, z: 150 }, { d: 300, z: 150 }]);
+  assert.equal(st.maxDistance, 300); assert.equal(st.minElevation, 100); assert.equal(st.maxElevation, 200);
+  assert.equal(st.elevationGain, 100); assert.equal(st.elevationLoss, 50);
+  assert.ok(Math.abs(st.avgElevation - (150 * 100 + 175 * 100 + 150 * 100) / 300) < 1e-9);
+  assert.ok(Math.abs(st.maxPositiveSlope - 45) < 1e-9);
+  assert.ok(Math.abs(st.maxNegativeSlope - Math.atan(0.5) * 180 / Math.PI) < 1e-9);
+  assert.equal(X.profileStats([{ d: 0, z: 1 }]), null);
+});
+
+test("axis ticks are round numbers, and a profile writes as CSV", () => {
+  assert.deepEqual(X.niceTicks(0, 1000, 4), [0, 250, 500, 750, 1000]);
+  assert.deepEqual(X.niceTicks(853, 1097, 5), [900, 950, 1000, 1050]);
+  assert.equal(X.profileCsv([{ d: 1500, z: 900.123, x: 32.5, y: 39.9 }], false), "distance_km,elevation_m,longitude,latitude\r\n1.5000,900.12,32.500000,39.900000\r\n");
+  assert.ok(X.profileCsv([{ d: 1609.344, z: 304.8, x: 0, y: 0 }], true).includes("1.0000,1000.00"));
+});
