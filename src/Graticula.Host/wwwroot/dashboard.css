@@ -290,6 +290,11 @@ body.designing #studioBar, body.designing #studioNav, body.designing #dbNavMenu,
 .dbMeasureKeys { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .dbMeasureKeys[hidden] { display: none; }
 .dbMeasureKeys button { min-height: 32px; }
+.dbCrosshair { position: absolute; inset: 0; width: 24px; height: 24px; margin: auto; pointer-events: none; z-index: 5;
+  background: linear-gradient(#d4002b, #d4002b) center / 2px 100% no-repeat, linear-gradient(#d4002b, #d4002b) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.dbCrosshair[hidden] { display: none; }
+@media (forced-colors: active) { .dbCrosshair { forced-color-adjust: none; } }
 
 .dbList { list-style: none; margin: 0; padding: 0; }
 .dbList li + li { border-top: 1px solid var(--rule); }

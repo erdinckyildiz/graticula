@@ -1219,6 +1219,9 @@
           + field("xbSetStat", "Statistic", `<select id="xbSetStat">${options([["count", t("Count")], ["sum", t("Sum")], ["avg", t("Average")]], st.statisticType || "count")}</select>`)
           + field("xbSetVal", "Value field", `<select id="xbSetVal" data-now="${h(st.statisticType && st.statisticType !== "count" ? st.onStatisticField || "" : "")}"></select>`);
       }
+    } else if (kind === "arcgis/query") {
+      const n = X.queryItems(w).length;
+      body += `<p class="xbHint">${h(t(n === 1 ? "One query. Studio keeps it as it came; it does not edit queries yet." : "{0} queries. Studio keeps them as they came; it does not edit queries yet.", n))}</p>`;
     } else if (kind === "common/filter") {
       body += filterSettings(w);
     } else if (kind === "common/navigator") {

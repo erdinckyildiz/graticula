@@ -656,7 +656,7 @@ test("a measurement said in a unit: metric and imperial pick the size, a named u
   assert.equal(D.measureText("length", 1000, "imperial", "en-US"), "3,281 ft");
   assert.equal(D.measureText("length", 16093.44, "imperial", "en-US"), "10.00 mi");
   assert.equal(D.measureText("length", 1609.344, "miles", "en-US"), "1.00 mi");
-  assert.equal(D.measureText("length", 1200, "us-feet", "en-US"), "3,937 ftUS");
+  assert.equal(D.measureText("length", 1200, "us-feet", "en-US"), "3,937 US ft");
   assert.equal(D.measureText("area", 40468.564224, "acres", "en-US"), "10.00 ac");
   assert.equal(D.measureText("area", 2e6, "metric", "en-US"), "2.00 km²");
   assert.equal(D.measureText("area", 5000, "metric", "en-US"), "5,000 m²");

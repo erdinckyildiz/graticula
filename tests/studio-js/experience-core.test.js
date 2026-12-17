@@ -520,3 +520,46 @@ test("a Measurement follows its map as the dashboard's measure panel, with its u
   assert.deepEqual(p.measure, { distance: true, area: false, distanceUnit: "feet", areaUnit: "acres" });
   assert.deepEqual(X.measureOptions({ config: { enableDistance: false, enableArea: false } }), { distance: true, area: true, distanceUnit: "metric", areaUnit: "metric" });
 });
+
+test("a Query's items: the clauses that ask, the SQL it always carries, its title", () => {
+  const w = { uri: "widgets/arcgis/query/", config: { queryItems: [
+    { configId: "1", name: "Parcels", useDataSource: { dataSourceId: "ds-1" }, attributeFilterLabel: "Find a parcel", resultTitleExpression: "{PIN} {Owner}",
+      sqlExprObj: { logicalOperator: "AND", sql: "((Searchable = 'Yes'))", parts: [
+        { type: "SINGLE", jimuFieldName: "NAME", operator: "STRING_OPERATOR_CONTAINS", displayType: "USE_ASK_FOR_VALUE",
+          valueOptions: { sourceType: "USER_INPUT", inputEditor: "TEXT_BOX", value: null }, askForValueOptions: { label: "Name:", hint: "ex. Smith" }, caseSensitive: false },
+        { type: "SINGLE", jimuFieldName: "Searchable", operator: "STRING_OPERATOR_IS", displayType: "NONE", valueOptions: { value: [{ value: "Yes" }] } },
+        { type: "SET", parts: [{ type: "SINGLE", jimuFieldName: "AMT", operator: "NUMBER_OPERATOR_IS_BETWEEN", displayType: "USE_ASK_FOR_VALUE",
+          valueOptions: { sourceType: "USER_INPUT", inputEditor: "DOUBLE_NUMBER_SELECTOR" } }] },
+        { type: "SINGLE", jimuFieldName: "CLASS", operator: "STRING_OPERATOR_IS_ANY_OF", displayType: "USE_ASK_FOR_VALUE",
+          valueOptions: { sourceType: "MULTIPLE_PREDEFINED", inputEditor: "MULTIPLE_PREDEFINED_SELECTOR", value: [{ value: "R", label: "Residential" }, { value: "C", label: "Commercial" }] } },
+      ] } },
+    "junk",
+  ] } };
+  const [q] = X.queryItems(w);
+  assert.equal(q.name, "Parcels");
+  assert.equal(q.fixed, "((Searchable = 'Yes'))");
+  assert.deepEqual(q.asks.map(a => [a.key, a.field, a.editor]), [["a0", "NAME", "TEXT_BOX"], ["a1", "AMT", "DOUBLE_NUMBER_SELECTOR"], ["a2", "CLASS", "MULTIPLE_PREDEFINED_SELECTOR"]]);
+  assert.equal(q.asks[0].label, "Name:");
+  assert.deepEqual(q.asks[2].values, [{ value: "R", label: "Residential" }, { value: "C", label: "Commercial" }]);
+  assert.equal(X.querySql(q, {}), "((Searchable = 'Yes'))");
+  assert.equal(X.querySql(q, { a0: " o'Neil ", a1: { from: "10", to: "" }, a2: ["R", "C"] }),
+    "(((Searchable = 'Yes'))) AND (UPPER(NAME) LIKE '%O''NEIL%') AND (AMT >= 10) AND (UPPER(CLASS) IN ('R', 'C'))");
+  assert.equal(X.queryTitle(q.title, { pin: "01-22", OWNER: "Ada" }), "01-22 Ada");
+  assert.equal(X.querySql({ fixed: "", join: "AND", asks: [] }), "1=1");
+});
+
+test("a Query's asking clauses, one by one", () => {
+  const c = (operator, answer, extra = {}) => X.queryClause({ field: "F", operator, ...extra }, answer);
+  assert.equal(c("STRING_OPERATOR_IS", "ab", { caseSensitive: true }), "F = 'ab'");
+  assert.equal(c("STRING_OPERATOR_STARTS_WITH", "01"), "UPPER(F) LIKE '01%'");
+  assert.equal(c("STRING_OPERATOR_IS", "  "), "");
+  assert.equal(c("NUMBER_OPERATOR_IS", "1015"), "F = 1015");
+  assert.equal(c("NUMBER_OPERATOR_IS_BETWEEN", { from: "1", to: "5" }), "F BETWEEN 1 AND 5");
+  assert.equal(c("NUMBER_OPERATOR_IS_ANY_OF", ["1", "", "2"]), "F IN (1, 2)");
+  assert.equal(c("DATE_OPERATOR_IS_BETWEEN", { from: "2025-08-12", to: "2025-08-13" }),
+    "F BETWEEN TIMESTAMP '2025-08-12 00:00:00' AND TIMESTAMP '2025-08-13 23:59:59'");
+  assert.equal(c("DATE_OPERATOR_IS_BETWEEN", { to: "2025-08-13" }), "F <= TIMESTAMP '2025-08-13 23:59:59'");
+  assert.throws(() => c("NUMBER_OPERATOR_IS", "1 OR 1=1"), /not a number/);
+  assert.throws(() => X.queryClause({ field: "F; DROP", operator: "STRING_OPERATOR_IS" }, "x"), /not a field name/);
+  assert.throws(() => c("STRING_OPERATOR_SOUNDS_LIKE", "x"), /not a condition/);
+});

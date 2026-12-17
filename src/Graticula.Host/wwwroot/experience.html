@@ -85,6 +85,38 @@
   .xbFlow, .xbGrid, .xbFlex_row, .xbAccordion { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .xbCell { box-sizing: border-box; min-width: 0; min-height: 0; }
   .xbCell > .xbWidget { width: 100%; height: 100%; }
+  /* ADR-361 §5.23: the Query widget */
+  .xbQuery { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbQHead:focus { outline: none; }
+  .xbQHead:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbQField [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbQHead { margin: 0; font-size: 1rem; }
+  .xbQLabel { margin: 0; }
+  .xbQList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbQList button, .xbQResults button { font: inherit; text-align: start; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--light-500);
+    border-radius: 4px; background: var(--light); color: var(--dark-900); cursor: pointer; }
+  .xbQResults button[aria-current=true] { border-color: var(--primary); outline: 1px solid var(--primary); outline-offset: -2px; background: var(--light-200); font-weight: 600; }
+  .xbQBack { align-self: flex-start; font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbQForm { display: flex; flex-direction: column; gap: 10px; }
+  .xbQField { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .xbQField > label, .xbQField > legend { font-weight: 600; padding: 0; }
+  .xbQField input, .xbQField select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
+  .xbQRange { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .xbQRange > legend { width: 100%; margin-bottom: 4px; }
+  .xbQRange label { display: flex; flex-direction: column; gap: 2px; }
+  .xbQChecks { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+  .xbQChecks label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+  .xbQActions { display: flex; gap: 8px; }
+  .xbQActions button { font: inherit; min-height: 34px; padding: 4px 14px; border-radius: 4px; border: 1px solid var(--light-500); background: var(--light); cursor: pointer; }
+  .xbQActions button.primary { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbQSays { margin: 0; color: var(--dark-800); }
+  .xbQResults { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbQMore { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 10px 4px; color: var(--dark-700); font-size: 13px; }
+  .xbQMore .k { color: var(--dark-600); }
+  .xbQPager { display: flex; align-items: center; gap: 8px; }
+  .xbQPager button { font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbQuery :is(button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (forced-colors: active) { .xbQResults button[aria-current=true] { border: 2px solid Highlight; } }
   /* ADR-361 §5.21: grid splits and tabs, the flow row, the accordion */
   .xbGrid, .xbGridPart { width: 100%; height: 100%; display: flex; }
   .xbSplit { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }

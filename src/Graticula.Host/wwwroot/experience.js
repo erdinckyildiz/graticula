@@ -241,6 +241,8 @@
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-controls", `${base}-p${i}`);
       tab.textContent = c.kind === "leaf" ? tabName(c) : t("Tab {0}", i + 1);
+      // An author's name stays as written (ninth ux review: "About" was translated, "Sources" not).
+      if (c.kind === "leaf" && !c.empty) tab.setAttribute("translate", "no");
       list.appendChild(tab);
       const panel = document.createElement("div");
       panel.className = "xbTabPanel";
@@ -336,9 +338,10 @@
       btn.setAttribute("aria-controls", `${base}-p${i}`);
       if (c.header && c.header.togglePosition === "left") btn.classList.add("lead");
       // Every panel is open while designing, so a heading opens nothing then, and says so (eighth ux review).
-      if (state.designing) { btn.setAttribute("aria-disabled", "true"); btn.title = t("Every panel is open while you design."); }
+      // Every panel is open while designing, so a heading is no stop on the way (ninth ux review, 2.4.3).
+      if (state.designing) { head.inert = true; btn.title = t("Every panel is open while you design."); }
       const w = state.model.widgets[wid];
-      btn.innerHTML = `<span class="xbAccName">${h((w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : wid))}</span>`
+      btn.innerHTML = `<span class="xbAccName" translate="no">${h((w && D.stripTags(w.label || "")) || (w ? X.kindName(X.kindOf(w)) : wid))}</span>`
         + `<svg class="xbAccMark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>`;
       head.appendChild(btn);
       const panel = document.createElement("div");
@@ -808,6 +811,214 @@
     }
     frame.appendChild(group);
   };
+
+  /**
+   * A Query (ADR-361 §5.23, format §5.14): each query asks what its clauses ask — a text, a choice of the layer's own
+   * values, several of them, or a range — and Apply lists what matches, a page at a time, outlined on the map that
+   * shows the layer. Choosing a result zooms to it and flashes it. More than one query is a list to choose from first.
+   */
+  DRAW["arcgis/query"] = (w, frame) => {
+    const items = X.queryItems(w).filter(q => q.use && X.layerSource(state.model, q.use));
+    if (!items.length) { frame.innerHTML = `<p class="xbBox">${h(t("No query is set up in this widget yet."))}</p>`; return; }
+    const wrap = document.createElement("div");
+    wrap.className = "xbQuery";
+    frame.appendChild(wrap);
+    const c = w.config || {};
+    const size = Math.max(1, Math.min(200, Number(c.defaultPageSize) || 25));
+    const lazy = /^lazy/i.test(String(c.resultPagingStyle || ""));
+    const list = () => {
+      wrap.innerHTML = `<h3 class="xbQHead">${h(t("Choose a query"))}</h3><ul class="xbQList">${items.map((q, i) =>
+        `<li><button type="button" data-q="${i}" translate="no">${h(q.name || t("Query {0}", i + 1))}</button></li>`).join("")}</ul>`;
+      wrap.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => openQuery(w, wrap, items[Number(b.dataset.q)], size, lazy, () => { list(); wrap.querySelector(`[data-q="${b.dataset.q}"]`)?.focus(); })));
+    };
+    if (items.length > 1) list(); else openQuery(w, wrap, items[0], size, lazy, null);
+  };
+
+  /** One query's form and results; `back` returns to the list of queries, when there is one. */
+  async function openQuery(w, wrap, q, size, lazy, back) {
+    const uid = `xbQ-${String(w.id).replace(/[^\w-]/g, "_")}-${q.index}`;
+    wrap.innerHTML = (back ? `<button type="button" class="xbQBack">${h(t("All queries"))}</button>` : "")
+      + `<h3 class="xbQHead" id="${uid}-h" tabindex="-1" translate="no" dir="auto">${h(q.name || D.stripTags(w.label || "") || t("Query"))}</h3>`
+      + (q.label ? `<p class="xbQLabel" translate="no" dir="auto">${h(q.label)}</p>` : "")
+      + (q.desc ? `<p class="xbHint" translate="no" dir="auto">${h(q.desc)}</p>` : "")
+      + `<form class="xbQForm" novalidate aria-labelledby="${uid}-h"><p class="dbToolNote">${h(t("Loading the layer…"))}</p></form>`
+      + `<p class="xbQSays" role="status" aria-live="polite"></p><ul class="xbQResults" aria-label="${h(t("Results"))}" hidden></ul>`
+      + `<div class="xbQPager" hidden><button type="button" data-page="-1">${h(t("Previous"))}</button> <span class="xbQAt"></span> <button type="button" data-page="1">${h(t(lazy ? "Show more" : "Next"))}</button></div>`;
+    if (back) wrap.querySelector(".xbQBack").addEventListener("click", () => { clearQueried(q); back(); });
+    // Opened from the list, the query's name has the focus, so where the reader is is said (tenth ux review, 2.4.3).
+    if (back) wrap.querySelector(".xbQHead").focus();
+    const form = wrap.querySelector("form"), says = wrap.querySelector(".xbQSays"), results = wrap.querySelector(".xbQResults"), pager = wrap.querySelector(".xbQPager");
+    let layer;
+    try { layer = await Dash.layerFor(X.layerSource(state.model, q.use)); }
+    catch (e) { form.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", e.message))}</p>`; return; }
+    const info = layer.info || {};
+    const fields = Array.isArray(info.fields) ? info.fields : [];
+    const fieldOf = n => fields.find(f => String(f.name).toLowerCase() === String(n).toLowerCase()) || { name: n, alias: n };
+    const idField = info.objectIdField || (fields.find(f => f.type === "esriFieldTypeOID") || {}).name || "OBJECTID";
+    const def = layer.definitionExpression ? `(${layer.definitionExpression})` : "";
+    const distinct = async field => {
+      const body = await Dash.api(`${layer.url}/query`, { f: "json", where: layer.definitionExpression || "1=1", outFields: field, returnDistinctValues: true,
+        returnGeometry: false, orderByFields: field, resultRecordCount: 500 });
+      return (body.features || []).map(ft => { const a = ft.attributes || {}; const k = Object.keys(a)[0]; return k === undefined ? null : a[k]; }).filter(v => v !== null && v !== "");
+    };
+    // The form: one control a clause asks, labelled by what the author wrote, else by the field's alias.
+    const rows = [];
+    for (const a of q.asks) {
+      const f = fieldOf(a.field);
+      const name = (a.label || f.alias || a.field).replace(/\s*:\s*$/, "");
+      const id = `${uid}-${a.key}`;
+      const hint = a.hint ? `<span class="xbHint" id="${id}-hint" translate="no" dir="auto">${h(a.hint)}</span>` : "";
+      // Each control is described by the hint, not only its group (tenth ux review).
+      const described = a.hint ? ` aria-describedby="${id}-hint"` : "";
+      const between = /_IS_BETWEEN$/.test(a.operator);
+      const date = a.operator.startsWith("DATE_");
+      const number = a.operator.startsWith("NUMBER_");
+      const many = /_IS_(ANY|NONE)_OF$/.test(a.operator) || /MULTIPLE/.test(a.editor);
+      const picks = a.values.length ? a.values : /UNIQUE|MULTIPLE|SELECT/.test(a.source + a.editor) && !between
+        ? (await distinct(a.field).catch(() => [])).map(v => ({ value: v, label: String(v) })) : [];
+      let html;
+      if (between) {
+        const type = date ? "date" : "number";
+        html = `<fieldset class="xbQField xbQRange"${described}><legend translate="no" dir="auto">${h(name)}</legend>`
+          + `<label>${h(t("From"))} <input type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>`
+          + `<label>${h(t("To"))} <input type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>${hint}</fieldset>`;
+      } else if (picks.length && many) {
+        html = `<fieldset class="xbQField xbQMany"${described}><legend translate="no">${h(name)}</legend><div class="xbQChecks">`
+          + picks.map(p => `<label><input type="checkbox" data-ask="${a.key}" value="${h(String(p.value))}"> <span translate="no">${h(p.label)}</span></label>`).join("")
+          + `</div>${hint}</fieldset>`;
+      } else if (picks.length) {
+        html = `<div class="xbQField"><label for="${id}" translate="no" dir="auto">${h(name)}</label>`
+          + `<select id="${id}" data-ask="${a.key}"${described}><option value="">${h(t("Any"))}</option>`
+          + picks.map(p => `<option value="${h(String(p.value))}" translate="no">${h(p.label)}</option>`).join("") + `</select>${hint}</div>`;
+      } else {
+        html = `<div class="xbQField"><label for="${id}" translate="no" dir="auto">${h(name)}</label>`
+          + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? "date" : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
+      }
+      rows.push(html);
+    }
+    form.innerHTML = rows.join("") + `<div class="xbQActions"><button type="submit" class="primary">${h(t("Apply"))}</button>`
+      + `<button type="reset">${h(t("Reset"))}</button></div>`;
+    const answers = () => {
+      const out = {};
+      for (const a of q.asks) {
+        const els = [...form.querySelectorAll(`[data-ask="${a.key}"]`)];
+        if (els.some(e => e.dataset.end)) out[a.key] = { from: (els.find(e => e.dataset.end === "from") || {}).value, to: (els.find(e => e.dataset.end === "to") || {}).value };
+        else if (els.some(e => e.type === "checkbox")) out[a.key] = els.filter(e => e.checked).map(e => e.value);
+        else out[a.key] = els[0] ? els[0].value : "";
+      }
+      return out;
+    };
+    let where = null, total = 0, page = 0, shown = [];
+    const title = attrs => X.queryTitle(q.title, attrs) || String((attrs[info.displayField] ?? attrs[q.fields[0]] ?? "") || "") || t("Record {0}", attrs[idField]);
+    const run = async () => {
+      says.textContent = t("Searching…");
+      const body = await Dash.api(`${layer.url}/query`, { f: "json", where, outFields: "*", returnGeometry: true, outSR: 4326,
+        orderByFields: idField, resultOffset: page * size, resultRecordCount: size });
+      const feats = body.features || [];
+      shown = lazy && page > 0 ? shown.concat(feats) : feats;
+      results.innerHTML = shown.map((ft, i) => {
+        const a = ft.attributes || {};
+        const more = q.fields.filter(n => n.toLowerCase() !== String(q.title).replace(/[{}]/g, "").trim().toLowerCase()).slice(0, 3)
+          .map(n => `<span><span class="k">${h(fieldOf(n).alias || n)}</span> <span translate="no">${h(a[n] ?? "")}</span></span>`).join("");
+        return `<li><button type="button" data-r="${i}" translate="no">${h(title(a))}</button>${more ? `<span class="xbQMore">${more}</span>` : ""}</li>`;
+      }).join("");
+      results.hidden = !shown.length;
+      const pages = Math.ceil(total / size);
+      pager.hidden = total <= size;
+      pager.querySelector('[data-page="-1"]').hidden = lazy;
+      pager.querySelector('[data-page="-1"]').disabled = page === 0;
+      pager.querySelector('[data-page="1"]').disabled = page >= pages - 1;
+      pager.querySelector(".xbQAt").textContent = lazy ? "" : t("Page {0} of {1}", page + 1, pages);
+      const first = lazy ? 1 : page * size + 1, last = lazy ? shown.length : page * size + feats.length;
+      says.textContent = !total ? t("No results.") : total <= size ? t(total === 1 ? "One result." : "Results: {0}.", total) : t("Showing {0}–{1} of {2} results.", first, last, total);
+      await outline(q, shown.map(ft => ft.geometry).filter(Boolean));
+    };
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      // A number or a day the browser could not read is empty to the script: said, not run as "no bound" (3.3.1).
+      for (const el of form.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
+      const bad = [...form.querySelectorAll("input")].find(el => el.validity && el.validity.badInput);
+      if (bad) {
+        bad.setAttribute("aria-invalid", "true");
+        says.textContent = t(bad.type === "date" ? "Enter a date in {0}." : "Enter a number in {0}.", bad.dataset.name || "");
+        bad.focus();
+        return;
+      }
+      for (const from of form.querySelectorAll('[data-end="from"]')) {
+        const to = form.querySelector(`[data-ask="${from.dataset.ask}"][data-end="to"]`);
+        const a = from.type === "number" ? Number(from.value) : from.value, b = to && (to.type === "number" ? Number(to.value) : to.value);
+        if (from.value !== "" && to && to.value !== "" && a > b) {
+          from.setAttribute("aria-invalid", "true");
+          says.textContent = t("From is after To in {0}.", from.dataset.name || "");
+          from.focus();
+          return;
+        }
+      }
+      let sql;
+      try { sql = X.querySql(q, answers()); }
+      catch (err) { says.textContent = t("The query could not be run: {0}", err.message); return; }
+      where = def ? `${def} AND (${sql})` : sql;
+      page = 0;
+      try {
+        const count = await Dash.api(`${layer.url}/query`, { f: "json", where, returnCountOnly: true });
+        total = Number(count.count) || 0;
+        await run();
+      } catch (err) { says.textContent = t("The query could not be run: {0}", err.message); }
+    });
+    form.addEventListener("reset", () => {
+      where = null; total = 0; shown = [];
+      results.innerHTML = ""; results.hidden = true; pager.hidden = true;
+      says.textContent = t("Cleared.");
+      clearQueried(q);
+    });
+    pager.addEventListener("click", async e => {
+      const b = e.target.closest("[data-page]");
+      if (!b || b.disabled || where === null) return;
+      page += Number(b.dataset.page);
+      try { await run(); } catch (err) { says.textContent = t("The query could not be run: {0}", err.message); }
+      // The first new result has the focus after Show more; the list's first after a page turn.
+      const at = lazy ? results.querySelector(`[data-r="${page * size}"]`) : results.querySelector("[data-r]");
+      (at || b).focus();
+    });
+    results.addEventListener("click", async e => {
+      const b = e.target.closest("[data-r]");
+      if (!b) return;
+      const g = shown[Number(b.dataset.r)] && shown[Number(b.dataset.r)].geometry;
+      for (const was of results.querySelectorAll("[aria-current]")) was.removeAttribute("aria-current");
+      b.setAttribute("aria-current", "true");
+      if (!g) return;
+      for (const ctx of await queryMaps(q)) { ctx.zoom([g]); ctx.flash([g]); }
+    });
+  }
+
+  /** The maps drawn here that show a query's layer. */
+  async function queryMaps(q) {
+    const out = [];
+    for (const target of X.layerTargets(state.model, q.use)) {
+      const mapId = String(target.targetId).split("#")[0];
+      const m = state.model.widgets[mapId];
+      if (!m || X.kindOf(m.uri) !== "arcgis/arcgis-map" || !(await whenMap(mapId))) continue;
+      const ctx = await Dash.state.maps.get(mapId);
+      if (ctx) out.push(ctx);
+    }
+    return out;
+  }
+
+  /** What a query found, outlined on its maps; a new answer replaces the last. */
+  async function outline(q, geometries) {
+    for (const ctx of await queryMaps(q)) {
+      if (!ctx.xbQueried) {
+        ctx.xbQueried = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 59, style: new ol.style.Style({
+          image: new ol.style.Circle({ radius: 8, stroke: new ol.style.Stroke({ color: "#7a3ff2", width: 3 }) }),
+          stroke: new ol.style.Stroke({ color: "#7a3ff2", width: 3 }), fill: new ol.style.Fill({ color: "rgba(122,63,242,.12)" }) }) });
+        ctx.map.addLayer(ctx.xbQueried);
+      }
+      const src = ctx.xbQueried.getSource();
+      src.clear();
+      if (geometries.length) src.addFeatures(ctx.geometriesToExtent(geometries).features);
+    }
+  }
+  const clearQueried = q => outline(q, []);
 
   /** The filters of a Filter widget that are on: at first those set to be on when the experience opens. */
   function filtersOn(w) {

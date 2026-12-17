@@ -2842,8 +2842,19 @@
     ctx.map.addLayer(layer);
     let draw = null;
     const keys = panel.querySelector(".dbMeasureKeys");
+    // While measuring, the map's centre is marked, and Enter on the map adds it — Shift+Enter finishes — so a point
+    // costs a key press rather than a walk to the buttons and back (ninth ux review, 2.1.1).
+    const target = ctx.map.getTargetElement();
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+    target.addEventListener("keydown", e => {
+      if (!draw || e.key !== "Enter" || e.target.closest("button, a, input, select")) return;
+      e.preventDefault();
+      if (e.shiftKey) draw.finishDrawing(); else draw.appendCoordinates([ctx.map.getView().getCenter()]);
+    });
     const stop = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; }
+      cross.hidden = true;
       for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false");
       if (keys.contains(document.activeElement)) panel.querySelector(`[data-measure="${mode}"]`)?.focus();
       keys.hidden = true;
@@ -2867,6 +2878,8 @@
       b.setAttribute("aria-pressed", "true");
       draw = new ol.interaction.Draw({ source, type: b.dataset.measure });
       keys.hidden = false;
+      cross.hidden = false;
+      note.textContent = "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";
       draw.on("drawstart", ev => {
         ev.feature.getGeometry().on("change", g => {
           note.textContent = said(g.target, false);

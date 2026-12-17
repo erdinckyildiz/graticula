@@ -323,6 +323,35 @@ in 14. Both measurements are on in 195 of the 196. Distance units seen: `metric`
 `square-us-feet` 9, `square-miles` 8, `square-meters` 3, `hectares` 1, `square-kilometers` 1. `arrangement` is
 `CLASSIC` 123 or `TOOLBAR` 73.
 
+### 5.14 Query (`arcgis/query`)
+
+Empty in all seventy templates and in the QA samples; in the public survey, 58 items and 104 widgets holding 267
+queries (one in 45 widgets, up to 13). The widget's config is
+`{ queryItems: [], arrangeType: "BLOCK" | "INLINE", arrangeWrap, resultPagingStyle: "MultiPage" | "LazyLoad",
+resultListDirection, sizeMap, defaultPageSize? }` — `MultiPage` 70, `LazyLoad` 34; `defaultPageSize` in 23. A query:
+
+```jsonc
+{ "configId": "6404833764939037", "name": "Owner Name",
+  "useDataSource": { "dataSourceId", "mainDataSourceId", "rootDataSourceId", "fields"? },
+  "outputDataSourceId": "widget_212_output_6404833764939037", "spatialRelationUseDataSources": [],
+  "attributeFilterLabel"?: "Enter an owner name…", "attributeFilterDesc"?: "…",
+  "sqlExprObj": { "logicalOperator": "AND", "parts": [ … ], "sql": "((Searchable = 'Yes'))", "displaySQL": "(NAME contains ?) and (Searchable = 'Yes')" },
+  "resultTitleExpression"?: "{Address}", "resultDisplayFields"?: ["…"], "resultFieldsType"?, "sortOptions"?, "resultExpandByDefault"?,
+  "useSpatialFilter"?, "spatialFilterTypes"?, "spatialMapWidgetIds"?, "spatialRelations"?, … }
+```
+
+A part is `{ type: "SINGLE", jimuFieldName, operator, valueOptions: { sourceType, inputEditor, value }, displayType,
+askForValueOptions?: { label, hint, display, cascade }, caseSensitive }`, or `{ type: "SET", parts }` (18 of 468).
+`displayType: "USE_ASK_FOR_VALUE"` marks a clause that asks the reader, its `value` null; `NONE` one that does not.
+**`sql` holds only the clauses that ask nothing** — in 233 of 245 expressions it is empty, and where it is not, it is
+those clauses alone (`displaySQL` shows the asking ones as `?`). Operators seen: `STRING_OPERATOR_IS` 222,
+`_CONTAINS` 133, `_IS_ANY_OF` 40, `_STARTS_WITH` 8, `NUMBER_OPERATOR_IS` 26, `_IS_BETWEEN` 12, `_IS_ANY_OF` 2,
+`_IS_AT_LEAST` 2, `DATE_OPERATOR_IS_BETWEEN` 5. Editors: `TEXT_BOX` 210, `SIMPLE_SELECT` 178 (with `sourceType`
+`UNIQUE`, the layer's own values), `MULTIPLE_SELECT` 42 (`MULTIPLE`), `DOUBLE_NUMBER_SELECTOR` 12,
+`DOUBLE_DATE_PICKER` 4 and `DOUBLE_DATE_TIME_PICKER` 1, and the author's own lists `UNIQUE_PREDEFINED_SELECTOR` 2 and
+`MULTIPLE_PREDEFINED_SELECTOR` 1 (their `value` the list, `{ value, label }`). `resultTitleExpression` names fields
+in braces (`{Survey_Township}`), and is absent in 214.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

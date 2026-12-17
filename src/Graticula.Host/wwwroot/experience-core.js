@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -320,6 +320,7 @@
     basemap: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M7 10.2V15l5 3 5-3v-4.8"/>',
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+    query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
   });
@@ -342,7 +343,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -413,7 +414,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -702,6 +703,128 @@
     const parts = source.items.filter(f => on.has(f.index) && f.sql).map(f => f.sql);
     if (!parts.length) return "";
     return parts.length === 1 ? parts[0] : parts.map(p => `(${p})`).join(` ${filterJoin(widget)} `);
+  }
+
+  // ------------------------------------------------------------------------------------------- the Query widget
+
+  /**
+   * A Query widget's queries (format §5.14): each its name, its layer, the author's sentence and note, the SQL it always
+   * carries (`sqlExprObj.sql`, which holds only the clauses that ask nothing), how its clauses join, and the clauses
+   * that ask the reader — `displayType: USE_ASK_FOR_VALUE` — each with its field, operator, editor and label. A set's
+   * asking clauses are read as the query's own; how a set joins inside itself is not kept (18 sets in the survey).
+   */
+  function queryItems(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const str = v => (typeof v === "string" ? v : "");
+    return (Array.isArray(c.queryItems) ? c.queryItems : []).map((q, index) => {
+      if (!isObject(q)) return null;
+      const expr = isObject(q.sqlExprObj) ? q.sqlExprObj : {};
+      const asks = [];
+      const walk = parts => {
+        for (const p of Array.isArray(parts) ? parts : []) {
+          if (!isObject(p)) continue;
+          if (p.type === "SET") { walk(p.parts); continue; }
+          if (p.displayType !== "USE_ASK_FOR_VALUE" || !p.jimuFieldName) continue;
+          const vo = isObject(p.valueOptions) ? p.valueOptions : {};
+          const ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
+          const source = str(vo.sourceType) || "USER_INPUT";
+          asks.push({ key: `a${asks.length}`, field: String(p.jimuFieldName), operator: str(p.operator), editor: str(vo.inputEditor) || "TEXT_BOX", source,
+            label: str(ao.label), hint: str(ao.hint), caseSensitive: p.caseSensitive === true,
+            values: /PREDEFINED$/.test(source) && Array.isArray(vo.value) ? vo.value.filter(isObject).map(v => ({ value: v.value, label: v.label === undefined ? String(v.value) : String(v.label) })) : [] });
+        }
+      };
+      walk(expr.parts);
+      return { index, id: String(q.configId ?? index), name: str(q.name), use: isObject(q.useDataSource) ? q.useDataSource : null,
+        label: str(q.attributeFilterLabel), desc: str(q.attributeFilterDesc), fixed: str(expr.sql).trim(),
+        join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
+        title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [] };
+    }).filter(Boolean);
+  }
+
+  /** The operators a Query's asking clause is read with, by kind of value (format §5.14). */
+  const QUERY_OPERATORS = new Set([
+    "STRING_OPERATOR_IS", "STRING_OPERATOR_IS_NOT", "STRING_OPERATOR_CONTAINS", "STRING_OPERATOR_DOES_NOT_CONTAIN",
+    "STRING_OPERATOR_STARTS_WITH", "STRING_OPERATOR_ENDS_WITH", "STRING_OPERATOR_IS_ANY_OF", "STRING_OPERATOR_IS_NONE_OF",
+    "NUMBER_OPERATOR_IS", "NUMBER_OPERATOR_IS_NOT", "NUMBER_OPERATOR_IS_AT_LEAST", "NUMBER_OPERATOR_IS_AT_MOST",
+    "NUMBER_OPERATOR_IS_LESS_THAN", "NUMBER_OPERATOR_IS_GREATER_THAN", "NUMBER_OPERATOR_IS_BETWEEN", "NUMBER_OPERATOR_IS_ANY_OF",
+    "DATE_OPERATOR_IS_BETWEEN", "DATE_OPERATOR_IS_ON", "DATE_OPERATOR_IS_BEFORE", "DATE_OPERATOR_IS_AFTER",
+  ]);
+
+  /**
+   * One asking clause with the reader's answer, as SQL; "" when it is left blank, so a query asking three things runs
+   * with the one the reader gave. An answer is a string, a list (any of), or `{ from, to }` (between). Text is compared
+   * without case unless the clause says `caseSensitive`; a date is a day. Throws on a field name or number that is not
+   * one, and on an operator Studio does not read.
+   */
+  function queryClause(ask, answer) {
+    const f = String(ask.field || "");
+    if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(f)) throw new Error(`"${f}" is not a field name.`);
+    const op = String(ask.operator || "");
+    if (!QUERY_OPERATORS.has(op)) throw new Error(`"${op}" is not a condition Studio reads.`);
+    const blank = v => v === null || v === undefined || String(v).trim() === "";
+    const q = s => "'" + String(s).replace(/'/g, "''") + "'";
+    const list = (Array.isArray(answer) ? answer : [answer]).filter(v => !blank(v));
+    if (op.startsWith("STRING_")) {
+      const fold = ask.caseSensitive !== true;
+      const col = fold ? `UPPER(${f})` : f;
+      const val = s => q(fold ? String(s).trim().toUpperCase() : String(s).trim());
+      if (op === "STRING_OPERATOR_IS_ANY_OF" || op === "STRING_OPERATOR_IS_NONE_OF") {
+        return list.length ? `${col} ${op.endsWith("NONE_OF") ? "NOT " : ""}IN (${list.map(val).join(", ")})` : "";
+      }
+      if (!list.length) return "";
+      const v = list[0];
+      const like = (pre, post) => q(`${pre}${fold ? String(v).trim().toUpperCase() : String(v).trim()}${post}`);
+      switch (op) {
+        case "STRING_OPERATOR_IS": return `${col} = ${val(v)}`;
+        case "STRING_OPERATOR_IS_NOT": return `${col} <> ${val(v)}`;
+        case "STRING_OPERATOR_CONTAINS": return `${col} LIKE ${like("%", "%")}`;
+        case "STRING_OPERATOR_DOES_NOT_CONTAIN": return `${col} NOT LIKE ${like("%", "%")}`;
+        case "STRING_OPERATOR_STARTS_WITH": return `${col} LIKE ${like("", "%")}`;
+        default: return `${col} LIKE ${like("%", "")}`;
+      }
+    }
+    const num = v => { const n = Number(String(v).trim()); if (!Number.isFinite(n)) throw new Error(`"${v}" is not a number.`); return String(n); };
+    const range = isObject(answer) && !Array.isArray(answer) ? answer : null;
+    if (op.startsWith("NUMBER_")) {
+      if (op === "NUMBER_OPERATOR_IS_ANY_OF") return list.length ? `${f} IN (${list.map(num).join(", ")})` : "";
+      if (op === "NUMBER_OPERATOR_IS_BETWEEN") {
+        const a = range && !blank(range.from) ? num(range.from) : null, b = range && !blank(range.to) ? num(range.to) : null;
+        return a !== null && b !== null ? `${f} BETWEEN ${a} AND ${b}` : a !== null ? `${f} >= ${a}` : b !== null ? `${f} <= ${b}` : "";
+      }
+      if (!list.length) return "";
+      const sign = { NUMBER_OPERATOR_IS: "=", NUMBER_OPERATOR_IS_NOT: "<>", NUMBER_OPERATOR_IS_AT_LEAST: ">=", NUMBER_OPERATOR_IS_AT_MOST: "<=",
+        NUMBER_OPERATOR_IS_LESS_THAN: "<", NUMBER_OPERATOR_IS_GREATER_THAN: ">" }[op];
+      return `${f} ${sign} ${num(list[0])}`;
+    }
+    const day = (v, end) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v).trim());
+      if (!m) throw new Error(`"${v}" is not a date.`);
+      return `TIMESTAMP '${m[1]}-${m[2]}-${m[3]} ${end ? "23:59:59" : "00:00:00"}'`;
+    };
+    if (op === "DATE_OPERATOR_IS_BETWEEN") {
+      const a = range && !blank(range.from) ? day(range.from, false) : null, b = range && !blank(range.to) ? day(range.to, true) : null;
+      return a && b ? `${f} BETWEEN ${a} AND ${b}` : a ? `${f} >= ${a}` : b ? `${f} <= ${b}` : "";
+    }
+    if (!list.length) return "";
+    if (op === "DATE_OPERATOR_IS_ON") return `${f} BETWEEN ${day(list[0], false)} AND ${day(list[0], true)}`;
+    return op === "DATE_OPERATOR_IS_BEFORE" ? `${f} < ${day(list[0], false)}` : `${f} > ${day(list[0], true)}`;
+  }
+
+  /**
+   * A query's SQL with the reader's answers (by ask key): the clauses it always carries and the ones answered, joined
+   * as it says; `1=1` when it carries none and nothing is answered, as an empty form asks for everything.
+   */
+  function querySql(item, answers = {}) {
+    const parts = [item.fixed, ...item.asks.map(a => queryClause(a, answers[a.key]))].filter(Boolean);
+    if (!parts.length) return "1=1";
+    return parts.length === 1 ? parts[0] : parts.map(p => `(${p})`).join(` ${item.join} `);
+  }
+
+  /** A result's title by the query's `resultTitleExpression` — its `{field}` names filled from the record — or "". */
+  function queryTitle(template, attributes) {
+    const a = isObject(attributes) ? attributes : {};
+    const value = name => { const k = Object.keys(a).find(x => x.toLowerCase() === String(name).trim().toLowerCase()); const v = k === undefined ? null : a[k]; return v === null || v === undefined ? "" : String(v); };
+    return String(template || "").replace(/\{([^{}]+)\}/g, (_, n) => value(n)).trim();
   }
 
   /**
@@ -1096,6 +1219,7 @@
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
+    queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,

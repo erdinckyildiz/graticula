@@ -298,9 +298,24 @@ read in §4, and grows as each widget is built.
     the widget names — `metric` and `imperial` choose the smaller or larger unit by the size measured — and the
     reader can change the unit, the last result said again in it. A widget switching both off offers both, as one
     offering nothing would be a box; the builder keeps one of the two on. Measuring needs no pointer: while a
-    measurement is on, the map is panned with the arrow keys and *Add a point at the map's centre* and *Finish*
-    draw it (WCAG 2.1.1). **Not done:** `arrangement` (both are drawn as the panel), snapping, and units the survey
+    measurement is on, the map's centre is marked, the map is panned with the arrow keys, and Enter on the map adds
+    its centre and Shift+Enter finishes — *Add a point at the map's centre* and *Finish* do the same from the
+    panel (WCAG 2.1.1). **Not done:** `arrangement` (both are drawn as the panel), snapping, and units the survey
     did not show (a unit Studio does not know starts as metric).
+23. **Query.** *(Added 2026-12-17.)* **Query** (format §5.14), read from 104 widgets of the public survey — none of the
+    templates or QA items had one, which is why it waited. Each query asks what its clauses ask: a text, one of the
+    layer's own values, several, a predefined list, or a range of numbers or days, each labelled by the author's
+    words and described by the author's hint. Apply runs the clauses it always carries with those answered — a
+    clause left blank is left out, so a query asking three things runs with the one the reader gave — and lists what
+    matches a page at a time (`defaultPageSize`, else 25), titled by `resultTitleExpression`, with up to three of its
+    display fields, outlined on every map drawn here that shows the layer; choosing a result zooms to it and
+    flashes it. Text is compared without case unless the clause says `caseSensitive`. More than one query is a list
+    to choose from first, and *All queries* returns to it. A set's asking clauses are read as the query's own
+    *(INFERRED (aa): how a set joins inside itself is not kept; 18 of 468 parts are sets)*. The builder keeps a
+    query as it came and says so. **Not done:** writing or editing a query in the builder; the spatial filter
+    (`useSpatialFilter`, buffers, drawing); `cascade` between asking clauses; sort options; the result's own data
+    source (`outputDataSourceId`), so other widgets cannot act on a query's results; `arrangeType` `INLINE`; and
+    the date-and-time editor, read as days.
 
 ## 6. Consequences
 
@@ -412,11 +427,30 @@ is held at runtime on the server, and no migration.
    to the reader. Declined: one widget's two names in the outline and on its shield, from the third review's rule
    that a name inside its kind is said once. The measure panel's results were never in the catalog and so never
    translated, in dashboards either; found while checking §5.22, and fixed for both.)*
+   *(2026-12-17, ninth review, verifying the eighth and reviewing §5.22: ten of the eleven fixes **pass**; the
+   eleventh — accordion headings still Tab stops while designing — is fixed by making them inert. Measurement was
+   **rework**: a point by keyboard cost sixteen key presses, the instruction spoke of the mouse alone, nothing
+   marked the centre being added, and an old result stayed when a new measurement began. Now the map's centre is
+   marked while measuring, Enter on the map adds it and Shift+Enter finishes, the instruction says so, and starting
+   again replaces the result. An author's names are no longer translated where they matched one of Studio's words.
+   Declined: panning in steps finer than the map's own keyboard pan, and the panel's height on a phone, which is the
+   experience's layout rather than the widget's.)*
+   *(2026-12-17, tenth review, §5.23 Query: **rework**. Opening a query from the list left focus on a button that
+   was gone; a hint was shown but not tied to its input; a number or date the browser could not read was sent as
+   empty and quietly matched everything; a range whose From was after its To was asked and found nothing; the
+   chosen result was marked only by a shadow, which forced colours removes; the text was smaller than the rest of
+   the page; and an author's Arabic or Hebrew names were laid out left to right. Now focus goes to the query's
+   heading, each input names its hint, both of those wrong answers are refused before anything is asked, saying
+   which question is wrong, the chosen result carries an outline, the text is the page's size, and author strings
+   take their own direction. The count of results was reworded so it reads in Arabic without a plural form.
+   Declined: `%` and `_` typed into a *contains* answer stay wildcards, as they are in the SQL the answer becomes,
+   because the server's WHERE grammar has no `ESCAPE` to make them literal — adding one is a query-path change, not
+   a widget fix.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.
