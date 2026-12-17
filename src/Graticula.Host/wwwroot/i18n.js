@@ -32,7 +32,8 @@
   var NUMBER_SAMPLES = { comma: "1,234.5", dot: "1.234,5", space: "1 234,5" };
   // The browser's own, kept before numbersInStyle changes it, so the default option can show what it writes.
   var ownNumber = Number.prototype.toLocaleString;
-  var ATTRIBUTES = ["title", "placeholder", "aria-label", "alt", "aria-roledescription", "label"];
+  // aria-valuetext too: a slider's value is said in words, and they are the page's (ADR-361 review 15).
+  var ATTRIBUTES = ["title", "placeholder", "aria-label", "alt", "aria-roledescription", "label", "aria-valuetext"];
   // Drawn by a style sheet's content: attr(…), and matched by its selectors in English: the translation is written
   // to data-…-t beside it, which the sheets prefer when it is there (console.css, 2026-12-13).
   var DRAWN = ["data-l", "data-label", "data-note"];

@@ -369,16 +369,20 @@ read in §4, and grows as each widget is built.
     divider only on the left, and those it names right of it only on the right; the others are drawn whole. Each is
     clipped as it is drawn — a canvas clip, or a scissor for a layer drawn with WebGL — so nothing is drawn twice. The
     divider is dragged by its handle on the map, and the slider in the panel moves it without dragging (WCAG 2.5.7)
-    and says where it is; a button turns the swipe off and on. Left and right are the map's: a map is not mirrored in
-    Arabic, so neither is the slider *(INFERRED (ee))*. The divider's and handle's colours are the author's where
+    and says where it is, in the reader's language; a button turns the swipe off and on. The handle sits a third of
+    the way down, clear of a location marked in the map's middle. Left and right are the map's: a map is not mirrored
+    in Arabic, so neither is the slider nor the two lists beside it *(INFERRED (ee))*. The divider's and handle's colours are the author's where
     they are a colour or a theme variable. The builder puts each layer of the map on the left, the right or neither,
     and sets where the divider starts and whether the swipe is on when the page opens. **Not done:** a swipe between
     two maps (`SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES`, 1 in 29) and the scroll mode, which are said rather than drawn;
     a vertical divider; and turning layers off from the panel (`isAllowDeactivateLayers`).
 28. **My Location.** *(Added 2026-12-17.)* **My Location** (format §5.19) follows a map. Its button asks the browser
     where the reader is, marks it with a circle as wide as the browser says it is accurate, goes there at the
-    widget's scale, and says how accurate it is; pressed again, it takes the mark away. Where the widget follows the
-    reader, the mark moves as they do and the map with it. Where the reader refuses, the status says how to allow it;
+    widget's scale; pressed again, it takes the mark away. How accurate it is is written beside the status and kept
+    current, not announced with every fix. Where the widget follows the reader, the mark moves as they do and the map
+    with it; a fix that is late or lost for a moment does not stop it, only a refusal does. A reader who moves the map
+    is looking elsewhere: following pauses, says so, and *Follow me again* goes back. Where the reader refuses, the
+    status says how to allow it;
     a page that is not secure, or a browser with no location, is said too. The location stays in the browser — it is
     not sent to the server — and nothing is kept. Where the widget says so, it asks on opening, as the author chose.
     The builder sets the scale, following, the accuracy circle and asking on opening. **Not done:** the compass
@@ -541,6 +545,16 @@ is held at runtime on the server, and no migration.
    fields were 34 px on a phone. All fixed as §5.26 says, and the builder gained the heading, prompt, empty text,
    area search and changeable-distance settings it lacked. Left, as §5.26's *not done*: the display field and colour
    in the builder, an address, the reader's location, a drawn line or area, popups, directions and export.)*
+   *(2026-12-17, fifteenth review, §5.27 Swipe and §5.28 My Location: **rework** for both. Major: any error from the
+   position watch ended following, though the browser goes on looking; every fix undid a reader's pan; the location
+   was hidden under the swipe handle; and the slider's spoken value and the located status were English or garbled in
+   Turkish and Arabic — the page's translator did not read `aria-valuetext`, and a second sentence appended to the
+   status was swallowed by the first one's placeholder. Minor: the side lists were mirrored in Arabic; the accuracy
+   went stale; the handle lost its grip lines in forced colours and was 32 px wide; and two builder hints were not
+   tied to their fields. All fixed as §5.27–28 say; `aria-valuetext` is now translated on every page, and each
+   sentence of a status is its own node. Declined: scrolling the map into view on a phone when the location is
+   found, which would take the focused button off the screen — the status says the location is on the map instead;
+   and renaming the pressed button, as *Show my location, pressed* is how Near Me's *Choose a point* reads too.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

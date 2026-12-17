@@ -1249,7 +1249,8 @@
         body += field("xbSetLcScale", "Zoom to", `<select id="xbSetLcScale">${options(scales.map(([v, l]) => [v, l]), o.scale)}</select>`)
           + `<label class="xbCheck"><input id="xbSetLcFollow" type="checkbox"${o.follow ? " checked" : ""}> ${h(t("Follow the reader as they move"))}</label>`
           + `<label class="xbCheck"><input id="xbSetLcAcc" type="checkbox"${o.accuracy ? " checked" : ""}> ${h(t("Show how accurate the location is"))}</label>`
-          + `<label class="xbCheck"><input id="xbSetLcStart" type="checkbox"${o.start ? " checked" : ""}> ${h(t("Ask for the location when the page opens"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetLcStart" type="checkbox" aria-describedby="xbLcStartHint"${o.start ? " checked" : ""}> ${h(t("Ask for the location when the page opens"))}</label>`
+          + `<p class="xbHint" id="xbLcStartHint">${h(t("Some browsers do not ask when the request is not a click, and the reader then has to press the button."))}</p>`
           + `<p class="xbHint">${h(t("The browser asks the reader first. The location stays in their browser; it is not sent to the server."))}</p>`;
       }
       if (kind === "arcgis/draw") {
@@ -1757,8 +1758,8 @@
     const sides = [["left", t("Left")], ["right", t("Right")], ["", t("Neither")]];
     const sideOf = id => o.leading.includes(id) ? "left" : o.trailing.includes(id) ? "right" : "";
     box.innerHTML = `<legend>${h(t("Layers on each side"))}</legend>` + (choices.length ? choices.map((x, i) =>
-      `<div class="xbField"><label for="xbSwL${i}" translate="no" dir="auto">${h(x.label)}</label><select id="xbSwL${i}" data-swipe-layer="${h(x.layerId)}">${options(sides, sideOf(x.layerId))}</select></div>`).join("")
-      + `<p class="xbHint">${h(t("Each layer is drawn only on its own side of the divider. A layer on neither side is drawn whole."))}</p>`
+      `<div class="xbField"><label for="xbSwL${i}" translate="no" dir="auto">${h(x.label)}</label><select id="xbSwL${i}" data-swipe-layer="${h(x.layerId)}" aria-describedby="xbSwSidesHint">${options(sides, sideOf(x.layerId))}</select></div>`).join("")
+      + `<p class="xbHint" id="xbSwSidesHint">${h(t("Each layer is drawn only on its own side of the divider. A layer on neither side is drawn whole."))}</p>`
       : `<p class="xbHint">${h(t("This map's web map has no layers."))}</p>`);
     for (const sel of box.querySelectorAll("[data-swipe-layer]")) sel.addEventListener("change", () => {
       snapshot();

@@ -1612,8 +1612,8 @@
     wrap.innerHTML = `<button type="button" class="xbSwipeOn" aria-pressed="${o.on}">${h(t("Swipe"))}</button>
       <label for="${uid}-p">${h(t("Divider position"))}</label>
       <input type="range" id="${uid}-p" dir="ltr" min="0" max="100" step="1" value="${Math.round(o.position)}">
-      <div class="xbSwipeSides"><div><h3>${h(t("Left of the divider"))}</h3><ul class="xbSwipeL"></ul></div>
-        <div><h3>${h(t("Right of the divider"))}</h3><ul class="xbSwipeR"></ul></div></div>
+      <div class="xbSwipeSides" dir="ltr"><div dir="auto"><h3>${h(t("Left of the divider"))}</h3><ul class="xbSwipeL"></ul></div>
+        <div dir="auto"><h3>${h(t("Right of the divider"))}</h3><ul class="xbSwipeR"></ul></div></div>
       <p class="xbSwipeSays" role="status" aria-live="polite"></p>`;
     frame.appendChild(wrap);
     whenMap(mapId).then(async ok => {
@@ -1730,8 +1730,9 @@
     wrap.className = "xbLoc";
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("My location"));
-    wrap.innerHTML = `<button type="button" class="xbLocGo" aria-pressed="false">${h(t("Show my location"))}</button>
-      <p class="xbLocSays" role="status" aria-live="polite"></p>`;
+    wrap.innerHTML = `<div class="xbLocActs"><button type="button" class="xbLocGo" aria-pressed="false">${h(t("Show my location"))}</button>
+      <button type="button" class="xbLocFollow" hidden>${h(t("Follow me again"))}</button></div>
+      <p class="xbLocSays" role="status" aria-live="polite"></p><p class="xbLocAcc"></p>`;
     frame.appendChild(wrap);
     whenMap(mapId).then(async ok => {
       const ctx = ok ? await Dash.state.maps.get(mapId) : null;
@@ -1742,41 +1743,67 @@
 
   /** My Location on one drawn map. */
   function locationTool(o, ctx, wrap) {
-    const go = wrap.querySelector(".xbLocGo"), says = wrap.querySelector(".xbLocSays");
+    const go = wrap.querySelector(".xbLocGo"), says = wrap.querySelector(".xbLocSays"), acc = wrap.querySelector(".xbLocAcc");
+    const again = wrap.querySelector(".xbLocFollow");
     const lang = document.documentElement.lang || undefined;
     const src = new ol.source.Vector();
     ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 72, style: f => f.get("accuracy")
       ? new ol.style.Style({ fill: new ol.style.Fill({ color: "rgba(0,122,194,.12)" }), stroke: new ol.style.Stroke({ color: o.colour, width: 1 }) })
       : new ol.style.Style({ image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: o.colour }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) }) }) }));
     const view = ctx.map.getView();
-    let watch = null, first = true;
+    let watch = null, first = true, last = null, paused = false, moving = false;
+    // The status is said once for each thing that happens; how accurate the location is changes with every fix, so it
+    // is written beside it, where it is read when the reader looks and not said each time.
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    const metres = n => D.measureText("length", n, "metric", lang);
     const off = text => {
       if (watch !== null) navigator.geolocation.clearWatch(watch);
-      watch = null;
+      watch = null; last = null; paused = false;
       src.clear();
       go.setAttribute("aria-pressed", "false");
-      go.textContent = t("Show my location");
-      if (text !== undefined) says.textContent = text;
+      again.hidden = true;
+      acc.textContent = "";
+      if (text !== undefined) say(text);
     };
-    const metres = n => D.measureText("length", n, "metric", lang);
+    const go2 = (c, res, duration) => {
+      moving = true;
+      view.animate({ center: c, resolution: res, duration }, () => { moving = false; });
+    };
+    // A reader who moves the map is looking somewhere else: following waits until they ask for it again.
+    const looked = () => {
+      if (moving || paused || watch === null || !o.follow || first) return;
+      paused = true;
+      again.hidden = false;
+      say(t("Following is paused while you look around."), t("Choose Follow me again to go back to your location."));
+    };
+    view.on("change:center", looked);
+    view.on("change:resolution", looked);
     const found = pos => {
+      if (go.getAttribute("aria-pressed") !== "true") return;
       const c = ol.proj.fromLonLat([pos.coords.longitude, pos.coords.latitude], view.getProjection());
+      last = c;
       src.clear();
       if (o.accuracy && pos.coords.accuracy > 0) src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular([pos.coords.longitude, pos.coords.latitude], pos.coords.accuracy, 64).transform("EPSG:4326", view.getProjection()), accuracy: true }));
       src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(c) }));
-      if (first || o.follow) {
+      acc.textContent = pos.coords.accuracy > 0 ? t("Accurate to about {0}.", metres(pos.coords.accuracy)) : "";
+      if (first) {
         // The widget's scale, as a resolution in the map's units: a scale of 1:n is n × 0.0254 / 96 metres to a pixel.
         const mpu = view.getProjection().getMetersPerUnit() || 1;
-        const res = first ? Math.min(view.getResolution() || Infinity, o.scale * 0.0254 / 96 / mpu) : view.getResolution();
-        view.animate({ center: c, resolution: res, duration: first ? 400 : 200 });
-      }
-      if (first) {
-        says.textContent = pos.coords.accuracy > 0 ? t("Your location is shown, to within {0}.", metres(pos.coords.accuracy)) : t("Your location is shown.");
-        if (o.follow) says.textContent += ` ${t("The map follows you as you move.")}`;
-      }
+        go2(c, Math.min(view.getResolution() || Infinity, o.scale * 0.0254 / 96 / mpu), 400);
+        say(t("Your location is shown on the map."), o.follow ? t("The map follows you as you move.") : "");
+      } else if (o.follow && !paused) go2(c, view.getResolution(), 200);
       first = false;
     };
     const failed = err => {
+      // While following, a fix that is late or lost for a moment is not the end of it: the browser keeps looking.
+      if (watch !== null && err && err.code !== 1) {
+        if (first) say(t("Still looking for your location…"));
+        return;
+      }
       const text = !err ? t("This browser cannot share its location on this page.")
         : err.code === 1 ? t("Your location was not shared. Allow this site to use your location in the browser's settings, then try again.")
           : err.code === 3 ? t("Finding your location took too long. Try again.")
@@ -1785,17 +1812,23 @@
     };
     const start = () => {
       if (!("geolocation" in navigator) || !window.isSecureContext) { failed(null); return; }
-      first = true;
+      first = true; paused = false;
       go.setAttribute("aria-pressed", "true");
-      go.textContent = t("Hide my location");
-      says.textContent = t("Finding your location…");
+      say(t("Finding your location…"));
       const opts = { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 };
       if (o.follow) watch = navigator.geolocation.watchPosition(found, failed, opts);
-      else navigator.geolocation.getCurrentPosition(p => { if (go.getAttribute("aria-pressed") === "true") found(p); }, failed, opts);
+      else navigator.geolocation.getCurrentPosition(found, failed, opts);
     };
     go.addEventListener("click", () => {
       if (go.getAttribute("aria-pressed") === "true") off(t("Your location is no longer shown."));
       else start();
+    });
+    again.addEventListener("click", () => {
+      paused = false;
+      again.hidden = true;
+      if (last) go2(last, view.getResolution(), 300);
+      say(t("The map follows you again."));
+      go.focus();
     });
     if (o.start) start();
   }
