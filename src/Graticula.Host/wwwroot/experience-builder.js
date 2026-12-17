@@ -1879,8 +1879,8 @@
         + (rows.length ? rows.map((l, i) => {
           const on = flags.map(([key, , d]) => (typeof l[key] === "boolean" ? l[key] : d));
           return `<fieldset class="xbEdRow"><legend><span translate="no" dir="auto" id="xbEdName${i}">${h(l.name || l.useDataSource.dataSourceId)}</span></legend>
-            ${flags.map(([key, label], k) => `<label class="xbCheck"><input type="checkbox" data-ed-flag="${key}" data-ed-row="${i}"${on[k] ? " checked" : ""}> ${h(label)}</label>`).join("")}
-            ${on.some(Boolean) ? "" : `<p class="xbHint">${h(t("Readers cannot change this layer: choose at least one."))}</p>`}
+            ${flags.map(([key, label], k) => `<label class="xbCheck"><input type="checkbox" data-ed-flag="${key}" data-ed-row="${i}"${on[k] ? " checked" : ""}${on.some(Boolean) ? "" : ` aria-describedby="xbEdNone${i}"`}> ${h(label)}</label>`).join("")}
+            ${on.some(Boolean) ? "" : `<p class="xbFieldError" id="xbEdNone${i}" role="status">${h(t("Readers cannot change this layer: choose at least one."))}</p>`}
             <button type="button" class="xbNmRemove" data-ed-remove="${i}" aria-describedby="xbEdName${i}">${h(t("Remove"))}</button></fieldset>`;
         }).join("")
           : `<p class="xbHint">${h(t("No layer is edited yet."))}</p>`)

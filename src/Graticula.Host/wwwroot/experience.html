@@ -232,6 +232,14 @@
   .xbEdit .xbEditAdd .xbEditAddOne { display: flex; align-items: center; gap: 8px; color: var(--primary); border-color: var(--primary); font-weight: 600; }
   .xbEditAddOne svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
   .xbEditName { font-weight: 600; overflow-wrap: anywhere; }
+  .xbEdit .xbEditAdd .xbEditAddOne:hover:not(:disabled) { background: var(--light-300, #eef2f6); color: var(--primary); border-color: var(--primary); }
+  .xbEditSays:empty { margin-block-end: -8px; }
+  .xbEditBar { position: absolute; inset-inline: 8px; inset-block-end: 8px; z-index: 5; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    background: var(--white, #fff); border: 1px solid var(--light-500); border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: 14px; }
+  .xbEditBar[hidden] { display: none; }
+  .xbEditBar p { margin: 0; }
+  .xbEditBar .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbEditBar button { font: inherit; min-height: 44px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbEditSure { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--danger, #a5342a); border-radius: 4px; }
   .xbEditSure > span { flex-basis: 100%; }
   .xbEditField { display: flex; flex-direction: column; gap: 2px; }

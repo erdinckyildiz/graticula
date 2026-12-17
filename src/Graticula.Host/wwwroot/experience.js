@@ -2382,6 +2382,7 @@
       // The same words again are emptied first, so a screen reader hears them again (twenty-first review).
       const same = says.textContent && says.textContent === parts.map(x => (typeof x === "string" ? x : x.textContent)).join("");
       const at = ++sayAt;
+      says.classList.remove("xbSr");
       if (!same) { says.replaceChildren(...parts); return; }
       says.replaceChildren();
       setTimeout(() => { if (at === sayAt) says.replaceChildren(...parts); }, 60);
@@ -2432,12 +2433,50 @@
     const release = () => setTimeout(() => { if (!draw && !picking && !modify) ctx.claimed = false; }, 400);
     // On a phone the map is above the widget, out of sight while the widget asks for it (twenty-first review).
     const narrow = () => window.innerWidth < 600;
-    const showMap = () => { if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" }); };
+    const showMap = () => { if (narrow()) target.scrollIntoView({ block: "start", behavior: "smooth" }); syncBar(); };
+    // On a phone the widget's sentence and buttons are below the map, out of sight while it is used: a bar on the map
+    // repeats them, its buttons pressing the widget's own (twenty-second review). The status line is still what is heard.
+    const bar = document.createElement("div");
+    bar.className = "xbEditBar";
+    bar.hidden = true;
+    bar.innerHTML = `<p class="xbEditBarSays" aria-hidden="true"></p><p class="xbEditActs"></p>`;
+    target.appendChild(bar);
+    const proxies = { place: "Add the map's centre", back: "Remove the last point", finish: "Finish", stop: "Cancel", under: "Use the map's centre", pick: "Cancel" };
+    const syncBar = () => {
+      const on = narrow() && (!!drawing || !!picking);
+      bar.hidden = !on;
+      if (!on) return;
+      const names = drawing ? (drawing.r.type === "Point" ? ["place", "stop"] : ["place", "back", "finish", "stop"]) : ["under", "pick"];
+      const row = bar.querySelector(".xbEditActs");
+      row.replaceChildren(...names.map(n => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.proxy = n;
+        b.textContent = t(proxies[n]);
+        return b;
+      }));
+      bar.querySelector(".xbEditBarSays").textContent = says.textContent;
+    };
+    bar.addEventListener("click", e => {
+      const b = e.target.closest("button[data-proxy]");
+      if (b) wrap.querySelector(`[data-ed="${b.dataset.proxy}"]`)?.click();
+    });
+    new MutationObserver(() => { if (!bar.hidden) bar.querySelector(".xbEditBarSays").textContent = says.textContent; })
+      .observe(says, { childList: true, subtree: true, characterData: true });
+    // The points of the shape being drawn, clicked or added from the keyboard alike: the sketch carries one more, the
+    // point that follows the pointer, and an area's ring closes on its first (twenty-second review).
+    let sketchFeature = null;
+    const points = () => {
+      const g = sketchFeature && sketchFeature.getGeometry();
+      if (!g) return 0;
+      const c = g.getCoordinates();
+      return Math.max(0, g.getType() === "Polygon" ? (c[0] || []).length - 2 : c.length - 1);
+    };
     const back = () => {
       if (!drawing || drawing.r.type === "Point" || !draw) return;
-      if (!placed && !last) { say(t("There is no point to remove yet.")); return; }
+      if (!points()) { say(t("There is no point to remove yet.")); return; }
       draw.removeLastPoint();
-      placed = Math.max(0, placed - 1); last = null;
+      last = null;
       say(t("Point removed."));
     };
 
@@ -2448,6 +2487,7 @@
       wrap.querySelector('[data-ed="under"]').hidden = true;
       target.style.cursor = "";
       cross.hidden = !draw;
+      syncBar();
     };
     const hitAt = pixel => {
       let hit = null;
@@ -2472,6 +2512,7 @@
     const stopDraw = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; release(); }
       drawing = null; placed = 0; last = null; cross.hidden = true; drawBox.hidden = true;
+      syncBar();
     };
     const how = {
       Point: "Click on the map where the feature is, or press Enter on the map to put it at its centre.",
@@ -2494,7 +2535,10 @@
       if (draw) { ctx.map.removeInteraction(draw); draw = null; }
       drawing = { r, button }; placed = 0; last = null;
       draw = new ol.interaction.Draw({ type: r.type });
-      draw.on("drawend", ev => { const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button), 0); });
+      sketchFeature = null;
+      draw.on("drawstart", ev => { sketchFeature = ev.feature; });
+      draw.on("drawabort", () => { sketchFeature = null; });
+      draw.on("drawend", ev => { sketchFeature = null; const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button), 0); });
       ctx.map.addInteraction(draw);
       ctx.claimed = true;
       cross.hidden = false;
@@ -2513,8 +2557,8 @@
       if (drawing.r.type === "Point") { const { r, button } = drawing; drawn(r, new ol.geom.Point(c), button); return; }
       if (last && last[0] === c[0] && last[1] === c[1]) { say(t("Pan the map before adding the next point: it would be on the last one.")); return; }
       draw.appendCoordinates([c]);
-      last = c; placed += 1;
-      say(t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", placed));
+      last = c;
+      say(t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", points() || 1));
     };
     const cancelDraw = () => {
       const was = drawing;
@@ -2678,7 +2722,7 @@
       if (e.key !== "Escape" || e.target.closest("select")) return;
       if (drawing) { e.preventDefault(); cancelDraw(); }
       else if (picking) { e.preventDefault(); stopPick(); say(t("Choosing a feature is stopped.")); pick.focus(); }
-      else if (!sure.hidden) { e.preventDefault(); sure.hidden = true; wrap.querySelector(".xbEditDel").focus(); }
+      else if (!sure.hidden) { e.preventDefault(); sure.hidden = true; say(""); wrap.querySelector(".xbEditDel").focus(); }
     });
     wrap.addEventListener("click", e => {
       const b = e.target.closest("button");
@@ -2712,8 +2756,8 @@
         const back = close();
         say(was.isNew ? t("Nothing was added.") : first || was.moved || Object.keys(changed).length ? t("Your changes are not saved.") : t("Nothing has changed."));
         (back && back.isConnected ? back : pick)?.focus();
-      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); say(t("Delete this feature? This cannot be undone.")); }
-      else if (act === "no") { sure.hidden = true; wrap.querySelector(".xbEditDel").focus(); }
+      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); say(t("Delete this feature? This cannot be undone.")); says.classList.add("xbSr"); }
+      else if (act === "no") { sure.hidden = true; say(""); wrap.querySelector(".xbEditDel").focus(); }
       else if (act === "yes") remove();
     });
   }

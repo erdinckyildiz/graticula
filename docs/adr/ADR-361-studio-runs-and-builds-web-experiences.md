@@ -684,6 +684,14 @@ is held at runtime on the server, and no migration.
    sentence said twice is said again; key names set apart in Arabic; in the builder a layer with every choice off
    says so and Remove names its layer; *Remove the last point* (and Backspace on the map) while drawing. Left: the
    builder's canvas shows the widget's instruction only until a map is drawn.)*
+   *(2026-12-18, twenty-second review, §5.32 Edit, round two: eighteen fixes verified in the render, the table's
+   among them; **rework (small)**. Fixed: *Remove the last point* counted only points added from the keyboard, so a
+   clicked one could not be taken back and the next was numbered wrong — points are now counted from the drawing
+   itself; on a phone the sentence and the drawing buttons were still below the screen — a bar on the map repeats
+   them while the map is used, its buttons pressing the widget's own; the delete question stayed in the status after
+   *Keep it* — it leaves with its box, and while open it is heard rather than shown twice. Minor, fixed: hover on the
+   add buttons, the empty status's gap, and the builder's warning, now tied to the layer's choices and announced.
+   Left: a point placed in a shape with no size is dropped with the shape.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
