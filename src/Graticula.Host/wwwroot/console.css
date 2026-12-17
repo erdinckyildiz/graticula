@@ -8292,7 +8292,22 @@ th.tick .tickword { display: none; }
 .scenesource code { font-family: var(--mono); font-size: .95em; }
 
 /* ADR-287 §5.7: a form's item page — its state and publishing, and its answers. Padded as the about panel is. */
-#docForm, #docFormResults, #docFormAnalyze, #docFormCollab { padding: var(--gap-3) var(--gap-4); }
+#docFormMetrics, #docForm, #docFormResults, #docFormAnalyze, #docFormCollab { padding: var(--gap-3) var(--gap-4); }
+/* ADR-362 §5.5: four counts, each a label over its value, as Survey123's Overview shows them; two to a row on a phone. */
+.formmetricsrange { display: flex; align-items: center; gap: var(--gap-2); margin: 0 0 var(--gap-3); }
+/* Four to a row or two, never three and one: the panel's own width decides, since it sits beside the item's column. */
+#docFormMetrics { container-type: inline-size; }
+.formmetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-3); margin: 0 0 var(--gap-2); }
+@container (max-width: 560px) { .formmetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.formmetrics > div { border: 1px solid var(--rule); border-radius: var(--round); padding: 10px 12px; min-width: 0; }
+.formmetrics dt { font-size: var(--t-small); color: var(--muted); }
+.formmetrics dd { margin: 4px 0 0; font-size: clamp(20px, 7cqi, 24px); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; }
+.formmetrics dd.formmetricwhen { font-size: 15px; }
+.formmetricday, .formmetrictime { display: block; }
+.formmetrictime { font-size: 13px; font-weight: 400; color: var(--muted); }
+/* A service's or layer's name is one long word: it wraps rather than widen a phone's page (review 31). */
+.formfacts dd { overflow-wrap: anywhere; min-width: 0; }
 .formpanel h5 { margin: 18px 0 8px; font-size: 15px; }
 .formpanel h6 { margin: 14px 0 6px; font-size: 14px; }
 /* Links in running text are told apart by more than colour (WCAG 1.4.1; design review 2026-11-09). */

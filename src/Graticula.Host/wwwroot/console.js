@@ -36307,7 +36307,7 @@ async function showDocumentItem(id) {
   } catch (e) {
     $("docAbout").innerHTML = `<p class="bad">${h(e.message || e)}</p><p><a href="#/content">Back to Content</a></p>`;
     for (const one of ["docSide", "docActions", "docTabs", "docThumb", "docSettings", "docImc"]) $(one).innerHTML = "";
-    for (const one of ["docForm", "docFormResults", "docFormAnalyze", "docFormCollab"]) { $(one).innerHTML = ""; $(one).hidden = true; }
+    for (const one of ["docFormMetrics", "docForm", "docFormResults", "docFormAnalyze", "docFormCollab"]) { $(one).innerHTML = ""; $(one).hidden = true; }
     $("docSettings").hidden = true;
     $("docOverview").hidden = false;
     return;
@@ -36630,14 +36630,16 @@ function drawDocAbout(editing = false) {
 
   $("docAbout").innerHTML = `
     <h4>Summary</h4>
-    <p>${doc.snippet ? h(doc.snippet) : `<span class="hint">No summary yet. ${doc.link
-      ? "A line on what this points to and who runs it" : doc.kind === "webscene" ? "A line on what this scene shows and who uses it"
-      : doc.kind === "form" ? "A line on what this form asks and who fills it in"
-      : doc.kind === "locator" ? "A line on which addresses this finds and who uses it"
-      : doc.app ? "A line on what this app shows and who uses it"
-      : docIsNet(doc) ? "A line on which streets this routes over and who uses it"
-      : doc.kind === "streamservice" ? "A line on what this stream carries and who sends it"
-      : "A line on what the file is"} makes it easier to find.</span>`}</p>
+    <p>${doc.snippet ? h(doc.snippet) : `<span class="hint">${doc.link
+      // Each sentence whole: the page is translated a text at a time, and a fragment put into a frame stayed English.
+      ? "No summary yet. A line on what this points to and who runs it makes it easier to find."
+      : doc.kind === "webscene" ? "No summary yet. A line on what this scene shows and who uses it makes it easier to find."
+      : doc.kind === "form" ? "No summary yet. A line on what this form asks and who fills it in makes it easier to find."
+      : doc.kind === "locator" ? "No summary yet. A line on which addresses this finds and who uses it makes it easier to find."
+      : doc.app ? "No summary yet. A line on what this app shows and who uses it makes it easier to find."
+      : docIsNet(doc) ? "No summary yet. A line on which streets this routes over and who uses it makes it easier to find."
+      : doc.kind === "streamservice" ? "No summary yet. A line on what this stream carries and who sends it makes it easier to find."
+      : "No summary yet. A line on what the file is makes it easier to find."}</span>`}</p>
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
     ${doc.description ? `<div class="mapdescription">${h(doc.description).replace(/\n/g, "<br>")}</div>`
@@ -37210,7 +37212,9 @@ function formChoiceLabels(form, list) {
 
 /** What a layer's geometry is called on screen. */
 const formGeometryWord = type => ({ Point: "point layer", Polyline: "line layer", Polygon: "polygon layer",
-  esriGeometryPoint: "point layer", esriGeometryPolyline: "line layer", esriGeometryPolygon: "polygon layer" })[type] || "table";
+  esriGeometryPoint: "point layer", esriGeometryPolyline: "line layer", esriGeometryPolygon: "polygon layer" })[type]
+  // Two words, not "table": a lone lower-case word is taken for a value by the translation catalog and stayed English.
+  || "table without a location";
 
 /**
  * Refusals or notices as a table — sheet, row, column and what it says — which is how a publisher finds the cell in
@@ -37367,8 +37371,9 @@ async function drawDocForm(doc) {
   if (doc.kind !== "form") {
     box.hidden = true; box.innerHTML = "";
     results.hidden = true; results.innerHTML = "";
-    for (const one of ["docFormAnalyze", "docFormCollab"]) { $(one).hidden = true; $(one).innerHTML = ""; }
+    for (const one of ["docFormMetrics", "docFormAnalyze", "docFormCollab"]) { $(one).hidden = true; $(one).innerHTML = ""; }
     formHere = null;
+    formMetricsFor = null;
     return;
   }
   if (!doc.manages) {
@@ -37711,6 +37716,7 @@ async function drawFormResults() {
     box.innerHTML = `<h4 id="formResultsHead">Results</h4><p class="hint" id="formResultsNone">${why}</p>`;
     analyze.hidden = false;
     analyze.innerHTML = `<h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4><p class="hint">${why}</p>`;
+    drawFormMetrics(f, null);
     return;
   }
   if (!box.innerHTML) box.innerHTML = `<h4>Results</h4><p class="hint">Reading the answers…</p>`;
@@ -37736,6 +37742,7 @@ async function drawFormResults() {
         : h(`You cannot see this form's answers: they are not shared with you. To see them, ask ${f.doc?.owner
           ? `its owner, ${f.doc.owner},` : "its owner"} to share its results with you.`)}</p>`;
       analyzeSays(box.querySelector("#formResultsSource").outerHTML.replace(' id="formResultsSource"', ""));
+      drawFormMetrics(f, null);
       return;
     }
     url = f.source.url;
@@ -37745,6 +37752,7 @@ async function drawFormResults() {
       ? "Only the submissions this form's Inbox gives you, not everyone's. Its owner decides which those are."
       : "Every submission to this form: its owner shares the results layer with you.";
   }
+  drawFormMetrics(f, url, sourceSays);
   const owns = !f.reader;
   const throughLayer = owns || f.source?.via === "layer";
 
@@ -37787,7 +37795,7 @@ async function drawFormResults() {
   // What the download takes: the submissions the filter keeps, each with its repeats' answers (ADR-107 §8).
   f.exportWhere = filtered ? { layer: index, where } : null;
   const rows = latest?.features || [];
-  const drawn = top.geometryType && formGeometryWord(top.geometryType) !== "table";
+  const drawn = top.geometryType && formGeometryWord(top.geometryType) !== "table without a location";
   const when = a => Number.isFinite(a?.created_date) ? imcWhen(a.created_date) : "";
   const others = (pub.layers || []).filter(l => l.repeat);
 
@@ -37872,6 +37880,102 @@ async function drawFormResults() {
   formFilterFollows(asked, f.form);
   formDrawReports(f, rows);
   if (total && drawn) formDrawMap(url, where);
+}
+
+/** The periods Overview's counts are read over (ADR-362 §5.5): presets, as Survey123's Overview has them. */
+const FORM_METRIC_RANGES = [["all", "All time"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["365", "Last 12 months"]];
+
+/**
+ * What the status says once a period is chosen: the period named, so choosing another with the same count is still heard
+ * (review 31), and the count after a colon, so no language needs a plural of *record* for it.
+ */
+const FORM_METRIC_SAYS = { all: "Records sent at any time: {0}.", 7: "Records sent in the last 7 days: {0}.",
+  30: "Records sent in the last 30 days: {0}.", 365: "Records sent in the last 12 months: {0}." };
+
+/** The form whose counts Overview holds, so a second form's page builds its own controls rather than reusing the first's. */
+let formMetricsFor = null;
+
+/**
+ * Overview's counts of what the form has collected — records, the people who sent them, the first and the last — over a
+ * period the reader chooses (ADR-362 §5.5). Read from the same layer Data reads, so a member who is given only the Inbox's
+ * submissions counts only those. Not Data's filter: Overview says what the form has, Data and Analyze what the filter keeps.
+ * The period is its own control, redrawn without the select, so choosing one keeps the focus where it was.
+ */
+async function drawFormMetrics(f, url, says = "", announce = false) {
+  const box = $("docFormMetrics");
+  if (!box) return;
+  if (!url) { box.hidden = true; box.innerHTML = ""; formMetricsFor = null; return; }
+  const range = f.metricsRange || "all";
+  if (formMetricsFor !== f || !box.querySelector("#formMetricsRange")) {
+    formMetricsFor = f;
+    box.innerHTML = `<h4 id="formMetricsHead">Submissions</h4>
+      ${says ? `<p class="hint">${h(says)}</p>` : ""}
+      <p class="formmetricsrange"><label for="formMetricsRange">Sent in</label>
+        <select id="formMetricsRange">${FORM_METRIC_RANGES.map(([value, words]) =>
+          `<option value="${value}"${value === range ? " selected" : ""}>${words}</option>`).join("")}</select></p>
+      <div id="formMetricsBody"><p class="hint">Reading the submissions…</p></div>
+      <p class="sr-only" id="formMetricsSays" role="status" aria-live="polite"></p>`;
+    $("formMetricsRange").addEventListener("change", e => {
+      f.metricsRange = e.target.value;
+      drawFormMetrics(f, url, says, true);
+    });
+  }
+  box.hidden = false;
+  const body = $("formMetricsBody");
+  body.setAttribute("aria-busy", "true");
+  let where = "1=1";
+  if (range !== "all") {
+    const since = new Date(Date.now() - Number(range) * 86400000);
+    where = `created_date >= TIMESTAMP '${since.toISOString().slice(0, 19).replace("T", " ")}'`;
+  }
+  const ask = params => api(`${url}/query?${new URLSearchParams({ f: "json", where, ...params })}`);
+  const stat = (type, field, name) => ({ statisticType: type, onStatisticField: field, outStatisticFieldName: name });
+  const current = () => formHere === f && formMetricsFor === f && (f.metricsRange || "all") === range;
+  let totals;
+  let people;
+  try {
+    [totals, people] = await Promise.all([
+      ask({ outStatistics: JSON.stringify([stat("count", "objectid", "n"), stat("min", "created_date", "first"), stat("max", "created_date", "last")]) }),
+      // One group per sender: the count of groups is the count of people, and no name leaves the server's answer for the page.
+      ask({ groupByFieldsForStatistics: "created_user", outStatistics: JSON.stringify([stat("count", "objectid", "n")]) }),
+    ]);
+  } catch (e) {
+    if (!current()) return;
+    body.removeAttribute("aria-busy");
+    body.innerHTML = `<p class="bad">The submissions could not be counted: ${h(lowerFirst(e.message || String(e)))}</p>`;
+    // The status must not keep the last period's count when this one failed.
+    if (announce) $("formMetricsSays").textContent = "The submissions could not be counted.";
+    return;
+  }
+  if (!current()) return;
+  const a = totals?.features?.[0]?.attributes || {};
+  const n = Number(a.n) || 0;
+  const groups = people?.features || [];
+  // A record sent without signing in is tracked as `anonymous`, the name of the server's own anonymous principal
+  // (Principal.Anonymous), and an older one may have none: neither is a person to count.
+  const nobody = g => !g.attributes?.created_user || g.attributes.created_user === "anonymous";
+  const named = groups.filter(g => !nobody(g)).length;
+  const anonymous = groups.filter(nobody).reduce((sum, g) => sum + (Number(g.attributes?.n) || 0), 0);
+  // The day over its time, on purpose: in a quarter of the panel the two wrapped at the comma (review 31).
+  const when = v => {
+    const at = new Date(v);
+    if (!n || !Number.isFinite(v) || Number.isNaN(at.getTime())) return "—";
+    return `<span class="formmetricday">${h(at.toLocaleDateString(undefined, { dateStyle: "medium" }))}</span>
+      <span class="formmetrictime">${h(at.toLocaleTimeString(undefined, { timeStyle: "short" }))}</span>`;
+  };
+  body.removeAttribute("aria-busy");
+  body.innerHTML = `<dl class="formmetrics">
+      <div><dt>Total records</dt><dd>${num(n)}</dd></div>
+      <div><dt>Participants</dt><dd>${num(named)}</dd></div>
+      <div><dt>First submission</dt><dd class="formmetricwhen">${when(a.first)}</dd></div>
+      <div><dt>Last submission</dt><dd class="formmetricwhen">${when(a.last)}</dd></div>
+    </dl>
+    ${anonymous ? `<p class="hint">${anonymous === 1 ? "One record was sent without signing in; its sender is not counted in Participants."
+      : `${num(anonymous)} records were sent without signing in; their senders are not counted in Participants.`}</p>` : ""}
+    ${n ? "" : `<p class="hint">${range === "all" ? "No submissions yet. When someone sends the form, they are counted here."
+      : "No submissions in this period."}</p>`}`;
+  // Said when the reader chooses a period, not when the page opens: the counts are on the page to be read.
+  if (announce) $("formMetricsSays").textContent = (FORM_METRIC_SAYS[range] || FORM_METRIC_SAYS.all).replace("{0}", num(n));
 }
 
 /** The most submissions the results map draws, the latest first. */

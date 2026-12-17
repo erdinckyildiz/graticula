@@ -201,6 +201,35 @@ end on a phone, and Open the form says it opens a new tab. The thirtieth review 
 menu with them, and returned *accept with minors*: a phone menu's links are now 44 px as its buttons are, and a sheet
 opened above its summary is no taller than the bottom sheet's 60 % of the screen.
 
+### 5.5 Overview counts what the form has collected *(step 4, 2026-12-18)*
+
+Survey123's Overview page opens with the survey's counts — its records, the people who sent them, and when the first
+and the last arrived — over a period chosen above them. A form's Overview here gains a **Submissions** panel above the
+Form panel: a **Sent in** period — All time, Last 7 days, Last 30 days, Last 12 months — and four counts, **Total
+records**, **Participants**, **First submission** and **Last submission**. They are read from the layer Data reads, so
+a member given only the Inbox's submissions counts only those, and the panel says so; and not through Data's filter,
+because Overview says what the form has and Data and Analyze what the filter keeps. Participants is the number of
+distinct `created_user` values, counted from a group-by answer, so no sender's name reaches the page.
+
+**INFERRED (f).** A record sent without signing in is tracked as `anonymous` — the name of the server's own anonymous
+principal — and Participants does not count it as a person; a hint under the counts says how many such records there
+are. The presets are Survey123-like rather than Survey123's list, and there is no custom range yet: Data's filter has
+one.
+
+**Found on the way.** An item's *No summary yet* sentence was a frame with a fragment put into it, so the translation
+matched the frame and left the fragment English on every item page in every language; each sentence is now whole. A
+form layer without a location was called `table`, a lone lower-case word the translation catalog takes for a value; it
+is now *table without a location*.
+
+**Reviews.** The thirty-first review returned *rework* with three majors. The status said the same words for every
+period, so a reader who chose another period with the same count heard nothing, and a failed count left the last one
+standing; it now names the period, is said only when one is chosen, and says so when the count fails. A date wrapped at
+its comma in a quarter of the panel, so each is now a day over its time. And the Turkish hint made a tile's name its
+subject; it was rewritten in every language, the Arabic with its count after a colon so no plural is needed. Its minors
+were taken too, with one it saw outside the panel: a service's long name widened a phone's page, and now wraps. The
+thirty-second review measured them repaired and returned *ship*, with two minors taken: the count shrinks less on a
+phone, and the Turkish for *at any time* is *şimdiye kadar*.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -219,7 +248,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(e) above, for the owner's confirmation.
+- INFERRED (a)–(f) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
