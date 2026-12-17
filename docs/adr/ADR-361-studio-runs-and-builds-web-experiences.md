@@ -421,6 +421,22 @@ read in §4, and grows as each widget is built.
     **Not done:** Living Atlas, which is Esri's content; addresses on other servers, which the page's content policy
     forbids; shapefile zips; renaming an added layer (`disableRenaming`) and exporting it (`disableExport`,
     `notAllowedExportFormat`); and `displayedItemTypeCategories`.
+31. **Directions.** *(Added 2026-12-18.)* **Directions** (format §5.22) follows a map. A reader gives two stops or
+    more — typed as a coordinate in any form Coordinate Conversion reads, typed as the name of something drawn on the
+    map, or chosen on the map by a click or by Enter on it for its centre — and the route is solved by this
+    organisation's route service ([ADR-322](ADR-322-a-network-analysis-service-over-a-line-layer.md)'s `NAServer`,
+    found as `helperServices.route`). The experience's route utility names a role rather than a server: one of this
+    server's own route layers is used as named, and any other — Esri's world route, which every surveyed utility
+    names — is answered by the organisation's *(INFERRED (ii))*. The route is drawn with its stops numbered, its length
+    and time said, and its steps listed; a step marks and goes to its part. The steps are asked for in English and
+    each is a sentence the page translates, its street set apart so a Latin name reads whole in Arabic. A name
+    matched by several things asks which; a missing or unknown stop is refused at its field. Stops are added (up to
+    ten), removed and reversed; the route is cleared. Names are looked up among the features drawn on the map, not
+    by a geocoder, which this server does not have, nor by the widget's own search sources *(INFERRED (jj))*. The
+    builder sets the units and says which route service the page will use, or that the organisation has none. Where
+    it has none, the reader is told so. **Not done:** the widget's search sources (`searchConfig`), saving a route
+    (`enableRouteSaving`), travel modes and barriers, preset stops chosen in the builder (they are read when the
+    experience has them), and printing the directions.
 
 ## 6. Consequences
 
@@ -620,7 +636,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(hh) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(jj) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

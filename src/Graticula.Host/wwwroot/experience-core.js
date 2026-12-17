@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -321,6 +321,7 @@
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
     swipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18M9 12h-3M15 12h3"/>',
+    directions: '<path d="M6 20V9a3 3 0 0 1 3-3h9"/><path d="M15 3l3 3-3 3"/><circle cx="6" cy="20" r="1.5"/>',
     adddata: '<path d="M12 4v10M7 9l5-5 5 5"/><path d="M4 15v4h16v-4"/>',
     convert: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     mylocation: '<path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
@@ -350,7 +351,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -421,7 +422,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -1027,6 +1028,83 @@
     const [lat, lon] = (a.hemi && "EW".includes(a.hemi)) || (b.hemi && "NS".includes(b.hemi)) ? [b.v, a.v] : [a.v, b.v];
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
     return [lat, lon];
+  }
+
+  /**
+   * A Directions' choices (format §5.22): the route service its experience names (`routeConfig.useUtility`, read
+   * from the experience's `utilities`), its units, and the stops it starts with. Where the utility is the
+   * organisation's (`source: "org"`) or on another server, the page uses this organisation's own route service
+   * instead (INFERRED (ii)), as the utility names a role rather than a server.
+   */
+  function directionsOptions(widget, experience) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const route = isObject(c.routeConfig) ? c.routeConfig : {};
+    const id = isObject(route.useUtility) ? route.useUtility.utilityId : null;
+    const all = isObject(experience && experience.utilities) ? experience.utilities : {};
+    const utility = id && isObject(all[id]) ? all[id] : null;
+    const point = p => (isObject(p) && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)) ? { x: Number(p.x), y: Number(p.y), name: typeof p.name === "string" ? p.name : "" } : null);
+    return { utility: utility ? { id, url: typeof utility.url === "string" ? utility.url : "", org: utility.source === "org" } : null,
+      imperial: c.unit === "imperial", start: point(route.presetStart), end: point(route.presetEnd) };
+  }
+
+  /**
+   * The route service a Directions solves with: its utility's, where that is a route layer of this server and not the
+   * organisation's; else the organisation's (`helperServices.route`); else none.
+   */
+  function routeServiceUrl(utility, helper, origin) {
+    const own = u => { try { return new URL(u, origin).origin === new URL(origin).origin; } catch (e) { return false; } };
+    const clean = u => String(u || "").trim().replace(/\/+$/, "").replace(/\/solve$/i, "");
+    if (utility && !utility.org && utility.url && own(utility.url) && /\/NAServer\/[^/]+$/i.test(clean(utility.url))) return clean(new URL(utility.url, origin).href);
+    return helper && own(helper) ? clean(new URL(helper, origin).href) : null;
+  }
+
+  /** A route's stops as the solve takes them: points in WGS 84, each named; null with fewer than two. */
+  function routeStops(stops) {
+    const real = (Array.isArray(stops) ? stops : []).filter(s => isObject(s) && Number.isFinite(s.x) && Number.isFinite(s.y));
+    if (real.length < 2) return null;
+    return { spatialReference: { wkid: 4326 },
+      features: real.map((s, i) => ({ geometry: { x: s.x, y: s.y, spatialReference: { wkid: 4326 } }, attributes: { Name: String(s.name || `Stop ${i + 1}`), RouteName: "Route" } })) };
+  }
+
+  /** The sentences the route service writes, in English, each a key the page translates (ADR-322's directions). */
+  const ROUTE_SENTENCES = Object.freeze(["Start at {0}", "Finish at {0}", "Continue on {0}", "Make a U-turn on {0}",
+    "Bear right on {0}", "Bear left on {0}", "Turn right on {0}", "Turn left on {0}", "Go north on {0}", "Go northeast on {0}",
+    "Go east on {0}", "Go southeast on {0}", "Go south on {0}", "Go southwest on {0}", "Go west on {0}", "Go northwest on {0}"]);
+
+  /**
+   * A step's sentence as the page shows it: where it is one of ROUTE_SENTENCES, its street or place set apart from
+   * the words around it (U+2066…U+2069), so a Latin name stays whole in a right-to-left translation and the page's
+   * translator still knows the sentence. Any other sentence is kept as it came.
+   */
+  function routeSentence(text) {
+    const s = String(text || "");
+    for (const key of ROUTE_SENTENCES) {
+      const [before, after] = key.split("{0}");
+      if (s.length > before.length + after.length && s.startsWith(before) && s.endsWith(after)) {
+        return before + "\u2066" + s.slice(before.length, s.length - after.length).replace(/[\u2066\u2069]/g, "") + "\u2069" + after;
+      }
+    }
+    return s;
+  }
+
+  /**
+   * A solved route read for the reader: its length in kilometres and time in minutes, its line, and each step with
+   * its text, length, time and line (WGS 84). Null when the answer holds no route.
+   */
+  function routeSteps(answer) {
+    const route = answer && answer.routes && Array.isArray(answer.routes.features) ? answer.routes.features[0] : null;
+    if (!isObject(route)) return null;
+    const a = isObject(route.attributes) ? route.attributes : {};
+    const dir = Array.isArray(answer.directions) && isObject(answer.directions[0]) ? answer.directions[0] : {};
+    const summary = isObject(dir.summary) ? dir.summary : {};
+    const km = Number.isFinite(Number(a.Total_Kilometers)) ? Number(a.Total_Kilometers) : Number(summary.totalLength) || 0;
+    const minutes = Number.isFinite(Number(a.Total_Minutes)) ? Number(a.Total_Minutes) : Number(summary.totalTime) || 0;
+    const steps = (Array.isArray(dir.features) ? dir.features : []).filter(isObject).map(f => {
+      const s = isObject(f.attributes) ? f.attributes : {};
+      return { text: String(s.text || ""), km: Number(s.length) || 0, minutes: Number(s.time) || 0, maneuver: String(s.maneuverType || ""),
+        paths: isObject(f.geometry) && Array.isArray(f.geometry.paths) ? f.geometry.paths : [] };
+    });
+    return { km, minutes, paths: isObject(route.geometry) && Array.isArray(route.geometry.paths) ? route.geometry.paths : [], steps };
   }
 
   /** A Coordinate Conversion's choices (format §5.20): the notations it shows, in its order, and the scale it zooms to. */
@@ -1653,7 +1731,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

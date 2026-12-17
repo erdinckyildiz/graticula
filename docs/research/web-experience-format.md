@@ -435,6 +435,17 @@ the scope's name where it is not empty (28 of 176). `disableAddBySearch` (1), `d
 `displayedItemTypeCategories` (2) shape what an added layer offers; `placeholderText` (4) is shown before anything
 is added.
 
+### 5.22 Directions (`arcgis/directions`)
+
+70 in the public survey, 8 distinct. It follows a map (8). `routeConfig.useUtility.utilityId` names an entry of the
+experience's `utilities`, `{ id, type: "ROUTING", name: "route", label, url, source }` — Esri's world route with
+`source: "org"` in every one read, the organisation's helper as it stood when the experience was made.
+`routeConfig.presetStart` and `presetEnd` are stops it opens with (null in all three that have them). `searchConfig`
+lists where a stop is looked up: `dataConfig[]` entries, each a geocoder (`searchServiceType: "GeocodeService"`,
+`useUtility`, `singleLineFieldName`, `countryCode`) or a feature layer (`"FeatureService"`, `useDataSource`,
+`searchFields`, `displayFields`, `searchExact`, `searchInCurrentMapExtent`). `unit` is `imperial` in 2;
+`enableRouteSaving` (false in 3) and `showRuntimeLayers` complete it.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

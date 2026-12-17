@@ -186,7 +186,29 @@
   .xbAddDrop { outline: 2px dashed var(--primary); outline-offset: 2px; }
   .xbAdd .xbFieldError { color: var(--danger, #a5342a); }
   .xbAdd .xbFieldError[hidden] { display: none; }
-  body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint, .xbAdd) { padding-block-end: 64px; }
+  .xbDir { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .xbDir p, .xbDir form, .xbDir ol { margin: 0; }
+  .xbDirForm { display: flex; flex-direction: column; gap: 6px; }
+  .xbDirStops { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .xbDirStops li { display: flex; flex-direction: column; gap: 2px; }
+  .xbDirRow { display: flex; gap: 6px; }
+  .xbDirRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
+  .xbDir input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbDir button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbDir button[aria-pressed="true"], .xbDir .xbDirGo { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbDir button:disabled { cursor: default; opacity: .7; }
+  .xbDirActs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbDirGo { margin-inline-start: auto; }
+  .xbDir .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
+  .xbDir .xbFieldError[hidden], .xbDirChoices[hidden], .xbDirOut[hidden] { display: none; }
+  .xbDirChoices { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .xbDirHead { font-size: 14px; margin: 4px 0; }
+  .xbDirSteps { padding-inline-start: 22px; display: flex; flex-direction: column; gap: 2px; }
+  .xbDir .xbDirStep { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 4px; color: inherit; }
+  .xbDirStep > span { unicode-bidi: isolate; }
+  .xbDir .xbDirStep[aria-current] { background: var(--light-300, #eef2f6); font-weight: 600; }
+  .xbDir .xbHint { margin: 0; }
+  body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint, .xbAdd, .xbDir) { padding-block-end: 64px; }
   .xbConvSays { margin: 0; color: var(--dark-800); }
   .xbConvOut { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .xbConvOut[hidden] { display: none; }

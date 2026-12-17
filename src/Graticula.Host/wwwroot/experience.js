@@ -2315,6 +2315,313 @@
     }
   }
 
+  /**
+   * A Directions (ADR-361 §5.31, format §5.22): stops typed as a coordinate or the name of something drawn on the map,
+   * or chosen on the map; a route solved by this organisation's route service (ADR-322), drawn on the map with its
+   * length and time; and its steps, each going to its part of the route. Nothing is saved.
+   */
+  DRAW["arcgis/directions"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/directions");
+    const o = X.directionsOptions(w, state.raw);
+    const uid = `xbDir${++directionsCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbDir";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Directions"));
+    wrap.innerHTML = `<form class="xbDirForm" novalidate><ol class="xbDirStops"></ol>
+        <p class="xbHint" id="${uid}-h">${h(t("A coordinate, such as 39.92, 32.85, or the name of something on the map."))}</p>
+        <p class="xbDirActs"><button type="button" data-dir="add">${h(t("Add a stop"))}</button><button type="button" data-dir="reverse">${h(t("Reverse"))}</button>
+        <button type="submit" class="xbDirGo">${h(t("Get directions"))}</button></p></form>
+      <p class="xbDirSays" role="status" aria-live="polite"></p>
+      <div class="xbDirOut" hidden><p class="xbDirSum"></p><h3 class="xbDirHead" tabindex="-1">${h(t("Steps"))}</h3><ol class="xbDirSteps"></ol>
+        <p><button type="button" data-dir="clear">${h(t("Clear the route"))}</button></p></div>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbDirSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      directionsTool(o, ctx, wrap, uid);
+    });
+  };
+  let directionsCount = 0;
+  /** The organisation's route service, asked for once per page. */
+  let routeHelper = null;
+
+  /** Directions on one drawn map. */
+  function directionsTool(o, ctx, wrap, uid) {
+    const form = wrap.querySelector(".xbDirForm"), list = wrap.querySelector(".xbDirStops"), says = wrap.querySelector(".xbDirSays");
+    const out = wrap.querySelector(".xbDirOut"), stepsList = wrap.querySelector(".xbDirSteps"), go = wrap.querySelector(".xbDirGo");
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView(), proj = view.getProjection();
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    // Lengths as Near Me says them; metres and feet below a kilometre or a tenth of a mile.
+    const lengthText = km => {
+      const metres = km * 1000;
+      const unit = o.imperial ? (metres < 160.9344 ? "feet" : "miles") : (metres < 1000 ? "meters" : "kilometers");
+      const [symbol, size] = D.LENGTH_UNITS[unit] || D.LENGTH_UNITS.kilometers;
+      return `${(metres / size).toLocaleString(lang, { maximumFractionDigits: unit === "meters" || unit === "feet" ? 0 : 1 })} ${symbol}`;
+    };
+    // The route's length and time, each a sentence of its own, so each is translated whole.
+    const lengthSentence = km => t("It is {0} long.", lengthText(km));
+    const timeSentence = minutes => {
+      const m = Math.max(1, Math.round(minutes));
+      if (m < 60) return m === 1 ? t("It takes about 1 minute.") : t("It takes about {0} minutes.", m.toLocaleString(lang));
+      return t("It takes about {0} h {1} min.", Math.floor(m / 60).toLocaleString(lang), (m % 60).toLocaleString(lang));
+    };
+
+    const stopsLayer = new ol.source.Vector(), routeLayer = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: routeLayer, zIndex: 70, style: f => f.get("step")
+      ? new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#ffb000", width: 9 }) })
+      : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#fff", width: 8 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#0b62a4", width: 5 }) })] }));
+    ctx.map.addLayer(new ol.layer.Vector({ source: stopsLayer, zIndex: 73, style: f => new ol.style.Style({
+      image: new ol.style.Circle({ radius: 10, fill: new ol.style.Fill({ color: "#0b62a4" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }),
+      text: new ol.style.Text({ text: String(f.get("n")), fill: new ol.style.Fill({ color: "#fff" }), font: ["bold", "11px", "sans-serif"].join(" ") }) }) }));
+
+    const blank = () => ({ text: "", point: null });
+    const from = p => (p ? { text: p.name || X.coordinateFormats(p.y, p.x, "en").dd, point: p } : blank());
+    let stops = [from(o.start), from(o.end)];
+    const nameOf = i => (i === 0 ? t("From") : i === stops.length - 1 ? t("To") : t("Stop {0}", i + 1));
+
+    const mark = () => {
+      stopsLayer.clear();
+      stops.forEach((s, i) => { if (s.point) { const f = new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([s.point.x, s.point.y], proj))); f.set("n", i + 1); stopsLayer.addFeature(f); } });
+    };
+    const unsay = input => { input.removeAttribute("aria-invalid"); input.setAttribute("aria-describedby", `${uid}-h`); const e = input.closest("li").querySelector(".xbFieldError"); e.hidden = true; e.textContent = ""; };
+    const refuse = (i, text) => {
+      const li = list.children[i], input = li.querySelector("input"), e = li.querySelector(".xbFieldError");
+      e.textContent = text; e.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", [e.id, uid + "-h"].join(" "));
+    };
+    const draw = focusAt => {
+      list.replaceChildren(...stops.map((s, i) => {
+        const li = document.createElement("li");
+        const id = `${uid}-s${i}`;
+        li.innerHTML = `<label for="${id}"></label><span class="xbDirRow"><input id="${id}" type="text" dir="auto" autocomplete="off" aria-describedby="${uid}-h">
+          <button type="button" data-dir="pick" aria-pressed="false"></button>${stops.length > 2 ? `<button type="button" data-dir="remove"></button>` : ""}</span>
+          <span class="xbFieldError" id="${id}-e" hidden></span><span class="xbDirChoices" hidden></span>`;
+        li.querySelector("label").textContent = nameOf(i);
+        const input = li.querySelector("input");
+        input.value = s.text;
+        input.dataset.i = String(i);
+        input.addEventListener("input", () => { stops[i] = { text: input.value, point: null }; unsay(input); li.querySelector(".xbDirChoices").hidden = true; mark(); });
+        const pick = li.querySelector('[data-dir="pick"]');
+        pick.textContent = t("Choose on map");
+        pick.setAttribute("aria-label", t("Choose {0} on the map", nameOf(i)));
+        const rm = li.querySelector('[data-dir="remove"]');
+        if (rm) { rm.textContent = t("Remove"); rm.setAttribute("aria-label", t("Remove {0}", nameOf(i))); }
+        return li;
+      }));
+      wrap.querySelector('[data-dir="add"]').disabled = stops.length >= 10;
+      mark();
+      if (focusAt !== undefined) list.children[Math.min(focusAt, stops.length - 1)].querySelector("input").focus();
+    };
+    draw();
+
+    // ---- choosing a stop on the map, as Coordinate Conversion chooses a point: a click, or Enter on the map for its centre
+    let picking = null;
+    const stopPick = () => {
+      if (picking) { ctx.map.un("singleclick", picking.handler); setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); }
+      for (const b of list.querySelectorAll('[data-dir="pick"]')) b.setAttribute("aria-pressed", "false");
+      ctx.map.getTargetElement().style.cursor = "";
+      const was = picking;
+      picking = null;
+      return was;
+    };
+    const chosen = (i, coordinate) => {
+      const [x, y] = ol.proj.toLonLat(coordinate, proj);
+      stops[i] = { text: X.coordinateFormats(y, x, "en").dd, point: { x, y, name: "" } };
+      draw();
+      const b = list.children[i].querySelector('[data-dir="pick"]');
+      b.focus();
+      say(t("{0} is set on the map.", nameOf(i)));
+    };
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!picking || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape") { e.preventDefault(); const was = stopPick(); say(t("Choosing a point is stopped.")); list.children[was.i]?.querySelector('[data-dir="pick"]').focus(); }
+      else if (e.key === "Enter") { e.preventDefault(); const was = stopPick(); chosen(was.i, view.getCenter()); }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); say(t("Choosing a point is stopped.")); } });
+
+    // ---- a typed stop: a coordinate, else something drawn on the map whose text holds it
+    const places = text => {
+      const want = text.toLocaleLowerCase(lang);
+      const hits = [];
+      for (const l of ctx.layers.values()) {
+        const src = l.source || l.features;
+        if (!src || !l.layer || !l.layer.getVisible()) continue;
+        for (const f of src.getFeatures()) {
+          const g = f.getGeometry();
+          if (!g) continue;
+          const props = f.getProperties();
+          const value = Object.entries(props).find(([k, v]) => k !== "geometry" && typeof v === "string" && v.toLocaleLowerCase(lang).includes(want));
+          if (!value) continue;
+          const c = g.getType() === "Point" ? g.getCoordinates() : ol.extent.getCenter(g.getExtent());
+          const [x, y] = ol.proj.toLonLat(c, proj);
+          hits.push({ x, y, name: value[1], layer: l.op.title || "" });
+          if (hits.length >= 6) return hits;
+        }
+      }
+      return hits;
+    };
+    const resolve = i => {
+      const s = stops[i];
+      if (s.point) return true;
+      const text = s.text.trim();
+      if (!text) { refuse(i, t("Enter {0}, or choose it on the map.", nameOf(i))); return false; }
+      const c = X.parseCoordinate(text);
+      if (c) { stops[i] = { text, point: { x: c[1], y: c[0], name: "" } }; return true; }
+      const hits = places(text);
+      if (hits.length === 1) { stops[i] = { text, point: hits[0] }; return true; }
+      if (!hits.length) { refuse(i, t("Nothing on the map is called {0}. Type a coordinate, or choose the place on the map.", text)); return false; }
+      // More than one: the reader chooses, and nothing is solved until then.
+      const box = list.children[i].querySelector(".xbDirChoices");
+      box.replaceChildren(Object.assign(document.createElement("span"), { className: "xbHint", textContent: t("Which one?") }),
+        ...hits.map(hp => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "xbDirChoice";
+          b.setAttribute("translate", "no");
+          b.setAttribute("dir", "auto");
+          b.textContent = hp.layer ? `${hp.name} · ${hp.layer}` : hp.name;
+          b.addEventListener("click", () => { stops[i] = { text: hp.name, point: hp }; draw(); list.children[i].querySelector("input").focus(); say(t("{0} is set.", nameOf(i))); });
+          return b;
+        }));
+      box.hidden = false;
+      return null;
+    };
+
+    const clearRoute = () => { routeLayer.clear(); stepsList.replaceChildren(); out.hidden = true; };
+    const helper = async () => {
+      if (routeHelper === null) {
+        try { const self = await Dash.api(`${location.origin}/sharing/rest/portals/self`, { f: "json" }); routeHelper = (self.helperServices && self.helperServices.route && self.helperServices.route.url) || ""; }
+        catch { routeHelper = ""; }
+      }
+      return routeHelper;
+    };
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      stopPick();
+      for (const input of list.querySelectorAll("input")) unsay(input);
+      const states = stops.map((s, i) => resolve(i));
+      if (states.some(x => x === false)) {
+        const first = states.indexOf(false);
+        say(t("Some stops could not be read."));
+        list.children[first].querySelector("input").focus();
+        return;
+      }
+      if (states.some(x => x === null)) {
+        const first = states.indexOf(null);
+        say(t("More than one place matches {0}. Choose one.", nameOf(first)));
+        list.children[first].querySelector(".xbDirChoice").focus();
+        return;
+      }
+      mark();
+      const url = X.routeServiceUrl(o.utility, await helper(), location.origin);
+      if (!url) { say(t("This organization has no route service. An administrator can choose one under Network services.")); return; }
+      say(t("Finding the route…"));
+      go.disabled = true;
+      let answer;
+      try {
+        answer = await Dash.api(`${url}/solve`, { f: "json", stops: JSON.stringify(X.routeStops(stops.map(s => s.point && { ...s.point, name: s.point.name || s.text.trim() }))),
+          returnDirections: "true", returnRoutes: "true", outSR: "4326", directionsLanguage: "en", directionsLengthUnits: "esriNAUKilometers" }, { method: "POST" });
+      } catch (err) {
+        go.disabled = false;
+        clearRoute();
+        say(t("No route was found between these stops."), err && err.message ? t("The route service said: {0}", err.message) : "");
+        return;
+      }
+      go.disabled = false;
+      const r = X.routeSteps(answer);
+      clearRoute();
+      if (!r || !r.paths.length) { say(t("No route was found between these stops.")); return; }
+      const line = new ol.Feature(new ol.geom.MultiLineString(r.paths).transform("EPSG:4326", proj));
+      routeLayer.addFeature(line);
+      view.fit(line.getGeometry().getExtent(), { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
+      for (const [i, step] of r.steps.entries()) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "xbDirStep";
+        b.dataset.step = String(i);
+        const text = document.createElement("span");
+        text.textContent = X.routeSentence(step.text);
+        b.append(text);
+        if (step.km > 0) { const len = document.createElement("span"); len.className = "xbHint"; len.textContent = lengthText(step.km); b.append(" ", len); }
+        li.append(b);
+        stepsList.append(li);
+      }
+      out.hidden = false;
+      out.querySelector(".xbDirSum").replaceChildren(...[lengthSentence(r.km), timeSentence(r.minutes)].flatMap((x, i) => {
+        const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp];
+      }));
+      stepsList.onclick = ev => {
+        const b = ev.target.closest(".xbDirStep");
+        if (!b) return;
+        const step = r.steps[Number(b.dataset.step)];
+        for (const x of stepsList.querySelectorAll("[aria-current]")) x.removeAttribute("aria-current");
+        b.setAttribute("aria-current", "step");
+        for (const f of routeLayer.getFeatures().filter(f => f.get("step"))) routeLayer.removeFeature(f);
+        const paths = step.paths.length ? step.paths : null;
+        if (paths) {
+          const f = new ol.Feature(new ol.geom.MultiLineString(paths).transform("EPSG:4326", proj));
+          f.set("step", true);
+          routeLayer.addFeature(f);
+          view.fit(f.getGeometry().getExtent(), { padding: [64, 64, 64, 64], maxZoom: 17, duration: 300 });
+        } else {
+          const at = step.maneuver === "esriDMTStop" ? stops[stops.length - 1].point : stops[0].point;
+          if (at) view.animate({ center: ol.proj.fromLonLat([at.x, at.y], proj), zoom: Math.max(view.getZoom() || 0, 15), duration: 300 });
+        }
+      };
+      say(t("Route found."), lengthSentence(r.km), timeSentence(r.minutes), r.steps.length === 1 ? t("It has 1 step.") : t("It has {0} steps.", r.steps.length.toLocaleString(lang)));
+    });
+
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button[data-dir]");
+      if (!b) return;
+      const li = b.closest(".xbDirStops > li");
+      const i = li ? [...list.children].indexOf(li) : -1;
+      const act = b.dataset.dir;
+      if (act === "pick") {
+        const was = stopPick();
+        if (was && was.i === i) { say(t("Choosing a point is stopped.")); return; }
+        b.setAttribute("aria-pressed", "true");
+        ctx.map.getTargetElement().style.cursor = "crosshair";
+        say(t("Click on the map for {0}, or press Enter on it to use its centre.", nameOf(i)));
+        picking = { i, handler: ev => { stopPick(); chosen(i, ev.coordinate); } };
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking.handler);
+      } else if (act === "remove") {
+        stopPick();
+        const name = nameOf(i);
+        stops.splice(i, 1);
+        draw(i);
+        say(t("{0} is removed.", name));
+      } else if (act === "add") {
+        stopPick();
+        stops.splice(stops.length - 1, 0, blank());
+        draw(stops.length - 2);
+        say(t("{0} is added.", nameOf(stops.length - 2)));
+      } else if (act === "reverse") {
+        stopPick();
+        stops.reverse();
+        draw();
+        say(t("The stops are reversed."));
+      } else if (act === "clear") {
+        stopPick();
+        clearRoute();
+        stops = [blank(), blank()];
+        draw(0);
+        say(t("The route is cleared."));
+      }
+    });
+  }
+
   /** The farthest a Near Me searches, in metres: half the earth's circumference. */
   const NEAR_MAX = 20037508;
 

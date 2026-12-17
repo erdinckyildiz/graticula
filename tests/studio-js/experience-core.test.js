@@ -773,3 +773,42 @@ test("a CSV's points are found by its column names, its separator by its header"
   assert.equal(X.csvPoints("a,b\n1,2\n"), null, "no latitude column");
   assert.equal(X.csvPoints("lat,lon\n95,10\n").rows.length, 0, "out of range is skipped");
 });
+
+test("a Directions reads its route utility, units and preset stops", () => {
+  const exp = { utilities: { utility_2: { id: "utility_2", type: "ROUTING", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", source: "org" } } };
+  const o = X.directionsOptions({ config: { unit: "imperial", routeConfig: { useUtility: { utilityId: "utility_2" }, presetStart: { x: 32.8, y: 39.9, name: "Home" }, presetEnd: null } } }, exp);
+  assert.deepEqual(o, { utility: { id: "utility_2", url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", org: true }, imperial: true,
+    start: { x: 32.8, y: 39.9, name: "Home" }, end: null });
+  assert.deepEqual(X.directionsOptions({}, {}), { utility: null, imperial: false, start: null, end: null });
+});
+
+test("a Directions solves with its own server's route layer, else the organisation's", () => {
+  const o = "https://gis.example", helper = "https://gis.example/rest/services/Network/streets/NAServer/Route";
+  assert.equal(X.routeServiceUrl({ url: "https://gis.example/rest/services/Network/other/NAServer/Route/solve", org: false }, helper, o), "https://gis.example/rest/services/Network/other/NAServer/Route");
+  assert.equal(X.routeServiceUrl({ url: "https://route.arcgis.com/arcgis/rest/services/World/Route/NAServer/Route_World", org: true }, helper, o), helper);
+  assert.equal(X.routeServiceUrl({ url: "https://gis.example/rest/services/Network/other/NAServer/Route", org: true }, helper, o), helper, "the organisation's is a role, not a server");
+  assert.equal(X.routeServiceUrl(null, null, o), null);
+  assert.equal(X.routeServiceUrl(null, "https://elsewhere.example/NAServer/Route", o), null);
+});
+
+test("a route's stops are named points, two at least", () => {
+  assert.equal(X.routeStops([{ x: 1, y: 2 }]), null);
+  const s = X.routeStops([{ x: 32.8, y: 39.9, name: "A" }, { x: NaN, y: 1 }, { x: 32.9, y: 39.95 }]);
+  assert.deepEqual(s.features.map(f => [f.geometry.x, f.attributes.Name]), [[32.8, "A"], [32.9, "Stop 2"]]);
+});
+
+test("a solved route is read as its length, time and steps", () => {
+  const r = X.routeSteps({ routes: { features: [{ attributes: { Total_Kilometers: 7.86, Total_Minutes: 11.8 }, geometry: { paths: [[[0, 0], [1, 1]]] } }] },
+    directions: [{ features: [{ attributes: { text: "Start at A", length: 0, time: 0, maneuverType: "esriDMTDepart" } },
+      { attributes: { text: "Turn right on 4. Cadde", length: 1.2, time: 1.5, maneuverType: "esriDMTTurnRight" }, geometry: { paths: [[[0, 0], [0, 1]]] } }] }] });
+  assert.equal(r.km, 7.86); assert.equal(r.minutes, 11.8); assert.equal(r.steps.length, 2);
+  assert.deepEqual(r.steps[1], { text: "Turn right on 4. Cadde", km: 1.2, minutes: 1.5, maneuver: "esriDMTTurnRight", paths: [[[0, 0], [0, 1]]] });
+  assert.equal(X.routeSteps({}), null);
+  assert.ok(X.ROUTE_SENTENCES.includes("Go northwest on {0}"));
+});
+
+test("a step's street is set apart, so it reads whole in Arabic", () => {
+  assert.equal(X.routeSentence("Turn right on 4. Cadde"), "Turn right on \u20664. Cadde\u2069");
+  assert.equal(X.routeSentence("Start at \u206639.93° N\u2069"), "Start at \u206639.93° N\u2069");
+  assert.equal(X.routeSentence("Sağa dönün: 4. Cadde"), "Sağa dönün: 4. Cadde", "a sentence it does not know is kept");
+});

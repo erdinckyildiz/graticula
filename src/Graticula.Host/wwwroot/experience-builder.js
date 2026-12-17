@@ -69,6 +69,7 @@
       { kind: "arcgis/my-location", name: "My location", icon: "mylocation", w: 18, h: 12 },
       { kind: "arcgis/coordinate-conversion", name: "Coordinate conversion", icon: "convert", w: 26, h: 50 },
       { kind: "common/add-data", name: "Add data", icon: "adddata", w: 24, h: 50 },
+      { kind: "arcgis/directions", name: "Directions", icon: "directions", w: 26, h: 60 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -83,7 +84,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -122,6 +123,8 @@
       // server's (format §5.21).
       case "common/add-data": return { itemCategoriesInfo: [["MY_CONTENT", true], ["MY_GROUP", true], ["MY_ORGANIZATION", true], ["PUBLIC", true], ["LIVING_ATLAS", false]]
         .map(([type, enabled]) => ({ id: type, type, enabled, customLabel: "" })), placeholderText: "" };
+      // No route utility: the page uses this organisation's route service (format §5.22, INFERRED (ii)).
+      case "arcgis/directions": return { routeConfig: { presetStart: null, presetEnd: null }, searchConfig: { dataConfig: [] } };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -1285,6 +1288,12 @@
             `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one stays shown. Readers can type degrees, UTM, MGRS or USNG whether they are shown or not."))}</p></fieldset>`
           + field("xbSetCcScale", "Zoom scale", `<select id="xbSetCcScale">${options(scales, o.scale)}</select>`, "The scale a typed place is shown at.");
       }
+      if (kind === "arcgis/directions") {
+        const o = X.directionsOptions(w, raw());
+        body += field("xbSetDirUnits", "Units", `<select id="xbSetDirUnits">${options([["metric", t("Kilometres and metres")], ["imperial", t("Miles and feet")]], o.imperial ? "imperial" : "metric")}</select>`)
+          + `<p class="xbHint" id="xbDirRoute">${h(t("Routes are found by this organization's route service."))}</p>`
+          + `<p class="xbHint">${h(t("Readers type a coordinate or the name of something on the map, or choose the place on the map. Nothing is saved."))}</p>`;
+      }
       if (kind === "arcgis/draw") {
         const o = X.drawOptions(w);
         const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
@@ -1476,6 +1485,16 @@
     on("xbSetSwOn", "change", el => { styleOf().defaultActivation = el.checked; });
     if (kind === "arcgis/swipe") fillSwipeLayers(w);
     on("xbSetLcScale", "change", el => { w.config.zoomScale = Number(el.value); });
+    on("xbSetDirUnits", "change", el => { w.config.unit = el.value; });
+    // Which route service the page will use, said where the author can act on it.
+    if ($("xbDirRoute")) page.api("/sharing/rest/portals/self", { f: "json" }).then(self => {
+      const o = X.directionsOptions(w, raw());
+      const url = X.routeServiceUrl(o.utility, self && self.helperServices && self.helperServices.route && self.helperServices.route.url, location.origin);
+      const at = $("xbDirRoute");
+      if (!at) return;
+      at.textContent = url ? t("Routes are found by {0}.", decodeURIComponent(url.split("/rest/services/")[1] || url))
+        : t("This organization has no route service yet. An administrator chooses one under Network services; until then readers are told so.");
+    }).catch(() => {});
     on("xbSetCcScale", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), zoomScale: Number(el.value) }; });
     // One notation stays shown; the order is the widget's, with any newly shown one put back in its place.
     for (const box of $("xbSettings").querySelectorAll("[data-cc-format]")) box.addEventListener("change", () => {
