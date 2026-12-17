@@ -184,6 +184,13 @@ input:disabled:not([type=file]):not([type=checkbox]):not([type=radio]):not([type
 .rating .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .rating .choice.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .rating .choice:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* ADR-362 §5.6: Rating as stars. Each is a 44 px target; the chosen one and those before it are filled. */
+.rating.stars .choices { gap: 2px; }
+.rating.stars .choice, .rating.stars .choice.on { border: 0; background: none; padding: 0; width: 44px; height: 44px; align-items: center; }
+.rating.stars svg { width: 32px; height: 32px; fill: none; stroke: var(--control-edge); stroke-width: 1.5; stroke-linejoin: round; }
+.rating.stars .choice.lit svg { fill: var(--accent); stroke: var(--accent); }
+.rating.stars .choice:hover svg { stroke: var(--accent); }
+@media (forced-colors: active) { .rating.stars svg { stroke: CanvasText; } .rating.stars .choice.lit svg { fill: Highlight; stroke: Highlight; } }
 
 input[type=range] { width: 100%; min-height: 44px; accent-color: var(--accent); }
 .range-row { display: flex; align-items: center; gap: 12px; }

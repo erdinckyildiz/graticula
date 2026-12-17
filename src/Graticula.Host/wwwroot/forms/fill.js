@@ -229,6 +229,9 @@
     var TR = {
         "This answer is required.": "Bu soru zorunlu.",
         "This answer is not allowed.": "Bu cevap kabul edilmiyor.",
+        "Enter an email address, such as name@example.com.": "name@example.com gibi bir e-posta adresi girin.",
+        "Enter a web address, such as example.com.": "example.com gibi bir web adresi girin.",
+        "Clear": "Temizle",
         "Enter a whole number.": "Tam sayı girin.",
         "Enter a number.": "Sayı girin.",
         "Enter a latitude between -90 and 90 and a longitude between -180 and 180.": "-90 ile 90 arasında bir enlem ve -180 ile 180 arasında bir boylam girin.",
@@ -1641,7 +1644,10 @@
             return t('Use the pattern ') + maskExample(parseMask(q.inputMask)) + '.';
         }
         if (q.constraint && !evalBool(q.constraint, inst, q, true, v)) {
-            return text(q.constraintMessages) || t('This answer is not allowed.');
+            // The designer leaves an Email's and a Website's message empty, so it is said in the reader's language.
+            var kind = q.type === 'text' ? addressKind(q) : null;
+            return text(q.constraintMessages) || (kind === 'email' ? t('Enter an email address, such as name@example.com.')
+                : kind === 'url' ? t('Enter a web address, such as example.com.') : t('This answer is not allowed.'));
         }
         return '';
     }
@@ -2210,11 +2216,21 @@
         };
     }
 
+    // An Email or a Website of the designer's, known by the rule it wrote (ADR-362 §5.6), or null.
+    function addressKind(q) {
+        var rule = String(q.constraint || '');
+        return rule.indexOf("regex(., '^[^@") === 0 ? 'email' : rule.indexOf("regex(., '^(https?://)?") === 0 ? 'url' : null;
+    }
+
     function textWidget(inst, q, id, describedBy) {
         if (q.inputMask && parseMask(q.inputMask)) { return maskedTextWidget(inst, q, id, describedBy); }
         var multi = has(q.appearance, 'multiline');
+        // The designer's Email and Website are text with a rule (ADR-362 §5.6); the rule asks the phone for the keyboard
+        // an address is typed on. The type stays text, so what was typed is kept as typed, not as the browser reads it.
+        var mode = addressKind(q);
         var input = multi ? el('textarea', { id: id, 'aria-describedby': describedBy, 'data-focus': 'input' })
-            : el('input', { type: 'text', id: id, 'aria-describedby': describedBy, 'data-focus': 'input' });
+            : el('input', { type: 'text', id: id, 'aria-describedby': describedBy, 'data-focus': 'input', inputmode: mode,
+                autocapitalize: mode ? 'off' : null, spellcheck: mode ? 'false' : null });
         input.value = current(inst, q);
         input.addEventListener('input', function () { setValue(inst, q, input.value); });
         return { node: input, controls: function () { return [input]; }, sync: function (ro) { syncInput(input, current(inst, q), ro); } };
@@ -2439,25 +2455,44 @@
         };
     }
 
+    // A star outline, filled by the label's lit class; drawn, so it needs no font.
+    function starMark() {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+        var path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z');
+        svg.appendChild(path);
+        return svg;
+    }
+
     function ratingWidget(inst, q, id) {
         var r = rangeParams(q);
-        var box = el('div', { class: 'choices', role: 'radiogroup' });
+        var box = el('div', { class: 'choices', role: 'radiogroup', 'aria-labelledby': id + '-label' });
         var radios = [];
         var lo = Math.min(r.start, r.end), hi = Math.max(r.start, r.end), step = Math.abs(r.step);
+        // Stars, as Survey123's Rating draws them, when the scale is ten whole steps or fewer; a longer or finer one keeps
+        // its numbers, which a row of stars could not be read from (ADR-362 §5.6). A star's value is its name, unseen.
+        var stars = step === 1 && lo === Math.round(lo) && hi - lo < 10;
         for (var v = lo; v <= hi + 1e-9; v += step) {
             var value = String(Math.round(v * 1e6) / 1e6);
             var radio = el('input', { type: 'radio', name: id, value: value, 'data-focus': 'opt-' + value });
             radio.addEventListener('change', (function (val) { return function () { setValue(inst, q, val); }; })(value));
             radios.push(radio);
-            box.appendChild(el('label', { class: 'choice' }, [radio, el('span', { text: value })]));
+            box.appendChild(el('label', { class: 'choice' }, stars
+                ? [radio, starMark(), el('span', { class: 'sr-only', text: value })] : [radio, el('span', { text: value })]));
         }
-        var wrap = el('div', { class: 'rating' }, [box]);
+        var wrap = el('div', { class: stars ? 'rating stars' : 'rating' }, [box]);
         return {
             node: wrap,
             controls: function () { return radios; },
             sync: function (ro) {
                 var cur = current(inst, q);
-                radios.forEach(function (rd) { rd.checked = rd.value === cur; rd.disabled = !!ro; rd.parentNode.classList.toggle('on', rd.checked); });
+                radios.forEach(function (rd) {
+                    rd.checked = rd.value === cur; rd.disabled = !!ro; rd.parentNode.classList.toggle('on', rd.checked);
+                    // Every star up to the chosen one is filled, so the row reads as the score.
+                    rd.parentNode.classList.toggle('lit', cur !== '' && Number(rd.value) <= Number(cur));
+                });
             }
         };
     }

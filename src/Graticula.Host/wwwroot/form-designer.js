@@ -33,10 +33,28 @@ const fdKey = row => { if (!fdKeys.has(row)) fdKeys.set(row, `r${++fdKeySeq}`); 
 /** Rows whose name the designer made from the label, and keeps making until somebody types a name. */
 const fdAutoNames = new WeakSet();
 
+/**
+ * What an Email and a Website question accept (ADR-362 §5.6): a text question with a rule, as XLSForm has no type for
+ * either. The rule is the type's mark — the designer knows the question by it — and the fill page reads it to offer the
+ * keyboard for an address and to say, in the reader's language, what it wants: the designer writes no message, which
+ * would be saved in the author's English (review 33). Loose on purpose: one @ with a dot after it; a name with a dot,
+ * its http:// or https:// optional, as people type www.example.com.
+ */
+const FD_EMAIL_RULE = "regex(., '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')";
+const FD_URL_RULE = "regex(., '^(https?://)?[^\\s/.]+\\.[^\\s]+$')";
+
+/** A sentence in the reader's language, for one the designer builds itself (Studio's translation, ADR-349). */
+const fdT = (key, ...values) => typeof GraticulaI18n !== "undefined" && GraticulaI18n.t ? GraticulaI18n.t(key, ...values)
+  : String(key).replace(/\{(\d+)\}/g, (m, i) => values[Number(i)] ?? m);
+
 /** The types offered under Add, in Survey123's order, each as the cells it writes. */
 const FD_TYPES = [
   { key: "text", word: "Single line text", type: "text", shelf: "Text", family: "value" },
   { key: "multiline", word: "Multiline text", type: "text", appearance: "multiline", shelf: "Text", family: "value" },
+  { key: "email", word: "Email", type: "text", constraint: FD_EMAIL_RULE, accepts: "Accepts an email address, such as name@example.com.",
+    shelf: "Text", family: "value" },
+  { key: "website", word: "Website", type: "text", constraint: FD_URL_RULE, accepts: "Accepts a web address, such as example.com.",
+    shelf: "Text", family: "value" },
   { key: "barcode", word: "Barcode", type: "barcode", shelf: "Text" },
   { key: "note", word: "Note", type: "note", shelf: "Text" },
   { key: "select_one", word: "Single choice", type: "select_one", choices: true, shelf: "Choice", family: "choice" },
@@ -46,7 +64,9 @@ const FD_TYPES = [
   { key: "acknowledge", word: "Acknowledge", type: "acknowledge", shelf: "Choice" },
   { key: "integer", word: "Number", type: "integer", shelf: "Number and date", family: "value" },
   { key: "decimal", word: "Decimal number", type: "decimal", shelf: "Number and date", family: "value" },
-  { key: "range", word: "Rating", type: "range", parameters: "start=1 end=5 step=1", shelf: "Number and date" },
+  // Rating is stars and Slider a slider, as Survey123's are; Rating wrote a slider until 2026-12-18 (ADR-362 §5.6).
+  { key: "slider", word: "Slider", type: "range", parameters: "start=0 end=10 step=1", shelf: "Number and date" },
+  { key: "rating", word: "Rating", type: "range", appearance: "rating", parameters: "start=1 end=5 step=1", shelf: "Number and date" },
   { key: "date", word: "Date", type: "date", shelf: "Number and date", family: "value" },
   { key: "time", word: "Time", type: "time", shelf: "Number and date", family: "value" },
   { key: "dateTime", word: "Date and time", type: "dateTime", shelf: "Number and date", family: "value" },
@@ -61,6 +81,8 @@ const FD_TYPES = [
   { key: "audio", word: "Audio", type: "audio", shelf: "Location and media", family: "media" },
   { key: "hidden", word: "Hidden", type: "hidden", shelf: "Behind the scenes" },
   { key: "calculate", word: "Calculation", type: "calculate", shelf: "Behind the scenes" },
+  // A page is a group shown on a page of its own; adding one turns the form's pages on (ADR-362 §5.6).
+  { key: "page", word: "Page", type: "begin group", appearance: "field-list", container: true, page: true, shelf: "Structure" },
   { key: "group", word: "Group", type: "begin group", container: true, shelf: "Structure" },
   { key: "repeat", word: "Repeat", type: "begin repeat", container: true, shelf: "Structure" },
 ];
@@ -71,6 +93,9 @@ const FD_SHELVES = ["Text", "Choice", "Number and date", "Location and media", "
 /** The type a row is, as Add offered it: its base, and the appearance that names it when there is one. */
 function fdSpecOf(row) {
   const { base } = fdType(row);
+  const rule = fdGet(fdSheet("survey"), row, "constraint").trim();
+  const ruled = rule && FD_TYPES.find(t => t.type === base && t.constraint === rule);
+  if (ruled) return ruled;
   const app = fdGet(fdSheet("survey"), row, "appearance").split(/\s+/);
   return FD_TYPES.find(t => t.type === base && t.appearance && app.includes(t.appearance))
     || FD_TYPES.find(t => t.type === base && !t.appearance) || null;
@@ -85,6 +110,12 @@ function fdChangeType(row, spec) {
   const kept = fdGet(survey, row, "appearance").split(/\s+/).filter(a => a && a !== was?.appearance);
   if (spec.appearance) kept.push(spec.appearance);
   fdPut(survey, row, "appearance", kept.join(" "));
+  // An Email's or a Website's rule is its type: it goes with the type, and the new type's comes with it (review 33).
+  if (was?.constraint && was.constraint !== spec.constraint) {
+    fdPut(survey, row, "constraint", "");
+    fdPut(survey, row, "constraint_message", "");
+  }
+  if (spec.constraint) fdPut(survey, row, "constraint", spec.constraint);
 }
 
 /** What an appearance is called on screen, its XLSForm word after it. */
@@ -97,10 +128,21 @@ const FD_APPEARANCE_WORDS = {
 const fdTypeWord = (base, appearance) => {
   const app = String(appearance || "").split(/\s+/);
   const hit = FD_TYPES.find(t => t.type === base && t.appearance && app.includes(t.appearance))
-    || FD_TYPES.find(t => t.type === base && !t.appearance);
+    || FD_TYPES.find(t => t.type === base && !t.appearance && !t.constraint);
   return hit ? hit.word : base === "select_one_from_file" ? "Single choice from a file"
     : base === "select_multiple_from_file" ? "Multiple choice from a file" : base || "Row";
 };
+
+/**
+ * What a card and the Edit panel call a row: the type Add made it as, which an Email or a Website knows by its rule and a
+ * Page by its appearance (ADR-362 §5.6), else the word for its type.
+ */
+function fdRowWord(node) {
+  const survey = fdSheet("survey");
+  if (node.kind === "question") return fdSpecOf(node.row)?.word || fdTypeWord(fdType(node.row).base, fdGet(survey, node.row, "appearance"));
+  if (node.kind === "group") return fdGet(survey, node.row, "appearance").split(/\s+/).includes("field-list") ? "Page" : "Group";
+  return "Repeat";
+}
 
 /** The appearances this server honours, by the types they go on — FormCatalog.SupportedAppearances. */
 const FD_APPEARANCES = {
@@ -522,7 +564,7 @@ function fdDrawCanvas() {
     const shownWhen = fdGet(survey, node.row, "relevant").trim();
     const flagged = problems.some(p => String(p.sheet).toLowerCase() === "survey" && p.row === rowOf(node));
     const selected = fdState.selected === node.row;
-    const word = node.kind === "question" ? fdTypeWord(base, fdGet(survey, node.row, "appearance")) : node.kind === "group" ? "Group" : "Repeat";
+    const word = fdRowWord(node);
     const hint = fdGet(survey, node.row, "hint");
     const options = list && (base === "select_one" || base === "select_multiple") ? fdChoices(list) : [];
     const shown = options.slice(0, 4).map(r => fdGet(fdSheet("choices"), r, "label") || fdGet(fdSheet("choices"), r, "name"));
@@ -548,7 +590,9 @@ function fdDrawCanvas() {
       </div>`;
     const inner = node.children
       ? `<div class="fdchildren">${node.children.length ? node.children.map((c, i) => card(c, i, node.children)).join("")
-        : `<p class="hint fdempty">Empty. Choose this ${node.kind} and add a question: it goes inside.</p>`}</div>` : "";
+        : `<p class="hint fdempty">${node.kind === "repeat" ? "Empty. Choose this repeat and add a question: it goes inside."
+          : fdRowWord(node) === "Page" ? "Empty. Choose this page and add a question: it goes inside."
+          : "Empty. Choose this group and add a question: it goes inside."}</p>`}</div>` : "";
     return `<div class="fdq fd${node.kind}${selected ? " on" : ""}${flagged ? " flagged" : ""}" data-fd-key="${key}">${head}${inner}</div>`;
   };
 
@@ -626,21 +670,29 @@ function fdAdd(spec) {
   let at = chosen ? (chosen.children ? chosen.end : chosen.end + 1) : rows.length;
   // Trailing blank rows stay last, so a workbook's spacing is not moved by an add at the end.
   if (!chosen) while (at > 0 && !fdType(rows[at - 1]).base) at--;
-  const label = spec.container ? (spec.key === "repeat" ? "Repeat" : "Group") : spec.type === "note" ? "Note" : "Question";
+  // The first label is written in the author's language: it is the form's text, and a Turkish author's form said
+  // "Question" to its respondents while the designer's card showed it translated (review 34).
+  const label = fdT(spec.container ? (spec.key === "repeat" ? "Repeat" : spec.page ? "Page" : "Group") : spec.type === "note" ? "Note" : "Question");
   const name = fdUnique(spec.container ? spec.key : fdSlug(spec.word), fdNames(null));
   const row = [];
   let typeCell = spec.type;
   if (spec.choices) {
     const list = fdUnique(`${name}_list`, new Set(fdSheetMade("choices", ["list_name", "name", "label"]).rows.map(r => fdGet(fdSheet("choices"), r, fdListCol(fdSheet("choices"))))));
     typeCell = `${spec.type} ${list}`;
-    fdAddChoice(list, "Choice 1");
-    fdAddChoice(list, "Choice 2");
+    fdAddChoice(list, fdT("Choice 1"));
+    fdAddChoice(list, fdT("Choice 2"));
   }
   fdPut(survey, row, "type", typeCell);
   fdPut(survey, row, "name", name);
   fdPut(survey, row, "label", label);
   if (spec.appearance) fdPut(survey, row, "appearance", spec.appearance);
   if (spec.parameters) fdPut(survey, row, "parameters", spec.parameters);
+  if (spec.constraint) fdPut(survey, row, "constraint", spec.constraint);
+  if (spec.page) {
+    const settings = fdSheet("settings");
+    const style = fdGet(settings, settings.rows[0], "style").split(/\s+/).filter(Boolean);
+    if (!style.includes("pages")) fdPut(settings, settings.rows[0], "style", [...style, "pages"].join(" "));
+  }
   fdAutoNames.add(row);
   const added = [row];
   if (spec.container) {
@@ -797,7 +849,7 @@ function fdDrawEdit() {
   const spec = isQuestion ? fdSpecOf(row) : null;
   const kin = spec?.family ? FD_TYPES.filter(t => t.family === spec.family) : [];
   parts.push(`<button type="button" class="linkbtn fdtocard" id="fdToCard">Back to the question in the form</button>`);
-  parts.push(`<h3 class="fdedithead" id="fdEditHead" tabindex="-1">${h(isQuestion ? fdTypeWord(base, get("appearance")) : node.kind === "group" ? "Group" : "Repeat")}</h3>`);
+  parts.push(`<h3 class="fdedithead" id="fdEditHead" tabindex="-1">${h(fdRowWord(node))}</h3>`);
   if (kin.length > 1 && !fdState.published) {
     parts.push(fdField("fdTypePick", "Type", `<select id="fdTypePick">${kin.map(t =>
       `<option value="${h(t.key)}"${t === spec ? " selected" : ""}>${h(t.word)}</option>`).join("")}</select>`,
@@ -944,6 +996,12 @@ function fdRangeMarkup(parameters, ro) {
 function fdLimitsMarkup(row, base, ro) {
   const survey = fdSheet("survey");
   const constraint = fdGet(survey, row, "constraint");
+  // An Email or a Website says what it accepts; its expression is one link away, as a built rule's is (review 33).
+  const spec = fdSpecOf(row);
+  if (spec?.constraint && constraint.trim() === spec.constraint && !fdState.rawLimits.has(row)) {
+    return `<fieldset class="fdlimits"><legend>Validation</legend><p class="hint">${h(spec.accepts)}</p>
+      ${ro ? "" : `<button type="button" class="linkbtn" data-fd-raw="limits">Write it as an expression instead</button>`}</fieldset>`;
+  }
   const limits = fdState.rawLimits.has(row) ? null : fdParseLimits(constraint, base);
   const message = fdField("fdConstraintMessage", "Message when it is not met",
     `<input type="text" id="fdConstraintMessage" data-fd-cell="constraint_message" value="${h(fdGet(survey, row, "constraint_message"))}"${ro}>`);
@@ -1381,11 +1439,13 @@ document.addEventListener("click", event => {
 
   if (t.dataset.fdAdd) {
     const spec = FD_TYPES.find(x => x.key === t.dataset.fdAdd);
+    const wasPaged = /(^|\s)pages(\s|$)/.test(fdGet(fdSheet("settings"), fdSheet("settings").rows[0], "style"));
     const row = fdAdd(spec);
     fdState.selected = row;
     fdChanged();
     fdSelectTab("edit", false);
-    fdSay(`${spec.word} added. Its label is selected for typing.`);
+    fdSay(spec.page && !wasPaged ? "Page added, and the form now shows each group as its own page. Its label is selected for typing."
+      : fdT("{0} added. Its label is selected for typing.", fdT(spec.word)));
     $("fdLabel")?.focus();
     $("fdLabel")?.select();
     return;
@@ -1582,7 +1642,7 @@ document.addEventListener("change", event => {
     fdChanged();
     fdDrawEdit();
     $("fdTypePick")?.focus();
-    fdSay(`Now a ${spec.word.toLowerCase()} question.`);
+    fdSay(fdT("The type is now {0}.", fdT(spec.word)));
     return;
   }
   if (t.dataset.fdSettingSelect) {

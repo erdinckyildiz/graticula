@@ -230,6 +230,38 @@ were taken too, with one it saw outside the panel: a service's long name widened
 thirty-second review measured them repaired and returned *ship*, with two minors taken: the count shrinks less on a
 phone, and the Turkish for *at any time* is *şimdiye kadar*.
 
+### 5.6 The designer's missing types *(step 5a, 2026-12-18)*
+
+Survey123's web designer offers Email, Website, Slider and Page, which the designer's Add did not. They are added:
+**Email** and **Website** on the Text shelf, **Slider** on Number and date, **Page** on Structure. And **Rating**, which
+wrote a plain `range` that the fill page draws as a slider, now writes `range` with the `rating` appearance — and that
+appearance, which drew numbered tiles, now draws stars, as Survey123's Rating does, for a scale of up to ten whole
+steps; a longer or finer one keeps its numbers. A form written before keeps what it draws; the designer now calls its
+plain range a Slider, which is what it always was.
+
+**INFERRED (g).** XLSForm has no type for an email or a web address (`email` is the filler's own address, a metadata
+type), so each is a `text` question with a loose rule — one `@` with a dot after it; a name with a dot, its `http://`
+or `https://` optional — and no message. The rule is the mark: the designer knows the question by it, shows it as the
+sentence of what it accepts rather than its expression, and takes it away when the type changes; and the fill page
+reads it to ask a phone for the keyboard an address is typed on and to say what it wants in the reader's language. A
+message written by the designer would have been saved in the author's English. The input stays `type=text`, so what was
+typed is kept as typed. A workbook that writes the same rule by hand is shown as an Email too, which is what it is.
+
+**INFERRED (h).** A Page is a group with the `field-list` appearance, and adding one turns on the form's *Show each
+group as its own page*, with the status line saying so; without it a page would not be a page. Deleting the last Page
+leaves the setting on, and the status line offers no undo for it: the setting is one tick away in Settings. The grid
+(Single select grid) and undo/redo, also in the gap list's step 5, are later parts of this step.
+
+**Reviews.** The thirty-third review returned *rework* with five majors, the first of them a claim of this section's
+own: Rating "draws stars" was written before anyone looked, and the `rating` appearance drew numbered tiles. It draws
+stars now. The others: the designer saved an English message into a Turkish author's form, so the message is now the
+fill page's, in its reader's language; a type change left an Email's rule behind; Website refused `www.example.com`;
+and the Edit panel showed an Email's regular expression where a sentence of what it accepts belongs. Its minors were
+taken — whole translated status sentences, a Page's own empty text, a named star group. The thirty-fourth review
+measured them repaired and returned *ship*; of its minors, a new question's first label and its first two choices are
+now written in the author's language, and the unchosen star's outline was measured at 3.57:1 on white and 3.9:1 in
+dark, above the 3:1 a control needs.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -248,7 +280,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(f) above, for the owner's confirmation.
+- INFERRED (a)–(h) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
