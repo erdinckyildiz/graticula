@@ -1218,8 +1218,10 @@
     const edits = () => {
       const none = !count();
       // A button about to be disabled under the focus hands it to the tools, so the focus is not dropped on the page.
-      if (none && (document.activeElement === undo || document.activeElement === clear)) wrap.querySelector("[data-tool]")?.focus();
-      undo.disabled = none && !sketch; clear.disabled = none;
+      const off = none && !sketch;
+      if ((off && document.activeElement === undo) || (none && document.activeElement === clear))
+        (wrap.querySelector('[data-tool][aria-pressed="true"]') || wrap.querySelector("[data-tool]"))?.focus();
+      undo.disabled = off; clear.disabled = none;
     };
     const stop = () => {
       if (draw) { ctx.map.removeInteraction(draw); draw = null; }

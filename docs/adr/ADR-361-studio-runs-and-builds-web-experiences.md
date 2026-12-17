@@ -491,6 +491,9 @@ is held at runtime on the server, and no migration.
    forced colours. All fixed as §5.25 says. Left: area units are not translated in Arabic, which is the shared
    measurement text Measurement uses too, and is for both or neither; redo, freehand, symbols, editing a drawing and
    labels on the map, recorded as not done.)*
+   *(2026-12-17, thirteenth review, verifying the twelfth: every fix **passes**, nothing new at Major or worse. Its
+   one minor point — focus after the last point is undone went to the first shape rather than the chosen one — is
+   fixed.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
