@@ -288,6 +288,34 @@ internal static class SecurityHeaders
         path.StartsWithSegments("/forms", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// A form's own page, <c>/forms/{id}</c> — the second address the operator's sites may frame, since 2026-12-18
+    /// (ADR-362 §5.3): Survey123's <i>Embed in website</i>. Only the page itself: the preview, the script sandbox and
+    /// every other file under <c>/forms/</c> keep their own answer.
+    /// <para>
+    /// <b>And <c>/forms/fill.html</c>, which is the same document.</b> The form's service worker answers a visit to
+    /// <c>/forms/{id}</c> with its stored copy of <c>fill.html</c>, headers and all, so a frame that loaded once was
+    /// refused on its second load while that copy said <c>frame-ancestors 'none'</c> (measured 2026-12-18).
+    /// </para>
+    /// </summary>
+    /// <param name="path">The request path.</param>
+    /// <returns>True for <c>/forms/fill.html</c>, and for <c>/forms/</c> followed by a 32-character item id, with or
+    /// without a closing slash.</returns>
+    internal static bool IsFormPage(PathString path)
+    {
+        string text = path.Value ?? string.Empty;
+        if (text.Equals("/forms/fill.html", StringComparison.OrdinalIgnoreCase)) return true;
+        if (!text.StartsWith("/forms/", StringComparison.OrdinalIgnoreCase)) return false;
+        ReadOnlySpan<char> id = text.AsSpan("/forms/".Length).TrimEnd('/');
+        if (id.Length != 32) return false;
+        foreach (char c in id)
+        {
+            if (!char.IsAsciiHexDigit(c)) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Whether a path belongs to one of the two application surfaces.
     /// </summary>
     /// <remarks>
@@ -387,7 +415,7 @@ internal static class SecurityHeaders
                 // ADR-275: the embed address, framed by the operator's sites, says so in frame-ancestors alone —
                 // X-Frame-Options cannot name a list, and a browser that reads both obeys the stricter.
                 bool embed = embedders.Count > 0
-                    && context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase);
+                    && (context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase) || IsFormPage(context.Request.Path));
 
                 // ADR-287 §5.8: the form designer frames the form page's preview, from this origin and no other.
                 bool preview = context.Request.Path.Equals(FormPreviewPath, StringComparison.OrdinalIgnoreCase);
@@ -415,7 +443,7 @@ internal static class SecurityHeaders
                 bool console = IsSurface(context.Request.Path);
 
                 Set(headers, "Content-Security-Policy",
-                    embed ? Framable(surfacePolicy, embedders) : console ? surfacePolicy
+                    embed ? Framable(IsFormClient(context.Request.Path) ? FormsPolicy : surfacePolicy, embedders) : console ? surfacePolicy
                     : preview ? FormsPolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal)
                     : IsFormClient(context.Request.Path) ? FormsPolicy : html ? HtmlPolicy : DocumentPolicy);
 

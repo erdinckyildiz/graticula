@@ -329,6 +329,12 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .hide-header #form-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hide-navbar .bar-tools { display: none; }
 .hide-offline #offline-panel { display: none; }
+/* The parts step 1 added, hidden by an embed's hide= (ADR-362 §5.3). The header's picture goes with its title; with the
+   bar's tools gone too, the bar keeps only the title for screen readers, and takes no room. */
+.hide-header #form-header-image { display: none; }
+.hide-header.hide-navbar .bar { padding-block: 0; min-height: 0; border: 0; background: none; }
+.hide-description #form-description { display: none; }
+.hide-footer #form-footer { display: none; }
 #link-notices ul { margin: 4px 0 8px; padding-inline-start: 20px; overflow-wrap: anywhere; }
 #link-notices p { margin: 0; font-weight: 600; }
 

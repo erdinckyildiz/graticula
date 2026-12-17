@@ -32,6 +32,32 @@ public sealed class EmbedOriginsTests
         Assert.Contains(named, refused.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>ADR-362 §5.3: a form's own page is the second framable address, and nothing else under /forms/ is.</summary>
+    [Theory]
+    [InlineData("/forms/558fe8b1751b42a6a5d8a0fe21eee5c0", true)]
+    [InlineData("/forms/558FE8B1751B42A6A5D8A0FE21EEE5C0/", true)]
+    [InlineData("/forms/fill.html", true)]
+    [InlineData("/forms/preview", false)]
+    [InlineData("/forms/script-sandbox.html", false)]
+    [InlineData("/forms/fill.js", false)]
+    [InlineData("/forms/558fe8b1751b42a6a5d8a0fe21eee5c0/media/a.png", false)]
+    [InlineData("/forms/558fe8b1751b42a6a5d8a0fe21eee5c", false)]
+    [InlineData("/forms/558fe8b1751b42a6a5d8a0fe21eee5cg", false)]
+    [InlineData("/studio/forms/558fe8b1751b42a6a5d8a0fe21eee5c0", false)]
+    public void Only_a_forms_own_page_may_be_framed_among_the_form_client(string path, bool framable)
+    {
+        Assert.Equal(framable, SecurityHeaders.IsFormPage(new Microsoft.AspNetCore.Http.PathString(path)));
+    }
+
+    [Fact]
+    public void A_forms_page_keeps_its_own_policy_when_framed()
+    {
+        string framable = SecurityHeaders.Framable(SecurityHeaders.FormsPolicy, ["https://maps.example.org"]);
+        Assert.Contains("frame-ancestors https://maps.example.org;", framable, StringComparison.Ordinal);
+        Assert.Contains("worker-src 'self'", framable, StringComparison.Ordinal);
+        Assert.Contains("script-src 'self';", framable, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Only_frame_ancestors_is_widened_and_nothing_when_no_site_is_named()
     {

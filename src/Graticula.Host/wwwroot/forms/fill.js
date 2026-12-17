@@ -5869,11 +5869,12 @@
     // device); Survey123's own list is longer and names parts this page does not have.
     // ---------------------------------------------------------------------------------------------------------------
 
-    var HIDE_PARTS = ['header', 'navbar', 'offline'];
-    var link = { fields: {}, hide: [], center: null, notices: [], prefillNotices: [] };
+    // description, footer and theme since 2026-12-18 (ADR-362 §5.3), the parts step 1 added, so an embed can hide them.
+    var HIDE_PARTS = ['header', 'navbar', 'offline', 'description', 'footer', 'theme'];
+    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [] };
 
     function parseLink(search) {
-        var out = { fields: {}, hide: [], center: null, notices: [], prefillNotices: [] };
+        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [] };
         new URLSearchParams(search).forEach(function (value, key) {
             if (key.indexOf('field:') === 0) {
                 if (key.length === 6) { out.notices.push('field: — ' + t('A field parameter needs a question name after field:.')); return; }
@@ -5889,6 +5890,10 @@
                 var la = m ? Number(m[1]) : NaN, lo = m ? Number(m[2]) : NaN;
                 if (!m || Math.abs(la) > 90 || Math.abs(lo) > 180) { out.notices.push('center=' + value + ' — ' + t('Write it as latitude,longitude: a latitude between -90 and 90, then a longitude between -180 and 180.')); }
                 else { out.center = [la, lo]; }
+            } else if (key === 'autoReload' || key === 'autoRefresh') {
+                // Survey123's link parameter, autoRefresh its older name: the link's delay wins over the form's.
+                if (/^\d{1,3}$/.test(value.trim()) && Number(value) <= 300) { out.autoReload = Number(value); }
+                else { out.notices.push(key + '=' + value + ' — ' + t('Write the seconds before a new form starts, from 0 to 300.')); }
             } else if (key === 'redirect') {
                 out.notices.push('redirect=' + value + ' — ' + t('Where people are sent after submitting is set in the form by its publisher, not by a link.'));
             }
@@ -6129,6 +6134,8 @@
         }
         var root = document.documentElement.style;
         var dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+        // hide=theme (ADR-362 §5.3): the page in its own colours, for a site that frames it in its own.
+        if (link.hide.indexOf('theme') >= 0) { a = { }; }
         [['--header', a.headerColor], ['--header-ink', a.headerTextColor]].forEach(function (pair) {
             if (pair[1]) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
         });
@@ -6142,6 +6149,7 @@
     // After a submission the form can start again by itself, as Survey123's auto reload does: after the seconds the
     // author set, counted on screen and said once, with a way to stay. Zero starts the new form at once, and says so.
     var reloadTimer = null;
+    var startedOnce = false;
     function clearReload() {
         clearInterval(reloadTimer);
         reloadTimer = null;
@@ -6220,7 +6228,7 @@
         $('done').hidden = false;
         $('done').focus();
         var target = sent && !previewing ? safeRedirect(form && form.redirect) : null;
-        var reload = form && form.appearance ? form.appearance.autoReload : null;
+        var reload = link.autoReload !== null ? link.autoReload : form && form.appearance ? form.appearance.autoReload : null;
         if (!target && sent && !previewing && typeof reload === 'number') { startReload(reload); return; }
         if (!target) { return; }
         // Ten seconds, counted down on screen. A screen reader hears the sentence once, from the live region, which is
@@ -6268,10 +6276,15 @@
         refresh(true);
         // Not in the designer's preview: focus there belongs to the designer, and a field taking it trapped the keyboard
         // inside the frame (the UX review of 2026-11-09).
-        var first = previewing || quiet === true ? null : $('body').querySelector('input, select, textarea');
+        // Nor in another site's frame when the page opens: the host page's reader is reading the host page, and a field
+        // taking focus scrolled it 1,317 px down to the frame (twenty-seventh review). After a submission they are in
+        // the form, so the new one takes focus, without scrolling the host.
+        var framed = window.self !== window.top;
+        var first = previewing || quiet === true || (framed && !startedOnce) ? null : $('body').querySelector('input, select, textarea');
+        startedOnce = true;
         // A place's first box is a coordinate nobody types first; focus stays at the top of the page then.
         if (first && first.closest('.type-geopoint, .type-geotrace, .type-geoshape')) { first = null; }
-        if (first) { first.focus(); }
+        if (first) { first.focus(framed ? { preventScroll: true } : undefined); }
         drawDrafts();
     }
 

@@ -133,6 +133,49 @@ checked against the page colour, one warning to a line, whole-sentence format me
 designer's canvas, and dark mode's handling written in the Page colour hint. Not taken: the header picture on the
 canvas, which would mean loading the resource there too.
 
+### 5.3 Share this form: link, QR code, embed *(step 2, 2026-12-18)*
+
+Collaborate gains Survey123's *Share this survey* as **Share this form**, below who can fill it in, once the form is
+published: the form's address with **Copy link** and **Open**; **Show QR code**, drawn by the QR encoder Studio already
+serves (`qrcode.js`, for ADR-201's second-factor keys) as black on white SVG at whole pixels a module, and **Download QR code** as a
+PNG; and **Embed in a web page**, an `<iframe>` of the form's page allowed the camera, location and microphone its
+questions use, with checkboxes that hide the bar of Language, Drafts and Outbox, the header, the description, the footer
+or the colours. Survey123 offers four link targets (web app, field app, Survey123 Mobile, a chooser); Forms has one
+client, so one link. A form not shared with everyone is still offered, with a sentence saying who can open it.
+
+The fill page reads what the embed writes, as Survey123's web app reads its link: `hide=` takes `description`, `footer`
+and `theme` beside `header`, `navbar` and `offline`, and `autoReload=<seconds>` (its older name `autoRefresh` too)
+overrides `graticula:auto_reload`, from 0 to 300; a value out of range is said in the link's notices panel, as every
+other link parameter is (ADR-287 §5.10).
+
+**Which sites may frame it.** Until now no page under `/forms/` could be framed by another site. Survey123 lets any
+site frame a public survey; Forms lets the sites the operator names in `Graticula:EmbedOrigins` frame `/forms/{id}` —
+the list that already decides who may frame a scene (ADR-275) — and no other site *(INFERRED (e): one rule for every
+embed on the server, and an operator who has named no site is not opted in to framing by a form's owner)*. With no site
+named, the section says so and offers no code. `/forms/fill.html` is framable with it, because it is the same page:
+the form's service worker answers a visit to `/forms/{id}` with its stored copy of `fill.html`, headers and all, and a
+frame that loaded once was refused on its second load while that copy refused framing (measured on the fixture).
+
+**Found on the way.** The Studio's word reader (`tools/i18n.py`, ADR-349) skipped regular expressions at the top of a
+script but not inside a template's `${...}`, so `/'/g`, `/"/g` or `/\//g` there sent it into a string that never
+closed. The last 2,465 lines of console.js were read as one template, and smaller runs of form-designer.js, webmap.js
+and webmap-popup-rich.js too: about 220 sentences — folders, backups, reports, the Inbox, scene layers, labels, the
+second factor's enrolment — were never in the catalog and were shown in English in every language. The reader now
+skips a regular expression inside `${...}` as it does outside, those sentences are translated, and it stops on a
+literal that runs over a doc comment or a function, which is what a lost place looks like.
+
+**Reviews.** The twenty-seventh review (ux-designer, 2026-12-18) returned *rework* with four majors: Copy embed code
+said it had failed after copying, the embedded form took focus and scrolled the host page 1,317 px down to itself, the
+section was half English in Turkish and Arabic (the reader's defect above), and an allowed site's address broke apart in
+right-to-left text. Each is repaired: the button is held before the await, a framed page takes no focus when it opens,
+the strings are in the five locales, and each site is written in `<bdi dir="ltr">`. Its minors are taken too — Open
+drawn as a button, the offline offer among what an embed hides, the bar's label naming what is always there, the QR
+code's buttons kept where they were, a hint on the frame's height. The twenty-eighth review confirmed the four in the browser —
+the host page kept its scroll and its focus — and returned *accept with minors*: the no-site sentence was still split
+around its setting's name and half English (now two whole sentences with the name last), focus left Copy embed code
+for the code box (now only when the copy fails), Open sat three pixels off its row, and four older Turkish sentences
+read awkwardly. All four are taken.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -151,15 +194,17 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(d) above, for the owner's confirmation.
+- INFERRED (a)–(e) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
-  colours, CAPTCHA, the thank-you's link to edit the response, and `hide=description,footer,theme` (step 10).
+  colours, CAPTCHA, and the thank-you's link to edit the response.
+- Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
+  `encodeUrlParams`, `width`, `signIn`, `open` and `version`.
 - Not established from public sources (gap.md): the My Surveys card, Overview's layout, the Data page's filter, page
   navigation, the map question's controls, validation wording, and the JavaScript embed API.
 
 ## 9. Dependencies
 
-**Depends on:** ADR-287 (the form is an XLSForm), ADR-353 (Forms is Survey123's website), ADR-264 (item resources).
+**Depends on:** ADR-287 (the form is an XLSForm), ADR-353 (Forms is Survey123's website), ADR-264 (item resources), ADR-275 (the sites that may frame this server's pages).
 
 **Depended on by:** ADR-361's `survey123` widget, to be written after this.
 

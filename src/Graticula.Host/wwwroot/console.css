@@ -8393,6 +8393,19 @@ th.tick .tickword { display: none; }
 .fdfield { margin-bottom: 10px; }
 /* ADR-362 §5.1: the form's appearance in the designer's Settings panel. */
 .fdGroup { margin: 0; }
+/* Share this form (ADR-362 §5.3) */
+.formlink h6 { margin: 16px 0 6px; font-size: 1em; }
+.formlinkrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 4px 0 8px; }
+.formlinkrow > * { min-height: 36px; }
+.formlinkrow input { flex: 1 1 22rem; min-width: 0; font-family: var(--mono, ui-monospace, monospace); }
+.formlinkrow a.button { display: inline-flex; align-items: center; align-self: stretch; min-height: 36px; padding-inline: 12px;
+  border: 1px solid var(--rule-strong); border-radius: 4px; text-decoration: none; color: var(--ink); font-weight: 600; }
+.formqr { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; margin: 8px 0; }
+.formqrpic svg { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule-strong); }
+.formqracts { display: flex; flex-wrap: wrap; gap: 8px; }
+.formembedopts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; border: 0; padding: 0; }
+.formembedopts legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+#formEmbedCode { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: .875em; }
 .fdformhead.themed { background: var(--fd-head, transparent); color: var(--fd-head-ink, inherit); padding: 10px 12px; border-radius: 4px; }
 .fdformhead.themed .fdformtitle { color: inherit; }
 .fdformdesc { margin: 8px 0 12px; color: var(--muted, #566275); }

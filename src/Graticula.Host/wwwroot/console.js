@@ -37156,7 +37156,7 @@ let formHere = null;
  * back to when it has no `form_id`, so the title it will be added under is sent there. A slash would end the segment.
  * A stored form is checked at its own id, and the server names its plan by its title.
  */
-const formCheckAddress = title => `/admin/forms/${encodeURIComponent(String(title || "form").replace(/\//g, " ").trim() || "form")}/check`;
+const formCheckAddress = title => `/admin/forms/${encodeURIComponent(String(title || "form").replaceAll("/", " ").trim() || "form")}/check`;
 
 /** A form's questions in the order it asks them, each with the table it is stored in: "" for the top, or its repeat's name. */
 function formQuestions(form) {
@@ -38165,10 +38165,133 @@ function drawFormCollab(had) {
         layer of the form is shared with them too, or else the records that its Inbox gives them.</p>
       <p class="formact"><button type="button" id="formCollabShare">Change who can fill it in…</button></p>
     </section>
+    ${formShareLinkMarkup(f, now)}
     ${refusals.length ? "" : `<section id="formInbox" class="forminbox" aria-labelledby="formInboxHead">
       <h5 id="formInboxHead">Inbox</h5><p class="hint">Reading the Inbox's settings…</p></section>`}`;
   box.hidden = false;
+  formShareLinkWire(f);
   if (!refusals.length) drawFormInbox(f, had);
+}
+
+/** The parts of the fill page an embed may hide, as the page's own `hide=` reads them (ADR-362 §5.3). */
+const FORM_EMBED_HIDE = [["navbar", "The top bar's buttons (Drafts, Outbox, language)"], ["header", "The header"],
+  ["description", "The description"], ["footer", "The footer"], ["theme", "The colours"],
+  ["offline", "The offer to keep the form on the device"]];
+
+/** A form's own address, the one its link, QR code and embed code carry. */
+const formPageUrl = id => `${location.origin}/forms/${id}`;
+
+/**
+ * Share this form, on Collaborate — Survey123's *Share this survey* (ADR-362 §5.3): the link with Copy and Open, its QR
+ * code, and the code to embed it in a web page. Only once the form is published, since before that the link opens
+ * nothing anyone can fill in. The embed code is offered only when the operator has named a site that may frame this
+ * server's pages (Graticula:EmbedOrigins, ADR-275), as a scene's is, because on any other site it would draw an error.
+ */
+function formShareLinkMarkup(f, scope) {
+  if (!f.read.publication) {
+    return `<section class="formcollab" aria-labelledby="formLinkHead"><h5 id="formLinkHead">Share this form</h5>
+      <p class="hint">Its link, QR code and embed code are here once it is published.</p></section>`;
+  }
+  const url = formPageUrl(f.id);
+  const sites = window.GRATICULA_EMBED_ORIGINS || [];
+  const who = scope === "public" ? "" : scope === "private"
+    ? "Only you can open it now: change who can fill it in to give the link to others."
+    : "Only people it is shared with can open it, after signing in.";
+  return `<section class="formcollab formlink" aria-labelledby="formLinkHead">
+      <h5 id="formLinkHead">Share this form</h5>
+      <label for="formLinkUrl">Link</label>
+      <div class="formlinkrow"><input type="text" id="formLinkUrl" readonly value="${h(url)}" spellcheck="false" dir="ltr">
+        <button type="button" data-copy="${h(url)}" data-copied="The form's link is on the clipboard." aria-describedby="formLinkHead">Copy link</button>
+        <a class="button quiet" href="${h(url)}" target="_blank" rel="noopener" aria-label="${h("Open the form in a new tab")}">Open</a></div>
+      ${who ? `<p class="hint">${h(who)}</p>` : ""}
+      <div class="formqr">
+        <div class="formqracts"><button type="button" id="formQrShow" aria-expanded="false" aria-controls="formQr">Show QR code</button>
+          <button type="button" id="formQrDownload" hidden>Download QR code</button></div>
+        <div id="formQr" class="formqrpic" hidden></div>
+      </div>
+      <h6 id="formEmbedHead">Embed in a web page</h6>
+      ${sites.length ? `
+      <p class="hint"><span>Paste this code into a page of a site allowed to show this server's pages:</span>
+        ${sites.map(site => `<bdi dir="ltr">${h(site)}</bdi>`).join(", ")}</p>
+      <fieldset class="formembedopts"><legend>Hide</legend>
+        ${FORM_EMBED_HIDE.map(([part, label]) => `<label class="check"><input type="checkbox" data-form-embed-hide="${part}"> <span>${h(label)}</span></label>`).join("")}
+      </fieldset>
+      <label for="formEmbedCode">Embed code</label>
+      <textarea id="formEmbedCode" readonly rows="4" spellcheck="false" dir="ltr"></textarea>
+      <p class="hint">Change the height in the code to fit your form: 720 pixels suits about five questions.</p>
+      <p class="formact"><button type="button" id="formEmbedCopy">Copy embed code</button></p>`
+      : `<p class="hint"><span>No site may show this server's pages in a frame yet, so there is no embed code to offer.</span>
+        <span>An administrator names the sites that may in this setting:</span> <code>Graticula:EmbedOrigins</code></p>`}
+    </section>`;
+}
+
+/** The embed code for the options ticked: an iframe of the form's page, allowed the camera, location and microphone its questions use. */
+function formEmbedCode(f) {
+  const hide = [...document.querySelectorAll("[data-form-embed-hide]:checked")].map(b => b.dataset.formEmbedHide);
+  const src = formPageUrl(f.id) + (hide.length ? `?hide=${hide.join(",")}` : "");
+  const origin = location.origin;
+  return `<iframe name="graticula-form" title="${h(f.doc.title || "Form")}" src="${h(src)}" width="100%" height="720" style="border:0;max-width:100%" allow="camera ${origin}; geolocation ${origin}; microphone ${origin}"></iframe>`;
+}
+
+/** The QR code of a text as SVG path data, four modules of quiet zone, black on white whatever the theme (as sfDrawQrs). */
+function qrModules(text) {
+  const qr = window.qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), quiet = 4;
+  let d = "";
+  for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.isDark(row, col)) d += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+  return { d, side: n + 2 * quiet, dark: (r, c) => qr.isDark(r, c), n, quiet };
+}
+
+function formShareLinkWire(f) {
+  if (!$("formLinkUrl")) return;
+  const code = $("formEmbedCode");
+  const redraw = () => { if (code) code.value = formEmbedCode(f); };
+  redraw();
+  for (const box of document.querySelectorAll("[data-form-embed-hide]")) box.onchange = redraw;
+  $("formEmbedCopy")?.addEventListener("click", async e => {
+    // Read before the await: currentTarget is null once the event has finished, and copiedHere(null) threw into the
+    // catch, which said the copy had failed after it had worked (twenty-seventh review).
+    const button = e.currentTarget;
+    try { await navigator.clipboard.writeText(code.value); }
+    catch {
+      code.focus(); code.select();
+      toast("This browser would not let the page write to the clipboard. The code is selected — copy it with the keyboard.");
+      return;
+    }
+    toast("The embed code is on the clipboard.", true);
+    copiedHere(button);
+  });
+  $("formQrShow").addEventListener("click", async e => {
+    const pic = $("formQr"), button = e.currentTarget;
+    if (!pic.hidden) { pic.hidden = true; button.setAttribute("aria-expanded", "false"); button.textContent = "Show QR code"; $("formQrDownload").hidden = true; return; }
+    if (!pic.dataset.drawn) {
+      if (!await loadQrEncoder()) { toast("The QR code could not be drawn here. The link above is the same address."); return; }
+      const m = qrModules(formPageUrl(f.id));
+      // Whole pixels per module, as sfDrawQrs measured: a fractional size draws modules a camera misreads.
+      pic.innerHTML = `<svg viewBox="0 0 ${m.side} ${m.side}" width="${m.side * 4}" height="${m.side * 4}" role="img"
+        aria-label="${h("QR code of the form's link")}" shape-rendering="crispEdges"><rect width="${m.side}" height="${m.side}" fill="#fff"/><path d="${m.d}" fill="#000"/></svg>`;
+      pic.dataset.drawn = "1";
+    }
+    pic.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    button.textContent = "Hide QR code";
+    $("formQrDownload").hidden = false;
+  });
+  $("formQrDownload").addEventListener("click", () => {
+    const m = qrModules(formPageUrl(f.id)), scale = 10;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = m.side * scale;
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = "#000";
+    for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r, c)) g.fillRect((c + m.quiet) * scale, (r + m.quiet) * scale, scale, scale);
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `${(f.doc.title || "form").replace(/[^\p{L}\p{N} ._-]+/gu, "_").slice(0, 80)} QR code.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
 }
 
 /** Share, for a form: three scopes, through the form's own route, which opens or closes the view answers arrive through. */
