@@ -4089,6 +4089,8 @@ document.addEventListener("toggle", event => {
     sheet.style.right = "";
     sheet.style.left = "";
     sheet.style.bottom = "";
+    sheet.style.maxHeight = "";
+    sheet.style.overflowY = "";
     return;
   }
 
@@ -4118,8 +4120,24 @@ document.addEventListener("toggle", event => {
     // A page too short to scroll that far keeps the sheet under the summary instead, still across the screen.
     const still = summary ? summary.getBoundingClientRect().bottom + 8 - sheet.getBoundingClientRect().top : 0;
     if (still > 0 && summary) {
-      sheet.style.top = `${Math.round(summary.getBoundingClientRect().bottom + 4)}px`;
-      sheet.style.bottom = "auto";
+      // <b>And never off the bottom of the screen</b> (twenty-ninth review): the last card's menu, under its summary
+      // near the foot of a page too short to scroll, ran from y 853 to 943 in a 900 px window, Settings and Delete…
+      // out of reach. Under the summary when it fits, above it when there is more room there, and scrolling inside
+      // itself when neither holds it whole.
+      const s = summary.getBoundingClientRect();
+      const below = window.innerHeight - s.bottom - 12, above = s.top - 12;
+      const tall = sheet.scrollHeight;
+      if (tall > below && above > below) {
+        sheet.style.top = "auto";
+        sheet.style.bottom = `${Math.round(window.innerHeight - s.top + 4)}px`;
+        // No taller than the stylesheet's bottom sheet: above a low summary it otherwise covered most of the screen.
+        sheet.style.maxHeight = `${Math.round(Math.min(above, window.innerHeight * 0.6))}px`;
+      } else {
+        sheet.style.top = `${Math.round(s.bottom + 4)}px`;
+        sheet.style.bottom = "auto";
+        sheet.style.maxHeight = `${Math.round(Math.max(below, 96))}px`;
+      }
+      sheet.style.overflowY = "auto";
     }
     return;
   }
@@ -7772,6 +7790,13 @@ document.addEventListener("click", async event => {
       t.disabled = false;
     }
   }
+});
+
+// <b>A menu Tab has left closes</b> (twenty-ninth review): its sheet is fixed, so one left open stayed over the grid and
+// covered the card that then had focus. A click elsewhere already closes it; this is the keyboard's way out.
+document.addEventListener("focusout", event => {
+  const menu = event.target instanceof Element ? event.target.closest("details.menu[open]") : null;
+  if (menu && event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) menu.open = false;
 });
 
 /**

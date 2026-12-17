@@ -18,27 +18,30 @@
 const AG_APPS = {
   forms: {
     kind: "form", title: "Forms", one: "form", many: "forms",
-    mine: "My forms", shared: "Shared with me",
+    mine: "My forms", shared: "Shared with me", favorites: "Favorites",
     about: "Forms people fill in, online or offline, and the answers they send.",
     make: "New form",
     none: "You have no forms yet.", noneShared: "No form is shared with you.",
+    noneFavorite: "No form is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   },
   dashboards: {
     kind: "dashboard", title: "Dashboards", one: "dashboard", many: "dashboards",
-    mine: "My dashboards", shared: "Shared with me",
+    mine: "My dashboards", shared: "Shared with me", favorites: "Favorites",
     about: "Indicators, charts, lists and maps that filter one another.",
     make: "New dashboard",
     none: "You have no dashboards yet.", noneShared: "No dashboard is shared with you.",
+    noneFavorite: "No dashboard is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-5"/>',
   },
   // ADR-361 §5.9: Experience Builder's home, the experiences this server builds and runs.
   experiences: {
     kind: "webexperience", title: "Experience Builder", one: "experience", many: "experiences",
-    mine: "My experiences", shared: "Shared with me",
+    mine: "My experiences", shared: "Shared with me", favorites: "Favorites",
     about: "Pages of text, pictures, maps, tables and charts, built by placing widgets.",
     make: "New experience",
     none: "You have no experiences yet.", noneShared: "No experience is shared with you.",
+    noneFavorite: "No experience is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
   },
 };
@@ -63,7 +66,7 @@ async function showAppGallery(app, scope) {
   const changed = agState.app !== app;
   agState.app = AG_APPS[app] ? app : "forms";
   if (changed) { agState.filter = ""; agState.shown = AG_PAGE; }
-  agState.scope = scope === "shared" ? "shared" : "mine";
+  agState.scope = scope === "shared" || scope === "favorites" ? scope : "mine";
   agInstall();
   // The gallery's address is the list. New form is drawn inside this view and hides the list, so a reader who left it
   // open and went to Dashboards found Forms' choices under the Dashboards title (owner, 2026-12-16).
@@ -84,7 +87,9 @@ async function showAppGallery(app, scope) {
   $("agSays").textContent = agSay("reading");
   $("agTitle").focus();
   try {
-    const answer = await api("/content/documents");
+    // Survey123's favourites (June 2024) are the member's own list, the one Content's Favorites scope reads.
+    const [answer] = await Promise.all([api("/content/documents"),
+      typeof loadFavorites === "function" ? loadFavorites() : null]);
     agState.docs = (answer?.documents || []).filter(d => d.kind === a.kind);
     agState.mayCreate = answer?.mayCreate !== false;
   } catch (e) {
@@ -113,9 +118,10 @@ function agInstall() {
     #agGrid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
     #agGrid > li { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule-strong);
-      border-radius: var(--round); overflow: hidden; }
-    #agGrid .agthumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
-      background: var(--surface-2); color: var(--accent-ink); }
+      border-radius: var(--round); }
+    /* The card's corners are on its picture, not a clip on the card: a clip would cut its menu off (ADR-362 §5.4). */
+    #agGrid .agthumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; overflow: hidden;
+      background: var(--surface-2); color: var(--accent-ink); border-radius: var(--round) var(--round) 0 0; }
     #agGrid .agthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     /* Without a picture the glyph needs a band, not a 16:9 box: a phone would show one card per screen. */
     #agGrid .agthumb.agnopic { aspect-ratio: auto; height: 72px; }
@@ -129,9 +135,18 @@ function agInstall() {
     #agGrid .agstate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     #agGrid .agacts { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 6px 8px 10px; border-top: 1px solid var(--rule);
       position: relative; z-index: 1; background: var(--surface); }
-    #agGrid .agacts a { font-size: 13px; padding: 6px 8px; border-radius: var(--round); color: var(--accent-ink);
+    #agGrid .agacts .aglinks > a { font-size: 13px; padding: 6px 8px; border-radius: var(--round); color: var(--accent-ink);
       text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
-    #agGrid .agacts a:hover { background: var(--surface-2); text-decoration: underline; }
+    #agGrid .agacts .aglinks > a:hover { background: var(--surface-2); text-decoration: underline; }
+    /* 4: the links wrap among themselves and ⋯ keeps its place at the row's end (twenty-ninth review). */
+    #agGrid .agacts { flex-wrap: nowrap; align-items: flex-start; }
+    #agGrid .agacts .aglinks { display: flex; flex-wrap: wrap; gap: 2px 4px; flex: 1 1 auto; min-width: 0; }
+    #agGrid .agacts .menu { flex: none; }
+    #agGrid .agacts { border-radius: 0 0 var(--round) var(--round); }
+    #agGrid .agacts .menu { margin-inline-start: auto; position: relative; }
+    #agGrid .agacts .menu > summary { min-height: 32px; min-width: 32px; }
+    #agGrid .agacts:has(details[open]) { z-index: 5; }
+
     #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     #agGrid > li:focus-within a:focus-visible { outline: none; text-decoration: underline; }
     #view-apps .agempty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
@@ -150,7 +165,8 @@ function agInstall() {
     @media (max-width: 720px) {
       #agGrid { grid-template-columns: 1fr; }
       #view-apps .aghead { align-items: stretch; }
-      #agGrid .agacts a { min-height: 44px; }
+      #agGrid .agacts .aglinks > a { min-height: 44px; }
+      #agGrid .agacts .menu > summary { min-height: 44px; min-width: 44px; }
     }
   `;
   document.head.appendChild(style);
@@ -200,8 +216,8 @@ function agInstall() {
 function agDrawScopes() {
   const a = AG_APPS[agState.app];
   const base = `#/${agState.app}`;
-  $("agScopes").innerHTML = [["mine", a.mine], ["shared", a.shared]].map(([key, label]) =>
-    `<a href="${pathOf(key === "mine" ? base : `${base}/shared`)}" data-ag-scope="${key}"${
+  $("agScopes").innerHTML = [["mine", a.mine], ["shared", a.shared], ["favorites", a.favorites]].map(([key, label]) =>
+    `<a href="${pathOf(key === "mine" ? base : `${base}/${key}`)}" data-ag-scope="${key}"${
       key === agState.scope ? ' aria-current="page"' : ""}>${h(label)}</a>`).join("");
 }
 
@@ -209,7 +225,7 @@ function agDrawScopes() {
 function agChosen() {
   const needle = agState.filter.trim().toLowerCase();
   const list = (agState.docs || [])
-    .filter(d => agState.scope === "mine" ? d.mine : !d.mine)
+    .filter(d => agState.scope === "favorites" ? agFavorite(d) : agState.scope === "mine" ? d.mine : !d.mine)
     .filter(d => !needle || [d.title, d.snippet, d.owner, ...(d.tags || [])].some(v => String(v || "").toLowerCase().includes(needle)));
   const by = agState.sort;
   list.sort((x, y) => by === "title"
@@ -231,7 +247,8 @@ function agDraw() {
   if (!list.length) {
     const typed = agState.filter.trim();
     $("agSays").textContent = !searching ? "" : agSay("none", typed);
-    $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none : a.noneShared)}</p>${
+    $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none
+      : agState.scope === "favorites" ? a.noneFavorite : a.noneShared)}</p>${
       agState.scope === "mine" && agState.mayCreate ? `<button type="button" class="primary" data-ag-new>${h(a.make)}</button>` : ""}</li>`;
     $("agMore").innerHTML = "";
     return;
@@ -271,9 +288,33 @@ function agCard(d) {
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
       <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}</div>
     </div>
-    <nav class="agacts" aria-label="${h(title)}">${ways.map(([label, href, key]) =>
-      `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${label}</a>`).join("")}</nav>
+    <nav class="agacts" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
+      `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${label}</a>`).join("")}</span>${agMenu(d, title)}</nav>
   </li>`;
+}
+
+/** Whether an item is among the member's favourites (console.js keeps the list). */
+const agFavorite = d => typeof favoriteIds !== "undefined" && typeof bareId === "function" && favoriteIds.has(bareId(d.id));
+
+/**
+ * A card's ⋯ menu, Survey123's tile menu (ADR-362 §5.4): open a published form's page and copy its link — the tile's
+ * Link action — add it to favourites or take it off, its Settings, and Delete…, which goes to Settings, where delete
+ * lives behind its lock, as Content's row menu does (rowMenu). Survey123's *Edit Survey Info* is the item's Overview,
+ * which the card's title already opens.
+ */
+function agMenu(d, title) {
+  const id = encodeURIComponent(d.id);
+  const settings = pathOf(`#/item/${id}?tab=settings`);
+  const page = agState.app === "forms" && d.url ? `${location.origin}/forms/${id}` : "";
+  const items = [
+    page ? `<a href="${h(page)}" target="_blank" rel="noopener" data-ag-focus="${h(d.id)}:f" aria-label="${h("Open the form in a new tab")}">Open the form</a>` : "",
+    page ? `<button type="button" data-ag-copy="${h(page)}" data-ag-focus="${h(d.id)}:l">Copy link</button>` : "",
+    `<button type="button" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v">${agFavorite(d) ? "Remove from favorites" : "Add to favorites"}</button>`,
+    d.manages ? `<a href="${settings}" data-ag-focus="${h(d.id)}:s">Settings</a>` : "",
+    d.manages ? `<a class="danger" href="${settings}" data-ag-focus="${h(d.id)}:x">Delete…</a>` : "",
+  ].filter(Boolean).join("");
+  return `<details class="menu"><summary aria-label="${h(`More actions for ${title}`)}" data-ag-focus="${h(d.id)}:m">⋯</summary>
+      <div class="sheet">${items}</div></details>`;
 }
 
 function agClick(event) {
@@ -299,9 +340,50 @@ function agClick(event) {
     agOpenMake();
     return;
   }
+  const copy = t.closest("[data-ag-copy]");
+  if (copy) { agCopy(copy); return; }
+  const fav = t.closest("[data-ag-fav]");
+  if (fav) { agToggleFavorite(fav); return; }
   const choice = t.closest("[data-ag-make]");
   if (choice) agMake(choice.dataset.agMake);
   if (t.closest("#agMakeBack")) agCloseMake();
+}
+
+/** Copy link, from a card's menu: the menu closes and focus goes back to its ⋯. */
+async function agCopy(button) {
+  const menu = button.closest("details");
+  try {
+    await navigator.clipboard.writeText(button.dataset.agCopy);
+    toast("The form's link is on the clipboard.", true);
+  } catch {
+    toast("This browser would not let the page write to the clipboard. Open the form and copy its address.");
+  }
+  if (menu) { menu.open = false; menu.querySelector("summary")?.focus(); }
+}
+
+/** Add to favorites / Remove from favorites, from a card's menu, through the route the item page's button uses. */
+async function agToggleFavorite(button) {
+  const id = button.dataset.agFav;
+  if (button.getAttribute("aria-busy") === "true") return;
+  const want = !favoriteIds.has(bareId(id));
+  button.setAttribute("aria-busy", "true");
+  try {
+    await api(`/content/items/${encodeURIComponent(id)}/favorite`, { method: want ? "PUT" : "DELETE" });
+    if (want) favoriteIds.add(bareId(id)); else favoriteIds.delete(bareId(id));
+    toast(want ? "Added to your favorites." : "Removed from your favorites.", true);
+    const menu = button.closest("details");
+    if (menu) menu.open = false;
+    // Off the Favorites list it goes from the list; focus goes on to the next card's title, or the scope's link.
+    const card = button.closest("li");
+    const next = card?.nextElementSibling?.querySelector("h2 a") || card?.previousElementSibling?.querySelector("h2 a");
+    agDraw();
+    if (agState.scope === "favorites" && !want) (next ? document.querySelector(`[data-ag-focus="${CSS.escape(next.dataset.agFocus)}"]`) : $("agScopes").querySelector("[aria-current]"))?.focus();
+    else document.querySelector(`[data-ag-focus="${CSS.escape(id)}:m"]`)?.focus();
+  } catch (e) {
+    toast(e.message || String(e));
+  } finally {
+    button.removeAttribute("aria-busy");
+  }
 }
 
 /** New item, on a kind's step: the dialog Content uses, opened here. */

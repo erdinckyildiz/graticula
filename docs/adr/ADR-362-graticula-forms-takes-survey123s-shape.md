@@ -176,6 +176,31 @@ around its setting's name and half English (now two whole sentences with the nam
 for the code box (now only when the copy fails), Open sat three pixels off its row, and four older Turkish sentences
 read awkwardly. All four are taken.
 
+### 5.4 A card's menu and the favourites *(step 3, 2026-12-18)*
+
+Survey123's My Surveys tile has a Link action and a menu at its lower right with Settings, Delete and Edit Survey Info,
+and since June 2024 an Add to Favorites. A gallery card here — Forms, and with it Dashboards and Experience Builder,
+which share the gallery (ADR-353) — gains a **⋯ menu** at the end of its actions: **Open the form** and **Copy link** for
+a published form (the tile's Link), **Add to favorites** or **Remove from favorites**, and, for an item the reader
+manages, **Settings** and **Delete…**. Delete… opens the item's Settings, where delete sits behind its lock, as
+Content's row menu does (rowMenu); a second way to delete beside the lock would undo it. Edit Survey Info is the item's
+Overview, which the card's title opens, so it is not repeated. The menu is Content's `<details class="menu">`, its
+keyboard and its closing already shared.
+
+A third scope, **Favorites**, lists the reader's favourites of the app beside *My forms* and *Shared with me*, from
+the list Content's Favorites reads (ADR-202). Survey123 lets favourites be toggled but, as of an idea open in March
+2026, not filtered; here they are a scope, as Content's are.
+
+**Reviews.** The twenty-ninth review returned *rework* with two majors. The card's own link style reached into the
+menu, so its links were narrow pills beside full-width buttons, with Delete… 20 px from Settings on one line; the
+row's rules now reach only the row's links. And on a phone the last card's menu ran off the foot of a page too short to
+scroll, Settings and Delete… out of reach — a fault of the shared menu's phone branch, so Content's row menu had it
+too: the sheet now opens above its summary when there is more room there and scrolls inside itself when it fits
+neither way. Its minors are taken as well: a menu Tab leaves closes (Content's too), ⋯ keeps its place at the row's
+end on a phone, and Open the form says it opens a new tab. The thirtieth review measured all five repaired, Content's row
+menu with them, and returned *accept with minors*: a phone menu's links are now 44 px as its buttons are, and a sheet
+opened above its summary is no taller than the bottom sheet's 60 % of the screen.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
