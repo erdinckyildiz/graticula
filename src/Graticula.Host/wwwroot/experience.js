@@ -2320,6 +2320,360 @@
    * or chosen on the map; a route solved by this organisation's route service (ADR-322), drawn on the map with its
    * length and time; and its steps, each going to its part of the route. Nothing is saved.
    */
+  DRAW["common/edit"] = (w, frame) => {
+    const o = X.editOptions(w);
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    // Attribute mode edits the records other widgets select, with no map; it is not drawn yet (format §5.23).
+    if (o.mode !== "geometry" || !mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "common/edit");
+    const wanted = o.layers.filter(l => X.layerSource(state.model, l.use));
+    if (!wanted.length) { frame.innerHTML = `<p class="xbBox">${h(t("No layer is chosen for this widget to edit yet."))}</p>`; return; }
+    const uid = `xbEd${++editCount}`;
+    const wrap = document.createElement("div");
+    wrap.className = "xbEdit";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Edit"));
+    wrap.innerHTML = (o.description ? `<p class="xbHint" translate="no" dir="auto">${h(o.description)}</p>` : "")
+      + `<div class="xbEditHome" hidden>
+          <div class="xbEditAddPart"><h3 class="xbEditH" id="${uid}-ah">${h(t("Add a feature"))}</h3><ul class="xbEditAdd" aria-labelledby="${uid}-ah"></ul></div>
+          <div class="xbEditPickPart"><h3 class="xbEditH">${h(t("Change a feature"))}</h3>
+          <p><button type="button" data-ed="pick" aria-pressed="false">${h(t("Choose a feature on the map"))}</button></p></div>
+        </div>
+        <div class="xbEditDraw" hidden><p class="xbHint xbEditHow"></p>
+          <p class="xbEditActs"><button type="button" data-ed="place">${h(t("Add the map's centre"))}</button>
+          <button type="button" data-ed="finish" hidden>${h(t("Finish"))}</button><button type="button" data-ed="stop">${h(t("Cancel"))}</button></p></div>
+        <form class="xbEditForm" novalidate hidden>
+          <h3 class="xbEditTitle" tabindex="-1"></h3>
+          <p class="xbHint xbEditShape"></p>
+          <p class="xbEditMove" hidden><button type="button" data-ed="move">${h(t("Move it to the map's centre"))}</button></p>
+          <div class="xbEditFields"></div>
+          <p class="xbEditActs"><button type="submit" class="xbEditSave">${h(t("Save"))}</button><button type="button" data-ed="cancel">${h(t("Cancel"))}</button>
+          <button type="button" data-ed="delete" class="xbEditDel" hidden>${h(t("Delete"))}</button></p>
+          <p class="xbEditSure" hidden><span>${h(t("Delete this feature? This cannot be undone."))}</span>
+          <button type="button" data-ed="yes">${h(t("Delete it"))}</button><button type="button" data-ed="no">${h(t("Keep it"))}</button></p>
+        </form>
+        <p class="xbEditSays" role="status" aria-live="polite"></p>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbEditSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      editTool(o, wanted, ctx, wrap, uid);
+    });
+  };
+  let editCount = 0;
+
+  /** The Edit widget on one drawn map: adding a feature by drawing it, and changing or deleting one chosen on the map. */
+  async function editTool(o, wanted, ctx, wrap, uid) {
+    const home = wrap.querySelector(".xbEditHome"), drawBox = wrap.querySelector(".xbEditDraw"), form = wrap.querySelector(".xbEditForm");
+    const says = wrap.querySelector(".xbEditSays"), fieldsBox = wrap.querySelector(".xbEditFields"), title = wrap.querySelector(".xbEditTitle");
+    const pick = wrap.querySelector('[data-ed="pick"]'), save = wrap.querySelector(".xbEditSave"), sure = wrap.querySelector(".xbEditSure");
+    const lang = document.documentElement.lang || undefined;
+    const view = ctx.map.getView(), target = ctx.map.getTargetElement();
+    const iso = s => `\u2068${s}\u2069`;
+    const say = (...sentences) => {
+      says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+        const sp = document.createElement("span");
+        sp.textContent = x;
+        return i ? [" ", sp] : [sp];
+      }));
+    };
+    const valueOf = (row, name) => {
+      if (!row) return null;
+      const key = Object.keys(row).find(k => k.toLowerCase() === String(name).toLowerCase());
+      return key === undefined ? null : row[key];
+    };
+    say(t("Loading…"));
+
+    // ---- the layers it edits, as the server answers them for this reader
+    const ready = [];
+    for (const l of wanted) {
+      let layer = null;
+      try { layer = await Dash.layerFor(X.layerSource(state.model, l.use)); } catch { continue; }
+      if (!layer || !layer.info) continue;
+      const op = X.opLayerOf(state.model, l.use);
+      const drawn = op ? ctx.layers.get(op) : null;
+      const caps = X.editCapabilities(layer.info);
+      const type = { esriGeometryPoint: "Point", esriGeometryPolyline: "LineString", esriGeometryPolygon: "Polygon" }[layer.info.geometryType] || null;
+      const onMap = !!(drawn && drawn.layer);
+      ready.push({ url: layer.url, info: layer.info, title: l.name || layer.title || layer.info.name || "", drawn, type,
+        oidField: layer.info.objectIdField || "objectid",
+        add: l.add && caps.add && !!type, update: l.update && caps.update && onMap, attributes: l.attributes,
+        geometry: l.geometry && caps.geometry && !!type, delete: l.delete && caps.delete && onMap,
+        fields: X.editableFields(layer.info, l.fields, l.locked) });
+    }
+    const adders = ready.filter(r => r.add), pickable = ready.filter(r => r.update || r.delete);
+    if (!adders.length && !pickable.length) { say(o.noData || t("You cannot edit any of this widget's layers.")); return; }
+    const addList = wrap.querySelector(".xbEditAdd");
+    wrap.querySelector(".xbEditAddPart").hidden = !adders.length;
+    wrap.querySelector(".xbEditPickPart").hidden = !pickable.length;
+    addList.innerHTML = adders.map(r => `<li><button type="button" data-add="${ready.indexOf(r)}"><span translate="no" dir="auto">${h(r.title)}</span></button></li>`).join("");
+    home.hidden = false;
+    say("");
+
+    // ---- what is being drawn or changed, over the map's own layers
+    const ink = "#1565d8";
+    const sketch = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: sketch, zIndex: 63, style: new ol.style.Style({
+      fill: new ol.style.Fill({ color: "rgba(21,101,216,.2)" }), stroke: new ol.style.Stroke({ color: ink, width: 2, lineDash: [6, 4] }),
+      image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: ink }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) }));
+    let cross = target.querySelector(":scope > .dbCrosshair");
+    if (!cross) { cross = document.createElement("div"); cross.className = "dbCrosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true"); target.appendChild(cross); }
+    let draw = null, drawing = null, placed = 0, last = null, picking = null, modify = null, current = null, saving = false, from = null;
+    const release = () => setTimeout(() => { if (!draw && !picking && !modify) ctx.claimed = false; }, 400);
+
+    // ---- choosing a feature on the map: a click, or Enter on the map for what is under its centre
+    const stopPick = () => {
+      if (picking) { ctx.map.un("singleclick", picking); picking = null; release(); }
+      pick.setAttribute("aria-pressed", "false");
+      target.style.cursor = "";
+      cross.hidden = !draw;
+    };
+    const hitAt = pixel => {
+      let hit = null;
+      const layers = new Set(pickable.map(r => r.drawn.layer));
+      ctx.map.forEachFeatureAtPixel(pixel, (f, layer) => {
+        const r = pickable.find(p => p.drawn.layer === layer);
+        if (r) { hit = { r, f }; return true; }
+        return false;
+      }, { layerFilter: l => layers.has(l), hitTolerance: 6 });
+      return hit;
+    };
+    const chooseAt = pixel => {
+      const hit = hitAt(pixel);
+      if (!hit) { say(t("There is no feature you can change there. Choose another place, or press Escape on the map to stop.")); return; }
+      stopPick();
+      const attrs = hit.f.getProperties();
+      open(hit.r, attrs, hit.f.getGeometry(), false, valueOf(attrs, hit.r.oidField), pick);
+    };
+
+    // ---- drawing a new feature: clicks, or Enter on the map for its centre and Shift+Enter to finish
+    const stopDraw = () => {
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; release(); }
+      drawing = null; placed = 0; last = null; cross.hidden = true; drawBox.hidden = true;
+    };
+    const how = {
+      Point: "Click on the map where the feature is, or press Enter on the map to put it at its centre.",
+      LineString: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+      Polygon: "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.",
+    };
+    const drawn = (r, g, button) => {
+      if ((g.getType() === "LineString" && !ol.sphere.getLength(g)) || (g.getType() === "Polygon" && !ol.sphere.getArea(g))) {
+        say(t("The shape has no size, so it was not drawn. Pan the map between its points."));
+        startDraw(r, button);
+        return;
+      }
+      stopDraw();
+      const attrs = {};
+      for (const f of r.fields) if (f.initial !== null) attrs[f.name] = f.initial;
+      open(r, attrs, g, true, null, button);
+    };
+    const startDraw = (r, button) => {
+      stopPick();
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; }
+      drawing = { r, button }; placed = 0; last = null;
+      draw = new ol.interaction.Draw({ type: r.type });
+      draw.on("drawend", ev => { const g = ev.feature.getGeometry(); setTimeout(() => drawn(r, g, button), 0); });
+      ctx.map.addInteraction(draw);
+      ctx.claimed = true;
+      cross.hidden = false;
+      home.hidden = true;
+      drawBox.hidden = false;
+      drawBox.querySelector('[data-ed="finish"]').hidden = r.type === "Point";
+      drawBox.querySelector(".xbEditHow").textContent = t(how[r.type]);
+      say(t("Draw the new feature of {0}.", iso(r.title)));
+      drawBox.querySelector('[data-ed="place"]').focus();
+    };
+    const place = () => {
+      if (!drawing) return;
+      const c = view.getCenter();
+      if (drawing.r.type === "Point") { const { r, button } = drawing; drawn(r, new ol.geom.Point(c), button); return; }
+      if (last && last[0] === c[0] && last[1] === c[1]) { say(t("Pan the map before adding the next point: it would be on the last one.")); return; }
+      draw.appendCoordinates([c]);
+      last = c; placed += 1;
+      say(t("Point {0} added. Press Shift+Enter on the map, or Finish, to end.", placed));
+    };
+    const cancelDraw = () => {
+      const was = drawing;
+      stopDraw();
+      home.hidden = false;
+      say(t("Nothing was added."));
+      if (was) was.button.focus();
+    };
+
+    // ---- the form: a feature's fields, and its shape on the map
+    const close = () => {
+      if (modify) { ctx.map.removeInteraction(modify); modify = null; release(); }
+      sketch.clear();
+      form.hidden = true; sure.hidden = true;
+      home.hidden = false;
+      const back = current && current.from;
+      current = null;
+      return back;
+    };
+    const open = (r, attrs, geometry, isNew, oid, button) => {
+      current = { r, attrs, isNew, oid, moved: false, from: button };
+      sketch.clear();
+      const shape = new ol.Feature(geometry.clone());
+      sketch.addFeature(shape);
+      current.shape = shape;
+      const canShape = isNew || (r.update && r.geometry);
+      if (canShape) {
+        modify = new ol.interaction.Modify({ source: sketch });
+        modify.on("modifyend", () => { if (current) { current.moved = true; say(t("The shape is changed. Save to keep it.")); } });
+        ctx.map.addInteraction(modify);
+        ctx.claimed = true;
+      }
+      title.textContent = isNew ? t("New feature of {0}", iso(r.title)) : t("A feature of {0}", iso(r.title));
+      wrap.querySelector(".xbEditShape").textContent = canShape ? t("Drag the shape's points on the map to change it.") : "";
+      wrap.querySelector(".xbEditMove").hidden = !canShape;
+      const fixed = !isNew && !(r.update && r.attributes);
+      fieldsBox.innerHTML = r.fields.map((f, i) => {
+        const id = `${uid}-f${i}`;
+        const value = X.fieldText(f, valueOf(attrs, f.name));
+        const ro = fixed || f.readOnly;
+        const common = `id="${id}" name="${h(f.name)}"${ro ? " data-ro" : ""}${f.required ? " aria-required=\"true\"" : ""}`;
+        let control;
+        if (f.kind === "coded") {
+          const known = f.codes.some(c => String(c.code) === value);
+          control = `<select ${common}><option value="">${h(t("No value"))}</option>${value && !known ? `<option value="${h(value)}" selected>${h(value)}</option>` : ""}${f.codes.map(c =>
+            `<option value="${h(String(c.code))}"${String(c.code) === value ? " selected" : ""} translate="no">${h(c.name)}</option>`).join("")}</select>`;
+        } else if (f.type === "date") control = `<input type="date" ${common} value="${h(value)}">`;
+        else if (f.type === "text" && f.length > 255) control = `<textarea ${common} rows="3" maxlength="${f.length}" dir="auto">${h(value)}</textarea>`;
+        else control = `<input type="text" ${common} value="${h(value)}"${f.type === "text" ? ` dir="auto"${f.length ? ` maxlength="${f.length}"` : ""}` : ` inputmode="${f.type === "integer" ? "numeric" : "decimal"}"`}>`;
+        return `<div class="xbEditField"><label for="${id}"><span translate="no" dir="auto">${h(f.alias)}</span>${f.required ? ` <span class="xbEditReq">${h(t("Required"))}</span>` : ""}</label>
+          ${control}<p class="xbFieldError" id="${id}-e" hidden></p></div>`;
+      }).join("") || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`;
+      // Set here rather than written in the markup: a field that cannot be changed is still read, and a list is shut.
+      for (const el of fieldsBox.querySelectorAll("[data-ro]")) {
+        if (el.tagName === "SELECT") el.disabled = true; else el.readOnly = true;
+        el.setAttribute("aria-readonly", "true");
+      }
+      wrap.querySelector(".xbEditDel").hidden = isNew || !r.delete;
+      save.hidden = !isNew && !(r.update && (r.attributes || r.geometry));
+      home.hidden = true; drawBox.hidden = true; form.hidden = false;
+      say(isNew ? t("Fill in the new feature, then choose Save.") : "");
+      title.focus();
+    };
+    const reading = () => {
+      const changed = {};
+      let first = null;
+      current.r.fields.forEach((f, i) => {
+        const el = form.querySelector(`#${uid}-f${i}`), err = form.querySelector(`#${uid}-f${i}-e`);
+        if (!el || el.readOnly || el.disabled) return;
+        const got = X.readFieldValue(f, el.value);
+        if (got.error) {
+          err.textContent = t(got.error, ...got.args.map(a => Number(a).toLocaleString(lang)));
+          err.hidden = false;
+          el.setAttribute("aria-invalid", "true");
+          el.setAttribute("aria-describedby", err.id);
+          first = first || el;
+          return;
+        }
+        err.hidden = true;
+        el.removeAttribute("aria-invalid");
+        el.removeAttribute("aria-describedby");
+        const was = valueOf(current.attrs, f.name);
+        if (current.isNew ? got.value !== null : got.value !== (was ?? null)) changed[f.name] = got.value;
+      });
+      return { changed, first };
+    };
+    const shapeOf = () => {
+      const esri = ESRI_JSON.writeGeometryObject(current.shape.getGeometry(), { featureProjection: "EPSG:3857", dataProjection: "EPSG:3857" });
+      esri.spatialReference = { wkid: 102100, latestWkid: 3857 };
+      return esri;
+    };
+    const settle = async sentence => {
+      const back = close();
+      await ctx.refilter();
+      say(sentence);
+      (back && back.isConnected && !back.closest("[hidden]") ? back : pick.closest("[hidden]") ? addList.querySelector("button") : pick)?.focus();
+    };
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!current || saving) return;
+      const { changed, first } = reading();
+      if (first) { say(t("Not saved. Correct the fields that say what is wrong.")); first.focus(); return; }
+      const { r, isNew } = current;
+      if (!isNew && !Object.keys(changed).length && !current.moved) { say(t("Nothing has changed.")); return; }
+      const edit = isNew ? { adds: JSON.stringify([{ geometry: shapeOf(), attributes: changed }]) }
+        : { updates: JSON.stringify([{ attributes: { [r.oidField]: current.oid, ...changed }, ...(current.moved ? { geometry: shapeOf() } : {}) }]) };
+      saving = true;
+      save.setAttribute("aria-disabled", "true");
+      say(t("Saving…"));
+      try {
+        const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", ...edit }, { method: "POST" });
+        const result = ((answer || {})[isNew ? "addResults" : "updateResults"] || [])[0];
+        if (!result || result.success === false) { say(t("Not saved."), ((result || {}).error || {}).description || ""); return; }
+        await settle(isNew ? t("The feature is added to {0}.", iso(r.title)) : t("The feature is saved."));
+      } catch (err) {
+        say(t("Not saved."), err.status === 403 || err.status === 498 || err.status === 499 ? t("You may not have access to it.") : err.message || "");
+      } finally {
+        saving = false;
+        save.removeAttribute("aria-disabled");
+      }
+    });
+    const remove = async () => {
+      if (!current || saving) return;
+      const { r, oid } = current;
+      saving = true;
+      say(t("Deleting…"));
+      try {
+        const answer = await Dash.api(`${r.url}/applyEdits`, { f: "json", rollbackOnFailure: "true", deletes: String(oid) }, { method: "POST" });
+        const result = ((answer || {}).deleteResults || [])[0];
+        if (!result || result.success === false) { sure.hidden = true; say(t("Not deleted."), ((result || {}).error || {}).description || ""); wrap.querySelector(".xbEditDel").focus(); return; }
+        await settle(t("The feature is deleted."));
+      } catch (err) {
+        sure.hidden = true;
+        say(t("Not deleted."), err.message || "");
+        wrap.querySelector(".xbEditDel").focus();
+      } finally {
+        saving = false;
+      }
+    };
+
+    target.addEventListener("keydown", e => {
+      if (e.target.closest("button, a, input, select, textarea")) return;
+      if (drawing) {
+        if (e.key === "Escape") { e.preventDefault(); cancelDraw(); }
+        else if (e.key === "Enter") { e.preventDefault(); if (e.shiftKey && drawing.r.type !== "Point") draw.finishDrawing(); else place(); }
+      } else if (picking) {
+        if (e.key === "Escape") { e.preventDefault(); stopPick(); say(t("Choosing a feature is stopped.")); pick.focus(); }
+        else if (e.key === "Enter") { e.preventDefault(); chooseAt(ctx.map.getPixelFromCoordinate(view.getCenter())); }
+      }
+    });
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b || !wrap.contains(b)) return;
+      if (b.dataset.add !== undefined) { startDraw(ready[Number(b.dataset.add)], b); return; }
+      const act = b.dataset.ed;
+      if (act === "pick") {
+        if (picking) { stopPick(); say(t("Choosing a feature is stopped.")); return; }
+        b.setAttribute("aria-pressed", "true");
+        target.style.cursor = "crosshair";
+        cross.hidden = false;
+        picking = ev => chooseAt(ev.pixel);
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking);
+        say(t("Click a feature on the map, or pan the map until it is under the centre and press Enter on the map."));
+      } else if (act === "place") place();
+      else if (act === "finish") { if (draw) draw.finishDrawing(); }
+      else if (act === "stop") cancelDraw();
+      else if (act === "move" && current) {
+        const g = current.shape.getGeometry(), c = view.getCenter(), m = ol.extent.getCenter(g.getExtent());
+        g.translate(c[0] - m[0], c[1] - m[1]);
+        current.moved = true;
+        say(t("The shape is moved to the map's centre. Save to keep it."));
+      } else if (act === "cancel" && current) {
+        const was = current;
+        const { changed, first } = reading();
+        const back = close();
+        say(was.isNew ? t("Nothing was added.") : first || was.moved || Object.keys(changed).length ? t("Your changes are not saved.") : t("Nothing has changed."));
+        (back && back.isConnected ? back : pick)?.focus();
+      } else if (act === "delete") { sure.hidden = false; sure.querySelector('[data-ed="no"]').focus(); }
+      else if (act === "no") { sure.hidden = true; wrap.querySelector(".xbEditDel").focus(); }
+      else if (act === "yes") remove();
+    });
+  }
+
   DRAW["arcgis/directions"] = (w, frame) => {
     const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
     if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/directions");

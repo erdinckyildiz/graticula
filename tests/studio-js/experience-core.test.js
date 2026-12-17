@@ -820,3 +820,63 @@ test("a stop between is arrived at and left", () => {
   assert.deepEqual(r.steps.map(s => s.text), ["Start at A", "Arrive at B", "Leave B", "Finish at C"]);
   assert.equal(X.routeSentence("Leave B"), "Leave ⁦B⁩");
 });
+
+test("an Edit reads its layers, what each allows and the fields it shows", () => {
+  const w = { config: { editMode: "GEOMETRY", description: "Report a pothole", layersConfig: [
+    { id: "L1", name: "Potholes", useDataSource: { dataSourceId: "ds-1" }, addRecords: true, deleteRecords: true, updateRecords: true, updateAttributes: true, updateGeometries: false,
+      groupedFields: [{ name: "kind", editable: true }, { name: "g", children: [{ name: "depth" }, { name: "note", editable: false }] }] },
+    { useDataSource: { dataSourceId: "ds-2" }, showFields: [{ jimuName: "name" }] },
+    { name: "no source" },
+  ] } };
+  const o = X.editOptions(w);
+  assert.equal(o.mode, "geometry"); assert.equal(o.description, "Report a pothole"); assert.equal(o.layers.length, 2);
+  assert.deepEqual(o.layers[0], { id: "L1", name: "Potholes", use: { dataSourceId: "ds-1" }, add: true, update: true, attributes: true, geometry: false,
+    delete: true, fields: ["kind", "depth", "note"], locked: ["note"] });
+  assert.deepEqual([o.layers[1].add, o.layers[1].update, o.layers[1].delete, o.layers[1].fields], [true, true, false, ["name"]], "flags it does not write");
+  assert.equal(X.editOptions({ config: { editMode: "ATTRIBUTE" } }).mode, "attribute");
+  assert.equal(X.editOptions({ config: { layersConfig: [{ useDataSource: {}, updateAttributes: false, updateGeometries: false }] } }).layers[0].update, false);
+});
+
+test("a layer's capabilities say what this reader may do there", () => {
+  assert.deepEqual(X.editCapabilities({ capabilities: "Create,Delete,Query,Update,Editing" }), { add: true, update: true, delete: true, geometry: true });
+  assert.deepEqual(X.editCapabilities({ capabilities: "Query,Editing" }), { add: true, update: true, delete: true, geometry: true });
+  assert.deepEqual(X.editCapabilities({ capabilities: "Create,Query,Editing" }), { add: true, update: false, delete: false, geometry: false });
+  assert.deepEqual(X.editCapabilities({ capabilities: "Query" }), { add: false, update: false, delete: false, geometry: false });
+  assert.equal(X.editCapabilities({ capabilities: "Update", allowGeometryUpdates: false }).geometry, false);
+});
+
+test("an Edit's form shows the fields that may be edited, in its order", () => {
+  const info = { objectIdField: "objectid", globalIdField: "gid", editFieldsInfo: { editorField: "editor" }, fields: [
+    { name: "objectid", type: "esriFieldTypeOID" }, { name: "gid", type: "esriFieldTypeGlobalID" }, { name: "editor", type: "esriFieldTypeString" },
+    { name: "name", alias: "Name", type: "esriFieldTypeString", length: 20, nullable: false },
+    { name: "kind", type: "esriFieldTypeSmallInteger", domain: { type: "codedValue", codedValues: [{ code: 1, name: "Small" }, { code: 2, name: "Large" }] } },
+    { name: "depth", type: "esriFieldTypeDouble", domain: { type: "range", range: [0, 100] } },
+    { name: "seen", type: "esriFieldTypeDate" }, { name: "Shape_Length", type: "esriFieldTypeDouble" },
+    { name: "locked", type: "esriFieldTypeString", editable: false }, { name: "blob", type: "esriFieldTypeBlob" },
+  ] };
+  const all = X.editableFields(info);
+  assert.deepEqual(all.map(f => [f.name, f.kind]), [["name", "text"], ["kind", "coded"], ["depth", "number"], ["seen", "date"]]);
+  assert.deepEqual([all[0].alias, all[0].required, all[0].length], ["Name", true, 20]);
+  assert.deepEqual(all[2].range, [0, 100]);
+  assert.deepEqual(X.editableFields(info, ["SEEN", "name", "missing", "objectid"], ["name"]).map(f => [f.name, f.readOnly]), [["seen", false], ["name", true]]);
+  assert.deepEqual(X.editableFields(null), []);
+});
+
+test("a control's text is read as its field's value, or said why not", () => {
+  const f = (type, extra = {}) => ({ name: "f", alias: "F", kind: type, type, required: false, length: 0, codes: null, range: null, ...extra });
+  assert.deepEqual(X.readFieldValue(f("integer"), " 42 "), { value: 42 });
+  assert.deepEqual(X.readFieldValue(f("integer"), "4.2"), { error: "Enter a whole number.", args: [] });
+  assert.deepEqual(X.readFieldValue(f("number"), "3,5"), { value: 3.5 });
+  assert.deepEqual(X.readFieldValue(f("number"), "abc"), { error: "Enter a number.", args: [] });
+  assert.deepEqual(X.readFieldValue(f("number", { range: [0, 10] }), "11"), { error: "Enter a value from {0} to {1}.", args: [0, 10] });
+  assert.deepEqual(X.readFieldValue(f("text", { length: 3 }), "abcd"), { error: "Enter at most {0} characters.", args: [3] });
+  assert.deepEqual(X.readFieldValue(f("text"), ""), { value: null });
+  assert.deepEqual(X.readFieldValue(f("text", { required: true }), "  "), { error: "Fill this in.", args: [] });
+  assert.deepEqual(X.readFieldValue(f("date"), "2026-12-17"), { value: Date.UTC(2026, 11, 17) });
+  assert.deepEqual(X.readFieldValue(f("date"), "2026-02-30"), { error: "Enter a date.", args: [] });
+  const coded = { ...f("integer"), kind: "coded", codes: [{ code: 1, name: "Small" }] };
+  assert.deepEqual(X.readFieldValue(coded, "1"), { value: 1 });
+  assert.deepEqual(X.readFieldValue(coded, "9"), { error: "Choose one of the listed values.", args: [] });
+  assert.equal(X.fieldText(f("date"), Date.UTC(2026, 11, 17)), "2026-12-17");
+  assert.equal(X.fieldText(f("text"), null), "");
+});

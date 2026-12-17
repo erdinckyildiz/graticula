@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -322,6 +322,7 @@
     measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
     swipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18M9 12h-3M15 12h3"/>',
     directions: '<path d="M6 20V9a3 3 0 0 1 3-3h9"/><path d="M15 3l3 3-3 3"/><circle cx="6" cy="20" r="1.5"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/>',
     adddata: '<path d="M12 4v10M7 9l5-5 5 5"/><path d="M4 15v4h16v-4"/>',
     convert: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     mylocation: '<path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
@@ -351,7 +352,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -422,7 +423,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -1114,6 +1115,119 @@
     return { km, minutes, paths: isObject(route.geometry) && Array.isArray(route.geometry.paths) ? route.geometry.paths : [], steps };
   }
 
+  /**
+   * An Edit's choices (format §5.23): its mode, its words, and for each layer it lists what may be done there — adding,
+   * changing attributes, changing shapes, deleting — and the fields it shows, in its order. A flag the layer does not
+   * write is read as Portal's new widget writes it: adding and changing on, deleting off (INFERRED (kk)). A field a
+   * group holds is listed in the group's place; one marked `editable: false` is shown and cannot be changed.
+   */
+  function editOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const flag = (v, d) => (typeof v === "boolean" ? v : d);
+    const flat = (list, out = []) => {
+      for (const f of Array.isArray(list) ? list : []) {
+        if (isObject(f) && Array.isArray(f.children)) flat(f.children, out);
+        else if (isObject(f) && typeof (f.jimuName || f.name) === "string") out.push({ name: f.jimuName || f.name, editable: f.editable !== false });
+        else if (typeof f === "string" && f) out.push({ name: f, editable: true });
+      }
+      return out;
+    };
+    const layers = (Array.isArray(c.layersConfig) ? c.layersConfig : []).filter(l => isObject(l) && isObject(l.useDataSource)).map(l => {
+      const grouped = flat(l.groupedFields), shown = flat(l.showFields);
+      const fields = grouped.length ? grouped : shown;
+      const attributes = flag(l.updateAttributes, true), geometry = flag(l.updateGeometries, true);
+      return { id: typeof l.id === "string" ? l.id : "", name: typeof l.name === "string" ? l.name : "", use: l.useDataSource,
+        add: flag(l.addRecords, true), update: flag(l.updateRecords, true) && (attributes || geometry), attributes, geometry,
+        delete: flag(l.deleteRecords, false), fields: fields.map(f => f.name), locked: fields.filter(f => !f.editable).map(f => f.name) };
+    });
+    return { mode: c.editMode === "ATTRIBUTE" ? "attribute" : "geometry", layers,
+      description: typeof c.description === "string" ? c.description : "", noData: typeof c.noDataMessage === "string" ? c.noDataMessage : "" };
+  }
+
+  /**
+   * What a layer lets this reader do (its `capabilities`, as the server answered it for them): `Create`, `Update` and
+   * `Delete` each; `Editing` alone, with none of the three, allows all three, as ArcGIS reads it.
+   */
+  function editCapabilities(info) {
+    const caps = new Set(String((isObject(info) && info.capabilities) || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean));
+    const named = caps.has("create") || caps.has("update") || caps.has("delete");
+    const all = !named && caps.has("editing");
+    return { add: all || caps.has("create"), update: all || caps.has("update"), delete: all || caps.has("delete"),
+      geometry: (all || caps.has("update")) && !(isObject(info) && info.allowGeometryUpdates === false) };
+  }
+
+  /** The field types an Edit's form writes, by the kind of control each is typed in. */
+  const EDIT_KINDS = Object.freeze({ esriFieldTypeString: "text", esriFieldTypeSmallInteger: "integer", esriFieldTypeInteger: "integer",
+    esriFieldTypeBigInteger: "integer", esriFieldTypeDouble: "number", esriFieldTypeSingle: "number", esriFieldTypeDate: "date" });
+
+  /**
+   * The fields of a layer an Edit's form shows (format §5.23): those it lists, in its order, else every field the layer
+   * lets be edited; never the object id, the global id, the editor-tracking fields or the shape's length and area. Each
+   * is `{ name, alias, kind: text|integer|number|date|coded, type, required, length, codes, range, readOnly, initial }`.
+   */
+  function editableFields(info, wanted, locked) {
+    if (!isObject(info)) return [];
+    const lower = n => String(n || "").toLowerCase();
+    const e = isObject(info.editFieldsInfo) ? info.editFieldsInfo : {};
+    const managed = new Set([info.objectIdField, info.globalIdField, e.creationDateField, e.creatorField, e.editDateField, e.editorField].filter(Boolean).map(lower));
+    const all = (Array.isArray(info.fields) ? info.fields : []).filter(f => isObject(f) && typeof f.name === "string" && EDIT_KINDS[f.type]
+      && f.editable !== false && !managed.has(lower(f.name)) && !/^shape(_|\.)(len|area)|^st_(length|area)\(/i.test(f.name));
+    const asked = (Array.isArray(wanted) ? wanted : []).map(lower);
+    const fields = asked.length ? asked.map(n => all.find(f => lower(f.name) === n)).filter(Boolean) : all;
+    const off = new Set((Array.isArray(locked) ? locked : []).map(lower));
+    return fields.map(f => {
+      const d = isObject(f.domain) ? f.domain : null;
+      const codes = d && d.type === "codedValue" && Array.isArray(d.codedValues)
+        ? d.codedValues.filter(isObject).map(v => ({ code: v.code, name: String(v.name ?? v.code) })) : null;
+      const range = d && d.type === "range" && Array.isArray(d.range) && d.range.length === 2 && d.range.every(v => Number.isFinite(Number(v))) ? d.range.map(Number) : null;
+      const type = EDIT_KINDS[f.type];
+      return { name: f.name, alias: typeof f.alias === "string" && f.alias ? f.alias : f.name, kind: codes ? "coded" : type, type,
+        required: f.nullable === false && (f.defaultValue === null || f.defaultValue === undefined),
+        length: type === "text" && Number(f.length) > 0 ? Number(f.length) : 0, codes, range, readOnly: off.has(lower(f.name)),
+        initial: f.defaultValue ?? null };
+    });
+  }
+
+  /**
+   * What an Edit's control holds, read as its field's value: `{ value }`, or `{ error, args }` with the sentence that
+   * says why not. Empty is no value, which a required field refuses; a number may be written with a decimal comma.
+   */
+  function readFieldValue(field, raw) {
+    const text = String(raw ?? "");
+    const bare = text.trim();
+    if (!bare) return field.required ? { error: "Fill this in.", args: [] } : { value: null };
+    if (field.kind === "coded") {
+      const hit = (field.codes || []).find(c => String(c.code) === bare);
+      return hit ? { value: hit.code } : { error: "Choose one of the listed values.", args: [] };
+    }
+    let value;
+    if (field.type === "integer") {
+      if (!/^[+-]?\d+$/.test(bare) || !Number.isSafeInteger(Number(bare))) return { error: "Enter a whole number.", args: [] };
+      value = Number(bare);
+    } else if (field.type === "number") {
+      const n = Number(/^[+-]?\d+,\d+$/.test(bare) ? bare.replace(",", ".") : bare);
+      if (!Number.isFinite(n)) return { error: "Enter a number.", args: [] };
+      value = n;
+    } else if (field.type === "date") {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(bare);
+      const ms = m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+      if (!m || !Number.isFinite(ms) || new Date(ms).getUTCDate() !== Number(m[3])) return { error: "Enter a date.", args: [] };
+      return { value: ms };
+    } else {
+      if (field.length && text.length > field.length) return { error: "Enter at most {0} characters.", args: [field.length] };
+      return { value: text };
+    }
+    if (field.range && (value < field.range[0] || value > field.range[1])) return { error: "Enter a value from {0} to {1}.", args: field.range };
+    return { value };
+  }
+
+  /** A field's value as its control shows it: a date as its day, nothing as empty. */
+  function fieldText(field, value) {
+    if (value === null || value === undefined) return "";
+    if (field.type === "date") { const d = new Date(Number(value)); return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : ""; }
+    return String(value);
+  }
+
   /** A Coordinate Conversion's choices (format §5.20): the notations it shows, in its order, and the scale it zooms to. */
   function conversionOptions(widget) {
     const c = isObject(widget && widget.config) ? widget.config : {};
@@ -1738,7 +1852,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

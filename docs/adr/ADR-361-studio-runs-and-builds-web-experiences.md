@@ -437,6 +437,28 @@ read in §4, and grows as each widget is built.
     it has none, the reader is told so. **Not done:** the widget's search sources (`searchConfig`), saving a route
     (`enableRouteSaving`), travel modes and barriers, preset stops chosen in the builder (they are read when the
     experience has them), and printing the directions.
+32. **Edit.** *(Added 2026-12-18.)* **Edit** (format §5.23) follows a map and lists the layers it edits. For each,
+    the experience says whether a reader may add features, change their attributes, change their shapes and delete
+    them; a flag it does not write — every surveyed layer writes all of them but one — is read as adding and changing
+    on and deleting off *(INFERRED (kk))*. The layer's
+    own answer for the reader decides as well: a flag the server does not grant (`capabilities`,
+    `allowGeometryUpdates`) is not offered, so the widget never offers what the server would refuse. A reader adds a
+    feature by choosing its layer and drawing it — clicks, or Enter on the map for its centre and Shift+Enter to
+    finish a line or an area — then fills in its fields and saves; or chooses a feature on the map, by a click or by
+    Enter for what is under the centre, and changes its fields, drags its shape's points or moves it to the map's
+    centre, saves, or deletes it after a confirmation. Saving is one `applyEdits` on the layer; the map is asked again
+    afterwards. The form shows the fields the widget lists, in its order, and every field the layer lets be edited
+    where it lists none — whichever `layerHonorMode` it names, as the web map's form is not read on this page
+    *(INFERRED (ll))*; never the object id, the global id, editor tracking or the shape's length and area. A field is
+    typed by its kind — text, whole number, number, date, or a list for a coded domain — and a wrong value is refused
+    at its field, with a range domain and a text length kept. Attribute mode (`editMode: "ATTRIBUTE"`), which edits
+    the records other widgets select without a map, is drawn as a box *(INFERRED (mm))* — none of the six surveyed
+    uses it. The builder lists the map's layers to add, and for each one its four choices. **Not done:** snapping
+    (`featureSnapping`, `selfSnapping`, `defaultSnapLayers`, `snapSettingMode`), related records, attachments,
+    templates and their filter, grouped fields shown as groups — no surveyed widget has one, and an entry with
+    `children` is read as its fields in its place *(INFERRED (nn))* — the
+    web map's form, `liveDataEditing`, `initialReshapeMode`, and a keyboard way to move one point of a line or area —
+    a shape is moved whole to the map's centre instead.
 
 ## 6. Consequences
 
@@ -649,7 +671,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(jj) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(nn) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

@@ -95,7 +95,10 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
 .xbNmRows { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .xbNmRows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; }
 .xbNmName { grid-column: 1 / -1; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.xbNmRows select, #xbNmAdd { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--surface); color: var(--ink); min-width: 0; }
+.xbEdRow { margin: 6px 0 10px; padding: 6px 10px 8px; border: 1px solid var(--rule-strong); border-radius: 4px; }
+.xbEdRow legend { font-size: 13px; font-weight: 600; padding: 0 4px; overflow-wrap: anywhere; }
+.xbEdRow .xbCheck { margin: 2px 0 4px; }
+.xbNmRows select, #xbNmAdd, #xbEdAdd { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--surface); color: var(--ink); min-width: 0; }
 .xbNmRemove, .xbNmAddGo { font: inherit; font-size: 13px; min-height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge); background: var(--surface); color: var(--ink); cursor: pointer; }
 .xbNmRemove:hover, .xbNmAddGo:hover { background: var(--surface-2); }
 .xbNmAddGo { justify-self: start; }

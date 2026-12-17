@@ -70,6 +70,7 @@
       { kind: "arcgis/coordinate-conversion", name: "Coordinate conversion", icon: "convert", w: 26, h: 50 },
       { kind: "common/add-data", name: "Add data", icon: "adddata", w: 24, h: 50 },
       { kind: "arcgis/directions", name: "Directions", icon: "directions", w: 26, h: 60 },
+      { kind: "common/edit", name: "Edit", icon: "edit", w: 26, h: 60 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -84,7 +85,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -124,6 +125,8 @@
       case "common/add-data": return { itemCategoriesInfo: [["MY_CONTENT", true], ["MY_GROUP", true], ["MY_ORGANIZATION", true], ["PUBLIC", true], ["LIVING_ATLAS", false]]
         .map(([type, enabled]) => ({ id: type, type, enabled, customLabel: "" })), placeholderText: "" };
       // No route utility: the page uses this organisation's route service (format §5.22, INFERRED (ii)).
+      // Drawn on a map, as all six of the survey's are; its layers are added in its settings (format §5.23).
+      case "common/edit": return { editMode: "GEOMETRY", layersConfig: [], description: "", noDataMessage: "" };
       case "arcgis/directions": return { routeConfig: { presetStart: null, presetEnd: null }, searchConfig: { dataConfig: [] } };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
@@ -1288,6 +1291,11 @@
             `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one stays shown. Readers can type degrees, UTM, MGRS or USNG whether they are shown or not."))}</p></fieldset>`
           + field("xbSetCcScale", "Zoom scale", `<select id="xbSetCcScale">${options(scales, o.scale)}</select>`, "The scale a typed place is shown at.");
       }
+      if (kind === "common/edit") {
+        const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
+        body += field("xbSetEdDesc", "Instructions", `<input id="xbSetEdDesc" type="text" dir="auto" maxlength="300" value="${h(X.editOptions(w).description)}">`, "Shown above the editing tools.")
+          + `<fieldset class="xbWhen" id="xbSetEdLayers"><legend>${h(t("Layers to edit"))}</legend><p class="xbHint">${h(t(mapDs ? "Loading the layers…" : "Choose a map, and its web map, first."))}</p></fieldset>`;
+      }
       if (kind === "arcgis/directions") {
         const o = X.directionsOptions(w, raw());
         body += field("xbSetDirUnits", "Units", `<select id="xbSetDirUnits">${options([["metric", t("Kilometers and meters")], ["imperial", t("Miles and feet")]], o.imperial ? "imperial" : "metric")}</select>`)
@@ -1486,6 +1494,8 @@
     if (kind === "arcgis/swipe") fillSwipeLayers(w);
     on("xbSetLcScale", "change", el => { w.config.zoomScale = Number(el.value); });
     on("xbSetDirUnits", "change", el => { w.config.unit = el.value; });
+    on("xbSetEdDesc", "change", el => { w.config.description = el.value.trim(); });
+    if (kind === "common/edit") fillEditLayers(w);
     // Which route service the page will use, said where the author can act on it.
     if ($("xbDirRoute")) page.api("/sharing/rest/portals/self", { f: "json" }).then(self => {
       const o = X.directionsOptions(w, raw());
@@ -1600,7 +1610,7 @@
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
       // Near Me's layers are the followed map's: another map lists its own.
-      if (kind === "arcgis/near-me" || kind === "arcgis/swipe") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
+      if (kind === "arcgis/near-me" || kind === "arcgis/swipe" || kind === "common/edit") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
     } else if (READS_LAYER.has(kind)) {
       fillLayers(w, kind);
       wireActions(w);
@@ -1836,6 +1846,69 @@
             sortFeaturesByDistance: true, highlightResultsOnMap: true, highlightColorOnMap: "#f507f5" } });
         store();
         render(`[data-nm-kind="${list().length - 1}"]`);
+      });
+      if (focus) box.querySelector(focus)?.focus();
+    };
+    render();
+  }
+
+  /**
+   * Edit's layers: a row for each, with what readers may do there — add, change attributes, change shapes, delete —
+   * and a way to take it out; and a layer of the map to add. A layer is listed once (format §5.23).
+   */
+  async function fillEditLayers(w) {
+    const box = $("xbSetEdLayers");
+    if (!box) return;
+    const mapId = (w.useMapWidgetIds || [])[0];
+    const ds = (((raw().widgets[mapId] || {}).useDataSources || [])[0] || {}).dataSourceId;
+    if (!ds) return;
+    const choices = (await layerChoices()).filter(x => x.dsId === ds);
+    if ($("xbSetEdLayers") !== box) return;
+    const list = () => (w.config.layersConfig = (Array.isArray(w.config.layersConfig) ? w.config.layersConfig : []).filter(l => isObject(l) && isObject(l.useDataSource)));
+    const flags = [["addRecords", t("Add features"), true], ["updateAttributes", t("Change attributes"), true], ["updateGeometries", t("Change shapes"), true], ["deleteRecords", t("Delete features"), false]];
+    const store = () => {
+      const seen = new Set();
+      w.useDataSources = list().map(l => l.useDataSource).filter(u => !seen.has(u.dataSourceId) && seen.add(u.dataSourceId));
+      changed("");
+    };
+    const render = focus => {
+      const rows = list();
+      const listed = new Set(rows.map(l => l.useDataSource.dataSourceId));
+      const left = choices.filter(x => !listed.has(`${x.dsId}-${x.layerId}`));
+      box.innerHTML = `<legend>${h(t("Layers to edit"))}</legend>`
+        + (rows.length ? rows.map((l, i) => `<fieldset class="xbEdRow"><legend><span translate="no" dir="auto">${h(l.name || l.useDataSource.dataSourceId)}</span></legend>
+            ${flags.map(([key, label, d]) => `<label class="xbCheck"><input type="checkbox" data-ed-flag="${key}" data-ed-row="${i}"${(typeof l[key] === "boolean" ? l[key] : d) ? " checked" : ""}> ${h(label)}</label>`).join("")}
+            <button type="button" class="xbNmRemove" data-ed-remove="${i}">${h(t("Remove"))}</button></fieldset>`).join("")
+          : `<p class="xbHint">${h(t("No layer is edited yet."))}</p>`)
+        + (left.length ? `<div class="xbField"><label for="xbEdAdd">${h(t("Add a layer"))}</label><select id="xbEdAdd">${options(left.map(x => [`${x.dsId}-${x.layerId}`, x.label]), "")}</select>
+            <button type="button" id="xbEdAddGo" class="xbNmAddGo">${h(t("Add"))}</button></div>`
+          : choices.length ? "" : `<p class="xbHint">${h(t("This map's web map has no layers."))}</p>`)
+        + `<p class="xbHint">${h(t("Readers can only make the changes their own access to a layer allows."))}</p>`;
+      for (const cb of box.querySelectorAll("[data-ed-flag]")) cb.addEventListener("change", () => {
+        snapshot();
+        const l = list()[Number(cb.dataset.edRow)];
+        if (!l) return;
+        l[cb.dataset.edFlag] = cb.checked;
+        // Changing a feature is either of its two halves (format §5.23).
+        l.updateRecords = l.updateAttributes !== false || l.updateGeometries !== false;
+        store();
+      });
+      for (const b of box.querySelectorAll("[data-ed-remove]")) b.addEventListener("click", () => {
+        snapshot();
+        const all = list(), i = Number(b.dataset.edRemove);
+        all.splice(i, 1);
+        store();
+        render(all.length ? `[data-ed-remove="${Math.min(i, all.length - 1)}"]` : "#xbEdAdd");
+      });
+      $("xbEdAddGo")?.addEventListener("click", () => {
+        const pick = choices.find(x => `${x.dsId}-${x.layerId}` === $("xbEdAdd").value);
+        if (!pick) return;
+        snapshot();
+        const use = useOf(pick.dsId, pick.layerId);
+        list().push({ id: use.dataSourceId, name: pick.label.split(" › ").pop(), useDataSource: use, addRecords: true, deleteRecords: false, updateRecords: true,
+          updateAttributes: true, updateGeometries: true, featureSnapping: false, layerHonorMode: "WEBMAP", showFields: [], groupedFields: [] });
+        store();
+        render(`[data-ed-row="${list().length - 1}"]`);
       });
       if (focus) box.querySelector(focus)?.focus();
     };

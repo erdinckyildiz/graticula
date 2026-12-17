@@ -446,6 +446,18 @@ lists where a stop is looked up: `dataConfig[]` entries, each a geocoder (`searc
 `searchFields`, `displayFields`, `searchExact`, `searchInCurrentMapExtent`). `unit` is `imperial` in 2;
 `enableRouteSaving` (false in 3) and `showRuntimeLayers` complete it.
 
+### 5.23 Edit (`common/edit`)
+
+35 in the public survey, 6 distinct. All six have `editMode: "GEOMETRY"` and follow a map (`useMapWidgetIds`, 5;
+the sixth names none). `layersConfig[]` lists the layers edited, each `{ id, layerId, name, useDataSource,
+addRecords, deleteRecords, updateRecords, updateAttributes, updateGeometries, featureSnapping, layerHonorMode,
+showFields[], groupedFields[] }` — 28 layers, `layerHonorMode: "WEBMAP"` in all. 26 allow all five; 2 allow none and
+leave out `updateGeometries`. `groupedFields` holds the fields in the order shown, each `{ name, jimuName, alias,
+editable, editAuthority, esriType, type, format, subDescription }` — `editable` and `editAuthority` left out in 28 of
+219; no entry is a group. `showFields` is the same list. The rest of `config`: `description` and `noDataMessage`
+(text), `selfSnapping`, `featureSnapping`, `defaultSnapLayers`, `snapSettingMode` (`FLEXIBLE`), `relatedRecords`,
+`templateFilter`, `tooltip`, `liveDataEditing`, `initialReshapeMode`, and `mapViewsConfig.<view>.customizeLayers`.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is
