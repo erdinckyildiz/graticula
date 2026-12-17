@@ -1067,7 +1067,7 @@
   }
 
   /** The sentences the route service writes, in English, each a key the page translates (ADR-322's directions). */
-  const ROUTE_SENTENCES = Object.freeze(["Start at {0}", "Finish at {0}", "Continue on {0}", "Make a U-turn on {0}",
+  const ROUTE_SENTENCES = Object.freeze(["Start at {0}", "Finish at {0}", "Arrive at {0}", "Leave {0}", "Continue on {0}", "Make a U-turn on {0}",
     "Bear right on {0}", "Bear left on {0}", "Turn right on {0}", "Turn left on {0}", "Go north on {0}", "Go northeast on {0}",
     "Go east on {0}", "Go southeast on {0}", "Go south on {0}", "Go southwest on {0}", "Go west on {0}", "Go northwest on {0}"]);
 
@@ -1103,6 +1103,13 @@
       const s = isObject(f.attributes) ? f.attributes : {};
       return { text: String(s.text || ""), km: Number(s.length) || 0, minutes: Number(s.time) || 0, maneuver: String(s.maneuverType || ""),
         paths: isObject(f.geometry) && Array.isArray(f.geometry.paths) ? f.geometry.paths : [] };
+    });
+    // A stop between is arrived at and left, not finished at and started from, as the service writes each leg.
+    const lead = key => key.split("{0}")[0];
+    const [start, finish, arrive, leave] = ROUTE_SENTENCES.slice(0, 4).map(lead);
+    steps.forEach((x, i) => {
+      if (i < steps.length - 1 && x.text.startsWith(finish)) x.text = arrive + x.text.slice(finish.length);
+      else if (i > 0 && x.text.startsWith(start)) x.text = leave + x.text.slice(start.length);
     });
     return { km, minutes, paths: isObject(route.geometry) && Array.isArray(route.geometry.paths) ? route.geometry.paths : [], steps };
   }

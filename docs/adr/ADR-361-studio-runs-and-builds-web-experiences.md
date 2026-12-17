@@ -632,6 +632,19 @@ is held at runtime on the server, and no migration.
    changeable with the search off, a curated scope went unnamed and did not count toward the one kept — all three
    fixed. Minor, fixed: a file named two ways while read, the item type untranslated, Arabic counts in the status
    without their plural forms, the empty-text hint. Left: 34 px targets, as every widget on the page has.)*
+   *(2026-12-18, twentieth review, §5.31 Directions: **rework**. Six Major, all fixed: a stop's name was put into a
+   translated sentence as an English word (*From girin…*), and *Stop {0}* was the verb's key — every sentence about a
+   stop is now written whole, and a stop between is *Stop no. {0}*; after Reverse or any change to the stops the old
+   route stayed on show — it is now taken away and the status says to get directions again; *Get directions* lost
+   its label on hover (1.23:1) — it joins the filled buttons the page's hover rule spares; focus fell to the page
+   while solving — the button stays focusable and focus goes to the steps; a failure quoted the service in English —
+   it now says to move the stop nearer a street or choose it on the map; and *Choose on map* was named otherwise than
+   it reads (WCAG 2.5.3) — it is named by its words and described by its stop's label. Minor, fixed: stops between
+   read *Finish at* and *Start at* (now *Arrive at*, *Leave*); the summary was shown twice; *Which one?* sat against
+   its first choice; the marked step's band left out its number; the builder named the service by its path and
+   mixed spellings; and the form showed buttons before the map was drawn. Left: the widget's own scroll box inside a
+   scrolling column, as every widget on the page has, and the route's colours, which are drawn on the map's canvas
+   where the theme's tokens do not reach.)*
 5. Every string is in the five locales.
 
 ## 8. Open points

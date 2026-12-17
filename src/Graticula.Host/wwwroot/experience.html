@@ -128,7 +128,7 @@
   .xbPClear[hidden], .xbPResults[hidden] { display: none; }
   @media (max-width: 599px) { .xbPGo { width: 100%; min-height: 44px; } }
   /* The dashboard's button:hover turns text to the accent's ink, which on a filled accent button reads as nothing. */
-  :is(.xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton):hover:not(:disabled) {
+  :is(.xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"]):hover:not(:disabled) {
     color: var(--white, #fff); }
   .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
   .xbPHead { margin: 8px 0 0; font-size: 1rem; }
@@ -202,11 +202,15 @@
   .xbDir .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
   .xbDir .xbFieldError[hidden], .xbDirChoices[hidden], .xbDirOut[hidden] { display: none; }
   .xbDirChoices { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .xbDirChoices > .xbHint { flex-basis: 100%; }
+  .xbDirForm[hidden] { display: none; }
+  .xbDir .xbDirGo[aria-disabled="true"] { opacity: .7; cursor: progress; }
   .xbDirHead { font-size: 14px; margin: 4px 0; }
   .xbDirSteps { padding-inline-start: 22px; display: flex; flex-direction: column; gap: 2px; }
   .xbDir .xbDirStep { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 6px 4px; color: inherit; }
   .xbDirStep > span { unicode-bidi: isolate; }
-  .xbDir .xbDirStep[aria-current] { background: var(--light-300, #eef2f6); font-weight: 600; }
+  .xbDirSteps li:has(> [aria-current]) { background: var(--light-300, #eef2f6); }
+  .xbDir .xbDirStep[aria-current] { font-weight: 600; }
   .xbDir .xbHint { margin: 0; }
   body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint, .xbAdd, .xbDir) { padding-block-end: 64px; }
   .xbConvSays { margin: 0; color: var(--dark-800); }

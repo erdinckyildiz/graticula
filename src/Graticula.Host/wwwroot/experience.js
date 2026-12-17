@@ -2329,9 +2329,9 @@
     wrap.className = "xbDir";
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Directions"));
-    wrap.innerHTML = `<form class="xbDirForm" novalidate><ol class="xbDirStops"></ol>
+    wrap.innerHTML = `<form class="xbDirForm" novalidate hidden><ol class="xbDirStops"></ol>
         <p class="xbHint" id="${uid}-h">${h(t("A coordinate, such as 39.92, 32.85, or the name of something on the map."))}</p>
-        <p class="xbDirActs"><button type="button" data-dir="add">${h(t("Add a stop"))}</button><button type="button" data-dir="reverse">${h(t("Reverse"))}</button>
+        <p class="xbDirActs"><button type="button" data-dir="add">${h(t("Add a stop"))}</button><button type="button" data-dir="reverse">${h(t("Reverse the stops"))}</button>
         <button type="submit" class="xbDirGo">${h(t("Get directions"))}</button></p></form>
       <p class="xbDirSays" role="status" aria-live="polite"></p>
       <div class="xbDirOut" hidden><p class="xbDirSum"></p><h3 class="xbDirHead" tabindex="-1">${h(t("Steps"))}</h3><ol class="xbDirSteps"></ol>
@@ -2350,14 +2350,20 @@
   /** Directions on one drawn map. */
   function directionsTool(o, ctx, wrap, uid) {
     const form = wrap.querySelector(".xbDirForm"), list = wrap.querySelector(".xbDirStops"), says = wrap.querySelector(".xbDirSays");
+    form.hidden = false;
     const out = wrap.querySelector(".xbDirOut"), stepsList = wrap.querySelector(".xbDirSteps"), go = wrap.querySelector(".xbDirGo");
     const lang = document.documentElement.lang || undefined;
     const view = ctx.map.getView(), proj = view.getProjection();
-    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
-      const sp = document.createElement("span");
-      sp.textContent = x;
-      return i ? [" ", sp] : [sp];
-    }));
+    let staleSaid = false;
+    const say = (...sentences) => {
+      if (staleSaid) { sentences.push(t("The route no longer matches the stops. Get directions again.")); staleSaid = false; }
+      says.classList.remove("xbSr");
+      says.replaceChildren(...sentences.filter(Boolean).filter((x, i, all) => all.indexOf(x) === i).flatMap((x, i) => {
+        const sp = document.createElement("span");
+        sp.textContent = x;
+        return i ? [" ", sp] : [sp];
+      }));
+    };
     // Lengths as Near Me says them; metres and feet below a kilometre or a tenth of a mile.
     const lengthText = km => {
       const metres = km * 1000;
@@ -2384,7 +2390,9 @@
     const blank = () => ({ text: "", point: null });
     const from = p => (p ? { text: p.name || X.coordinateFormats(p.y, p.x, "en").dd, point: p } : blank());
     let stops = [from(o.start), from(o.end)];
-    const nameOf = i => (i === 0 ? t("From") : i === stops.length - 1 ? t("To") : t("Stop {0}", i + 1));
+    const nameOf = i => (i === 0 ? t("From") : i === stops.length - 1 ? t("To") : t("Stop no. {0}", i + 1));
+    /** A sentence about one stop, written whole for the start, the destination and a stop between. */
+    const about = (i, start, destination, between) => (i === 0 ? t(start) : i === stops.length - 1 ? t(destination) : t(between, i + 1));
 
     const mark = () => {
       stopsLayer.clear();
@@ -2401,19 +2409,23 @@
       list.replaceChildren(...stops.map((s, i) => {
         const li = document.createElement("li");
         const id = `${uid}-s${i}`;
-        li.innerHTML = `<label for="${id}"></label><span class="xbDirRow"><input id="${id}" type="text" dir="auto" autocomplete="off" aria-describedby="${uid}-h">
+        li.innerHTML = `<label for="${id}" id="${id}-l"></label><span class="xbDirRow"><input id="${id}" type="text" dir="auto" autocomplete="off" aria-describedby="${uid}-h">
           <button type="button" data-dir="pick" aria-pressed="false"></button>${stops.length > 2 ? `<button type="button" data-dir="remove"></button>` : ""}</span>
           <span class="xbFieldError" id="${id}-e" hidden></span><span class="xbDirChoices" hidden></span>`;
         li.querySelector("label").textContent = nameOf(i);
         const input = li.querySelector("input");
         input.value = s.text;
         input.dataset.i = String(i);
-        input.addEventListener("input", () => { stops[i] = { text: input.value, point: null }; unsay(input); li.querySelector(".xbDirChoices").hidden = true; mark(); });
+        input.addEventListener("input", () => {
+          stops[i] = { text: input.value, point: null }; unsay(input); li.querySelector(".xbDirChoices").hidden = true; mark();
+          if (!out.hidden) { stale(); say(t("The route no longer matches the stops. Get directions again.")); }
+        });
         const pick = li.querySelector('[data-dir="pick"]');
+        // The visible words are the name (WCAG 2.5.3); which stop it is, is said by the stop's own label.
         pick.textContent = t("Choose on map");
-        pick.setAttribute("aria-label", t("Choose {0} on the map", nameOf(i)));
+        pick.setAttribute("aria-describedby", `${id}-l`);
         const rm = li.querySelector('[data-dir="remove"]');
-        if (rm) { rm.textContent = t("Remove"); rm.setAttribute("aria-label", t("Remove {0}", nameOf(i))); }
+        if (rm) { rm.textContent = t("Remove"); rm.setAttribute("aria-describedby", `${id}-l`); }
         return li;
       }));
       wrap.querySelector('[data-dir="add"]').disabled = stops.length >= 10;
@@ -2438,7 +2450,8 @@
       draw();
       const b = list.children[i].querySelector('[data-dir="pick"]');
       b.focus();
-      say(t("{0} is set on the map.", nameOf(i)));
+      stale();
+      say(about(i, "The start is set on the map.", "The destination is set on the map.", "Stop no. {0} is set on the map."));
     };
     ctx.map.getTargetElement().addEventListener("keydown", e => {
       if (!picking || e.target.closest("button, a, input, select")) return;
@@ -2472,7 +2485,7 @@
       const s = stops[i];
       if (s.point) return true;
       const text = s.text.trim();
-      if (!text) { refuse(i, t("Enter {0}, or choose it on the map.", nameOf(i))); return false; }
+      if (!text) { refuse(i, about(i, "Enter the start, or choose it on the map.", "Enter the destination, or choose it on the map.", "Enter stop no. {0}, or choose it on the map.")); return false; }
       const c = X.parseCoordinate(text);
       if (c) { stops[i] = { text, point: { x: c[1], y: c[0], name: "" } }; return true; }
       const hits = places(text);
@@ -2488,14 +2501,20 @@
           b.setAttribute("translate", "no");
           b.setAttribute("dir", "auto");
           b.textContent = hp.layer ? `${hp.name} · ${hp.layer}` : hp.name;
-          b.addEventListener("click", () => { stops[i] = { text: hp.name, point: hp }; draw(); list.children[i].querySelector("input").focus(); say(t("{0} is set.", nameOf(i))); });
+          b.addEventListener("click", () => { stops[i] = { text: hp.name, point: hp }; draw(); list.children[i].querySelector("input").focus(); say(about(i, "The start is set.", "The destination is set.", "Stop no. {0} is set.")); });
           return b;
         }));
       box.hidden = false;
       return null;
     };
 
-    const clearRoute = () => { routeLayer.clear(); stepsList.replaceChildren(); out.hidden = true; };
+    const clearRoute = () => { routeLayer.clear(); stepsList.replaceChildren(); out.hidden = true; says.classList.remove("xbSr"); };
+    /** After any change to the stops: a route on show no longer matches them, so it goes, and the status says why. */
+    function stale() {
+      if (out.hidden) return;
+      clearRoute();
+      staleSaid = true;
+    }
     const helper = async () => {
       if (routeHelper === null) {
         try { const self = await Dash.api(`${location.origin}/sharing/rest/portals/self`, { f: "json" }); routeHelper = (self.helperServices && self.helperServices.route && self.helperServices.route.url) || ""; }
@@ -2504,8 +2523,10 @@
       return routeHelper;
     };
 
+    let solving = false;
     form.addEventListener("submit", async e => {
       e.preventDefault();
+      if (solving) return;
       stopPick();
       for (const input of list.querySelectorAll("input")) unsay(input);
       const states = stops.map((s, i) => resolve(i));
@@ -2517,7 +2538,7 @@
       }
       if (states.some(x => x === null)) {
         const first = states.indexOf(null);
-        say(t("More than one place matches {0}. Choose one.", nameOf(first)));
+        say(about(first, "More than one place matches the start. Choose one.", "More than one place matches the destination. Choose one.", "More than one place matches stop no. {0}. Choose one."));
         list.children[first].querySelector(".xbDirChoice").focus();
         return;
       }
@@ -2525,21 +2546,24 @@
       const url = X.routeServiceUrl(o.utility, await helper(), location.origin);
       if (!url) { say(t("This organization has no route service. An administrator can choose one under Network services.")); return; }
       say(t("Finding the route…"));
-      go.disabled = true;
+      solving = true;
+      go.setAttribute("aria-disabled", "true");
       let answer;
       try {
         answer = await Dash.api(`${url}/solve`, { f: "json", stops: JSON.stringify(X.routeStops(stops.map(s => s.point && { ...s.point, name: s.point.name || s.text.trim() }))),
           returnDirections: "true", returnRoutes: "true", outSR: "4326", directionsLanguage: "en", directionsLengthUnits: "esriNAUKilometers" }, { method: "POST" });
       } catch (err) {
-        go.disabled = false;
+        solving = false;
+        go.removeAttribute("aria-disabled");
         clearRoute();
-        say(t("No route was found between these stops."), err && err.message ? t("The route service said: {0}", err.message) : "");
+        say(t("No route was found between these stops."), t("A stop may be too far from a street: move it closer to one, or choose it on the map."));
         return;
       }
-      go.disabled = false;
+      solving = false;
+      go.removeAttribute("aria-disabled");
       const r = X.routeSteps(answer);
       clearRoute();
-      if (!r || !r.paths.length) { say(t("No route was found between these stops.")); return; }
+      if (!r || !r.paths.length) { say(t("No route was found between these stops."), t("A stop may be too far from a street: move it closer to one, or choose it on the map.")); return; }
       const line = new ol.Feature(new ol.geom.MultiLineString(r.paths).transform("EPSG:4326", proj));
       routeLayer.addFeature(line);
       view.fit(line.getGeometry().getExtent(), { padding: [48, 48, 48, 48], maxZoom: 17, duration: 300 });
@@ -2579,6 +2603,8 @@
         }
       };
       say(t("Route found."), lengthSentence(r.km), timeSentence(r.minutes), r.steps.length === 1 ? t("It has 1 step.") : t("It has {0} steps.", r.steps.length.toLocaleString(lang)));
+      says.classList.add("xbSr");
+      out.querySelector(".xbDirHead").focus();
     });
 
     wrap.addEventListener("click", e => {
@@ -2592,25 +2618,27 @@
         if (was && was.i === i) { say(t("Choosing a point is stopped.")); return; }
         b.setAttribute("aria-pressed", "true");
         ctx.map.getTargetElement().style.cursor = "crosshair";
-        say(t("Click on the map for {0}, or press Enter on it to use its centre.", nameOf(i)));
+        say(about(i, "Click on the map for the start, or press Enter on it to use its centre.", "Click on the map for the destination, or press Enter on it to use its centre.", "Click on the map for stop no. {0}, or press Enter on it to use its centre."));
         picking = { i, handler: ev => { stopPick(); chosen(i, ev.coordinate); } };
         ctx.claimed = true;
         ctx.map.on("singleclick", picking.handler);
       } else if (act === "remove") {
         stopPick();
-        const name = nameOf(i);
         stops.splice(i, 1);
         draw(i);
-        say(t("{0} is removed.", name));
+        stale();
+        say(t("A stop is removed."));
       } else if (act === "add") {
         stopPick();
         stops.splice(stops.length - 1, 0, blank());
         draw(stops.length - 2);
-        say(t("{0} is added.", nameOf(stops.length - 2)));
+        stale();
+        say(t("Stop no. {0} is added.", stops.length - 1));
       } else if (act === "reverse") {
         stopPick();
         stops.reverse();
         draw();
+        stale();
         say(t("The stops are reversed."));
       } else if (act === "clear") {
         stopPick();

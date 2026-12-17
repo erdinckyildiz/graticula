@@ -812,3 +812,11 @@ test("a step's street is set apart, so it reads whole in Arabic", () => {
   assert.equal(X.routeSentence("Start at \u206639.93° N\u2069"), "Start at \u206639.93° N\u2069");
   assert.equal(X.routeSentence("Sağa dönün: 4. Cadde"), "Sağa dönün: 4. Cadde", "a sentence it does not know is kept");
 });
+
+test("a stop between is arrived at and left", () => {
+  const leg = (text, m) => ({ attributes: { text, length: 0, time: 0, maneuverType: m } });
+  const r = X.routeSteps({ routes: { features: [{ attributes: { Total_Kilometers: 1, Total_Minutes: 1 }, geometry: { paths: [] } }] },
+    directions: [{ features: [leg("Start at A", "esriDMTDepart"), leg("Finish at B", "esriDMTStop"), leg("Start at B", "esriDMTDepart"), leg("Finish at C", "esriDMTStop")] }] });
+  assert.deepEqual(r.steps.map(s => s.text), ["Start at A", "Arrive at B", "Leave B", "Finish at C"]);
+  assert.equal(X.routeSentence("Leave B"), "Leave ⁦B⁩");
+});

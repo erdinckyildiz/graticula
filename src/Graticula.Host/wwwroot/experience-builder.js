@@ -1290,7 +1290,7 @@
       }
       if (kind === "arcgis/directions") {
         const o = X.directionsOptions(w, raw());
-        body += field("xbSetDirUnits", "Units", `<select id="xbSetDirUnits">${options([["metric", t("Kilometres and metres")], ["imperial", t("Miles and feet")]], o.imperial ? "imperial" : "metric")}</select>`)
+        body += field("xbSetDirUnits", "Units", `<select id="xbSetDirUnits">${options([["metric", t("Kilometers and meters")], ["imperial", t("Miles and feet")]], o.imperial ? "imperial" : "metric")}</select>`)
           + `<p class="xbHint" id="xbDirRoute">${h(t("Routes are found by this organization's route service."))}</p>`
           + `<p class="xbHint">${h(t("Readers type a coordinate or the name of something on the map, or choose the place on the map. Nothing is saved."))}</p>`;
       }
@@ -1492,7 +1492,9 @@
       const url = X.routeServiceUrl(o.utility, self && self.helperServices && self.helperServices.route && self.helperServices.route.url, location.origin);
       const at = $("xbDirRoute");
       if (!at) return;
-      at.textContent = url ? t("Routes are found by {0}.", decodeURIComponent(url.split("/rest/services/")[1] || url))
+      // The service by the name an administrator gave it, not its address.
+      const named = decodeURIComponent((/\/rest\/services\/(?:[^/]+\/)?([^/]+)\/NAServer/i.exec(url || "") || [])[1] || "");
+      at.textContent = url ? t("Routes are found by the route service {0}.", named || url)
         : t("This organization has no route service yet. An administrator chooses one under Network services; until then readers are told so.");
     }).catch(() => {});
     on("xbSetCcScale", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), zoomScale: Number(el.value) }; });
