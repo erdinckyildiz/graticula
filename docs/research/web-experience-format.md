@@ -376,6 +376,22 @@ listed `point`, `polyline`, `polygon`, `rectangle` and `circle` in all three and
 `measurementsInfo` is `{ enableMeasurements, decimalPlaces: { point, line, area }, fontsColor, fontsSize, haloColor,
 haloSize }`; `drawOptions` (one) carries the sketch's tooltip, snapping, grid, guide and import/export switches.
 
+### 5.17 Near Me (`arcgis/near-me`)
+
+134 in the public survey, 121 distinct configurations; it follows a map (118) and names its layers' data sources
+(110). The config is `{ configInfo: { <map data source id>: { searchSettings, analysisSettings } }, generalSettings }` —
+**keyed by the map's data source**, so one widget can search differently on each map it follows.
+`searchSettings`: `headingLabel`, `bufferDistance` (1 in 33, 25 in 18, 0 in 15, 500 in 13), `distanceUnits` (`""` in
+80, `feet` 33, `meters` 9, `miles` 4), `searchByActiveMapArea` (13 true), `includeFeaturesOutsideMapArea`,
+`showDistanceSettings`, `showInputAddress`, `sketchTools: { showPoint, showPolyline, showPolygon }`,
+`activeToolWhenWidgetOpens` and `headingLabelStyle`. `analysisSettings.layersInfo` is a list of
+`{ label, useDataSource, analysisInfo }` (468 in all), `analysisInfo.analysisType` `proximity` (403) or `closest`
+(65), with `displayField`, `displayFeatureCount`, `includeApproxDistance`, `expandOnOpen`, `sortFeaturesByDistance`,
+`sortFeatures`, `groupFeatures`, `subGroupFeatures`, `highlightResultsOnMap`, `highlightColorOnMap` (a colour or a
+theme variable), `fieldsToExport` and `returnIntersectedPolygons`; beside it `displayAllLayersResult`,
+`onlyShowLayersResult`, `showDistFromInputLocation` and `saveFeatures` (enabled in none). `generalSettings`:
+`noResultsFoundText`, `promptTextMessage`, `highlightColor`, `keepResultsWhenClosed` and `noResultMsgStyleSettings`.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

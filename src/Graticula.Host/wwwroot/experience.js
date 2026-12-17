@@ -676,7 +676,7 @@
     // A widget Studio draws that has nothing to show yet says what it is waiting for, not that Studio cannot draw it.
     const waiting = kind === "arcgis/arcgis-map" ? "No web map is chosen for this map yet."
       : ["common/table", "common/list", "common/chart", "arcgis/feature-info"].includes(kind) ? "No layer is chosen for this widget yet."
-      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw"].includes(kind) ? "No map is chosen for this widget yet."
+      : ["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me"].includes(kind) ? "No map is chosen for this widget yet."
       : kind === "common/navigator" ? "No section is chosen for this navigator yet." : "";
     frame.innerHTML = `<div class="xbBox"><strong translate="no">${h(label)}</strong>`
       + `<span>${h(why ? t("Could not be drawn: {0}", why) : waiting ? t(waiting) : t("{0} is not drawn in Studio yet.", X.kindName(kind)))}</span></div>`;
@@ -1224,7 +1224,7 @@
       undo.disabled = off; clear.disabled = none;
     };
     const stop = () => {
-      if (draw) { ctx.map.removeInteraction(draw); draw = null; }
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
       first = null; sketch = false; added = 0; last = null; marks.clear(); cross.hidden = true;
       if (keys.contains(document.activeElement)) wrap.querySelector(`[data-tool="${tool}"]`)?.focus();
       keys.hidden = true; tool = null;
@@ -1267,6 +1267,7 @@
         add(g.getType() === "Circle" ? ol.geom.Polygon.fromCircle(g, 64) : g);
       });
       ctx.map.addInteraction(draw);
+      ctx.claimed = true;
       cross.hidden = false;
       keys.hidden = false;
       finishKey.hidden = !(name === "polyline" || name === "polygon");
@@ -1336,6 +1337,261 @@
       }
     });
   }
+
+  /**
+   * A Near Me (ADR-361 §5.26, format §5.17): a location — a point chosen on the map, or the map's centre — and a
+   * distance, and each layer it searches lists what is within that distance of it, nearest first, with how far each
+   * is; or, where the widget searches the map's area, what is in view. What is found is drawn on the map in the
+   * layer's colour with the area searched, and choosing a result zooms to it.
+   */
+  DRAW["arcgis/near-me"] = (w, frame) => {
+    const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0];
+    if (!mapId || !state.dash || !state.dash.drawn.has(mapId)) return box(frame, w, "arcgis/near-me");
+    const m = state.model.widgets[mapId] || {};
+    const o = X.nearMeOptions(w, ((m.useDataSources || [])[0] || {}).dataSourceId);
+    const layers = o.layers.filter(l => X.layerSource(state.model, l.use));
+    if (!layers.length) { frame.innerHTML = `<p class="xbBox">${h(t("No layer is chosen for this widget to search yet."))}</p>`; return; }
+    const uid = `xbN-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const unitName = { meters: "Meters", kilometers: "Kilometers", feet: "Feet", miles: "Miles", yards: "Yards" };
+    const wrap = document.createElement("div");
+    wrap.className = "xbNear";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Near me"));
+    wrap.innerHTML = (o.heading ? `<h3 class="xbNearHead" translate="no" dir="auto">${h(o.heading)}</h3>` : "")
+      + (o.prompt ? `<p class="xbHint" translate="no" dir="auto">${h(o.prompt)}</p>` : "")
+      + `<div class="xbNearWhere">${o.area ? `<button type="button" data-near="area">${h(t("Search this map area"))}</button>` : ""}
+          <button type="button" data-near="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>
+          <button type="button" data-near="centre">${h(t("Use the map's centre"))}</button></div>`
+      + (o.changeDistance ? `<div class="xbNearDist"><label for="${uid}-d">${h(t("Distance"))}</label>
+          <input type="number" id="${uid}-d" min="0" step="any" inputmode="decimal" value="${o.distance || ""}">
+          <p class="xbNearError" id="${uid}-de" hidden></p>
+          <label for="${uid}-u">${h(t("Unit"))}</label><select id="${uid}-u">${Object.keys(unitName).map(u =>
+            `<option value="${u}"${u === o.unit ? " selected" : ""}>${h(t(unitName[u]))}</option>`).join("")}</select></div>` : "")
+      + `<p class="xbNearSays" role="status" aria-live="polite"></p><div class="xbNearResults"></div>
+         <button type="button" class="xbNearClear" hidden>${h(t("Clear results"))}</button>`;
+    frame.appendChild(wrap);
+    whenMap(mapId).then(async ok => {
+      const ctx = ok ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.querySelector(".xbNearSays").textContent = t("The map this widget follows is not drawn here."); return; }
+      nearTool(o, layers, ctx, wrap, uid);
+    });
+  };
+
+  /** The Near Me widget's search on one drawn map. */
+  function nearTool(o, layers, ctx, wrap, uid) {
+    const says = wrap.querySelector(".xbNearSays"), results = wrap.querySelector(".xbNearResults"), clear = wrap.querySelector(".xbNearClear");
+    const pick = wrap.querySelector('[data-near="pick"]');
+    const lang = document.documentElement.lang || undefined;
+    const src = new ol.source.Vector();
+    ctx.map.addLayer(new ol.layer.Vector({ source: src, zIndex: 58, style: f => {
+      const colour = f.get("colour") || "#7a3ff2";
+      if (f.get("area")) return new ol.style.Style({ stroke: new ol.style.Stroke({ color: "#1565d8", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(21,101,216,.06)" }) });
+      if (f.get("here")) return new ol.style.Style({ image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: "#1565d8" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) });
+      return new ol.style.Style({ image: new ol.style.Circle({ radius: 8, stroke: new ol.style.Stroke({ color: colour, width: 3 }) }), stroke: new ol.style.Stroke({ color: colour, width: 3 }) });
+    } }));
+    const distanceIn = () => {
+      const d = wrap.querySelector(`#${uid}-d`), u = wrap.querySelector(`#${uid}-u`);
+      return { value: d ? Number(d.value) : o.distance, unit: u ? u.value : o.unit, input: d };
+    };
+    const fieldError = wrap.querySelector(`#${uid}-de`);
+    const unsay = () => {
+      const d = wrap.querySelector(`#${uid}-d`);
+      if (d) { d.removeAttribute("aria-invalid"); d.removeAttribute("aria-describedby"); }
+      if (fieldError) { fieldError.hidden = true; fieldError.textContent = ""; }
+    };
+    wrap.querySelector(`#${uid}-d`)?.addEventListener("input", unsay);
+    // A distance said as Near Me says it: at most two decimals, none that are only zeros.
+    const lengthText = (metres, unit) => {
+      const [symbol, size] = D.LENGTH_UNITS[unit] || D.LENGTH_UNITS.kilometers;
+      return `${(metres / size).toLocaleString(lang, { maximumFractionDigits: 2 })} ${symbol}`;
+    };
+    // The status, a node for each part, so an author's layer name is left as written and the rest is translated.
+    const say = parts => says.replaceChildren(...parts.map(p => {
+      if (typeof p === "string") return p;
+      const sp = document.createElement("span");
+      sp.setAttribute("translate", "no"); sp.setAttribute("dir", "auto");
+      sp.textContent = p.own;
+      return sp;
+    }));
+    let found = [];
+    const view = ctx.map.getView();
+    const reset = () => { src.clear(); results.replaceChildren(); clear.hidden = true; found = []; };
+    const search = async where => {
+      const dist = distanceIn();
+      const tooFar = where.point && dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1] > NEAR_MAX;
+      if (where.point && (!(dist.value > 0) || tooFar)) {
+        const text = tooFar ? t("Enter a distance of at most {0}.", lengthText(NEAR_MAX, dist.unit)) : t("Enter a distance greater than 0.");
+        if (dist.input && fieldError) {
+          fieldError.textContent = text;
+          fieldError.hidden = false;
+          dist.input.setAttribute("aria-invalid", "true");
+          dist.input.setAttribute("aria-describedby", fieldError.id);
+          dist.input.focus();
+          says.textContent = "";
+        } else says.textContent = text;
+        return;
+      }
+      unsay();
+      reset();
+      says.textContent = t("Searching…");
+      const metres = dist.value * (X.NEAR_UNITS[dist.unit] || X.NEAR_UNITS.kilometers)[1];
+      // The location is sent in the layer's own reference: the server does not reproject a geometry it is given.
+      const inLayer = info => {
+        const sr = (info && (info.sourceSpatialReference || (info.extent && info.extent.spatialReference) || info.spatialReference)) || {};
+        const wkid = Number(sr.latestWkid || sr.wkid) || 4326;
+        const code = wkid === 102100 || wkid === 102113 || wkid === 900913 ? 3857 : wkid;
+        const proj = ol.proj.get(`EPSG:${code}`) || ol.proj.get("EPSG:4326");
+        const id = Number(String(proj.getCode()).split(":")[1]);
+        if (where.point) {
+          const c = ol.proj.transform(where.point, view.getProjection(), proj);
+          return [{ x: c[0], y: c[1], spatialReference: { wkid: id } }, "esriGeometryPoint", id];
+        }
+        const e = ol.proj.transformExtent(view.calculateExtent(ctx.map.getSize()), view.getProjection(), proj);
+        return [{ xmin: e[0], ymin: e[1], xmax: e[2], ymax: e[3], spatialReference: { wkid: id } }, "esriGeometryEnvelope", id];
+      };
+      if (where.point) {
+        const ll = ol.proj.toLonLat(where.point, view.getProjection());
+        src.addFeature(new ol.Feature({ geometry: ol.geom.Polygon.circular(ll, metres, 64).transform("EPSG:4326", view.getProjection()), area: true }));
+        src.addFeature(new ol.Feature({ geometry: new ol.geom.Point(where.point), here: true }));
+      }
+      let total = 0;
+      const counts = [], failures = [];
+      for (const [li, l] of layers.entries()) {
+        let rows = [];
+        try {
+          const layer = await Dash.layerFor(X.layerSource(state.model, l.use));
+          const info = layer.info || {};
+          const [geometry, geometryType, inSR] = inLayer(info);
+          const params = { f: "json", where: layer.definitionExpression || "1=1", geometry: JSON.stringify(geometry), geometryType, inSR: String(inSR),
+            spatialRel: "esriSpatialRelIntersects", outFields: "*", returnGeometry: "true", outSR: "4326", resultRecordCount: "1000" };
+          if (where.point) { params.distance = String(metres); params.units = "esriSRUnit_Meter"; }
+          const body = await Dash.api(`${layer.url}/query`, params);
+          const name = l.displayField || info.displayField || info.objectIdField || "OBJECTID";
+          rows = (body.features || []).map(f => {
+            let distance = 0;
+            if (where.point && ESRI_JSON && f.geometry) {
+              const g = ESRI_JSON.readGeometry(f.geometry, { dataProjection: "EPSG:4326", featureProjection: view.getProjection() });
+              const near = g.getClosestPoint(where.point);
+              distance = ol.sphere.getDistance(ol.proj.toLonLat(where.point, view.getProjection()), ol.proj.toLonLat(near, view.getProjection()));
+            }
+            return { name: f.attributes ? f.attributes[name] : "", geometry: f.geometry, distance };
+          });
+          rows = X.nearSorted(rows, l);
+        } catch (e) {
+          failures.push([l.label, failure(e)]);
+          const box = document.createElement("details");
+          box.className = "xbNearLayer";
+          box.open = true;
+          const sum = document.createElement("summary");
+          const lab = document.createElement("span");
+          lab.setAttribute("translate", "no"); lab.setAttribute("dir", "auto");
+          lab.textContent = l.label;
+          sum.append(lab);
+          const p = document.createElement("p");
+          p.className = "xbNearError";
+          p.textContent = t("This layer could not be searched: {0}", failure(e));
+          box.append(sum, p);
+          results.append(box);
+          continue;
+        }
+        found[li] = rows;
+        total += rows.length;
+        counts.push([l.label, rows.length]);
+        if (l.highlight && ESRI_JSON) for (const r of rows) if (r.geometry) {
+          const g = ESRI_JSON.readGeometry(r.geometry, { dataProjection: "EPSG:4326", featureProjection: view.getProjection() });
+          src.addFeature(new ol.Feature({ geometry: g, colour: l.colour }));
+        }
+        const box = document.createElement("details");
+        box.className = "xbNearLayer";
+        // The nearest one is the answer a closest analysis gives: it is shown, not folded away.
+        box.open = l.open || l.type === "closest" || layers.length === 1;
+        const sum = document.createElement("summary");
+        const lab = document.createElement("span");
+        lab.setAttribute("translate", "no"); lab.setAttribute("dir", "auto");
+        lab.textContent = l.label;
+        sum.append(lab);
+        if (l.count) { const n = document.createElement("span"); n.className = "xbNearCount"; n.textContent = ` (${rows.length.toLocaleString(lang)})`; sum.append(n); }
+        box.append(sum);
+        if (rows.length) {
+          const ul = document.createElement("ul");
+          rows.forEach((r, ri) => {
+            const li2 = document.createElement("li");
+            const b = document.createElement("button");
+            b.type = "button";
+            b.dataset.l = String(li); b.dataset.r = String(ri);
+            const nm = document.createElement("span");
+            nm.setAttribute("translate", "no"); nm.setAttribute("dir", "auto");
+            nm.textContent = r.name === null || r.name === undefined || r.name === "" ? "—" : String(r.name);
+            b.append(nm);
+            if (where.point && l.approx) {
+              const sep = document.createElement("span"); sep.className = "xbSr"; sep.textContent = ",";
+              const d = document.createElement("span"); d.className = "xbNearDistance"; d.textContent = lengthText(r.distance, dist.unit);
+              b.append(sep, " ", d);
+            }
+            li2.append(b);
+            ul.append(li2);
+          });
+          box.append(ul);
+        } else {
+          const p = document.createElement("p");
+          p.className = "xbHint";
+          p.textContent = t(o.noResults || "No results found.");
+          box.append(p);
+        }
+        results.append(box);
+      }
+      clear.hidden = false;
+      const parts = [];
+      if (counts.length) {
+        if (!total) parts.push(t(o.noResults || "No results found."));
+        else if (counts.length === 1) parts.push(where.point ? t("Found: {0}, within {1}.", total.toLocaleString(lang), lengthText(metres, dist.unit))
+          : t("Found in this map area: {0}.", total.toLocaleString(lang)));
+        else {
+          // Each analysis is counted by itself: one feature can be the answer of two.
+          parts.push(where.point ? t("Within {0}:", lengthText(metres, dist.unit)) : t("In this map area:"));
+          counts.forEach(([label, n], i) => parts.push(" ", { own: label }, `: ${n.toLocaleString(lang)}`, i === counts.length - 1 ? "." : ","));
+        }
+      }
+      for (const [label, why] of failures) parts.push(parts.length ? " " : "", t("Could not search {0}: {1}", label, why));
+      say(parts);
+    };
+    let picking = null;
+    const stopPick = () => { if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); } pick.setAttribute("aria-pressed", "false"); ctx.map.getTargetElement().style.cursor = ""; };
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.near === "pick") {
+        if (picking) { stopPick(); says.textContent = ""; return; }
+        pick.setAttribute("aria-pressed", "true");
+        ctx.map.getTargetElement().style.cursor = "crosshair";
+        says.textContent = t("Click on the map, or press Enter on it to search from its centre.");
+        picking = ev => { stopPick(); search({ point: ev.coordinate }); };
+        ctx.claimed = true;
+        ctx.map.on("singleclick", picking);
+      } else if (b.dataset.near === "centre") { stopPick(); search({ point: view.getCenter() }); }
+      else if (b.dataset.near === "area") { stopPick(); search({}); }
+      else if (b.dataset.l !== undefined) {
+        const r = (found[Number(b.dataset.l)] || [])[Number(b.dataset.r)];
+        for (const x of results.querySelectorAll("[aria-current]")) x.removeAttribute("aria-current");
+        b.setAttribute("aria-current", "true");
+        if (r && r.geometry) { ctx.zoom([r.geometry]); ctx.flash([r.geometry]); }
+      } else if (b === clear) {
+        stopPick(); reset();
+        says.textContent = t("Results cleared.");
+        (wrap.querySelector('[data-near="centre"]') || pick).focus();
+      }
+    });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); says.textContent = ""; } });
+    // Without a pointer: Enter on the map searches from its centre, Escape on it stops choosing, as Draw does.
+    ctx.map.getTargetElement().addEventListener("keydown", e => {
+      if (!picking || e.target.closest("button, a, input, select")) return;
+      if (e.key === "Escape") { e.preventDefault(); stopPick(); says.textContent = t("Choosing a point is stopped."); pick.focus(); }
+      else if (e.key === "Enter") { e.preventDefault(); stopPick(); search({ point: view.getCenter() }); }
+    });
+  }
+
+  /** The farthest a Near Me searches, in metres: half the earth's circumference. */
+  const NEAR_MAX = 20037508;
 
   const ESRI_JSON = typeof ol !== "undefined" ? new ol.format.EsriJSON() : null;
 

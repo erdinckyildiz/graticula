@@ -64,6 +64,7 @@
       { kind: "arcgis/measurement", name: "Measurement", icon: "measure", w: 22, h: 22 },
       { kind: "common/print", name: "Print", icon: "print", w: 22, h: 34 },
       { kind: "arcgis/draw", name: "Draw", icon: "draw", w: 22, h: 26 },
+      { kind: "arcgis/near-me", name: "Near me", icon: "nearme", w: 24, h: 45 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -78,7 +79,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -102,6 +103,8 @@
       case "common/print": return { formatList: [...X.PRINT_FORMATS], defaultFormat: "pdf", commonSetting: { layoutOptions: { titleText: "" }, exportOptions: { dpi: 96 } } };
       // The shapes Studio draws, kept on after each drawing, lengths and areas not said: the survey's common case (format §5.16).
       case "arcgis/draw": return { drawMode: "continuous", drawingTools: [...X.DRAW_TOOLS], measurementsInfo: { enableMeasurements: false } };
+      // Its search is per map, keyed by the map's data source, and written when a layer is chosen (format §5.17).
+      case "arcgis/near-me": return { configInfo: {}, generalSettings: { noResultsFoundText: "", promptTextMessage: "", keepResultsWhenClosed: true } };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
       case "common/search": return { sourceType: FORMAT.mapCentric, maxSuggestions: 6, resultMaxNumber: 6, searchResultView: FORMAT.resultPanel, datasourceConfig: [] };
@@ -1210,6 +1213,20 @@
           + field("xbSetMeAreaUnit", "Area unit", `<select id="xbSetMeAreaUnit">${options(areas, o.areaUnit)}</select>`)
           + `<p class="xbHint">${h(t("The reader can change the unit while measuring."))}</p>`;
       }
+      if (kind === "arcgis/near-me") {
+        const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
+        const o = X.nearMeOptions(w, mapDs);
+        const unitName = { meters: "Meters", kilometers: "Kilometers", feet: "Feet", miles: "Miles", yards: "Yards" };
+        body += field("xbSetNmHead", "Heading", `<input id="xbSetNmHead" type="text" dir="auto" maxlength="200" value="${h(o.heading)}">`)
+          + field("xbSetNmPrompt", "Prompt", `<input id="xbSetNmPrompt" type="text" dir="auto" maxlength="300" value="${h(o.prompt)}">`, "Shown above the search buttons.")
+          + field("xbSetNmDist", "Distance", `<input id="xbSetNmDist" type="number" min="0" step="any" value="${o.distance || ""}">`, "How far from the location to search.")
+          + `<p class="xbFieldError" id="xbSetNmDistErr" hidden></p>`
+          + field("xbSetNmUnit", "Unit", `<select id="xbSetNmUnit">${options(Object.keys(unitName).map(u => [u, t(unitName[u])]), o.unit)}</select>`)
+          + `<label class="xbCheck"><input id="xbSetNmChange" type="checkbox"${o.changeDistance ? " checked" : ""}> ${h(t("The reader can change the distance"))}</label>`
+          + `<label class="xbCheck"><input id="xbSetNmArea" type="checkbox"${o.area ? " checked" : ""}> ${h(t("Offer a search of the map's area"))}</label>`
+          + field("xbSetNmNone", "When nothing is found", `<input id="xbSetNmNone" type="text" dir="auto" maxlength="200" value="${h(o.noResults)}" placeholder="${h(t("No results found."))}">`)
+          + `<fieldset class="xbWhen" id="xbSetNmLayers"><legend>${h(t("Layers to search"))}</legend><p class="xbHint">${h(t(mapDs ? "Loading the layers…" : "Choose a map, and its web map, first."))}</p></fieldset>`;
+      }
       if (kind === "arcgis/draw") {
         const o = X.drawOptions(w);
         const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
@@ -1345,6 +1362,41 @@
       const sel = $("xbSetPrFormat"), names = { pdf: "PDF", png32: "PNG (32-bit)", png8: "PNG (8-bit)", jpg: "JPG" };
       if (sel) sel.innerHTML = options(w.config.formatList.map(f => [f, t(names[f] || f)]), w.config.defaultFormat);
     });
+    // Near Me's search is the map's: its distance, unit and layers live under the map's data source.
+    const nearOf = () => {
+      const mapId = (w.useMapWidgetIds || [])[0];
+      const ds = (((raw().widgets[mapId] || {}).useDataSources || [])[0] || {}).dataSourceId;
+      if (!ds) return null;
+      w.config.configInfo = isObject(w.config.configInfo) ? w.config.configInfo : {};
+      const ci = w.config.configInfo[ds] = isObject(w.config.configInfo[ds]) ? w.config.configInfo[ds] : {};
+      ci.searchSettings = { headingLabel: "", bufferDistance: 1, distanceUnits: "kilometers", searchByActiveMapArea: false, showDistanceSettings: true,
+        showInputAddress: false, sketchTools: { showPoint: true, showPolyline: false, showPolygon: false }, ...(isObject(ci.searchSettings) ? ci.searchSettings : {}) };
+      ci.analysisSettings = { layersInfo: [], displayFeatureCount: true, ...(isObject(ci.analysisSettings) ? ci.analysisSettings : {}) };
+      return { ds, ci };
+    };
+    // A distance of nothing, or past half the earth, is refused where it is typed, and not stored.
+    $("xbSetNmDist")?.addEventListener("change", e => {
+      const el = e.target, err = $("xbSetNmDistErr");
+      const value = Number(el.value), unit = ($("xbSetNmUnit") || {}).value || "kilometers";
+      const metres = value * (X.NEAR_UNITS[unit] || X.NEAR_UNITS.kilometers)[1];
+      const bad = !(value > 0) ? t("Enter a distance greater than 0.") : metres > 20037508 ? t("Enter a distance of at most {0}.", D.measureText("length", 20037508, unit)) : "";
+      el.toggleAttribute("aria-invalid", !!bad);
+      if (bad) el.setAttribute("aria-invalid", "true");
+      el.setAttribute("aria-describedby", bad ? "xbSetNmDistErr xbSetNmDist-hint" : "xbSetNmDist-hint");
+      if (err) { err.textContent = bad; err.hidden = !bad; }
+      if (bad) return;
+      before();
+      const n = nearOf();
+      if (n) n.ci.searchSettings.bufferDistance = value;
+      changed("");
+    });
+    on("xbSetNmHead", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.headingLabel = el.value.trim(); });
+    on("xbSetNmChange", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.showDistanceSettings = el.checked; });
+    on("xbSetNmArea", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.searchByActiveMapArea = el.checked; });
+    on("xbSetNmPrompt", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), promptTextMessage: el.value.trim() }; });
+    on("xbSetNmNone", "change", el => { w.config.generalSettings = { ...(isObject(w.config.generalSettings) ? w.config.generalSettings : {}), noResultsFoundText: el.value.trim() }; });
+    on("xbSetNmUnit", "change", el => { const n = nearOf(); if (n) n.ci.searchSettings.distanceUnits = el.value; });
+    if (kind === "arcgis/near-me") fillNearLayers(w, nearOf);
     on("xbSetDrKeep", "change", el => { w.config.drawMode = el.checked ? "continuous" : "single"; });
     on("xbSetDrMeasure", "change", el => { w.config.measurementsInfo = { ...(isObject(w.config.measurementsInfo) ? w.config.measurementsInfo : {}), enableMeasurements: el.checked }; });
     // One shape stays chosen: a Draw with none would offer nothing.
@@ -1407,6 +1459,8 @@
       on("xbSetZoom", "change", el => { c.toolConfig = { ...(c.toolConfig || {}), canZoom: el.checked }; });
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
+      // Near Me's layers are the followed map's: another map lists its own.
+      if (kind === "arcgis/near-me") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
     } else if (READS_LAYER.has(kind)) {
       fillLayers(w, kind);
       wireActions(w);
@@ -1583,6 +1637,70 @@
   }
 
   const useOf = (dsId, layerId) => ({ dataSourceId: `${dsId}-${layerId}`, mainDataSourceId: `${dsId}-${layerId}`, rootDataSourceId: dsId });
+
+  /**
+   * Near Me's analyses: a row for each, with what it answers and a way to take it out, and a layer of the map to add
+   * one for. A layer may be searched twice — every feature within the distance, and the nearest — so a row is an
+   * analysis, not a layer, and changing one leaves the others as they were.
+   */
+  async function fillNearLayers(w, nearOf) {
+    const box = $("xbSetNmLayers");
+    if (!box) return;
+    const mapId = (w.useMapWidgetIds || [])[0];
+    const ds = (((raw().widgets[mapId] || {}).useDataSources || [])[0] || {}).dataSourceId;
+    if (!ds) return;
+    const choices = (await layerChoices()).filter(x => x.dsId === ds);
+    if ($("xbSetNmLayers") !== box) return;
+    const list = () => { const n = nearOf(); return n ? n.ci.analysisSettings.layersInfo = (n.ci.analysisSettings.layersInfo || []).filter(l => isObject(l) && isObject(l.useDataSource)) : []; };
+    const kinds = [["proximity", t("Every feature within the distance")], ["closest", t("Only the nearest feature")]];
+    const store = () => {
+      const seen = new Set();
+      w.useDataSources = list().map(l => l.useDataSource).filter(u => !seen.has(u.dataSourceId) && seen.add(u.dataSourceId));
+      changed("");
+    };
+    const render = focus => {
+      const rows = list();
+      box.innerHTML = `<legend>${h(t("Layers to search"))}</legend>`
+        + (rows.length ? `<ul class="xbNmRows">${rows.map((l, i) => {
+          const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
+          return `<li><span class="xbNmName" id="xbNmName${i}" translate="no" dir="auto">${h(l.label || l.useDataSource.dataSourceId)}</span>
+            <select data-nm-kind="${i}" aria-labelledby="xbNmName${i} xbNmKindHint">${options(kinds, a.analysisType === "closest" ? "closest" : "proximity")}</select>
+            <button type="button" class="xbNmRemove" data-nm-remove="${i}" aria-describedby="xbNmName${i}">${h(t("Remove"))}</button></li>`;
+        }).join("")}</ul><p class="xbHint" id="xbNmKindHint">${h(t("What each search answers."))}</p>`
+          : `<p class="xbHint">${h(t("No layer is searched yet."))}</p>`)
+        + (choices.length ? `<div class="xbField"><label for="xbNmAdd">${h(t("Add a layer"))}</label><select id="xbNmAdd">${options(choices.map(x => [`${x.dsId}-${x.layerId}`, x.label]), "")}</select>
+            <button type="button" id="xbNmAddGo" class="xbNmAddGo">${h(t("Add"))}</button></div>`
+          : `<p class="xbHint">${h(t("This map's web map has no layers."))}</p>`);
+      for (const sel of box.querySelectorAll("[data-nm-kind]")) sel.addEventListener("change", () => {
+        snapshot();
+        const l = list()[Number(sel.dataset.nmKind)];
+        if (!l) return;
+        l.analysisInfo = { ...(isObject(l.analysisInfo) ? l.analysisInfo : {}), analysisType: sel.value };
+        store();
+      });
+      for (const b of box.querySelectorAll("[data-nm-remove]")) b.addEventListener("click", () => {
+        snapshot();
+        const rows2 = list(), i = Number(b.dataset.nmRemove);
+        rows2.splice(i, 1);
+        store();
+        render(rows2.length ? `[data-nm-remove="${Math.min(i, rows2.length - 1)}"]` : "#xbNmAdd");
+      });
+      $("xbNmAddGo")?.addEventListener("click", () => {
+        const pick = choices.find(x => `${x.dsId}-${x.layerId}` === $("xbNmAdd").value);
+        if (!pick) return;
+        snapshot();
+        const n = nearOf();
+        if (!n) return;
+        list().push({ label: pick.label.split(" › ").pop(), useDataSource: useOf(pick.dsId, pick.layerId),
+          analysisInfo: { analysisType: "proximity", displayField: "", displayFeatureCount: true, expandOnOpen: false, includeApproxDistance: true,
+            sortFeaturesByDistance: true, highlightResultsOnMap: true, highlightColorOnMap: "#f507f5" } });
+        store();
+        render(`[data-nm-kind="${list().length - 1}"]`);
+      });
+      if (focus) box.querySelector(focus)?.focus();
+    };
+    render();
+  }
 
   async function fillLayers(w, kind) {
     const select = $("xbSetLayer");

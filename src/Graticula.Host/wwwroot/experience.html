@@ -146,6 +146,29 @@
   .xbDraw button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   @media (forced-colors: active) { .xbDraw button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border: 2px solid Highlight; } }
   @media (max-width: 599px) { .xbDraw button { min-height: 44px; } }
+  .xbNear { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .xbNearHead { margin: 0; font-size: 1rem; }
+  .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
+  .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
+  .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbNear button[aria-pressed="true"]:hover { color: var(--white, #fff); }
+  .xbNear button[hidden] { display: none; }
+  .xbNearDist { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+  .xbNearDist input, .xbNearDist select { font: inherit; min-height: 34px; box-sizing: border-box; min-width: 0; }
+  .xbNearDist .xbNearError { grid-column: 2; }
+  .xbNearError { margin: 0; color: var(--danger, #a5342a); }
+  .xbNearError[hidden] { display: none; }
+  .xbNearDist [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
+  .xbNearSays { margin: 0; color: var(--dark-800); }
+  .xbNearResults { display: flex; flex-direction: column; gap: 6px; }
+  .xbNearLayer summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+  .xbNearLayer ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .xbNearLayer li button { width: 100%; display: flex; justify-content: space-between; gap: 8px; }
+  .xbNearLayer li button[aria-current=true] { border-color: var(--primary); outline: 1px solid var(--primary); outline-offset: -2px; background: var(--light-200); font-weight: 600; }
+  .xbNearDistance { color: var(--dark-700); white-space: nowrap; }
+  .xbNear :is(button, input, select, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  @media (max-width: 599px) { .xbNear button, .xbNearDist input, .xbNearDist select { min-height: 44px; } .xbNear { padding-block-end: 64px; } }
+  @media (forced-colors: active) { .xbNear button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .xbNearLayer li button[aria-current=true] { border: 2px solid Highlight; } }
   /* ADR-361 §5.21: grid splits and tabs, the flow row, the accordion */
   .xbGrid, .xbGridPart { width: 100%; height: 100%; display: flex; }
   .xbSplit { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }

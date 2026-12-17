@@ -616,3 +616,48 @@ test("a template named as one of the server's layouts is the server's, said in t
   const o = X.printOptions({ config: { printCustomTemplate: [{ label: "A4 Portrait", layout: "A4 Portrait" }, { label: "MAP_ONLY", layout: "MAP_ONLY" }, { label: "Site plan", layout: "A3 Landscape" }] } });
   assert.deepEqual(o.templates.map(t => [t.label, t.own]), [["A4 Portrait", false], ["Map only", false], ["Site plan", true]]);
 });
+
+test("a Near Me reads its map's settings: distance, unit, the map area, and each layer it searches", () => {
+  const use = { dataSourceId: "ds_1-a", mainDataSourceId: "ds_1-a", rootDataSourceId: "ds_1" };
+  const o = X.nearMeOptions({ config: { configInfo: { ds_1: {
+    searchSettings: { headingLabel: "Location", bufferDistance: 500, distanceUnits: "feet", searchByActiveMapArea: false, showDistanceSettings: true },
+    analysisSettings: { layersInfo: [
+      { label: "Parcels", useDataSource: use, analysisInfo: { analysisType: "proximity", displayField: "PIN", includeApproxDistance: true, expandOnOpen: true, highlightColorOnMap: "#f507f5" } },
+      { label: "Hospitals", useDataSource: use, analysisInfo: { analysisType: "closest", highlightColorOnMap: "var(--org-button-bg)" } }] } } },
+    generalSettings: { noResultsFoundText: "No results found." } } }, "ds_1");
+  assert.equal(o.distance, 500);
+  assert.equal(o.unit, "feet");
+  assert.equal(o.heading, "Location");
+  assert.deepEqual(o.layers.map(l => [l.label, l.type, l.displayField, l.approx, l.open]), [["Parcels", "proximity", "PIN", true, true], ["Hospitals", "closest", "", true, false]]);
+  assert.equal(o.layers[1].colour, "#f507f5", "a colour that is a theme variable falls back to the default");
+  assert.equal(o.noResults, "No results found.");
+});
+
+test("a Near Me with no unit named reads kilometres, and no distance is none", () => {
+  const o = X.nearMeOptions({ config: { configInfo: { other: { searchSettings: { bufferDistance: 0, distanceUnits: "" } } } } }, "ds_1");
+  assert.equal(o.unit, "kilometers");
+  assert.equal(o.distance, 0);
+  assert.deepEqual(o.layers, []);
+});
+
+test("what Near Me found is nearest first, and closest keeps one", () => {
+  const found = [{ id: 1, distance: 30 }, { id: 2, distance: 10 }, { id: 3, distance: 20 }, { id: 4 }];
+  assert.deepEqual(X.nearSorted(found, { type: "proximity" }).map(f => f.id), [2, 3, 1]);
+  assert.deepEqual(X.nearSorted(found, { type: "closest" }).map(f => f.id), [2]);
+  assert.deepEqual(X.nearSorted(found, { type: "proximity", byDistance: false }).map(f => f.id), [1, 2, 3]);
+});
+
+test("a Swipe reads its map's two sides as the web map's layer ids, and where the divider starts", () => {
+  const o = X.swipeOptions({ config: { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL",
+    swipeMapViewList: { "widget_1-ds_4": { leadingLayersId: ["widget_1-ds_4-roads"], trailingLayersId: ["widget_1-ds_4-rivers", "widget_1-ds_4-lakes"] } },
+    styleConfig: { defaultActivation: true, sliderPosition: { distance: 65, unit: "%" } } } }, "widget_1", "ds_4");
+  assert.deepEqual(o, { oneMap: true, leading: ["roads"], trailing: ["rivers", "lakes"], position: 65, on: true });
+  const none = X.swipeOptions({ config: { swipeMode: "SWIPE_BETWEEN_WEBMAPS_OR_WEBSCENES", styleConfig: { defaultActivation: false } } }, "widget_1", "ds_4");
+  assert.deepEqual(none, { oneMap: false, leading: [], trailing: [], position: 50, on: false });
+});
+
+test("a My Location follows the reader only when it says so, and zooms to its scale", () => {
+  assert.deepEqual(X.myLocationOptions({ config: { watchLocation: true, zoomScale: 2500, highlightInfo: { showLocationAccuracy: false, symbolColor: "#007AC2" } } }),
+    { follow: true, scale: 2500, accuracy: false, start: false, colour: "#007AC2" });
+  assert.deepEqual(X.myLocationOptions({}), { follow: false, scale: 10000, accuracy: true, start: false, colour: "#007ac2" });
+});

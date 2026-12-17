@@ -2483,7 +2483,8 @@
         } else show();
       };
       if (widget.raw.showPopup !== false) {
-        map.on("singleclick", e => ctx.popup(map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 })));
+        // A tool holding the map's clicks (measuring, drawing, choosing a point) is not also a request for a popup.
+        map.on("singleclick", e => { if (!ctx.claimed) ctx.popup(map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 })); });
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;
       if (problems) {
@@ -2554,6 +2555,7 @@
       stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.12)" }) }) });
     ctx.map.addLayer(ctx.selectedLayer);
     ctx.map.on("singleclick", async e => {
+      if (ctx.claimed) return;
       let hit = null;
       ctx.map.forEachFeatureAtPixel(e.pixel, (f, layer) => {
         const held = [...ctx.layers.values()].find(l => l.layer === layer);
@@ -2855,7 +2857,7 @@
       if (e.shiftKey) draw.finishDrawing(); else draw.appendCoordinates([ctx.map.getView().getCenter()]);
     });
     const stop = () => {
-      if (draw) { ctx.map.removeInteraction(draw); draw = null; }
+      if (draw) { ctx.map.removeInteraction(draw); draw = null; setTimeout(() => { if (!draw) ctx.claimed = false; }, 400); }
       cross.hidden = true;
       for (const b of panel.querySelectorAll("[data-measure]")) b.setAttribute("aria-pressed", "false");
       if (keys.contains(document.activeElement)) panel.querySelector(`[data-measure="${mode}"]`)?.focus();
@@ -2879,6 +2881,7 @@
       if (mode !== b.dataset.measure) { mode = b.dataset.measure; fillUnits(); }
       b.setAttribute("aria-pressed", "true");
       draw = new ol.interaction.Draw({ source, type: b.dataset.measure });
+      ctx.claimed = true;
       keys.hidden = false;
       cross.hidden = false;
       note.textContent = "Click on the map to add points and double-click to finish; or pan the map with the arrow keys, press Enter on it to add its centre, and Shift+Enter to finish.";

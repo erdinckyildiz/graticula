@@ -345,6 +345,26 @@ read in §4, and grows as each widget is built.
     said. **Not done:** `text`, symbols and colours, editing a drawing once made, the measurement labels on the map
     and their decimal places, snapping and the other `drawOptions`, `arrangement` `Toolbar`, redo, freehand, and
     3D. In Arabic an area's unit stays the symbol (`km²`) where a length's is translated, as in Measurement.
+26. **Near Me.** *(Added 2026-12-17.)* **Near Me** (format §5.17) follows a map and searches the layers it names for
+    the map's data source from a location — a point chosen on the map, or the map's centre — within a distance the
+    reader can change, or, where the widget says `searchByActiveMapArea`, in the map's area. Each layer lists what it
+    found in a section of its own with its count, nearest first with how far each is; `closest` keeps only the
+    nearest. The area searched, the location and what was found are drawn on the map in the layer's colour, and
+    choosing a result zooms to it. The location is sent in the layer's own spatial reference, as the server does not
+    reproject a geometry it is given; the distance is the server's (`distance`, `units`) and the one shown is
+    measured on the sphere. A distance with no unit named is in kilometres *(INFERRED (dd): 80 of 126 searches name
+    none, and Portal's default follows the organisation's units, which Studio does not keep)*. While a point is being
+    chosen, a click on the map is not also a request for its popup — and the same now holds while Measurement or
+    Draw is in use; without a pointer, Enter on the map searches from its centre and Escape stops choosing. A
+    distance of nothing, or past half the earth, is refused at its field, in the reader and in the builder. A layer
+    that cannot be searched says so in its own section and in the status, beside what the others found, and the
+    status counts each analysis by itself, since one feature can answer two. The builder sets the heading, the
+    prompt, the text said when nothing is found, the distance and its unit, whether the reader may change it, whether
+    the map's area can be searched, and the analyses — a row each, `proximity` or `closest`, added and removed one at
+    a time, so a layer searched twice keeps both. **Not done:** an address typed in to search from, the reader's own
+    location, a line or an area drawn as the location, the display field and highlight colour in the builder,
+    grouping and sorting by a field, the feature's details or popup in the list, directions, exporting, saving the
+    features, the author's text styles, and `includeFeaturesOutsideMapArea`.
 
 ## 6. Consequences
 
@@ -494,11 +514,19 @@ is held at runtime on the server, and no migration.
    *(2026-12-17, thirteenth review, verifying the twelfth: every fix **passes**, nothing new at Major or worse. Its
    one minor point — focus after the last point is undone went to the first shape rather than the chosen one — is
    fixed.)*
+   *(2026-12-17, fourteenth review, §5.26 Near Me: **rework**. Critical: the builder kept one analysis per layer, so
+   ticking a second layer silently took away the item's `closest` search of the first. Major: a layer whose search
+   failed vanished, its error overwritten by the others' count; choosing a point had no keyboard path; and the
+   distance error was not tied to its field, while the builder stored 0. Minor: one station counted twice in the
+   total; a name and its distance ran together, with trailing zeros; the `closest` section started folded; and the
+   fields were 34 px on a phone. All fixed as §5.26 says, and the builder gained the heading, prompt, empty text,
+   area search and changeable-distance settings it lacked. Left, as §5.26's *not done*: the display field and colour
+   in the builder, an address, the reader's location, a drawn line or area, popups, directions and export.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
 
-- INFERRED (a)–(z), (aa), (bb) and (cc) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(dd) above, for the owner's confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

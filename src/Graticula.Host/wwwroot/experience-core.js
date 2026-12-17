@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -320,6 +320,9 @@
     basemap: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M7 10.2V15l5 3 5-3v-4.8"/>',
     coordinates: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     measure: '<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+    swipe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18M9 12h-3M15 12h3"/>',
+    mylocation: '<path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    nearme: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     draw: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
     print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
@@ -345,7 +348,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -416,7 +419,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -823,6 +826,81 @@
   }
 
   /** A result's title by the query's `resultTitleExpression` — its `{field}` names filled from the record — or "". */
+  /**
+   * A Swipe's layers on one map (format §5.18): those drawn left of the divider and those right of it, as the ids of
+   * the web map's layers. Portal names a layer by its map widget, its data source and its id, joined by dashes; the
+   * map's own part is taken off, so what is left is the web map's layer id. Only a swipe between layers of one map
+   * is read; the divider starts where the widget says, in per cent.
+   */
+  function swipeOptions(widget, mapId, mapSourceId) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const lists = isObject(c.swipeMapViewList) ? c.swipeMapViewList : {};
+    const view = lists[`${mapId}-${mapSourceId}`] || Object.entries(lists).find(([k]) => k.startsWith(`${mapId}-`))?.[1] || {};
+    const strip = id => {
+      const t = String(id);
+      for (const pre of [`${mapId}-${mapSourceId}-`, `${mapSourceId}-`, `${mapId}-`]) if (t.startsWith(pre)) return t.slice(pre.length);
+      return t;
+    };
+    const style = isObject(c.styleConfig) ? c.styleConfig : {};
+    const at = isObject(style.sliderPosition) ? Number(style.sliderPosition.distance) : NaN;
+    return { oneMap: (c.swipeMode || "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP") === "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP",
+      leading: (Array.isArray(view.leadingLayersId) ? view.leadingLayersId : []).map(strip),
+      trailing: (Array.isArray(view.trailingLayersId) ? view.trailingLayersId : []).map(strip),
+      position: Number.isFinite(at) ? Math.max(0, Math.min(100, at)) : 50, on: style.defaultActivation !== false };
+  }
+
+  /** A My Location's choices (format §5.19): whether it follows the reader as they move, and the scale it zooms to. */
+  function myLocationOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const scale = Number(c.zoomScale);
+    const info = isObject(c.highlightInfo) ? c.highlightInfo : {};
+    return { follow: c.watchLocation === true, scale: Number.isFinite(scale) && scale > 0 ? scale : 10000,
+      accuracy: info.showLocationAccuracy !== false, start: c.defaultActivation === true,
+      colour: typeof info.symbolColor === "string" && /^#[0-9a-f]{3,8}$/i.test(info.symbolColor) ? info.symbolColor : "#007ac2" };
+  }
+
+  /** The distance units Near Me offers: ArcGIS's query unit and metres in one (format §5.17). */
+  const NEAR_UNITS = Object.freeze({
+    meters: ["esriSRUnit_Meter", 1], kilometers: ["esriSRUnit_Kilometer", 1000], feet: ["esriSRUnit_Foot", 0.3048],
+    miles: ["esriSRUnit_StatuteMile", 1609.344], yards: ["esriSRUnit_Yard", 0.9144],
+  });
+
+  /**
+   * A Near Me's choices (format §5.17), for the map it follows: the distance and its unit — none named is kilometres
+   * (INFERRED (dd)) — whether it searches the map's area instead of around a location, and each layer it searches,
+   * with what it shows of each. `closest` shows only the nearest feature; `proximity` every one within reach.
+   */
+  function nearMeOptions(widget, mapSourceId) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const infos = isObject(c.configInfo) ? c.configInfo : {};
+    const info = isObject(infos[mapSourceId]) ? infos[mapSourceId] : Object.values(infos).find(isObject) || {};
+    const search = isObject(info.searchSettings) ? info.searchSettings : {};
+    const analysis = isObject(info.analysisSettings) ? info.analysisSettings : {};
+    const general = isObject(c.generalSettings) ? c.generalSettings : {};
+    const unit = NEAR_UNITS[search.distanceUnits] ? search.distanceUnits : "kilometers";
+    const distance = Number(search.bufferDistance);
+    const layers = (Array.isArray(analysis.layersInfo) ? analysis.layersInfo : []).filter(l => isObject(l) && isObject(l.useDataSource)).map(l => {
+      const a = isObject(l.analysisInfo) ? l.analysisInfo : {};
+      return { label: String(l.label || ""), use: l.useDataSource, type: a.analysisType === "closest" ? "closest" : "proximity",
+        displayField: typeof a.displayField === "string" ? a.displayField : "", count: a.displayFeatureCount !== false,
+        approx: a.includeApproxDistance === true || a.analysisType === "closest", open: a.expandOnOpen === true,
+        byDistance: a.sortFeaturesByDistance !== false, highlight: a.highlightResultsOnMap !== false,
+        colour: typeof a.highlightColorOnMap === "string" && /^#[0-9a-f]{3,8}$|^rgba?\(/i.test(a.highlightColorOnMap) ? a.highlightColorOnMap : "#f507f5" };
+    });
+    return { heading: typeof search.headingLabel === "string" ? search.headingLabel : "", unit,
+      distance: Number.isFinite(distance) && distance > 0 ? distance : 0, area: search.searchByActiveMapArea === true,
+      changeDistance: search.showDistanceSettings !== false, layers,
+      noResults: typeof general.noResultsFoundText === "string" ? general.noResultsFoundText : "",
+      prompt: typeof general.promptTextMessage === "string" ? general.promptTextMessage : "" };
+  }
+
+  /** What a Near Me found on one layer, nearest first where it sorts by distance; `closest` keeps only the nearest. */
+  function nearSorted(found, layer) {
+    const list = (Array.isArray(found) ? found : []).filter(f => isObject(f) && Number.isFinite(f.distance));
+    const sorted = layer && layer.byDistance === false ? list : [...list].sort((a, b) => a.distance - b.distance);
+    return layer && layer.type === "closest" ? sorted.slice(0, 1) : sorted;
+  }
+
   /** The drawing tools Studio draws with, in the order Portal lists them (format §5.16); `text` is not one yet. */
   const DRAW_TOOLS = Object.freeze(["point", "polyline", "polygon", "rectangle", "circle"]);
 
@@ -1282,7 +1360,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, kindName, widgetLayout, resourceUrl, layerSource, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
