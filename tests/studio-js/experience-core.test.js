@@ -728,3 +728,8 @@ test("a Coordinate Conversion shows the notations it enables, in its order", () 
   assert.deepEqual(o, { formats: ["dms", "mgrs"], scale: 5000 });
   assert.deepEqual(X.conversionOptions({}), { formats: ["dd", "dms", "utm", "mgrs"], scale: 50000 });
 });
+
+test("two latitudes, or two longitudes, are not a place", () => {
+  assert.equal(X.parseCoordinate("39 N 32 N"), null);
+  assert.equal(X.parseCoordinate("39E, 32W"), null);
+});

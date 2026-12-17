@@ -1020,6 +1020,8 @@
     };
     const [a, b] = parts.map(angle);
     if (!a || !b) return null;
+    const axis = x => (!x.hemi ? "" : "NS".includes(x.hemi) ? "lat" : "lon");
+    if (axis(a) && axis(a) === axis(b)) return null;
     // Latitude first, unless the hemispheres say the other way round.
     const [lat, lon] = (a.hemi && "EW".includes(a.hemi)) || (b.hemi && "NS".includes(b.hemi)) ? [b.v, a.v] : [a.v, b.v];
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;

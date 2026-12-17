@@ -1250,7 +1250,7 @@
         const o = X.myLocationOptions(w);
         const scales = [[1000, "1:1,000"], [2500, "1:2,500"], [5000, "1:5,000"], [10000, "1:10,000"], [25000, "1:25,000"], [50000, "1:50,000"]];
         if (!scales.some(([v]) => v === o.scale)) scales.push([o.scale, `1:${o.scale}`]);
-        body += field("xbSetLcScale", "Zoom to", `<select id="xbSetLcScale">${options(scales.map(([v, l]) => [v, l]), o.scale)}</select>`)
+        body += field("xbSetLcScale", "Zoom scale", `<select id="xbSetLcScale">${options(scales.map(([v, l]) => [v, l]), o.scale)}</select>`)
           + `<label class="xbCheck"><input id="xbSetLcFollow" type="checkbox"${o.follow ? " checked" : ""}> ${h(t("Follow the reader as they move"))}</label>`
           + `<label class="xbCheck"><input id="xbSetLcAcc" type="checkbox"${o.accuracy ? " checked" : ""}> ${h(t("Show how accurate the location is"))}</label>`
           + `<label class="xbCheck"><input id="xbSetLcStart" type="checkbox" aria-describedby="xbLcStartHint"${o.start ? " checked" : ""}> ${h(t("Ask for the location when the page opens"))}</label>`
@@ -1259,18 +1259,18 @@
       }
       if (kind === "arcgis/coordinate-conversion") {
         const o = X.conversionOptions(w);
-        const names = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds", utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y" };
+        const names = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds", utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y (Web Mercator, metres)" };
         const scales = [[1000, "1:1,000"], [5000, "1:5,000"], [10000, "1:10,000"], [50000, "1:50,000"], [250000, "1:250,000"]];
         if (!scales.some(([v]) => v === o.scale)) scales.push([o.scale, `1:${o.scale}`]);
-        body += `<fieldset class="xbWhen"><legend>${h(t("Notations shown"))}</legend>${Object.keys(names).map(x =>
-            `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}" aria-describedby="xbCcHint"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one notation stays shown. The reader can type a place in any of them."))}</p></fieldset>`
-          + field("xbSetCcScale", "Zoom to", `<select id="xbSetCcScale">${options(scales, o.scale)}</select>`, "The scale a typed place is shown at.");
+        body += `<fieldset class="xbWhen" aria-describedby="xbCcHint"><legend>${h(t("Notations shown"))}</legend>${Object.keys(names).map(x =>
+            `<label class="xbCheck"><input type="checkbox" data-cc-format="${x}"${o.formats.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbCcHint">${h(t("At least one stays shown. Readers can type degrees, UTM, MGRS or USNG whether they are shown or not."))}</p></fieldset>`
+          + field("xbSetCcScale", "Zoom scale", `<select id="xbSetCcScale">${options(scales, o.scale)}</select>`, "The scale a typed place is shown at.");
       }
       if (kind === "arcgis/draw") {
         const o = X.drawOptions(w);
         const names = { point: "Point", polyline: "Line", polygon: "Polygon", rectangle: "Rectangle", circle: "Circle" };
-        body += `<fieldset class="xbWhen"><legend>${h(t("Shapes"))}</legend>${X.DRAW_TOOLS.map(x =>
-            `<label class="xbCheck"><input type="checkbox" data-draw-tool="${x}" aria-describedby="xbDrToolsHint"${o.tools.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbDrToolsHint">${h(t("At least one shape stays offered."))}</p></fieldset>`
+        body += `<fieldset class="xbWhen" aria-describedby="xbDrToolsHint"><legend>${h(t("Shapes"))}</legend>${X.DRAW_TOOLS.map(x =>
+            `<label class="xbCheck"><input type="checkbox" data-draw-tool="${x}"${o.tools.includes(x) ? " checked" : ""}> ${h(t(names[x]))}</label>`).join("")}<p class="xbHint" id="xbDrToolsHint">${h(t("At least one shape stays offered."))}</p></fieldset>`
           + `<label class="xbCheck"><input id="xbSetDrKeep" type="checkbox"${o.continuous ? " checked" : ""}> ${h(t("Keep a shape chosen after each drawing"))}</label>`
           + `<label class="xbCheck"><input id="xbSetDrMeasure" type="checkbox"${o.measure ? " checked" : ""}> ${h(t("Say each drawing's length or area"))}</label>`
           + `<p class="xbHint">${h(t("What a reader draws stays on their screen for that visit; it is not saved."))}</p>`;
@@ -1280,8 +1280,8 @@
         const names = { pdf: "PDF", png32: "PNG (32-bit)", png8: "PNG (8-bit)", jpg: "JPG" };
         body += field("xbSetPrTitle", "Title", `<input id="xbSetPrTitle" type="text" dir="auto" maxlength="200" value="${h(o.title)}">`, "The reader can change it before printing.")
           + field("xbSetPrLayout", "Layout the reader starts on", `<select id="xbSetPrLayout">${options(o.templates.map(tp => [tp.layout, tp.own ? tp.label : t(tp.label)]), o.templates[0] && o.templates[0].layout)}</select>`)
-          + `<fieldset class="xbWhen"><legend>${h(t("Formats offered"))}</legend>${X.PRINT_FORMATS.map(f =>
-              `<label class="xbCheck"><input type="checkbox" data-print-format="${f}" aria-describedby="xbPrFormatsHint"${o.formats.includes(f) ? " checked" : ""}> ${h(t(names[f] || f))}</label>`).join("")}<p class="xbHint" id="xbPrFormatsHint">${h(t("At least one format stays offered."))}</p></fieldset>`
+          + `<fieldset class="xbWhen" aria-describedby="xbPrFormatsHint"><legend>${h(t("Formats offered"))}</legend>${X.PRINT_FORMATS.map(f =>
+              `<label class="xbCheck"><input type="checkbox" data-print-format="${f}"${o.formats.includes(f) ? " checked" : ""}> ${h(t(names[f] || f))}</label>`).join("")}<p class="xbHint" id="xbPrFormatsHint">${h(t("At least one format stays offered."))}</p></fieldset>`
           + field("xbSetPrFormat", "File format", `<select id="xbSetPrFormat">${options(o.formats.map(f => [f, t(names[f] || f)]), o.format)}</select>`)
           + `<p class="xbHint">${h(t("Prints are made by this server's print service, with the layouts it has."))}</p>`;
       }
@@ -1390,6 +1390,16 @@
       w.config.printCustomTemplate = [chosen, ...rest].filter(Boolean).map(tp => ({ label: tp.label,
         layout: tp.layout, layoutTemplate: tp.layout, format: w.config.defaultFormat || o.format }));
     });
+    // A group of which one must stay ticked: the last one ticked cannot be unticked, and says so by being disabled.
+    const keepOne = sel => {
+      const boxes = [...$("xbSettings").querySelectorAll(sel)];
+      const ticked = boxes.filter(b => b.checked);
+      for (const b of boxes) b.disabled = ticked.length === 1 && b.checked;
+    };
+    for (const sel of ["[data-print-format]", "[data-draw-tool]", "[data-cc-format]"]) {
+      keepOne(sel);
+      for (const b of $("xbSettings").querySelectorAll(sel)) b.addEventListener("change", () => keepOne(sel));
+    }
     // One format stays offered, and the starting one is one of those offered.
     for (const box of $("xbSettings").querySelectorAll("[data-print-format]")) box.addEventListener("change", () => {
       before();

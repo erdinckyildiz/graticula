@@ -1834,9 +1834,12 @@
     if (o.start) start();
   }
 
+  /** The forms Coordinate Conversion's hint shows, each kept on one line. */
+  const CONVERSION_EXAMPLES = [["39.9208", "32.8541"].join(", "), ["39° 55′ 15″ N", "32° 51′ 15″ E"].join(", "), ["36S", "487814", "4418555"].join(" "), ["36SVK", "87814", "18555"].join("")];
+
   /** What each of Coordinate Conversion's notations is called. */
   const CONVERSION_NAMES = { dd: "Decimal degrees", ddm: "Degrees and decimal minutes", dms: "Degrees, minutes and seconds",
-    utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y" };
+    utm: "UTM", mgrs: "MGRS", usng: "USNG", xy: "Map X and Y (Web Mercator, metres)" };
 
   /**
    * A Coordinate Conversion (ADR-361 §5.29, format §5.20): a place typed in any notation it reads, chosen on the map,
@@ -1856,7 +1859,7 @@
         <div class="xbConvRow"><input type="text" id="${uid}-c" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="${uid}-h">
         <button type="submit">${h(t("Go to"))}</button></div>
         <p class="xbNearError" id="${uid}-e" hidden></p>
-        <p class="xbHint" id="${uid}-h">${h(t("Latitude and longitude in degrees, UTM or MGRS, for example:"))} <span class="xbConvEx" dir="ltr" translate="no">39.9208, 32.8541 · 39° 55′ 15″ N, 32° 51′ 15″ E · 36S 487814 4418555 · 36SVK8781418555</span></p></form>
+        <p class="xbHint" id="${uid}-h">${h(t("Latitude and longitude in degrees, UTM or MGRS, for example:"))} <span class="xbConvEx" dir="ltr" translate="no">${CONVERSION_EXAMPLES.map(x => `<span class="xbConvEx1">${h(x)}</span>`).join(" · ")}</span></p></form>
       <div class="xbNearWhere"><button type="button" data-cc="pick" aria-pressed="false">${h(t("Choose a point on the map"))}</button>
         <button type="button" data-cc="centre">${h(t("Use the map's centre"))}</button></div>
       <p class="xbConvSays" role="status" aria-live="polite"></p>
@@ -1882,7 +1885,12 @@
       fill: new ol.style.Fill({ color: "#c81d6d" }), stroke: new ol.style.Stroke({ color: "#fff", width: 2 }) }) }) }));
     const unsay = () => { input.removeAttribute("aria-invalid"); input.setAttribute("aria-describedby", `${uid}-h`); err.hidden = true; err.textContent = ""; };
     input.addEventListener("input", unsay);
-    const show = (lat, lon, go) => {
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    const show = (lat, lon, go, how) => {
       const c = ol.proj.fromLonLat([lon, lat], view.getProjection());
       src.clear();
       src.addFeature(new ol.Feature(new ol.geom.Point(c)));
@@ -1895,20 +1903,25 @@
         const mpu = view.getProjection().getMetersPerUnit() || 1;
         view.animate({ center: c, resolution: o.scale * 0.0254 / 96 / mpu, duration: 400 });
       }
-      says.textContent = t("Converted. The place is marked on the map.");
+      // What was read is said back, so a place read the wrong way round is heard — and the map may be out of sight.
+      const where = all.dd;
+      say(how === "typed" ? t("Read as {0}.", where) : how === "centre" ? t("The map's centre is {0}.", where) : t("Chosen on the map: {0}.", where),
+        go ? t("Marked on the map, and the map moved there.") : t("Marked on the map."));
     };
+    const blank = () => { out.hidden = true; src.clear(); says.textContent = ""; };
     let picking = null;
     const stopPick = () => {
       if (picking) { ctx.map.un("singleclick", picking); picking = null; setTimeout(() => { if (!picking) ctx.claimed = false; }, 0); }
       pick.setAttribute("aria-pressed", "false");
       ctx.map.getTargetElement().style.cursor = "";
     };
-    const fromMap = (coord, go) => { const [lon, lat] = ol.proj.toLonLat(coord, view.getProjection()); show(lat, ((lon + 540) % 360) - 180, go); };
+    const fromMap = (coord, how) => { const [lon, lat] = ol.proj.toLonLat(coord, view.getProjection()); show(lat, ((lon + 540) % 360) - 180, false, how); };
     wrap.querySelector(".xbConvIn").addEventListener("submit", e => {
       e.preventDefault();
       stopPick();
       const p = X.parseCoordinate(input.value);
       if (!p) {
+        blank();
         err.textContent = input.value.trim() ? t("This is not a coordinate Studio reads. Use one of the forms shown below.") : t("Enter a coordinate.");
         err.hidden = false;
         input.setAttribute("aria-invalid", "true");
@@ -1917,31 +1930,31 @@
         return;
       }
       unsay();
-      show(p[0], p[1], true);
+      show(p[0], p[1], true, "typed");
     });
     wrap.addEventListener("click", async e => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.cc === "pick") {
-        if (picking) { stopPick(); says.textContent = ""; return; }
+        if (picking) { stopPick(); says.textContent = t("Choosing a point is stopped."); return; }
         pick.setAttribute("aria-pressed", "true");
         ctx.map.getTargetElement().style.cursor = "crosshair";
         says.textContent = t("Click on the map, or press Enter on it to use its centre.");
-        picking = ev => { stopPick(); fromMap(ev.coordinate, false); };
+        picking = ev => { stopPick(); fromMap(ev.coordinate, "picked"); };
         ctx.claimed = true;
         ctx.map.on("singleclick", picking);
-      } else if (b.dataset.cc === "centre") { stopPick(); fromMap(view.getCenter(), false); }
+      } else if (b.dataset.cc === "centre") { stopPick(); fromMap(view.getCenter(), "centre"); }
       else if (b.dataset.ccCopy) {
         const text = (out.querySelector(`[data-cc-out="${b.dataset.ccCopy}"]`) || {}).textContent || "";
         try { await navigator.clipboard.writeText(text); says.textContent = t("Copied: {0}", t(CONVERSION_NAMES[b.dataset.ccCopy])); }
         catch (x) { says.textContent = t("Could not copy. Select the text and copy it yourself."); }
       }
     });
-    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); says.textContent = ""; } });
+    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && picking) { stopPick(); says.textContent = t("Choosing a point is stopped."); } });
     ctx.map.getTargetElement().addEventListener("keydown", e => {
       if (!picking || e.target.closest("button, a, input, select")) return;
       if (e.key === "Escape") { e.preventDefault(); stopPick(); says.textContent = t("Choosing a point is stopped."); pick.focus(); }
-      else if (e.key === "Enter") { e.preventDefault(); stopPick(); fromMap(view.getCenter(), false); }
+      else if (e.key === "Enter") { e.preventDefault(); stopPick(); fromMap(view.getCenter(), "centre"); }
     });
   }
 

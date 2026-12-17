@@ -158,6 +158,9 @@
   .xbConv button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbConv .xbHint { margin: 0; }
   .xbConvEx { display: block; unicode-bidi: isolate; text-align: start; }
+  .xbConvEx1 { white-space: nowrap; }
+  /* The owner's floating Edit link sits over the page's bottom corner: a panel that scrolls leaves room under its last control. */
+  body.hasEdit :is(.xbConv, .xbNear, .xbSwipe, .xbLoc, .xbPrint) { padding-block-end: 64px; }
   .xbConvSays { margin: 0; color: var(--dark-800); }
   .xbConvOut { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .xbConvOut[hidden] { display: none; }

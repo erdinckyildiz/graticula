@@ -395,8 +395,10 @@ read in §4, and grows as each widget is built.
     scale. UTM is the transverse Mercator on WGS 84 by Krüger's series to the third order, as Karney (2011) sets it
     out, and MGRS and USNG name its 100 km squares by the published lettering; both are written here, as Tier 1 text
     rather than a projection library, because they are a few formulas and a lettering table and a library's types
-    would reach the widget *(INFERRED (ff))*. An MGRS reference read back is the middle of the square it names. What
-    cannot be read is refused at the field, with the forms it reads beside it. The builder chooses the notations
+    would reach the widget *(INFERRED (ff))*. An MGRS reference read back is the middle of the square it names. The
+    status says what was read and whether the map moved, so a place read the wrong way round is heard even with the
+    map out of sight. What cannot be read — two latitudes among it — is refused at the field, with the forms it reads
+    beside it, and the earlier result is taken away. The builder chooses the notations
     shown, at least one, and the scale. **Not done:** `address`, which needs a geocoder (the format names Esri's);
     the author's own patterns (`currentPattern`) and custom notations; the polar caps, which are UPS; and the point
     symbol, which is drawn as Studio's own mark.
@@ -572,6 +574,15 @@ is held at runtime on the server, and no migration.
    an error ends the search and says so; after it, following goes on and the accuracy line says when the location
    was last found. The accuracy line now sits above the status, so a long status cannot push it out of a short
    widget. Left: the Latin unit in Arabic, the shared measurement text again.)*
+   *(2026-12-18, seventeenth review, §5.29 Coordinate Conversion: **rework**, small. Major: a refused entry left the
+   earlier result and *Converted* standing; the status never said what was read, though on a phone the map is off
+   screen and a longitude-first paste reads as a wrong place; and the owner's floating *Edit* link covered the last
+   Copy. Minor: an example broke inside itself; *39 N 32 N* was read; stopping a pick said nothing in two of three
+   places; the builder's hint was heard once per box, and was wrong; the last box gave no sign it could not be
+   unticked; Turkish wording; and *Map X and Y* named no units. All fixed: the Edit link's room is now kept under
+   every scrolling panel (Near Me, Swipe, My Location, Print too), and Draw's and Print's groups take the same
+   one-hint, last-box-disabled form. The parser read every real-world form the review tried, ASCII quotes, `geo:`
+   and Google's paste among them. It also confirmed the sixteenth's fix: a location never found now ends.)*
 5. Every string is in the five locales.
 
 ## 8. Open points
