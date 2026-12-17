@@ -1270,6 +1270,8 @@
 
     function mediaNamesOf(formIn) {
         var names = [];
+        // The header's picture is kept on the device with the rest (ADR-362 §5.2).
+        if (formIn.appearance && formIn.appearance.headerImage) { names.push(formIn.appearance.headerImage); }
         function add(map) { Object.keys(map || {}).forEach(function (k) { if (map[k] && names.indexOf(map[k]) < 0) { names.push(map[k]); } }); }
         (function walk(node) {
             (node.body || []).forEach(function (n) { if (n.kind === 'question') { add(n.images); add(n.audio); } else { walk(n); } });
@@ -6084,6 +6086,103 @@
         }
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // ADR-362 §5.2: the form's appearance — Survey123's header picture, description, footer and theme. The theme's
+    // colours apply to the light page; a dark page keeps its own, except the header, whose pair was checked together.
+    // The description and footer are the author's plain text: paragraphs at blank lines, and http(s) addresses as links.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    function formText(box, words) {
+        box.textContent = '';
+        box.hidden = !words;
+        if (!words) { return; }
+        String(words).replace(/\r\n?/g, '\n').split(/\n\s*\n/).forEach(function (para) {
+            var p = el('p', { dir: 'auto' });
+            para.split('\n').forEach(function (line, i) {
+                if (i) { p.appendChild(el('br')); }
+                var at = 0, m, re = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
+                while ((m = re.exec(line))) {
+                    if (m.index > at) { p.appendChild(document.createTextNode(line.slice(at, m.index))); }
+                    p.appendChild(el('a', { href: m[0], target: '_blank', rel: 'noopener noreferrer', text: m[0] }));
+                    at = m.index + m[0].length;
+                }
+                if (at < line.length) { p.appendChild(document.createTextNode(line.slice(at))); }
+            });
+            box.appendChild(p);
+        });
+    }
+
+    function drawAppearance(a) {
+        a = a || {};
+        formText($('form-description'), a.description);
+        formText($('form-footer'), a.footer);
+        var holder = $('form-header-image');
+        holder.textContent = '';
+        holder.hidden = true;
+        if (a.headerImage) {
+            loadMedia(a.headerImage).then(function (blob) {
+                if (!blob) { return; }
+                if (!mediaUrls[a.headerImage]) { mediaUrls[a.headerImage] = URL.createObjectURL(blob); }
+                holder.appendChild(el('img', { src: mediaUrls[a.headerImage], alt: '' }));
+                holder.hidden = false;
+            });
+        }
+        var root = document.documentElement.style;
+        var dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+        [['--header', a.headerColor], ['--header-ink', a.headerTextColor]].forEach(function (pair) {
+            if (pair[1]) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
+        });
+        [['--accent', a.accentColor], ['--accent-ink', a.accentColor], ['--paper', a.pageColor]].forEach(function (pair) {
+            if (pair[1] && !dark) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
+        });
+        if (a.accentColor && !dark) { root.setProperty('--on-accent', '#ffffff'); } else { root.removeProperty('--on-accent'); }
+        document.body.classList.toggle('themed', !!(a.headerColor || a.headerTextColor));
+    }
+
+    // After a submission the form can start again by itself, as Survey123's auto reload does: after the seconds the
+    // author set, counted on screen and said once, with a way to stay. Zero starts the new form at once, and says so.
+    var reloadTimer = null;
+    function clearReload() {
+        clearInterval(reloadTimer);
+        reloadTimer = null;
+        $('reload-text').textContent = '';
+        $('reload-count').textContent = '';
+        $('reload-stay').hidden = true;
+    }
+    // Someone reaching for the screen — focus, a click, a key inside it — is staying: the countdown stops then, as it
+    // does for Stay (twenty-fifth review: the form changed under a pointer resting on Stay).
+    function holdReload(e) {
+        if (!reloadTimer) { return; }
+        // The two buttons act on their own click; stopping here first would hide Stay before its click arrives. A key that
+        // reaches them by Tab is caught where it was pressed.
+        if (e && e.target && e.target.closest && e.target.closest('#reload-stay, #new-form')) { return; }
+        clearReload();
+        $('reload-text').textContent = t('The new form waits until you start it.');
+        $('reload-count').textContent = t('The new form waits until you start it.');
+    }
+    function startReload(seconds) {
+        clearReload();
+        if (seconds <= 0) {
+            startBlank();
+            $('draft-status').textContent = t('Submitted. A new form is ready.');
+            return;
+        }
+        var left = seconds;
+        // This page's t() has no placeholders: the number goes into the sentence, which the page's translator matches
+        // whole against its key.
+        var inSeconds = function (n) { return n === 1 ? t('A new form starts in 1 second.') : t('A new form starts in {0} seconds.').replace('{0}', String(n)); };
+        $('reload-text').textContent = inSeconds(seconds);
+        function tick() { $('reload-count').textContent = inSeconds(left); }
+        tick();
+        $('reload-stay').hidden = false;
+        reloadTimer = setInterval(function () {
+            left -= 1;
+            if (left > 0) { tick(); return; }
+            clearReload();
+            startBlank();
+        }, 1000);
+    }
+
     function clearRedirect() {
         clearInterval(redirectTimer);
         redirectTimer = null;
@@ -6113,11 +6212,16 @@
         // Kept, not sent, is not a success: it is not drawn in the success green (UX review 2026-11-16).
         $('done').classList.toggle('queued', !!queued);
         $('done-text').textContent = thanks || t(message);
+        // The author's words are not translated; the page's own sentence is (twenty-fifth review).
+        if (thanks) { $('done-text').setAttribute('translate', 'no'); } else { $('done-text').removeAttribute('translate'); }
+        $('done-text').setAttribute('dir', 'auto');
         // The draft this answer came from is gone (it was queued or sent): its "saved" line would now say the opposite.
         sayDraft('');
         $('done').hidden = false;
         $('done').focus();
         var target = sent && !previewing ? safeRedirect(form && form.redirect) : null;
+        var reload = form && form.appearance ? form.appearance.autoReload : null;
+        if (!target && sent && !previewing && typeof reload === 'number') { startReload(reload); return; }
         if (!target) { return; }
         // Ten seconds, counted down on screen. A screen reader hears the sentence once, from the live region, which is
         // kept off screen while the visible count (hidden from assistive technology) ticks (decision 2026-11-15).
@@ -6156,6 +6260,7 @@
         drawDraftBar();
         root = newInstance(form.root, null);
         clearRedirect();
+        clearReload();
         applyPrefill();
         $('done').hidden = true;
         $('summary').hidden = true;
@@ -6370,6 +6475,13 @@
     function wireForm() {
         $('form').addEventListener('submit', submit);
         $('new-form').addEventListener('click', function () { startBlank(); });
+        $('reload-stay').addEventListener('click', function () {
+            clearReload();
+            $('reload-text').textContent = t('The new form waits until you start it.');
+            $('reload-count').textContent = t('The new form waits until you start it.');
+            $('new-form').focus();
+        });
+        ['focusin', 'pointerdown', 'keydown'].forEach(function (type) { $('done').addEventListener(type, holdReload); });
         $('next').addEventListener('click', function () {
             showAll = false;
             var found = pageProblems();
@@ -6437,6 +6549,7 @@
         var title = doc.title || form.title || 'Form';
         document.title = title;
         $('form-title').textContent = title;
+        drawAppearance(form.appearance);
         $('loading').hidden = true;
         if (loaded.from !== 'preview') { $('drafts-toggle').hidden = false; }
         if (loaded.from === 'device') {

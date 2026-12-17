@@ -22,7 +22,10 @@
 <body>
   <a class="skip" href="#form-main">Skip to the form</a>
   <header class="bar">
-    <h1 id="form-title" translate="no">Form</h1>
+    <div class="bar-head">
+      <div id="form-header-image" class="form-header-image" hidden></div>
+      <h1 id="form-title" translate="no" dir="auto">Form</h1>
+    </div>
     <div class="bar-tools">
       <label id="language-wrap" class="language" hidden>
         <span>Language</span>
@@ -112,6 +115,7 @@
       <p id="inbox-editing-text" role="status" aria-live="polite"></p>
     </div>
     <form id="form" novalidate hidden>
+      <div id="form-description" class="form-text form-description" translate="no" hidden></div>
       <div id="pages-progress" class="progress" aria-live="polite" hidden></div>
       <div id="body" translate="no"></div>
       <div class="actions">
@@ -119,6 +123,7 @@
         <button type="button" id="next" hidden>Next</button>
         <button type="submit" id="submit">Submit</button>
       </div>
+      <div id="form-footer" class="form-text form-footer" translate="no" hidden></div>
       <div class="draft-foot">
         <p id="draft-status" class="draft-status" role="status" aria-live="polite"></p>
         <div id="draft-bar" class="draft-bar" hidden>
@@ -128,14 +133,17 @@
       </div>
     </form>
     <section id="done" class="done" tabindex="-1" hidden>
-      <h2 id="done-heading">Submitted</h2>
-      <p id="done-text" role="status" aria-live="polite" translate="no"></p>
+      <h2 id="done-heading-wrap" class="done-heading"><svg class="done-mark" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="done-heading">Submitted</span></h2>
+      <p id="done-text" role="status" aria-live="polite"></p>
       <p id="redirect-text" role="status" aria-live="polite"></p>
       <p id="redirect-count" aria-hidden="true"></p>
       <div id="redirect" class="inline" hidden>
         <a id="redirect-go" class="button-link" href="#">Go now</a>
         <button type="button" id="redirect-stay" class="quiet">Stay on this page</button>
       </div>
+      <p id="reload-text" class="sr-only" role="status" aria-live="polite"></p>
+      <p id="reload-count" aria-hidden="true"></p>
+      <button type="button" id="reload-stay" class="quiet" hidden>Stay on this page</button>
       <button type="button" id="new-form">Fill in a new form</button>
     </section>
   </main>

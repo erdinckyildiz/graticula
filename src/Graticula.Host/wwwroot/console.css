@@ -8391,6 +8391,22 @@ th.tick .tickword { display: none; }
 .fdtype { text-align: start; padding: 8px 10px; }
 .fdedithead { margin: 0 0 8px; font-size: 15px; }
 .fdfield { margin-bottom: 10px; }
+/* ADR-362 §5.1: the form's appearance in the designer's Settings panel. */
+.fdGroup { margin: 0; }
+.fdformhead.themed { background: var(--fd-head, transparent); color: var(--fd-head-ink, inherit); padding: 10px 12px; border-radius: 4px; }
+.fdformhead.themed .fdformtitle { color: inherit; }
+.fdformdesc { margin: 8px 0 12px; color: var(--muted, #566275); }
+.fdUpload input.fdFileInput { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; opacity: 0; }
+.fdFileInput:focus-visible + label { outline: 2px solid var(--accent, #1565d8); outline-offset: 2px; }
+.fdfield textarea#fdSetDescription, .fdfield textarea#fdSetFooter { font: inherit; }
+.fdColour { display: flex; gap: 8px; align-items: center; }
+.fdColour input[type="text"] { flex: 1 1 auto; min-width: 0; font-family: var(--mono, monospace); }
+.fdColour input[type="color"] { inline-size: 44px; block-size: 36px; padding: 2px; flex: none; }
+.fdUpload { display: inline-flex; margin-top: 6px; position: relative; }
+.fdUpload label.button { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border: 1px solid var(--rule-strong); border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.fdContrast.warn { color: var(--warn); font-weight: 600; }
+.fdContrast span { display: block; }
+.fdContrast span + span { margin-top: 4px; }
 label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .fdfield textarea, .fdfield input[type=text], .fdfield input[type=url], .fdfield select { width: 100%; box-sizing: border-box; }
 .fdchoices, .fdrules, .fdlimits, .fdrange { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; }

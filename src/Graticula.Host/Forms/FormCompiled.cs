@@ -34,6 +34,7 @@ public static class FormCompiled
             ["thankYou"] = definition.Settings.ThankYou,
             ["redirect"] = definition.Settings.Redirect,
             ["grid"] = definition.Settings.Grid,
+            ["appearance"] = Appearance(definition.Settings.Appearance),
             ["root"] = Table(definition.Root),
             ["choices"] = new JsonObject([.. definition.ChoiceLists.Select(list => KeyValuePair.Create(list.Key, (JsonNode?)new JsonArray(
                 [.. list.Value.Select(c => (JsonNode)new JsonObject
@@ -119,6 +120,19 @@ public static class FormCompiled
             ["filterColumn"] = s.FilterColumn,
             ["filterText"] = s.FilterText,
         } : null,
+    };
+
+    /// <summary>A form's appearance for its page (ADR-362 §5.1), or null when it sets none.</summary>
+    private static JsonObject? Appearance(FormAppearance a) => a == FormAppearance.None ? null : new JsonObject
+    {
+        ["description"] = a.Description,
+        ["footer"] = a.Footer,
+        ["headerImage"] = a.HeaderImage,
+        ["headerColor"] = a.HeaderColour,
+        ["headerTextColor"] = a.HeaderTextColour,
+        ["accentColor"] = a.AccentColour,
+        ["pageColor"] = a.PageColour,
+        ["autoReload"] = a.AutoReload,
     };
 
     private static JsonArray Strings(IEnumerable<string> items) => new([.. items.Select(i => (JsonNode?)JsonValue.Create(i))]);

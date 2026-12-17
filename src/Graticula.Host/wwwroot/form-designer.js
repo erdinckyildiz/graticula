@@ -554,8 +554,15 @@ function fdDrawCanvas() {
 
   const settings = fdSheet("settings");
   const formTitle = fdGet(settings, settings.rows[0], "form_title") || fdState.title;
+  const look = name => fdGet(settings, settings.rows[0], name);
+  const hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : "";
+  const head = hex(look("graticula:header_color")), headInk = hex(look("graticula:header_text_color"));
+  const description = look("graticula:description");
+  const pageColour = hex(look("graticula:page_color"));
+  canvas.style.background = pageColour || "";
   canvas.innerHTML = `
-    <div class="fdformhead"><h2 class="fdformtitle">${h(formTitle)}</h2></div>
+    <div class="fdformhead${head || headInk ? " themed" : ""}"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle" dir="auto">${h(formTitle)}</h2></div>
+    ${description ? `<p class="fdformdesc" dir="auto">${h(description.split(/\n\s*\n/)[0])}</p>` : ""}
     ${tree.children.length ? tree.children.map((c, i) => card(c, i, tree.children)).join("")
       : `<p class="hint fdempty">No questions yet. ${fdState.published ? "" : "Choose a type under <b>Add</b> to ask the first one."}</p>`}`;
 
@@ -647,7 +654,7 @@ function fdAdd(spec) {
 
 // ------------------------------------------------------------------------------------------------------ the panel
 
-const FD_TABS = [["add", "Add"], ["edit", "Edit"], ["settings", "Settings"], ["preview", "Preview"]];
+const FD_TABS = [["add", "Add"], ["edit", "Edit"], ["settings", "Settings"], ["appearance", "Appearance"], ["preview", "Preview"]];
 
 function fdSelectTab(tab, focus = true) {
   fdState.tab = tab;
@@ -661,6 +668,7 @@ function fdSelectTab(tab, focus = true) {
   if (tab === "add") fdDrawAdd();
   else if (tab === "edit") fdDrawEdit();
   else if (tab === "settings") fdDrawSettings();
+  else if (tab === "appearance") fdDrawAppearance();
   else fdShowPreview();
   if (focus) $(`fdTab-${tab}`).focus();
 }
@@ -1056,7 +1064,121 @@ function fdDrawSettings() {
     ${fdField("fdSetThanks", "Thank-you message", `<textarea id="fdSetThanks" data-fd-setting="graticula:thank_you" rows="3"${ro}>${h(get("graticula:thank_you"))}</textarea>`,
       "Shown after an answer was sent, instead of the page's own sentence. Stored as <code>graticula:thank_you</code>.")}
     ${fdField("fdSetRedirect", "After submitting, go to", `<input type="url" id="fdSetRedirect" data-fd-setting="graticula:redirect" value="${h(get("graticula:redirect"))}" spellcheck="false" placeholder="https://"${ro}>`,
-      "An <code>https://</code> or <code>http://</code> address. The person is told first, and may stay. Stored as <code>graticula:redirect</code>.")}`;
+      "An <code>https://</code> or <code>http://</code> address. The person is told first, and may stay. Stored as <code>graticula:redirect</code>.")}
+    ${fdField("fdSetReload", "Start a new form after submitting, in seconds", `<input type="number" id="fdSetReload" data-fd-setting="graticula:auto_reload" min="0" max="300" step="1" inputmode="numeric" value="${h(get("graticula:auto_reload"))}"${ro}>`,
+      "Empty: the person starts the next form. 0 starts it at once. Not used with an address above. Stored as <code>graticula:auto_reload</code>.")}
+    <p class="hint">${h("The header, description, footer and colours are under Appearance.")}</p>`;
+}
+
+/** Survey123's Appearance panel as its own tab (twenty-fifth review: last in Settings, it was 1,290 px down). */
+function fdDrawAppearance() {
+  const panel = $("fdPanel");
+  panel.setAttribute("aria-labelledby", "fdTab-appearance");
+  const settings = fdSheet("settings");
+  const row = settings.rows[0];
+  panel.innerHTML = fdAppearance(name => fdGet(settings, row, name), fdState.published ? " disabled" : "");
+  fdSayContrast();
+}
+
+/**
+ * ADR-362 §5.1: the form's appearance, as Survey123's Appearance panel and its header, description and footer
+ * elements — kept in the settings sheet's graticula: columns, where the thank-you and the redirect already are.
+ */
+function fdAppearance(get, ro) {
+  const colour = (id, column, label, hint, pick) => {
+    const value = get(column);
+    return `<div class="stacked fdfield"><label for="${id}">${h(label)}</label>
+      <span class="fdColour"><input type="text" id="${id}" data-fd-setting="${column}" value="${h(value)}" spellcheck="false" placeholder="#rrggbb" maxlength="7" aria-describedby="${id}Says"${ro}>
+      <input type="color" data-fd-colour-for="${id}" value="${/^#[0-9a-f]{6}$/i.test(value) ? h(value.toLowerCase()) : "#ffffff"}" aria-label="${h(pick)}"${ro}></span>
+      <p class="hint" id="${id}Says">${hint}</p></div>`;
+  };
+  return `<div class="fdGroup">
+    ${fdField("fdSetDescription", "Description", `<textarea id="fdSetDescription" data-fd-setting="graticula:description" rows="3"${ro}>${h(get("graticula:description"))}</textarea>`,
+      "Shown above the questions. A blank line starts a new paragraph; web addresses become links. Stored as <code>graticula:description</code>.")}
+    ${fdField("fdSetFooter", "Footer", `<textarea id="fdSetFooter" data-fd-setting="graticula:footer" rows="2"${ro}>${h(get("graticula:footer"))}</textarea>`,
+      "Shown below the Submit button. Stored as <code>graticula:footer</code>.")}
+    <div class="stacked fdfield"><label for="fdSetHeaderImage">${h("Header picture")}</label>
+      <input type="text" id="fdSetHeaderImage" data-fd-setting="graticula:header_image" value="${h(get("graticula:header_image"))}" spellcheck="false" aria-describedby="fdSetHeaderImageSays"${ro}>
+      <span class="fdUpload"><input type="file" id="fdSetHeaderFile" class="fdFileInput" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.bmp"${ro}><label for="fdSetHeaderFile" class="button quiet">${h("Upload a picture")}</label></span>
+      <p class="hint" id="fdSetHeaderImageSays">${h("Shown above the title. The name of a picture uploaded with the form; uploading one here fills it in.")}</p>
+      <p class="hint" id="fdSetHeaderStatus" role="status" aria-live="polite"></p></div>
+    ${colour("fdSetHeaderColour", "graticula:header_color", "Header colour", "Behind the title. Empty: the page's own.", "Pick the header colour")}
+    ${colour("fdSetHeaderText", "graticula:header_text_color", "Header text colour", "The title's colour. A warning below says when it is hard to read on the header.", "Pick the header text colour")}
+    ${colour("fdSetAccent", "graticula:accent_color", "Button colour", "The Submit button and links. Button text is white.", "Pick the button colour")}
+    ${colour("fdSetPage", "graticula:page_color", "Page colour", "Around the form. In dark mode the page and the buttons take the dark theme's colours; the header keeps its own.", "Pick the page colour")}
+    <p class="hint fdContrast" id="fdSetContrast" role="status" aria-live="polite"></p>
+  </div>`;
+}
+
+/** The WCAG contrast of two #rrggbb colours. */
+function fdContrast(a, b) {
+  const lum = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255)
+    .map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [x, y] = [lum(a), lum(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/**
+ * Says, under the colours, which pair is hard to read — the server's check says the same, but the designer shows only
+ * what it refuses, and a theme hard to read is allowed (ADR-362 §5.1).
+ */
+function fdSayContrast() {
+  const box = $("fdSetContrast");
+  if (!box) return;
+  const ok = v => /^#[0-9a-f]{6}$/i.test(v);
+  const header = $("fdSetHeaderColour").value, ink = $("fdSetHeaderText").value, accent = $("fdSetAccent").value, page = $("fdSetPage").value;
+  const said = [];
+  for (const [value, sentence] of [[header, "Write the header colour as #rrggbb, such as #1565d8."],
+    [ink, "Write the header text colour as #rrggbb, such as #ffffff."], [accent, "Write the button colour as #rrggbb, such as #1565d8."],
+    [page, "Write the page colour as #rrggbb, such as #f4f6f8."]]) {
+    if (value.trim() && !ok(value.trim())) said.push(sentence);
+  }
+  if ((ok(header) || ok(ink)) && fdContrast(ok(header) ? header : "#ffffff", ok(ink) ? ink : "#101826") < 4.5) {
+    said.push(`The header's text is hard to read on its colour: their contrast is ${fdContrast(ok(header) ? header : "#ffffff", ok(ink) ? ink : "#101826").toFixed(1)}:1, and 4.5:1 is the least that reads well.`);
+  }
+  if (ok(accent) && fdContrast(accent, "#ffffff") < 4.5) {
+    said.push(`White text is hard to read on the button colour: their contrast is ${fdContrast(accent, "#ffffff").toFixed(1)}:1, and 4.5:1 is the least that reads well.`);
+  }
+  if (ok(accent) && fdContrast(accent, ok(page) ? page : "#ffffff") < 4.5) {
+    said.push(`Links are hard to read on the page colour: their contrast is ${fdContrast(accent, ok(page) ? page : "#ffffff").toFixed(1)}:1, and 4.5:1 is the least that reads well.`);
+  }
+  // 3: the footer is written in the page's muted grey (#566275, fill.css), which a mid-tone page colour can swallow.
+  if (ok(page) && fdContrast("#566275", page) < 4.5) {
+    said.push(`The footer's grey text is hard to read on the page colour: their contrast is ${fdContrast("#566275", page).toFixed(1)}:1, and 4.5:1 is the least that reads well.`);
+  }
+  // One node per sentence: the page's translator matches each whole.
+  box.replaceChildren(...said.flatMap((x, i) => { const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp]; }));
+  box.classList.toggle("warn", said.length > 0);
+}
+
+/** Uploads a picture as one of the form item's resources under media/, where its other pictures are, and names it. */
+async function fdUploadHeaderPicture(input) {
+  const file = input.files && input.files[0];
+  const status = $("fdSetHeaderStatus");
+  if (!file || !fdState) return;
+  const clean = file.name.replace(/[\\/:?#%\s]/g, "_");
+  const dot = clean.lastIndexOf(".");
+  // A new name each time: replacing a file the published form shows would change it before Save and Publish.
+  const name = `${dot > 0 ? clean.slice(0, dot) : clean}-${Date.now().toString(36)}${dot > 0 ? clean.slice(dot) : ""}`;
+  status.textContent = `Uploading ${name}…`;
+  try {
+    const item = await api(`/sharing/rest/content/items/${encodeURIComponent(fdState.id)}?f=json`);
+    const body = new FormData();
+    body.append("f", "json");
+    body.append("resourcesPrefix", "media");
+    body.append("file", file, name);
+    const path = op => `/sharing/rest/content/users/${encodeURIComponent(item.owner)}/items/${encodeURIComponent(fdState.id)}/${op}`;
+    await api(path("addResources"), { method: "POST", body });
+    const box = $("fdSetHeaderImage");
+    box.value = name;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    status.textContent = `The picture ${name} is uploaded and used as the header picture.`;
+  } catch (e) {
+    status.textContent = `The picture could not be uploaded: ${e.message || e}`;
+  } finally {
+    input.value = "";
+  }
 }
 
 // ------------------------------------------------------------------------------------------------- check and preview
@@ -1420,10 +1542,21 @@ document.addEventListener("input", event => {
     return;
   }
 
+  // A colour picker writes its colour into the text box beside it, which is what is kept (ADR-362 §5.1).
+  if (t.dataset.fdColourFor) {
+    const box = $(t.dataset.fdColourFor);
+    box.value = t.value;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
+
   if (t.dataset.fdSetting) {
     const settings = fdSheet("settings");
     fdPut(settings, settings.rows[0], t.dataset.fdSetting, t.value);
-    fdChanged(t.dataset.fdSetting === "form_title");
+    fdChanged(t.dataset.fdSetting === "form_title" || /^graticula:(header_color|header_text_color|page_color|description)$/.test(t.dataset.fdSetting));
+    const picker = document.querySelector(`[data-fd-colour-for="${t.id}"]`);
+    if (picker && /^#[0-9a-f]{6}$/i.test(t.value)) picker.value = t.value.toLowerCase();
+    if (picker) fdSayContrast();
   }
 });
 
@@ -1434,6 +1567,7 @@ document.addEventListener("change", event => {
   const survey = fdSheet("survey");
   const row = fdState.selected;
 
+  if (t.id === "fdSetHeaderFile") { fdUploadHeaderPicture(t); return; }
   if (t.id === "fdRequired" && row) { fdPut(survey, row, "required", t.checked ? "yes" : ""); fdChanged(); return; }
   if (t.id === "fdReadOnly" && row) {
     const column = fdCol(survey, "readonly") >= 0 && fdCol(survey, "read_only") < 0 ? "readonly" : "read_only";

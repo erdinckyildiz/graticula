@@ -74,6 +74,32 @@ body {
 }
 
 .bar h1 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+/* ADR-362 §5.2: the form's header, as Survey123's — a picture above the title, both in the theme's header colours. */
+/* The header lines up with the form's column (main: 720px less its 16px gutters), and a picture fills the column's
+   width as a banner, cropped rather than shrunk, and shorter on a phone (twenty-fifth review). */
+.bar { padding-inline: max(16px, calc((100% - 688px) / 2)); }
+.bar-head { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 16rem; }
+.bar:has(.form-header-image:not([hidden])) .bar-head { flex-basis: 100%; }
+.form-header-image img { display: block; width: 100%; height: auto; max-height: 200px; object-fit: cover; }
+@media (max-width: 480px) { .form-header-image img { max-height: 96px; } }
+.themed .bar { background: var(--header, var(--surface)); color: var(--header-ink, var(--ink)); border-bottom-color: transparent; }
+.themed .bar :focus-visible { outline-color: var(--header-ink, var(--ink)); }
+.themed .bar button.quiet:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.themed .bar .language { color: inherit; }
+.themed .bar button.quiet { background: transparent; color: inherit; border-color: currentColor; }
+.themed .bar .count { color: var(--ink); }
+/* The description above the questions and the footer below Submit: the author's words, paragraphs and links. */
+.form-text { overflow-wrap: anywhere; }
+.form-text p { margin: 0 0 8px; }
+.form-text p:last-child { margin-bottom: 0; }
+.form-text a { color: var(--accent-ink); }
+.form-text a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.form-description { margin: 16px 0; }
+.form-footer { margin: 24px 0 8px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+.done-heading { display: flex; align-items: center; gap: 10px; }
+.done { border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); }
+.done.queued { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.done.queued .done-mark { display: none; }
 .bar-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .language { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 /* On a phone the select already shows a language's name, and the visible word pushed Outbox onto a third header row.

@@ -1845,6 +1845,8 @@ public sealed partial class FormDefinition
                 Refuse("settings", 2, "submission_url", notAnAddress!);
             }
 
+            FormAppearance appearance = ReadAppearance(columns, row, redirect);
+
             return new FormSettings(
                 columns.Value(row, "form_title"),
                 columns.Value(row, "form_id"),
@@ -1858,7 +1860,95 @@ public sealed partial class FormDefinition
                 ThankYou = thanks,
                 Redirect = redirect,
                 Grid = grid,
+                Appearance = appearance,
             };
+        }
+
+        /// <summary>
+        /// ADR-362 §5.1: the form's header, description, footer and theme, as Survey123's web designer sets them, and the
+        /// seconds after a submission before a new form starts. A colour is <c>#rrggbb</c>; a pair that would be hard to
+        /// read is a notice, not a refusal, because the author may mean it and the page still works.
+        /// </summary>
+        private FormAppearance ReadAppearance(Columns columns, IReadOnlyList<string> row, string? redirect)
+        {
+            string? Text(string column, int limit)
+            {
+                string? value = columns.Value(row, column);
+
+                if (value is { } v && v.Length > limit)
+                {
+                    Refuse("settings", 2, column, $"This text is longer than {limit:N0} characters.");
+                    return null;
+                }
+
+                return value;
+            }
+
+            string? Colour(string column)
+            {
+                string? value = columns.Value(row, column);
+
+                if (value is null)
+                {
+                    return null;
+                }
+
+                if (!IsColour(value))
+                {
+                    Refuse("settings", 2, column, $"'{value}' is not a colour written as #rrggbb, such as #1565d8.");
+                    return null;
+                }
+
+                return value.ToLowerInvariant();
+            }
+
+            string? image = columns.Value(row, "graticula:header_image");
+
+            if (image is not null && !IsImageFileName(image))
+            {
+                Refuse("settings", 2, "graticula:header_image",
+                    $"'{image}' is not the name of a picture uploaded with the form: a picture file (.png, .jpg, .gif, .webp, .svg or .bmp), named without a folder.");
+                image = null;
+            }
+
+            string? header = Colour("graticula:header_color");
+            string? headerText = Colour("graticula:header_text_color");
+            string? accent = Colour("graticula:accent_color");
+            string? page = Colour("graticula:page_color");
+
+            if (Contrast(header ?? "#ffffff", headerText ?? "#101826") is < 4.5 and var low && (header is not null || headerText is not null))
+            {
+                Notice("settings", 2, headerText is not null ? "graticula:header_text_color" : "graticula:header_color",
+                    $"The header's text is hard to read on its colour: their contrast is {low:0.0}:1, and 4.5:1 is the least that reads well.");
+            }
+
+            if (accent is not null && Contrast(accent, "#ffffff") is < 4.5 and var weak)
+            {
+                Notice("settings", 2, "graticula:accent_color",
+                    $"White text is hard to read on this colour, which the form's buttons use: their contrast is {weak:0.0}:1, and 4.5:1 is the least that reads well.");
+            }
+
+            int? reload = null;
+
+            if (columns.Value(row, "graticula:auto_reload") is { } seconds)
+            {
+                if (int.TryParse(seconds, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n <= 300)
+                {
+                    reload = n;
+
+                    if (redirect is not null)
+                    {
+                        Notice("settings", 2, "graticula:auto_reload", "The form also sends people on to another address after a submission, so it is not reloaded.");
+                        reload = null;
+                    }
+                }
+                else
+                {
+                    Refuse("settings", 2, "graticula:auto_reload", $"'{seconds}' is not a number of seconds from 0 to 300.");
+                }
+            }
+
+            return new FormAppearance(Text("graticula:description", 4000), Text("graticula:footer", 2000), image, header, headerText, accent, page, reload);
         }
 
         private static string? FirstSetting(ModelSheet? settings, string column)
@@ -1977,6 +2067,35 @@ public sealed partial class FormDefinition
         private void Refuse(string sheet, int row, string? column, string message) => refusals.Add(new FormIssue(sheet, row, column, message));
 
         private void Notice(string sheet, int row, string? column, string message) => notices.Add(new FormIssue(sheet, row, column, message));
+    }
+
+    /// <summary>Whether the text is a colour written as <c>#rrggbb</c>.</summary>
+    /// <param name="text">The text.</param>
+    public static bool IsColour(string text) =>
+        text.Length == 7 && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit);
+
+    /// <summary>Whether the text names a picture file uploaded with a form: a plain name with a picture's extension.</summary>
+    /// <param name="text">The text.</param>
+    public static bool IsImageFileName(string text) =>
+        text.Length is > 4 and <= 200 && text.IndexOfAny(['/', '\\', ':', '?', '#', '%']) < 0 && !text.StartsWith('.')
+        && PictureExtensions.Any(e => text.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The WCAG contrast ratio of two <c>#rrggbb</c> colours.</summary>
+    public static double Contrast(string a, string b)
+    {
+        static double Luminance(string colour)
+        {
+            double Channel(int at)
+            {
+                double c = Convert.ToInt32(colour.Substring(at, 2), 16) / 255.0;
+                return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            }
+
+            return 0.2126 * Channel(1) + 0.7152 * Channel(3) + 0.0722 * Channel(5);
+        }
+
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
     /// <summary>A header's base name and language: <c>label::Türkçe (tr)</c> is <c>label</c> and <c>Türkçe (tr)</c>.</summary>
@@ -2487,6 +2606,27 @@ public sealed record FormSettings(
     /// rest move up) — or null for none (ADR-287 §5.26).
     /// </summary>
     public string? Grid { get; init; }
+
+    /// <summary>The form's header, description, footer, theme and reload (ADR-362 §5.1); all empty when none is set.</summary>
+    public FormAppearance Appearance { get; init; } = FormAppearance.None;
+}
+
+/// <summary>
+/// A form's appearance (ADR-362 §5.1): Survey123's header, description and footer, the theme's colours as
+/// <c>#rrggbb</c>, and the seconds after a submission before a new form starts (null: it waits for the person).
+/// </summary>
+public sealed record FormAppearance(
+    string? Description,
+    string? Footer,
+    string? HeaderImage,
+    string? HeaderColour,
+    string? HeaderTextColour,
+    string? AccentColour,
+    string? PageColour,
+    int? AutoReload)
+{
+    /// <summary>No appearance set.</summary>
+    public static FormAppearance None { get; } = new(null, null, null, null, null, null, null, null);
 }
 
 /// <summary>One finding, at a sheet, a spreadsheet row (1 is the header; 0 the whole sheet) and a column.</summary>

@@ -79,7 +79,10 @@ public static class FormCatalog
     /// <summary>Settings columns supported.</summary>
     public static readonly FrozenSet<string> SettingsColumns = Columns(
         "form_title", "form_id", "version", "instance_name", "default_language", "style", "allow_choice_duplicates",
-        "clean_text_values", "name", "submission_url", "graticula:basemap", "graticula:thank_you", "graticula:redirect");
+        "clean_text_values", "name", "submission_url", "graticula:basemap", "graticula:thank_you", "graticula:redirect",
+        // ADR-362 §5.1: Survey123's header, description, footer and theme, and the reload after a submission.
+        "graticula:description", "graticula:footer", "graticula:header_image", "graticula:header_color",
+        "graticula:header_text_color", "graticula:accent_color", "graticula:page_color", "graticula:auto_reload");
 
     /// <summary>The grounds a publisher may put under a location question's map (§5.15, 2026-11-15).</summary>
     public static readonly FrozenSet<string> Basemaps = Set("osm", "topo", "none");

@@ -210,7 +210,50 @@ public sealed class AFormTellsItsClientWhatItShowsTests
         Assert.Null(plain["redirect"]);
     }
 
+    [Fact]
+    public void The_header_description_footer_theme_and_reload_are_settings_that_reach_the_client()
+    {
+        JsonObject client = Client(Form(["type", "name", "label"], [["text", "a", "A"]], settings: [
+            ["form_title", "graticula:description", "graticula:footer", "graticula:header_image", "graticula:header_color",
+                "graticula:header_text_color", "graticula:accent_color", "graticula:page_color", "graticula:auto_reload"],
+            ["Sayım", "Lütfen her ağacı bir kez sayın.", "Sorular için: https://example.org", "baslik.png", "#0B3D2E", "#FFFFFF",
+                "#1565d8", "#eef3f0", "5"]]));
+
+        JsonObject a = client["appearance"]!.AsObject();
+        Assert.Equal("Lütfen her ağacı bir kez sayın.", (string?)a["description"]);
+        Assert.Equal("Sorular için: https://example.org", (string?)a["footer"]);
+        Assert.Equal("baslik.png", (string?)a["headerImage"]);
+        Assert.Equal("#0b3d2e", (string?)a["headerColor"]);
+        Assert.Equal("#ffffff", (string?)a["headerTextColor"]);
+        Assert.Equal("#eef3f0", (string?)a["pageColor"]);
+        Assert.Equal(5, (int?)a["autoReload"]);
+
+        Assert.Null(Client(Form(["type", "name", "label"], [["text", "a", "A"]]))["appearance"]);
+    }
+
+    [Fact]
+    public void A_theme_hard_to_read_is_a_notice_and_a_reload_after_a_redirect_is_not_used()
+    {
+        FormCheck pale = FormDefinition.Check(Form(["type", "name", "label"], [["text", "a", "A"]], settings: [
+            ["graticula:header_color", "graticula:header_text_color", "graticula:accent_color"], ["#ffffff", "#dddddd", "#ffd400"]]));
+        Assert.True(pale.Accepted);
+        Assert.Contains(pale.Notices, n => n.Column == "graticula:header_text_color" && n.Message.Contains("contrast", StringComparison.Ordinal));
+        Assert.Contains(pale.Notices, n => n.Column == "graticula:accent_color" && n.Message.Contains("contrast", StringComparison.Ordinal));
+
+        FormCheck both = FormDefinition.Check(Form(["type", "name", "label"], [["text", "a", "A"]], settings: [
+            ["graticula:redirect", "graticula:auto_reload"], ["https://example.org/", "3"]]));
+        Assert.Contains(both.Notices, n => n.Column == "graticula:auto_reload");
+        Assert.Null(Client(Form(["type", "name", "label"], [["text", "a", "A"]], settings: [
+            ["graticula:redirect", "graticula:auto_reload"], ["https://example.org/", "3"]]))["appearance"]);
+    }
+
     [Theory]
+    [InlineData("graticula:header_color", "blue", "#rrggbb")]
+    [InlineData("graticula:page_color", "#12345", "#rrggbb")]
+    [InlineData("graticula:header_image", "../secret.png", "picture uploaded")]
+    [InlineData("graticula:header_image", "logo.exe", "picture uploaded")]
+    [InlineData("graticula:auto_reload", "-1", "0 to 300")]
+    [InlineData("graticula:auto_reload", "600", "0 to 300")]
     [InlineData("graticula:basemap", "satellite", "not a basemap")]
     [InlineData("graticula:redirect", "javascript:alert(1)", "http or https")]
     [InlineData("graticula:redirect", "ftp://example.org/x", "http or https")]
