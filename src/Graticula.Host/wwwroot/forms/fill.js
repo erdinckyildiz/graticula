@@ -238,6 +238,10 @@
         "Type a latitude between -90 and 90 and a longitude between -180 and 180.": "-90 ile 90 arasında bir enlem ve -180 ile 180 arasında bir boylam yazın.",
         "One answer needs attention": "Bir cevaba bakmanız gerekiyor",
         "Latitude": "Enlem",
+        "Date": "Tarih",
+        "Time": "Saat",
+        "Enter the date as well.": "Tarihi de girin.",
+        "The form is on this device.": "Form bu cihazda.",
         "Longitude": "Boylam",
         "Use my location": "Konumumu kullan",
         "Finding your location…": "Konumunuz bulunuyor…",
@@ -1634,6 +1638,8 @@
         if (q.kind !== 'question' || inst.relevant === false || inst.rel[q.name] === false) { return ''; }
         if (q.type === 'note') { return ''; }
         var empty = isEmpty(inst, q);
+        // A time waiting for its date is an answer begun: the date is what is missing (UX review 50).
+        if (empty && q.type === 'dateTime' && inst.looseTime && inst.looseTime[q.name]) { return t('Enter the date as well.'); }
         if (empty) {
             // INFERRED (section 5.23): a choice list that needs the network and has none does not hold the record back; the
             // question says so, and the record can be completed from the Inbox later.
@@ -3550,21 +3556,48 @@
         return { node: input, controls: function () { return [input]; }, sync: function (ro) { syncInput(input, shown(), ro); } };
     }
 
+    // ADR-362 §5.20: a date and a time side by side, as Survey123 draws dateTime, still one stored answer. The question's
+    // label names the date box, and each box also names itself, so a screen reader hears "Date and time, Date". A date
+    // alone is kept at midnight until a time is typed (INFERRED (ar)); a time alone waits in its box for a date.
     function dateTimeWidget(inst, q, id, describedBy) {
-        var input = el('input', { type: 'datetime-local', id: id, 'aria-describedby': describedBy, 'data-focus': 'input' });
-        function shown() {
+        var labelId = id + '-label';
+        var day = el('input', { type: 'date', id: id, 'aria-describedby': describedBy, 'data-focus': 'input' });
+        var clock = el('input', { type: 'time', id: id + '-time', 'aria-describedby': describedBy, 'data-focus': 'time' });
+        day.setAttribute('aria-labelledby', labelId + ' ' + id + '-datel');
+        clock.setAttribute('aria-labelledby', labelId + ' ' + id + '-timel');
+        function parts() {
             var v = current(inst, q);
-            if (!v) { return ''; }
+            if (!v) { return ['', '']; }
             var d = new Date(v);
-            return isNaN(d.getTime()) ? v.slice(0, 16) : localDate(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+            if (isNaN(d.getTime())) { return [v.slice(0, 10), v.slice(11, 16)]; }
+            return [localDate(d), pad(d.getHours()) + ':' + pad(d.getMinutes())];
         }
-        input.value = shown();
-        input.addEventListener('input', function () {
-            if (!input.value) { setValue(inst, q, ''); return; }
-            var d = new Date(input.value);
-            setValue(inst, q, isNaN(d.getTime()) ? input.value : localDateTime(d));
-        });
-        return { node: input, controls: function () { return [input]; }, sync: function (ro) { syncInput(input, shown(), ro); } };
+        var shown = parts();
+        day.value = shown[0];
+        clock.value = shown[1];
+        function changed() {
+            if (!day.value) { setValue(inst, q, ''); return; }
+            var d = new Date(day.value + 'T' + (clock.value || '00:00'));
+            setValue(inst, q, isNaN(d.getTime()) ? day.value + 'T' + (clock.value || '00:00') : localDateTime(d));
+        }
+        var loose = false;
+        function noteLoose() { (inst.looseTime = inst.looseTime || {})[q.name] = loose; }
+        day.addEventListener('input', function () { loose = false; noteLoose(); changed(); });
+        clock.addEventListener('input', function () { loose = !day.value && !!clock.value; noteLoose(); changed(); });
+        var node = el('div', { class: 'datetime-pair' }, [
+            el('label', { for: id }, [el('span', { id: id + '-datel', text: t('Date') }), day]),
+            el('label', { for: id + '-time' }, [el('span', { id: id + '-timel', text: t('Time') }), clock])
+        ]);
+        return {
+            node: node,
+            controls: function () { return [day, clock]; },
+            sync: function (ro) {
+                var now = parts();
+                syncInput(day, now[0], ro);
+                // A time typed before its date is not wiped by the redraw that follows it.
+                if (!now[0] && loose) { clock.readOnly = !!ro; } else { syncInput(clock, now[1], ro); }
+            }
+        };
     }
 
     // ----- Location. No map in this version: the device's position, and coordinates typed by hand.
@@ -6953,6 +6986,11 @@
         });
         if (a.accentColor && !dark) { root.setProperty('--on-accent', '#ffffff'); } else { root.removeProperty('--on-accent'); }
         document.body.classList.toggle('themed', !!(a.headerColor || a.headerTextColor));
+        // ADR-362 §5.20: the page's own look is a sheet — the title in a coloured band over one card of questions — on a
+        // page of its own and in the designer's preview. hide=theme keeps the plain page, and so does a frame on another
+        // page of this server, which draws its own chrome around the form (INFERRED (aq)).
+        var sheet = link.hide.indexOf('theme') < 0 && (!framedHere() || document.documentElement.classList.contains('previewing'));
+        document.documentElement.classList.toggle('sheet', sheet);
     }
 
     // After a submission the form can start again by itself, as Survey123's auto reload does: after the seconds the
@@ -7394,8 +7432,13 @@
         $('loading').hidden = true;
         if (loaded.from !== 'preview') { $('drafts-toggle').hidden = false; }
         if (loaded.from === 'device') {
+            // Said once, above the questions (UX review 50, 2): the panel at the foot says only that the form is here, and
+            // does not offer to download what is already on the device. Offline, the connection bar says the rest.
             $('offline-panel').hidden = false;
-            $('offline-status').textContent = t('Opened from this device; the server could not be reached.');
+            $('download-offline').hidden = true;
+            $('offline-status').textContent = t('The form is on this device.');
+            $('from-device').textContent = t('Opened from this device; the server could not be reached.');
+            $('from-device').hidden = !navigator.onLine;
         } else if (loaded.from === 'server') {
             $('offline-panel').hidden = false;
             // A form already downloaded is refreshed with what the server serves now.

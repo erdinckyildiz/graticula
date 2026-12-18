@@ -1019,6 +1019,101 @@ is Reports' (§5.10), as Survey123 keeps its feature reports apart from Print.
 **Checked by** `forms_repeat_rows_check.py`, which opens a submission, presses Print with the print media emulated and
 measures that the panel is the only thing on the page and its buttons are gone.
 
+### 5.20 The page's default look *(2026-12-18)*
+
+Set beside Survey123's at 1440 and 390 pixels, the fill page was the step furthest from it: a plain white bar, every
+question in a card of its own on a grey page, Submit at the end of the row, *Download for offline use* as the first
+thing above the questions, and a date and time in one browser box. A Survey123 survey opens as one sheet — the title
+in a coloured band, the questions as the rows of one card under it, Submit centred at the end — whatever its author
+chose, because a theme is always set.
+
+The page now has that shape by default. `fill.js` puts `.sheet` on the page and `fill.css` draws the title in a band
+over one card on a tinted page, the questions as rows without borders of their own (an answer in error still shows its
+red edge), the description divided from the questions by a rule, and Submit centred and at least ten characters wide
+when there is no Back. A form's own header colours (§5.1) fill the band; a page colour it sets is the page around the
+card, as before. Below 720 pixels the band and card take the screen's width, as the column did.
+
+A dateTime question is a date box and a time box side by side, one answer stored as before: a link's `field:` value,
+a draft reopened and a record opened to change fill both boxes, and *required* is said as it was.
+
+**INFERRED (ap).** Without header colours of its own, the band is Graticula's pair — `#1a4f8f` under white, 8.2:1, and
+`#23406b` under `#f2f5fa` in the dark, 9.5:1 — not Survey123's default theme, whose colours are Esri's.
+
+**INFERRED (aq).** The sheet is the look of a page of its own and of the designer's preview. `hide=theme` keeps the
+plain page, as it already took the author's colours away (§5.3), and so does a frame on another page of this server —
+an experience's Survey123 widget (ADR-361 §5.34) — which draws its own chrome around the form.
+
+**INFERRED (ar).** A date typed alone is kept at midnight on the device's calendar until a time is typed, as a date
+question's answer is; a time typed alone waits in its box for a date and is not stored, since a time without a day is
+no moment. Each box is named by the question's label and its own visible *Date* or *Time*, where Survey123 uses
+placeholder text, because a placeholder is gone once the box is filled.
+
+**INFERRED (as).** *Download for offline use* is at the foot of the page, under the card, centred. The page opened from
+the device with the server out of reach says so above the questions as well as beside the button
+(*Opened from this device; the server could not be reached.*), since that sentence is the reason to read on.
+
+**Checked by** `fill6_shots.py`: the page is a sheet, the band takes Graticula's colour, Submit is centred, the offline
+panel is after the form, the two boxes are named, a date and a time make one stored answer, a reopened draft fills both,
+*required* is still said, and a time typed first survives its date. It also takes the page light and dark at both
+widths, with a themed form and with `hide=theme`.
+
+### 5.21 The band, Analyze's questions, the period and the gallery *(2026-12-18)*
+
+The owner asked whether Forms now looks like Survey123 (*"Survey123 e benziyor mu"*). Measured side by side at
+1440×900, screen by screen, against the QA portal's Survey123: the structure was the same and the look was not. Six
+differences were named, and the owner said *"yap"* to closing them. This section is five of them; the sixth, the page
+people fill in, is §5.20.
+
+- **The band.** Survey123's website keeps a survey's name and its tabs in one coloured band across the top of every
+  page of the survey, the tab shown ringed. A form's item page now does the same (`#docPagehead.formband`): its title,
+  the six tabs and the page's actions in one row on a band of Studio's own dark blue, white on it at 11.4:1 light and
+  12.0:1 dark, the resting tabs 8.2:1 and 8.6:1. The picture and the *Form · size · owner* line leave the band;
+  Overview's Item information says both. The designer's bar is the same band, the form's tabs in it with Design
+  ringed, and Undo, Redo, Preview, Save and Publish on its right where Survey123 keeps them. *Back to the form's page* is the Overview tab now.
+- **Every tab as wide as Data.** Survey123's pages are the window's width. Data already was, to 1720 px; Overview,
+  Analyze, Collaborate and Settings now are, so the band keeps one width as the tabs change.
+- **Analyze's questions.** Survey123's Analyze opens with its Navigation beside the cards. The question list here was
+  behind its button; it is open by default where the window is at least 1,100 px wide, and has a box that filters it by
+  the questions' words. A card's head is in the accent's tint. A date histogram leaves its empty periods unlabelled: a
+  row of zeros was most of what the chart said.
+- **The period.** Survey123's Data and Analyze have a date range — two dates. Overview's and Analyze's *Sent in* had
+  presets only; both now have *Between dates…*, which shows a start, an end and Apply. Data's toolbar has the same
+  control, and the dates that were inside its Filter box moved to it: one place for them, where Survey123 puts them. An
+  end before its start is refused there with a sentence, as the Filter box refused it.
+- **The gallery.** Survey123's gallery is four large tiles a row. The Forms gallery is as wide as Data, its tiles at
+  least 360 px — three a row at 1440, four from about 1,580 — and a tile without a picture of its own keeps a 2:1 area
+  up to 180 px tall with its glyph large on the accent's tint, so the rows stay even. A phone keeps the 72 px band,
+  where a picture's area would be one card per screen.
+
+**Reviews 49 and 50.** UX review 49 (this section) rejected the first round: the band's tab menu on a phone was white
+on white, the item pages' More sheet opened below a phone's screen (an older fault the band made visible), the tabs
+were read after the actions they are drawn before, and the designer's tabs scrolled sideways on a phone. All nine
+findings were repaired and its second round accepted with two minors, both repaired: Data's status names the period,
+and a tile without a picture is shorter. UX review 50 (§5.20) accepted with minors in two rounds: a time without its
+date says so, a form opened from the device says it once and does not offer to download itself, the picker's focus
+stop is ringed, a long title is smaller on a narrow phone. Offline fonts are D-651.
+
+**INFERRED (at).** The band is Studio's colour, not the form's theme. The theme is the page people fill in (§5.2,
+§5.20), and an owner who chose a pale header would otherwise get a pale band behind white words on every page of the
+form; Survey123's band is likewise its app's colour, not the survey's.
+
+**INFERRED (au).** Every tab of a form's page is wide, not only Data and Analyze. Two widths for one band moved its
+edges by 270 px between Overview and Analyze at 1440.
+
+**INFERRED (av).** Analyze's question list is open by default only at 1,100 px or wider; below that it would put the
+cards under the list, and it stays behind Navigation. The reader's own choice is kept while the page is open.
+
+**INFERRED (aw).** Data's presets write their start date into the dates, not a preset: the table, the map, Analyze,
+the export and the report all read the same two dates, so a preset is a way of filling them and nothing reads
+*Last 30 days* as a rule of its own. The select shows the preset again only while the dates still are that preset's.
+
+**INFERRED (ax).** Filter's Clear clears the question's filter and keeps the dates, because the dates are not in the
+Filter box any more. *All time* clears the dates.
+
+**INFERRED (ay).** Three tiles a row at 1440, not Survey123's four. A tile here carries five labelled ways in
+(Overview, Design, Analyze, Data, Collaborate) where Survey123's carries icons; at four a row they wrapped to a second
+line and the tile grew taller than three a row made it (UX review 49, 6).
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -1040,6 +1135,7 @@ Survey123's full set (form background and text, input colours, background pictur
 - ~~INFERRED (a)–(ao) above, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-18, all as written**
   (*"INFERRED'lerin hepsini kabul ediyorum"*). The text that marks them `INFERRED` is kept as the record of how each
   was reached.
+- INFERRED (ap)–(as) in §5.20 and (at)–(ay) in §5.21, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters

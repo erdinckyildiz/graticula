@@ -184,7 +184,16 @@ function agInstall() {
     #view-apps .agchoices button b { font-size: 15px; }
     #view-apps .agchoices button span { color: var(--muted); font-size: 13px; }
     #view-apps .agchoices .agglyph { color: var(--accent-ink); }
+    /* ADR-362 §5.21: Survey123's gallery — four large tiles a row on a wide window, and a tile without a picture of its
+       own keeps the tile's shape, its glyph large on the accent's tint, so the row stays even. */
+    #app:has(> .view.on#view-apps) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+    :root[data-assistant="open"] #app:has(> .view.on#view-apps) { margin-inline-end: min(420px, 100vw); }
+    #agGrid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
+    #agGrid .agthumb.agnopic { aspect-ratio: 2 / 1; max-height: 180px; height: auto; background: var(--accent-soft); }
+    #agGrid .agthumb.agnopic svg { width: 64px; height: 64px; }
     @media (max-width: 720px) {
+      #agGrid .agthumb.agnopic { aspect-ratio: auto; height: 72px; }
+      #agGrid .agthumb.agnopic svg { width: 40px; height: 40px; }
       #agGrid { grid-template-columns: 1fr; }
       #view-apps .aghead { align-items: stretch; }
       #agGrid .agacts .aglinks > a { min-height: 44px; }

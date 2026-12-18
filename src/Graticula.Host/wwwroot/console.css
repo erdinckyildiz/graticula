@@ -7421,6 +7421,13 @@ html[data-session="none"]:root #main > header { display: none; }
 .menu .sheet #accountTwoStep { display: block; }
 #itemActions .itemmore, #mapActions .itemmore, #docActions .itemmore { position: relative; }
 #itemActions .itemmore > .sheet, #mapActions .itemmore > .sheet, #docActions .itemmore > .sheet { inset-inline-end: 0; inset-inline-start: auto; top: calc(100% + 4px); }
+/* UX review 49, 2: on a phone the sheet is fixed to the bottom (the 760 px rule), and this offset, read against the
+   window, put it at y 848 of an 844 px screen on every item page. */
+@media (max-width: 760px) {
+  :root #itemActions .itemmore[open] > .sheet, :root #mapActions .itemmore[open] > .sheet, :root #docActions .itemmore[open] > .sheet {
+    top: auto; inset-inline: var(--gap-3);
+  }
+}
 .gtile { display: none; }
 
 /* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -8691,8 +8698,9 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .formrecordanswers dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .formrecordanswers dd .hint { font-weight: 400; }
 /* Data keeps one width whether or not a submission is open, as the designer does (review 40). */
-#app:has(> .view.on #docOverview[data-formtab="data"]) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
-:root[data-assistant="open"] #app:has(> .view.on #docOverview[data-formtab="data"]) { margin-inline-end: min(420px, 100vw); }
+/* Analyze is as wide as Data since ADR-362 §5.21: its questions' list beside the cards, as Survey123 lays it out. */
+#app:has(> .view.on #docOverview:is([data-formtab="data"], [data-formtab="analyze"])) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+:root[data-assistant="open"] #app:has(> .view.on #docOverview:is([data-formtab="data"], [data-formtab="analyze"])) { margin-inline-end: min(420px, 100vw); }
 #formMap .ol-zoom button { width: 28px; height: 28px; }
 @media (max-width: 900px) {
   .formdata.withrecord { grid-template-columns: minmax(0, 1fr); }
@@ -9271,6 +9279,15 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 @media (max-width: 900px) { .formanalyze.withnav { grid-template-columns: minmax(0, 1fr); } .formanalyzenav { position: static; } }
 .formanalyzenav h5 { margin: 0 0 6px; }
 .formanalyzenav ol { margin: 0; padding-inline-start: 1.4em; }
+.formanalyzenavfilter { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.formanalyzenav #formAnalyzeNavShown { margin: 6px 0 0; }
+.formanalyzenav #formAnalyzeNavShown:empty { display: none; }
+@media (min-width: 901px) {
+  .formanalyze.withnav { grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); }
+  .formanalyzenav { max-height: calc(100vh - 88px); overflow-y: auto; }
+}
+/* A card's head in the accent's tint, as Survey123's are in its theme's (ADR-362 §5.21). */
+.formanalyze .formcardhead { background: var(--accent-soft); border-block-end-color: var(--accent-line); }
 .formanalyzenav li { margin-block: 4px; overflow-wrap: anywhere; }
 .formanalyze .formsums { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .formcard { border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); padding: 0 14px 12px; scroll-margin-top: 64px; }
@@ -9368,3 +9385,130 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
   html.printrecord #formRecord .formrecordbar, html.printrecord #formRecord .formrecordactions { display: none; }
   html.printrecord .formrecordanswers dt, html.printrecord .formrecordanswers dd { break-inside: avoid; }
 }
+
+/* ---------------------------------------------------------------- a form's band (ADR-362 §5.21)
+   Survey123's website keeps a survey's name and its tabs in one coloured band across the top of every one of its pages;
+   a form's item page and its designer do the same here. The band is Studio's own colour, not the form's theme: the theme
+   is the page people fill in, and the designer's canvas shows it. The pair is 11.4:1 light and 12.0:1 dark; the resting tabs 8.2:1 and 8.6:1. */
+:root { --band: #123a6b; --band-ink: #ffffff; --band-soft: rgba(255, 255, 255, .82); --band-line: rgba(255, 255, 255, .55); }
+:root[data-theme="dark"] { --band: #16305a; --band-ink: #f1f5fb; --band-soft: rgba(241, 245, 251, .82); --band-line: rgba(241, 245, 251, .5); }
+
+#docPagehead.formband, #view-formdesign .fdbar {
+  background: var(--band); color: var(--band-ink); border: 0; border-radius: var(--round-lg); box-shadow: var(--lift);
+}
+#docPagehead.formband {
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "text tabs actions";
+  align-items: center; column-gap: var(--gap-5); row-gap: var(--gap-2); padding: 10px var(--gap-5);
+}
+#docPagehead.formband > #docThumb, #docPagehead.formband > .herotext p { display: none; }
+#docPagehead.formband > .herotext h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--band-ink); line-height: 1.3; }
+#docPagehead.formband > #docTabs { align-self: center; }
+#docPagehead.formband > #docActions { margin-inline-start: 0; }
+
+/* The tabs on the band: its ink, the chosen one ringed — the band has no underline to draw under it. */
+#docPagehead.formband #docTabs.segmented a, .formbandtabs a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; margin: 0; border: 1px solid transparent;
+  border-radius: 999px; color: var(--band-soft); background: none; font-size: var(--t-body); font-weight: 500;
+  text-decoration: none; box-shadow: none;
+}
+#docPagehead.formband #docTabs.segmented a:hover, .formbandtabs a:hover { color: var(--band-ink); background: rgba(255, 255, 255, .1); }
+#docPagehead.formband #docTabs.segmented a[aria-current], .formbandtabs a[aria-current] {
+  color: var(--band-ink); border-color: var(--band-ink); font-weight: 600; background: rgba(255, 255, 255, .06);
+}
+#docPagehead.formband a:focus-visible, #docPagehead.formband button:focus-visible, #docPagehead.formband summary:focus-visible,
+#view-formdesign .fdbar a:focus-visible, #view-formdesign .fdbar button:focus-visible {
+  outline: 2px solid var(--band-ink); outline-offset: 2px;
+}
+.formbandtabs { display: flex; flex-wrap: wrap; gap: 2px; }
+
+/* Buttons on the band: the first act white on the band's colour turned round, the rest outlined in its ink. */
+#docPagehead.formband #docActions > .primary, #docPagehead.formband #docActions > a.btn.primary,
+#view-formdesign .fdbar button.primary {
+  background: var(--band-ink); color: var(--band); border-color: var(--band-ink);
+}
+#docPagehead.formband #docActions > button:not(.primary), #docPagehead.formband #docActions > a.btn:not(.primary),
+#docPagehead.formband #docActions summary, #view-formdesign .fdbar button:not(.primary) {
+  background: transparent; color: var(--band-ink); border-color: var(--band-line);
+}
+#docPagehead.formband #docActions > button:not(.primary):hover, #docPagehead.formband #docActions summary:hover,
+#view-formdesign .fdbar button:not(.primary):not(:disabled):hover { background: rgba(255, 255, 255, .12); }
+#view-formdesign .fdbar button:disabled { opacity: .45; }
+/* More's dots are drawn by ::before in the page's ink (the item page's narrow layouts); on the band they take its ink. */
+:root #docPagehead.formband #docActions .itemmore > summary { color: var(--band-ink); border-color: var(--band-line); background: transparent; }
+:root #docPagehead.formband #docActions .itemmore > summary::before { color: var(--band-ink); }
+:root #docPagehead.formband #docActions .itemmore[open] > summary, :root #docPagehead.formband #docActions .itemmore > summary:hover {
+  background: rgba(255, 255, 255, .12);
+}
+/* Every tab of a form's page is as wide as Data's, so the band keeps one width as the tabs change (ADR-362 §5.21). */
+#app:has(> .view.on #docOverview[data-formtab]) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+:root[data-assistant="open"] #app:has(> .view.on #docOverview[data-formtab]) { margin-inline-end: min(420px, 100vw); }
+/* The designer's band holds its name, six tabs and five buttons in one row at 1440: below 1600 the buttons keep their
+   icons and their names go to the reader, as Survey123's do (the narrow phone rule already does this for Undo and Redo). */
+@media (max-width: 1599px) {
+  #view-formdesign .fdbar .fdhistword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #view-formdesign .fdbar .fdhist button, #view-formdesign .fdbar .fdpreviewopen { min-width: 36px; justify-content: center; padding-inline: 8px; }
+  #view-formdesign .fdbar .fdhist { margin-inline-end: 0; gap: 4px; }
+}
+#view-formdesign .fdbar button.primary:disabled { background: var(--band-line); color: var(--band); border-color: transparent; opacity: 1; }
+
+/* The designer's bar is the band: its name, the form's tabs with Design ringed, then Undo, Redo, Preview, Save and
+   Publish on its right, where Survey123 keeps them. The form's page is the Overview tab, so the Back link goes. */
+#view-formdesign .fdbar { padding: 10px var(--gap-5); gap: var(--gap-4); margin-bottom: var(--gap-3); row-gap: var(--gap-2); }
+#view-formdesign .fdbar h1 { color: var(--band-ink); font-weight: 600; }
+#view-formdesign .fdbar .fdback { display: none; }
+#view-formdesign .fdbar .fdstate { color: var(--band-soft); }
+#view-formdesign .fdbar .fdstate.dirty { color: #ffd48a; }
+
+@media (max-width: 1100px) {
+  #docPagehead.formband { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text actions" "tabs tabs"; }
+  #view-formdesign .fdbar .fill { display: none; }
+}
+@media (max-width: 720px) {
+  #docPagehead.formband { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "actions" "tabs"; border-radius: 0; }
+  #docPagehead.formband > #docActions { justify-content: flex-start; }
+  #docPagehead.formband > .navmenubtn { background: transparent; color: var(--band-ink); border-color: var(--band-line); }
+  .formbandtabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  #view-formdesign .fdbar { border-radius: 0; }
+}
+
+/* A period's own dates, beside its presets (ADR-362 §5.21): one row with them where it fits, and wrapping as a group. */
+.formperiod { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.formperioddates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.formperioddates[hidden] { display: none; }
+.formperioddates input[type="date"] { width: auto; min-width: 9.5rem; }
+.formperioddates .bad-inline:empty { display: none; }
+.formmetricsrange { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* UX review 49, 1 and 4: the band's tabs as a phone's menu are a white sheet in the page's own ink, not the band's. */
+:root #docPagehead.formband #docTabs.menuopen a, :root #view-formdesign .fdbar #fdBandTabs.menuopen a {
+  color: var(--ink); background: none; border: 0; border-radius: var(--round); min-height: 44px; padding: 0 12px;
+}
+:root #docPagehead.formband #docTabs.menuopen a[aria-current], :root #view-formdesign .fdbar #fdBandTabs.menuopen a[aria-current] {
+  background: var(--accent-soft); color: var(--accent-ink); font-weight: 600;
+}
+:root #docPagehead.formband #docTabs.menuopen a:focus-visible, :root #view-formdesign .fdbar #fdBandTabs.menuopen a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+#view-formdesign .fdbar > .navmenubtn { background: transparent; color: var(--band-ink); border-color: var(--band-line); }
+@media (max-width: 720px) {
+  #fdBandTabs[data-navmenu]:not(.menuopen) { display: none; }
+  #fdBandTabs[data-navmenu].menuopen {
+    display: flex; flex-direction: column; position: fixed; z-index: 950; width: 240px; max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 80px); overflow-y: auto; gap: 0; margin: 0; padding: 4px; box-sizing: border-box;
+    background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--round); box-shadow: var(--lift-2);
+  }
+  /* 9: the band keeps its corners on a phone, as the cards under it do, rather than square corners inside a margin. */
+  #docPagehead.formband, #view-formdesign .fdbar { border-radius: var(--round-lg); }
+}
+/* 3: the tabs come before the actions in the page as they do on the band, so the two-row layout reads the same way. */
+@media (max-width: 1100px) {
+  #docPagehead.formband { grid-template-areas: "text text" "tabs actions"; }
+}
+@media (max-width: 720px) {
+  #docPagehead.formband { grid-template-areas: "text" "tabs" "actions"; }
+}
+/* 5: the save state sits with Save inside the button group, so a wrapped band does not part them. */
+#view-formdesign .fdbar .fdacts > .fdstate { margin-inline-end: 4px; white-space: nowrap; }
+/* Disabled Undo and Redo on the band read as broken at .45 (UX review 49). */
+.formanalyzenav li.hint { list-style: none; margin-inline-start: -1.4em; }
+#view-formdesign .fdbar button:disabled { opacity: .6; }

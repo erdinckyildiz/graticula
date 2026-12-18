@@ -559,3 +559,68 @@ html.viewing-record #body button:disabled, html.viewing-record #body .map-hint {
   .grid-group { grid-template-columns: minmax(0, 1fr) !important; }
   .grid-group > * { grid-column: auto !important; }
 }
+
+/* ADR-362 §5.20: the page's own look, as Survey123's — the form's title in a coloured band over one card of questions,
+   on a tinted page, with Submit centred at its end. fill.js sets .sheet on the page unless hide=theme asks for the plain
+   page or another page of this server frames it. A form's own header colours (ADR-362 §5.1) fill the band; without them
+   it takes Graticula's pair, checked at 8.2:1 (light) and 9.5:1 (dark). */
+:root { --band: #1a4f8f; --band-ink: #ffffff; --page-tint: #e4e9f0; }
+@media (prefers-color-scheme: dark) { :root { --band: #23406b; --band-ink: #f2f5fa; --page-tint: #0a0e14; } }
+:root[data-scheme="light"] { --band: #1a4f8f; --band-ink: #ffffff; --page-tint: #e4e9f0; }
+:root[data-scheme="dark"] { --band: #23406b; --band-ink: #f2f5fa; --page-tint: #0a0e14; }
+
+.sheet body { background: var(--page-tint); }
+/* A page colour the author chose (--paper, light only) is the page around the card, as it was before. */
+:root.sheet[style*="--paper"] body { background: var(--paper); }
+.sheet .bar {
+  max-width: 720px; margin: 24px auto 0; padding: 16px 24px;
+  background: var(--header, var(--band)); color: var(--header-ink, var(--band-ink));
+  border: 0; border-radius: 8px 8px 0 0;
+}
+.sheet .bar h1 { font-size: 22px; }
+.sheet .bar :focus-visible { outline-color: currentColor; }
+.sheet .bar .language { color: inherit; }
+.sheet .bar button.quiet { background: transparent; color: inherit; border-color: currentColor; }
+.sheet .bar button.quiet:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.sheet .bar .count { color: var(--ink); }
+.sheet.hide-header.hide-navbar .bar { margin-top: 0; padding: 0; }
+/* With the band hidden by hide=header and hide=navbar, the card closes at its top as well. */
+.sheet.hide-header.hide-navbar main { margin-top: 24px; border-top: 1px solid var(--rule); border-radius: 8px; }
+@media (max-width: 720px) { .sheet.hide-header.hide-navbar main { margin-top: 0; border-radius: 0; } }
+/* The panels the header's buttons open, and the connection line, stay in the column between the band and the card. */
+.sheet .outbox, .sheet .connection { margin-top: 0; border-radius: 0; border-top: 0; }
+.sheet .connection { border: 1px solid var(--rule); border-top: 0; }
+.sheet main {
+  margin-bottom: 16px; padding: 8px 24px 32px;
+  background: var(--surface); border: 1px solid var(--rule); border-top: 0; border-radius: 0 0 8px 8px;
+  box-shadow: 0 1px 3px rgb(16 24 38 / 8%);
+}
+/* One card: the questions are its rows, not cards inside it. A question still shows its error's border. */
+.sheet .question { background: transparent; border-color: transparent; margin-inline: -14px; margin-block: 4px; }
+.sheet .question.invalid { border-color: var(--alert); }
+.sheet .question.note { background: var(--surface-2); }
+.sheet .form-description { padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+/* Submit centred at the end, as Survey123's; on a paged form Back keeps its place at the start. */
+.sheet .actions:has(#back[hidden]) { justify-content: center; }
+.sheet .actions #submit { min-width: 10rem; }
+.sheet .offline-panel { margin-top: 0; padding-bottom: 32px; text-align: center; }
+.sheet .offline-panel .note-warn { text-align: start; }
+@media (max-width: 720px) {
+  .sheet .bar { margin-top: 0; border-radius: 0; padding-inline: 16px; }
+  .sheet main { border-inline: 0; border-radius: 0; padding-inline: 16px; box-shadow: none; }
+  .sheet .question { margin-inline: -8px; padding-inline: 8px; }
+}
+
+/* A date and a time side by side (ADR-362 §5.20), one under the other on the narrowest phones. */
+.datetime-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.datetime-pair label { font-size: 14px; color: var(--muted); display: grid; gap: 4px; }
+.datetime-pair input { width: 100%; }
+@media (max-width: 340px) { .datetime-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* UX review 50: the picker's own stop inside a date or time box is not :focus-visible in Chrome; the ring follows focus. */
+/* Chrome matches neither :focus nor :focus-visible on the input there; its label's :focus-within does (round 2). */
+.datetime-pair label:focus-within input { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* A long title on a narrow phone: the band was 249 px of a 640 px screen at 320 (UX review 50, 4). */
+@media (max-width: 400px) { .sheet .bar { padding-block: 12px; } .sheet .bar h1 { font-size: 18px; line-height: 1.3; } }
+/* A choice question's legend sat 2 px inside the other labels: the browser's own legend padding (UX review 50, 6). */
+.question legend { padding-inline: 0; }

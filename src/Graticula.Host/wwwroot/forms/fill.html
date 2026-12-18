@@ -74,12 +74,6 @@
     <ul id="drafts-list" class="outbox-list"></ul>
   </section>
 
-  <section id="offline-panel" class="offline-panel" hidden>
-    <button type="button" id="download-offline" class="quiet">Download for offline use</button>
-    <p id="offline-status" class="hint" role="status" aria-live="polite"></p>
-    <p id="ios-note" class="note-warn" hidden>Offline on iPhone is not yet verified. Install this page to the Home Screen before relying on it without signal.</p>
-  </section>
-
   <main id="form-main" tabindex="-1">
     <p id="draft-reopened" class="draft-status" role="status" aria-live="polite"></p>
     <div id="link-notices" class="note-warn" role="status" aria-live="polite" hidden>
@@ -88,6 +82,7 @@
       <button type="button" id="link-notices-dismiss" class="quiet">Dismiss</button>
     </div>
     <p id="unpublished" class="note-warn" role="status" hidden></p>
+    <p id="from-device" class="note-warn" hidden>Opened from this device; the server could not be reached.</p>
     <p id="loading" class="hint" role="status" aria-live="polite">Loading the form…</p>
     <div id="device-forms" hidden></div>
     <div id="summary" class="summary" role="alert" tabindex="-1" hidden></div>
@@ -148,5 +143,12 @@
       <button type="button" id="new-form">Fill in a new form</button>
     </section>
   </main>
+
+  <!-- ADR-362 §5.20: keeping the form for offline use is the page's foot, not the first thing above the questions. -->
+  <section id="offline-panel" class="offline-panel" hidden>
+    <button type="button" id="download-offline" class="quiet">Download for offline use</button>
+    <p id="offline-status" class="hint" role="status" aria-live="polite"></p>
+    <p id="ios-note" class="note-warn" hidden>Offline on iPhone is not yet verified. Install this page to the Home Screen before relying on it without signal.</p>
+  </section>
 </body>
 </html>

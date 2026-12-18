@@ -3292,10 +3292,12 @@
     <div class="fdbar">
       <a id="fdBack" class="fdback" href="#">Back to the form's page</a>
       <h1 id="fdTitle" tabindex="-1">Form designer</h1>
+      <!-- ADR-362 §5.21: the form's tabs, as its page has them, with Design the one shown. -->
+      <nav class="formbandtabs" id="fdBandTabs" aria-label="Form"></nav>
       <span class="fill"></span>
-      <span id="fdState" class="fdstate" role="status"></span>
       <!-- ADR-362 §5.8: Undo and Redo over every change, Ctrl+Z and Ctrl+Y outside a text box. -->
       <span class="fdacts">
+        <span id="fdState" class="fdstate" role="status"></span>
         <span class="fdhist">
           <button type="button" class="ghost" id="fdHistUndo" aria-keyshortcuts="Control+Z" title="Ctrl+Z" disabled><svg
             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
@@ -3306,7 +3308,7 @@
             aria-hidden="true" focusable="false"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg><span
             class="fdhistword">Redo</span></button>
         </span>
-        <button type="button" class="ghost fdpreviewopen" id="fdPreviewOpen" aria-haspopup="dialog"><svg viewBox="0 0 24 24"
+        <button type="button" class="ghost fdpreviewopen" id="fdPreviewOpen" aria-haspopup="dialog" title="Preview"><svg viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
           focusable="false"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span
           class="fdhistword">Preview</span></button>

@@ -534,6 +534,12 @@ async function showFormDesigner(id) {
   showView("view-formdesign", "content");
   $("fdTitle").textContent = "Form designer";
   $("fdBack").href = pathOf(`#/item/${encodeURIComponent(id)}`);
+  // ADR-362 §5.21: the form's tabs in the designer's band — only its manager reaches the designer, so all six.
+  const item = tab => pathOf(`#/item/${encodeURIComponent(id)}${tab === "overview" ? "" : `?tab=${tab}`}`);
+  $("fdBandTabs").innerHTML = [["overview", "Overview"], ["design", "Design"], ["analyze", "Analyze"], ["data", "Data"],
+    ["collaborate", "Collaborate"], ["settings", "Settings"]].map(([tab, label]) => tab === "design"
+    ? `<a href="${pathOf(`#/item/${encodeURIComponent(id)}/design`)}" aria-current="page">${label}</a>`
+    : `<a href="${item(tab)}">${label}</a>`).join("");
   $("fdCanvas").innerHTML = `<p class="hint">Reading the form…</p>`;
   $("fdPanel").innerHTML = "";
   $("fdTools").innerHTML = "";

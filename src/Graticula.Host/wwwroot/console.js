@@ -36695,6 +36695,17 @@ function drawDocTabs() {
   if (had) strip.querySelector(`[data-doc-tab="${had}"]`)?.focus();
 
   $("docPagehead").dataset.tab = docTab;
+  // ADR-362 §5.21: a form's name and tabs sit in one coloured band, as Survey123's website keeps them.
+  $("docPagehead").classList.toggle("formband", form);
+  // The band draws the tabs before the actions, and the page reads them in that order (UX review 49, 3).
+  // Moved only when the order is wrong, so a focused tab is not blurred by being moved; the phone's menu button goes with
+  // the strip it opens.
+  const acts = $("docActions");
+  const button = strip.previousElementSibling?.classList.contains("navmenubtn") ? strip.previousElementSibling : null;
+  const first = button || strip;
+  const actsFirst = !!(first.compareDocumentPosition(acts) & Node.DOCUMENT_POSITION_PRECEDING);
+  if (form && actsFirst) { if (button) acts.before(button); acts.before(strip); }
+  else if (!form && !actsFirst) first.before(acts);
   $("docOverview").hidden = docTab === "settings";
   $("docSettings").hidden = docTab !== "settings";
   // Which of the form's panels the overview grid shows (console.css, "A form's tabs").
@@ -37810,7 +37821,10 @@ async function drawFormResults() {
   const reportSection = `<section id="formReports" class="formreports" aria-labelledby="formReportsHead"><h5 id="formReportsHead">Reports</h5><p class="hint">Reading the report templates…</p></section>`;
   // <b>Data is laid out as Survey123's (ADR-362 §5.10)</b>: one toolbar, the map over the table with a splitter between
   // them, a tab per table, and the chosen submission in a panel at the end. Filter and Export open under the toolbar.
-  const filterOpen = f.filterOpen ?? filtered;
+  const filterOpen = f.filterOpen ?? !!(filter.q && String(filter.v ?? "").trim());
+  // Which preset the dates are, if one is: a start N days back with no end, as choosing it wrote them.
+  const dataRange = !filter.from && !filter.to ? "all" : f.dataRange && f.dataRange !== "custom"
+    && !filter.to && filter.from === formDayKey(new Date(Date.now() - Number(f.dataRange) * 86400000)) ? f.dataRange : "custom";
   const mapViewer = throughLayer && pub.service ? `/studio/webmap.html?service=${encodeURIComponent(`hosted/${pub.service}`)}` : "";
   const tables = throughLayer ? [top, ...others] : [top];
   f.tab = tables.some(l => (l.repeat || "") === (f.tab || "")) ? (f.tab || "") : "";
@@ -37821,8 +37835,9 @@ async function drawFormResults() {
     ${sourceSays ? `<p id="formResultsSource" class="hint">${h(sourceSays)}</p>` : ""}
     <div class="formdatabar">
       <span class="formbargroup"><button type="button" class="ghost" id="formRefresh">Refresh</button>
-      ${everything ? `<button type="button" class="ghost formdisclose" id="formFilterOpen" aria-expanded="${filterOpen}" aria-controls="formFilterBox">${
-        filtered ? "Filter (on)" : "Filter"}</button>` : ""}</span>
+      ${everything ? `<span class="formperiod">${formPeriodMarkup("formDataRange", dataRange, filter.from, filter.to)}</span>
+      <button type="button" class="ghost formdisclose" id="formFilterOpen" aria-expanded="${filterOpen}" aria-controls="formFilterBox">${
+        filter.q && String(filter.v ?? "").trim() ? "Filter (on)" : "Filter"}</button>` : ""}</span>
       <span class="formbargroup">${total ? `<button type="button" class="ghost" id="formReportJump">Report</button>` : ""}
       ${everything && (owns || f.mayExport) ? `<button type="button" class="ghost formdisclose" id="formExportOpen" aria-expanded="${!!f.exportOpen}" aria-controls="formExportBox">Export</button>` : ""}
       ${total && drawn ? `<button type="button" class="ghost" id="formMapToggle" aria-controls="formMapPart" aria-expanded="${!f.mapHidden}">${f.mapHidden ? "Show the map" : "Hide the map"}</button>` : ""}
@@ -37910,12 +37925,13 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
   if (!box || !A) return;
   const range = f.analyzeRange || "all";
   let where = A.where;
-  if (range !== "all") {
-    const since = new Date(Date.now() - Number(range) * 86400000);
-    const clause = `created_date >= TIMESTAMP '${since.toISOString().slice(0, 19).replace("T", " ")}'`;
-    where = where === "1=1" ? clause : `(${where}) AND ${clause}`;
-  }
+  const clause = formPeriodWhere(range, f.analyzeFrom, f.analyzeTo);
+  if (clause !== "1=1") where = where === "1=1" ? clause : `(${where}) AND ${clause}`;
+  const dates = `${f.analyzeFrom || ""}/${f.analyzeTo || ""}`;
   const query = params => api(`${A.url}/query?${new URLSearchParams({ f: "json", where, ...params })}`);
+  // Open by default where there is room beside the cards, as Survey123's Navigation is (ADR-362 §5.21); a narrow
+  // window keeps it behind its button, where it would push the cards below it.
+  if (f.analyzeNav === undefined) f.analyzeNav = window.innerWidth >= 1100;
   const navOpen = !!f.analyzeNav;
   // Drawn afresh when Data read the answers again (a filter, Refresh), so the toolbar's words are the filter's now.
   if (!box.querySelector("#formAnalyzeBody") || box.formArgs !== A) {
@@ -37924,9 +37940,7 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
       <h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4>
       ${A.sourceSays ? `<p class="hint">${h(A.sourceSays)}</p>` : ""}
       <div class="formdatabar formanalyzebar">
-        <span class="formbargroup"><label for="formAnalyzeRange">Sent in</label>
-          <select id="formAnalyzeRange">${FORM_METRIC_RANGES.map(([value, words]) =>
-            `<option value="${value}"${value === range ? " selected" : ""}>${words}</option>`).join("")}</select>
+        <span class="formbargroup">${formPeriodMarkup("formAnalyzeRange", range, f.analyzeFrom, f.analyzeTo)}
           <button type="button" class="ghost" id="formAnalyzeFilter">${A.filtered ? "Filter (on)" : "Filter"}</button></span>
         <span class="formbargroup"><button type="button" class="ghost formdisclose" id="formAnalyzeNav" aria-expanded="${navOpen}"
             aria-controls="formAnalyzeNavBox">Navigation</button>
@@ -37936,14 +37950,18 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
       <div class="printonly formprinthead" id="formAnalyzePrintHead"></div>
       <div class="formanalyze${navOpen ? " withnav" : ""}">
         <nav id="formAnalyzeNavBox" class="formanalyzenav" aria-labelledby="formAnalyzeNavHead"${navOpen ? "" : " hidden"}>
-          <h5 id="formAnalyzeNavHead">Questions</h5><ol></ol></nav>
+          <h5 id="formAnalyzeNavHead">Questions</h5>
+          <input type="search" id="formAnalyzeNavFilter" class="formanalyzenavfilter" placeholder="Filter questions"
+            aria-label="Filter questions" aria-describedby="formAnalyzeNavShown" autocomplete="off">
+          <ol></ol><p class="hint" id="formAnalyzeNavShown" role="status" aria-live="polite"></p></nav>
         <div id="formAnalyzeBody" class="formanalyzebody"><p class="hint">Reading the answers…</p></div>
       </div>
       <p class="sr-only" id="formAnalyzeSays" role="status" aria-live="polite"></p>`;
   }
   const body = $("formAnalyzeBody");
   body.setAttribute("aria-busy", "true");
-  const current = () => formHere === f && f.analyzeArgs === A && (f.analyzeRange || "all") === range && body.isConnected;
+  const current = () => formHere === f && f.analyzeArgs === A && (f.analyzeRange || "all") === range && body.isConnected
+    && `${f.analyzeFrom || ""}/${f.analyzeTo || ""}` === dates;
   const shown = A.asked;
   const valued = shown.filter(q => ["number", "date", "text"].includes(formKind(q)));
   let counts;
@@ -37985,7 +38003,7 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
   $("formAnalyzeCount").textContent = range === "all" && !A.filtered ? `Submissions: ${num(total)}`
     : `Submissions counted: ${num(total)} of ${num(A.everything)}`;
   // What a printed page is of (UX review 42): the toolbar is not printed, so its facts are said here.
-  const period = (FORM_METRIC_RANGES.find(([v]) => v === range) || FORM_METRIC_RANGES[0])[1];
+  const period = h(formPeriodWords(range, f.analyzeFrom, f.analyzeTo));
   $("formAnalyzePrintHead").innerHTML = `<h4 translate="no">${h(f.form?.title || f.doc?.title || "")}</h4>
     <p><span>${period}</span> · <span>${h($("formAnalyzeCount").textContent)}</span>${A.filtered ? ` · <span>Filtered on Data</span>` : ""}</p>
     <p>${h(`Printed ${new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`)}</p>`;
@@ -37998,13 +38016,36 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
   const nav = $("formAnalyzeNavBox").querySelector("ol");
   nav.innerHTML = shown.map(q => `<li><a href="#formQ-${h(q.name)}" data-form-jump="${h(q.name)}"><bdi translate="no">${
     h(formLabel(q.labels, f.form, q.name))}</bdi></a></li>`).join("");
+  if (total === 0) nav.innerHTML = `<li class="hint">No answers in this period.</li>`;
+  $("formAnalyzeNavFilter").hidden = total === 0;
+  formFilterAnalyzeNav(false);
   body.innerHTML = total === 0
     ? `<p class="hint">${A.filtered || range !== "all" ? "No submission was sent in this period, or the filter keeps none."
       : "No answers yet. When someone sends the form, each question's answers are counted here."}</p>`
     : `${capped ? `<p class="hint">Histograms and word clouds are drawn from the first ${num(FORM_ANALYZE_CAP)} submissions; the counts are of all of them.</p>` : ""}
       <div class="formsums">${shown.map(q => formAnalyzeCard(f, q.name)).join("")}</div>`;
   formThinNames(body);
-  if (announce) $("formAnalyzeSays").textContent = `Submissions counted: ${num(total)}.`;
+  if (announce) {
+    $("formAnalyzeSays").replaceChildren(Object.assign(document.createElement("span"), { textContent: formPeriodWords(range, f.analyzeFrom, f.analyzeTo) }),
+      ". ", Object.assign(document.createElement("span"), { textContent: `Submissions counted: ${num(total)}.` }));
+  }
+}
+
+/** Shows the questions whose label holds the filter's words, and says how many when it hides any. */
+function formFilterAnalyzeNav(say = true) {
+  const input = $("formAnalyzeNavFilter");
+  const list = $("formAnalyzeNavBox")?.querySelector("ol");
+  if (!input || !list) return;
+  const words = input.value.trim().toLocaleLowerCase();
+  const items = [...list.children];
+  let shown = 0;
+  for (const li of items) {
+    const on = !words || li.textContent.toLocaleLowerCase().includes(words);
+    li.hidden = !on;
+    if (on) shown++;
+  }
+  const sentence = !words ? "" : shown ? `${num(shown)} of ${num(items.length)} questions.` : "No question has these words.";
+  if (say || !sentence) $("formAnalyzeNavShown").textContent = sentence;
 }
 
 /** One question's card: its heading and chart tabs, the chart, Answered / Skipped, and its table. */
@@ -38117,7 +38158,7 @@ window.addEventListener("resize", () => {
 function formColumns(rows, max, label, hist = false) {
   // Every second name is left out when the columns are too many to name each (UX review 42), the hover still says it.
   return `<div class="formcols${hist ? " hist" : ""}" role="img" aria-label="${h(`${label}: ${rows.map(r => `${r.name} ${num(r.n)}`).join(", ")}`)}">
-    <div class="formcolsbars">${rows.map(r => `<div class="formcol" title="${h(`${r.name}: ${num(r.n)}`)}"><span class="formcolvalue">${num(r.n)}</span><span class="formcolbar"
+    <div class="formcolsbars">${rows.map(r => `<div class="formcol" title="${h(`${r.name}: ${num(r.n)}`)}"><span class="formcolvalue">${hist && !r.n ? "" : num(r.n)}</span><span class="formcolbar"
       style="height: ${max ? Math.max(r.n ? 2 : 0, Math.round(100 * r.n / max)) : 0}%"></span></div>`).join("")}</div>
     <div class="formcolsnames" aria-hidden="true">${rows.map(r => `<span class="formcolname" translate="no">${h(r.short || r.name)}${
       r.sub ? `<span class="formcolsub">${h(r.sub)}</span>` : ""}</span>`).join("")}</div></div>`;
@@ -38262,9 +38303,46 @@ function formPie(rows, label) {
 document.addEventListener("change", event => {
   const f = formHere;
   if (!f?.analyzeArgs || event.target?.id !== "formAnalyzeRange") return;
+  $("formAnalyzeRange-dates").hidden = event.target.value !== "custom";
+  // Between dates waits for its dates and Apply (ADR-362 §5.21).
+  if (event.target.value === "custom") { $("formAnalyzeRange-from").focus(); return; }
   f.analyzeRange = event.target.value;
   formDrawAnalyze(f, { announce: true });
 });
+
+document.addEventListener("change", event => {
+  const f = formHere;
+  if (!f?.data || event.target?.id !== "formDataRange") return;
+  const value = event.target.value;
+  $("formDataRange-dates").hidden = value !== "custom";
+  if (value === "custom") { $("formDataRange-from").focus(); return; }
+  f.dataRange = value;
+  f.filter = { ...(f.filter || {}), from: value === "all" ? "" : formDayKey(new Date(Date.now() - Number(value) * 86400000)), to: "" };
+  f.pages = {};
+  formRedrawResults("formDataRange");
+});
+
+document.addEventListener("click", event => {
+  const f = formHere;
+  if (!f?.data || event.target?.id !== "formDataRange-apply") return;
+  const dates = formPeriodRead("formDataRange");
+  if (!dates) return;
+  f.dataRange = "custom";
+  f.filter = { ...(f.filter || {}), from: dates.from, to: dates.to };
+  f.pages = {};
+  formRedrawResults("formDataRange-apply");
+});
+
+document.addEventListener("click", event => {
+  const f = formHere;
+  if (!f?.analyzeArgs || event.target?.id !== "formAnalyzeRange-apply") return;
+  const dates = formPeriodRead("formAnalyzeRange");
+  if (!dates) return;
+  Object.assign(f, { analyzeRange: "custom", analyzeFrom: dates.from, analyzeTo: dates.to });
+  formDrawAnalyze(f, { announce: true });
+});
+
+document.addEventListener("input", event => { if (event.target?.id === "formAnalyzeNavFilter") formFilterAnalyzeNav(); });
 
 document.addEventListener("click", event => {
   const f = formHere;
@@ -38330,15 +38408,78 @@ document.addEventListener("keydown", event => {
   $("formAnalyzeSays").textContent = `${tabs[at].textContent.trim()} chart.`;
 });
 
-/** The periods Overview's counts are read over (ADR-362 §5.5): presets, as Survey123's Overview has them. */
-const FORM_METRIC_RANGES = [["all", "All time"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["365", "Last 12 months"]];
+/**
+ * The periods Overview's counts are read over (ADR-362 §5.5): presets, as Survey123's Overview has them, and since §5.21
+ * a start and an end date of the reader's own, as Survey123's date range has them.
+ */
+const FORM_METRIC_RANGES = [["all", "All time"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["365", "Last 12 months"],
+  ["custom", "Between dates…"]];
+
+/** A local calendar day as yyyy-mm-dd, which a date box takes and the where clause is written in. */
+const formDayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** The where clause of a period: a preset counts back from now, chosen dates run from the first's start to the second's end. */
+function formPeriodWhere(range, from, to) {
+  if (range === "custom") {
+    const parts = [];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(from || "")) parts.push(`created_date >= TIMESTAMP '${from} 00:00:00'`);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(to || "")) {
+      const next = new Date(`${to}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      parts.push(`created_date < TIMESTAMP '${next.toISOString().slice(0, 10)} 00:00:00'`);
+    }
+    return parts.length ? parts.join(" AND ") : "1=1";
+  }
+  if (range === "all" || !Number(range)) return "1=1";
+  const since = new Date(Date.now() - Number(range) * 86400000);
+  return `created_date >= TIMESTAMP '${since.toISOString().slice(0, 19).replace("T", " ")}'`;
+}
+
+/** A period said in words: the preset's name, or the chosen dates. */
+function formPeriodWords(range, from, to) {
+  if (range !== "custom") return (FORM_METRIC_RANGES.find(([v]) => v === range) || FORM_METRIC_RANGES[0])[1];
+  const said = v => new Date(`${v}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
+  // Dates and a dash, no words between them: the sentence is the same in every language.
+  return from || to ? `${from ? said(from) : "…"} – ${to ? said(to) : "…"}` : "All time";
+}
+
+/**
+ * The period's controls (ADR-362 §5.21): the presets, and with *Between dates…* a start, an end and Apply beside them —
+ * the dates are applied together, so a half-typed start does not read the answers twice.
+ */
+function formPeriodMarkup(id, range, from, to) {
+  return `<label for="${id}">Sent in</label>
+    <select id="${id}">${FORM_METRIC_RANGES.map(([value, words]) =>
+      `<option value="${value}"${value === range ? " selected" : ""}>${words}</option>`).join("")}</select>
+    <span class="formperioddates" id="${id}-dates"${range === "custom" ? "" : " hidden"}>
+      <label for="${id}-from">From</label><input type="date" id="${id}-from" value="${h(from || "")}">
+      <label for="${id}-to">to</label><input type="date" id="${id}-to" value="${h(to || "")}" aria-describedby="${id}-err">
+      <button type="button" class="ghost" id="${id}-apply" data-form-period="${id}">Apply</button>
+      <span class="bad-inline" id="${id}-err" role="alert"></span></span>`;
+}
+
+/** Reads the dates a period's controls hold, or says why not; null when they are not usable. */
+function formPeriodRead(id) {
+  const from = $(`${id}-from`)?.value || "", to = $(`${id}-to`)?.value || "";
+  const err = $(`${id}-err`);
+  if (err) err.textContent = "";
+  $(`${id}-to`)?.removeAttribute("aria-invalid");
+  if (from && to && to < from) {
+    if (err) err.textContent = "The end date is before the start date.";
+    $(`${id}-to`).setAttribute("aria-invalid", "true");
+    $(`${id}-to`).focus();
+    return null;
+  }
+  return { from, to };
+}
 
 /**
  * What the status says once a period is chosen: the period named, so choosing another with the same count is still heard
  * (review 31), and the count after a colon, so no language needs a plural of *record* for it.
  */
 const FORM_METRIC_SAYS = { all: "Records sent at any time: {0}.", 7: "Records sent in the last 7 days: {0}.",
-  30: "Records sent in the last 30 days: {0}.", 365: "Records sent in the last 12 months: {0}." };
+  30: "Records sent in the last 30 days: {0}.", 365: "Records sent in the last 12 months: {0}.",
+  custom: "Records sent between the chosen dates: {0}." };
 
 /** The form whose counts Overview holds, so a second form's page builds its own controls rather than reusing the first's. */
 let formMetricsFor = null;
@@ -38358,27 +38499,32 @@ async function drawFormMetrics(f, url, says = "", announce = false) {
     formMetricsFor = f;
     box.innerHTML = `<h4 id="formMetricsHead">Submissions</h4>
       ${says ? `<p class="hint">${h(says)}</p>` : ""}
-      <p class="formmetricsrange"><label for="formMetricsRange">Sent in</label>
-        <select id="formMetricsRange">${FORM_METRIC_RANGES.map(([value, words]) =>
-          `<option value="${value}"${value === range ? " selected" : ""}>${words}</option>`).join("")}</select></p>
+      <p class="formmetricsrange">${formPeriodMarkup("formMetricsRange", range, f.metricsFrom, f.metricsTo)}</p>
       <div id="formMetricsBody"><p class="hint">Reading the submissions…</p></div>
       <p class="sr-only" id="formMetricsSays" role="status" aria-live="polite"></p>`;
     $("formMetricsRange").addEventListener("change", e => {
+      $("formMetricsRange-dates").hidden = e.target.value !== "custom";
+      // Between dates waits for its dates and Apply; the start box is where they are typed.
+      if (e.target.value === "custom") { $("formMetricsRange-from").focus(); return; }
       f.metricsRange = e.target.value;
+      drawFormMetrics(f, url, says, true);
+    });
+    $("formMetricsRange-apply").addEventListener("click", () => {
+      const dates = formPeriodRead("formMetricsRange");
+      if (!dates) return;
+      Object.assign(f, { metricsRange: "custom", metricsFrom: dates.from, metricsTo: dates.to });
       drawFormMetrics(f, url, says, true);
     });
   }
   box.hidden = false;
   const body = $("formMetricsBody");
   body.setAttribute("aria-busy", "true");
-  let where = "1=1";
-  if (range !== "all") {
-    const since = new Date(Date.now() - Number(range) * 86400000);
-    where = `created_date >= TIMESTAMP '${since.toISOString().slice(0, 19).replace("T", " ")}'`;
-  }
+  const where = formPeriodWhere(range, f.metricsFrom, f.metricsTo);
   const ask = params => api(`${url}/query?${new URLSearchParams({ f: "json", where, ...params })}`);
   const stat = (type, field, name) => ({ statisticType: type, onStatisticField: field, outStatisticFieldName: name });
-  const current = () => formHere === f && formMetricsFor === f && (f.metricsRange || "all") === range;
+  const dates = `${f.metricsFrom || ""}/${f.metricsTo || ""}`;
+  const current = () => formHere === f && formMetricsFor === f && (f.metricsRange || "all") === range
+    && `${f.metricsFrom || ""}/${f.metricsTo || ""}` === dates;
   let totals;
   let people;
   try {
@@ -38426,7 +38572,8 @@ async function drawFormMetrics(f, url, says = "", announce = false) {
       <div id="formTimelineChart"><p class="hint">Reading the submissions…</p></div></section>` : ""}`;
   // Said when the reader chooses a period, not when the page opens: the counts are on the page to be read.
   if (announce) $("formMetricsSays").textContent = (FORM_METRIC_SAYS[range] || FORM_METRIC_SAYS.all).replace("{0}", num(n));
-  if (n) formDrawTimeline(f, url, where, range, Number(a.first), Number(a.last), current);
+  if (n) formDrawTimeline(f, url, where, range, Number(a.first), Number(a.last), current,
+    range === "custom" ? { from: f.metricsFrom, to: f.metricsTo } : null);
 }
 
 /** The most submissions the timeline is drawn from; past it the chart says so. */
@@ -38437,7 +38584,7 @@ const FORM_TIMELINE_CAP = 10000;
  * one line, the count per day, week or month — whichever gives the period a readable number of points — with every
  * period in it, the empty ones at zero. Hovering a point says its count; the same numbers are a table one press away.
  */
-async function formDrawTimeline(f, url, where, range, first, last, current) {
+async function formDrawTimeline(f, url, where, range, first, last, current, chosen = null) {
   const box = $("formTimelineChart");
   if (!box) return;
   const times = [];
@@ -38457,11 +38604,15 @@ async function formDrawTimeline(f, url, where, range, first, last, current) {
   }
   if (!current() || !box.isConnected) return;
   const day = 86400000;
-  const end = Date.now();
+  // Chosen dates bound the line at both ends: from the start's midnight to the end's last moment, or to now.
+  const until = chosen?.to ? new Date(`${chosen.to}T00:00:00`).getTime() + day - 1 : Date.now();
+  const end = Math.min(Date.now(), until);
   // All time spans a week at least: a form whose submissions are all of one day is otherwise one point and no line.
   // Not earlier than the form was made: days before it are not days without submissions (UX review 44).
   const made = (v => typeof v === "number" ? v : Date.parse(v))(f.item?.created ?? f.doc?.created);
-  const start = range === "all" ? Math.min(Number.isFinite(first) ? first : end, Math.max(end - 6 * day, Number.isFinite(made) ? made : 0))
+  const start = chosen ? (chosen.from ? new Date(`${chosen.from}T00:00:00`).getTime()
+      : Math.min(Number.isFinite(first) ? first : end, end - 6 * day))
+    : range === "all" ? Math.min(Number.isFinite(first) ? first : end, Math.max(end - 6 * day, Number.isFinite(made) ? made : 0))
     : end - Number(range) * day;
   const span = Math.max(day, (range === "all" ? Math.max(end, last || end) : end) - start);
   const unit = span <= 62 * day ? "day" : span <= 366 * day ? "week" : "month";
@@ -38635,12 +38786,10 @@ function formFilterMarkup(filter, asked, form) {
       <span id="formFilterValue"></span>
     </div>
     <div class="formfilterrow">
-      <label for="formFilterFrom">Sent from</label><input type="date" id="formFilterFrom" value="${h(filter.from || "")}">
-      <label for="formFilterTo">to</label><input type="date" id="formFilterTo" value="${h(filter.to || "")}">
       <button type="submit" class="primary">Apply</button>
-      <button type="button" id="formFilterClear"${Object.values(filter).some(Boolean) ? "" : " disabled"}>Clear</button>
+      <button type="button" id="formFilterClear"${filter.q || filter.v ? "" : " disabled"}>Clear</button>
     </div>
-    <p class="hint">The count, the table, the summary and the map follow the filter.</p>
+    <p class="hint">The count, the table, the summary and the map follow the filter and the dates beside Sent in.</p>
   </fieldset></form>`;
 }
 
@@ -39373,19 +39522,9 @@ document.addEventListener("pointerdown", event => {
 document.addEventListener("submit", event => {
   if (event.target?.id !== "formFilter" || !formHere) return;
   event.preventDefault();
-  const from = $("formFilterFrom").value, to = $("formFilterTo").value;
-  for (const old of document.querySelectorAll("#formFilter .fdinvalid")) old.remove();
-  $("formFilterTo").removeAttribute("aria-invalid");
-  if (from && to && to < from) {
-    $("formFilterTo").setAttribute("aria-invalid", "true");
-    $("formFilterTo").setAttribute("aria-describedby", "formFilterToErr");
-    $("formFilterTo").closest(".formfilterrow").insertAdjacentHTML("afterend",
-      `<p class="bad-inline fdinvalid" id="formFilterToErr">The end date is before the start date.</p>`);
-    $("formFilterTo").focus();
-    return;
-  }
+  // The dates are the toolbar's now and stay as they are (ADR-362 §5.21).
   formHere.filter = { q: $("formFilterQ").value, op: $("formFilterOp").value, v: $("formFilterV")?.value ?? "",
-    from: $("formFilterFrom").value, to: $("formFilterTo").value };
+    from: formHere.filter?.from || "", to: formHere.filter?.to || "" };
   formHere.pages = {};
   formRedrawResults();
 });
@@ -39398,9 +39537,23 @@ document.addEventListener("change", event => {
 });
 
 /** Draws the results again for a new filter, and puts focus on the count that says what it found. */
-async function formRedrawResults() {
+async function formRedrawResults(keep = "") {
   await drawFormResults();
   const count = $("formResultCount");
+  // A period chosen keeps the focus on its control, as Overview's and Analyze's do; the count is said instead.
+  if (keep && $(keep)) {
+    $(keep).focus();
+    // No table, no status of its own: the count is then read from Analyze's, which every form's page has.
+    // The period first, as Analyze says it, so a count that did not change is still a new sentence (UX review 49, A).
+    const status = $("formTableSays") || $("formAnalyzeSays");
+    const f = formHere;
+    if (count && status && f) {
+      status.replaceChildren(Object.assign(document.createElement("span"), {
+        textContent: formPeriodWords(f.dataRange || (f.filter?.from || f.filter?.to ? "custom" : "all"), f.filter?.from, f.filter?.to) }),
+      ". ", Object.assign(document.createElement("span"), { textContent: count.textContent }));
+    }
+    return;
+  }
   if (count) { count.tabIndex = -1; count.focus(); }
 }
 
@@ -39781,7 +39934,12 @@ document.addEventListener("click", async event => {
     return;
   }
   if (t.id === "formDownload") { await formDownloadWorkbook(); return; }
-  if (t.id === "formFilterClear") { formHere.filter = {}; formHere.pages = {}; await formRedrawResults(); return; }
+  if (t.id === "formFilterClear") {
+    formHere.filter = { from: formHere.filter?.from || "", to: formHere.filter?.to || "" };
+    formHere.pages = {};
+    await formRedrawResults();
+    return;
+  }
   if (t.id === "formExportGo") { await formExport(t); return; }
   if (t.id === "formInboxSave") { await formInboxSave(t); return; }
   if (t.id === "formShareSave") await formShareSave(t);
@@ -46339,7 +46497,7 @@ function clearHealthOnAvatar() {
 
 // ---------------------------------------------------------------------------------------------- a sub-page menu
 
-const PHONE_NAV_MENUS = "#groupTabs, #serviceTabs, #mapTabs, #docTabs, nav.orgstrip, nav.subpages";
+const PHONE_NAV_MENUS = "#groupTabs, #serviceTabs, #mapTabs, #docTabs, #fdBandTabs, nav.orgstrip, nav.subpages";
 let phoneNavSeq = 0;
 
 /**
