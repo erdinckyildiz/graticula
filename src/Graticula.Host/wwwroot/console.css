@@ -8313,6 +8313,27 @@ th.tick .tickword { display: none; }
 .formmetrics dd.formmetricwhen { font-size: 15px; }
 .formmetricday, .formmetrictime { display: block; }
 .formmetrictime { font-size: 13px; font-weight: 400; color: var(--muted); }
+/* ADR-362 §5.22: Survey123's four rings. Each count in a ring of its own colour, its label under it; the colour tells
+   the four apart and says nothing about the numbers. Every pair is 4.5:1 or more on its surface, light and dark. */
+.formmetricshead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  margin: 0 0 var(--gap-3); }
+.formmetricshead h4 { margin: 0; }
+.formmetricshead .formmetricsrange { margin: 0; }
+:root { --ring1: #b8430a; --ring2: #8a5a00; --ring3: #177a3c; --ring4: #1d55c8; }
+:root[data-theme="dark"] { --ring1: #ff9f6b; --ring2: #f0c050; --ring3: #6fd496; --ring4: #8cb6ff; }
+.formrings > div { border: 0; padding: 4px 0; display: flex; flex-direction: column-reverse; align-items: center; gap: 10px;
+  text-align: center; }
+.formrings dd { --ring: var(--ring1); width: clamp(104px, 15cqi, 140px); aspect-ratio: 1; margin: 0; border: 2px solid var(--ring);
+  border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ring);
+  font-size: clamp(26px, 5cqi, 34px); font-weight: 500; line-height: 1.15; }
+.formrings .ring2 dd { --ring: var(--ring2); }
+.formrings .ring3 dd { --ring: var(--ring3); }
+.formrings .ring4 dd { --ring: var(--ring4); }
+.formrings dd.formmetricwhen { font-size: clamp(17px, 3cqi, 21px); }
+.formrings .formmetricyear { display: block; font-size: .85em; }
+.formrings .formmetrictime { color: var(--ring); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.formrings dt { font-size: var(--t-body); color: var(--muted); }
+@media (forced-colors: active) { .formrings dd { border-color: CanvasText; color: CanvasText; } }
 /* A service's or layer's name is one long word: it wraps rather than widen a phone's page (review 31). */
 .formfacts dd { overflow-wrap: anywhere; min-width: 0; }
 .formpanel h5 { margin: 18px 0 8px; font-size: 15px; }
@@ -8533,6 +8554,10 @@ th.tick .tickword { display: none; }
 .formembedopts legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 #formEmbedCode { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: .875em; }
 .fdformhead.themed { background: var(--fd-head, transparent); color: var(--fd-head-ink, inherit); padding: 10px 12px; border-radius: 4px; }
+/* ADR-362 §5.22: the canvas is the fill page as it will look, as Survey123's designer draws its survey. A form without
+   colours of its own gets the fill page's (forms/fill.css): its band behind the title and its tint around the sheet. */
+.fdcanvas { --fd-head: #1a4f8f; --fd-head-ink: #ffffff; background: #e4e9f0; }
+:root[data-theme="dark"] .fdcanvas { --fd-head: #23406b; --fd-head-ink: #f2f5fa; background: #0a0e14; }
 .fdformhead.themed .fdformtitle { color: inherit; }
 .fdformdesc { margin: 8px 0 12px; color: var(--muted, #566275); }
 .fdUpload input.fdFileInput { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; opacity: 0; }
@@ -8653,6 +8678,11 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .formdata { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .formdata.withrecord { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
 #formMapPart { position: relative; }
+/* ADR-362 §5.22: the map runs to the panel's edges, as Survey123's Data map runs across its page; beside an open record
+   it keeps its end edge, so it does not run under the record. */
+#docFormResults #formMap { margin-inline-start: calc(-1 * var(--gap-4)); border-inline-start: 0; border-radius: 0; scroll-margin-top: 72px; }
+.formmapgo { display: inline-flex; align-items: center; gap: 6px; }
+#docFormResults .formdata:not(.withrecord) #formMap { margin-inline-end: calc(-1 * var(--gap-4)); border-inline-end: 0; }
 .formsplit { display: flex; align-items: center; justify-content: center; height: 24px; margin: 2px 0 0; cursor: row-resize;
   touch-action: none; border-radius: 4px; }
 .formsplitbtns { position: absolute; inset-inline-end: 0; display: flex; gap: 2px; margin-top: -30px; }
@@ -9509,6 +9539,11 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 }
 /* 5: the save state sits with Save inside the button group, so a wrapped band does not part them. */
 #view-formdesign .fdbar .fdacts > .fdstate { margin-inline-end: 4px; white-space: nowrap; }
+/* On a phone the band's actions wrap within it: with a change unsaved, Save and Publish ran 42 px past a 390 screen. */
+@media (max-width: 720px) {
+  #view-formdesign .fdbar .fdacts { flex-wrap: wrap; row-gap: 6px; max-width: 100%; margin-inline-start: 0; }
+  #view-formdesign .fdbar .fdacts > .fdstate { flex-basis: 100%; }
+}
 /* Disabled Undo and Redo on the band read as broken at .45 (UX review 49). */
 .formanalyzenav li.hint { list-style: none; margin-inline-start: -1.4em; }
 #view-formdesign .fdbar button:disabled { opacity: .6; }

@@ -36807,7 +36807,15 @@ document.addEventListener("click", async event => {
   if (tab) {
     event.preventDefault();
     docTab = tab.dataset.docTab;
+    // The phone's tab menu is closed here, before the redraw: the strip is drawn afresh, so the page's own closer found
+    // the chosen link gone and left the menu open over the tab (UX review 51, round 2). Focus goes back to the menu's
+    // button, or to the chosen tab, rather than falling to the page when the strip is redrawn.
+    const fromMenu = !!tab.closest("nav.menuopen");
+    if (fromMenu) phoneNavCloseAll(false);
     drawDocTabs();
+    const menu = fromMenu ? document.querySelector('.navmenubtn[aria-controls="docTabs"]') : null;
+    if (menu && !menu.hidden) menu.focus();
+    else $("docTabs").querySelector(`[data-doc-tab="${docTab}"]`)?.focus();
     return;
   }
 
@@ -37877,7 +37885,13 @@ async function drawFormResults() {
     </div>
     ${reportSection}`}`;
   analyze.hidden = false;
-  f.analyzeArgs = { url, where, asked, columns, total, everything, filtered, sourceSays };
+  // The form's place is the layer's geometry, not a column, so Data's filter cannot ask about it; Analyze still lists it,
+  // as Survey123's does, its card counting the records that have one (ADR-362 §5.22).
+  const places = formQuestions(f.form).filter(q => !q.repeat && /^geo/.test(q.type) && !columns[q.name]
+    && formLabel(q.labels, f.form, "")).slice(0, 1);
+  const order = formQuestions(f.form).map(q => q.name);
+  const analyzed = [...asked, ...places].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  f.analyzeArgs = { url, where, asked, analyzed, places, columns, total, everything, filtered, sourceSays };
   formDrawAnalyze(f);
   formFilterFollows(asked, f.form);
   if (tables.length > 1 && $("formTableWrap")) {
@@ -37962,8 +37976,9 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
   body.setAttribute("aria-busy", "true");
   const current = () => formHere === f && f.analyzeArgs === A && (f.analyzeRange || "all") === range && body.isConnected
     && `${f.analyzeFrom || ""}/${f.analyzeTo || ""}` === dates;
-  const shown = A.asked;
+  const shown = A.analyzed || A.asked;
   const valued = shown.filter(q => ["number", "date", "text"].includes(formKind(q)));
+  let placed = null;
   let counts;
   let groups;
   let stats;
@@ -37971,13 +37986,16 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
   let capped = false;
   try {
     const answered = [{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "n" },
-      ...shown.map((q, i) => ({ statisticType: "count", onStatisticField: A.columns[q.name], outStatisticFieldName: `a_${i}` }))];
-    [counts, groups, stats] = await Promise.all([
+      ...shown.flatMap((q, i) => A.columns[q.name] ? [{ statisticType: "count", onStatisticField: A.columns[q.name], outStatisticFieldName: `a_${i}` }] : [])];
+    [counts, groups, stats, placed] = await Promise.all([
       query({ outStatistics: JSON.stringify(answered) }),
       Promise.all(shown.map(q => formKind(q) === "choice" || formKind(q) === "rank" ? query({ groupByFieldsForStatistics: A.columns[q.name],
         outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "n" }]) }) : null)),
       Promise.all(shown.map(q => formKind(q) === "number" ? query({ outStatistics: JSON.stringify(["min", "max", "avg", "count"].map(t =>
         ({ statisticType: t, onStatisticField: A.columns[q.name], outStatisticFieldName: `s_${t}` }))) }) : null)),
+      // A record without a place has no geometry, so the whole world's envelope counts those that have one.
+      A.places?.length ? query({ returnCountOnly: "true", geometry: "-180,-90,180,90", geometryType: "esriGeometryEnvelope",
+        inSR: "4326", spatialRel: "esriSpatialRelIntersects" }) : null,
     ]);
     // The answers a histogram or a word cloud is drawn from, read a page at a time up to a cap that is said.
     if (valued.length) {
@@ -38009,7 +38027,8 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
     <p>${h(`Printed ${new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`)}</p>`;
   f.analyzeData = {};
   shown.forEach((q, i) => {
-    f.analyzeData[q.name] = { q, total, answered: Number(c[`a_${i}`]) || 0, groups: groups[i]?.features || [],
+    const answered = A.columns[q.name] ? Number(c[`a_${i}`]) || 0 : Math.min(total, Number(placed?.count) || 0);
+    f.analyzeData[q.name] = { q, total, answered, groups: groups[i]?.features || [],
       stats: stats[i]?.features?.[0]?.attributes || null,
       values: valued.includes(q) ? values.map(v => v[A.columns[q.name]]).filter(v => v !== null && v !== undefined && v !== "") : null };
   });
@@ -38272,7 +38291,13 @@ function formAnalyzeChart(f, d, kind, chart, label) {
         <tbody>${common.map(([text, n]) => `<tr><td translate="no">${h(text)}</td><td class="num">${num(n)}</td></tr>`).join("")}</tbody></table>`,
     };
   }
-  return { chart: `<p class="hint">${/^geo/.test(q.type) ? "Its answers are places: they are on Data's map." : "This kind of answer is not charted; the answers are on Data."}</p>`, table: "" };
+  if (/^geo/.test(q.type)) {
+    return { chart: `<p class="hint">Each answer is a place. See them on Data's map.</p>
+      <p><button type="button" class="formmapgo" data-form-map><svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path
+        d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Show on Data's map</button></p>`, table: "" };
+  }
+  return { chart: `<p class="hint">This kind of answer is not charted; the answers are on Data.</p>`, table: "" };
 }
 
 /** A pie of the choices, seven hues in a fixed order and the rest as Other, each slice named beside it in a legend. */
@@ -38347,8 +38372,20 @@ document.addEventListener("input", event => { if (event.target?.id === "formAnal
 document.addEventListener("click", event => {
   const f = formHere;
   if (!f?.analyzeArgs || !(event.target instanceof Element)) return;
-  const t = event.target.closest("#formAnalyzeFilter, #formAnalyzeNav, #formAnalyzePrint, [data-form-chart], [data-form-table], [data-form-jump]");
+  const t = event.target.closest("#formAnalyzeFilter, #formAnalyzeNav, #formAnalyzePrint, [data-form-chart], [data-form-table], [data-form-jump], [data-form-map]");
   if (!t || !t.closest("#docFormAnalyze")) return;
+  if (t.hasAttribute("data-form-map")) {
+    // Data's map is where the places are drawn; the tab opens with it and the focus goes to the map.
+    document.querySelector('#docTabs [data-doc-tab="data"]')?.click();
+    if ($("formMapToggle")?.getAttribute("aria-expanded") === "false") $("formMapToggle").click();
+    const map = $("formMap");
+    if (map) {
+      if (!map.hasAttribute("tabindex")) map.setAttribute("tabindex", "-1");
+      map.scrollIntoView({ block: "start" });
+      map.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (t.id === "formAnalyzeFilter") {
     // Data's filter is the one: Filter opens it there, as "Change it on Data" did.
     document.querySelector('#docTabs [data-doc-tab="data"]')?.click();
@@ -38497,9 +38534,10 @@ async function drawFormMetrics(f, url, says = "", announce = false) {
   const range = f.metricsRange || "all";
   if (formMetricsFor !== f || !box.querySelector("#formMetricsRange")) {
     formMetricsFor = f;
-    box.innerHTML = `<h4 id="formMetricsHead">Submissions</h4>
+    // The period on the head's far side, where Survey123's Overview keeps its date range (ADR-362 §5.22).
+    box.innerHTML = `<div class="formmetricshead"><h4 id="formMetricsHead">Submissions</h4>
+      <p class="formmetricsrange">${formPeriodMarkup("formMetricsRange", range, f.metricsFrom, f.metricsTo)}</p></div>
       ${says ? `<p class="hint">${h(says)}</p>` : ""}
-      <p class="formmetricsrange">${formPeriodMarkup("formMetricsRange", range, f.metricsFrom, f.metricsTo)}</p>
       <div id="formMetricsBody"><p class="hint">Reading the submissions…</p></div>
       <p class="sr-only" id="formMetricsSays" role="status" aria-live="polite"></p>`;
     $("formMetricsRange").addEventListener("change", e => {
@@ -38550,19 +38588,20 @@ async function drawFormMetrics(f, url, says = "", announce = false) {
   const nobody = g => !g.attributes?.created_user || g.attributes.created_user === "anonymous";
   const named = groups.filter(g => !nobody(g)).length;
   const anonymous = groups.filter(nobody).reduce((sum, g) => sum + (Number(g.attributes?.n) || 0), 0);
-  // The day over its time, on purpose: in a quarter of the panel the two wrapped at the comma (review 31).
+  // In a ring, as Survey123's: the day and month, the year under them, and the time under that (ADR-362 §5.22).
   const when = v => {
     const at = new Date(v);
     if (!n || !Number.isFinite(v) || Number.isNaN(at.getTime())) return "—";
-    return `<span class="formmetricday">${h(at.toLocaleDateString(undefined, { dateStyle: "medium" }))}</span>
+    return `<span class="formmetricday">${h(at.toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</span>
+      <span class="formmetricyear">${h(at.toLocaleDateString(undefined, { year: "numeric" }))}</span>
       <span class="formmetrictime">${h(at.toLocaleTimeString(undefined, { timeStyle: "short" }))}</span>`;
   };
   body.removeAttribute("aria-busy");
-  body.innerHTML = `<dl class="formmetrics">
-      <div><dt>Total records</dt><dd>${num(n)}</dd></div>
-      <div><dt>Participants</dt><dd>${num(named)}</dd></div>
-      <div><dt>First submission</dt><dd class="formmetricwhen">${when(a.first)}</dd></div>
-      <div><dt>Last submission</dt><dd class="formmetricwhen">${when(a.last)}</dd></div>
+  body.innerHTML = `<dl class="formmetrics formrings">
+      <div class="ring1"><dt>Total records</dt><dd>${num(n)}</dd></div>
+      <div class="ring2"><dt>Participants</dt><dd>${num(named)}</dd></div>
+      <div class="ring3"><dt>First submission</dt><dd class="formmetricwhen">${when(a.first)}</dd></div>
+      <div class="ring4"><dt>Last submission</dt><dd class="formmetricwhen">${when(a.last)}</dd></div>
     </dl>
     ${anonymous ? `<p class="hint">${anonymous === 1 ? "One record was sent without signing in; its sender is not counted in Participants."
       : `${num(anonymous)} records were sent without signing in; their senders are not counted in Participants.`}</p>` : ""}
@@ -38923,7 +38962,21 @@ async function formDrawMap(url, where) {
     interactions,
   });
   for (const [selector, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"]]) box.querySelector(selector)?.setAttribute("aria-label", name);
-  if (source.getFeatures().length) formMap.getView().fit(source.getExtent(), { padding: [30, 30, 30, 30], maxZoom: 17 });
+  // Fitted when the map has a size: drawn on another tab, Data's panel is hidden and the map is 0 px wide, so it is
+  // sized and fitted the first time it is shown (UX review 51, 1: Analyze's Show on Data's map opened on open sea).
+  const fit = map => { if (source.getFeatures().length) map.getView().fit(source.getExtent(), { padding: [30, 30, 30, 30], maxZoom: 17 }); };
+  if (box.offsetWidth) fit(formMap);
+  else {
+    const map = formMap;
+    const watch = new ResizeObserver(() => {
+      if (formMap !== map) { watch.disconnect(); return; }
+      if (!box.offsetWidth) return;
+      watch.disconnect();
+      map.updateSize();
+      fit(map);
+    });
+    watch.observe(box);
+  }
 
   // A point chosen opens its submission, as Survey123's Data tab opens a record from its map; a row chosen in the table
   // is shown here, and brought into view when it is outside it.

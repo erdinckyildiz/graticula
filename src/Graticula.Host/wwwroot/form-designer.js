@@ -740,7 +740,7 @@ function fdDrawCanvas() {
   const pageColour = hex(look("graticula:page_color"));
   canvas.style.background = pageColour || "";
   canvas.innerHTML = `<div class="fdsheet">
-    <div class="fdformhead${head || headInk ? " themed" : ""}"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle"><bdi>${h(formTitle)}</bdi></h2></div>
+    <div class="fdformhead themed"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle"><bdi>${h(formTitle)}</bdi></h2></div>
     ${description ? `<p class="fdformdesc"><bdi>${h(description.split(/\n\s*\n/)[0])}</bdi></p>` : ""}
     ${tree.children.length ? tree.children.map((c, i) => card(c, i, tree.children)).join("")
       : `<p class="hint fdempty">No questions yet. ${fdState.published ? "" : "Choose a type under <b>Add</b> to ask the first one."}</p>`}</div>`;

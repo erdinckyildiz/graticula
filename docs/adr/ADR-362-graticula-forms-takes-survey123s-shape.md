@@ -1114,6 +1114,58 @@ Filter box any more. *All time* clears the dates.
 (Overview, Design, Analyze, Data, Collaborate) where Survey123's carries icons; at four a row they wrapped to a second
 line and the tile grew taller than three a row made it (UX review 49, 6).
 
+### 5.22 The gallery's band, Overview's rings, Analyze's place and the designer's canvas *(2026-12-19)*
+
+The owner asked again whether the screens now match Survey123's (*"ekran görüntüleri orjinal survey123 ile tutarlı mı
+şimdi"*). Measured again at 1440×900: the structure was the same and most of the look was too. Four differences were
+left, and the owner said *"hepsini yap, halkaları da al"*: close them all, and take Survey123's rings as well.
+
+- **The gallery's band.** Survey123's *My Surveys* page opens with a coloured band holding its title, *New survey* and
+  the search. The Forms gallery's head is now the same band as a form's pages (§5.21): the title and its sentence, New
+  form, and the search on its far side. The search moved from the bar under it to the head in every app's gallery, so
+  Dashboards and Experiences have it in the same place; only Forms' head is a band.
+- **Overview's rings.** Survey123's Overview shows its four counts as large rings, each in a colour of its own with its
+  label under it. Overview's four tiles are now rings: Total records, Participants, First submission and Last
+  submission, a date as its day and month over its year with its time under them. The four colours only tell the rings
+  apart and are each at least 5.4:1 on the light surface and 8.6:1 on the dark one; in forced colours the rings take the
+  system's text colour. The period moved to the far side of the *Submissions* head, where Survey123's Overview keeps
+  its date range.
+- **Analyze's place.** A form's first location question is the layer's geometry, not a column, so Analyze left it out
+  of its list and cards. Survey123's Analyze lists it. It is now listed in the form's order, and its card counts the
+  records that have a place: the layer's count of features intersecting the whole world's envelope, since a record
+  without a place has no geometry. The card says the places are on Data's map and has *Show on Data's map*, which opens
+  Data with its map shown and puts the focus on the map. Data's filter still does not offer it: a filter is a where
+  clause on columns.
+- **Data's map and the designer's canvas.** Data's map runs to its panel's edges, as Survey123's runs across its page;
+  beside an open record it keeps its end edge. The designer's canvas draws the form as the fill page will (§5.20), as
+  Survey123's designer draws its survey: without colours of its own, the fill page's band behind the title and its tint
+  around the sheet.
+
+**Review 51.** UX review 51 rejected the first round. *Show on Data's map* opened Data's map on open sea: the map had
+been made while Data's panel was hidden, 0 px wide, and fitted to nothing. It now waits until it first has a width,
+then sizes itself and fits the points, which also repairs a plain move from Analyze to Data. The button scrolls the map
+clear of the page's header before focusing it. The other findings were minor: the button looked like a label and is now
+an outlined button with a map icon; the card's sentence was rewritten; a ring's time is 13 px; and the gallery's band
+has a border, so it keeps its edge in forced colours. Separately, the layout check found that the designer's band ran
+Save and Publish 42 px past a 390 px screen while a change was unsaved, a fault from §5.21; the band's actions now wrap
+on a phone. The second round accepted with minors, two faults older than this section, both repaired: on a phone the
+tab menu stayed open over the page after a tab was chosen from it, because the tabs are redrawn before the page's
+closer looks for the chosen link; and a tab chosen with the pointer left the focus on the page. The menu now closes
+before the redraw and the focus returns to its button, or stays on the chosen tab.
+
+**INFERRED (az).** The rings' numbers are in the ring's colour, as Survey123's are, though the data-visualisation rule
+here is that text wears the text colours. They encode nothing (the colour says which ring, not how much), each passes
+4.5:1, and the label under each is in the page's muted ink.
+
+**INFERRED (ba).** A ring keeps the time under the date. Survey123's rings show the date alone; review 31 asked for the
+time, and the ring has room for a third, smaller line.
+
+**INFERRED (bb).** Only Forms' gallery is a band. Dashboards' and Experiences' galleries follow ArcGIS Dashboards' and
+Experience Builder's, which have no band; the search moved in all three so the galleries stay one layout.
+
+**INFERRED (bc).** Only the first location question is listed in Analyze, the one that is the geometry. A second
+location question is a column and was already listed, with the same card.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -1138,6 +1190,9 @@ Survey123's full set (form background and text, input colours, background pictur
 - ~~INFERRED (ap)–(as) in §5.20 and (at)–(ay) in §5.21, for the owner's confirmation.~~ **Confirmed by the owner
   2026-12-19, all as written** (*"onayladım"*). The text that marks them `INFERRED` is kept as the record of how each
   was reached.
+- ~~INFERRED (az)–(bc) in §5.22, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-19, all as
+  written**, each asked on its own: the numbers in the ring's colour, the time kept in the ring, the band on Forms'
+  gallery only, and only the first location question added to Analyze.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters

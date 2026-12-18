@@ -72,6 +72,7 @@ async function showAppGallery(app, scope) {
   // open and went to Dashboards found Forms' choices under the Dashboards title (owner, 2026-12-16).
   agCloseMake(false);
   showView("view-apps", null);
+  $("view-apps").dataset.app = agState.app;
   const a = AG_APPS[agState.app];
   document.title = `${a.title} · Graticula Studio`;
   $("agTitle").textContent = a.title;
@@ -200,6 +201,25 @@ function agInstall() {
       #agGrid .agacts .menu > summary { min-height: 44px; min-width: 44px; }
       #agGrid .agacts .agfav { min-height: 44px; min-width: 44px; }
     }
+    /* Search sits in the head beside New, where Survey123's website keeps it (ADR-362 §5.22). */
+    #view-apps .aghead { align-items: center; }
+    #view-apps .aghead #agFilter { flex: 0 1 22rem; margin-inline-start: auto; }
+    #view-apps .aghead #agFilter[hidden] { display: none; }
+    /* Forms' head is the band every page of a form opens with: Survey123's My Surveys band, in Studio's colour. */
+    #view-apps[data-app="forms"] .aghead { background: var(--band); color: var(--band-ink); border-radius: var(--round-lg);
+      border: 1px solid transparent;
+      box-shadow: var(--lift); padding: 12px var(--gap-5); margin-bottom: 20px; }
+    #view-apps[data-app="forms"] .aghead h1 { color: var(--band-ink); font-size: 22px; font-weight: 600; }
+    #view-apps[data-app="forms"] .aghead p { color: var(--band-soft); }
+    #view-apps[data-app="forms"] .aghead #agNew { background: var(--band-ink); color: var(--band); border-color: var(--band-ink); }
+    #view-apps[data-app="forms"] .aghead #agNew:hover { background: rgba(255, 255, 255, .88); }
+    #view-apps[data-app="forms"] .aghead :focus-visible { outline: 2px solid var(--band-ink); outline-offset: 2px; }
+    #view-apps[data-app="forms"] .aghead h1:focus-visible { outline: none; }
+    #view-apps[data-app="forms"] .aghead #agFilter { border-color: var(--band-ink); }
+    @media (max-width: 720px) {
+      #view-apps[data-app="forms"] .aghead { border-radius: var(--round); padding: 12px 16px; }
+      #view-apps .aghead #agFilter { flex: 1 1 100%; margin-inline-start: 0; }
+    }
   `;
   document.head.appendChild(style);
 
@@ -211,11 +231,11 @@ function agInstall() {
     <div class="aghead">
       <div><h1 id="agTitle" tabindex="-1"></h1><p id="agAbout"></p></div>
       <button type="button" class="primary" id="agNew"></button>
+      <input type="search" id="agFilter" autocomplete="off" spellcheck="false">
     </div>
     <div id="agList">
       <div class="agbar">
         <nav class="segmented" id="agScopes" aria-label="Whose"></nav>
-        <input type="search" id="agFilter" autocomplete="off" spellcheck="false">
         <label for="agSort">Sort by <select id="agSort">
           <option value="modified">Last changed</option>
           <option value="created">Newest</option>
@@ -274,7 +294,7 @@ function agDraw() {
 
   const searching = agState.filter.trim() !== "";
   // Search and sort over nothing are noise: the bar is shown once the scope holds something, or while a search is typed.
-  $("agFilter").parentElement.querySelector("label").hidden = !list.length && !searching;
+  $("agSort").closest("label").hidden = !list.length && !searching;
   $("agFilter").hidden = !list.length && !searching;
   if (!list.length) {
     const typed = agState.filter.trim();
@@ -481,6 +501,7 @@ function agOpenMake() {
   const assistant = $("asstOpen") && !$("asstOpen").hidden;
   $("agList").hidden = true;
   $("agNew").hidden = true;
+  $("agFilter").hidden = true;
   const make = $("agMake");
   make.hidden = false;
   const glyph = path => `<svg class="agglyph" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
@@ -504,6 +525,7 @@ function agCloseMake(focus = true) {
   $("agMake").innerHTML = "";
   $("agList").hidden = false;
   $("agNew").hidden = false;
+  $("agFilter").hidden = false;
   if (focus) $("agNew").focus();
 }
 
