@@ -896,6 +896,8 @@ is held at runtime on the server, and no migration.
   (vv); the first of several selected records opened, and named (ww); the frame's scheme read from the background
   behind the widget (xx); "unsent" answers are those the person entered, and the record held back opens once they are
   sent — said first, since UX review 48's second round (yy).
+  **(rr)–(yy) confirmed by the owner 2026-12-18, all as written** (*"(vv) onaylandı, INFERRED'lerin hepsini kabul
+  ediyorum"*), (vv) by name: a form's own page may be framed by this origin. (a)–(qq) are still listed for confirmation.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.
