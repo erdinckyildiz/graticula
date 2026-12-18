@@ -382,18 +382,19 @@
     }
     for (var i = 0; i < document.styleSheets.length; i++) {
       var sheet = document.styleSheets[i];
-      if (sheet.ownerNode && sheet.ownerNode.id === "graticula-i18n-sheet") continue;
       try { walk(sheet.cssRules, ""); } catch (e) { /* a sheet from elsewhere does not let us read it */ }
     }
-    var mine = document.getElementById("graticula-i18n-sheet");
-    if (!mine) {
-      mine = document.createElement("style");
-      mine.id = "graticula-i18n-sheet";
-      mine.setAttribute("translate", "no");
-    }
-    mine.textContent = css.join("\n");
-    (document.head || document.documentElement).appendChild(mine);
+    // A constructed sheet, adopted after the page's own. A <style> element written here is inline style, which the
+    // pages' Content-Security-Policy refuses, so in every language but English these words stayed English (UX review
+    // 48). A constructed sheet is not in document.styleSheets, so the walk above never reads its own output back.
+    if (typeof CSSStyleSheet !== "function" || !("adoptedStyleSheets" in document)) return;
+    try {
+      if (!ownSheet) ownSheet = new CSSStyleSheet();
+      ownSheet.replaceSync(css.join("\n"));
+      if (document.adoptedStyleSheets.indexOf(ownSheet) < 0) document.adoptedStyleSheets = document.adoptedStyleSheets.concat([ownSheet]);
+    } catch (e) { /* a browser that cannot build one keeps the sheets' own words */ }
   }
+  var ownSheet = null;
 
   // A dialog the browser draws says the page's words too.
   function wrapDialogs() {

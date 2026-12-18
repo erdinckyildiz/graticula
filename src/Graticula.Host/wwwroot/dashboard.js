@@ -172,7 +172,9 @@
       const mapId = source.itemId || (state.model.widgets.get(source.ownerId) || { raw: {} }).raw.itemId;
       if (!mapId) throw new Error("This widget reads a map layer, but no map names it.");
       const webmap = await webmapOf(mapId);
-      const op = operationalLayers(webmap).find(l => l.id === source.layerId);
+      // A web map's table (`tables`) is read as its layers are: a form with no location question publishes one (UX review 48).
+      const op = operationalLayers(webmap).find(l => l.id === source.layerId)
+        || ((webmap && Array.isArray(webmap.tables)) ? webmap.tables : []).find(l => l && l.id === source.layerId);
       if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
       const url = layerUrl(op.url, op.layerId);
       return { url, info: await layerInfoOf(url), definitionExpression: (op.layerDefinition || {}).definitionExpression || "",
@@ -1109,8 +1111,12 @@
     return count;
   }
 
-  /** Whether a widget is the source of any action — only then are its items selectable. */
-  const isSource = widget => widget.events.some(e => e.actions.some(a => a.targets.length));
+  /**
+   * Whether a widget's items are selectable: it is the source of an action, or it says `selectable` — Graticula's key,
+   * written by an experience for a table or a list on the layer its Survey123 widget follows, whose pick is what opens
+   * a record there (ADR-361 §5.34, UX review 48).
+   */
+  const isSource = widget => (!!widget.raw && widget.raw.selectable === true) || widget.events.some(e => e.actions.some(a => a.targets.length));
 
   /** The extent of WGS84 Esri geometries, for a geometry filter. */
   function extentOf(geometries) {

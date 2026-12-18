@@ -3951,25 +3951,61 @@
   DRAW.survey123 = (w, frame) => {
     const o = X.surveyOptions(w);
     const wrap = document.createElement("div");
-    wrap.className = "xbSurvey";
+    wrap.className = "xbSurvey idle";
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Survey"));
+    // An explanation stands alone, centred in the widget under the form's title; a note above a drawn form is one line
+    // over it (UX review 48: a bare line at the top, with no name, read as something broken).
+    const head = document.createElement("p");
+    head.className = "xbSurveyTitle";
+    head.setAttribute("translate", "no");
+    head.dir = "auto";
+    head.hidden = true;
     const says = document.createElement("p");
     says.className = "xbSurveySays";
     says.setAttribute("role", "status");
-    wrap.appendChild(says);
+    says.tabIndex = -1;
+    wrap.append(head, says);
     frame.appendChild(wrap);
-    const tell = text => { says.textContent = text; says.hidden = !text; };
-    tell("");
+    // The experience's scheme, for the widget's own words as for the form it frames: on a dark page the empty state was
+    // dark grey on dark blue, 1.08:1 (UX review 48, round 2).
+    wrap.dataset.scheme = surveyScheme(wrap);
+    const ui = {
+      wrap, says, name: o.title || "",
+      tell(text, idle = true) {
+        says.textContent = text;
+        says.hidden = !text;
+        wrap.classList.toggle("idle", idle);
+        head.textContent = ui.name;
+        head.hidden = !(idle && text && ui.name);
+      },
+    };
+    ui.tell("");
     const where = X.surveyWhere(o, location.origin);
-    if (where === "none") { tell(t("No form is chosen for this widget yet.")); return; }
-    if (where === "elsewhere") { tell(t("This survey is not on this server, so it cannot be shown here. Its settings are kept as they came.")); return; }
-    tell(t("Loading the form…"));
-    surveyFrame(w, o, wrap, tell).catch(e => tell(t("Could not be drawn: {0}", failure(e))));
+    if (where === "none") { ui.tell(state.designing ? t("No form is chosen for this widget yet.") : t("This survey isn't ready yet. Try again later.")); return; }
+    // The reader is told what it means for them; the builder's canvas, what happened to the settings (UX review 48).
+    if (where === "elsewhere") {
+      ui.tell(state.designing ? t("This survey is not on this server, so it cannot be shown here. Its settings are kept as they came.")
+        : t("This survey is on another site and can't be shown here."));
+      return;
+    }
+    ui.tell(t("Loading the form…"));
+    surveyFrame(w, o, ui).catch(e => ui.tell(t("Could not be drawn: {0}", failure(e))));
   };
 
+  /** The experience's scheme where an element is: the first background behind it that is not transparent. */
+  function surveyScheme(el) {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const s = X.schemeOf(getComputedStyle(n).backgroundColor);
+      if (s) return s;
+    }
+    return "light";
+  }
+
   /** A Survey123 widget once its form is asked for: the frame, and the record it follows. */
-  async function surveyFrame(w, o, wrap, tell) {
+  async function surveyFrame(w, o, ui) {
+    const { wrap, says } = ui;
+    const tell = (text, idle) => ui.tell(text, idle);
     let client;
     try { client = await api(`/forms/${encodeURIComponent(o.formId.toLowerCase())}/form.json`); }
     catch (e) {
@@ -3978,6 +4014,7 @@
       return;
     }
     const title = (client && typeof client.title === "string" && client.title) || o.title || t("Survey");
+    ui.name = title;
     const record = o.mode === "edit" || o.mode === "view";
     let layer = null;
     if (o.use) {
@@ -3985,12 +4022,16 @@
       try { layer = source ? await Dash.layerFor(source) : null; } catch { layer = null; }
     }
     if (record) {
-      if (!client.publication) { tell(t("This form is not published yet, so it has no records to open.")); return; }
-      if (!o.use) { tell(t("No layer is chosen for the records this form opens yet.")); return; }
-      if (!layer) { tell(t("The layer whose records this form opens cannot be read.")); return; }
-      // A record of another layer would open a different record of the form's, or none (INFERRED (ss)).
+      // The author's sentences on the builder's canvas; a reader's say what it means for them (UX review 48, round 2).
+      const author = state.designing;
+      if (!client.publication) { tell(author ? t("This form is not published yet, so it has no records to open.") : t("This survey isn't ready yet. Try again later.")); return; }
+      if (!o.use) { tell(author ? t("No layer is chosen for the records this form opens yet.") : t("This survey can't open records here. The app's author needs to connect it to the survey's own layer.")); return; }
+      if (!layer) { tell(author ? t("The layer whose records this form opens cannot be read.") : t("The records this survey opens can't be read right now. Try again later.")); return; }
+      // A record of another layer would open a different record of the form's, or none (INFERRED (ss)). The builder
+      // says so where the layer is chosen; a reader is told what it means for them (UX review 48).
       if (!X.surveyLayerMatches(client.publication, layer.url, location.origin)) {
-        tell(t("The layer this widget follows is not the form's own layer, so its records cannot be opened in the form."));
+        tell(state.designing ? t("The layer this widget follows is not the form's own layer, so its records cannot be opened in the form.")
+          : t("This survey can't open records here. The app's author needs to connect it to the survey's own layer."));
         return;
       }
     }
@@ -4007,35 +4048,77 @@
       }
       return urls.get(id);
     };
+    let lastSource = null; // the selection source that last spoke for the widget's layer
+    let own = false;       // a selection this widget is putting back itself, not one to follow
     /** The record selected in the widget's layer now: the first of the last selection made on it. */
     const current = async () => {
       if (!layer) return null;
       const want = bare(layer.url);
       for (const [id, sel] of Object.entries(Dash.state.selections || {})) {
         const picked = X.surveySelected(sel);
-        if (picked && await urlOf(id) === want) return picked;
+        if (picked && await urlOf(id) === want) { lastSource = id; return picked; }
       }
       return null;
     };
-    let f = null, shown = null, asked = 0;
-    const show = async picked => {
-      const n = ++asked;
-      let rec = picked;
-      if (picked && linked) {
+    /**
+     * Puts a selection on the widget's layer back as it was, without the widget following it: while answers are held,
+     * the table shows the record the form shows (UX review 48, round 2). `selection` null clears it.
+     */
+    const reselect = async (sourceId, selection) => {
+      if (!sourceId || typeof Dash.select !== "function") return;
+      own = true;
+      let done;
+      try { done = Dash.select(sourceId, selection ? JSON.parse(JSON.stringify(selection)) : null, [], { quiet: true, act: false }); }
+      finally { own = false; }
+      await done;
+    };
+    /** A record as a reader knows it: the name its selection gave it, else its layer's display field, else its number. */
+    const nameOf = async picked => {
+      if (picked.label) return picked.label;
+      const info = layer && layer.info;
+      const key = info && (info.displayField || info.objectIdField);
+      if (key) {
         try {
-          const answer = await api(`${layer.url}/query`, { f: "json", objectIds: String(picked.objectId), outFields: "*", returnGeometry: "false" });
-          const feature = ((answer && answer.features) || [])[0];
-          rec = { ...picked, attributes: feature ? feature.attributes : {} };
-        } catch { rec = { ...picked, attributes: {} }; }
+          const answer = await api(`${layer.url}/query`, { f: "json", objectIds: String(picked.objectId), outFields: key, returnGeometry: "false" });
+          const a = ((((answer && answer.features) || [])[0]) || {}).attributes || {};
+          const k = Object.keys(a).find(x => x.toLowerCase() === String(key).toLowerCase());
+          const v = k === undefined ? null : a[k];
+          if (v !== null && v !== undefined && typeof v !== "object" && String(v).trim()) return String(v).trim();
+        } catch { /* named by its number */ }
       }
-      if (n !== asked || !wrap.isConnected) return;
-      const url = X.surveyUrl(o, rec);
+      return t("Record {0}", picked.objectId);
+    };
+    const scheme = () => { const s = surveyScheme(wrap); wrap.dataset.scheme = s; return s; };
+    const emptyText = () => {
+      const named = layer && typeof layer.title === "string" ? layer.title.trim() : "";
+      if (o.mode === "edit") return named ? t("Select a record in {0} to change it here.", named) : t("Select a record to change it in this form.");
+      return named ? t("Select a record in {0} to read it here.", named) : t("Select a record to read it in this form.");
+    };
+    let f = null, shown = null, asked = 0, hold = null;
+    let shownPick = null, shownSel = null; // the record the frame shows, and the selection that named it
+    /** Whether the form in the frame holds answers not sent: the page's own word, read across this origin. */
+    const unsent = () => {
+      try {
+        const page = f && f.contentWindow && f.contentWindow.GraticulaFormFill;
+        return !!(page && typeof page.unsent === "function" && page.unsent());
+      } catch { return false; }
+    };
+    const release = () => { if (hold) { hold.bar.remove(); hold = null; } };
+    /** The live region emptied once the line has gone, so nothing about it is read again later. */
+    const hush = () => { const line = $("xbHeard"); if (line) line.textContent = ""; };
+    /** Into the form, without scrolling the column under the reader (UX review 48, round 2: 126 px). */
+    const intoForm = () => { if (f) f.focus({ preventScroll: true }); else says.focus({ preventScroll: true }); };
+    /** The frame at an address, or the empty state for none. */
+    const place = (url, note, picked = null, sel = null) => {
+      release();
+      shownPick = url ? picked : null;
+      shownSel = url ? sel : null;
       if (!url) {
         if (f) { f.remove(); f = null; shown = null; }
-        tell(o.mode === "edit" ? t("Select a record to change it in this form.") : t("Select a record to read it in this form."));
+        tell(emptyText(), true);
         return;
       }
-      tell(picked && picked.count > 1 ? t("{0} records are selected; the first is opened.", picked.count) : "");
+      tell(note, false);
       if (url === shown) return;
       shown = url;
       if (!f) {
@@ -4050,13 +4133,149 @@
       }
       f.src = url;
     };
+    /**
+     * Answers typed and not sent are never thrown away by a click somewhere else (UX review 48): the form stays, and a
+     * line above it says what is waiting, with a way to discard the answers and open the record, and a way to keep them.
+     * Focus stays where the reader is; the line is announced, and is the next stop before the form.
+     */
+    const ask = async (url, note, picked) => {
+      const name = url && picked ? await nameOf(picked) : "";
+      const was = shownPick ? await nameOf(shownPick) : "";
+      // The table goes back to the record the form shows, so the two never disagree; the record asked for waits here.
+      const source = lastSource;
+      const wanted = source && Dash.state.selections && Dash.state.selections[source] ? JSON.parse(JSON.stringify(Dash.state.selections[source])) : null;
+      if (source) await reselect(source, shownSel);
+      release();
+      const bar = document.createElement("div");
+      bar.className = "xbSurveyHold";
+      bar.setAttribute("role", "group");
+      // Focused when it appears, so it is in view on a phone and the next key acts on it (UX review 48, round 2: ten
+      // Shift+Tabs away and 43 px off the top at 390 px).
+      bar.tabIndex = -1;
+      const words = document.createElement("p");
+      words.id = `xbSurveyHold-${w.id}`;
+      // What the answers stand between (UX review 48, round 3): the record asked for, a new response filled from it, or
+      // a selection cleared.
+      words.textContent = url
+        ? (o.mode === "new" ? t("You have unsent answers. Send or discard them to start a new response from {0}.", name)
+          : t("You have unsent answers. Send or discard them to open {0}.", name))
+        : was ? t("You have unsent answers to {0}. Send or discard them to clear the selection.", was)
+          : t("You have unsent answers. Send or discard them to clear the selection.");
+      bar.setAttribute("aria-labelledby", words.id);
+      const button = (text, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; return b; };
+      // Send is here too: the line pushes the form's own Submit below the column's visible bottom (UX review 48, round 3).
+      const send = button(t("Send answers"), "xbSurveySend");
+      const discard = button(t("Discard answers"), "xbSurveyDiscard");
+      const keep = button(t("Keep answers"), "xbSurveyKeep");
+      const actions = document.createElement("div");
+      actions.className = "xbSurveyHoldActions";
+      actions.append(send, discard, keep);
+      bar.append(words, actions);
+      wrap.insertBefore(bar, f);
+      hold = { bar, url, note, picked, name, source, wanted };
+      // The focused group is read with its label, so the line is not also put in the live region: it was heard twice.
+      bar.focus();
+      /** The record asked for, opened: its selection put back, then the frame. */
+      const go = async held => {
+        if (held.source) await reselect(held.source, held.wanted);
+        place(held.url, held.note, held.picked, held.wanted);
+        intoForm();
+      };
+      discard.addEventListener("click", async () => {
+        const held = hold;
+        if (!held) return;
+        // The form's page throws its saved copy of these answers away, or they come back when the record is opened
+        // again (UX review 48, round 2). The widget has asked, so the page does not ask again.
+        try {
+          const page = f && f.contentWindow && f.contentWindow.GraticulaFormFill;
+          if (page && typeof page.discard === "function") await page.discard();
+        } catch { /* a page that cannot be reached keeps nothing this widget can see */ }
+        hush();
+        await go(held);
+      });
+      send.addEventListener("click", async () => {
+        // The page's own Submit: on success it says so (graticula-form-sent) and the record waiting opens; with an
+        // answer missing, the page shows what and takes the focus to it.
+        try {
+          const page = f && f.contentWindow && f.contentWindow.GraticulaFormFill;
+          if (page && typeof page.submit === "function") { await page.submit(); return; }
+        } catch { /* the page's Submit is still there */ }
+        intoForm();
+      });
+      const stay = () => { hush(); release(); intoForm(); };
+      keep.addEventListener("click", stay);
+      bar.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); stay(); } });
+      hold.go = go;
+    };
+    const show = async picked => {
+      const n = ++asked;
+      let rec = picked;
+      if (picked && linked) {
+        try {
+          const answer = await api(`${layer.url}/query`, { f: "json", objectIds: String(picked.objectId), outFields: "*", returnGeometry: "false" });
+          const feature = ((answer && answer.features) || [])[0];
+          rec = { ...picked, attributes: feature ? feature.attributes : {} };
+        } catch { rec = { ...picked, attributes: {} }; }
+      }
+      // Several selected: which one is shown, by the name a reader knows it by (UX review 48).
+      const note = picked && picked.count > 1 ? t("{0} records are selected. Showing {1}.", picked.count, await nameOf(picked)) : "";
+      if (n !== asked || !wrap.isConnected) return;
+      const url = X.surveyUrl(o, rec, { scheme: scheme() });
+      if (f && url !== shown && unsent()) { await ask(url, note, picked); return; }
+      const sel = lastSource && Dash.state.selections ? Dash.state.selections[lastSource] || null : null;
+      place(url, note, picked, sel ? JSON.parse(JSON.stringify(sel)) : null);
+    };
+    /**
+     * A record sent in the frame (ADR-362 §5.3: the page posts `graticula-form-sent` to this origin): every widget of the
+     * experience reading the form's layer is drawn again, and the maps asked again, so a table shows the new record or
+     * the changed one; the selection stays, so the record changed stays selected (UX review 48). A record held back by
+     * the unsent answers is opened now that they are sent.
+     */
+    const refresh = async () => {
+      if (!client.publication || typeof Dash.refreshLayer !== "function") return;
+      const found = new Set();
+      for (const widget of (Dash.state.model && Dash.state.model.widgets ? Dash.state.model.widgets.values() : [])) {
+        for (const d of widget.datasets || []) {
+          if (!d || !d.source) continue;
+          try {
+            const u = (await Dash.layerFor(d.source)).url;
+            if (X.surveyLayerMatches(client.publication, u, location.origin)) found.add(u);
+          } catch { /* said in the widget */ }
+        }
+      }
+      const top = (client.publication.layers || []).find(l => l && !l.repeat);
+      if (!found.size && top && top.url) found.add(top.url);
+      for (const u of found) await Dash.refreshLayer(u);
+    };
+    const sent = e => {
+      if (!wrap.isConnected) { window.removeEventListener("message", sent); return; }
+      if (!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+      const d = e.data;
+      if (!d || typeof d !== "object" || d.type !== "graticula-form-sent") return;
+      const refreshed = refresh().catch(() => { /* each widget says its own failure */ });
+      if (hold) {
+        const held = hold;
+        // Said before the form changes under the reader (UX review 48, round 2), by the name the record has now, read
+        // after the send, not the one it was opened with (round 4); a new response is not "changes to" its source.
+        const sentPick = o.mode !== "new" ? shownPick : null;
+        refreshed.then(() => (sentPick ? nameOf({ ...sentPick, label: "" }) : "")).then(was => {
+          // With no record waiting (a selection cleared), nothing is "shown" next (UX review 48, round 3).
+          heard(held.url && held.name ? (was ? t("Changes to {0} were sent. Showing {1}.", was, held.name) : t("Your answers were sent. Showing {0}.", held.name))
+            : was ? t("Changes to {0} were sent.", was) : t("Your answers were sent."));
+          return held.go(held);
+        }).catch(() => { /* the frame stays as it is */ });
+      }
+    };
+    window.addEventListener("message", sent);
     await show(record || linked ? await current() : null);
     if (!record && !linked) return;
-    const heard = e => {
-      if (!wrap.isConnected) { window.removeEventListener("graticula-selection", heard); return; }
-      urlOf(e.detail && e.detail.sourceId).then(async u => { if (u && u === bare(layer.url)) await show(await current()); });
+    const heardIt = e => {
+      if (!wrap.isConnected) { window.removeEventListener("graticula-selection", heardIt); return; }
+      if (own) return;
+      const id = e.detail && e.detail.sourceId;
+      urlOf(id).then(async u => { if (u && u === bare(layer.url)) { lastSource = id; await show(await current()); } });
     };
-    window.addEventListener("graticula-selection", heard);
+    window.addEventListener("graticula-selection", heardIt);
   }
 
   /** Embedded content by address: this server's in a frame, another site's as a link (ADR-320 §5.3). */

@@ -164,6 +164,21 @@ and `theme` beside `header`, `navbar` and `offline`, and `autoReload=<seconds>` 
 overrides `graticula:auto_reload`, from 0 to 300; a value out of range is said in the link's notices panel, as every
 other link parameter is (ADR-287 §5.10).
 
+`scheme=light` or `scheme=dark` draws the page in that scheme whatever the device prefers: the page that frames it says
+which it is, so a device in dark mode does not put a dark form inside a light page *(added 2026-12-18 by ADR-361 §5.34,
+UX review 48)*. It is Graticula's own parameter, not Survey123's; any other value is said in the notices panel, and a
+link without it follows the device, as before. A framed page also speaks to the page around it, when that page is this
+server's: after a record is sent it posts `{ type: "graticula-form-sent", form, kind: "new" | "edit" }` to this origin
+only — a frame on another site is never told — and `GraticulaFormFill.unsent()` says whether answers the person entered
+are on the page unsent, which an experience asks before it opens another record in the frame. `GraticulaFormFill.discard()`
+throws those answers and their saved draft away without asking, because the experience has asked, and
+`GraticulaFormFill.submit()` submits as the page's own Submit does, for the experience's *Send answers*. Framed by a
+page of this server, a record opened to change or read offers no new form, neither from the draft bar nor on the done
+screen, and a new form whose Drafts button `hide=navbar` has taken away offers no *Start a new form*; where Drafts is
+hidden, no sentence names it *(UX review 48, second round)*. *Discard this draft* is offered wherever a draft was
+reopened, framed or not; for a record opened by its link it discards the draft and loads the page again, so the record
+comes back as stored rather than as a new form *(third round)*.
+
 **Which sites may frame it.** Until now no page under `/forms/` could be framed by another site. Survey123 lets any
 site frame a public survey; Forms lets the sites the operator names in `Graticula:EmbedOrigins` frame `/forms/{id}` —
 the list that already decides who may frame a scene (ADR-275) — and no other site *(INFERRED (e): one rule for every
@@ -524,6 +539,14 @@ In the Data tab's record panel (§5.10), under the form's title:
 - **Delete** is the owner's. It asks first, naming the submission's place and the form. Then it deletes the rows of the
   submission's repeats, table by table from the deepest, and the submission last, so no row is left whose parent is
   gone. The table is read again and says *The submission was deleted.*
+
+**A record's changes, and its draft (UX review 48, fourth round, 2026-12-18).** In a record opened by its link, an
+answer the person changed counts as a change when it differs from the answer loaded — emptying a stored answer
+included. Before, only a changed question that still held a value counted, so an answer emptied kept no draft and
+`unsent()` said nothing was waiting. After *Discard this draft* the page opens the record again as stored, says *Draft
+discarded. The record is shown as stored.* and puts the focus on its first field. **INFERRED (ao): a record page offers
+no *Start a new form*,** framed or not: it turned an edit page into a new response under a `mode=edit` address and left
+the record's draft behind, and a new form is a link away (taken in the review, for the owner's confirmation).
 
 **INFERRED (l).** To change a submission, the fill page reads it through the Inbox's view first, when the form has one
 and the reader is offered it, and the form's layer second. To read one, it is the other way round. The Inbox's view is
@@ -1014,7 +1037,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(an) above, for the owner's confirmation.
+- INFERRED (a)–(ao) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters

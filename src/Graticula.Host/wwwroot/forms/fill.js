@@ -310,10 +310,12 @@
         "Resume": "Devam et",
         "Discard this draft? It cannot be recovered.": "Bu taslak silinsin mi? Geri getirilemez.",
         "Draft discarded.": "Taslak silindi.",
+        "Draft discarded. The record is shown as stored.": "Taslak silindi. Kayıt saklandığı hâliyle gösteriliyor.",
         "That draft is no longer on this device.": "Bu taslak artık bu cihazda yok.",
         "Draft resumed.": "Taslağa devam ediliyor.",
         "It was started in an earlier version of the form; answers to questions that no longer exist were left out.": "Formun önceki bir sürümünde başlanmıştı; artık olmayan sorulara verilen cevaplar dışarıda bırakıldı.",
         "New form started. The earlier draft is kept under Drafts.": "Yeni form başlatıldı. Önceki taslak Taslaklar'da duruyor.",
+        "New form started. The earlier draft is kept on this device.": "Yeni form başlatıldı. Önceki taslak bu cihazda duruyor.",
         "More help": "Daha fazla yardım",
         "Question": "Soru",
         "A field parameter needs a question name after field:.": "field: parametresinden sonra bir soru adı gerekir.",
@@ -375,6 +377,7 @@
         "Warning:": "Uyarı:",
         "Remove: ": "Kaldır: ",
         "Write mode as new, edit or view.": "mode değerini new, edit ya da view olarak yazın.",
+        "Write scheme as light or dark.": "scheme değerini light ya da dark olarak yazın.",
         "A copy of a record is not made by this page; open it with mode=edit or mode=view.": "Bu sayfa bir kaydın kopyasını açmaz; mode=edit ya da mode=view ile açın.",
         "Write objectId as a whole number.": "objectId değerini tam sayı olarak yazın.",
         "Write globalId as a GlobalID: 32 letters and digits in five groups joined by hyphens.": "globalId değerini GlobalID olarak yazın: kısa çizgiyle ayrılmış beş grupta 32 harf ve rakam.",
@@ -1926,7 +1929,7 @@
             var multiple = q.type === 'select_multiple';
             var rid = tid + '-r' + r;
             var labelTemplate = text(q.labels, q.name);
-            var labelText = el('span', { text: interpolate(labelTemplate, inst) });
+            var labelText = el('span', { text: interpolate(labelTemplate, inst), dir: 'auto' });
             var star = el('span', { class: 'required-mark', 'aria-hidden': 'true', text: '*', hidden: true });
             var error = el('p', { class: 'error', id: rid + '-error' });
             var th = el('th', { scope: 'row', id: rid + '-label' }, [labelText, star, error]);
@@ -2056,7 +2059,9 @@
         var minimal = has(q.appearance, 'minimal') || isCombo(q);
         var useFieldset = group && !minimal;
 
-        var labelText = el('span', { text: interpolate(labelTemplate, inst) });
+        // dir=auto: a label in another script than the page's keeps its own direction, so an English question on an
+        // Arabic page reads "How many trees?" and not "?How many trees" (UX review 48). The matrix's rows likewise.
+        var labelText = el('span', { text: interpolate(labelTemplate, inst), dir: 'auto' });
         var star = el('span', { class: 'required-mark', 'aria-hidden': 'true', text: '*', hidden: true });
         var labelNode = useFieldset || q.type === 'note' || q.type === 'geopoint' || q.type === 'geotrace' || q.type === 'geoshape'
             || isMedia(q)
@@ -4730,6 +4735,14 @@
         expandAround(node);
         var control = node && (node.querySelector('[aria-invalid=true]') || node.querySelector('[data-problem-focus]') || node.querySelector('input:not([type=hidden]):not([type=file]), select, textarea')
             || node.querySelector('input[type=file], canvas, button'));
+        // The summary is brought into view at the top first, and the control focused without moving the page again: in a
+        // short frame, centring the control put the summary's heading under the frame's top edge (UX review 48, round 4).
+        var summary = $('summary');
+        if (summary && !summary.hidden && summary.scrollIntoView) {
+            summary.scrollIntoView({ block: 'start' });
+            if (control) { control.focus({ preventScroll: true }); }
+            return;
+        }
         if (control) { control.focus(); if (control.scrollIntoView) { control.scrollIntoView({ block: 'center' }); } }
     }
 
@@ -4785,8 +4798,13 @@
     function answered(inst) {
         // Something the person entered: a question they changed that still holds a value or a file, here or in any item
         // below. Defaults, calculations and start/today do not count, because nobody entered them. Being marked by a
-        // failed Next does not count either unless a value followed.
+        // failed Next does not count either unless a value followed. In a record opened from the server, a question
+        // the person changed counts when its answer differs from the one loaded — emptying a stored answer included,
+        // which before was no change at all: no draft and no question before another record replaced it (UX review
+        // 48, round 4).
         var found = false;
+        var loaded = null;
+        if (inst.existing) { try { loaded = JSON.parse(inst.existing.original || '{}'); } catch (e) { loaded = {}; } }
         (function walk(body) {
             body.forEach(function (n) {
                 if (found || inst.rel[n.name] === false) { return; }
@@ -4797,6 +4815,11 @@
                 }
                 if (n.kind !== 'question' || !inst.touched[n.name]) { return; }
                 var v = inst.values[n.name];
+                if (loaded) {
+                    var was = loaded[n.name];
+                    if (String(v === undefined || v === null ? '' : v) !== String(was === undefined || was === null ? '' : was)) { found = true; }
+                    return;
+                }
                 if (filesOf(inst, n.name).length || (v !== undefined && v !== null && String(v) !== '')) { found = true; }
             });
         })(inst.node.body || []);
@@ -5279,8 +5302,9 @@
         if (bar) { bar.hidden = !draftId; }
     }
 
+    var discarded = false;   // the framing page threw these answers away (discardHere): nothing more is saved
     function scheduleDraft() {
-        if (!draftsOn() || !root) { return; }
+        if (!draftsOn() || !root || discarded) { return; }
         clearTimeout(draftTimer);
         draftTimer = setTimeout(function () { saveDraft(); }, DRAFT_DELAY);
     }
@@ -5295,7 +5319,7 @@
 
     function saveDraft() {
         draftTimer = null;
-        if (!draftsOn() || !root || viewing()) { return draftChain; }
+        if (!draftsOn() || !root || viewing() || discarded) { return draftChain; }
         var target = root;
         draftChain = draftChain.then(async function () {
             if (target !== root) { return; }
@@ -6535,6 +6559,14 @@
         drawDraftBar();
         drawEditingBar();
         refresh(true);
+        var discardedNow = false;
+        try { discardedNow = sessionStorage.getItem('graticula-draft-discarded') === itemId; sessionStorage.removeItem('graticula-draft-discarded'); } catch (e) { discardedNow = false; }
+        if (discardedNow && want.mode === 'edit') {
+            sayDraft(t('Draft discarded. The record is shown as stored.'));
+            var first = $('body').querySelector('#form input:not([type=hidden]):not([type=file]), #form select, #form textarea');
+            if (first) { first.focus({ preventScroll: window.self !== window.top }); }
+            return;
+        }
         sayDraft(want.mode === 'view' ? t('Record opened to read. Nothing can be changed.') : t('Record opened.'));
     }
 
@@ -6549,10 +6581,10 @@
 
     // description, footer and theme since 2026-12-18 (ADR-362 §5.3), the parts step 1 added, so an embed can hide them.
     var HIDE_PARTS = ['header', 'navbar', 'offline', 'description', 'footer', 'theme'];
-    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null };
+    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null };
 
     function parseLink(search) {
-        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null };
+        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null };
         // ADR-362 §5.11: mode=edit or mode=view with objectId= or globalId= opens a submission already sent, as Survey123's
         // web app does. mode=new is the default and says nothing. mode=copy is Survey123's too, and not this page's.
         var mode = '', modeGiven = false, objectId = null, globalId = null;
@@ -6575,6 +6607,12 @@
                 // Survey123's link parameter, autoRefresh its older name: the link's delay wins over the form's.
                 if (/^\d{1,3}$/.test(value.trim()) && Number(value) <= 300) { out.autoReload = Number(value); }
                 else { out.notices.push(key + '=' + value + ' — ' + t('Write the seconds before a new form starts, from 0 to 300.')); }
+            } else if (key === 'scheme') {
+                // ADR-362 §5.3: the page light or dark as the page framing it is, not as the device is. Graticula's own
+                // parameter, not Survey123's: an experience's Survey123 widget writes it (UX review 48).
+                var sc = value.trim().toLowerCase();
+                if (sc === 'light' || sc === 'dark') { out.scheme = sc; }
+                else { out.notices.push('scheme=' + shorten(value) + ' — ' + t('Write scheme as light or dark.')); }
             } else if (key === 'redirect') {
                 out.notices.push('redirect=' + value + ' — ' + t('Where people are sent after submitting is set in the form by its publisher, not by a link.'));
             } else if (key === 'mode') {
@@ -6705,6 +6743,57 @@
 
     function applyHide() {
         link.hide.forEach(function (part) { document.documentElement.classList.add('hide-' + part); });
+        // scheme= (ADR-362 §5.3): fill.css holds both sets of colours under :root[data-scheme], over the device's.
+        if (link.scheme) { document.documentElement.setAttribute('data-scheme', link.scheme); }
+        if (link.record) { document.documentElement.classList.add('link-record'); }
+        // Framed by a page of this server (an experience's Survey123 widget, ADR-361 §5.34): the widget decides which
+        // record the frame shows and offers the one Discard, so the page's own way to a new form and its own Discard
+        // are not offered there; in a record opened to change or read, neither is the done screen's new form (UX
+        // review 48, round 2: "Start a new form" turned an Edit widget into a new response).
+        if (framedHere()) {
+            document.documentElement.classList.add('framed-here');
+            if (link.record) { document.documentElement.classList.add('framed-record'); }
+        }
+    }
+
+    /** Whether a page of this origin frames this one. Another site's frame reads as not framed here. */
+    function framedHere() {
+        if (window.self === window.top) { return false; }
+        try { return window.parent.location.origin === location.origin; } catch (e) { return false; }
+    }
+
+    /**
+     * Whether the page holds answers the person entered and has not sent: what a page framing this one asks before it
+     * opens another record in its place (ADR-362 §5.3, UX review 48). A record opened to read, a form already sent and
+     * answers only a link filled in are not unsent.
+     */
+    function unsent() {
+        if (previewing || !root || discarded || viewing() || $('form').hidden) { return false; }
+        return answered(root);
+    }
+
+    /**
+     * Says to the page framing this one, when it is this server's, that a record was sent: an experience draws again
+     * what reads the form's layer (ADR-362 §5.3, ADR-361 §5.34). postMessage to this origin only, so another site's
+     * frame is never told; the receiver checks the origin and the frame too.
+     */
+    /**
+     * Throws away the answers on the page and their saved draft, without asking: the framing page has asked (ADR-362
+     * §5.3, UX review 48 round 2 — before this the draft came back as "Your unsent changes to this record were reopened"
+     * and Submit wrote them). Nothing more is saved until the frame is given another address.
+     */
+    async function discardHere() {
+        if (previewing || !root) { return false; }
+        var id = draftId || root.id;
+        discarded = true;
+        await discardDraftRecord(id);
+        return true;
+    }
+
+    function tellFramer(kind) {
+        if (previewing || window.parent === window) { return; }
+        try { window.parent.postMessage({ type: 'graticula-form-sent', form: itemId, kind: kind === 'edit' ? 'edit' : 'new' }, location.origin); }
+        catch (e) { /* a parent that cannot be told is not told */ }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -6741,6 +6830,7 @@
                 try {
                     await sendRecord(record, function () { return Promise.resolve(); });
                     finish('Your answers were sent.', false, true);
+                    tellFramer(record.kind);
                 } catch (err) {
                     showMessage(err.network ? t('The server could not be reached, and this browser cannot keep the record for later. Try again when you are online.') : 'The server refused the answers: ' + err.message);
                 }
@@ -6758,6 +6848,7 @@
             await drawOutbox();
             if (outcome === 'sent') {
                 finish(record.kind === 'edit' ? 'Your changes were sent.' : 'Your answers were sent.', false, true);
+                tellFramer(record.kind);
                 if (record.inbox && record.inbox.link) { offerReading(record.inbox.globalId); }
             } else if (outcome === 'conflict') {
                 // Refused as stale (ADR-300 §5.5): both versions, at once, for the person to choose.
@@ -7198,11 +7289,20 @@
         $('draft-new').addEventListener('click', async function () {
             await flushDraft();
             startBlank(true);
-            sayDraft(t('New form started. The earlier draft is kept under Drafts.'));
+            // Drafts is not named where hide=navbar has taken its button away (UX review 48, round 2).
+            sayDraft(t(link.hide.indexOf('navbar') >= 0 ? 'New form started. The earlier draft is kept on this device.' : 'New form started. The earlier draft is kept under Drafts.'));
             focusFormTop();
         });
         $('draft-discard').addEventListener('click', async function () {
             if (!draftId || !window.confirm(t('Discard this draft? It cannot be recovered.'))) { return; }
+            // A record opened by its link comes back as it is stored, not as a new form (UX review 48, round 3).
+            if (link.record) {
+                // Said after the reload, once (UX review 48, round 4): the page that comes back says only "Record opened."
+                try { sessionStorage.setItem('graticula-draft-discarded', itemId); } catch (e) { /* said nowhere, then */ }
+                await discardHere();
+                location.replace(location.href);
+                return;
+            }
             await discardDraftRecord(draftId);
             startBlank(true);
             sayDraft(t('Draft discarded.'));
@@ -7371,7 +7471,13 @@
         /** The CSV lists the form names that the item does not hold. */
         missingFiles: function () { return missingFiles.slice(); },
         /** The scripts the form names that the item does not hold (section 5.27). */
-        missingScripts: function () { return missingScripts.slice(); }
+        missingScripts: function () { return missingScripts.slice(); },
+        /** Whether answers the person entered are on the page and not sent (ADR-362 §5.3): a framing page asks first. */
+        unsent: function () { return unsent(); },
+        /** Throws the unsent answers and their draft away without asking (ADR-362 §5.3): a framing page has asked. */
+        discard: function () { return discardHere(); },
+        /** Submits the form as its own Submit does (ADR-362 §5.3): a framing page offers it beside Discard and Keep. */
+        submit: function () { return submit(); }
     });
 
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }

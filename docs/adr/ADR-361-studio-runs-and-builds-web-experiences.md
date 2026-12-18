@@ -503,12 +503,47 @@ read in §4, and grows as each widget is built.
     value goes in as `field:<question>=<value>`; selecting another record opens the form again with its values, and
     clearing the selection opens it empty *(INFERRED (rr): a mapping fills a new response only; a record opened to change
     keeps its own answers)*. **Edit** and **View** open the selected record with `mode=edit` or `mode=view` and its
-    object id; with nothing selected the widget says *Select a record to change it in this form* (or *to read it*)
-    instead of a frame. The layer must be the form's own — the published top layer, the Inbox's view of it or the layer
+    object id; with nothing selected the widget says *Select a record in {layer} to change it here* (or *to read it
+    here*), in the middle of its box under the form's title, instead of a frame. The layer must be the form's own — the published top layer, the Inbox's view of it or the layer
     it submits through — and a widget following another layer says so rather than opening an unrelated record by its
-    number *(INFERRED (ss))*. Where several records are selected the first is opened and the widget says how many there
-    are *(INFERRED (ww))*. The selection is heard from the dashboard runtime, which now says on the window when a
-    source's selection changes (`graticula-selection`).
+    number *(INFERRED (ss))*; the reader is told *This survey can't open records here. The app's author needs to connect it
+    to the survey's own layer*, and the builder's canvas keeps the author's sentence. Where several records are selected
+    the first is opened and the widget says how many there are and which it shows, by its layer's display field *(INFERRED
+    (ww))*. The selection is heard from the dashboard runtime, which now says on the window when a source's selection
+    changes (`graticula-selection`). A table or a list reading the layer the widget opens records of, or fills a new
+    response from, lets its rows be picked even with no action of its own: the experience writes `selectable: true` on it
+    for the runtime, which until now made rows pickable only in the source of an action, so that a table beside the
+    widget was a list nobody could pick from.
+
+    **What the frame and the experience say to each other.** The frame's address carries `scheme=light` or `dark`, the
+    experience's own, read from the first background behind the widget that is not transparent *(INFERRED (xx): an
+    experience has no scheme setting of its own to read; its background is what the reader sees)*, so a device in dark
+    mode no longer draws a dark form inside a light experience (ADR-362 §5.3). When a record is sent in the frame, the
+    form's page says so to this origin (`graticula-form-sent`), and every widget of the experience reading the form's
+    layer is drawn again and every map asked again; the selection stays, so a record changed stays selected. Before
+    another record replaces the form, the widget asks the form's page whether it holds answers the reader entered and has
+    not sent; if it does, the form stays and a line above it says *You have unsent answers. Send or discard them to open
+    {record}.*, with **Discard answers** and **Keep answers**. The line takes the focus when it appears, which also
+    brings it into view on a phone, and is announced; Escape on it keeps the answers. Either button puts the focus in
+    the form without scrolling the page. While the line is up, and after Keep, the table's selection is put back on the
+    record the form shows, so the two never disagree; Discard selects the record asked for and opens it. Discard
+    throws the answers away for good: the form's page deletes its saved draft of them
+    (`GraticulaFormFill.discard()`, ADR-362 §5.3), which otherwise came back the next time the record was opened.
+    The line says what the answers stand before: *…to open {record}*, in New *…to start a new response from {record}*,
+    and for a selection cleared *You have unsent answers to {record}. Send or discard them to clear the selection.* It
+    is a labelled group that takes the focus, and is not also put in the live region, which is emptied when the line
+    goes. Beside Discard and Keep it offers **Send answers**, which runs the form's own Submit
+    (`GraticulaFormFill.submit()`), because the line can push the form's Submit below the column's visible bottom.
+    Sending the answers while the line is up says *Changes to {record} were sent. Showing {record}.* — or, with no record
+    waiting, *Changes to {record} were sent.* — and then opens the record that was held back *(INFERRED (yy): "unsent"
+    is an answer the person entered, not one a link filled in; a record opened to read and a form already sent hold
+    none)*. A reader is never given the author's sentences: with no
+    form, no layer, an unpublished form or a layer that cannot be read, the reader is told what it means for them and
+    the builder's canvas keeps the author's sentence. On a dark experience the widget's own title and sentence are drawn
+    light. Inside the frame, a record opened to change or read offers no *Start a new form* and no *Fill in a new form*
+    on its done screen, and a new form whose Drafts button is hidden offers no *Start a new form*, which would keep a
+    draft nobody could reach. *Discard this draft* stays wherever a draft was reopened: in a record it discards the
+    draft and opens the record again as stored.
 
     **A form's page may now be framed by this origin.** Until today `/forms/{id}` refused every frame unless the
     operator named sites in `Graticula:EmbedOrigins` (ADR-362 §5.3), and then admitted only those — so a frame of it in
@@ -520,20 +555,82 @@ read in §4, and grows as each widget is built.
     own embed code allows them.
 
     The builder offers **Survey123** among the data widgets. A new one opens a new response with the five parts every
-    surveyed widget may hide hidden — the commonest single choice, 6 of 20 — and writes `embeds` as all twenty do
-    *(INFERRED (uu))*. Its settings choose the form among the forms of this server the author can see (a search for
-    `type:"Form"`), with one that is not on this server kept and named as such; what it opens (*A new response*, *The
-    selected record, to change it*, *to read it*); the layer its records come from, among the layers of the
-    experience's web maps; for a new response, the field of that layer that fills each of the form's questions (the
-    questions outside a repeat, read from `form.json`, a note left out); and the six parts it may hide — the five above
-    and the fill page's own offer to keep the form on the device. Choosing another form clears the mapping and removes
+    surveyed widget may hide hidden — the commonest single choice, 6 of 20 — and the fill page's offer to keep the form on
+    the device, which inside an experience would offer to keep the form and not the experience; it writes `embeds` as all
+    twenty do *(INFERRED (uu))*. Its settings choose the form among the forms of this server the author can see (a
+    search for `type:"Form"`), with one that is not on this server kept and named as such — and the widget takes the
+    form's title as its name while its name is still the one it was added with; *What it opens* (*A new response*, *The
+    selected record, to change it*, *to read it*); the layer its records come from, among the layers and the tables of
+    the experience's web maps (a form with no location question publishes a table); for a new response, the field of
+    that layer that fills each of the form's questions (the questions outside a repeat, read from `form.json`, a note
+    left out; the object id, the GlobalID and the editor-tracking fields never offered, and the fields whose type holds
+    the question's answer first); and the six parts it may hide. For *Edit* and *View*, a layer that is not the form's
+    own is said under the layer's select, tied to it by `aria-describedby`, with the select marked invalid. Choosing another form clears the mapping and removes
     `selectedSurvey`, which would go on naming the form before; choosing a layer clears the mapping and
     `layerViewInfo`. **Not done:** `embeds` is kept and not read (the reader's full-screen button and what happens on
     submit are the form page's own); `selectedSurveyQuestionFields` and `dsType`, empty or null in every surveyed
     widget, are kept and not read; a mapping into a repeat's questions; a selection made by a map click in an
     experience, which the map widget makes only where the dashboard runtime gives its layers events; opening a record
     by its GlobalID, which `surveyUrl` writes when it has one but the selection does not carry; and a survey on another
-    portal, which is said rather than framed.
+    portal, which is said rather than framed — to a reader as *This survey is on another site and can't be shown here*,
+    the remark that its settings are kept as they came only on the builder's canvas.
+
+    **Reviews.** UX review 48 (ux-designer, 2026-12-18) returned *rework*: one critical and five majors, everything
+    else minor. **Critical:** a Table or a List on the form's layer drew no pick buttons, so *Edit* and *View* could not
+    be reached from the widgets an author would put beside them — repaired with `selectable` above. **Major:** *Records
+    from* listed no web map table; a record sent in the frame left the experience's tables stale; picking another record
+    threw away typed answers without a word; a dark device drew the form dark inside a light experience; and the builder
+    took a layer that is not the form's for *Edit* without a word. Each is repaired as written above. **Minor**, all
+    taken: the reader's sentences written for the author; the empty state as a bare line at the top with no name, now
+    centred under the form's title and naming where to select; Turkish *Opens* read as an address (*Açılacak adres*),
+    now its own sentence, *What it opens* — *Ne açılacak*; `offline` hidden by default; the mapping listing the system
+    fields; the several-selected note, now *2 records are selected. Showing {record}.*; an English question on an Arabic
+    form page reading "?How many trees", now `dir="auto"` on each question's label (ADR-362's page); and the language
+    file's translated `content:` words written in a `<style>` element that the pages' Content-Security-Policy refuses, so
+    in Turkish and Arabic they had stayed English on every page — now a constructed sheet in `document.adoptedStyleSheets`,
+    which the policy does not govern, measured on the home page in Turkish and Arabic with no refusal logged. No finding
+    is disputed. The first round recorded one choice — the focus did not move to the unsent-answers line, so as not to
+    take the reader's place in the table — and the second round reversed it, below.
+
+    The second round of UX review 48 (2026-12-18) found twelve of the fourteen fixed and returned new findings, all
+    taken. **Critical:** *Discard answers* did not discard — the page's saved draft brought the typed answers back with
+    *Your unsent changes to this record were reopened*, and Submit wrote them; the page now deletes that draft when the
+    widget discards. **Major:** the table highlighted the record picked while the form showed the one before, both while
+    the line asked and after Keep (the selection is now put back); the line was ten Shift+Tabs from the table and 43 px
+    above the top of a phone's screen, so the reader's place was already lost and the first round's choice protected
+    nothing (the line now takes the focus, Escape keeps, and focus returns to the form with `preventScroll`, which also
+    stops the 126 px jump a plain `focus()` on the frame caused); the empty state on a dark experience read at 1.08:1
+    and 1.22:1; and an Edit frame offered *Start a new form*, which turned the widget into a new response and spoke of
+    Drafts that `hide=navbar` had hidden. **Minor:** sending while a record waited moved to it without a word; the pick
+    button was an 8 by 28 px digit (now at least 24 px wide, padded); in Arabic the selected row's bar sat mid-row (now
+    at the row's start); the fixed Edit button covered Submit (a page holding a form now keeps its bottom 56 px clear
+    of it, for the people who see it); and three reader states still carried the author's sentences (finding 7, now
+    finished). Checked by
+    `exb_survey_check.py` in English and Arabic, which now also reopens a discarded record, follows the selection through
+    the line, its focus and Escape, measures the dark empty state's contrast and looks for the frame's hidden actions.
+
+    The third round (2026-12-18) found every second-round fix holding, and one new major: round 2 had hidden the
+    page's own *Discard this draft* in every framed page, so a draft reopened in a plain New widget, or in an Edit frame
+    (999 trees against a stored 42), could not be thrown away unless the widget was switching records. It is shown again;
+    in a record it confirms, discards and reopens the record as stored, and in a New frame with Drafts hidden the
+    *Start a new form* that would have kept an unreachable draft is hidden instead. Its minors, all taken: an empty name
+    in *Showing .* after a selection was cleared; the cleared-selection wording, which did not say first before what;
+    the New-mode wording, which said *open*; the line announced twice, as a focused group and from the live region; the
+    line pushing Submit out of view at 1280 by 900 (now **Send answers** on the line); and the focus outline cut at the
+    top at 390 px (`scroll-margin-top`). The script now also discards a reopened draft in a New and an Edit frame and
+    checks the stored record comes back.
+
+    The fourth round (2026-12-18) was a verification round: every third-round item held, and with its first finding
+    fixed the reviewer's verdict is *accept with minors*. That finding was older than the widget: in a record, emptying a
+    stored answer was not a change, so the page kept no draft and said nothing was unsent, and picking another row threw
+    the edit away without the line. A record's answers are now compared with the ones loaded (ADR-362 §5.11). Its
+    minors, all taken: the after-send sentence named the record by the value it was opened with, not the one just sent
+    (now read after the layer is asked again; a new response is not "changes to" its source); after *Discard this
+    draft* the record page said only *Record opened.* with the focus on the page's body (now *Draft discarded. The
+    record is shown as stored.*, and the focus on its first field); a missing answer found by *Send answers* at 390 px
+    scrolled the summary under the frame's top edge (the summary now comes into view at the top first); and a record
+    page offered *Start a new form*, which is no longer offered there (ADR-362 §5.11, INFERRED). Checked by
+    `exb_survey_check.py` (English and Arabic) and `forms_edit_check.py`, both passing.
 
 ## 6. Consequences
 
@@ -792,11 +889,13 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(ww) above, for the owner's confirmation. (rr)–(ww) are §5.34's: a mapping fills a new
+- INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation. (rr)–(yy) are §5.34's: a mapping fills a new
   response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
-  server or not shared with you" (tt); a new widget's defaults and `selectedSurvey` removed on a change of form (uu); a
-  form's page framable by this origin, and the frame not sandboxed (vv); the first of several selected records opened
-  (ww).
+  server or not shared with you" (tt); a new widget's defaults — since UX review 48 with `offline` hidden too — and
+  `selectedSurvey` removed on a change of form (uu); a form's page framable by this origin, and the frame not sandboxed
+  (vv); the first of several selected records opened, and named (ww); the frame's scheme read from the background
+  behind the widget (xx); "unsent" answers are those the person entered, and the record held back opens once they are
+  sent — said first, since UX review 48's second round (yy).
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.

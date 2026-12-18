@@ -1036,7 +1036,8 @@ test("a form's questions a mapping may fill, and whether a layer is the form's o
 });
 
 test("the record a selection names, and a mapping written back", () => {
-  assert.deepEqual(X.surveySelected({ objectIds: [5, 6], idField: "OBJECTID" }), { objectId: 5, count: 2 });
+  assert.deepEqual(X.surveySelected({ objectIds: [5, 6], idField: "OBJECTID", label: "ignored" }), { objectId: 5, count: 2, label: "" }, "several are not named by one");
+  assert.deepEqual(X.surveySelected({ objectIds: [5], label: " Riverside " }), { objectId: 5, count: 1, label: "Riverside" });
   assert.equal(X.surveySelected({ where: "a = 1" }), null, "a filter selects no record");
   assert.equal(X.surveySelected(null), null);
   const c = X.setSurveyMapping({}, [{ field: "A", question: "a" }, { field: "", question: "b" }]);
@@ -1045,4 +1046,80 @@ test("the record a selection names, and a mapping written back", () => {
   assert.ok(X.FIRST_SET.has("survey123"));
   assert.equal(X.iconOf("survey123"), X.ICON.survey);
   assert.equal(X.kindName("survey123"), "Survey123");
+});
+
+// UX review 48 of the Survey123 widget.
+
+test("the frame is told the experience's scheme, as scheme= beside hide=", () => {
+  const FORM = "0123456789abcdef0123456789abcdef";
+  const o = { formId: FORM, mode: "new", hide: ["navbar", "offline"], mapping: [], linked: false };
+  assert.equal(X.surveyUrl(o, null, { scheme: "light" }), `/forms/${FORM}?scheme=light&hide=navbar,offline`);
+  assert.equal(X.surveyUrl(o, null, { scheme: "dark" }), `/forms/${FORM}?scheme=dark&hide=navbar,offline`);
+  assert.equal(X.surveyUrl(o, null, { scheme: "sepia" }), `/forms/${FORM}?hide=navbar,offline`, "only light or dark");
+  assert.equal(X.surveyUrl({ ...o, mode: "edit" }, { objectId: 4 }, { scheme: "light" }), `/forms/${FORM}?mode=edit&objectId=4&scheme=light&hide=navbar,offline`);
+  assert.equal(X.surveyUrl({ ...o, mode: "edit" }, null, { scheme: "light" }), null, "no record: still no form");
+  assert.ok(X.SURVEY_HIDES.includes("offline"));
+});
+
+test("a background colour's scheme, as a browser computes it", () => {
+  assert.equal(X.schemeOf("rgb(255, 255, 255)"), "light");
+  assert.equal(X.schemeOf("rgb(244, 246, 249)"), "light");
+  assert.equal(X.schemeOf("rgb(15, 20, 28)"), "dark");
+  assert.equal(X.schemeOf("rgba(23, 29, 39, 0.9)"), "dark");
+  assert.equal(X.schemeOf("rgb(21 101 216 / 50%)"), "dark", "a mid blue is dark enough for white text");
+  assert.equal(X.schemeOf("color(srgb 0.95 0.96 0.97)"), "light");
+  assert.equal(X.schemeOf("color(srgb 0.1 0.1 0.12)"), "dark");
+  assert.equal(X.schemeOf("rgba(0, 0, 0, 0)"), null, "transparent: look behind it");
+  assert.equal(X.schemeOf("transparent"), null);
+  assert.equal(X.schemeOf(""), null);
+  assert.equal(X.schemeOf(null), null);
+});
+
+test("a mapping offers no system field, and the fields that hold the answer first", () => {
+  const info = { objectIdField: "OBJECTID", globalIdField: "GlobalID",
+    editFieldsInfo: { creationDateField: "CreationDate", creatorField: "Creator", editDateField: "EditDate", editorField: "Editor" },
+    fields: [
+      { name: "OBJECTID", type: "esriFieldTypeOID" }, { name: "GlobalID", type: "esriFieldTypeGlobalID" },
+      { name: "site", alias: "Site", type: "esriFieldTypeString" }, { name: "trees", type: "esriFieldTypeInteger" },
+      { name: "height", type: "esriFieldTypeDouble" }, { name: "seen", type: "esriFieldTypeDate" },
+      { name: "created_user", type: "esriFieldTypeString" }, { name: "created_date", type: "esriFieldTypeDate" },
+      { name: "last_edited_user", type: "esriFieldTypeString" }, { name: "last_edited_date", type: "esriFieldTypeDate" },
+      { name: "CreationDate", type: "esriFieldTypeDate" }, { name: "Editor", type: "esriFieldTypeString" },
+      { name: "Shape", type: "esriFieldTypeGeometry" },
+    ] };
+  const names = type => X.surveyMapFields(info, type).map(f => f.name);
+  assert.deepEqual(names(""), ["site", "trees", "height", "seen"], "the layer's order, none of its bookkeeping");
+  assert.deepEqual(names("integer"), ["trees", "site", "height", "seen"]);
+  assert.deepEqual(names("decimal"), ["trees", "height", "site", "seen"], "each group in the layer's order");
+  assert.deepEqual(names("date"), ["seen", "site", "trees", "height"]);
+  assert.deepEqual(names("text"), ["site", "trees", "height", "seen"]);
+  assert.deepEqual(names("geopoint"), ["site", "trees", "height", "seen"], "a type no field holds: the layer's order");
+  assert.equal(X.surveyMapFields(info, "text")[0].alias, "Site");
+  assert.deepEqual(X.surveyMapFields(null, "text"), []);
+  assert.deepEqual(X.surveyMapFields({ fields: [{ name: "objectid", type: "esriFieldTypeInteger" }, { name: "a", type: "esriFieldTypeString" }] }, "").map(f => f.name), ["a"],
+    "objectid by name, whatever its type");
+});
+
+test("a table or a list on the layer a Survey123 widget follows lets its rows be picked; a web map's table resolves too", () => {
+  const base = sw => X.read({
+    dataSources: { ds1: { id: "ds1", type: "WEB_MAP", itemId: "map0001" } },
+    pages: { p: { id: "p", layout: { LARGE: "l" } } }, layouts: { l: { type: "FIXED", content: {} } },
+    widgets: {
+      tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+      li: { id: "li", uri: "widgets/common/list/", useDataSources: [{ dataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }], config: {} },
+      other: { id: "other", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-2", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+      ...(sw ? { sv: sw } : {}),
+    },
+  });
+  const use = [{ dataSourceId: "ds1-tbl-1", mainDataSourceId: "ds1-tbl-1", rootDataSourceId: "ds1" }];
+  const FORM = "0123456789abcdef0123456789abcdef";
+  const picked = sw => Object.fromEntries(X.toDashboard(base(sw)).raw.desktopView.widgets.map(w => [w.id, !!w.selectable]));
+  assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "edit" } }), { tb: true, li: true, other: false });
+  assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "view" } }), { tb: true, li: true, other: false });
+  assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "new", fieldQuestionMapping: [{ field: "a", question: "a" }], activeLinkData: true } }),
+    { tb: true, li: true, other: false }, "a new response filled from the selected record");
+  assert.deepEqual(picked({ id: "sv", uri: "widgets/survey123/", useDataSources: use, config: { surveyItemId: FORM, mode: "new" } }), { tb: false, li: false, other: false },
+    "a new response that reads nothing from the layer");
+  assert.deepEqual(picked(null), { tb: false, li: false, other: false });
+  assert.deepEqual(X.layerSource(base(null), use[0]), { type: "layerDataSource", itemId: "map0001", layerId: "tbl-1" }, "a table's id is read as a layer's");
 });

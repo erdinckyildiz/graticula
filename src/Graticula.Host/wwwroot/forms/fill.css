@@ -46,6 +46,51 @@
   }
 }
 
+/* scheme=light|dark (ADR-362 §5.3): the page as light or dark as the page that frames it, whatever the device prefers —
+   an experience's Survey123 widget writes it, so a light experience does not hold a dark form (UX review 48). The same
+   two sets as above; the attribute's selector outweighs :root, so it wins inside the media query too. */
+:root[data-scheme="light"] {
+  --paper: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #f1f4f8;
+  --ink: #101826;
+  --muted: #566275;
+  --rule: #d5dce6;
+  --control-edge: #7e889a;
+  --accent: #1565d8;
+  --accent-ink: #1257c2;
+  --accent-soft: #e8f0fe;
+  --on-accent: #ffffff;
+  --ok: #1c7d4d;
+  --ok-soft: #e6f4ec;
+  --warn: #8a5a08;
+  --warn-soft: #fdf2e0;
+  --alert: #a5342a;
+  --alert-soft: #fceceb;
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  --paper: #0f141c;
+  --surface: #171d27;
+  --surface-2: #1e2532;
+  --ink: #e8ecf3;
+  --muted: #a3adbd;
+  --rule: #2f3846;
+  --control-edge: #6f7a8c;
+  --accent: #5b9bff;
+  --accent-ink: #8db8ff;
+  --accent-soft: #1b2a44;
+  --on-accent: #0b1220;
+  --ok: #6fd19c;
+  --ok-soft: #14291e;
+  --warn: #f0c060;
+  --warn-soft: #2d2412;
+  --alert: #ff8f84;
+  --alert-soft: #331a18;
+  color-scheme: dark;
+}
+
 [hidden] { display: none !important; }
 
 * { box-sizing: border-box; }
@@ -365,6 +410,14 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 /* Link parameters (ADR-287 §5.10): hide=header|navbar|offline. The title stays for screen readers. */
 .hide-header #form-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hide-navbar .bar-tools { display: none; }
+/* Framed by an experience of this server (ADR-361 §5.34): the widget owns Discard and which record is shown. */
+/* A record opened to change or read offers no new form; a new form whose Drafts button is hidden offers no "start a new
+   form", which would keep a draft nobody can reach. Discard this draft stays: it is the only way to drop a draft that
+   was reopened (UX review 48, round 3). */
+.framed-record #draft-new, .framed-record #new-form, .framed-here.hide-navbar #draft-new { display: none; }
+/* A record opened by its link, framed or not, offers no "Start a new form": it turned an edit page into a new response
+   under a mode=edit address and left the record's draft behind (UX review 48, round 4; ADR-362 §5.11, INFERRED). */
+.link-record #draft-new { display: none; }
 .hide-offline #offline-panel { display: none; }
 /* The parts step 1 added, hidden by an embed's hide= (ADR-362 §5.3). The header's picture goes with its title; with the
    bar's tools gone too, the bar keeps only the title for screen readers, and takes no room. */

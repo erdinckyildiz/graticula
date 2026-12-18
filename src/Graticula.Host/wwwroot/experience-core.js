@@ -1655,10 +1655,11 @@
    * The address of a form's page for a widget and the record it has, `{ objectId, globalId, attributes }` or null
    * (ADR-362 §5.11): `mode=edit` or `mode=view` with the record's GlobalID, else its object id — null when there is no
    * record, as the page would open an empty form; for `new`, the mapped fields' values as `field:<question>=` where the
-   * mapping is on and a record is selected (INFERRED (rr)); and `hide=`. Values are the layer's, written as text; a
-   * value that is empty or not a plain value fills nothing.
+   * mapping is on and a record is selected (INFERRED (rr)); `scheme=light|dark`, the experience's own, where it is given
+   * (ADR-362 §5.3, UX review 48); and `hide=`. Values are the layer's, written as text; a value that is empty or not a
+   * plain value fills nothing.
    */
-  function surveyUrl(options, record = null) {
+  function surveyUrl(options, record = null, page = {}) {
     const o = isObject(options) ? options : {};
     if (!ITEM_ID.test(String(o.formId || ""))) return null;
     const r = isObject(record) ? record : null;
@@ -1677,6 +1678,8 @@
         parts.push(`field:${encodeURIComponent(m.question)}=${encodeURIComponent(String(v))}`);
       }
     }
+    const scheme = isObject(page) ? page.scheme : null;
+    if (scheme === "light" || scheme === "dark") put("scheme", scheme);
     const hide = (Array.isArray(o.hide) ? o.hide : []).filter(p => SURVEY_HIDES.includes(p));
     if (hide.length) parts.push(`hide=${hide.join(",")}`);
     return `/forms/${String(o.formId).toLowerCase()}${parts.length ? `?${parts.join("&")}` : ""}`;
@@ -1723,10 +1726,69 @@
     return !!top && ["url", "inboxUrl", "submitUrl"].some(k => typeof top[k] === "string" && bareLayerUrl(top[k], origin) === want);
   }
 
-  /** The record a selection names, `{ objectId }`, or null: its first object id, where it names them. */
+  /**
+   * The record a selection names, `{ objectId, count, label }`, or null: its first object id, where it names them, how
+   * many it names, and the name the selection gave it (a row picked alone is named by its display field; several are not).
+   */
   function surveySelected(selection) {
     const ids = isObject(selection) && Array.isArray(selection.objectIds) ? selection.objectIds.filter(v => v !== null && v !== undefined && v !== "") : [];
-    return ids.length ? { objectId: ids[0], count: ids.length } : null;
+    if (!ids.length) return null;
+    const label = ids.length === 1 && typeof selection.label === "string" ? selection.label.trim() : "";
+    return { objectId: ids[0], count: ids.length, label };
+  }
+
+  /**
+   * "light" or "dark" for a background colour as a browser computes it — `rgb()`, `rgba()` or `color(srgb …)` — by its
+   * relative luminance against 0.179, where black and white text contrast with it equally; null for one that is
+   * transparent or cannot be read, so that the caller looks at what is behind it. The Survey123 widget's frame is told
+   * the experience's scheme with it (ADR-362 §5.3, UX review 48).
+   */
+  function schemeOf(colour) {
+    const text = String(colour || "").trim().toLowerCase();
+    let rgb = null, alpha = 1;
+    let m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(text);
+    if (m) { rgb = [m[1], m[2], m[3]].map(Number).map(v => v / 255); if (m[4] !== undefined) alpha = Number(m[4]) / (m[5] ? 100 : 1); }
+    m = rgb ? null : /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+)(%?))?\s*\)$/.exec(text);
+    if (m) { rgb = [m[1], m[2], m[3]].map(Number); if (m[4] !== undefined) alpha = Number(m[4]) / (m[5] ? 100 : 1); }
+    if (!rgb || rgb.some(v => !Number.isFinite(v)) || !(alpha > 0)) return null;
+    const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const y = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+    return y < 0.179 ? "dark" : "light";
+  }
+
+  /** Field names a mapping never offers: the layer's own bookkeeping, which no answer fills (UX review 48). */
+  const SURVEY_SYSTEM_FIELDS = new Set(["objectid", "oid", "fid", "globalid", "created_user", "created_date", "last_edited_user", "last_edited_date"]);
+  const SURVEY_FIELD_FITS = {
+    integer: ["esriFieldTypeSmallInteger", "esriFieldTypeInteger", "esriFieldTypeBigInteger"],
+    decimal: ["esriFieldTypeDouble", "esriFieldTypeSingle", "esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeBigInteger"],
+    range: ["esriFieldTypeDouble", "esriFieldTypeSingle", "esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeBigInteger"],
+    date: ["esriFieldTypeDate", "esriFieldTypeDateOnly", "esriFieldTypeTimestampOffset"],
+    datetime: ["esriFieldTypeDate", "esriFieldTypeTimestampOffset"],
+    time: ["esriFieldTypeTimeOnly", "esriFieldTypeString"],
+    text: ["esriFieldTypeString", "esriFieldTypeGUID"],
+    select_one: ["esriFieldTypeString", "esriFieldTypeInteger", "esriFieldTypeSmallInteger"],
+    select_multiple: ["esriFieldTypeString"],
+    barcode: ["esriFieldTypeString"], hidden: ["esriFieldTypeString"], email: ["esriFieldTypeString"],
+  };
+
+  /**
+   * The fields of a layer a mapping offers for one question, `{ name, alias, type }` from the layer's JSON: never the
+   * object id, the GlobalID, the editor tracking fields (by name, and as the layer's `editFieldsInfo` names them) or a
+   * shape; the fields whose type holds the question's answer first, each group in the layer's order (UX review 48).
+   */
+  function surveyMapFields(info, questionType) {
+    const i = isObject(info) ? info : {};
+    const skip = new Set(SURVEY_SYSTEM_FIELDS);
+    for (const v of [i.objectIdField, i.globalIdField, ...(isObject(i.editFieldsInfo) ? Object.values(i.editFieldsInfo) : [])]) {
+      if (typeof v === "string" && v) skip.add(v.toLowerCase());
+    }
+    const never = ["esriFieldTypeGeometry", "esriFieldTypeOID", "esriFieldTypeGlobalID", "esriFieldTypeBlob", "esriFieldTypeRaster", "esriFieldTypeXML"];
+    const all = (Array.isArray(i.fields) ? i.fields : []).filter(f => isObject(f) && typeof f.name === "string" && f.name
+      && !never.includes(f.type) && !skip.has(f.name.toLowerCase()));
+    const fits = SURVEY_FIELD_FITS[String(questionType || "").toLowerCase()] || null;
+    if (!fits) return all.map(f => ({ name: f.name, alias: typeof f.alias === "string" && f.alias ? f.alias : f.name, type: f.type }));
+    const first = all.filter(f => fits.includes(f.type)), rest = all.filter(f => !fits.includes(f.type));
+    return [...first, ...rest].map(f => ({ name: f.name, alias: typeof f.alias === "string" && f.alias ? f.alias : f.name, type: f.type }));
   }
 
   /** The configuration written back for a mapping chosen in the builder: the pairs, and the link on when there are any. */
@@ -1841,6 +1903,25 @@
       }
     }
     for (const w of widgets) { const events = dashboardEvents(acts.get(w.id)); if (events.length) w.events = events; }
+    // A table or a list reading the layer a Survey123 widget opens records of, or fills a new response from, lets its
+    // rows be picked even with no action of its own: picking one is how a record reaches the form (UX review 48). The
+    // runtime makes a widget's rows pickable where it is the source of an action, or where it says `selectable`.
+    const followed = new Set();
+    for (const sw of Object.values(model.widgets)) {
+      if (!isObject(sw) || kindOf(sw.uri) !== "survey123") continue;
+      const o = surveyOptions(sw);
+      if (!o.use || !(o.mode === "edit" || o.mode === "view" || o.linked)) continue;
+      const s = layerSource(model, o.use);
+      if (s) followed.add(JSON.stringify(s));
+    }
+    if (followed.size) {
+      for (const w of widgets) {
+        if (w.type !== "tableWidget" && w.type !== "listWidget") continue;
+        const mw = model.widgets[w.id];
+        const s = mw ? layerSource(model, useOf(mw)) : null;
+        if (s && followed.has(JSON.stringify(s))) w.selectable = true;
+      }
+    }
     // A Filter widget's layers, each a source that nothing draws, filtering every widget reading that layer (format §5.3).
     const filters = new Map();
     for (const [id, w] of Object.entries(model.widgets)) {
@@ -2125,7 +2206,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

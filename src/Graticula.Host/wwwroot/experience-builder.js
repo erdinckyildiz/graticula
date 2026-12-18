@@ -132,9 +132,10 @@
       case "arcgis/elevation-profile": return { configInfo: {}, generalSettings: { allowExport: true, buttonStyle: "ICONTEXT", isDrawToolActive: false,
         isSelectToolActive: false, keepResultsWhenClosed: true, showAxisTitles: true, showGridAxis: true, showLegend: true }, useMapWidget: true };
       case "common/edit": return { editMode: "GEOMETRY", layersConfig: [], description: "", noDataMessage: "" };
-      // A new response, the five parts every surveyed widget may hide hidden, and `embeds` as all twenty write it
-      // (format §5.25, INFERRED (uu)); the form is chosen in its settings.
-      case "survey123": return { surveyItemId: "", portalUrl: "", embeds: ["fullScreen", "onSubmitted"], hides: ["navbar", "header", "description", "footer", "theme"],
+      // A new response, the five parts every surveyed widget may hide hidden and the form page's offer to keep the form
+      // on the device, which inside an experience offers to keep the form and not the experience (UX review 48), and
+      // `embeds` as all twenty write it (format §5.25, INFERRED (uu)); the form is chosen in its settings.
+      case "survey123": return { surveyItemId: "", portalUrl: "", embeds: ["fullScreen", "onSubmitted"], hides: ["navbar", "header", "description", "footer", "theme", "offline"],
         mode: "new", fieldQuestionMapping: [], activeLinkData: false, selectedSurveyQuestionFields: [] };
       case "arcgis/directions": return { routeConfig: { presetStart: null, presetEnd: null }, searchConfig: { dataConfig: [] } };
       case "arcgis/map-layers": return { useMapWidget: true };
@@ -1703,10 +1704,11 @@
     const o = X.surveyOptions(w);
     const fresh = o.mode === "new";
     return field("xbSetSvForm", "Form", `<select id="xbSetSvForm"><option value="">${h(t("Loading the forms…"))}</option></select>`, "A form of this server. A reader who may not open it is told so.")
-      + field("xbSetSvMode", "Opens", `<select id="xbSetSvMode">${options([["new", t("A new response")], ["edit", t("The selected record, to change it")], ["view", t("The selected record, to read it")]], o.mode)}</select>`)
+      + field("xbSetSvMode", "What it opens", `<select id="xbSetSvMode">${options([["new", t("A new response")], ["edit", t("The selected record, to change it")], ["view", t("The selected record, to read it")]], o.mode)}</select>`)
       + field("xbSetSvLayer", "Records from", `<select id="xbSetSvLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`,
         fresh ? "A record selected in this layer fills the answers chosen below. With no layer, every response starts empty."
           : "The record selected in this layer, in a table, a list or by a Select widget, is opened. It must be the form's own layer.")
+      + (fresh ? "" : `<p class="xbFieldError" id="xbSetSvLayerErr" hidden></p>`)
       + (fresh ? `<fieldset class="xbWhen" id="xbSetSvMap"><legend>${h(t("Answers filled from the selected record"))}</legend><p class="xbHint">${h(t("Loading the questions…"))}</p></fieldset>` : "")
       + `<fieldset class="xbWhen"><legend>${h(t("Hidden in the widget"))}</legend>${X.SURVEY_HIDES.map(p =>
         `<label class="xbCheck"><input type="checkbox" data-sv-hide="${h(p)}"${o.hide.includes(p) ? " checked" : ""}> ${h(t(SURVEY_HIDE_NAMES[p]))}</label>`).join("")}</fieldset>`;
@@ -1717,10 +1719,12 @@
     const c = w.config;
     const again = id => { drawSettings(); $(id)?.focus(); };
     const formSel = $("xbSetSvForm");
+    let forms = [];
     page.api("/sharing/rest/search", { f: "json", q: 'type:"Form"', num: 100, sortField: "title", sortOrder: "asc" }).then(found => {
       if ($("xbSetSvForm") !== formSel) return;
       const o = X.surveyOptions(w);
       const list = ((found && found.results) || []).filter(x => x && typeof x.id === "string");
+      forms = list;
       const known = list.some(x => x.id.toLowerCase() === o.formId.toLowerCase());
       formSel.innerHTML = options([["", t(list.length ? "Choose a form" : "No form can be chosen yet. Make one in Forms first.")],
         ...(o.formId && !known ? [[o.formId, t("A survey that is not on this server ({0})", o.formId)]] : []),
@@ -1729,7 +1733,15 @@
       if ($("xbSetSvForm") === formSel) formSel.innerHTML = `<option value="">${h(t("The forms could not be listed."))}</option>`;
     });
     // Another form: its questions are other ones, and the older shape's copy of the survey named the one before (INFERRED (uu)).
-    on("xbSetSvForm", "change", el => { c.surveyItemId = el.value; c.portalUrl = ""; delete c.selectedSurvey; X.setSurveyMapping(c, []); });
+    on("xbSetSvForm", "change", el => {
+      // The widget is named by its form while its name is still the one it was added with, or the last form's title
+      // (UX review 48): a reader's screen reader names the group by it.
+      const titleOf = id => ((forms.find(x => x.id.toLowerCase() === String(id || "").toLowerCase()) || {}).title || "");
+      const was = titleOf(c.surveyItemId), now = titleOf(el.value);
+      const label = typeof w.label === "string" ? w.label.trim() : "";
+      if (now && (!label || /^Survey123(?: \d+)?$/.test(label) || label === authored("Survey123") || (was && label === was))) w.label = now;
+      c.surveyItemId = el.value; c.portalUrl = ""; delete c.selectedSurvey; X.setSurveyMapping(c, []);
+    });
     formSel.addEventListener("change", () => again("xbSetSvForm"));
     on("xbSetSvMode", "change", el => { c.mode = el.value; });
     $("xbSetSvMode").addEventListener("change", () => again("xbSetSvMode"));
@@ -1739,7 +1751,8 @@
       changed("");
     });
     const layerSel = $("xbSetSvLayer");
-    layerChoices().then(async choices => {
+    // A form without a location question publishes a table, which a web map holds in `tables` (UX review 48).
+    layerChoices({ tables: true }).then(async choices => {
       if ($("xbSetSvLayer") !== layerSel) return;
       const o = X.surveyOptions(w);
       const now = o.use ? o.use.dataSourceId : "";
@@ -1756,8 +1769,47 @@
         changed("");
         again("xbSetSvLayer");
       });
+      await checkSurveyLayer(w, choices);
       await fillSurveyMap(w, choices, before);
     });
+  }
+
+  /**
+   * Edit and view open a record of the form's own layer: another layer's would open a different record, or none. The
+   * builder says so where the layer is chosen, tied to it, rather than leaving the reader to find out (UX review 48).
+   */
+  async function checkSurveyLayer(w, choices) {
+    const err = $("xbSetSvLayerErr"), sel = $("xbSetSvLayer");
+    if (!err || !sel) return;
+    const o = X.surveyOptions(w);
+    const pick = o.use ? choices.find(x => `${x.dsId}-${x.layerId}` === o.use.dataSourceId) : null;
+    let bad = "";
+    if (pick && X.surveyWhere(o, location.origin) === "ask") {
+      let client = null;
+      try { client = await page.api(`/forms/${encodeURIComponent(o.formId.toLowerCase())}/form.json`); } catch { client = null; }
+      if ($("xbSetSvLayerErr") !== err) return;
+      if (client && !client.publication) bad = t("This form is not published yet, so it has no records to open.");
+      else if (client && !X.surveyLayerMatches(client.publication, pick.url, location.origin)) {
+        bad = t("This layer is not the form's own, so its records cannot be opened in the form. Choose the layer the form's responses are in.");
+      }
+    }
+    err.textContent = bad;
+    err.hidden = !bad;
+    if (bad) sel.setAttribute("aria-invalid", "true"); else sel.removeAttribute("aria-invalid");
+    sel.setAttribute("aria-describedby", bad ? "xbSetSvLayerErr xbSetSvLayer-hint" : "xbSetSvLayer-hint");
+  }
+
+  /**
+   * The fields offered for one question: the layer's own, the type that holds its answer first (UX review 48). A field
+   * already mapped that the list leaves out (an older mapping to a system field) is kept, so that it is not lost unseen.
+   */
+  function surveyFieldsFor(info, type, mappedName, all) {
+    const list = X.surveyMapFields(info, type);
+    if (mappedName && !list.some(f => f.name === mappedName)) {
+      const raw = ((info && info.fields) || []).find(f => f && f.name === mappedName);
+      if (raw) list.push({ name: raw.name, alias: raw.alias || raw.name, type: raw.type });
+    }
+    return list.length || !all ? list : all;
   }
 
   /** A new response's mapping: a row for each of the form's questions, choosing the field of the layer that fills it. */
@@ -1776,14 +1828,14 @@
     const info = await layerInfo(pick.url);
     if ($("xbSetSvMap") !== box) return;
     const questions = X.surveyQuestions(client);
-    const fields = ((info && info.fields) || []).filter(f => f && f.name && f.type !== "esriFieldTypeGeometry");
+    const fields = X.surveyMapFields(info, "");
     if (!client || !questions.length) {
       box.innerHTML = `${legend}<p class="xbHint">${h(t(client ? "This form has no question an answer can be filled into." : "The form's questions could not be read."))}</p>`;
       return;
     }
     const mapped = new Map(o.mapping.map(m => [m.question, m.field]));
     box.innerHTML = legend + questions.map((q, i) => `<div class="xbField"><label for="xbSvQ${i}" translate="no">${h(q.label)}</label>`
-      + `<select id="xbSvQ${i}" data-sv-q="${h(q.name)}">${options([["", t("Not filled")], ...fields.map(f => [f.name, f.alias || f.name])], mapped.get(q.name) || "")}</select></div>`).join("")
+      + `<select id="xbSvQ${i}" data-sv-q="${h(q.name)}">${options([["", t("Not filled")], ...surveyFieldsFor(info, q.type, mapped.get(q.name), fields).map(f => [f.name, f.alias || f.name])], mapped.get(q.name) || "")}</select></div>`).join("")
       + `<p class="xbHint">${h(t("Each answer is filled from the field chosen for it when a reader has selected a record. The reader can still change it."))}</p>`;
     for (const sel of box.querySelectorAll("[data-sv-q]")) sel.addEventListener("change", () => {
       before();
@@ -1935,8 +1987,11 @@
     return layerInfoCache.get(url);
   };
 
-  /** Every layer of every web map the experience's maps show, as `{ dsId, layerId, label, url }`. */
-  async function layerChoices() {
+  /**
+   * Every layer of every web map the experience's maps show, as `{ dsId, layerId, label, url }`; with `tables`, the web
+   * maps' tables too, keyed the same way (a Survey123 widget's records may be in one: UX review 48).
+   */
+  async function layerChoices(options = {}) {
     const out = [];
     for (const ds of Object.values(raw().dataSources || {})) {
       if (!ds || ds.type !== "WEB_MAP" || !ds.itemId) continue;
@@ -1949,6 +2004,7 @@
         }
       };
       walk(wm && wm.operationalLayers, "");
+      if (options.tables) walk(wm && Array.isArray(wm.tables) ? wm.tables : [], "");
     }
     return out;
   }
