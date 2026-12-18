@@ -291,7 +291,7 @@
     "arcgis/arcgis-map", "arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search",
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
-    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile",
+    "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -332,6 +332,7 @@
     print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    survey: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
   });
 
@@ -353,7 +354,7 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -424,7 +425,7 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -1588,6 +1589,154 @@
     return String(template || "").replace(/\{([^{}]+)\}/g, (_, n) => value(n)).trim();
   }
 
+  // ------------------------------------------------------------------------------------------- survey123
+
+  /**
+   * The parts of a form's page a Survey123 widget may hide (format §5.25): the five Experience Builder writes in `hides`,
+   * and the fill page's own `offline` — the same list the page reads from `hide=` (forms/fill.js, ADR-362 §5.3).
+   */
+  const SURVEY_HIDES = Object.freeze(["navbar", "header", "description", "footer", "theme", "offline"]);
+  const SURVEY_MODES = Object.freeze(["new", "edit", "view"]);
+  const ITEM_ID = /^[0-9a-f]{32}$/i;
+
+  /**
+   * A Survey123 widget's choices (format §5.25): the form (`surveyItemId`, else the older `selectedSurvey`'s id), the
+   * portal named, the mode (`new` where it names none or one this page does not know), the parts hidden, the field to
+   * question mapping and whether it is on (`activeLinkData`, off only where it says `false`), and the layer whose
+   * selected record it reads — its data source, else the map layer `layerViewInfo` names.
+   */
+  function surveyOptions(widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const s = isObject(c.selectedSurvey) ? c.selectedSurvey : {};
+    const formId = [c.surveyItemId, s.id, s.value].find(v => typeof v === "string" && v.trim()) || "";
+    const mode = typeof c.mode === "string" && SURVEY_MODES.includes(c.mode.trim().toLowerCase()) ? c.mode.trim().toLowerCase() : "new";
+    const hide = [];
+    for (const p of Array.isArray(c.hides) ? c.hides : []) {
+      const part = typeof p === "string" ? p.trim().toLowerCase() : "";
+      if (SURVEY_HIDES.includes(part) && !hide.includes(part)) hide.push(part);
+    }
+    const mapping = [];
+    for (const m of Array.isArray(c.fieldQuestionMapping) ? c.fieldQuestionMapping : []) {
+      if (!isObject(m) || typeof m.field !== "string" || typeof m.question !== "string" || !m.field.trim() || !m.question.trim()) continue;
+      if (!mapping.some(x => x.question === m.question.trim())) mapping.push({ field: m.field.trim(), question: m.question.trim() });
+    }
+    const lvi = isObject(c.layerViewInfo) ? c.layerViewInfo : null;
+    const use = (Array.isArray(widget && widget.useDataSources) ? widget.useDataSources : []).find(u => isObject(u) && u.dataSourceId)
+      || (lvi && typeof lvi.datasourceId === "string" && lvi.datasourceId
+        ? { dataSourceId: lvi.datasourceId, mainDataSourceId: lvi.datasourceId, ...(typeof lvi.rootDatasourceId === "string" ? { rootDataSourceId: lvi.rootDatasourceId } : {}) } : null);
+    return { formId: formId.trim(), portalUrl: typeof c.portalUrl === "string" ? c.portalUrl.trim() : "", mode, hide, mapping,
+      linked: mapping.length > 0 && c.activeLinkData !== false, use: use || null,
+      title: typeof s.title === "string" ? s.title : typeof s.label === "string" ? s.label : "" };
+  }
+
+  /**
+   * Where a widget's form is: `none` when it names none; `elsewhere` when its portal is another site's or its id is not
+   * an item id of the kind this server gives (an ArcGIS Online survey copied in keeps its portal's id); else `ask`, and
+   * this server is asked for it — a 404 there is the same answer, as it does not say whether the form exists.
+   */
+  function surveyWhere(options, origin) {
+    const o = isObject(options) ? options : {};
+    if (!o.formId) return "none";
+    if (o.portalUrl) {
+      try { if (new URL(o.portalUrl, origin).origin !== new URL(origin).origin) return "elsewhere"; } catch (e) { return "elsewhere"; }
+    }
+    return ITEM_ID.test(o.formId) ? "ask" : "elsewhere";
+  }
+
+  /** An attribute by name, as a layer's answer spells it or in another case. */
+  function attributeOf(attributes, name) {
+    const a = isObject(attributes) ? attributes : {};
+    if (Object.prototype.hasOwnProperty.call(a, name)) return a[name];
+    const k = Object.keys(a).find(x => x.toLowerCase() === String(name).toLowerCase());
+    return k === undefined ? undefined : a[k];
+  }
+
+  /**
+   * The address of a form's page for a widget and the record it has, `{ objectId, globalId, attributes }` or null
+   * (ADR-362 §5.11): `mode=edit` or `mode=view` with the record's GlobalID, else its object id — null when there is no
+   * record, as the page would open an empty form; for `new`, the mapped fields' values as `field:<question>=` where the
+   * mapping is on and a record is selected (INFERRED (rr)); and `hide=`. Values are the layer's, written as text; a
+   * value that is empty or not a plain value fills nothing.
+   */
+  function surveyUrl(options, record = null) {
+    const o = isObject(options) ? options : {};
+    if (!ITEM_ID.test(String(o.formId || ""))) return null;
+    const r = isObject(record) ? record : null;
+    const parts = [];
+    const put = (k, v) => parts.push(`${k}=${encodeURIComponent(v)}`);
+    if (o.mode === "edit" || o.mode === "view") {
+      const g = r && typeof r.globalId === "string" ? /^\s*\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?\s*$/i.exec(r.globalId) : null;
+      const n = r && r.objectId !== null && r.objectId !== undefined && /^\s*\d{1,15}\s*$/.test(String(r.objectId)) ? Number(r.objectId) : null;
+      if (!g && n === null) return null;
+      put("mode", o.mode);
+      if (g) put("globalId", `{${g[1].toUpperCase()}}`); else put("objectId", String(n));
+    } else if (o.linked && r) {
+      for (const m of Array.isArray(o.mapping) ? o.mapping : []) {
+        const v = attributeOf(r.attributes, m.field);
+        if (v === null || v === undefined || typeof v === "object" || String(v) === "") continue;
+        parts.push(`field:${encodeURIComponent(m.question)}=${encodeURIComponent(String(v))}`);
+      }
+    }
+    const hide = (Array.isArray(o.hide) ? o.hide : []).filter(p => SURVEY_HIDES.includes(p));
+    if (hide.length) parts.push(`hide=${hide.join(",")}`);
+    return `/forms/${String(o.formId).toLowerCase()}${parts.length ? `?${parts.join("&")}` : ""}`;
+  }
+
+  /**
+   * The questions of a form a mapping may fill, from its `form.json` (`{ title, form }`), in the form's order: every
+   * question outside a repeat — a `field:` parameter fills the form's own questions, not a repeat's rows — but a note,
+   * which holds no answer. Each as `{ name, label, type }`, the label in the form's default language.
+   */
+  function surveyQuestions(client) {
+    const form = isObject(client) && isObject(client.form) ? client.form : {};
+    const lang = typeof form.defaultLanguage === "string" ? form.defaultLanguage : "";
+    const text = labels => {
+      if (!isObject(labels)) return "";
+      const v = labels[lang] ?? labels[""] ?? labels.default ?? Object.values(labels).find(x => typeof x === "string" && x.trim());
+      return typeof v === "string" ? v.replace(/<[^>]+>/g, "").trim() : "";
+    };
+    const out = [];
+    const walk = body => {
+      for (const n of Array.isArray(body) ? body : []) {
+        if (!isObject(n)) continue;
+        if (n.kind === "group") walk(n.body);
+        else if (n.kind === "question" && typeof n.name === "string" && n.name && n.type !== "note") out.push({ name: n.name, label: text(n.labels) || n.name, type: String(n.type || "") });
+      }
+    };
+    walk(isObject(form.root) ? form.root.body : null);
+    return out;
+  }
+
+  /** An address as a layer is compared: absolute, without a query or a closing slash, in lower case. */
+  function bareLayerUrl(url, origin) {
+    try { const u = new URL(String(url || ""), origin); return `${u.origin}${u.pathname}`.replace(/\/+$/, "").toLowerCase(); } catch (e) { return ""; }
+  }
+
+  /**
+   * Whether a layer is the one a form's submissions are in, so that a record selected there may be opened in it: the
+   * publication's top layer (`url`), the Inbox's view of it (`inboxUrl`) or the layer it submits through (`submitUrl`).
+   */
+  function surveyLayerMatches(publication, url, origin) {
+    const want = bareLayerUrl(url, origin);
+    if (!want || !isObject(publication)) return false;
+    const top = (Array.isArray(publication.layers) ? publication.layers : []).find(l => isObject(l) && !l.repeat);
+    return !!top && ["url", "inboxUrl", "submitUrl"].some(k => typeof top[k] === "string" && bareLayerUrl(top[k], origin) === want);
+  }
+
+  /** The record a selection names, `{ objectId }`, or null: its first object id, where it names them. */
+  function surveySelected(selection) {
+    const ids = isObject(selection) && Array.isArray(selection.objectIds) ? selection.objectIds.filter(v => v !== null && v !== undefined && v !== "") : [];
+    return ids.length ? { objectId: ids[0], count: ids.length } : null;
+  }
+
+  /** The configuration written back for a mapping chosen in the builder: the pairs, and the link on when there are any. */
+  function setSurveyMapping(config, pairs) {
+    const list = (Array.isArray(pairs) ? pairs : []).filter(p => isObject(p) && p.field && p.question).map(p => ({ field: String(p.field), question: String(p.question) }));
+    config.fieldQuestionMapping = list;
+    config.activeLinkData = list.length > 0;
+    return config;
+  }
+
   /**
    * The tables and lists that read one layer of a web map, by id: what a Select widget's selection on that layer is
    * shared with (ADR-361 §5.12), as Experience Builder shares a selection with every widget of the same data source.
@@ -1976,7 +2125,7 @@
 
   const api = {
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

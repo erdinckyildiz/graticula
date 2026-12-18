@@ -474,6 +474,21 @@ flag, in every one. The units are `""` in 50 and `feet` in 1. `generalSettings` 
 buttonStyle, isDrawToolActive (true in 11), isSelectToolActive (true in 2), showAxisTitles, showGridAxis,
 showLegend, keepResultsWhenClosed }`.
 
+### 5.25 Survey123 (`survey123`)
+
+20 in the public survey, in 13 of its 600 experiences, 17 distinct. The `uri` is `widgets/survey123/`, with no
+`common/` or `arcgis/` before it. `config` holds `surveyItemId` (the survey's item id, 20), `portalUrl` (`""` in all
+20), `embeds` (`["fullScreen", "onSubmitted"]` in all 20) and `hides` (20): the parts of the survey's page hidden, of
+`navbar` (16), `footer` (16), `header` (14), `theme` (12) and `description` (11), all five together in 6. `mode` is
+`"new"` in 18 and absent in 2; no widget surveyed opens a record to change or read it, so the other values are taken
+from the survey's own link parameters (`edit`, `view`). 15 keep `selectedSurvey`, a copy of the survey's item and form
+as the builder found it (`id`, `value`, `title`, `label`, `created`, `formItemInfo`, `form`, `report`,
+`featureService`; 2 of them `null`) and 8 a `timestamp`. 10 write `fieldQuestionMapping`, `activeLinkData`,
+`selectedSurveyQuestionFields` and `dsType`: 7 as `[]`, `false`, `[]`, `null`, and 3 — one experience — with
+`activeLinkData: true` and two pairs `{ field, question }`, a field of a map layer filling a question. Those 3 name the
+layer in `layerViewInfo` (`{ jimuMapViewId, jimuLayerId, datasourceId, rootDatasourceId }`), follow the map
+(`useMapWidgetIds`) and have an empty `useDataSources`. No message's action targets a Survey123 widget.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

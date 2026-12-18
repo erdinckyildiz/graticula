@@ -117,7 +117,7 @@ read in §4, and grows as each widget is built.
    found right or wrong.
 4. **Widgets, first set** *(INFERRED (d), from the recommendation the owner answered under; chosen by the frequencies in
    §4 and by what an analyst builds first)*: layouts **fixed, row, column, sidebar**; **text, image, button, divider,
-   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), the **widget controller** (§5.17) the **basemap gallery** (§5.18), **coordinates** (§5.19) and **feature info** (§5.20). Every other widget is drawn as a
+   embed**; **map, legend, layer list, bookmark, search**; **table, list, chart**; and, added on 2026-12-16, **filter** (§5.11), **select** (§5.12) and **menu** (§5.13); and on 2026-12-17 **sections, views and the navigator** (§5.15), **card** and **share** (§5.16), the **widget controller** (§5.17) the **basemap gallery** (§5.18), **coordinates** (§5.19) and **feature info** (§5.20); and on 2026-12-18 **Survey123** (§5.34). Every other widget is drawn as a
    named, outlined box saying it is not drawn here yet, and its configuration is kept as it came — read, never rewritten
    — so that Studio's save does not lose what Portal made.
 5. **Screen sizes.** The runtime picks `LARGE`, `MEDIUM` or `SMALL` by the window's width and falls back to `LARGE` where
@@ -479,6 +479,61 @@ read in §4, and grows as each widget is built.
     on the map (`isSelectToolActive`, `profileSettings.layers`, `selectionModeOptions`), more than one ground drawn
     at once, the legend, assets (`assetSettings`), volumetric objects, `keepResultsWhenClosed`, and the configuration
     of a 3D scene's map.
+34. **The Survey123 widget (2026-12-18).** *(Added 2026-12-18, after [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md)
+    as the owner ordered.)* **Survey123** (format §5.25) shows a survey in an experience; here the survey is a Graticula
+    form and the widget is a frame of the form's own page, `/forms/{id}`, addressed with the link parameters that page
+    already reads (ADR-362 §5.3, §5.11). The shape was derived from the configuration of 20 Survey123 widgets in 13 of
+    600 public experiences, read as data and nothing else: every one names `surveyItemId`, an empty `portalUrl`,
+    `embeds: ["fullScreen", "onSubmitted"]` and `hides`; 18 say `mode: "new"` and 2 no mode; 3, in one experience,
+    map two fields of a map layer to two questions (`fieldQuestionMapping`, `activeLinkData: true`, the layer in
+    `layerViewInfo`); and no message action targets the widget. No widget surveyed opens a record, so the other modes
+    are the survey link's own, `edit` and `view`. Esri's widget source was not read.
+
+    The widget reads the form's id from `surveyItemId`, else from the older `selectedSurvey`; the mode, `new` where it
+    names none or one the page does not know; `hides`, which become `hide=`; and the layer whose selected record it
+    follows — its data source, else the map layer `layerViewInfo` names. A form with no id says so. One whose portal is
+    another site's, or whose id is not an item id of this server's kind, says it is not on this server, without asking;
+    any other is asked for by its `form.json`, and a 404 there says it is not on this server or not shared with the
+    reader, since the server's answer does not tell the two apart *(INFERRED (tt))*. The frame is titled with the form's
+    title, fills the widget's box, and is in the Tab order as any frame is; the page in it does not take the focus when
+    it opens (ADR-362 §5.3).
+
+    **New** opens an empty response. Where the widget maps fields to questions and has a layer, the record selected in
+    that layer — in a table or a list reading it, or by a Select widget — is read, and each mapped field's
+    value goes in as `field:<question>=<value>`; selecting another record opens the form again with its values, and
+    clearing the selection opens it empty *(INFERRED (rr): a mapping fills a new response only; a record opened to change
+    keeps its own answers)*. **Edit** and **View** open the selected record with `mode=edit` or `mode=view` and its
+    object id; with nothing selected the widget says *Select a record to change it in this form* (or *to read it*)
+    instead of a frame. The layer must be the form's own — the published top layer, the Inbox's view of it or the layer
+    it submits through — and a widget following another layer says so rather than opening an unrelated record by its
+    number *(INFERRED (ss))*. Where several records are selected the first is opened and the widget says how many there
+    are *(INFERRED (ww))*. The selection is heard from the dashboard runtime, which now says on the window when a
+    source's selection changes (`graticula-selection`).
+
+    **A form's page may now be framed by this origin.** Until today `/forms/{id}` refused every frame unless the
+    operator named sites in `Graticula:EmbedOrigins` (ADR-362 §5.3), and then admitted only those — so a frame of it in
+    this server's own experience was refused. It now says `frame-ancestors 'self'`, with the operator's sites after
+    it, and `X-Frame-Options: SAMEORIGIN` where no site is named. The frame is not sandboxed: it is this server's page,
+    and a sandbox without `allow-same-origin` would cut it from the reader's session and its service worker, while one
+    with it is no sandbox *(INFERRED (vv): a page of this origin gains nothing by refusing a frame of its own origin,
+    which can already do whatever the page can)*. It is allowed the camera, location and microphone, as the form's
+    own embed code allows them.
+
+    The builder offers **Survey123** among the data widgets. A new one opens a new response with the five parts every
+    surveyed widget may hide hidden — the commonest single choice, 6 of 20 — and writes `embeds` as all twenty do
+    *(INFERRED (uu))*. Its settings choose the form among the forms of this server the author can see (a search for
+    `type:"Form"`), with one that is not on this server kept and named as such; what it opens (*A new response*, *The
+    selected record, to change it*, *to read it*); the layer its records come from, among the layers of the
+    experience's web maps; for a new response, the field of that layer that fills each of the form's questions (the
+    questions outside a repeat, read from `form.json`, a note left out); and the six parts it may hide — the five above
+    and the fill page's own offer to keep the form on the device. Choosing another form clears the mapping and removes
+    `selectedSurvey`, which would go on naming the form before; choosing a layer clears the mapping and
+    `layerViewInfo`. **Not done:** `embeds` is kept and not read (the reader's full-screen button and what happens on
+    submit are the form page's own); `selectedSurveyQuestionFields` and `dsType`, empty or null in every surveyed
+    widget, are kept and not read; a mapping into a repeat's questions; a selection made by a map click in an
+    experience, which the map widget makes only where the dashboard runtime gives its layers events; opening a record
+    by its GlobalID, which `surveyUrl` writes when it has one but the selection does not carry; and a survey on another
+    portal, which is said rather than framed.
 
 ## 6. Consequences
 
@@ -737,7 +792,11 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(qq) above, for the owner's confirmation.
+- INFERRED (a)–(z) and (aa)–(ww) above, for the owner's confirmation. (rr)–(ww) are §5.34's: a mapping fills a new
+  response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
+  server or not shared with you" (tt); a new widget's defaults and `selectedSurvey` removed on a change of form (uu); a
+  form's page framable by this origin, and the frame not sandboxed (vv); the first of several selected records opened
+  (ww).
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.
@@ -749,5 +808,7 @@ is held at runtime on the server, and no migration.
 
 - Amends [ADR-264](ADR-264-an-app-or-a-link-is-an-item-and-an-item-keeps-resources.md) §3.3 for `Web Experience`.
 - Amends [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §5.1 (the launcher).
+- Amends [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md) §5.3 (§5.34): a form's own page may be framed by
+  this origin as well as by the operator's sites.
 - Follows [ADR-320](ADR-320-graticula-runs-arcgis-dashboards-items.md)'s method; leaves
   [ADR-321](ADR-321-experience-builder-developer-edition-signs-in-to-this-portal.md) standing.

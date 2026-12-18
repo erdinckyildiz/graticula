@@ -171,6 +171,8 @@ embed on the server, and an operator who has named no site is not opted in to fr
 named, the section says so and offers no code. `/forms/fill.html` is framable with it, because it is the same page:
 the form's service worker answers a visit to `/forms/{id}` with its stored copy of `fill.html`, headers and all, and a
 frame that loaded once was refused on its second load while that copy refused framing (measured on the fixture).
+*(Amended 2026-12-18 by ADR-361 §5.34: this origin may frame `/forms/{id}` too, with or without the operator's sites,
+for an experience's Survey123 widget.)*
 
 **Found on the way.** The Studio's word reader (`tools/i18n.py`, ADR-349) skipped regular expressions at the top of a
 script but not inside a template's `${...}`, so `/'/g`, `/"/g` or `/\//g` there sent it into a string that never
@@ -819,7 +821,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 **Depends on:** ADR-287 (the form is an XLSForm), ADR-353 (Forms is Survey123's website), ADR-264 (item resources), ADR-275 (the sites that may frame this server's pages).
 
-**Depended on by:** ADR-361's `survey123` widget, to be written after this.
+**Depended on by:** ADR-361's `survey123` widget, written 2026-12-18 (ADR-361 §5.34).
 
 ## 10. Revisit triggers
 
