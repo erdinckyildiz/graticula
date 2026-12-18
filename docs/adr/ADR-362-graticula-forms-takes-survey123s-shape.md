@@ -1135,7 +1135,9 @@ Survey123's full set (form background and text, input colours, background pictur
 - ~~INFERRED (a)–(ao) above, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-18, all as written**
   (*"INFERRED'lerin hepsini kabul ediyorum"*). The text that marks them `INFERRED` is kept as the record of how each
   was reached.
-- INFERRED (ap)–(as) in §5.20 and (at)–(ay) in §5.21, for the owner's confirmation.
+- ~~INFERRED (ap)–(as) in §5.20 and (at)–(ay) in §5.21, for the owner's confirmation.~~ **Confirmed by the owner
+  2026-12-19, all as written** (*"onayladım"*). The text that marks them `INFERRED` is kept as the record of how each
+  was reached.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
