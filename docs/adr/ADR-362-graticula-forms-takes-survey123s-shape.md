@@ -679,6 +679,102 @@ name only on hover is not one a touch screen or a screen reader's user gets as r
 second line and Tab reached it before the star on the line above; a form's ways are now icon over word in equal
 columns, and the star and ⋯ end the last line. The badge's dark scrim vanished on a dark picture and now has a rule
 round it. And a count stayed as it was until the page was reloaded; it is read again on each visit.
+### 5.15 Ranking *(2026-12-18)*
+
+Survey123 has a Ranking question, and ADR-287 §5.10 refused XLSForm's `rank` (*ordering a list is not in the first
+version*). Survey123's public pages say what it is and how it is stored:
+
+- *Question types overview* (`doc.esri.com/en/arcgis-survey123/latest/create/main/question-types-overview.html`):
+  *"A ranking question orders a list of choices."* The XLSForm is `rank list_name`; footnote 8 says it is not supported
+  in Survey123 Studio or Survey123 Mobile.
+- *Multiple choice* (`…/create/main/multiplechoice.html`): *"Rank questions are currently only supported in the field
+  app and web app."* *"All values collected in a select_multiple or rank question are saved as a comma-separated list,
+  so avoid using commas in the name column of your choice list."* *"The value for a rank question remains empty until
+  the choice order is modified by the user. If a default value has been set, the default order is applied unless the
+  choice order is modified by the user."*
+- The web designer's *Choice* page (`…/create/web-designer/choice.html`): *"The user can select the choices in any
+  order, and drag the selected choices to reorder them."* *"The user must rank all available choices before the survey
+  response can be submitted."* *"A Reset button is available to clear all rankings."* The designer can also make the
+  choices' first order random.
+
+None of them gives the field's length, says what a choice filter does to a ranking, or shows what Analyze draws for one.
+
+**The server.** `rank` is off `RefusedTypes` and in a new set, `FormCatalog.ListTypes` (`select_one`, `select_multiple`,
+`rank`): the types that take a list from the choices sheet after them. The checker reads `rank colours` as it reads
+`select_multiple colours` — the list must exist, one word only — and the client is sent the list. The answer is **every
+name of the list in the order given, joined by commas**, the separator a `select_multiple` is stored with (ADR-287 §5.10,
+*comma-separated, as Survey123 stores them*), so `selected()`, `selected-at()`, `count-selected()` and
+`jr:choice-name()` read it unchanged, and Data, the Inbox, links and reports split it where they split a
+`select_multiple`. It makes a text field of 255, or of the whole list joined when that is longer; no coded-value domain,
+for the same reason a `select_multiple` has none (ADR-287 decision item 11 (c)). Republishing over a layer whose field is
+shorter than a grown list is refused in words, as a longer `bind::esri:fieldLength` is. Refused, each in words: a field
+length shorter than the list joined; a field type other than text (`null` keeps it out of the layer); a literal default
+that names a choice not in the list, or one twice; `or_other`; `search()`; a name with a comma or a space in a ranked
+list; and two choices of one name in it, even with `allow_choice_duplicates`. `bind::type odk:rank`, pyxform's, is the
+type it already has and changes nothing. A `choice_filter` is accepted.
+
+**The fill page.** A rank is a fieldset of its label and an ordered list: each row its place, its picture and recording
+when the choice has them, its label in the form's language, and **Move up** and **Move down**, real buttons of 44 px,
+named by the choice's label. After a move the focus stays on the moved choice's same button, or on its other one where
+it has reached an end, and a polite live region says *{label}, position {n} of {m}.* A handle drags a row with a mouse,
+a pen or a finger. Unanswered, the places are drawn muted and **Keep this order** is offered; answered, **Clear the
+order** takes it back to unanswered. Required, constraint, relevant and read-only work as on any question; read-only, in
+`mode=view` among them (§5.11), the order is drawn with no buttons and no handle. A default is an order: the names it
+gives come first, the rest after them in the list's order. A value read back from the layer (Inbox, `mode=edit`) and a
+draft keep the string as it is. A link's `field:` gives the names in order, the rest following. The list is CSS logical
+properties only, so it is mirrored in Arabic.
+
+**The designer.** Add's Choice shelf has **Ranking**, which writes `rank` over a new two-choice list whose choices are
+edited as a select's are; its type switch is among Single choice, Multiple choice, Dropdown and Likert, which the family
+switch already allowed. Its card numbers the first five choices. A condition on it is a multiple choice's (*includes*).
+
+**Studio.** Data shows a ranking's labels in its order. Analyze draws a ranking's card (§5.12) as Survey123 scores
+one, the first place highest: a choice gets *m* points for each first place among *m* choices and one for each last,
+and the scores are drawn as bars, the highest first; the table beside them gives each choice's score and its average
+place. Data's filter offers *is ranked first*.
+
+**INFERRED (z).** An untouched ranking is unanswered, as Survey123's page says — but the person who agrees with the
+order shown has a **Keep this order** button to answer with it, where Survey123's web designer page has them rank every
+choice. Without it, agreeing would mean moving a choice away and back.
+
+**INFERRED (aa).** The whole list is ranked, every choice drawn in place, rather than Survey123's web form's *select the
+choices in any order, then drag*. The stored answer is the same, the full list in order; drawing it at once is one
+control for a keyboard and a screen reader instead of two.
+
+**INFERRED (ab).** A choice filter that offers other choices changes an answer already given: the names no longer
+offered leave it, the newly offered ones join at the end, as a select drops a choice its filter no longer offers.
+
+**INFERRED (ac).** Survey123's Analyze scores a ranking with the first choice highest (its *Analyze* page); the exact
+points were not seen, so *m* for first down to 1 for last is ours, with the average place beside it. The filter's *is
+ranked first* is ours too. Every answer holds every choice, so *includes* would match them all; which came first is what
+tells answers apart.
+
+**INFERRED (ad).** A comma or a space in a ranked list's names is refused, not warned: Survey123's page says *avoid*,
+and the client splits an answer on both, so such a name would come back as two.
+
+**Not done.** Survey123's random first order of the choices; a report-template keyword of its own for a ranking (it is
+read as a `select_multiple`'s: `countSelected`, `selectedAt`, bullets). The MCP and the in-app assistant still create
+the types they listed, without `rank`.
+
+**Checked by** `AFormTakesARankQuestionTests` (13: accepted and off the refused list; a missing list, a second word,
+`or_other` and `search()` refused; the field's type and length; a default; a choice filter; duplicate and comma names;
+what the client is sent; the workbook round trip) and the report test's ranking (labels in order, `countSelected`,
+`selectedAt`, bullets), and on the fixture by `forms_rank_check.py` in English, Turkish and Arabic: the order, the
+moves and their focus, the ends, the words, a mouse drag, Keep this order, what is stored, view, Data, Analyze's scores
+and a phone's targets.
+
+**Reviews.** Drawn in a browser before its review, a move by a button changed the answer and left the rows where they
+were: the order the widget compared with had been set before the rows were moved, so nothing seemed to need moving.
+The forty-fifth review then returned *rework* with a critical: a drag moved a row one place and stopped, unsaved, and
+left the widget redrawing nothing — moving the row moved its handle and dropped the pointer's capture, so the release
+was never heard. The document now follows a drag, by its pointer, and a drag always ends. Its major: an unanswered
+ranking, numbered 1 to 4, looked answered, and Submit sent nothing; it now says *Not answered yet. Move a choice, or
+press Keep this order.*, to the eye and in the list's description. Its minors: at an end the pressed button kept the
+focus no longer — the next Enter took the choice back — and now keeps it, marked unavailable; every row's buttons were
+*Move up* and *Move down*, and are now named with their choice; and Data shows a ranking with its places, *1 Fruit · 2
+Wood*. **Not changed:** the fill page's own words are Turkish or English (`fill.js`'s table), so Keep this order is
+English in Arabic as the page's two hundred other words are. A table for the ranking's six alone would make a
+half-translated page; the page as a whole is the debt.
 
 ## 6. Consequences
 
@@ -698,7 +794,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(y) above, for the owner's confirmation.
+- INFERRED (a)–(ad) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
@@ -717,7 +813,7 @@ Survey123's full set (form background and text, input colours, background pictur
 - Seen live and not yet built:
   - Overview's chart of submissions over time;
   - the card's Records badge and its icon row;
-  - Survey123's types Ranking, Address and Location list.
+  - Survey123's types Address and Location list (Ranking was built on 2026-12-18, §5.15).
 
 ## 9. Dependencies
 

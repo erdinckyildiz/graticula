@@ -35,6 +35,7 @@ public sealed class AFeatureReportFillsAWordTemplateTests
             ["text", "notes", "Notes", "multiline"],
             ["select_one colours", "colour", "Colour", ""],
             ["select_multiple colours", "colours", "Colours", ""],
+            ["rank colours", "order", "Order", ""],
             ["integer", "qty", "Quantity", ""],
             ["decimal", "amount", "Amount", ""],
             ["date", "visited", "Visited", ""],
@@ -81,6 +82,7 @@ public sealed class AFeatureReportFillsAWordTemplateTests
             ["notes"] = "first line\nsecond line",
             ["colour"] = colour,
             ["colours"] = "red,green",
+            ["order"] = "green,red,blue",
             ["qty"] = 3,
             ["amount"] = 1234.5,
             ["visited"] = new DateTime(2026, 11, 17, 0, 0, 0, DateTimeKind.Utc),
@@ -217,6 +219,15 @@ public sealed class AFeatureReportFillsAWordTemplateTests
         Assert.Equal(["2 Yeşil"], Filled(P("${colours | countSelected} ${colours | selectedAt:1}")));
         Assert.Equal(["☒ red ☐ blue"], Filled(P("${colours | checked:\"red\"} red ${colours | checked:\"blue\"} blue")));
         Assert.Equal(["• Kırmızı\n• Yeşil"], Filled(P("${colours | appearance:\"bullets\"}")));
+    }
+
+    [Fact]
+    public void A_ranking_is_written_by_its_labels_in_the_order_given()
+    {
+        // ADR-362 §5.15: a rank's answer is its names in order, joined by commas, read as a select_multiple's is.
+        Assert.Equal(["Yeşil, Kırmızı, Mavi"], Filled(P("${order}")));
+        Assert.Equal(["3 Yeşil Mavi"], Filled(P("${order | countSelected} ${order | selectedAt:0} ${order | selectedAt:2}")));
+        Assert.Equal(["• Yeşil\n• Kırmızı\n• Mavi"], Filled(P("${order | appearance:\"bullets\"}")));
     }
 
     [Fact]

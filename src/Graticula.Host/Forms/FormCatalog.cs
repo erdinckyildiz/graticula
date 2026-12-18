@@ -19,6 +19,13 @@ public static class FormCatalog
         "integer", "decimal", "range", "text", "note", "geopoint", "geotrace", "geoshape", "date", "time", "dateTime",
         "image", "audio", "video", "file", "acknowledge", "barcode");
 
+    /// <summary>
+    /// Types that take a list from the choices sheet after them (<c>select_one colours</c>). <c>rank</c> is ODK's and
+    /// Survey123's Ranking: every choice of the list put in order, stored as the names in that order joined by commas, as a
+    /// <c>select_multiple</c> is (ADR-362 §5.15).
+    /// </summary>
+    public static readonly FrozenSet<string> ListTypes = Set("select_one", "select_multiple", "rank");
+
     /// <summary>Types with no screen: a value worked out or set.</summary>
     public static readonly FrozenSet<string> ValueTypes = Set("calculate", "hidden");
 
@@ -34,7 +41,6 @@ public static class FormCatalog
     /// <summary>Types refused, each with the reason the upload gives.</summary>
     public static readonly FrozenDictionary<string, string> RefusedTypes = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["rank"] = "ordering a list is not in the first version",
         ["background-audio"] = "recording in the background is not in the first version",
         ["xml-external"] = "external XML data is not in the first version",
         ["csv-external"] = "external CSV data through instance() is not in the first version; use pulldata() or select_one_from_file",

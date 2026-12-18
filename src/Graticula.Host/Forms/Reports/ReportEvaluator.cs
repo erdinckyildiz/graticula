@@ -399,17 +399,17 @@ internal sealed partial class ReportEvaluator
                 return arg switch
                 {
                     "multiline" => null,
-                    "bullets" when q?.Type == "select_multiple" => null,
-                    "bullets" => "appearance:\"bullets\" is for a select_multiple question.",
-                    _ => $"appearance:\"{arg}\" is not one a report here writes: it writes \"multiline\" and, for a select_multiple, \"bullets\".",
+                    "bullets" when ReportSchema.IsMultiple(q) => null,
+                    "bullets" => "appearance:\"bullets\" is for a select_multiple or rank question.",
+                    _ => $"appearance:\"{arg}\" is not one a report here writes: it writes \"multiline\" and, for a select_multiple or a rank, \"bullets\".",
                 };
             case "checked":
                 return ReportSchema.IsSelect(q) ? (arg.Length == 0 ? "'| checked' names the choice it checks, as in checked:\"yes\"." : null)
                     : "'| checked' is for a select_one or select_multiple question.";
             case "countSelected":
-                return q?.Type == "select_multiple" ? null : "'| countSelected' is for a select_multiple question.";
+                return ReportSchema.IsMultiple(q) ? null : "'| countSelected' is for a select_multiple or rank question.";
             case "selectedAt":
-                return q?.Type != "select_multiple" ? "'| selectedAt' is for a select_multiple question."
+                return !ReportSchema.IsMultiple(q) ? "'| selectedAt' is for a select_multiple or rank question."
                     : method.Number(0) is { } n && n >= 0 && n == Math.Floor(n) ? null : "'| selectedAt' takes a position counted from 0, as in selectedAt:0.";
             case "size":
                 if (!files)
@@ -573,7 +573,7 @@ internal sealed partial class ReportEvaluator
         // Choices.
         if (ReportSchema.IsSelect(q))
         {
-            string[] chosen = q!.Type == "select_multiple" ? ReportSchema.Selected(value.Raw)
+            string[] chosen = ReportSchema.IsMultiple(q) ? ReportSchema.Selected(value.Raw)
                 : value.Raw is null || ReportValue.AsText(value.Raw).Length == 0 ? [] : [ReportValue.AsText(value.Raw)];
 
             if (checkedName is not null)

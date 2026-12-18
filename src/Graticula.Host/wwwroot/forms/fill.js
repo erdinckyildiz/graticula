@@ -1353,7 +1353,7 @@
         if (/[()]|\$\{/.test(d)) {
             try { d = X.evaluateString(d, contextFor(inst, q)); } catch (e) { return null; }
         }
-        if (q.type === 'select_multiple' || q.type === 'select_multiple_from_file') { d = d.split(/[\s,]+/).filter(Boolean).join(','); }
+        if (q.type === 'select_multiple' || q.type === 'select_multiple_from_file' || q.type === 'rank') { d = d.split(/[\s,]+/).filter(Boolean).join(','); }
         return d;
     }
 
@@ -2048,7 +2048,7 @@
         var labelTemplate = text(q.labels, q.name);
         var hintText = text(q.hints);
         var group = q.type === 'select_one' || q.type === 'select_multiple' || q.type === 'select_one_from_file'
-            || q.type === 'select_multiple_from_file' || (q.type === 'range' && has(q.appearance, 'rating'));
+            || q.type === 'select_multiple_from_file' || q.type === 'rank' || (q.type === 'range' && has(q.appearance, 'rating'));
         // A drop-down and a type-ahead box are one control with one label; the rest of the selects are a set of them.
         var minimal = has(q.appearance, 'minimal') || isCombo(q);
         var useFieldset = group && !minimal;
@@ -2211,6 +2211,7 @@
             case 'range': return has(q.appearance, 'rating') ? ratingWidget(inst, q, id) : rangeWidget(inst, q, id, describedBy);
             case 'select_one': case 'select_multiple': case 'select_one_from_file': case 'select_multiple_from_file':
                 return selectWidget(inst, q, id, describedBy);
+            case 'rank': return rankWidget(inst, q, id, describedBy);
             case 'acknowledge': return acknowledgeWidget(inst, q, id, describedBy);
             case 'barcode': return barcodeWidget(inst, q, id, describedBy);
             case 'date': return dateWidget(inst, q, id, describedBy);
@@ -2645,6 +2646,240 @@
                     }
                     if (c.tagName === 'SELECT') { c.disabled = !!ro; } else { lockChoice(c, ro); }
                 });
+            }
+        };
+    }
+
+
+    Object.assign(TR, {
+        "Keep this order": "Bu sırayı koru",
+        "Clear the order": "Sıralamayı temizle",
+        "Move {0} up": "{0} seçeneğini yukarı taşı",
+        "Move {0} down": "{0} seçeneğini aşağı taşı",
+        "Not answered yet. Move a choice, or press Keep this order.": "Henüz cevaplanmadı. Bir seçeneği taşıyın ya da Bu sırayı koru'ya basın.",
+        "{0}, position {1} of {2}.": "{0}: {2} seçenekten {1}. sırada.",
+        "The order is kept as your answer.": "Bu sıra cevabınız olarak alındı.",
+        "The order is cleared. This question is not answered.": "Sıralama temizlendi. Bu soru cevapsız."
+    });
+
+    // rank (ADR-362 §5.15): Survey123's Ranking, ODK's odk:rank. Every choice of the list is drawn in an order, each with
+    // its place, and the answer is the names in that order joined by commas, as a select_multiple's are, so selected(),
+    // selected-at() and count-selected() read it unchanged. An order nobody touched is not an answer (INFERRED (z)): the
+    // person moves a choice, or says Keep this order. Move up and Move down are the keyboard's way and every reader's; a
+    // drag by the handle is a pointer's shortcut to the same thing.
+    function rankOrder(stored, names) {
+        var given = [];
+        String(stored || '').split(',').forEach(function (n) {
+            n = n.trim();
+            if (n && names.indexOf(n) >= 0 && given.indexOf(n) < 0) { given.push(n); }
+        });
+        return given.concat(names.filter(function (n) { return given.indexOf(n) < 0; }));
+    }
+
+    function rankWidget(inst, q, id, describedBy) {
+        var unavailable = el('p', { class: 'note-warn', role: 'status', hidden: true });
+        // The list is what an error's link goes to (focusProblem): it is named by the question and described by its
+        // hint, its error and, when it is required, by saying so, since the fieldset's star is not read.
+        var needed = el('span', { class: 'sr-only', id: id + '-needed' });
+        // Unanswered it says so (UX review 45: drawn 1 to 4 it looked answered, and Submit sent nothing).
+        // Not .hint: Studio's catalogue translates a .hint even inside the form, and its "Not {0}" garbled this in Arabic
+        // (UX review 45); the page's own table (t) is its only translator here.
+        var pending = el('p', { class: 'rank-pending', id: id + '-pending' });
+        var list = el('ol', { class: 'rank-list', id: id, role: 'list', tabindex: '-1', 'data-problem-focus': '',
+            'aria-labelledby': id + '-label', 'aria-describedby': describedBy + ' ' + id + '-needed ' + id + '-pending' });
+        var keep = el('button', { type: 'button', class: 'quiet', 'data-focus': 'rank-keep', text: t('Keep this order') });
+        var clear = el('button', { type: 'button', class: 'quiet', 'data-focus': 'rank-clear', text: t('Clear the order') });
+        var tools = el('div', { class: 'inline rank-tools' }, [keep, clear]);
+        var said = el('p', { class: 'sr-only', 'aria-live': 'polite' });
+        var items = {};      // name -> { li, place, label, up, down }
+        var order = [];      // the names as drawn
+        var shown = null;    // the names offered and the language, to know when to draw again
+        var locked = false;
+        var dragging = null;
+
+        function answered() { return current(inst, q) !== ''; }
+
+        function say(words) {
+            // Emptied first, so the same words after a second move are announced again.
+            said.textContent = '';
+            setTimeout(function () { said.textContent = words; }, 50);
+        }
+
+        function sayPlace(name) {
+            var at = order.indexOf(name);
+            say(t('{0}, position {1} of {2}.').replace('{0}', items[name].text).replace('{1}', String(at + 1)).replace('{2}', String(order.length)));
+        }
+
+        function commit(next) {
+            // The rows are put in the new order here: sync compares the answer with this order, and once they agree it
+            // moves nothing, so a button's move that set only the order left the rows where they were.
+            order = next.slice();
+            order.forEach(function (name) { list.appendChild(items[name].li); });
+            places();
+            setValue(inst, q, order.join(','));
+        }
+
+        function move(name, by, which) {
+            var at = order.indexOf(name), to = at + by;
+            if (locked || at < 0 || to < 0 || to >= order.length) { sayPlace(name); return; }
+            var next = order.slice();
+            next.splice(at, 1);
+            next.splice(to, 0, name);
+            commit(next);
+            // The pressed button keeps the focus, at an end too, where it is aria-disabled rather than disabled (UX review
+            // 45: focus moved to the other button, and the next Enter took the choice straight back).
+            var item = items[name];
+            var target = which === 'up' ? item.up : item.down;
+            if (target) { target.focus(); }
+            sayPlace(name);
+        }
+
+        function draw(rows) {
+            list.textContent = '';
+            items = {};
+            rows.forEach(function (row, i) {
+                var name = String(row.name);
+                if (items[name]) { return; }   // a name twice is refused by the server; drawn once if it comes
+                var labelId = id + '-r' + i;
+                var words = choiceLabel(row);
+                var place = el('span', { class: 'rank-place' });
+                var handle = el('span', { class: 'rank-handle', 'aria-hidden': 'true', text: '⠿' });
+                var picture = choicePicture(row);
+                var label = el('span', { class: 'rank-label', id: labelId, text: words });
+                // Named with the choice, so a list of buttons tells them apart (UX review 45).
+                var up = el('button', { type: 'button', class: 'quiet rank-move', 'data-focus': 'up-' + name },
+                    [el('span', { 'aria-hidden': 'true', text: '↑' }), el('span', { class: 'sr-only', text: t('Move {0} up').replace('{0}', words) })]);
+                var down = el('button', { type: 'button', class: 'quiet rank-move', 'data-focus': 'down-' + name },
+                    [el('span', { 'aria-hidden': 'true', text: '↓' }), el('span', { class: 'sr-only', text: t('Move {0} down').replace('{0}', words) })]);
+                up.addEventListener('click', function () { move(name, -1, 'up'); });
+                down.addEventListener('click', function () { move(name, 1, 'down'); });
+                var heard = choiceSound(row);
+                var li = el('li', { class: 'rank-item', 'data-name': name }, [handle, place,
+                    picture ? pictureNode('span', picture, 'choice-picture') : null, label,
+                    heard ? soundNode(heard, words, 'choice-sound') : null,
+                    el('span', { class: 'rank-buttons' }, [up, down])]);
+                handle.addEventListener('pointerdown', function (e) { startDrag(e, name); });
+                items[name] = { li: li, place: place, up: up, down: down, text: words };
+            });
+        }
+
+        // A drag by the handle: the item follows the pointer among the others and the order is kept when it is let go.
+        function startDrag(e, name) {
+            if (locked || (e.pointerType === 'mouse' && e.button !== 0)) { return; }
+            e.preventDefault();
+            // The document follows the drag, not the handle: moving the row moves the handle and drops its pointer capture,
+            // and the handle then heard neither the moves nor the release (UX review 45: one place, never saved, and sync
+            // frozen by a drag that never ended).
+            var pointer = e.pointerId;
+            dragging = { name: name, before: order.slice() };
+            items[name].li.classList.add('dragging');
+            function over(ev) {
+                var li = items[name].li;
+                var others = order.filter(function (n) { return n !== name; });
+                var to = others.length;
+                for (var i = 0; i < others.length; i++) {
+                    var box = items[others[i]].li.getBoundingClientRect();
+                    if (ev.clientY < box.top + box.height / 2) { to = i; break; }
+                }
+                others.splice(to, 0, name);
+                if (others.join(',') !== order.join(',')) {
+                    order = others;
+                    list.insertBefore(li, to + 1 < order.length ? items[order[to + 1]].li : null);
+                    places();
+                }
+            }
+            function moved(ev) { if (ev.pointerId === pointer) { ev.preventDefault(); over(ev); } }
+            function done(ev) {
+                if (ev.pointerId !== pointer) { return; }
+                document.removeEventListener('pointermove', moved);
+                document.removeEventListener('pointerup', done);
+                document.removeEventListener('pointercancel', done);
+                var before = dragging ? dragging.before : order.slice();
+                dragging = null;
+                if (items[name]) { items[name].li.classList.remove('dragging'); }
+                if (ev.type === 'pointercancel') { order = before; refresh(false); return; }
+                if (order.join(',') !== before.join(',')) { commit(order); sayPlace(name); }
+            }
+            document.addEventListener('pointermove', moved, { passive: false });
+            document.addEventListener('pointerup', done);
+            document.addEventListener('pointercancel', done);
+        }
+
+        // Each item's place written, and the buttons that would move it past an end turned off.
+        function places() {
+            order.forEach(function (name, i) {
+                var item = items[name];
+                item.place.textContent = String(i + 1);
+                item.up.setAttribute('aria-disabled', String(i === 0));
+                item.down.setAttribute('aria-disabled', String(i === order.length - 1));
+            });
+        }
+
+        keep.addEventListener('click', function () {
+            if (locked) { return; }
+            commit(order);
+            // Keep goes once it is pressed; the focus goes to the first item's Move down rather than to the page.
+            var first = order[0] && items[order[0]];
+            if (first) { first.down.focus(); }
+            say(t('The order is kept as your answer.'));
+        });
+        clear.addEventListener('click', function () {
+            if (locked) { return; }
+            setValue(inst, q, null);
+            keep.focus();
+            say(t('The order is cleared. This question is not answered.'));
+        });
+
+        return {
+            node: el('div', { class: 'rank' }, [unavailable, needed, list, pending, tools, said]),
+            sync: function (ro, required) {
+                // Emptied rather than hidden: a description reads a node it names even when the node is hidden.
+                var need = required ? t('This answer is required.') : '';
+                if (needed.textContent !== need) { needed.textContent = need; }
+                locked = !!ro;
+                var rows = availableChoices(inst, q);
+                if (!rows) {
+                    unavailable.hidden = false;
+                    var unsaid = listUnavailableText(inst, q);
+                    if (unavailable.textContent !== unsaid) { unavailable.textContent = unsaid; }
+                    list.textContent = '';
+                    items = {};
+                    order = [];
+                    shown = null;
+                    tools.hidden = true;
+                    return;
+                }
+                unavailable.hidden = true;
+                var names = [];
+                rows.forEach(function (r) { var n = String(r.name); if (names.indexOf(n) < 0) { names.push(n); } });
+                var signature = names.join('\u0001') + '|' + lang;
+                if (signature !== shown) { shown = signature; draw(rows); }
+                if (dragging) { return; }
+                var stored = current(inst, q);
+                var next = rankOrder(stored, names);
+                // A filter that offers other choices now changes an answer given, as a select's is changed.
+                if (stored !== '' && next.join(',') !== stored) {
+                    inst.values[q.name] = next.join(',');
+                    setTimeout(function () { refresh(false); }, 0);
+                }
+                var focused = document.activeElement && list.contains(document.activeElement) ? document.activeElement : null;
+                if (next.join(',') !== order.join(',') || list.children.length !== next.length) {
+                    order = next;
+                    order.forEach(function (name) { list.appendChild(items[name].li); });
+                    // Moving a node out of its place takes the focus from it; it is given back.
+                    if (focused && document.activeElement !== focused && !focused.disabled) { focused.focus(); }
+                }
+                places();
+                var empty = stored === '';
+                list.classList.toggle('unanswered', empty);
+                var waiting = empty && !locked ? t('Not answered yet. Move a choice, or press Keep this order.') : '';
+                if (pending.textContent !== waiting) { pending.textContent = waiting; }
+                // Read-only, in view or by the form: the order is shown, and nothing that would change it is drawn.
+                list.classList.toggle('locked', locked);
+                order.forEach(function (name) { var item = items[name]; item.up.hidden = locked; item.down.hidden = locked; });
+                tools.hidden = locked;
+                keep.hidden = !empty;
+                clear.hidden = empty;
             }
         };
     }
@@ -4269,7 +4504,7 @@
         }
         var node = $('body').querySelector('[data-key="' + cssEscape(p.key) + '"]');
         expandAround(node);
-        var control = node && (node.querySelector('[aria-invalid=true]') || node.querySelector('input:not([type=hidden]):not([type=file]), select, textarea')
+        var control = node && (node.querySelector('[aria-invalid=true]') || node.querySelector('[data-problem-focus]') || node.querySelector('input:not([type=hidden]):not([type=file]), select, textarea')
             || node.querySelector('input[type=file], canvas, button'));
         if (control) { control.focus(); if (control.scrollIntoView) { control.scrollIntoView({ block: 'center' }); } }
     }
@@ -5095,7 +5330,7 @@
             case 'dateTime': case 'start': case 'end':
                 d = typeof v === 'number' || /^-?\d+$/.test(String(v)) ? new Date(Number(v)) : new Date(String(v));
                 return isNaN(d.getTime()) ? null : localDateTime(d);
-            case 'select_multiple': case 'select_multiple_from_file':
+            case 'select_multiple': case 'select_multiple_from_file': case 'rank':
                 return String(v).split(/[\s,]+/).filter(Boolean).join(',');
             default:
                 return String(v);
@@ -6195,6 +6430,15 @@
                 if (!wanted.length || wanted.some(function (w) { return names.indexOf(w) < 0; })) { return { error: t('Not one of this question’s choices: ') + names.join(', ') + '.' }; }
                 wanted.sort(function (a, b) { return names.indexOf(a) - names.indexOf(b); });
                 return { value: wanted.filter(function (w, i) { return wanted.indexOf(w) === i; }).join(',') };
+            }
+            case 'rank': {
+                // The names in the order wanted; any the link leaves out follow in the list's order (ADR-362 §5.15).
+                var ranked = choiceRows(q.list);
+                if (!ranked) { return { error: t('The choices of this question are not available.') }; }
+                var offered = ranked.map(function (row) { return String(row.name); });
+                var asked = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+                if (!asked.length || asked.some(function (w) { return offered.indexOf(w) < 0; })) { return { error: t('Not one of this question’s choices: ') + offered.join(', ') + '.' }; }
+                return { value: rankOrder(asked.join(','), offered).join(',') };
             }
             case 'date': {
                 var text = v.trim();

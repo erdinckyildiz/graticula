@@ -31,7 +31,7 @@ internal sealed partial class ReportEvaluator
                 throw new ReportSyntaxException("'| selected' names a choice of a select_one or select_multiple question, alone: ${if question | selected:\"name\"}.");
             }
 
-            string[] chosen = value.Question!.Type == "select_multiple" ? ReportSchema.Selected(value.Raw)
+            string[] chosen = ReportSchema.IsMultiple(value.Question) ? ReportSchema.Selected(value.Raw)
                 : value.Raw is null ? [] : [ReportValue.AsText(value.Raw)];
             return ReportValue.Of(chosen.Contains(name.Trim(), StringComparer.Ordinal));
         }

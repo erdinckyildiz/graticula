@@ -8475,6 +8475,8 @@ th.tick .tickword { display: none; }
 .fdmk-opt { display: flex; align-items: center; gap: 8px; color: var(--ink); }
 .fdmk-dot, .fdmk-check { width: 16px; height: 16px; border: 1.5px solid var(--rule-strong); border-radius: 50%; flex: none; box-sizing: border-box; }
 .fdmk-check { border-radius: 3px; }
+/* A Ranking's card: its choices numbered in their order (ADR-362 §5.15). */
+.fdmk-num { min-inline-size: 16px; flex: none; font-size: 12px; font-weight: 700; text-align: center; color: var(--muted); }
 .fdmk-more { font-size: 12px; color: var(--muted); }
 .fdmk-likert { display: grid; grid-template-columns: repeat(var(--fd-cols), minmax(0, 1fr)); gap: 4px; text-align: center; }
 .fdmk-likert > span { display: grid; justify-items: center; gap: 4px; }

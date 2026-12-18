@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 
@@ -105,7 +106,13 @@ internal sealed class ReportSchema
         return name;
     }
 
-    public static bool IsSelect(FormQuestion? q) => q is not null && q.Type is "select_one" or "select_multiple";
+    public static bool IsSelect([NotNullWhen(true)] FormQuestion? q) => q is not null && q.Type is "select_one" or "select_multiple" or "rank";
+
+    /// <summary>
+    /// A question whose answer is several names joined by commas: a select_multiple, and a rank, whose names are in the
+    /// order given (ADR-362 §5.15), so a report writes and counts them as it does a select_multiple's.
+    /// </summary>
+    public static bool IsMultiple(FormQuestion? q) => q is not null && q.Type is "select_multiple" or "rank";
 
     public static bool IsFiles(FormQuestion? q) => q is not null && FormCatalog.AttachmentTypes.Contains(q.Type);
 

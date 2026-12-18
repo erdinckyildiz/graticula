@@ -37682,9 +37682,12 @@ async function formWhenDrawn() {
 function formValueShown(q, value, form) {
   if (value === null || value === undefined || value === "") return "";
   if (q.type === "select_one") return formChoiceLabels(form, q.list).get(String(value)) || String(value);
-  if (q.type === "select_multiple") {
+  // A ranking is stored as its names in order, joined by commas, as a multiple choice is (ADR-362 §5.15).
+  if (q.type === "select_multiple" || q.type === "rank") {
     const labels = formChoiceLabels(form, q.list);
-    return String(value).split(/[,\s]+/).filter(Boolean).map(v => labels.get(v) || v).join(", ");
+    const names = String(value).split(/[,\s]+/).filter(Boolean).map(v => labels.get(v) || v);
+    // A ranking is shown with its places, so it does not read as a multiple choice (UX review 45).
+    return q.type === "rank" ? names.map((v, i) => `${i + 1} ${v}`).join(" · ") : names.join(", ");
   }
   if (q.type === "date" && Number.isFinite(value)) return day(value);
   if (q.type === "dateTime" && Number.isFinite(value)) return imcWhen(value);
@@ -37704,7 +37707,7 @@ const formNumber = value => value === null || value === undefined || value === "
 const FORM_NOT_ANSWERS = new Set(["start", "end", "today", "calculate", "hidden", "deviceid", "username", "email"]);
 
 /** Questions summarised per choice, and per number. */
-const FORM_CHOICE_TYPES = new Set(["select_one", "select_multiple"]);
+const FORM_CHOICE_TYPES = new Set(["select_one", "select_multiple", "rank"]);
 const FORM_NUMBER_TYPES = new Set(["integer", "decimal", "range"]);
 
 /**
@@ -37879,7 +37882,7 @@ async function drawFormResults() {
 const FORM_DATE_TYPES = new Set(["date", "dateTime"]);
 const FORM_TEXT_TYPES = new Set(["text", "barcode"]);
 const FORM_CHARTS = { choice: [["column", "Column"], ["bar", "Bar"], ["pie", "Pie"]], number: [["histogram", "Histogram"]],
-  date: [["histogram", "Histogram"]], text: [["cloud", "Word cloud"]] };
+  date: [["histogram", "Histogram"]], text: [["cloud", "Word cloud"]], rank: [["score", "Score"]] };
 // The validated categorical palette (dataviz reference), in its fixed order; a choice past the seventh folds into Other.
 const FORM_PIE = { light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"],
   dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"] };
@@ -37893,7 +37896,7 @@ const FORM_STOP_WORDS = new Set(("the and for with near from that this are was w
   + "और के की का में है से पर एक "
   + "في من على إلى عن مع هذا هذه التي الذي").split(" "));
 
-const formKind = q => FORM_CHOICE_TYPES.has(q.type) ? "choice" : FORM_NUMBER_TYPES.has(q.type) ? "number"
+const formKind = q => q.type === "rank" ? "rank" : FORM_CHOICE_TYPES.has(q.type) ? "choice" : FORM_NUMBER_TYPES.has(q.type) ? "number"
   : FORM_DATE_TYPES.has(q.type) ? "date" : FORM_TEXT_TYPES.has(q.type) ? "text" : "";
 
 /**
@@ -37953,7 +37956,7 @@ async function formDrawAnalyze(f, { announce = false } = {}) {
       ...shown.map((q, i) => ({ statisticType: "count", onStatisticField: A.columns[q.name], outStatisticFieldName: `a_${i}` }))];
     [counts, groups, stats] = await Promise.all([
       query({ outStatistics: JSON.stringify(answered) }),
-      Promise.all(shown.map(q => formKind(q) === "choice" ? query({ groupByFieldsForStatistics: A.columns[q.name],
+      Promise.all(shown.map(q => formKind(q) === "choice" || formKind(q) === "rank" ? query({ groupByFieldsForStatistics: A.columns[q.name],
         outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "n" }]) }) : null)),
       Promise.all(shown.map(q => formKind(q) === "number" ? query({ outStatistics: JSON.stringify(["min", "max", "avg", "count"].map(t =>
         ({ statisticType: t, onStatisticField: A.columns[q.name], outStatisticFieldName: `s_${t}` }))) }) : null)),
@@ -38122,6 +38125,38 @@ function formColumns(rows, max, label, hist = false) {
 
 function formAnalyzeChart(f, d, kind, chart, label) {
   const q = d.q;
+  // A ranking (ADR-362 §5.15): Survey123's Analyze scores it, the first place highest — m points for first of m, one for
+  // last — and draws the scores. The table adds each choice's average place. INFERRED (ac).
+  if (kind === "rank") {
+    const labels = formChoiceLabels(f.form, q.list);
+    const m = labels.size;
+    const places = new Map([...labels.keys()].map(k => [k, { sum: 0, n: 0, score: 0 }]));
+    for (const one of d.groups) {
+      const value = one.attributes?.[f.analyzeArgs.columns[q.name]];
+      const n = Number(one.attributes?.n) || 0;
+      if (value === null || value === undefined || value === "") continue;
+      String(value).split(/[,\s]+/).filter(Boolean).forEach((name, i) => {
+        const p = places.get(name) || { sum: 0, n: 0, score: 0 };
+        p.sum += (i + 1) * n;
+        p.n += n;
+        p.score += Math.max(0, m - i) * n;
+        places.set(name, p);
+      });
+    }
+    if (!d.answered) return { chart: `<p class="hint">No answers yet.</p>`, table: "" };
+    const rows = [...places].map(([key, p]) => ({ key, name: labels.get(key) || key, n: p.score, avg: p.n ? p.sum / p.n : null }))
+      .sort((a, b) => b.n - a.n);
+    const max = Math.max(0, ...rows.map(x => x.n));
+    return {
+      chart: `<div class="formbars" role="img" aria-label="${h(`${label}: ${rows.map(x => `${x.name} ${num(x.n)}`).join(", ")}`)}">${rows.map(x =>
+        `<span class="formbarsname" translate="no">${h(x.name)}</span><span class="formbarstrack" title="${h(`${x.name}: ${num(x.n)}`)}"><span class="formbarsfill"
+          style="width: ${max ? Math.round(1000 * x.n / max) / 10 : 0}%"></span></span><span class="formbarsvalue">${num(x.n)}</span>`).join("")}</div>
+        <p class="hint">${`A first place scores ${num(m)} and a last place 1.`}</p>`,
+      table: `<table class="formchoices"><thead><tr><th scope="col">Choice</th><th scope="col" class="num">Score</th><th scope="col" class="num">Average place</th></tr></thead>
+        <tbody>${rows.map(x => `<tr><td translate="no">${h(x.name)}</td><td class="num">${num(x.n)}</td><td class="num">${
+          x.avg === null ? "—" : formNumber(Math.round(x.avg * 10) / 10)}</td></tr>`).join("")}</tbody></table>`,
+    };
+  }
   if (kind === "choice") {
     const labels = formChoiceLabels(f.form, q.list);
     const counts = new Map([...labels.keys()].map(k => [k, 0]));
@@ -38554,6 +38589,8 @@ function formFilterOps(q) {
   if (!q) return [];
   if (q.type === "select_one") return [["is", "is"], ["isnot", "is not"]];
   if (q.type === "select_multiple") return [["includes", "includes"]];
+  // Every answer to a ranking holds every choice, so what tells answers apart is which came first (ADR-362 §5.15).
+  if (q.type === "rank") return [["first", "is ranked first"]];
   if (FORM_NUMBER_TYPES.has(q.type)) return [["=", "is"], [">=", "is at least"], ["<=", "is at most"]];
   return [["contains", "contains"]];
 }
@@ -38570,6 +38607,7 @@ function formFilterWhere(filter, asked, columns) {
   if (col && v) {
     if (filter.op === "is") parts.push(`${col} = ${formSql(v)}`);
     else if (filter.op === "isnot") parts.push(`(${col} <> ${formSql(v)} OR ${col} IS NULL)`);
+    else if (filter.op === "first") parts.push(`(${col} = ${formSql(v)} OR ${col} LIKE ${formSql(`${v},%`)})`);
     else if (filter.op === "includes") parts.push(`(${col} = ${formSql(v)} OR ${col} LIKE ${formSql(`${v},%`)} OR ${col} LIKE ${formSql(`%,${v}`)} OR ${col} LIKE ${formSql(`%,${v},%`)})`);
     // UPPER on the column only: the parser takes a value on the right of LIKE, so the value is upper-cased here.
     else if (filter.op === "contains") parts.push(`UPPER(${col}) LIKE ${formSql(`%${v.toUpperCase()}%`)}`);

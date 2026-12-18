@@ -38,7 +38,7 @@ public sealed class FormItemPageTests : ConsoleTest
     {
         string formId = NewFormId();
         byte[] book = Workbook(
-            ("survey", [["type", "name", "label"], ["text", "ad", "Ad"], ["rank", "sira", "Sıra"]]),
+            ("survey", [["type", "name", "label"], ["text", "ad", "Ad"], ["audit", "sira", "Sıra"]]),
             ("settings", [["form_title", "form_id"], ["Refused", formId]]));
 
         await OpenUploadAsync();

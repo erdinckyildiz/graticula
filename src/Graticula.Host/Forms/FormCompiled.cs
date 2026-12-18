@@ -82,7 +82,7 @@ public static class FormCompiled
         ["kind"] = "question",
         ["name"] = q.Name,
         ["type"] = q.Type,
-        ["list"] = q.Type.StartsWith("select_", StringComparison.Ordinal) && !q.Type.EndsWith("_from_file", StringComparison.Ordinal) ? q.Argument : null,
+        ["list"] = FormCatalog.ListTypes.Contains(q.Type) ? q.Argument : null,
         ["file"] = q.Type.EndsWith("_from_file", StringComparison.Ordinal) ? q.Argument : null,
         ["labels"] = Texts(q.Labels),
         ["hints"] = Texts(q.Hints),

@@ -111,6 +111,10 @@ public sealed partial class FormDefinition
     /// <summary>The name of the choice <c>or_other</c> adds, as XLSForm names it.</summary>
     public const string AutomaticOther = "other";
 
+    /// <summary>The characters a rank's answer takes at most: every name of its list, joined by commas (ADR-362 §5.15).</summary>
+    internal static int RankLength(IReadOnlyList<FormChoice> choices) =>
+        choices.Sum(c => c.Name.Length) + Math.Max(0, choices.Count - 1);
+
     private sealed class Checker(FormModel model)
     {
         private readonly List<FormIssue> refusals = [];
@@ -359,9 +363,10 @@ public sealed partial class FormDefinition
                     continue;
                 }
 
-                bool select = type is "select_one" or "select_multiple";
+                // ADR-362 §5.15: a rank takes its list as a select does, and orders it rather than choosing from it.
+                bool listed = FormCatalog.ListTypes.Contains(type);
                 bool fromFile = type is "select_one_from_file" or "select_multiple_from_file";
-                bool known = select || fromFile || FormCatalog.InputTypes.Contains(type)
+                bool known = listed || fromFile || FormCatalog.InputTypes.Contains(type)
                     || FormCatalog.ValueTypes.Contains(type) || FormCatalog.MetadataTypes.Contains(type);
 
                 if (!known)
@@ -370,13 +375,13 @@ public sealed partial class FormDefinition
                     continue;
                 }
 
-                if (argument is not null && !select && !fromFile)
+                if (argument is not null && !listed && !fromFile)
                 {
                     Refuse("survey", at, "type", $"'{type}' takes nothing after it, and this row says '{rawType}'.");
                     continue;
                 }
 
-                if (select && (argument is null || !lists.ContainsKey(argument)))
+                if (listed && (argument is null || !lists.ContainsKey(argument)))
                 {
                     Refuse("survey", at, "type", argument is null
                         ? $"'{type}' needs a choice list name after it."
@@ -390,7 +395,7 @@ public sealed partial class FormDefinition
                         : $"'{argument}' is refused: choices from a file are read from a CSV in the first version, not from XML or GeoJSON.");
                 }
 
-                bool needsLabel = select || fromFile || FormCatalog.InputTypes.Contains(type);
+                bool needsLabel = listed || fromFile || FormCatalog.InputTypes.Contains(type);
 
                 bool hintIsLabel = false;
 
@@ -465,6 +470,11 @@ public sealed partial class FormDefinition
                     };
                 }
 
+                if (type == "rank" && argument is not null && lists.TryGetValue(argument, out IReadOnlyList<FormChoice>? ranked))
+                {
+                    Rank(question, ranked, at);
+                }
+
                 names[name] = question;
 
                 if (question.Search is not null)
@@ -528,6 +538,50 @@ public sealed partial class FormDefinition
             }
 
             lists[list] = [.. choices, new FormChoice(AutomaticOther, Words(languages, "Other", "Diğer"), filters, at) { Automatic = true }];
+        }
+
+        /// <summary>
+        /// What a <c>rank</c> needs beyond a select's checks (ADR-362 §5.15). Its answer is every name of its list in an
+        /// order, joined by commas, so the field must hold them all; a default is such an order, written as names; and a
+        /// name twice in the list would be two rows that store as one, which no order can say.
+        /// </summary>
+        private void Rank(FormQuestion question, IReadOnlyList<FormChoice> choices, int at)
+        {
+            string list = question.Argument!;
+
+            if (choices.GroupBy(c => c.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            {
+                Refuse("choices", twice.Skip(1).First().Row, "name", $"'{twice.Key}' is a second choice of that name in the list '{list}', which the rank '{question.Name}' (row {at}) orders; an order cannot tell two choices of one name apart, so a ranked list's names are all different, whatever allow_choice_duplicates says. Rename one.");
+            }
+
+            // Survey123's multiple choice page: a rank's values are "saved as a comma-separated list", "so avoid using commas
+            // in the name column". The client splits an answer on commas and on spaces, as the evaluator's selected() does.
+            if (choices.FirstOrDefault(c => c.Name.Any(ch => ch == ',' || char.IsWhiteSpace(ch))) is { } split)
+            {
+                Refuse("choices", split.Row, "name", $"'{split.Name}' is in the list '{list}', which the rank '{question.Name}' (row {at}) orders; a ranking is stored as its names joined by commas, so a name holds no comma or space.");
+            }
+
+            int needs = RankLength(choices);
+
+            if (question.FieldLength is { } length && length < needs)
+            {
+                Refuse("survey", at, "bind::esri:fieldLength", $"The rank '{question.Name}' stores every name of '{list}' in order, joined by commas, which is {needs} characters; the field length {length} cannot hold it. Leave bind::esri:fieldLength empty, or give it at least {needs}.");
+            }
+
+            if (question.Default is { } fallback && !IsFormula(fallback))
+            {
+                string[] given = fallback.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                HashSet<string> offered = [.. choices.Select(c => c.Name)];
+
+                if (given.FirstOrDefault(n => !offered.Contains(n)) is { } stranger)
+                {
+                    Refuse("survey", at, "default", $"The default of the rank '{question.Name}' names '{stranger}', which is not a choice of '{list}'. A rank's default is its choices' names in the order wanted, joined by commas.");
+                }
+                else if (given.GroupBy(n => n, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+                {
+                    Refuse("survey", at, "default", $"The default of the rank '{question.Name}' names '{repeated.Key}' twice; each choice has one place in an order.");
+                }
+            }
         }
 
         private static FormQuestion SpecifyOther(string name, int at, List<string> languages) =>
@@ -665,7 +719,7 @@ public sealed partial class FormDefinition
                 Refuse("survey", at, "calculation", $"The calculate '{name}' has no calculation.");
             }
 
-            if (columns.Value(row, "choice_filter") is not null && type is not ("select_one" or "select_multiple" or "select_one_from_file" or "select_multiple_from_file"))
+            if (columns.Value(row, "choice_filter") is not null && type is not ("select_one" or "select_multiple" or "rank" or "select_one_from_file" or "select_multiple_from_file"))
             {
                 Refuse("survey", at, "choice_filter", "A choice_filter belongs on a select question.");
             }
@@ -777,7 +831,7 @@ public sealed partial class FormDefinition
             string? own = type switch
             {
                 "text" or "barcode" or "select_one" or "select_one_from_file" or "acknowledge" => "string",
-                "select_multiple" or "select_multiple_from_file" => "string",
+                "select_multiple" or "select_multiple_from_file" or "rank" => "string",
                 "integer" => "int",
                 "decimal" => "decimal",
                 "date" => "date",
@@ -790,7 +844,8 @@ public sealed partial class FormDefinition
                 _ => null,
             };
 
-            if (own == bind || (type is "select_one" or "select_one_from_file" && bind == "select1") || (type.StartsWith("select_multiple", StringComparison.Ordinal) && bind == "select"))
+            if (own == bind || (type is "select_one" or "select_one_from_file" && bind == "select1") || (type.StartsWith("select_multiple", StringComparison.Ordinal) && bind == "select")
+                || (type == "rank" && bind == "odk:rank"))
             {
                 Notice("survey", at, "bind::type", $"bind::type '{written}' is the type a '{type}' question already has, and changes nothing.");
             }
@@ -1227,6 +1282,8 @@ public sealed partial class FormDefinition
             {
                 Refuse("survey", at, "appearance", type is "select_one_from_file" or "select_multiple_from_file"
                     ? $"search() fills a select_one or select_multiple from a CSV or a layer; a '{type}' already takes its choices from its file. Use one or the other."
+                    : type == "rank"
+                    ? "search() fills the choices of a select_one or select_multiple; a rank orders the choices of its own list, and search() is not built for it."
                     : $"search() fills the choices of a select_one or select_multiple, and a '{type}' has none.");
                 return;
             }
@@ -1374,6 +1431,12 @@ public sealed partial class FormDefinition
                 {
                     // ADR-287 §5.22, INFERRED: Survey123's pages do not say; a code is text, and a number would drop its leading zeros.
                     Refuse("survey", at, "bind::esri:fieldType", $"A barcode is stored as text (esriFieldTypeString) or not at all; '{fieldType}' would change a scanned code, such as the leading zeros of an EAN.");
+                }
+
+                if (type == "rank" && stored is not null && !FormCatalog.BarcodeFieldTypes.Contains(fieldType))
+                {
+                    // ADR-362 §5.15: a ranking is names joined by commas, which only a text field holds.
+                    Refuse("survey", at, "bind::esri:fieldType", $"A rank is stored as text (esriFieldTypeString) or not at all: its answer is its choices' names in order, joined by commas, and '{fieldType}' cannot hold that.");
                 }
 
                 if (FormCatalog.AttachmentTypes.Contains(type) && stored is "null" or "esriFieldTypeString")
@@ -2286,7 +2349,9 @@ public sealed partial class FormDefinition
 
             if (!select)
             {
-                return (text, null, "'or_other' belongs after the choice list of a select_one or select_multiple, and nowhere else.", false);
+                return (text, null, lower.StartsWith("rank ", StringComparison.Ordinal)
+                    ? "'or_other' is refused on a rank: a rank orders every choice of its list, and a typed answer has no place in that order."
+                    : "'or_other' belongs after the choice list of a select_one or select_multiple, and nowhere else.", false);
             }
         }
 
@@ -2302,7 +2367,7 @@ public sealed partial class FormDefinition
             ("select one from ", "select_one"), ("select all that apply from ", "select_multiple"), ("select multiple from ", "select_multiple"),
             ("select_one ", "select_one"), ("select one ", "select_one"),
             ("select_multiple ", "select_multiple"), ("select multiple ", "select_multiple"),
-            ("select all that apply ", "select_multiple")])
+            ("select all that apply ", "select_multiple"), ("rank ", "rank")])
         {
             if (lower.StartsWith(alias, StringComparison.Ordinal))
             {

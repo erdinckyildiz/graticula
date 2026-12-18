@@ -63,6 +63,8 @@ const FD_TYPES = [
   { key: "likert", word: "Likert", type: "select_one", appearance: "likert", choices: true, shelf: "Choice", family: "choice" },
   // A grid is a table-list group of single-choice rows over one list: its columns (ADR-362 §5.7).
   { key: "grid", word: "Single choice grid", type: "begin group", appearance: "table-list", container: true, grid: true, shelf: "Choice" },
+  // Ranking puts every choice of its list in order; the answer is the names in that order, joined by commas (ADR-362 §5.15).
+  { key: "rank", word: "Ranking", type: "rank", choices: true, shelf: "Choice", family: "choice" },
   { key: "acknowledge", word: "Acknowledge", type: "acknowledge", shelf: "Choice" },
   { key: "integer", word: "Number", type: "integer", shelf: "Number and date", family: "value" },
   { key: "decimal", word: "Decimal number", type: "decimal", shelf: "Number and date", family: "value" },
@@ -105,6 +107,7 @@ const FD_GLYPHS = {
   dropdown: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m14 11 2 2 2-2"/>',
   likert: '<circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h2M14.5 12h2"/>',
   grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  rank: '<path d="M10 6h10M10 12h10M10 18h10M5 4v4M4 14h2.5l-2.5 3h2.5"/>',
   acknowledge: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
   integer: '<path d="M5 9h2v8M10 9h4l-4 8h4M17 9h3l-2 3a2.5 2.5 0 1 1-1 4"/>',
   decimal: '<path d="M5 9h2v8"/><circle cx="10" cy="16.5" r=".8" fill="currentColor"/><path d="M13 9h4l-4 8h4"/>',
@@ -258,7 +261,7 @@ function fdPut(sheet, row, name, value) {
 /** The type cell read: its base (`select_one`, `begin group`, …) and its list, for a select. */
 function fdType(row) {
   const raw = fdGet(fdSheet("survey"), row, "type").trim().replace(/\s+/g, " ");
-  const select = /^(select[_ ]one|select[_ ]multiple|select_one_from_file|select_multiple_from_file)\s+(\S+)/i.exec(raw);
+  const select = /^(select[_ ]one|select[_ ]multiple|select_one_from_file|select_multiple_from_file|rank)\s+(\S+)/i.exec(raw);
   if (select) return { base: select[1].toLowerCase().replace(" ", "_"), list: select[2] };
   const lower = raw.toLowerCase().replace(/_/g, " ");
   if (/^(begin|end) (group|repeat)$/.test(lower)) return { base: lower, list: null };
@@ -383,7 +386,7 @@ const FD_OPERATORS = {
   text: [["is", "is"], ["isnot", "is not"], ["answered", "is answered"], ["empty", "is not answered"]],
 };
 
-const fdKindOf = base => base === "select_one" ? "choice" : base === "select_multiple" ? "multiple"
+const fdKindOf = base => base === "select_one" ? "choice" : base === "select_multiple" || base === "rank" ? "multiple"
   : base === "integer" || base === "decimal" || base === "range" ? "number" : "text";
 
 /** A string as XPath writes it: in single quotes, or in double quotes when it holds an apostrophe. */
@@ -634,7 +637,7 @@ function fdDrawCanvas() {
     const selected = fdState.selected === node.row;
     const word = fdRowWord(node);
     const hint = fdGet(survey, node.row, "hint");
-    const options = list && (base === "select_one" || base === "select_multiple") ? fdChoices(list) : [];
+    const options = list && (base === "select_one" || base === "select_multiple" || base === "rank") ? fdChoices(list) : [];
     const counted = node.kind === "question" && !["hidden", "calculate"].includes(base);
     const at = counted ? ++number : 0;
     const head = `
@@ -741,6 +744,8 @@ function fdMockOf(node, options) {
     case "dropdown": return wrap(box("", `<svg class="fdglyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="m7 10 5 5 5-5"/></svg>`));
     case "likert": return wrap(`<span class="fdmk-likert" style="--fd-cols:${Math.max(1, options.length)}">${
       options.map(r => `<span><span class="fdmk-dot"></span><span class="fdmk-word"><bdi>${h(choice(r))}</bdi></span></span>`).join("")}</span>`);
+    case "rank": return wrap(`<span class="fdmk-opts">${few.map((r, i) =>
+      `<span class="fdmk-opt"><span class="fdmk-num">${i + 1}</span><span><bdi>${h(choice(r))}</bdi></span></span>`).join("")}${more}</span>`);
     case "select_one": case "select_multiple": return wrap(`<span class="fdmk-opts">${few.map(r =>
       `<span class="fdmk-opt"><span class="${kind === "select_one" ? "fdmk-dot" : "fdmk-check"}"></span><span><bdi>${h(choice(r))}</bdi></span></span>`).join("")}${more}</span>`);
     default: return wrap(box());
@@ -1123,7 +1128,7 @@ function fdDrawEdit() {
     isQuestion ? "The column its answer is stored in. It starts with a letter or _ and holds letters, digits, _, - and . — and it cannot change once the form is published."
       : "The name the form knows it by."));
 
-  if (list && (base === "select_one" || base === "select_multiple")) parts.push(fdChoicesMarkup(list, ro));
+  if (list && (base === "select_one" || base === "select_multiple" || base === "rank")) parts.push(fdChoicesMarkup(list, ro));
   if (grid && fdListOf(row)) parts.push(fdChoicesMarkup(fdListOf(row), ro));
   if (base === "range") parts.push(fdRangeMarkup(get("parameters"), ro));
 
@@ -1137,7 +1142,8 @@ function fdDrawEdit() {
     const readOnly = fdGet(survey, row, fdCol(survey, "readonly") >= 0 && fdCol(survey, "read_only") < 0 ? "readonly" : "read_only");
     parts.push(`<label class="check fdfield"><input type="checkbox" id="fdReadOnly"${/^(yes|true|true\(\))$/i.test(readOnly.trim()) ? " checked" : ""}${ro}> <span>Read only</span></label>`);
     parts.push(fdField("fdDefault", "Default value", `<input type="text" id="fdDefault" data-fd-cell="default" value="${h(get("default"))}" spellcheck="false"${ro}>`,
-      base === "select_one" || base === "select_multiple" ? "A choice's value, not its label." : ""));
+      base === "select_one" || base === "select_multiple" ? "A choice's value, not its label."
+        : base === "rank" ? "The choices' values in the order wanted, separated by commas, such as red,green,blue." : ""));
   }
 
   if (base === "calculate" || (base === "hidden" && get("calculation"))) {
