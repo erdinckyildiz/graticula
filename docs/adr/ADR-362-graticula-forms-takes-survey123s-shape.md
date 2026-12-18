@@ -445,7 +445,7 @@ the records. Data now has that shape:
 
 **INFERRED (i).** The record panel reads; it does not change anything. Survey123's panel also has Edit, Delete, Print
 and a settings menu. Edit needs the fill page to open an existing record (`mode=edit`), which is step 6b, and Delete
-comes with it. Print is not done.
+comes with it. Print is not done. *(Edit and Delete since step 6b, §5.11.)*
 
 **INFERRED (j).** The location is shown as latitude and longitude, without the panel's own small map. The map above
 already marks the chosen point and brings it into view.
@@ -495,6 +495,86 @@ The third round passed it. Two minor findings remained, both fixed:
 - Focus fell to the page when a ▲▼ button turned off at its limit.
 - On a phone the panel's bar scrolled under the app's own bar.
 
+### 5.11 A submission opened by its link, and the panel's Edit and Delete *(step 6b, 2026-12-18)*
+
+Survey123's web app opens a submission already sent when its link says `mode=edit` or `mode=view` with `objectId=` or
+`globalId=`; its Data panel's Edit opens that link. The fill page now reads the same parameters:
+
+| Parameter | What it does |
+|---|---|
+| `mode=edit` | Opens the submission with its answers, its repeat rows and the names of its files, as the Inbox opens a record (ADR-300). Submit sends the changed rows back as updates, each with the EditDate it was read at, and new repeat rows as adds. A change made elsewhere in the meantime opens the Inbox's comparison, and *Keep mine* keeps the other change to answers it did not touch. |
+| `mode=view` | Opens it to read. Every question is read-only through the lock the Inbox already uses for a repeat row that takes no updates, so each control draws its own read-only state, and a text answer stays in the Tab order. There is no Submit, no Add, and no draft. The map does not move the point. `${mode}` is `view`. |
+| `objectId=` / `globalId=` | Which submission. `globalId` wins when both are given. |
+| `mode=new` | The default, and says nothing. |
+
+A link that does not fit is said in the link's notice panel, as the other link parameters are (ADR-287 §5.10), and a
+new form opens: `mode=edit` with no number, a number with no `mode`, a number that is not a number, and `mode=copy`,
+which is Survey123's and not this page's. A submission that is not there, or that the reader may not see, is said in
+place of the form, with *Sign in* for a reader who is not signed in and a link to a new form.
+
+The bar above the form says which: *Changing a submission: …* or *Reading a submission: …*, the second without the
+accent colour.
+
+In the Data tab's record panel (§5.10), under the form's title:
+
+- **Edit** opens the form on the submission (`mode=edit&globalId=…`) in a new tab. It is there for the owner, and for
+  a member who reads the answers through the Inbox.
+- **Delete** is the owner's. It asks first, naming the submission's place and the form. Then it deletes the rows of the
+  submission's repeats, table by table from the deepest, and the submission last, so no row is left whose parent is
+  gone. The table is read again and says *The submission was deleted.*
+
+**INFERRED (l).** To change a submission, the fill page reads it through the Inbox's view first, when the form has one
+and the reader is offered it, and the form's layer second. To read one, it is the other way round. The Inbox's view is
+the one members may change records through. The layer is the one the owner reads everything from.
+
+**INFERRED (m).** Edit opens a new tab, so the table stays where it was. Refresh shows the change.
+
+**INFERRED (n).** Delete removes the repeat rows itself rather than relying on the layers' relationship to take them.
+
+**INFERRED (o).** `field:` parameters beside an opened submission are not applied, and are said. They fill a new form;
+the submission keeps its own answers.
+
+**INFERRED (p).** A submission is opened by its link only online. An Inbox record kept on the device is the offline way.
+
+**Checked** by `forms_edit_check.py` on the fixture, in English, Turkish and Arabic: 39 checks covering Edit's link,
+editing and sending, a change made meanwhile, view, the links that do not fit, a missing number, and Delete with its
+repeat rows.
+
+**Reviews.** UX review 41 (2026-12-18) sent it back with no critical finding, three major and eight minor:
+
+- **Major.** View drew a choice question's answer as a disabled radio: the chosen dot at 1.44:1, and the question out
+  of the Tab order while the text answers stayed in it. A read-only radio or tick box is now enabled and focusable,
+  says `aria-readonly` (on the box, or on a radio's group), and a click or arrow key on it is cancelled. The chosen
+  option keeps the accent and the others recede. This holds for every read-only choice, not only in view: a question
+  made read-only by the workbook, and an Inbox repeat row that takes no updates, drew it the same way.
+- **Major.** The bar named the record "tree 0 · 3", and the 3 read as a count; in Arabic the two parts came out
+  reversed. A submission opened by its link is named by its first answer, as the Data table names its row, unless the
+  form names its records. The name is isolated (FSI…PDI) in every bar.
+- **Major.** A submission that could not be opened was a muted line under *Download for offline use*. It is now an
+  outcome in the box the Submitted screen uses, with the heading *This submission cannot be opened* and *Fill in a new
+  form* as a button.
+- Minor findings fixed:
+  - In view, a button that can only be off (Use my location, Clear) and the map's tapping hint are not drawn.
+  - *Download for offline use* is not shown with a submission opened by its link.
+  - After a change is sent, *Read this submission* leads and *Fill in a new form* follows.
+  - Delete's question names the submission by its first answer and when it was sent, not by its place in the sort.
+  - `mode=copy` with a number gives one notice, not a second contradicting it.
+  - Edit carries the new-tab mark that *Open form* has.
+- Not changed:
+  - *On the server; cannot be changed here* follows the form's language rather than the reader's, as every word of
+    the page does when the form names its language (ADR-349 beside ADR-300 §5.12).
+  - That mark does not yet say why (the repeat's `allowUpdates`). This is the Inbox's (ADR-300).
+  - The confirm dialogs of Studio are not translated, this one included. That is true of every `confirm()` in Studio.
+
+The second round found three faults in those fixes, all fixed:
+
+- **Major.** `aria-readonly` sat on a question's `fieldset`, a group, where ARIA does not allow it: axe called it
+  critical and screen readers ignored it. While its question is read-only the fieldset is a `radiogroup`, still named
+  by its legend.
+- Edit's new-tab mark wrapped under the word at 1440 px and vanished at 390 px. It is sized as *Open form*'s is.
+- The receding option's opacity dimmed the focus ring to 2.58:1. An option with the focus is drawn at full strength.
+- The missing submission's sentence is reworded: *There is no submission with that number, or you cannot open it.*
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -513,7 +593,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(k) above, for the owner's confirmation.
+- INFERRED (a)–(p) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters

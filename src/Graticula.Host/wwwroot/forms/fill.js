@@ -373,7 +373,24 @@
         "0 is none at all and 10 is the most.": "0 hiç, 10 en çok anlamına gelir.",
         "Check this answer.": "Bu cevabı bir daha kontrol edin.",
         "Warning:": "Uyarı:",
-        "Remove: ": "Kaldır: "
+        "Remove: ": "Kaldır: ",
+        "Write mode as new, edit or view.": "mode değerini new, edit ya da view olarak yazın.",
+        "A copy of a record is not made by this page; open it with mode=edit or mode=view.": "Bu sayfa bir kaydın kopyasını açmaz; mode=edit ya da mode=view ile açın.",
+        "Write objectId as a whole number.": "objectId değerini tam sayı olarak yazın.",
+        "Write globalId as a GlobalID: 32 letters and digits in five groups joined by hyphens.": "globalId değerini GlobalID olarak yazın: kısa çizgiyle ayrılmış beş grupta 32 harf ve rakam.",
+        "Opening a record needs objectId= or globalId= beside it.": "Bir kaydı açmak için yanına objectId= ya da globalId= gerekir.",
+        "A record is opened only with mode=edit or mode=view beside it.": "Bir kayıt ancak yanında mode=edit ya da mode=view varsa açılır.",
+        "Answers from a link fill in a new form only; the record opened keeps its own.": "Bağlantıdaki cevaplar yalnız yeni bir formu doldurur; açılan kayıt kendi cevaplarını korur.",
+        "This form is not published, so it has no records to open.": "Bu form yayımlanmadı, bu yüzden açılacak kaydı yok.",
+        "A record is opened by its link only online.": "Bir kayıt bağlantısıyla yalnız çevrimiçiyken açılır.",
+        "There is no submission with that number, or you cannot open it. It may have been deleted, or it is not shared with you.": "Bu numarada bir gönderim yok ya da onu açamıyorsunuz. Silinmiş olabilir ya da sizinle paylaşılmamış.",
+        "The record could not be read: ": "Kayıt okunamadı: ",
+        "If this record is shared with your organization, sign in and open this link again.": "Bu kayıt kuruluşunuzla paylaşıldıysa oturum açıp bu bağlantıyı yeniden açın.",
+        "Record opened.": "Kayıt açıldı.",
+        "Record opened to read. Nothing can be changed.": "Kayıt okumak için açıldı. Hiçbir şey değiştirilemez.",
+        "Fill in a new form": "Yeni form doldur",
+        "This submission cannot be opened": "Bu gönderim açılamıyor",
+        "Read this submission": "Bu gönderimi oku"
     };
     var STATIC_TEXT = {"back": ["Back", "Geri"], "next": ["Next", "İleri"], "submit": ["Submit", "Gönder"], "new-form": ["Fill in a new form", "Yeni form doldur"], "send-now": ["Send now", "Şimdi gönder"], "download-offline": ["Download for offline use", "Çevrimdışı kullanım için indir"], "outbox-heading": ["Outbox", "Giden kutusu"], "drafts-heading": ["Drafts", "Taslaklar"], "link-notices-title": ["Some settings in this link were not used", "Bu bağlantıdaki bazı ayarlar kullanılmadı"], "link-notices-dismiss": ["Dismiss", "Kapat"], "redirect-go": ["Go now", "Şimdi git"], "redirect-stay": ["Stay on this page", "Bu sayfada kal"], "draft-new": ["Start a new form", "Yeni form başlat"], "draft-discard": ["Discard this draft", "Bu taslağı sil"], "drafts-hint": ["Answers are kept on this device as you fill in the form. A draft is removed when its record is queued to be sent.", "Cevaplar, formu doldurdukça bu cihazda tutulur. Bir taslak, kaydı gönderilmek üzere kuyruğa alınınca silinir."], "done-heading": ["Submitted", "Gönderildi"], "ios-note": ["Offline on iPhone is not yet verified. Install this page to the Home Screen before relying on it without signal.", "iPhone’da çevrimdışı çalışma henüz doğrulanmadı. Sinyalsiz kullanmadan önce bu sayfayı Ana Ekran’a ekleyin."]};
     // Words of the 2026-11-15 compatibility work (ADR-287 §5.19), kept together so they stay apart from the list above.
@@ -1435,7 +1452,7 @@
             case 'portalUrl': return me.name ? location.origin + location.pathname.replace(/\/forms(\/.*)?$/i, '') : '';
             case 'language': return lang || (form && form.defaultLanguage) || '';
             case 'surveyName': return (form && form.title) || '';
-            case 'mode': return editing ? 'edit' : 'new';   // a record opened from the Inbox is being edited (ADR-300)
+            case 'mode': return editing ? (editing.mode === 'view' ? 'view' : 'edit') : 'new';   // ADR-300; view since ADR-362 §5.11
             case 'status': return '';           // Survey123: empty for a new response
         }
         return '';
@@ -1970,7 +1987,9 @@
             var inner = foldable ? el('div', { class: 'collapse-panel', id: 'r' + (++seq) }) : item;
             var toggle = foldable ? collapseHeading(level + 1, label + ' ' + (i + 1), inner, 'item:' + child.id) : null;
             var head = el('div', { class: 'instance-head' }, [toggle || heading(level + 1, label + ' ' + (i + 1))]);
-            if (child.existing) {
+            if (child.existing && viewing()) {
+                // Read, not changed (ADR-362 §5.11): every row is the server's, and the page's bar already says so.
+            } else if (child.existing) {
                 // A row the server holds, opened from the Inbox: never removed here, and changed only where the repeat allows it.
                 head.appendChild(el('span', { class: 'existing-mark', text: child.existing.locked ? t('On the server; cannot be changed here') : t('On the server') }));
             } else if (!r.repeatCount) {
@@ -1997,7 +2016,7 @@
             if (toggle) { views.push({ update: toggle.flagUpdate }); }
             box.appendChild(item);
         });
-        if (!r.repeatCount && !(editing && repeatParameter(r, 'allowAdds') === false)) {
+        if (!r.repeatCount && !viewing() && !(editing && repeatParameter(r, 'allowAdds') === false)) {
             var add = el('button', { type: 'button', class: 'quiet', 'data-focus': 'add', text: isTurkish() ? label + ' ekle' : 'Add ' + label });
             add.addEventListener('click', function () {
                 var made = newInstance(r, inst);
@@ -2489,7 +2508,7 @@
             sync: function (ro) {
                 var cur = current(inst, q);
                 radios.forEach(function (rd) {
-                    rd.checked = rd.value === cur; rd.disabled = !!ro; rd.parentNode.classList.toggle('on', rd.checked);
+                    rd.checked = rd.value === cur; lockChoice(rd, ro); rd.parentNode.classList.toggle('on', rd.checked);
                     // Every star up to the chosen one is filled, so the row reads as the score.
                     rd.parentNode.classList.toggle('lit', cur !== '' && Number(rd.value) <= Number(cur));
                 });
@@ -2624,7 +2643,7 @@
                         if (checked) { seenValue[c.value] = true; }
                         c.checked = checked;
                     }
-                    c.disabled = !!ro;
+                    if (c.tagName === 'SELECT') { c.disabled = !!ro; } else { lockChoice(c, ro); }
                 });
             }
         };
@@ -3030,7 +3049,7 @@
         var node = el('label', { class: 'choice', for: id + '-ok' }, [box, el('span', { text: t('OK') })]);
         return {
             node: node, controls: function () { return [box]; },
-            sync: function (ro) { box.checked = current(inst, q) === t('OK'); box.disabled = !!ro; }
+            sync: function (ro) { box.checked = current(inst, q) === t('OK'); lockChoice(box, ro); }
         };
     }
 
@@ -3223,7 +3242,7 @@
         // graticula:basemap none: a point tapped on a blank ground is a place nobody could see, so the map only shows
         // what was typed or found, and the hint says how to answer (decision 2026-11-15).
         var plain = groundKind() === 'none';
-        var hint = el('p', { class: 'hint', text: plain
+        var hint = el('p', { class: 'hint map-hint', text: plain
             ? (kind === 'geopoint' ? t('There is no map to tap here. Type the latitude and longitude below, or use your location.')
                 : t('There is no map to tap here. Type each point below, or add your position.'))
             : kind === 'geopoint'
@@ -3697,7 +3716,7 @@
             controls: function () { return radios; },
             sync: function (ro) {
                 var cur = current(inst, q);
-                radios.forEach(function (rd) { rd.checked = rd.value === cur; rd.disabled = !!ro; rd.parentNode.classList.toggle('on', rd.checked); });
+                radios.forEach(function (rd) { rd.checked = rd.value === cur; lockChoice(rd, ro); rd.parentNode.classList.toggle('on', rd.checked); });
                 clear.disabled = !!ro || cur === '';
             }
         };
@@ -4155,6 +4174,19 @@
     function update() {
         views.forEach(function (v) { v.update(); });
         drawPageControls();
+        lockForView();
+    }
+
+    /**
+     * mode=view (ADR-362 §5.11): the form drawn with its answers, every question read-only, as Survey123 draws it, and no
+     * Submit. Back and Next stay, since they move through the record rather than change it.
+     */
+    function viewing() { return !!editing && editing.mode === 'view'; }
+
+    function lockForView() {
+        var on = viewing();
+        document.documentElement.classList.toggle('viewing-record', on);
+        if (on) { $('submit').hidden = true; }
     }
 
     function relevantPages() {
@@ -4327,9 +4359,11 @@
         function emit(inst, repeatName, parent) {
             var layer = layerFor(repeatName);
             if (!layer) { problemsFound.push('No layer for ' + (repeatName || 'the form') + ' in the publication.'); return; }
-            if (edit && !layer.inboxUrl) { problemsFound.push('No Inbox layer for ' + (repeatName || 'the form') + ' in the publication.'); return; }
-            var url = edit ? layer.inboxUrl : layer.url;
-            var submitTo = edit ? layer.inboxUrl : (layer.submitUrl || layer.url);
+            // A record opened by its link (ADR-362 §5.11) is sent back to the layer it was read from; one from the Inbox to the Inbox's.
+            var via = edit ? (editing.via || 'inboxUrl') : 'url';
+            if (edit && !layer[via]) { problemsFound.push((via === 'inboxUrl' ? 'No Inbox layer for ' : 'No layer for ') + (repeatName || 'the form') + ' in the publication.'); return; }
+            var url = edit ? layer[via] : layer.url;
+            var submitTo = edit ? layer[via] : (layer.submitUrl || layer.url);
             var existing = edit ? inst.existing : null;
             // Decided before the answers are read, so `end` moves only on a row that is sent for another reason.
             var sendRow = !existing || !parent || (!existing.locked && changedSince(inst));
@@ -4413,7 +4447,7 @@
             leftForConnection: leftForConnection()
         };
         if (edit) {
-            record.inbox = { key: editing.key, globalId: root.id, objectId: editing.objectId, label: editing.label };
+            record.inbox = { key: editing.key, globalId: root.id, objectId: editing.objectId, label: editing.label, link: !!editing.link };
             record.answers = answersSummary(root);
         }
         return record;
@@ -4802,7 +4836,7 @@
 
     function saveDraft() {
         draftTimer = null;
-        if (!draftsOn() || !root) { return draftChain; }
+        if (!draftsOn() || !root || viewing()) { return draftChain; }
         var target = root;
         draftChain = draftChain.then(async function () {
             if (target !== root) { return; }
@@ -4990,7 +5024,37 @@
     }
 
     /** A row of a repeat whose existing rows may not be changed (Survey123: allowUpdates is false unless the form says true). */
-    function lockedRow(inst) { return !!(inst && inst.existing && inst.existing.locked); }
+    // A record opened with mode=view (ADR-362 §5.11) is locked through, row by row, as an Inbox repeat row that takes no
+    // updates is: each control draws its own read-only state, and stays in the Tab order to be read.
+    /**
+     * A read-only radio button or tick box (UX review 41, 2026-12-18). Disabled, the chosen answer was drawn at 1.44:1 and
+     * left the Tab order, so a record opened to read could not be read from the keyboard while its text answers could.
+     * It stays enabled and focusable, says aria-readonly — on the box itself, or on a radio's group, where ARIA puts it —
+     * and a change is refused by the listener below.
+     */
+    function lockChoice(c, ro) {
+        c.disabled = false;
+        if (ro) { c.setAttribute('data-readonly', ''); } else { c.removeAttribute('data-readonly'); }
+        var holder = c.type === 'radio' ? (c.closest('[role="radiogroup"]') || c.closest('fieldset')) : c;
+        if (!holder) { return; }
+        // A fieldset is a group, where ARIA has no aria-readonly (UX review 41, round 2: axe called it critical and
+        // screen readers ignored it). While read-only it is a radiogroup, still named by its legend.
+        if (holder.tagName === 'FIELDSET') { if (ro) { holder.setAttribute('role', 'radiogroup'); } else { holder.removeAttribute('role'); } }
+        if (ro) { holder.setAttribute('aria-readonly', 'true'); } else { holder.removeAttribute('aria-readonly'); }
+    }
+
+    // A click on a read-only choice, by pointer or by the arrow keys that check the next radio, is cancelled, which puts
+    // the checked state back as it was.
+    document.addEventListener('click', function (e) {
+        var c = e.target && e.target.closest ? e.target.closest('input[data-readonly]') : null;
+        if (!c) {
+            var label = e.target && e.target.closest ? e.target.closest('label') : null;
+            c = label && label.querySelector('input[data-readonly]');
+        }
+        if (c) { e.preventDefault(); }
+    }, true);
+
+    function lockedRow(inst) { return viewing() || !!(inst && inst.existing && inst.existing.locked); }
 
     function existingFilesOf(inst, name) { return (inst.existingFiles && inst.existingFiles[name]) || []; }
 
@@ -5077,7 +5141,7 @@
             if (!mine.length) { return; }
             inst.existingFiles[n.name] = mine.map(function (a) {
                 return { id: a.id, name: a.name, contentType: a.contentType, size: a.size,
-                    url: layer.inboxUrl ? layer.inboxUrl + '/' + row.objectId + '/attachments/' + a.id : '' };
+                    url: layer[entry.via || 'inboxUrl'] ? layer[entry.via || 'inboxUrl'] + '/' + row.objectId + '/attachments/' + a.id : '' };
             });
             inst.values[n.name] = mine.map(function (a) { return a.name; }).join(' ');
         });
@@ -5401,10 +5465,19 @@
         var bar = $('inbox-editing');
         if (!bar) { return; }
         bar.hidden = !editing || $('form').hidden;
-        $('inbox-editing-text').textContent = editing
-            ? (isTurkish() ? 'Gelen kutusundan bir kaydı değiştiriyorsunuz: ' + editing.label + '. Gönder’e basınca değişiklikler bu kayda yazılır.'
-                : 'Changing a record from the Inbox: ' + editing.label + '. Submit sends your changes to it.')
-            : '';
+        // The record's name is isolated (FSI…PDI, the text form of <bdi>): in Arabic "tree 0 · 3" came out as "3 · tree 0"
+        // (UX review 41). The sentence stays one text, so the catalogue's pattern still translates it.
+        var named = editing ? '\u2068' + editing.label + '\u2069' : '';
+        $('inbox-editing-text').textContent = !editing ? ''
+            : editing.mode === 'view'
+                ? (isTurkish() ? 'Şu gönderimi okuyorsunuz: ' + named + '. Cevaplar burada değiştirilemez.'
+                    : 'Reading a submission: ' + named + '. Its answers cannot be changed here.')
+            : editing.link
+                ? (isTurkish() ? 'Bir gönderimi değiştiriyorsunuz: ' + named + '. Gönder’e basınca değişiklikler bu kayda yazılır.'
+                    : 'Changing a submission: ' + named + '. Submit sends your changes to it.')
+            : (isTurkish() ? 'Gelen kutusundan bir kaydı değiştiriyorsunuz: ' + named + '. Gönder’e basınca değişiklikler bu kayda yazılır.'
+                : 'Changing a record from the Inbox: ' + named + '. Submit sends your changes to it.');
+        bar.classList.toggle('viewing', !!editing && editing.mode === 'view');
     }
 
     async function inboxOpen(entry) {
@@ -5440,7 +5513,7 @@
     // After a change was accepted: the record is read again, so the next change is made against the new EditDate.
     async function inboxAfterSent(record) {
         var top = layerFor('');
-        if (!top || !top.inboxUrl || !record.inbox) { return; }
+        if (!top || !top.inboxUrl || !record.inbox || !record.inbox.key) { return; }
         var body = await inboxQuery(top.inboxUrl, { where: "globalid = '" + String(record.inbox.globalId).replace(/'/g, '') + "'" });
         var f = (body.features || [])[0];
         var all = await dbGet('inbox', record.inbox.key).catch(function () { return null; });
@@ -5464,14 +5537,14 @@
     }
 
     async function inboxMarkGone(record) {
-        if (!record.inbox) { return; }
+        if (!record.inbox || !record.inbox.key) { return; }
         var entry = await dbGet('inbox', record.inbox.key).catch(function () { return null; });
         if (entry) { entry.gone = true; await dbPut('inbox', entry); }
         inboxCache = null;
     }
 
     async function inboxForget(record) {
-        if (!record.inbox) { return; }
+        if (!record.inbox || !record.inbox.key) { return; }
         var entry = await dbGet('inbox', record.inbox.key).catch(function () { return null; });
         if (entry && entry.gone) { await dbDelete('inbox', record.inbox.key); }
         inboxCache = null;
@@ -5885,6 +5958,7 @@
     // INFERRED: Survey123 opens a blank form and keeps drafts in its Drafts folder; the ADR asks for drafts to survive
     // a reload, so the latest is reopened, said aloud, with Start a new form beside it.
     async function openInitial() {
+        if (link.record) { await openLinked(link.record); return; }
         var mine = draftsOn() ? await listDrafts() : [];
         if (mine.length && !prefillRequested()) {
             restoreFrom(mine[0]);
@@ -5893,6 +5967,116 @@
             return;
         }
         startBlank();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // A submission opened by its link (ADR-362 §5.11): mode=edit or mode=view, with objectId= or globalId=. It is read
+    // from the form's layer, or through the Inbox's view when the form has one and the layer refuses this reader, with
+    // its repeat rows and the names of its files, and drawn as the Inbox draws a record it opens; a change is sent back
+    // to the layer it was read from, with the EditDate it was read at, so the Inbox's conflict screen serves it too.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    // Said as an outcome, in the box the Submitted screen uses, with a heading and a way on (UX review 41: a muted line
+    // under Download for offline use read as a loading hint).
+    function linkedProblem(message) {
+        var box = $('loading');
+        box.hidden = false;
+        box.className = 'done queued linked-problem';
+        box.textContent = '';
+        box.appendChild(el('h2', { class: 'done-heading', text: t('This submission cannot be opened') }));
+        box.appendChild(el('p', { text: message }));
+        if (!me.name) { box.appendChild(el('p', { text: t('If this record is shared with your organization, sign in and open this link again.') })); }
+        var ways = el('div', { class: 'inline' });
+        ways.appendChild(el('a', { class: 'button-link', href: location.pathname, text: t('Fill in a new form') }));
+        if (!me.name) { ways.appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') })); }
+        box.appendChild(ways);
+        $('form').hidden = true;
+        $('offline-panel').hidden = true;
+    }
+
+    async function openLinked(want) {
+        var top = layerFor('');
+        // A submission opened by its link is read online only (INFERRED (p)): keeping the form for offline use does not lead.
+        $('offline-panel').hidden = true;
+        if (!doc.publication || !top) { linkedProblem(t('This form is not published, so it has no records to open.')); return; }
+        if (loadedFrom === 'device' || !navigator.onLine) { linkedProblem(t('A record is opened by its link only online.')); return; }
+        // INFERRED: to change a record, the Inbox's view first when there is one, since it is the view members may change
+        // through; to read one, the layer first. Either way the other is tried when the first refuses or does not hold it.
+        var order = want.mode === 'edit' ? ['inboxUrl', 'url'] : ['url', 'inboxUrl'];
+        var params = want.globalId ? { where: "globalid = '" + want.globalId + "'" } : { objectIds: String(want.objectId), where: '1=1' };
+        var found = null, failed = null;
+        for (var i = 0; i < order.length && !found; i++) {
+            var via = order[i];
+            if (!top[via] || (via === 'inboxUrl' && !inboxOn())) { continue; }
+            try {
+                var body = await inboxQuery(top[via], params);
+                var f = (body.features || [])[0];
+                if (f) { found = { via: via, row: rowOf(f, body.objectIdFieldName || 'objectid', body.globalIdFieldName || 'globalid'), oidField: body.objectIdFieldName || 'objectid' }; }
+            } catch (e) {
+                if (e.network) { linkedProblem(t('A record is opened by its link only online.')); return; }
+                failed = e;
+            }
+        }
+        if (!found) {
+            var gone = !failed || [401, 403, 404, 498, 499].indexOf(Number(failed.status)) >= 0;
+            linkedProblem(gone ? t('There is no submission with that number, or you cannot open it. It may have been deleted, or it is not shared with you.')
+                : t('The record could not be read: ') + (failed && failed.message ? failed.message : ''));
+            return;
+        }
+
+        // The rows below it, layer by layer, and the names of its files, read the way the Inbox reads them.
+        var row = found.row;
+        var entry = { key: null, via: found.via, globalId: row.globalId, objectId: row.objectId, attributes: row.attributes, geometry: row.geometry,
+            editDate: row.editDate, repeats: {}, attachments: {}, oidFields: { '': found.oidField } };
+        var pub = doc.publication;
+        var below = (pub.layers || []).filter(function (l) { return (l.repeat || '') !== '' && l[found.via]; }).sort(function (a, b) { return depthOf(a) - depthOf(b); });
+        var ids = { '': [row.globalId] }, rowsOf = { '': [row] };
+        try {
+            for (var j = 0; j < below.length; j++) {
+                var above = ids[below[j].parentRepeat || ''] || [];
+                var got = above.length ? await inboxChildren(below[j][found.via], above) : { rows: [], oidField: 'objectid' };
+                entry.repeats[below[j].repeat] = got.rows;
+                entry.oidFields[below[j].repeat] = got.oidField;
+                ids[below[j].repeat] = got.rows.map(function (r) { return r.globalId; });
+                rowsOf[below[j].repeat] = got.rows;
+            }
+            var withFiles = (pub.layers || []).filter(function (l) { return l[found.via] && (l.attachments || []).length; });
+            for (var k = 0; k < withFiles.length; k++) {
+                var rowsHere = rowsOf[withFiles[k].repeat || ''] || [];
+                if (!rowsHere.length) { continue; }
+                try { Object.assign(entry.attachments, await inboxAttachments(withFiles[k][found.via], rowsHere)); } catch (e) { /* the names only */ }
+            }
+        } catch (e) {
+            linkedProblem(t('The record could not be read: ') + (e && e.message ? e.message : ''));
+            return;
+        }
+
+        // Named as the Data table names its row, by the first answer, unless the form names its records: "tree 0 · 3"
+        // read the height as a count (UX review 41).
+        var label = inboxLabelOf(Object.assign({}, entry, { key: 'link|' + entry.globalId })).label;
+        if (!form.instanceName) { label = label.split(' · ')[0]; }
+        // A change to this record begun and not sent is a draft under its GlobalID, as an Inbox record's is: reopened.
+        var draft = want.mode === 'edit' ? await dbGet('drafts', entry.globalId).catch(function () { return null; }) : null;
+        if (draft && draft.formId === itemId && draft.inbox) {
+            restoreFrom(draft);
+            if (editing) { editing.via = found.via; editing.link = true; editing.mode = 'edit'; }
+            drawEditingBar();
+            sayDraft(t('Your unsent changes to this record were reopened.'));
+            return;
+        }
+        editing = { key: null, link: true, mode: want.mode, via: found.via, globalId: entry.globalId, objectId: entry.objectId, editDate: entry.editDate, label: label };
+        showAll = false;
+        pageIndex = 0;
+        draftId = null;
+        sayReopened('');
+        root = instanceFromRow(form.root, null, row, entry, '');
+        $('done').hidden = true;
+        $('summary').hidden = true;
+        $('form').hidden = false;
+        drawDraftBar();
+        drawEditingBar();
+        refresh(true);
+        sayDraft(want.mode === 'view' ? t('Record opened to read. Nothing can be changed.') : t('Record opened.'));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -5906,10 +6090,13 @@
 
     // description, footer and theme since 2026-12-18 (ADR-362 §5.3), the parts step 1 added, so an embed can hide them.
     var HIDE_PARTS = ['header', 'navbar', 'offline', 'description', 'footer', 'theme'];
-    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [] };
+    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null };
 
     function parseLink(search) {
-        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [] };
+        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null };
+        // ADR-362 §5.11: mode=edit or mode=view with objectId= or globalId= opens a submission already sent, as Survey123's
+        // web app does. mode=new is the default and says nothing. mode=copy is Survey123's too, and not this page's.
+        var mode = '', modeGiven = false, objectId = null, globalId = null;
         new URLSearchParams(search).forEach(function (value, key) {
             if (key.indexOf('field:') === 0) {
                 if (key.length === 6) { out.notices.push('field: — ' + t('A field parameter needs a question name after field:.')); return; }
@@ -5931,8 +6118,34 @@
                 else { out.notices.push(key + '=' + value + ' — ' + t('Write the seconds before a new form starts, from 0 to 300.')); }
             } else if (key === 'redirect') {
                 out.notices.push('redirect=' + value + ' — ' + t('Where people are sent after submitting is set in the form by its publisher, not by a link.'));
+            } else if (key === 'mode') {
+                modeGiven = true;
+                var m2 = value.trim().toLowerCase();
+                if (m2 === 'new' || m2 === 'edit' || m2 === 'view') { mode = m2; }
+                else if (m2 === 'copy') { out.notices.push('mode=' + value + ' — ' + t('A copy of a record is not made by this page; open it with mode=edit or mode=view.')); }
+                else { out.notices.push('mode=' + value + ' — ' + t('Write mode as new, edit or view.')); }
+            } else if (key === 'objectId' || key === 'objectid') {
+                if (/^\s*\d{1,15}\s*$/.test(value)) { objectId = Number(value); }
+                else { out.notices.push(key + '=' + shorten(value) + ' — ' + t('Write objectId as a whole number.')); }
+            } else if (key === 'globalId' || key === 'globalid') {
+                var g = /^\s*\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?\s*$/i.exec(value);
+                if (g) { globalId = '{' + g[1].toUpperCase() + '}'; }
+                else { out.notices.push(key + '=' + shorten(value) + ' — ' + t('Write globalId as a GlobalID: 32 letters and digits in five groups joined by hyphens.')); }
             }
         });
+        if (mode === 'edit' || mode === 'view') {
+            if (objectId === null && globalId === null) { out.notices.push('mode=' + mode + ' — ' + t('Opening a record needs objectId= or globalId= beside it.')); }
+            else {
+                out.record = { mode: mode, objectId: globalId ? null : objectId, globalId: globalId };
+                // INFERRED: a record opened keeps its own answers; field: is for a new form (ADR-362 §5.11).
+                Object.keys(out.fields).forEach(function (name) {
+                    out.notices.push('field:' + name + '=' + shorten(out.fields[name]) + ' — ' + t('Answers from a link fill in a new form only; the record opened keeps its own.'));
+                });
+                out.fields = {};
+            }
+        } else if ((objectId !== null || globalId !== null) && (!modeGiven || mode === 'new')) {
+            out.notices.push((globalId ? 'globalId' : 'objectId') + ' — ' + t('A record is opened only with mode=edit or mode=view beside it.'));
+        }
         return out;
     }
 
@@ -6032,6 +6245,7 @@
 
     async function submit(e) {
         if (e) { e.preventDefault(); }
+        if (viewing()) { return; }
         showAll = true;
         refresh(false);
         var found = problems();
@@ -6076,6 +6290,7 @@
             await drawOutbox();
             if (outcome === 'sent') {
                 finish(record.kind === 'edit' ? 'Your changes were sent.' : 'Your answers were sent.', false, true);
+                if (record.inbox && record.inbox.link) { offerReading(record.inbox.globalId); }
             } else if (outcome === 'conflict') {
                 // Refused as stale (ADR-300 §5.5): both versions, at once, for the person to choose.
                 finish('Not sent yet: the record was changed on the server since you downloaded it. Your changes are kept in the Outbox.', true);
@@ -6291,7 +6506,17 @@
         }, 1000);
     }
 
+    /** After a change to a submission opened by its link: Read this submission leads, a new form follows (UX review 41). */
+    function offerReading(globalId) {
+        var read = $('done-view');
+        if (!read || !globalId) { return; }
+        read.href = location.pathname + '?' + new URLSearchParams({ mode: 'view', globalId: globalId });
+        read.hidden = false;
+        $('new-form').classList.add('quiet');
+    }
+
     function startBlank(quiet) {
+        if ($('done-view')) { $('done-view').hidden = true; }
         clearTimeout(draftTimer);
         draftTimer = null;
         showAll = false;

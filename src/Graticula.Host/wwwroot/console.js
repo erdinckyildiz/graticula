@@ -38423,8 +38423,17 @@ async function formOpenRecord(f, id, { from = "", quiet = false } = {}) {
   const g = one.geometry;
   const point = g && Number.isFinite(g.x) && Number.isFinite(g.y);
   const degrees = v => Number(v).toLocaleString(undefined, { maximumFractionDigits: 6 });
+  // ADR-362 §5.11: Edit opens the form on this submission (mode=edit), as Survey123's Data tab does, for whoever may change
+  // it — the owner, or a member reading through the Inbox, which is the view members change records through. Delete is
+  // the owner's. INFERRED: Edit opens a new tab, so the table stays where it was, and Refresh shows the change.
+  const gid = a.globalid ?? a.GlobalID ?? a.GLOBALID;
+  const mayEdit = d.owns || f.source?.via === "inbox";
+  const editHref = `/forms/${encodeURIComponent(f.id)}?${new URLSearchParams(gid ? { mode: "edit", globalId: String(gid) } : { mode: "edit", objectId: String(id) })}`;
+  const actions = mayEdit || d.owns ? `<div class="formrecordactions">${mayEdit
+    ? `<a class="btn" id="formRecordEdit" href="${h(editHref)}" target="_blank" rel="noopener">Edit<span class="sr-only"> (opens in a new tab)</span> ${icon("external")}</a>` : ""}${d.owns
+    ? `<button type="button" class="danger" id="formRecordDelete" data-form-delete="${id}"${gid ? ` data-form-gid="${h(String(gid))}"` : ""}>Delete</button>` : ""}</div>` : "";
   panel.innerHTML = `${formRecordBar(f, id)}
-    <h5 id="formRecordHead" tabindex="-1"><bdi translate="no">${h(f.form?.title || f.doc?.title || "")}</bdi></h5>
+    <h5 id="formRecordHead" tabindex="-1"><bdi translate="no">${h(f.form?.title || f.doc?.title || "")}</bdi></h5>${actions}
     <dl class="formrecordmeta"><dt>Sent by</dt><dd>${who ? `<bdi translate="no">${h(who)}</bdi>` : "Somebody who did not sign in"}</dd>${
       sentAt ? `<dt>Sent</dt><dd>${h(sentAt)}</dd>` : ""}${changedAt ? `<dt>Last changed</dt><dd>${h(changedAt)}</dd>` : ""}</dl>
     <dl class="formrecordanswers">${d.asked.map(q => {
@@ -38439,6 +38448,64 @@ async function formOpenRecord(f, id, { from = "", quiet = false } = {}) {
     // In one column the panel is under the table, out of sight of the row that opened it.
     if (opening && window.matchMedia("(max-width: 900px)").matches) panel.scrollIntoView({ block: "start" });
   }
+}
+
+/**
+ * Deletes a submission and every repeat row under it (ADR-362 §5.11), after asking. The rows below are found table by
+ * table from the top and deleted from the bottom up, so no row is left whose parent is gone, whether or not the layers'
+ * relationship would have taken them. Owner only: the button is drawn for the owner alone, and the server decides.
+ */
+async function formDeleteRecord(f, id, gid) {
+  const d = f.data;
+  if (!d?.owns) return;
+  // Named by what it is, not by its place, which changes with the sort (UX review 41).
+  const opener = document.querySelector(`#formLatest [data-form-record="${id}"]`);
+  const first = opener?.dataset.formFirst || "";
+  const sent = $("formRecord")?.querySelector(".formrecordmeta dt + dd + dt + dd")?.textContent?.trim() || "";
+  const named = first && sent ? `“${first}”, sent ${sent}` : first ? `“${first}”` : sent ? `sent ${sent}` : `number ${id}`;
+  if (!confirm(`Delete the submission ${named}? Its answers, its files and the rows of its repeats are deleted, and this cannot be undone.`)) {
+    $("formRecordDelete")?.focus();
+    return;
+  }
+  const says = $("formTableSays");
+  const button = $("formRecordDelete");
+  if (button) button.disabled = true;
+  try {
+    const below = (d.tables || []).filter(l => (l.repeat || "") !== "" && l.url);
+    const depth = l => { let n = 0, x = l; while (x && (x.repeat || "") !== "" && n < 50) { n++; x = below.find(y => (y.repeat || "") === (x.parentRepeat || "")); } return n; };
+    below.sort((x, y) => depth(x) - depth(y));
+    const ids = { "": gid ? [String(gid)] : [] };
+    const doomed = [];
+    for (const table of gid ? below : []) {
+      const parents = ids[table.parentRepeat || ""] || [];
+      ids[table.repeat] = [];
+      for (let i = 0; i < parents.length; i += 100) {
+        const list = parents.slice(i, i + 100).map(g => `'${g.replace(/'/g, "")}'`).join(",");
+        const got = await api(`${table.url}/query?${new URLSearchParams({ f: "json", where: `parentglobalid in (${list})`, outFields: "*", returnGeometry: "false" })}`);
+        const oid = got.objectIdFieldName || "objectid";
+        const gidField = got.globalIdFieldName || "globalid";
+        const rows = got.features || [];
+        if (rows.length) doomed.push({ url: table.url, ids: rows.map(r => r.attributes?.[oid]) });
+        ids[table.repeat].push(...rows.map(r => String(r.attributes?.[gidField] ?? "")).filter(Boolean));
+      }
+    }
+    for (const step of [...doomed.reverse(), { url: d.top.url, ids: [id] }]) {
+      for (let i = 0; i < step.ids.length; i += 500) {
+        const answer = await api(`${step.url}/applyEdits`, { method: "POST", body: new URLSearchParams({ f: "json", deletes: step.ids.slice(i, i + 500).join(",") }) });
+        if (answer?.error) throw new Error(answer.error.message || "The server refused to delete it.");
+        const refused = (answer?.deleteResults || []).find(r => !r.success);
+        if (refused) throw new Error(refused.error?.description || refused.error?.message || "The server refused to delete it.");
+      }
+    }
+  } catch (e) {
+    if (button?.isConnected) { button.disabled = false; button.focus(); }
+    if (says) says.textContent = `The submission was not deleted: ${lowerFirst(e.message || String(e))}`;
+    return;
+  }
+  f.recordId = null;
+  await drawFormResults();
+  $("formRefresh")?.focus();
+  if ($("formTableSays")) $("formTableSays").textContent = "The submission was deleted.";
 }
 
 /** Steps the record panel through the table in its order, reading the next or previous page at a page's end. */
@@ -38496,7 +38563,7 @@ function formSetMapHeight(f, px) {
 document.addEventListener("click", async event => {
   const f = formHere;
   if (!f?.data || !(event.target instanceof Element)) return;
-  const t = event.target.closest("#formRefresh, #formFilterOpen, #formExportOpen, #formReportJump, #formMapToggle, #formRecordClose,"
+  const t = event.target.closest("#formRefresh, #formFilterOpen, #formExportOpen, #formReportJump, #formMapToggle, #formRecordClose, #formRecordDelete,"
     + " [data-form-tab], [data-form-sort], [data-form-page], [data-form-record], [data-form-step], [data-form-map-step], #formLatest tr[data-form-row]");
   if (!t || !t.closest("#docFormResults")) return;
   if (t.id === "formRefresh") {
@@ -38534,6 +38601,7 @@ document.addEventListener("click", async event => {
     return;
   }
   if (t.id === "formRecordClose") { formCloseRecord(f); return; }
+  if (t.id === "formRecordDelete") { await formDeleteRecord(f, Number(t.dataset.formDelete), t.dataset.formGid || ""); return; }
   if (t.dataset.formMapStep) {
     formSetMapHeight(f, (f.mapHeight || 320) + Number(t.dataset.formMapStep));
     // At its limit the button turns off; the keyboard goes to the other one rather than to the page (review 40).
