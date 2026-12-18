@@ -889,7 +889,7 @@ is held at runtime on the server, and no migration.
 
 ## 8. Open points
 
-- INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation. (rr)–(yy) are §5.34's: a mapping fills a new
+- ~~INFERRED (a)–(z) and (aa)–(yy) above, for the owner's confirmation.~~ All confirmed 2026-12-18 (below). (rr)–(yy) are §5.34's: a mapping fills a new
   response only (rr); a record is opened only from the form's own layer (ss); a 404 for a form is read as "not on this
   server or not shared with you" (tt); a new widget's defaults — since UX review 48 with `offline` hidden too — and
   `selectedSurvey` removed on a change of form (uu); a form's page framable by this origin, and the frame not sandboxed
@@ -897,7 +897,9 @@ is held at runtime on the server, and no migration.
   behind the widget (xx); "unsent" answers are those the person entered, and the record held back opens once they are
   sent — said first, since UX review 48's second round (yy).
   **(rr)–(yy) confirmed by the owner 2026-12-18, all as written** (*"(vv) onaylandı, INFERRED'lerin hepsini kabul
-  ediyorum"*), (vv) by name: a form's own page may be framed by this origin. (a)–(qq) are still listed for confirmation.
+  ediyorum"*), (vv) by name: a form's own page may be framed by this origin. (a)–(qq) **confirmed by the owner the same day, all as
+  written**, in answer to a question that named them. The text that marks them `INFERRED` is kept as the record of how
+  each was reached.
 - The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
   §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
   is a step of condition 4, not a new decision.
