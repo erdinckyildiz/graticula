@@ -415,6 +415,9 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .combo-option:hover { background: var(--accent-soft); color: var(--ink); }
 .combo-option[aria-selected=true]:hover { background: var(--accent); color: var(--on-accent); }
 .combo-status:empty { display: none; }
+/* Address (ADR-362 §5.16): the same combobox; the line saying why it is plain text sits under the box. */
+.geocode .geocode-why { margin-block: 4px 0; }
+.geocode input { min-block-size: 44px; }
 
 /* spinner: a button at each end of the box, each a 44 px target. */
 .spin-row { display: flex; align-items: stretch; gap: 8px; }

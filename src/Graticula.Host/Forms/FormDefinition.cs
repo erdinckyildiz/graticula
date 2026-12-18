@@ -741,7 +741,7 @@ public sealed partial class FormDefinition
             Dictionary<string, string> parameters = Parameters(columns.Value(row, "parameters"), type, at);
             (string? fieldType, int? length, string? alias) = Esri(row, columns, type, at);
             fieldType = BindType(row, columns, type, fieldType, at);
-            (string? calculationMode, int? maxDuration) = EsriParameters(row, columns, type, at);
+            (string? calculationMode, int? maxDuration, string? locator) = EsriParameters(row, columns, type, at);
             string? inputMask = InputMask(row, columns, type, length, at);
 
             return new FormQuestion(
@@ -774,6 +774,7 @@ public sealed partial class FormDefinition
                 WarningMessages = columns.Translations(row, "bind::esri:warning_message"),
                 Audio = Sounds(columns, row, "survey", at),
                 MaxDuration = maxDuration ?? (type == "audio" ? FormCatalog.DefaultMaxDurationSeconds : null),
+                Locator = locator,
             };
         }
 
@@ -942,20 +943,45 @@ public sealed partial class FormDefinition
         /// for its field app alone (an image's watermarks, smart attributes and redaction; an audio's codec), accepted with a
         /// notice that they are not applied here, as they are not in Survey123's own web app. Any other key is refused by
         /// name. A value may be written in double quotes, and a watermark's is: its spaces and ampersands are its own.
+        /// <c>geocode</c> on a text question with the <c>geocode</c> appearance names the locator its address is searched
+        /// with, by its item id (ADR-362 §5.16); whether the publisher may use it is checked where the items are, at upload
+        /// and at publish.
         /// </summary>
-        private (string? Mode, int? MaxDuration) EsriParameters(IReadOnlyList<string> row, Columns columns, string type, int at)
+        private (string? Mode, int? MaxDuration, string? Locator) EsriParameters(IReadOnlyList<string> row, Columns columns, string type, int at)
         {
             if (columns.Value(row, "bind::esri:parameters") is not { } written)
             {
-                return (null, null);
+                return (null, null, null);
             }
 
             string? mode = null;
             int? maxDuration = null;
+            string? locator = null;
             List<string> fieldApp = [];
+            bool geocodes = type == "text" && Geocodes(columns.Value(row, "appearance"));
 
             foreach ((string key, string setting) in ParameterPairs(written))
             {
+                if (key.Equals("geocode", StringComparison.OrdinalIgnoreCase))
+                {
+                    string id = setting.Trim().ToLowerInvariant();
+
+                    if (!geocodes)
+                    {
+                        Refuse("survey", at, "bind::esri:parameters", "geocode= names the locator an address question searches with, and belongs on a text question with the appearance 'geocode'; this question has no such appearance.");
+                    }
+                    else if (!Graticula.Platform.Catalog.WebMaps.IsId(id))
+                    {
+                        Refuse("survey", at, "bind::esri:parameters", $"geocode= names a locator by its item id, 32 letters and digits, and '{setting}' is not one. Leave it out to search with the organization's default locator.");
+                    }
+                    else
+                    {
+                        locator = id;
+                    }
+
+                    continue;
+                }
+
                 if (FormCatalog.FieldAppParameters.TryGetValue(type, out var onlyThere) && onlyThere.Contains(key))
                 {
                     fieldApp.Add(key);
@@ -980,6 +1006,8 @@ public sealed partial class FormDefinition
                 {
                     Refuse("survey", at, "bind::esri:parameters", type == "audio"
                         ? $"The parameter '{key}' is refused: on an audio question calculationMode is not allowed, max-duration is built and codec is accepted."
+                        : geocodes
+                        ? $"The parameter '{key}' is refused: an address question takes geocode=, the locator it searches with, and calculationMode."
                         : $"The parameter '{key}' is refused: calculationMode is the only one Survey123 documents for this column{(type == "image" ? " on an image here, beside its field-app parameters (watermarks, smartAttributes, redaction)" : string.Empty)}.");
                     continue;
                 }
@@ -1002,7 +1030,7 @@ public sealed partial class FormDefinition
 
             if (mode is null)
             {
-                return (null, maxDuration);
+                return (null, maxDuration, locator);
             }
 
             if (columns.Value(row, "calculation") is null)
@@ -1019,8 +1047,12 @@ public sealed partial class FormDefinition
                 Refuse("survey", at, "bind::esri:parameters", "calculationMode=manual is run by a Calculate button on the question, and a question the person does not see has none; it would never be calculated.");
             }
 
-            return (mode, maxDuration);
+            return (mode, maxDuration, locator);
         }
+
+        /// <summary>Whether an appearance cell holds <c>geocode</c>, Survey123's address search (ADR-362 §5.16).</summary>
+        private static bool Geocodes(string? appearance) =>
+            WithoutSearch(appearance).Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("geocode", StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// <c>body::esri:inputMask</c> (§5.19 (5)): on a <c>text</c> question alone, as Survey123's documentation says, and
@@ -1237,6 +1269,29 @@ public sealed partial class FormDefinition
             }
 
             AnnotateCombination(appearance, type, at);
+            GeocodeCombination(appearance, row, columns, type, at);
+        }
+
+        /// <summary>
+        /// <c>geocode</c> (ADR-362 §5.16) makes a text question a search box with one line of answer, so it cannot also be
+        /// several lines, nor typed through an input mask, which would turn an address the locator found into something else.
+        /// </summary>
+        private void GeocodeCombination(string appearance, IReadOnlyList<string> row, Columns columns, string type, int at)
+        {
+            if (type != "text" || !Geocodes(appearance))
+            {
+                return;
+            }
+
+            if (appearance.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("multiline", StringComparer.OrdinalIgnoreCase))
+            {
+                Refuse("survey", at, "appearance", "'geocode' and 'multiline' are two different boxes: an address search answers with one line, the address found. Keep one of them.");
+            }
+
+            if (columns.Value(row, "body::esri:inputMask") is not null)
+            {
+                Refuse("survey", at, "body::esri:inputMask", "An address question answers with the address the locator found, which an input mask would change or refuse. Take the mask off, or the 'geocode' appearance.");
+            }
         }
 
         // annotate (ADR-287 §5.24) draws over one photo. Survey123's media page allows `multiline annotate`; this client
@@ -2632,6 +2687,15 @@ public sealed record FormQuestion(
 
     /// <summary>The longest recording an <c>audio</c> question takes, in seconds (<c>max-duration</c>, §5.26); null on other types.</summary>
     public int? MaxDuration { get; init; }
+
+    /// <summary>
+    /// The locator an address question (<c>text</c> with the <c>geocode</c> appearance) searches with, by its item id, from
+    /// <c>geocode=</c> in <c>bind::esri:parameters</c>; null for the organization's default (ADR-362 §5.16).
+    /// </summary>
+    public string? Locator { get; init; }
+
+    /// <summary>Whether this is an address question: a <c>text</c> with the <c>geocode</c> appearance (ADR-362 §5.16).</summary>
+    public bool Geocodes => Type == "text" && Appearance.Contains("geocode", StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>One choice of a list: its name, its labels per language, and the values a choice_filter may read.</summary>

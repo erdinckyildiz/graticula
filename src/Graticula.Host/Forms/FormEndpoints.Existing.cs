@@ -136,7 +136,8 @@ public static partial class FormEndpoints
     /// </summary>
     private static async Task<List<FormIssue>> QueriedLayerProblemsAsync(HttpContext context, FormDefinition definition, CancellationToken cancellation)
     {
-        List<FormIssue> problems = [];
+        // ADR-362 §5.16: a locator an address question names is checked where the layers it queries are, at the same moments.
+        List<FormIssue> problems = await LocatorProblemsAsync(context, definition, cancellation).ConfigureAwait(false);
 
         if (definition.QueriedLayers.Count == 0)
         {

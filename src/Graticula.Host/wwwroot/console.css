@@ -9350,3 +9350,21 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
 .formtimelinetip { position: absolute; top: -6px; padding: 4px 8px; border-radius: 6px; background: var(--ink, #111); color: var(--surface);
   font-size: .8rem; white-space: nowrap; pointer-events: none; transform: translateY(-100%); unicode-bidi: isolate; }
 @media (max-width: 400px) { .formtimelinetip { white-space: normal; max-width: 100%; } }
+
+/* Data, a repeat's table: narrowing its rows to the open submission (ADR-362 §5.18). */
+.formonlyopen { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.formonlyopen .formswitch:has(input[aria-disabled="true"]) { color: var(--muted); cursor: default; }
+/* A repeat row's Sent is its submission's time: on a phone the answers have the width instead (UX review 47). */
+@media (max-width: 600px) { .formresults .formrepeatsent { display: none; } }
+
+/* A Location list's layer path in its panel wraps rather than running out of it (review 46). */
+.fdpair .hint, .fdpair code { overflow-wrap: anywhere; }
+
+/* Data's record panel, printed on its own (ADR-362 §5.19): the submission as the panel shows it, the app around it gone. */
+@media print {
+  html.printrecord body * { visibility: hidden; }
+  html.printrecord #formRecord, html.printrecord #formRecord * { visibility: visible; }
+  html.printrecord #formRecord { position: absolute; inset-inline-start: 0; top: 0; width: 100%; border: 0; box-shadow: none; }
+  html.printrecord #formRecord .formrecordbar, html.printrecord #formRecord .formrecordactions { display: none; }
+  html.printrecord .formrecordanswers dt, html.printrecord .formrecordanswers dd { break-inside: avoid; }
+}

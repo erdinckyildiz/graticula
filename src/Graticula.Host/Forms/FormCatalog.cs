@@ -127,6 +127,8 @@ public static class FormCatalog
         ["new"] = Set("image", "audio", "video"),
         ["new-front"] = Set("image"),
         ["new-rear"] = Set("image"),
+        // ADR-362 §5.16: Survey123's Address question, a text answer found by a locator's suggestions.
+        ["geocode"] = Set("text"),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
@@ -147,7 +149,6 @@ public static class FormCatalog
     {
         ["map"] = "choosing on a map is not in the first version",
         ["quick map"] = "choosing on a map is not in the first version",
-        ["geocode"] = "geocoding a text answer is not in the first version",
         ["spike"] = "Spike devices are not supported",
         ["spike-full-measure"] = "Spike devices are not supported",
         ["spike-point-to-point"] = "Spike devices are not supported",

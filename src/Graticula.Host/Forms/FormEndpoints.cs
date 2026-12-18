@@ -154,7 +154,7 @@ public static partial class FormEndpoints
             .ConfigureAwait(false);
 
         context.Response.StatusCode = StatusCodes.Status201Created;
-        return Results.Json(new { id = made.Id, title, notices = Issues(check.Notices) }, statusCode: StatusCodes.Status201Created);
+        return Results.Json(new { id = made.Id, title, notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)) }, statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<IResult> ReadAsync(HttpContext context, string id, CancellationToken cancellation)
@@ -176,7 +176,7 @@ public static partial class FormEndpoints
             changedSincePublished = publication is not null
                 && await PublishedModelAsync(context, document.Id, cancellation).ConfigureAwait(false) is { } live && !live.SameAs(model),
             refusals = Issues(check.Refusals),
-            notices = Issues(check.Notices),
+            notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
             publication,
         });
     }
@@ -220,7 +220,7 @@ public static partial class FormEndpoints
         return Results.Json(new
         {
             id = document.Id,
-            notices = Issues(check.Notices),
+            notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
             changedSincePublished = published
                 && await PublishedModelAsync(context, document.Id, cancellation).ConfigureAwait(false) is { } live && !live.SameAs(model),
         });
@@ -252,11 +252,12 @@ public static partial class FormEndpoints
         {
             accepted = refusals.Count == 0,
             refusals = Issues(refusals),
-            notices = Issues(check.Notices),
+            notices = Issues(await NoticesAsync(context, check, cancellation).ConfigureAwait(false)),
             plan = plan is null ? null : PlanJson(plan),
 
             // The form as the client fills it in, for the designer's preview — what form.json serves once it is saved.
-            form = refusals.Count == 0 && check.Definition is { } compiled ? FormCompiled.Json(compiled) : null,
+            form = refusals.Count == 0 && check.Definition is { } compiled
+                ? FormCompiled.Json(compiled, await GeocodersAsync(context, compiled, cancellation).ConfigureAwait(false)) : null,
         });
     }
 
@@ -1324,7 +1325,10 @@ public static partial class FormEndpoints
         string scripts = check.Definition.Scripts.Count == 0 ? "none"
             : document.Sharing == SharingScope.Public || current.Principal.IsAnonymous ? "refused" : "allowed";
 
-        return Results.Json(new { id = document.Id, title = document.Title, form = FormCompiled.Json(check.Definition), publication, scripts });
+        // ADR-362 §5.16: each address question's locator, for this person.
+        Dictionary<string, string?> geocoders = await GeocodersAsync(context, check.Definition, cancellation).ConfigureAwait(false);
+
+        return Results.Json(new { id = document.Id, title = document.Title, form = FormCompiled.Json(check.Definition, geocoders), publication, scripts });
     }
 
     // ---------------------------------------------------------------------------------------------------------- helpers

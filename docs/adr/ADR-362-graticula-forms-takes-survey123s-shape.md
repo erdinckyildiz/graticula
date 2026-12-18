@@ -776,6 +776,224 @@ Wood*. **Not changed:** the fill page's own words are Turkish or English (`fill.
 English in Arabic as the page's two hundred other words are. A table for the ranking's six alone would make a
 half-translated page; the page as a whole is the debt.
 
+### 5.16 Address *(2026-12-18)*
+
+Survey123's web designer has an Address question, and ADR-287 §5.10 refused the `geocode` appearance behind it
+(*geocoding a text answer is not in the first version*). Survey123's public pages, read that day:
+
+- The web designer's *Location* page (`doc.esri.com/en/arcgis-survey123/latest/create/web-designer/location.html`):
+  *"The address question type provides a text box for entering an address."* *"Begin typing an address, and a series
+  of autocomplete options will appear suggesting locations"*; without a locator set on the question *"the question will
+  use your organization's chosen locator"*. It can submit the address as text, or *"both the selected address as text
+  and its location as a point geometry"* — but *"If a map or location list question is present in the survey, you can
+  only submit the address as text."* In XLSForm *"this question type is a text question with a geocode appearance."*
+- The appearance page (`…/create/main/xlsformsappearance.html`): `geocode`, on `text`, *"Search for and submit a
+  geocoded address"*, in the web app and the field app.
+
+Neither page says how a question names its locator, what happens offline, or how a calculation reads the chosen
+candidate. Esri's community post *Survey123 Tricks of the Trade: Addresses, and the XLSForm geocode appearance* answered
+404 that day and was not read; `geocode=<locator item id>` in `bind::esri:parameters`, and the need for a connection,
+are taken from the brief that named it, and are INFERRED (ae).
+
+**The server.** `geocode` is off `RefusedAppearances` and on `SupportedAppearances` for `text` alone; on any other type it
+is refused with the type it applies to. `bind::esri:parameters` takes `geocode=<id>` on such a question: 32 hexadecimal
+characters, a locator's item id (ADR-326), lower-cased; anything else, or `geocode=` on a question without the
+appearance, is refused in words, and so is a key other than `geocode` and `calculationMode` there. `geocode` with
+`multiline`, or with `body::esri:inputMask`, is refused: one line of answer, the address found, which a mask would
+change. The question is stored as any text is. **Where the locator is** is worked out per request, for the person asking
+(`FormEndpoints.GeocodersAsync`): the named locator when they may use it, otherwise none; without a name, the first
+entry of the portal's locator order they may use — the one `portals/self` gives them first in
+`helperServices.geocode` (ADR-326 §5.7), which is how Survey123's *organization's chosen locator* is read here. The form
+client's JSON carries it on the question as `geocoder`, an address on this server's own path (its path base and the
+service's path), and so does the designer's preview. At upload, at check and at every publish a named locator the
+publisher may not use, or that is not a locator, is refused at the row, answered as not there whether it is missing or
+unshared, as a layer a form queries is (ADR-287 §5.23). With no locator the publisher may use, the form is accepted and
+the check's notices say the question is filled in as plain text.
+
+**The fill page.** An address question is a WAI-ARIA 1.2 combobox: an input with `role=combobox`, `aria-expanded`,
+`aria-controls` naming a listbox, `aria-activedescendant` on the option the arrows reach; Enter chooses, Escape closes.
+From the third character, 250 ms after the last key, it asks the locator's `suggest` (six at most) and lists the
+answers; a locator whose `suggest` is refused is asked `findAddressCandidates` with `SingleLine` from then on. Choosing a
+suggestion resolves it by its `magicKey` through `findAddressCandidates` and stores the candidate's address; whatever is
+typed is the answer until then, and stays the answer if nothing is chosen, as Survey123 keeps typed text. A polite live
+region says how many were found, that none match, or that the search did not answer — each time adding that what was
+typed is kept. With no locator for this person, or offline, the box is a plain text box with a line under it saying
+why. Read-only, `mode=view` among them (§5.11), it is the text alone. The list is the type-ahead box's own (§5.19), its
+options 44 px, CSS logical properties only. Requests go only to the page's own origin, with the member's own sign-in.
+
+**The designer.** Add's Location and media shelf has **Address**, writing `text` with the `geocode` appearance, known
+back from a workbook by that appearance; its type switch is the text family's, and leaving Address takes its `geocode=`
+away. Its Edit panel has a **Locator** choice: *The organization's default*, or a locator from `/content/locators`, which
+writes `geocode=<id>` into `bind::esri:parameters`; a locator the workbook names that is not among the author's is kept
+by its id.
+
+**INFERRED (ae).** `geocode=<item id>` in `bind::esri:parameters` names the locator, and the search needs a connection,
+from the brief and the unread community post, not from a page read. A locator's address in that cell is refused: this
+server's locators are items, and an id is what an item is known by.
+
+**INFERRED (af).** A named locator the person filling in the form may not use gives no locator, not the default: the
+author chose that one, and another locator's addresses in its place would be answers nobody chose. The question is then
+a text box, which is what it is offline too.
+
+**INFERRED (ag).** Survey123 can submit the address's point as the record's location. Here, choosing an address sets the
+record's first geopoint, in its own table, when that geopoint is empty, not calculated and not read-only, and the live
+region says so. A later address moves a point an earlier address put there, and says so; a point the person placed or
+typed is theirs and is never overwritten (review 46). A Location list's location is calculated, so it is never set from an address,
+which matches Survey123's *only submit the address as text* beside a location list. There is no setting for it, and
+geotraces and geoshapes are not touched.
+
+**INFERRED (ah).** The answer is the address of the candidate the suggestion resolves to, not the suggestion's text,
+where the two differ; a failed resolve keeps the suggestion's text.
+
+**Not done.** Reading the chosen candidate's other properties in a calculation (Survey123's community post describes
+it; not read, not built); the designer's choice between *address as text* and *address and point* (here the point is
+set only into an empty geopoint, (ag)); a search extent or a country on the request; the MCP and the in-app assistant's
+types; a display form of the address from a point locator, which answers its normalised match (review 46 (4)).
+
+**Checked by** `AFormTakesAnAddressQuestionTests` (accepted on text and off the refused list; refused on four other
+types; `geocode=` read, refused when not an id, off an address question, or beside another key; `multiline` and an
+input mask refused; what the client is sent for a default, a named, an unusable and a plain question; the default from
+the portal's order under a path base, and the notice when there is none; the workbook round trip). On the fixture, `forms_address_check.py` checked it in English, Turkish and Arabic against a locator made from a
+form's own points: suggestions from the third letter, the arrows and Enter, the address and its point stored, an
+unknown address kept and said, and the designer's Address card. **Seen on the way:** a point locator (ADR-326) answers
+its normalised match — *12 oak st* for *12 Oak Street* — so that is what an Address question stores from it. That is
+the locator's, and is left to it.
+
+### 5.17 Location list *(2026-12-18)*
+
+The same *Location* page: *"The location list question type allows users to choose a location from a drop-down list."*
+*"The choice is submitted as text, and its corresponding geometry is submitted as the location for the survey
+response."* The source is a feature layer of *"point, line, or polygon (area) features"*; *"Specify the labels to display
+in the list"*; *"You can filter the list by location, value, or both."* In XLSForm it is *"a select_one question with
+autocomplete and search appearances"* with *"a hidden geopoint, geotrace, or geoshape question with a calculation."*
+
+Both halves are built already: `search()` over a layer and `pulldata("@layer")` (ADR-287 §5.23). So a Location list is
+the designer's: two rows it writes, and reads back as one question.
+
+**What it writes.** `select_one <list>` with the appearance `autocomplete search("<list>?url=<layer>&orderByFields=<field>")`
+over a list of one row naming the field (its `name` and `label`, §5.23); and right after it the layer's location type —
+`geopoint`, `geotrace` or `geoshape`, from the layer's `geometryType` — named `<question>_location`, with the `hidden`
+appearance and the calculation `pulldata("@layer", "getValue", "geometry", "<layer>", concat("<field> = '", ${<question>}, "'"))`
+(without the quotes for a whole-number field). The layer address is this server's path, `/rest/services/…/FeatureServer/<n>`.
+The evaluator's `getValue` takes the property, the address and a where clause (`LAYER_OPERATIONS`, 4 to 5 arguments);
+`getValueAt` would need a location the person has not given.
+
+**The designer.** **Location list** on the Location and media shelf asks, in the tools' place, for the layer — typed, or
+chosen from the layers `/admin/layers` lists to an author who may list them — reads it (`?f=json`), and offers its text
+and whole-number fields; Add writes the pair where Add puts a question. A table that already has a location question is
+told so and offered none, since a table has one location (ADR-287 §5.2). The pair is one card: moved, deleted and undone
+together (its tree node spans both rows), not duplicated, its problems shown on it, its panel saying which field of
+which layer it lists; a new name for the question is written into the location's calculation. It is known back from a
+workbook by the pair's shape: a `select_one` searching a layer, followed by a hidden location question whose calculation
+reads `getValue("geometry")` from the same address by one field.
+
+**The fill page.** `search()`'s type-ahead box lists the field's values from the layer, and the hidden question's
+calculation queries the chosen feature's geometry. A point went into a geopoint already; a line into a geotrace and an
+area into a geoshape went in as JSON text, which is not a geotrace's or a geoshape's answer. Fixed: they go in as the
+vertices a record read back from the layer is drawn with, its first path or ring.
+
+**The server.** Nothing new: the check already reads both rows, and both addresses are checked at upload and publish as
+§5.23's are.
+
+**INFERRED (ai).** The list is every feature's value of the field, in that field's order, narrowed as the person types;
+Survey123's location and value filters are not offered by the designer (a workbook may still write them, §5.23). The
+choice stored is the value, and its label is the same field.
+
+**INFERRED (aj).** The where clause matches the chosen value with `=`; two features with one value give the first's
+shape, and a value holding an apostrophe finds nothing, as the quote is not doubled (XLSForm has no replace function).
+
+**INFERRED (ak).** Changing a Location list's layer or field is deleting it and adding another; the panel says so. A
+multipoint layer is refused, as `getValue("geometry")` gives no geopoint for one.
+
+**Not done.** Survey123's location and value filters in the designer; a label field different from the stored one; a
+layer of another server (refused by §5.23 (a)).
+
+**Reviews.** UX review 46 (round 1, both §5.16 and §5.17, en/tr/ar, 1440 and 390, light and dark, offline):
+rework, nothing critical. Fixed: (1) *major*, a second address left the first one's point on the record — the point an
+address set now follows the next address chosen, (ag); (2) *major*, Enter in the box sent the whole form while the phone
+labelled the key *Search* — Enter now searches where the box can, and the key says *next* where it cannot; (3) *major*,
+in Arabic a Latin address in the list read *oak st 12* — each option and the box take their direction from their own
+text, in the type-ahead as well; (5) the choice is said in one sentence a translator can order; (6) a Location list's
+layer address is read as it is typed or pasted, not only when the box is left; (7) its layer is named by its title in
+the panel, the path under it wrapping; (8) the default locator is named in its option, and the Address panel says it
+also fills the table's location question while that is empty. **Disagreed:** (4), that the answer should be a display
+address rather than the locator's normalised match: that is the point locator's output (ADR-326), not this question's,
+and is left to it under *Not done* in §5.16. Gates on the reviewer's snapshots: axe 0, target size, states (light and
+dark) and overflow all OK. **Round 2** (review 47): 1, 6, 7 and 8 fixed; 2, 3 and 5 only partly — offline, Enter
+still sent the form; the Location list's box kept the page's direction; *{0} chosen* was in no locale — all three now
+done: Enter never sends from the address box, the type-ahead's box takes its text's direction, the chosen words are
+isolated in the sentence and the sentences, the choice count among them, are in the five locales. The default
+locator's name is repeated under its select, which a narrow screen cuts. (4) was accepted as the locator's. **Not
+done:** (7)'s remainder, naming the layer by its service item's title rather than the layer's name.
+
+**Checked by** `AFormTakesAnAddressQuestionTests` (the pair as the designer writes it accepted for a point, a line and an
+area, both rows querying the layer, the hidden row the table's location). The designer's pair recognition was checked
+against the calculation it writes, in Node; and on the fixture `forms_address_check.py` chose a place by typing, stored
+its value and its point as the record's location, and saw the pair as one card in the designer. Since review 46 it also
+checks that Enter in the address box does not send the form, that every option keeps its own direction, and that a
+second address moves the point the first one set and says so.
+
+### 5.18 A repeat's rows on Data, under the row they belong to *(2026-12-18)*
+
+Survey123's Data tab shows a repeat's records in their own table, related to the survey's, and selecting a survey
+record narrows the related table to its records. Data had the tables (§5.10) but a repeat row said nothing about whose it
+was, and its table could not be narrowed: §5.10 left both undone.
+
+- **The row it belongs to.** A repeat's table starts with a column naming its parent. For a repeat of the submissions it
+  is *Submission*: the parent's first answer (its number where it has none), a button named with that answer and its
+  sent time that opens that submission in the record panel, as a top row's does. A repeat row's own *Sent* — its
+  submission's time — comes after its answers and is left out on a phone, where the answers need the width.
+  For a repeat inside another repeat it is that repeat's label and the parent row's number. The parents are read with
+  one query per hundred rows on the page, `globalid in (…)` on the parent's layer, so it costs a request a page and not a
+  request a row. A parent that is not found is said as such in the cell.
+- **Only the open submission's rows.** Above a repeat of the submissions, a switch narrows the table to
+  `parentglobalid = '<the open submission's globalid>'`. It follows the open submission: opening another, from the map
+  or from the column, redraws the table with that one's rows, and closing it turns the switch off, shows every row and
+  says so. With no submission open the switch is off and marked unavailable (`aria-disabled`, so it stays in the tab
+  order with its hint), and a hint says how to open one.
+
+**INFERRED (al).** The narrowing is offered on a repeat of the submissions only. A repeat inside a repeat would need the
+open submission's rows of every repeat in between, which is a query per level; its parent column is what shows the way
+up instead.
+
+**INFERRED (am).** The switch is the reader's choice and stays while a submission is open, across tabs and from one
+submission to the next; closing the submission ends it, and it is not in the link. Survey123 narrows on selection with no switch, but there the related table sits beside the main one, and here
+a repeat's table is a tab in the main one's place, where a table that silently changed with each submission opened from
+the map would read as rows going missing.
+
+**Not done.** Repeat rows are not opened in the record panel (Survey123 shows a related record there); a submission's
+panel does not list its repeat rows; the submissions' filter still does not reach a repeat's table (§5.10).
+
+**Reviews.** UX review 47 (en/tr/ar, 1280 and 390, light and dark): rework, nothing critical. Fixed: (A1) *major*, the
+column named every submission by its sent time, the same for two sent in one minute — now by its first answer, the time
+in its name; (A2) *major*, closing the panel showed the switch off while it was still on, and the next submission
+narrowed the table unannounced — closing now turns it off and says *Showing every row*; (A3) *major*, on a phone the
+answers were off-screen behind two columns of the same time — answers first, Sent after them and gone below 600 px;
+(A4) the unavailable switch used `disabled`, out of the tab order with its hint — now `aria-disabled`, muted; (A6) the
+count said was the page's, now the table's. **Kept:** (A5), a checkbox announced as a switch, is Form view's pattern
+too and is the product's to change, not this screen's. Gates: axe 0, target size, overflow, states OK; a dark-states
+failure on Home's *All groups* link carried in the snapshot is not this screen's.
+
+**Checked by** `forms_repeat_rows_check.py` on the fixture, in English and Arabic: a form with a repeat and two
+submissions of two and one rows, each row named by its submission's first answer, the answers before Sent, the button
+opening the right submission, Print (§5.19), the switch narrowing to two rows and keeping the focus, following the next
+submission opened to its one row, and turning off with every row shown and said when the panel closes.
+
+### 5.19 Print in the record panel *(2026-12-18)*
+
+Survey123's record panel on its Data tab prints the submission it shows. Data's record panel (§5.10, §5.11) now has
+**Print** beside Edit and Delete, for everyone who can open the panel, not only those who may change the record: it is
+the browser's print of the panel alone — the form's title, who sent it and when, and every answer under its label —
+without the app, the table, the map or the panel's own buttons, the way Analyze's *Print current view* prints its cards
+(§5.12).
+
+**INFERRED (an).** It prints what the panel shows, which is the submission's own table: a repeat's rows are not in the
+panel (§5.18 *Not done*) and so are not printed. A printed record with its repeats, its photos and a layout of its own
+is Reports' (§5.10), as Survey123 keeps its feature reports apart from Print.
+
+**Checked by** `forms_repeat_rows_check.py`, which opens a submission, presses Print with the print media emulated and
+measures that the panel is the only thing on the page and its buttons are gone.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -794,7 +1012,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(ad) above, for the owner's confirmation.
+- INFERRED (a)–(an) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
@@ -808,12 +1026,11 @@ Survey123's full set (form background and text, input colours, background pictur
 
   Still not established: the filter's controls, page navigation, the map question's controls, validation wording,
   and the embed API.
-- Data (§5.10): a repeat's rows have no column naming their submission, and choosing a submission does not filter
-  them, as Survey123's related records do.
+- ~~Data (§5.10): a repeat's rows have no column naming their submission, and choosing a submission does not filter
+  them, as Survey123's related records do.~~ Built in §5.18.
 - Seen live and not yet built:
   - Overview's chart of submissions over time;
   - the card's Records badge and its icon row;
-  - Survey123's types Address and Location list (Ranking was built on 2026-12-18, §5.15).
 
 ## 9. Dependencies
 

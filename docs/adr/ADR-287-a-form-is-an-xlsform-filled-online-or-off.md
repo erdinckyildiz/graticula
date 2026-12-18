@@ -360,7 +360,7 @@ measurable question. The two device claims are, so they are conditions and not a
     `quickcompact`, `label`, `list-nolabel`, `counter`, `no-calendar`, the grid widths `w1`–`w4`, and every presentation
     appearance on Esri's list (`predictivetext`, `nopredictivetext`, `calculator`, `numbers`, `press-to-locate`,
     `hide-input`), and ODK's `tabular`, `columns`, `columns-pack` and `no-buttons`; and `minimal` on a type it means nothing on, where Survey123 ignores it too (§5.19 (2)). Refused because they capture something this client cannot: ~~`annotate`~~ (**built 2026-11-16, §5.24**), `map` and
-    `quick map`, ~~`search()`~~ (**supported since 2026-11-16, §5.23**), `autocomplete` on `select_multiple` (§5.19 (3)), `geocode`, ~~`distress`~~, `spike` and its variants, `rangefinder`,
+    `quick map`, ~~`search()`~~ (**supported since 2026-11-16, §5.23**), `autocomplete` on `select_multiple` (§5.19 (3)), ~~`geocode`~~ *(lifted 2026-12-18, ADR-362 §5.16)*, ~~`distress`~~, `spike` and its variants, `rangefinder`,
     `image-map`, `inframarker`, `getinframarkerid`, ~~`new-front`, `new-rear`~~ (**`distress`, `new-front` and `new-rear`
     are built since 2026-11-17, §5.26, as are ODK's `new` and the grid widths under a grid style**).
 

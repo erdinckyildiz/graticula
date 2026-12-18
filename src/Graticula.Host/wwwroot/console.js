@@ -38818,9 +38818,19 @@ async function formDrawTable(f, { says = "", keep = "" } = {}) {
     ? formQuestions(f.form).filter(q => q.repeat === layer.repeat && columns[q.name] && !FORM_NOT_ANSWERS.has(q.type)
       && formLabel(q.labels, f.form, ""))
     : d.asked;
-  // A repeat's rows are not filtered: the filter is on the submissions, and a row does not carry its submission's answers.
+  // A repeat's rows are not filtered by the submissions' filter: a row does not carry its submission's answers. They can be
+  // narrowed to the open submission's rows instead (ADR-362 §5.18), for a repeat that hangs from the submissions.
   const url = repeat ? layer.url : d.url;
-  const where = repeat ? "1=1" : d.where;
+  const parentKey = layer.parentRepeat || "";
+  const parent = repeat ? d.tables.find(l => (l.repeat || "") === parentKey) || null : null;
+  const direct = repeat && !parentKey;
+  const narrowed = direct && !!f.onlyOpen && f.recordId != null;
+  let where = repeat ? "1=1" : d.where;
+  if (narrowed) {
+    const gid = await formRecordGid(f, f.recordId);
+    if (formHere !== f || !wrap.isConnected || (f.tab || "") !== key) return null;
+    where = gid ? `parentglobalid = '${String(gid).replace(/'/g, "")}'` : "1=0";
+  }
   f.pages ||= {};
   f.sorts ||= {};
   const sort = f.sorts[key] || { field: repeat ? "objectid" : "created_date", desc: true };
@@ -38842,11 +38852,45 @@ async function formDrawTable(f, { says = "", keep = "" } = {}) {
     return [];
   }
   if (formHere !== f || !wrap.isConnected || (f.tab || "") !== key) return repeat ? null : [];
-  wrap.removeAttribute("aria-busy");
   const total = repeat ? Number(counted?.count) || 0 : d.total;
   const rows = answer?.features || [];
   // A page past the end (a submission deleted since) goes back to the first rather than showing an empty table.
   if (!rows.length && page > 0) { f.pages[key] = 0; return formDrawTable(f, { says, keep }); }
+  // Each repeat row names the row it belongs to: a submission, opened from here, or a row of the repeat it is inside.
+  const owners = new Map();
+  if (repeat && parent?.url && rows.length) {
+    const gids = [...new Set(rows.map(r => r.attributes?.parentglobalid).filter(g => g != null && g !== ""))];
+    try {
+      for (let i = 0; i < gids.length; i += 100) {
+        const list = gids.slice(i, i + 100).map(g => `'${String(g).replace(/'/g, "")}'`).join(",");
+        const got = await api(`${parent.url}/query?${new URLSearchParams({ f: "json", where: `globalid in (${list})`,
+          outFields: "*", returnGeometry: "false" })}`);
+        for (const one of got?.features || []) {
+          const pa = one.attributes || {};
+          if (pa.globalid != null) owners.set(String(pa.globalid), pa);
+        }
+      }
+    } catch { /* The column then says it could not tell, row by row; the table is still worth showing. */ }
+    if (formHere !== f || !wrap.isConnected || (f.tab || "") !== key) return null;
+  }
+  wrap.removeAttribute("aria-busy");
+  const ownerHead = !repeat ? "" : direct ? "Submission" : formRepeatLabel(f.form, parentKey, parent?.name || parentKey);
+  const ownerCell = a => {
+    const pa = owners.get(String(a.parentglobalid ?? ""));
+    if (!pa) return `<td><span class="hint">Not found</span></td>`;
+    const pid = Number(pa.objectid);
+    if (!direct) return `<td class="num">${h(`#${pid}`)}</td>`;
+    const sentAt = when(pa);
+    const named = d.asked.map(q => formValueShown(q, pa[d.top.columns[q.name]], f.form)).find(v => v !== "") || "";
+    const label = named && sentAt ? `Open the submission ${named}, sent ${sentAt}` : named ? `Open the submission ${named}`
+      : sentAt ? `Open the submission sent ${sentAt}` : `Open submission number ${pid}`;
+    return `<td><button type="button" class="formopen formowner" data-form-record="${pid}" aria-label="${h(label)}"${named
+      ? ' translate="no"' : ""}>${h(named || `#${pid}`)}</button></td>`;
+  };
+  // Narrowing to the open submission is offered where a submission is open; the switch says why when it is not.
+  const only = !direct ? "" : `<p class="formonlyopen"><label class="formswitch"><input type="checkbox" role="switch" id="formOnlyOpen"${
+    narrowed ? " checked" : ""}${f.recordId == null ? ' aria-disabled="true" aria-describedby="formOnlyOpenWhy"' : ""}><span>Only the open submission’s rows</span></label>${
+    f.recordId == null ? ` <span class="hint" id="formOnlyOpenWhy">Open a submission first, from its table or the map.</span>` : ""}</p>`;
   const when = a => Number.isFinite(a?.created_date) ? imcWhen(a.created_date) : "";
   const sent = !repeat || rows.some(r => Number.isFinite(r.attributes?.created_date));
   // A column is sorted by its heading, a button; the order is the heading's aria-sort, and the arrow is for the eye.
@@ -38860,11 +38904,11 @@ async function formDrawTable(f, { says = "", keep = "" } = {}) {
   const firstAnswer = a => asked.map(q => formValueShown(q, a[columns[q.name]], f.form)).find(v => v !== "") || "";
   const first = page * FORM_PAGE + 1;
   const last = page * FORM_PAGE + rows.length;
-  wrap.innerHTML = !rows.length
-    ? `<p class="hint">${repeat ? "Nobody has added a row to this table yet." : "No submission matches the filter."}</p>`
+  wrap.innerHTML = only + (!rows.length
+    ? `<p class="hint">${narrowed ? "The open submission has no rows in this table." : repeat ? "Nobody has added a row to this table yet." : "No submission matches the filter."}</p>`
     : `<div class="widetable" tabindex="0" role="region" aria-label="${h(repeat ? formRepeatLabel(f.form, layer.repeat, layer.name) : "Submissions")}"><table class="formresults" id="formLatest">
-      <thead><tr>${repeat ? "" : formReportPickHead(rows)}${sent ? head("created_date", "Sent", false, true) : ""}${asked.map(q =>
-        head(columns[q.name], formLabel(q.labels, f.form, q.name), FORM_NUMBER_TYPES.has(q.type))).join("")}</tr></thead>
+      <thead><tr>${repeat ? "" : formReportPickHead(rows)}${repeat ? `<th scope="col"><bdi${direct ? "" : ' translate="no"'}>${h(ownerHead)}</bdi></th>` : ""}${sent && !repeat ? head("created_date", "Sent", false, true) : ""}${asked.map(q =>
+        head(columns[q.name], formLabel(q.labels, f.form, q.name), FORM_NUMBER_TYPES.has(q.type))).join("")}${sent && repeat ? head("created_date", "Sent", false, true).replace("<th ", '<th class="formrepeatsent" ') : ""}</tr></thead>
       <tbody>${rows.map((r, i) => {
         const a = r.attributes || {};
         const id = Number(a.objectid);
@@ -38873,29 +38917,42 @@ async function formDrawTable(f, { says = "", keep = "" } = {}) {
           : `<button type="button" class="formopen" data-form-record="${id}" data-form-at="${page * FORM_PAGE + i + 1}" data-form-first="${h(first)}" aria-label="${h(first
             ? `Open submission ${num(page * FORM_PAGE + i + 1)} of ${num(total)}: ${first}`
             : `Open submission ${num(page * FORM_PAGE + i + 1)} of ${num(total)}`)}">${h(when(a) || `#${id}`)}</button>`;
-        return `<tr${repeat ? "" : ` data-form-row="${id}"`}${!repeat && id === f.recordId ? ' class="on"' : ""}>${repeat ? "" : formReportPickCell(a, when(a))}${
-          sent ? `<td>${opener}</td>` : ""}${asked.map(q => {
+        return `<tr${repeat ? "" : ` data-form-row="${id}"`}${!repeat && id === f.recordId ? ' class="on"' : ""}>${repeat ? ownerCell(a) : formReportPickCell(a, when(a))}${
+          sent && !repeat ? `<td>${opener}</td>` : ""}${asked.map(q => {
           const shown = formValueShown(q, a[columns[q.name]], f.form);
           // The cell is cut short at a width; its whole value is in its title.
           return `<td translate="no"${FORM_NUMBER_TYPES.has(q.type) ? ' class="num"' : ""}${shown.length > 24 ? ` title="${h(shown)}"` : ""}>${h(shown)}</td>`;
-        }).join("")}</tr>`;
+        }).join("")}${sent && repeat ? `<td class="formrepeatsent">${opener}</td>` : ""}</tr>`;
       }).join("")}</tbody>
     </table></div>
     ${total > FORM_PAGE ? `<nav class="formpager" aria-label="${h(repeat ? `Pages of ${formRepeatLabel(f.form, layer.repeat, layer.name)}` : "Pages of submissions")}">
       <button type="button" data-form-page="-1"${page ? "" : " disabled"}>Previous</button>
       <span id="formPageAt">${num(first)}–${num(last)} of ${num(total)}</span>
       <button type="button" data-form-page="1"${last < total ? "" : " disabled"}>Next</button>
-    </nav>` : ""}`;
+    </nav>` : ""}`);
   if (keep) {
     const again = wrap.querySelector(keep);
     if (again && !again.disabled) again.focus();
     else (wrap.querySelector("[data-form-page]:not([disabled])") || wrap.querySelector(".widetable"))?.focus();
   }
   if (says) $("formTableSays").textContent = says;
-  if (repeat) return null;
+  if (repeat) { f.repeatTotal = total; return null; }
   f.pageRows = rows.map(r => Number(r.attributes?.objectid));
   formReportPicked();
   return rows;
+}
+
+/** The globalid of a submission by its objectid, read once and kept, for narrowing a repeat's rows to it. */
+async function formRecordGid(f, id) {
+  f.recordGids ||= new Map();
+  if (f.recordGids.has(id)) return f.recordGids.get(id);
+  let gid = "";
+  try {
+    const got = await api(`${f.data.url}/query?${new URLSearchParams({ f: "json", objectIds: String(id), outFields: "objectid,globalid", returnGeometry: "false" })}`);
+    gid = String(got?.features?.[0]?.attributes?.globalid ?? "");
+  } catch { /* Then nothing matches, which the table says, rather than every row showing under a switch that says otherwise. */ }
+  f.recordGids.set(id, gid);
+  return gid;
 }
 
 /** Picks one of Data's tables by its tab, as a tab list does: the tab takes the selection and its table is read. */
@@ -38948,7 +39005,10 @@ function formHideRecord() {
 async function formOpenRecord(f, id, { from = "", quiet = false } = {}) {
   const d = f.data;
   if (!d || !Number.isFinite(id)) return;
+  const was = f.recordId;
   f.recordId = id;
+  // A repeat's table on show follows the open submission: its switch turns on, and a narrowed table shows the new one's rows.
+  if (f.tab && was !== id) formDrawTable(f);
   for (const row of document.querySelectorAll("#formLatest tr[data-form-row]")) row.classList.toggle("on", Number(row.dataset.formRow) === id);
   formMapChoose(id, from !== "map");
   const panel = $("formRecord");
@@ -38991,9 +39051,11 @@ async function formOpenRecord(f, id, { from = "", quiet = false } = {}) {
   const gid = a.globalid ?? a.GlobalID ?? a.GLOBALID;
   const mayEdit = d.owns || f.source?.via === "inbox";
   const editHref = `/forms/${encodeURIComponent(f.id)}?${new URLSearchParams(gid ? { mode: "edit", globalId: String(gid) } : { mode: "edit", objectId: String(id) })}`;
-  const actions = mayEdit || d.owns ? `<div class="formrecordactions">${mayEdit
-    ? `<a class="btn" id="formRecordEdit" href="${h(editHref)}" target="_blank" rel="noopener">Edit<span class="sr-only"> (opens in a new tab)</span> ${icon("external")}</a>` : ""}${d.owns
-    ? `<button type="button" class="danger" id="formRecordDelete" data-form-delete="${id}"${gid ? ` data-form-gid="${h(String(gid))}"` : ""}>Delete</button>` : ""}</div>` : "";
+  // Print is everyone's, as Survey123's record panel offers it: the submission as the panel shows it (ADR-362 §5.19).
+  const actions = `<div class="formrecordactions">${mayEdit
+    ? `<a class="btn" id="formRecordEdit" href="${h(editHref)}" target="_blank" rel="noopener">Edit<span class="sr-only"> (opens in a new tab)</span> ${icon("external")}</a>` : ""}<button
+    type="button" id="formRecordPrint">Print</button>${d.owns
+    ? `<button type="button" class="danger" id="formRecordDelete" data-form-delete="${id}"${gid ? ` data-form-gid="${h(String(gid))}"` : ""}>Delete</button>` : ""}</div>`;
   panel.innerHTML = `${formRecordBar(f, id)}
     <h5 id="formRecordHead" tabindex="-1"><bdi translate="no">${h(f.form?.title || f.doc?.title || "")}</bdi></h5>${actions}
     <dl class="formrecordmeta"><dt>Sent by</dt><dd>${who ? `<bdi translate="no">${h(who)}</bdi>` : "Somebody who did not sign in"}</dd>${
@@ -39097,12 +39159,19 @@ async function formStepRecord(f, dir) {
 }
 
 /** Closes the record panel, and gives focus back to the row it was opened from. */
-function formCloseRecord(f) {
+async function formCloseRecord(f) {
   const id = f.recordId;
   f.recordId = null;
   formHideRecord();
   for (const row of document.querySelectorAll("#formLatest tr.on")) row.classList.remove("on");
   formMapChoose(null, false);
+  // On a repeat's table the switch has nothing left to narrow to: it turns off, the table is drawn again with every row
+  // and that is said, before focus goes back (UX review 47).
+  const wasNarrowed = !!f.onlyOpen;
+  f.onlyOpen = false;
+  if (f.tab) await formDrawTable(f);
+  if (formHere !== f) return;
+  if (f.tab && wasNarrowed && $("formTableSays")) $("formTableSays").textContent = "Showing every row.";
   (document.querySelector(`#formLatest [data-form-record="${id}"]`) || $("formFormView"))?.focus();
 }
 
@@ -39125,7 +39194,7 @@ function formSetMapHeight(f, px) {
 document.addEventListener("click", async event => {
   const f = formHere;
   if (!f?.data || !(event.target instanceof Element)) return;
-  const t = event.target.closest("#formRefresh, #formFilterOpen, #formExportOpen, #formReportJump, #formMapToggle, #formRecordClose, #formRecordDelete,"
+  const t = event.target.closest("#formRefresh, #formFilterOpen, #formExportOpen, #formReportJump, #formMapToggle, #formRecordClose, #formRecordDelete, #formRecordPrint,"
     + " [data-form-tab], [data-form-sort], [data-form-page], [data-form-record], [data-form-step], [data-form-map-step], #formLatest tr[data-form-row]");
   if (!t || !t.closest("#docFormResults")) return;
   if (t.id === "formRefresh") {
@@ -39163,6 +39232,13 @@ document.addEventListener("click", async event => {
     return;
   }
   if (t.id === "formRecordClose") { formCloseRecord(f); return; }
+  if (t.id === "formRecordPrint") {
+    // The submission alone, without the app, the table or the panel's own buttons; focus stays on Print.
+    document.documentElement.classList.add("printrecord");
+    window.addEventListener("afterprint", () => document.documentElement.classList.remove("printrecord"), { once: true });
+    window.print();
+    return;
+  }
   if (t.id === "formRecordDelete") { await formDeleteRecord(f, Number(t.dataset.formDelete), t.dataset.formGid || ""); return; }
   if (t.dataset.formMapStep) {
     formSetMapHeight(f, (f.mapHeight || 320) + Number(t.dataset.formMapStep));
@@ -39205,7 +39281,26 @@ document.addEventListener("click", async event => {
   }
 });
 
-document.addEventListener("change", event => {
+document.addEventListener("change", async event => {
+  if (event.target?.id === "formOnlyOpen" && formHere?.data) {
+    const f = formHere;
+    // With no submission open it has nothing to narrow to: it stays as it was, and its hint says why.
+    if (event.target.getAttribute("aria-disabled") === "true") {
+      event.target.checked = !event.target.checked;
+      $("formTableSays").textContent = $("formOnlyOpenWhy")?.textContent || "";
+      return;
+    }
+    f.onlyOpen = event.target.checked;
+    f.pages ||= {};
+    f.pages[f.tab || ""] = 0;
+    await formDrawTable(f, { keep: "#formOnlyOpen" });
+    if (formHere !== f) return;
+    const rows = document.querySelectorAll("#formLatest tbody tr").length ? f.repeatTotal || 0 : 0;
+    $("formTableSays").textContent = f.onlyOpen
+      ? (rows ? `Showing the open submission’s rows: ${rows === 1 ? "one row" : `${num(rows)} rows`}.` : "The open submission has no rows in this table.")
+      : "Showing every row.";
+    return;
+  }
   if (event.target?.id !== "formFormView" || !formHere?.data) return;
   const f = formHere;
   f.formView = event.target.checked;

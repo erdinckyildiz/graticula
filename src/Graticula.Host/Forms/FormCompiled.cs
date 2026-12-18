@@ -16,9 +16,16 @@ namespace Graticula.Host.Forms;
 public static class FormCompiled
 {
     /// <summary>The client's JSON of a definition.</summary>
-    public static JsonObject Json(FormDefinition definition)
+    /// <param name="definition">The checked form.</param>
+    /// <param name="geocoders">
+    /// The GeocodeServer address each address question searches with, for the person the form is sent to (ADR-362 §5.16):
+    /// by locator id, and under the empty key the organization's default; a missing or null entry is no locator, and the
+    /// question is then a plain text box. Worked out where the request is, since it depends on who asks.
+    /// </param>
+    public static JsonObject Json(FormDefinition definition, IReadOnlyDictionary<string, string?>? geocoders = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
+        Func<FormQuestion, string?> geocoder = q => q.Geocodes && geocoders is not null ? geocoders.GetValueOrDefault(q.Locator ?? string.Empty) : null;
 
         return new JsonObject
         {
@@ -35,7 +42,7 @@ public static class FormCompiled
             ["redirect"] = definition.Settings.Redirect,
             ["grid"] = definition.Settings.Grid,
             ["appearance"] = Appearance(definition.Settings.Appearance),
-            ["root"] = Table(definition.Root),
+            ["root"] = Table(definition.Root, geocoder),
             ["choices"] = new JsonObject([.. definition.ChoiceLists.Select(list => KeyValuePair.Create(list.Key, (JsonNode?)new JsonArray(
                 [.. list.Value.Select(c => (JsonNode)new JsonObject
                 {
@@ -49,7 +56,7 @@ public static class FormCompiled
         };
     }
 
-    private static JsonObject Table(FormTable table) => new()
+    private static JsonObject Table(FormTable table, Func<FormQuestion, string?> geocoder) => new()
     {
         ["kind"] = "repeat",
         ["name"] = table.Name,
@@ -58,12 +65,12 @@ public static class FormCompiled
         ["repeatCount"] = table.RepeatCount,
         ["appearance"] = Strings(table.Appearance),
         ["parameters"] = new JsonObject { ["allowAdds"] = table.AllowAdds, ["allowUpdates"] = table.AllowUpdates },
-        ["body"] = Body(table.Body),
+        ["body"] = Body(table.Body, geocoder),
     };
 
-    private static JsonArray Body(IReadOnlyList<object> body) => new([.. body.Select(node => (JsonNode)(node switch
+    private static JsonArray Body(IReadOnlyList<object> body, Func<FormQuestion, string?> geocoder) => new([.. body.Select(node => (JsonNode)(node switch
     {
-        FormQuestion q => Question(q),
+        FormQuestion q => Question(q, geocoder(q)),
         FormGroup g => new JsonObject
         {
             ["kind"] = "group",
@@ -71,13 +78,13 @@ public static class FormCompiled
             ["labels"] = Texts(g.Labels),
             ["relevant"] = g.Relevant,
             ["appearance"] = Strings(g.Appearance),
-            ["body"] = Body(g.Body),
+            ["body"] = Body(g.Body, geocoder),
         },
-        FormTable t => Table(t),
+        FormTable t => Table(t, geocoder),
         _ => throw new InvalidOperationException($"A form body holds questions, groups and repeats, not {node.GetType().Name}."),
     }))]);
 
-    private static JsonObject Question(FormQuestion q) => new()
+    private static JsonObject Question(FormQuestion q, string? geocoder) => new()
     {
         ["kind"] = "question",
         ["name"] = q.Name,
@@ -108,6 +115,8 @@ public static class FormCompiled
         ["warningMessages"] = q.WarningMessages.Count > 0 ? Texts(q.WarningMessages) : null,
         ["audio"] = q.Audio.Count > 0 ? Texts(q.Audio) : null,
         ["maxDuration"] = q.MaxDuration,
+        // ADR-362 §5.16: where an address question's suggestions come from, or null for a plain text box.
+        ["geocoder"] = geocoder,
         ["search"] = q.Search is { } s ? new JsonObject
         {
             ["table"] = s.Table,

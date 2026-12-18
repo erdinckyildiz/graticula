@@ -77,6 +77,11 @@ const FD_TYPES = [
   { key: "geopoint", word: "Map point", type: "geopoint", shelf: "Location and media", family: "place" },
   { key: "geotrace", word: "Map line", type: "geotrace", shelf: "Location and media", family: "place" },
   { key: "geoshape", word: "Map area", type: "geoshape", shelf: "Location and media", family: "place" },
+  // Address is a text question whose answer is searched for with a locator: XLSForm's geocode appearance (ADR-362 §5.16).
+  { key: "address", word: "Address", type: "text", appearance: "geocode", shelf: "Location and media", family: "value" },
+  // Location list is two rows: a choice searching a layer's features, and right after it the hidden location question its
+  // calculation fills with the chosen feature's shape (ADR-362 §5.17). Known by the pair (fdPairOf), not by a cell.
+  { key: "locationlist", word: "Location list", type: "select_one", shelf: "Location and media", pair: true },
   { key: "image", word: "Image", type: "image", shelf: "Location and media", family: "media" },
   { key: "signature", word: "Signature", type: "image", appearance: "signature", shelf: "Location and media", family: "media" },
   { key: "draw", word: "Drawing", type: "image", appearance: "draw", shelf: "Location and media", family: "media" },
@@ -119,6 +124,8 @@ const FD_GLYPHS = {
   geopoint: '<path d="M12 21s-6-5.4-6-11a6 6 0 0 1 12 0c0 5.6-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
   geotrace: '<circle cx="5" cy="18" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="15" r="2"/><path d="m6.3 16.4 4.4-6.8M13.7 9.3l3.8 4.3"/>',
   geoshape: '<path d="M5 8 12 4l7 5-2 10H7z"/>',
+  address: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  locationlist: '<path d="M3 6h9M3 12h9M3 18h9"/><path d="M18 15s-3.5-3-3.5-6a3.5 3.5 0 0 1 7 0c0 3-3.5 6-3.5 6z"/><circle cx="18" cy="9" r="1"/>',
   image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
   signature: '<path d="M3 18c3-1 4-10 7-10s-1 9 2 9 3-5 5-5 2 3 4 3M3 21h18"/>',
   draw: '<path d="m4 20 4-1 10-10-3-3L5 16z"/><path d="m13 7 3 3"/>',
@@ -140,6 +147,7 @@ const FD_SHELVES = ["Text", "Choice", "Number and date", "Location and media", "
 /** The type a row is, as Add offered it: its base, and the appearance that names it when there is one. */
 function fdSpecOf(row) {
   const { base } = fdType(row);
+  if (base === "select_one" && fdPairOf(row)) return FD_TYPES.find(t => t.key === "locationlist");
   const rule = fdGet(fdSheet("survey"), row, "constraint").trim();
   const ruled = rule && FD_TYPES.find(t => t.type === base && t.constraint === rule);
   if (ruled) return ruled;
@@ -163,12 +171,52 @@ function fdChangeType(row, spec) {
     fdPut(survey, row, "constraint_message", "");
   }
   if (spec.constraint) fdPut(survey, row, "constraint", spec.constraint);
+  // An Address's locator belongs to its search (ADR-362 §5.16); the server refuses geocode= on any other question.
+  if (was?.key === "address" && spec.key !== "address") fdPut(survey, row, "bind::esri:parameters", fdWithLocator(fdGet(survey, row, "bind::esri:parameters"), ""));
 }
+
+/** A <c>bind::esri:parameters</c> cell with its <c>geocode=</c> replaced by the locator given, or taken out for none. */
+function fdWithLocator(parameters, id) {
+  const rest = String(parameters || "").split(/[\s,;&]+/).filter(p => p && !/^geocode=/i.test(p));
+  return [...rest, ...(id ? [`geocode=${id}`] : [])].join(" ");
+}
+
+/** The locator an Address names in its parameters, or "" for the organization's default. */
+const fdLocatorOf = parameters => (/(?:^|[\s,;&])geocode=([0-9a-f]{32})(?=$|[\s,;&])/i.exec(String(parameters || ""))?.[1] || "").toLowerCase();
+
+const FD_LOCATION_TYPES = ["geopoint", "geotrace", "geoshape"];
+
+/**
+ * A Location list (ADR-362 §5.17): the select_one row given, when it searches a layer and the row right after it is the
+ * hidden location question whose calculation reads, from the same layer, the geometry of the feature whose field holds
+ * this question's answer. Null for any other row. The pair is what the designer writes, read back as it wrote it.
+ */
+function fdPairOf(row, rows = fdSheet("survey").rows) {
+  const survey = fdSheet("survey");
+  const { base, list } = fdType(row);
+  if (base !== "select_one" || !list) return null;
+  const search = /search\(\s*"[^"?]*\?url=([^"&]+)[^"]*"\s*\)/.exec(fdGet(survey, row, "appearance"));
+  const next = rows[rows.indexOf(row) + 1];
+  if (!search || !next || !FD_LOCATION_TYPES.includes(fdType(next).base)) return null;
+  if (!fdGet(survey, next, "appearance").split(/\s+/).includes("hidden")) return null;
+  const call = /^pulldata\(\s*"@layer"\s*,\s*"getValue"\s*,\s*"geometry"\s*,\s*"([^"]+)"\s*,\s*concat\(\s*"([A-Za-z_][A-Za-z0-9_]*) = ('?)"\s*,\s*\$\{([^}\s]+)\}\s*(?:,\s*"'"\s*)?\)\s*\)$/
+    .exec(fdGet(survey, next, "calculation").trim());
+  // The name it reads is not compared: while the question's name is being typed it is briefly something else, and the
+  // calculation follows it once it is a name again (the input handler); the check says so if the two disagree at Save.
+  if (!call || call[1] !== search[1]) return null;
+  return { row, location: next, url: call[1], field: call[2], quoted: call[3] === "'" };
+}
+
+/** The calculation a Location list's location question is given: the chosen feature's geometry, by its field's value. */
+const fdPairCalculation = (url, field, name, quoted) => quoted
+  ? `pulldata("@layer", "getValue", "geometry", "${url}", concat("${field} = '", \${${name}}, "'"))`
+  : `pulldata("@layer", "getValue", "geometry", "${url}", concat("${field} = ", \${${name}}))`;
 
 /** What an appearance is called on screen, its XLSForm word after it. */
 const FD_APPEARANCE_WORDS = {
   multiline: "Several lines", signature: "Signature", draw: "Drawing", annotate: "Drawn over a photo", "month-year": "Month and year", year: "Year only",
   minimal: "Dropdown", likert: "Likert scale", rating: "Stars", "field-list": "All on one page", "table-list": "As a table",
+  geocode: "Address search",
 };
 
 /** What a type is called on its card. */
@@ -193,7 +241,7 @@ function fdRowWord(node) {
 
 /** The appearances this server honours, by the types they go on — FormCatalog.SupportedAppearances. */
 const FD_APPEARANCES = {
-  multiline: ["text"], signature: ["image"], draw: ["image"], "month-year": ["date"], year: ["date"],
+  multiline: ["text"], geocode: ["text"], signature: ["image"], draw: ["image"], "month-year": ["date"], year: ["date"],
   minimal: ["select_one", "select_multiple", "select_one_from_file", "select_multiple_from_file", "barcode"], "hidden-answer": ["barcode"],
   likert: ["select_one", "select_one_from_file"], rating: ["range"],
   "field-list": ["begin group", "begin repeat"], "table-list": ["begin group", "begin repeat"],
@@ -286,7 +334,10 @@ function fdTree() {
   const rows = fdSheet("survey").rows;
   const root = { kind: "root", children: [], start: -1, end: rows.length };
   const stack = [root];
+  let partner = -1;
   rows.forEach((row, i) => {
+    // A Location list's location row is part of its card (ADR-362 §5.17): moved, deleted and drawn with it.
+    if (i === partner) return;
     const { base } = fdType(row);
     if (!base) return;
     const top = stack[stack.length - 1];
@@ -297,7 +348,9 @@ function fdTree() {
     } else if (base === "end group" || base === "end repeat") {
       if (stack.length > 1) stack.pop().end = i;
     } else {
-      top.children.push({ kind: "question", row, start: i, end: i, parent: top });
+      const pair = base === "select_one" ? fdPairOf(row, rows) : null;
+      if (pair) partner = i + 1;
+      top.children.push({ kind: "question", row, start: i, end: pair ? i + 1 : i, parent: top, pair: !!pair });
     }
   });
   return root;
@@ -532,7 +585,11 @@ async function showFormDesigner(id) {
     lastForm: null,
     rawRule: new WeakSet(),
     rawLimits: new WeakSet(),
+    // ADR-362 §5.16: the locators an Address may name, null until read; §5.17: the layer a Location list is being added from.
+    locators: null,
+    ll: null,
   };
+  fdReadLocators();
   fdState.lang = fdLanguageOf(fdState.model);
   fdSheetMade("survey", ["type", "name", "label"]);
   fdSheetMade("choices", ["list_name", "name", "label"]);
@@ -633,11 +690,11 @@ function fdDrawCanvas() {
     const name = fdGet(survey, node.row, "name");
     const required = /^(yes|true|true\(\))$/i.test(fdGet(survey, node.row, "required").trim());
     const shownWhen = fdGet(survey, node.row, "relevant").trim();
-    const flagged = problems.some(p => String(p.sheet).toLowerCase() === "survey" && p.row === rowOf(node));
+    const flagged = problems.some(p => String(p.sheet).toLowerCase() === "survey" && (p.row === rowOf(node) || (node.pair && p.row === rowOf(node) + 1)));
     const selected = fdState.selected === node.row;
     const word = fdRowWord(node);
     const hint = fdGet(survey, node.row, "hint");
-    const options = list && (base === "select_one" || base === "select_multiple" || base === "rank") ? fdChoices(list) : [];
+    const options = list && !node.pair && (base === "select_one" || base === "select_multiple" || base === "rank") ? fdChoices(list) : [];
     const counted = node.kind === "question" && !["hidden", "calculate"].includes(base);
     const at = counted ? ++number : 0;
     const head = `
@@ -738,6 +795,7 @@ function fdMockOf(node, options) {
     case "time": return wrap(box("short", fdGlyph("time")));
     case "dateTime": return wrap(`<span class="fdmk-row">${box("short", fdGlyph("date"))}${box("short", fdGlyph("time"))}</span>`);
     case "geopoint": case "geotrace": case "geoshape": return wrap(`<span class="fdmk-map">${fdGlyph(kind)}</span>`);
+    case "address": case "locationlist": return wrap(box("", fdGlyph(kind)));
     case "image": case "signature": case "draw": case "annotate": case "file": case "audio":
       return wrap(`<span class="fdmk-drop">${fdGlyph(kind)}</span>`);
     case "acknowledge": return wrap(`<span class="fdmk-opt"><span class="fdmk-check"></span></span>`);
@@ -1128,7 +1186,10 @@ function fdDrawEdit() {
     isQuestion ? "The column its answer is stored in. It starts with a letter or _ and holds letters, digits, _, - and . — and it cannot change once the form is published."
       : "The name the form knows it by."));
 
-  if (list && (base === "select_one" || base === "select_multiple" || base === "rank")) parts.push(fdChoicesMarkup(list, ro));
+  const pair = node.pair ? fdPairOf(row) : null;
+  if (pair) parts.push(fdPairMarkup(pair));
+  if (spec?.key === "address") parts.push(fdLocatorMarkup(get("bind::esri:parameters"), ro, node));
+  if (list && !pair && (base === "select_one" || base === "select_multiple" || base === "rank")) parts.push(fdChoicesMarkup(list, ro));
   if (grid && fdListOf(row)) parts.push(fdChoicesMarkup(fdListOf(row), ro));
   if (base === "range") parts.push(fdRangeMarkup(get("parameters"), ro));
 
@@ -1141,7 +1202,7 @@ function fdDrawEdit() {
         "An expression: the answer is required while it is true."));
     const readOnly = fdGet(survey, row, fdCol(survey, "readonly") >= 0 && fdCol(survey, "read_only") < 0 ? "readonly" : "read_only");
     parts.push(`<label class="check fdfield"><input type="checkbox" id="fdReadOnly"${/^(yes|true|true\(\))$/i.test(readOnly.trim()) ? " checked" : ""}${ro}> <span>Read only</span></label>`);
-    parts.push(fdField("fdDefault", "Default value", `<input type="text" id="fdDefault" data-fd-cell="default" value="${h(get("default"))}" spellcheck="false"${ro}>`,
+    if (!pair) parts.push(fdField("fdDefault", "Default value", `<input type="text" id="fdDefault" data-fd-cell="default" value="${h(get("default"))}" spellcheck="false"${ro}>`,
       base === "select_one" || base === "select_multiple" ? "A choice's value, not its label."
         : base === "rank" ? "The choices' values in the order wanted, separated by commas, such as red,green,blue." : ""));
   }
@@ -1153,7 +1214,7 @@ function fdDrawEdit() {
 
   const appearances = Object.entries(FD_APPEARANCES).filter(([, types]) => types.includes(base)).map(([a]) => a);
   const appearance = get("appearance").trim();
-  if ((appearances.length || appearance) && !grid && !gridRow) {
+  if ((appearances.length || appearance) && !grid && !gridRow && !pair) {
     const known = !appearance || appearances.includes(appearance);
     parts.push(known
       ? fdField("fdAppearance", "Appearance", `<select id="fdAppearance" data-fd-cell="appearance"${ro}><option value="">Default</option>${appearances.map(a =>
@@ -1172,7 +1233,9 @@ function fdDrawEdit() {
 
   // The cells of this row the designer does not edit, said beside the question they belong to.
   const kept = survey.columns.map((c, i) => [String(c), String(row[i] ?? "")])
-    .filter(([c, v]) => v && !fdEdits(c));
+    .filter(([c, v]) => v && !fdEdits(c)
+      // An Address's locator is edited above when it is all the cell says.
+      && !(spec?.key === "address" && /^bind::esri:parameters$/i.test(c.trim()) && /^\s*geocode=[0-9a-f]{32}\s*$/i.test(v)));
   if (kept.length) {
     parts.push(`<div class="fdkept"><p class="hint"><b>Kept as written in the workbook:</b></p><dl>${kept.map(([c, v]) =>
       `<dt><code>${h(c)}</code></dt><dd>${h(v)}</dd>`).join("")}</dl></div>`);
@@ -1213,7 +1276,8 @@ function fdMarkFields() {
   const row = fdState.selected;
   if (!row) return;
   const at = fdSheet("survey").rows.indexOf(row) + 2;
-  const mine = (fdState.check?.refusals || []).filter(r => String(r.sheet || "").toLowerCase() === "survey" && r.row === at);
+  const paired = fdNodeOf(row)?.pair;
+  const mine = (fdState.check?.refusals || []).filter(r => String(r.sheet || "").toLowerCase() === "survey" && (r.row === at || (paired && r.row === at + 1)));
   for (const refusal of mine) {
     const column = fdBase(refusal.column);
     const control = $(FD_CONTROL_OF[column]) || (column === "relevant" ? document.querySelector("#fdPanel .fdrules")
@@ -1250,6 +1314,207 @@ function fdChoicesMarkup(list, ro) {
     ${ro ? "" : `<button type="button" id="fdChoiceAdd">Add a choice</button>`}
     <p class="hint">The label is what people see; the value is what is stored.</p>
   </fieldset>`;
+}
+
+/**
+ * What a Location list is drawn from, said in its panel (ADR-362 §5.17). Changing the layer or the field is deleting the
+ * question and adding it again: both are written into two rows' cells that have to agree.
+ */
+function fdPairMarkup(pair) {
+  const where = fdGet(fdSheet("survey"), pair.location, "name");
+  const title = fdState.layerTitles?.[pair.url];
+  return `<div class="fdfield fdpair"><p class="hint">${h(fdT("The choices are the values of the field {0} in the layer {1}.", pair.field, title || pair.url))}</p>
+    ${title ? `<p class="hint fdpath"><code translate="no">${h(pair.url)}</code></p>` : ""}
+    <p class="hint">${h(fdT("The chosen feature's shape is the record's location, kept in the hidden question {0}. To use another layer or field, delete this question and add a new Location list.", where))}</p></div>`;
+}
+
+/**
+ * The locator an Address searches with (ADR-362 §5.16): the organization's default, or one of the locators this author
+ * may use, from /content/locators. A locator named in the workbook that is not among them is kept, by its id.
+ */
+function fdLocatorMarkup(parameters, ro, node) {
+  const named = fdLocatorOf(parameters);
+  let table = node?.parent;
+  while (table && table.kind !== "repeat" && table.parent) table = table.parent;
+  const where = table ? fdLocationIn(table) : null;
+  const point = where && !where.pair && fdType(where.row).base === "geopoint"
+    ? fdGet(fdSheet("survey"), where.row, "label") || fdGet(fdSheet("survey"), where.row, "name") : "";
+  const fallback = fdState.defaultLocator ? fdT("The organization's default ({0})", fdState.defaultLocator) : fdT("The organization's default");
+  const known = fdState.locators || [];
+  const options = known.map(l => `<option value="${h(l.id)}"${l.id === named ? " selected" : ""}>${h(l.title || l.id)}</option>`);
+  if (named && !known.some(l => l.id === named)) options.push(`<option value="${h(named)}" selected>${h(named)}</option>`);
+  return fdField("fdLocator", "Locator", `<select id="fdLocator"${ro}><option value="">${h(fallback)}</option>${options.join("")}</select>`,
+    fdState.locators === null ? "Reading the locators you can use…"
+      : "Addresses are searched with this locator. Someone who cannot use it, or who is offline, types the address instead.")
+    + (!named && fdState.defaultLocator ? `<p class="hint">${h(fdT("Now: {0}", fdState.defaultLocator))}</p>` : "")
+    + (point ? `<p class="hint">${h(fdT("Choosing an address also sets the location question {0} while it is empty.", point))}</p>` : "");
+}
+
+/** The locators this author may use, read once when the designer opens; the Edit panel is drawn again when they arrive. */
+async function fdReadLocators() {
+  let found = [];
+  try {
+    found = ((await api("/content/locators"))?.locators || []).map(l => ({ id: String(l.id).toLowerCase(), title: l.title }));
+  } catch { /* none to offer: the default stays, and a named one is kept by its id */ }
+  // The default is the first locator portals/self gives this author, as the form gives it to whoever fills it in.
+  let first = "";
+  try {
+    const self = await api("/sharing/rest/portals/self?f=json");
+    first = String(self?.helperServices?.geocode?.[0]?.name || "");
+  } catch { /* the default is then not named */ }
+  // The layers' titles, so a Location list names its layer as the author knows it.
+  let titles = {};
+  try {
+    for (const l of (await api("/admin/layers"))?.layers || []) {
+      if (l.service && l.layerIndex !== undefined && l.layerIndex !== null) {
+        titles[`/rest/services/${l.folder ? `${l.folder}/` : ""}${l.service}/FeatureServer/${l.layerIndex}`] = l.title || l.name;
+      }
+    }
+  } catch { titles = {}; }
+  if (!fdState) return;
+  fdState.locators = found;
+  fdState.defaultLocator = first;
+  fdState.layerTitles = titles;
+  if ($("fdLocator") && document.activeElement !== $("fdLocator")) {
+    fdDrawEdit();
+  }
+}
+
+/** The table a question added now would go into: the repeat it is inside, or the form itself. */
+function fdTableForAdd() {
+  const chosen = fdState.selected ? fdNodeOf(fdState.selected) : null;
+  const after = fdState.addAfter && fdGridOf(chosen)?.row === fdState.addAfter ? fdGridOf(chosen) : null;
+  let n = after ? after.parent : chosen ? (chosen.children ? chosen : chosen.parent) : null;
+  while (n && n.kind !== "repeat" && n.parent) n = n.parent;
+  return n && n.kind === "repeat" ? n : fdTree();
+}
+
+/** The location question a table already has, outside the repeats inside it, or null: one per table (ADR-287 §5.2). */
+function fdLocationIn(table) {
+  for (const child of table.children || []) {
+    if (child.kind === "question" && (FD_LOCATION_TYPES.includes(fdType(child.row).base) || child.pair)) return child;
+    if (child.kind === "group") { const found = fdLocationIn(child); if (found) return found; }
+  }
+  return null;
+}
+
+/**
+ * Adding a Location list asks for its layer and field first (ADR-362 §5.17), in the tools' place: a feature layer of this
+ * server, typed or chosen from the layers the author may list, and one of its text or whole-number fields.
+ */
+function fdDrawLocationList() {
+  const panel = $("fdTools");
+  const table = fdTableForAdd();
+  const taken = fdLocationIn(table);
+  fdState.ll = null;
+  if (taken) {
+    const words = fdGet(fdSheet("survey"), taken.row, "label") || fdGet(fdSheet("survey"), taken.row, "name");
+    panel.innerHTML = `<h4 class="fdshelf" id="fdLlHead" tabindex="-1">Location list</h4>
+      <p class="bad-inline" role="alert">${h(fdT("{0} is already this table's location, and a table has one. Delete it first to use a Location list here.", words))}</p>
+      <div class="fdtypes"><button type="button" class="fdtype" id="fdLlCancel">Back to the question types</button></div>`;
+    $("fdLlHead").focus();
+    return;
+  }
+  panel.innerHTML = `<h4 class="fdshelf" id="fdLlHead" tabindex="-1">Location list</h4>
+    <p class="hint">People choose a place from a layer's features. The value chosen is stored as text, and the feature's shape becomes the record's location.</p>
+    ${fdField("fdLlLayer", "Layer", `<input type="text" id="fdLlLayer" list="fdLlLayers" spellcheck="false" autocomplete="off" placeholder="/rest/services/…/FeatureServer/0"><datalist id="fdLlLayers"></datalist>`,
+      "The address of a feature layer on this server, ending in FeatureServer and the layer's number. Everyone who fills in the form must be able to read it.")}
+    <div id="fdLlFieldBox"></div>
+    <p class="hint" id="fdLlStatus" role="status"></p>
+    <div class="fdtypes"><button type="button" class="fdtype" id="fdLlAdd" aria-disabled="true">Add the Location list</button>
+      <button type="button" class="fdtype" id="fdLlCancel">Cancel</button></div>`;
+  $("fdLlHead").focus();
+  // The layers the author may list, offered under the box; an author who may not list them types an address.
+  api("/admin/layers").then(answer => {
+    const box = $("fdLlLayers");
+    if (!box) return;
+    box.innerHTML = ((answer && answer.layers) || []).filter(l => l.arcGisServable && l.service && l.geometryType && l.layerIndex !== undefined && l.layerIndex !== null)
+      .map(l => `<option value="${h(`/rest/services/${l.folder ? `${l.folder}/` : ""}${l.service}/FeatureServer/${l.layerIndex}`)}">${h(l.title || l.name)}</option>`).join("");
+  }).catch(() => { /* typed instead */ });
+}
+
+// A layer address typed or pasted is read a moment after the last key, not only when the box is left (review 46).
+let fdLlTimer = 0;
+document.addEventListener("input", event => {
+  if (event.target?.id !== "fdLlLayer") return;
+  clearTimeout(fdLlTimer);
+  if ($("fdLlStatus")) $("fdLlStatus").textContent = "";
+  const typed = event.target.value;
+  fdLlTimer = setTimeout(() => { if ($("fdLlLayer")?.value === typed) fdReadLocationLayer(typed); }, 400);
+});
+
+/** Reads the layer typed or chosen for a Location list: its shape and the fields whose values can be listed. */
+async function fdReadLocationLayer(typed) {
+  const say = text => { if ($("fdLlStatus")) $("fdLlStatus").textContent = text; };
+  const fieldBox = $("fdLlFieldBox");
+  fdState.ll = null;
+  $("fdLlAdd")?.setAttribute("aria-disabled", "true");
+  if (fieldBox) fieldBox.innerHTML = "";
+  let path = String(typed || "").trim();
+  try { const u = new URL(path, location.href); if (u.origin === location.origin) path = u.pathname; } catch { /* checked below */ }
+  path = path.replace(/\/+$/, "");
+  if (!path) { say(""); return; }
+  if (!/^\/rest\/services\/.+\/FeatureServer\/\d+$/i.test(path)) {
+    say(fdT("That is not the address of a feature layer on this server. It ends in FeatureServer and the layer's number."));
+    return;
+  }
+  say(fdT("Reading the layer…"));
+  let layer;
+  try {
+    layer = await api(`${path}?f=json`);
+    if (layer?.error) throw new Error(layer.error.message || "");
+  } catch (e) {
+    say(fdT("The layer could not be read: {0}", e.message || String(e)));
+    return;
+  }
+  if (($("fdLlLayer")?.value || "").trim() !== String(typed || "").trim()) return;
+  const shapes = { esriGeometryPoint: "geopoint", esriGeometryPolyline: "geotrace", esriGeometryPolygon: "geoshape" };
+  const location = shapes[layer?.geometryType];
+  if (!location) {
+    say(fdT("This layer has no points, lines or areas, so its features cannot give a location."));
+    return;
+  }
+  const fields = (layer.fields || []).filter(f => /esriFieldType(String|SmallInteger|Integer|BigInteger)$/.test(f.type));
+  if (!fields.length) {
+    say(fdT("This layer has no text or whole-number field to list."));
+    return;
+  }
+  fdState.ll = { url: path, location, fields };
+  fieldBox.innerHTML = fdField("fdLlField", "Field to list", `<select id="fdLlField">${fields.map(f =>
+    `<option value="${h(f.name)}">${h(f.alias && f.alias !== f.name ? `${f.alias} (${f.name})` : f.name)}</option>`).join("")}</select>`,
+    "Its values are the choices, and the value chosen is the answer.");
+  $("fdLlAdd")?.setAttribute("aria-disabled", "false");
+  say(fdT("{0} fields can be listed.", fields.length));
+}
+
+/** Writes a Location list's two rows (ADR-362 §5.17) where Add puts a question, and returns its first row. */
+function fdAddLocationList() {
+  const ll = fdState.ll;
+  const field = ll?.fields.find(f => f.name === $("fdLlField")?.value);
+  if (!ll || !field) return null;
+  const survey = fdSheet("survey");
+  const row = fdAdd({ key: "locationlist", word: "Location list", type: "select_one" });
+  const name = fdGet(survey, row, "name");
+  const choices = fdSheetMade("choices", ["list_name", "name", "label"]);
+  const column = fdListCol(choices);
+  const list = fdUnique(`${name}_list`, new Set(choices.rows.map(r => fdGet(choices, r, column))));
+  // search()'s list has one row naming the layer's field: its values are the choices' names and their labels (§5.23).
+  const choice = [];
+  fdPut(choices, choice, column, list);
+  fdPut(choices, choice, "name", field.name);
+  fdPut(choices, choice, "label", field.name);
+  choices.rows.push(choice);
+  fdPut(survey, row, "type", `select_one ${list}`);
+  fdPut(survey, row, "appearance", `autocomplete search("${list}?url=${ll.url}&orderByFields=${field.name}")`);
+  const where = [];
+  fdPut(survey, where, "type", ll.location);
+  fdPut(survey, where, "name", fdUnique(`${name}_location`, fdNames(null)));
+  fdPut(survey, where, "label", fdT("Location"));
+  fdPut(survey, where, "appearance", "hidden");
+  fdPut(survey, where, "calculation", fdPairCalculation(ll.url, field.name, name, field.type === "esriFieldTypeString"));
+  survey.rows.splice(survey.rows.indexOf(row) + 1, 0, where);
+  fdState.ll = null;
+  return row;
 }
 
 function fdRangeMarkup(parameters, ro) {
@@ -1821,6 +2086,26 @@ document.addEventListener("click", event => {
     $("fdLabel")?.select();
     return;
   }
+  if (t.id === "fdLlCancel") { fdState.ll = null; fdDrawAdd(); document.querySelector('#fdTools [data-fd-add="locationlist"]')?.focus(); return; }
+  if (t.id === "fdLlAdd") {
+    if (t.getAttribute("aria-disabled") === "true") {
+      if ($("fdLlStatus")) $("fdLlStatus").textContent = fdT("Give the layer's address and choose its field first.");
+      $("fdLlLayer")?.focus();
+      return;
+    }
+    const row = fdAddLocationList();
+    if (!row) return;
+    fdState.selected = row;
+    fdChanged();
+    fdDrawAdd();
+    fdSelectTab("edit", false);
+    fdSay(fdT("{0} added. Its label is selected for typing.", fdT("Location list")));
+    fdShowNew(row);
+    fdFocusNewLabel();
+    $("fdLabel")?.select();
+    return;
+  }
+  if (t.dataset.fdAdd === "locationlist") { fdDrawLocationList(); return; }
   if (t.dataset.fdAdd) {
     const spec = FD_TYPES.find(x => x.key === t.dataset.fdAdd);
     const wasPaged = /(^|\s)pages(\s|$)/.test(fdGet(fdSheet("settings"), fdSheet("settings").rows[0], "style"));
@@ -1855,6 +2140,7 @@ document.addEventListener("click", event => {
       return;
     }
     if (t.dataset.fdAct === "copy") {
+      if (node.pair) { fdSay(fdT("A Location list is the form's location, and a table has one, so it is not duplicated.")); return; }
       fdState.selected = fdDuplicate(node);
       fdChanged();
       fdSelectTab("edit", false);
@@ -1936,6 +2222,9 @@ document.addEventListener("input", event => {
 
   if (t.dataset.fdCell && row) {
     const cell = t.dataset.fdCell;
+    // A Location list's location reads this question's answer by name (ADR-362 §5.17): a new name is written there too.
+    const pair = fdNodeOf(row)?.pair ? fdPairOf(row) : null;
+    const was = fdGet(survey, row, "name");
     fdPut(survey, row, cell, t.value);
     if (cell === "name") fdAutoNames.delete(row);
     if (cell === "label" && fdAutoNames.has(row) && fdNodeOf(row)?.kind === "question") {
@@ -1945,6 +2234,8 @@ document.addEventListener("input", event => {
       if ($("fdName")) $("fdName").value = name;
       fdRenameOwnList(row, before, name);
     }
+    const now = fdGet(survey, row, "name");
+    if (pair && now !== was && /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(now)) fdPut(survey, pair.location, "calculation", fdPairCalculation(pair.url, pair.field, now, pair.quoted));
     fdChanged();
     return;
   }
@@ -2022,6 +2313,8 @@ document.addEventListener("change", event => {
     return;
   }
   if (t.id === "fdAppearance" && t.tagName === "SELECT" && row) { fdPut(survey, row, "appearance", t.value); fdChanged(); return; }
+  if (t.id === "fdLocator" && row) { fdPut(survey, row, "bind::esri:parameters", fdWithLocator(fdGet(survey, row, "bind::esri:parameters"), t.value)); fdChanged(); return; }
+  if (t.id === "fdLlLayer") { clearTimeout(fdLlTimer); fdReadLocationLayer(t.value); return; }
   if (t.id === "fdTypePick" && row) {
     const spec = FD_TYPES.find(x => x.key === t.value);
     fdChangeType(row, spec);

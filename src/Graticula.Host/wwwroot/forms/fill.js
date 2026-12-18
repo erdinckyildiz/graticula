@@ -964,6 +964,9 @@
         // INFERRED: a point's geometry into a geopoint question is the point a geopoint holds, "latitude longitude".
         if (typeof value === 'object') {
             if (q.type === 'geopoint' && isFinite(value.x) && isFinite(value.y)) { return value.y + ' ' + value.x; }
+            // A line into a geotrace and an area into a geoshape are their first path or ring, as a record read back from
+            // the layer is drawn (ADR-362 §5.17: a Location list over a line or polygon layer).
+            if ((q.type === 'geotrace' && value.paths) || (q.type === 'geoshape' && value.rings)) { return answerFromGeometry(q, value) || ''; }
             return JSON.stringify(value);
         }
         return value;
@@ -2243,6 +2246,7 @@
     }
 
     function textWidget(inst, q, id, describedBy) {
+        if (has(q.appearance, 'geocode')) { return geocodeWidget(inst, q, id, describedBy); }
         if (q.inputMask && parseMask(q.inputMask)) { return maskedTextWidget(inst, q, id, describedBy); }
         var multi = has(q.appearance, 'multiline');
         // The designer's Email and Website are text with a rule (ADR-362 §5.6); the rule asks the phone for the keyboard
@@ -2254,6 +2258,225 @@
         input.value = current(inst, q);
         input.addEventListener('input', function () { setValue(inst, q, input.value); });
         return { node: input, controls: function () { return [input]; }, sync: function (ro) { syncInput(input, current(inst, q), ro); } };
+    }
+
+    Object.assign(TR, {
+        "Address search needs a connection. Type the address; it is kept as you type it.": "Adres araması için bağlantı gerekiyor. Adresi yazın; yazdığınız gibi kaydedilir.",
+        "Address search is not available for this form. Type the address; it is kept as you type it.": "Bu formda adres araması yok. Adresi yazın; yazdığınız gibi kaydedilir.",
+        "Type at least 3 characters to search for an address.": "Adres aramak için en az 3 karakter yazın.",
+        "Searching…": "Aranıyor…",
+        "No addresses match. What you typed is kept as the answer.": "Eşleşen adres yok. Yazdığınız cevap olarak kaydedilir.",
+        "One address found.": "Tek bir adres bulundu.",
+        "{0} addresses found.": "Bulunan adres sayısı: {0}.",
+        "The address search did not answer. What you typed is kept as the answer.": "Adres araması cevap vermedi. Yazdığınız cevap olarak kaydedilir.",
+        "{0} is chosen.": "{0} seçildi.",
+        "One choice.": "Tek seçenek.",
+        "Choices: {0}.": "Seçenek sayısı: {0}.",
+        "{0} chosen. The location is set from this address.": "{0} seçildi. Konum bu adresten alındı.",
+        "{0} chosen. The location is moved to this address.": "{0} seçildi. Konum bu adrese taşındı."
+    });
+
+    // ----- Address (ADR-362 §5.16): Survey123's Address, a text question with the geocode appearance. A WAI-ARIA 1.2
+    // combobox over the locator the server named for this person (q.geocoder): from the third character, a quarter of a
+    // second after the last key, its suggest is asked, and findAddressCandidates with SingleLine where suggest is refused.
+    // Choosing a suggestion resolves it by its magicKey and stores the address found. What is typed is an answer too, as
+    // Survey123 keeps typed text, so the box never refuses a word. With no locator, or offline, it is a plain text box and
+    // says why. Same-origin only: the address is the server's own (FormEndpoints.GeocodersAsync), checked again here.
+    var GEOCODE_MIN = 3, GEOCODE_WAIT_MS = 250, GEOCODE_LIMIT = 6;
+    var geocodeSuggests = {};   // GeocodeServer address -> false once its suggest was refused, true once it answered
+
+    // The connection went: an address box says search needs it, at once rather than at the next key.
+    window.addEventListener('offline', function () { if (form && root) { setTimeout(function () { refresh(false); }, 0); } });
+
+    function geocodeWidget(inst, q, id, describedBy) {
+        var service = q.geocoder && ownOrigin(q.geocoder) ? String(q.geocoder).replace(/\/+$/, '') : '';
+        var input = el('input', {
+            type: 'text', id: id, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': id + '-list',
+            'aria-describedby': describedBy + ' ' + id + '-geo', 'data-focus': 'input', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search',
+            dir: 'auto'
+        });
+        var list = el('ul', { id: id + '-list', role: 'listbox', class: 'combo-list', hidden: true, 'aria-label': text(q.labels, q.name) });
+        var why = el('p', { class: 'hint geocode-why', id: id + '-geo', hidden: true });
+        var status = el('p', { class: 'hint combo-status', role: 'status', 'aria-live': 'polite' });
+        var matches = [];   // { text, magicKey } from suggest, or { text, location } from findAddressCandidates
+        var active = -1;
+        var asked = 0;      // the latest request; an answer to an older one is dropped
+        var timer = 0;
+        var locked = false;
+
+        function say(words) { if (status.textContent !== words) { status.textContent = words; } }
+
+        function searchable() { return !!service && !locked && navigator.onLine !== false; }
+
+        function setOpen(open) {
+            list.hidden = !open;
+            input.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (!open) { active = -1; input.removeAttribute('aria-activedescendant'); }
+        }
+
+        function setActive(i) {
+            active = i;
+            Array.prototype.forEach.call(list.children, function (li, n) { li.setAttribute('aria-selected', n === i ? 'true' : 'false'); });
+            if (i >= 0 && list.children[i]) {
+                input.setAttribute('aria-activedescendant', list.children[i].id);
+                if (list.children[i].scrollIntoView) { list.children[i].scrollIntoView({ block: 'nearest' }); }
+            } else {
+                input.removeAttribute('aria-activedescendant');
+            }
+        }
+
+        function draw() {
+            list.textContent = '';
+            matches.forEach(function (m, n) {
+                var li = el('li', { id: id + '-o' + n, role: 'option', class: 'combo-option', 'aria-selected': 'false', text: m.text, dir: 'auto' });
+                li.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the focus in the box
+                li.addEventListener('click', function () { choose(m); input.focus(); });
+                list.appendChild(li);
+            });
+            setOpen(matches.length > 0);
+        }
+
+        function ask(words) {
+            var mine = ++asked;
+            var suggesting = geocodeSuggests[service] !== false;
+            var params = suggesting ? { f: 'json', text: words, maxSuggestions: GEOCODE_LIMIT }
+                : { f: 'json', SingleLine: words, maxLocations: GEOCODE_LIMIT, outSR: '4326' };
+            say(t('Searching…'));
+            api(service + (suggesting ? '/suggest' : '/findAddressCandidates') + '?' + encodeForm(params)).then(function (body) {
+                if (mine !== asked) { return; }
+                if (suggesting) { geocodeSuggests[service] = true; }
+                matches = suggesting
+                    ? ((body && body.suggestions) || []).filter(function (s) { return s && s.text && !s.isCollection; })
+                        .map(function (s) { return { text: String(s.text), magicKey: s.magicKey ? String(s.magicKey) : null }; })
+                    : ((body && body.candidates) || []).filter(function (c) { return c && c.address; })
+                        .map(function (c) { return { text: String(c.address), location: c.location || null }; });
+                matches = matches.slice(0, GEOCODE_LIMIT);
+                draw();
+                say(matches.length === 0 ? t('No addresses match. What you typed is kept as the answer.')
+                    : matches.length === 1 ? t('One address found.') : t('{0} addresses found.').replace('{0}', String(matches.length)));
+            }, function (e) {
+                if (mine !== asked) { return; }
+                // A locator whose suggest is refused is asked for candidates instead, once and from then on.
+                if (suggesting && !e.network && geocodeSuggests[service] !== true) { geocodeSuggests[service] = false; ask(words); return; }
+                matches = [];
+                draw();
+                say(e.network ? t('Address search needs a connection. Type the address; it is kept as you type it.')
+                    : t('The address search did not answer. What you typed is kept as the answer.'));
+            });
+        }
+
+        // The form's location, from the address chosen: the first geopoint of this record's own table (not of a repeat in
+        // it), while it is empty or still holds the point an earlier address put there, worked out by nothing and not
+        // read-only (INFERRED (ag)). A point the person placed is theirs and is never moved (review 46).
+        // Answers 'set', 'moved' or '' (left alone).
+        function placeFrom(location) {
+            if (!location || !isFinite(location.x) || !isFinite(location.y)) { return ''; }
+            var target = null;
+            (function walk(body) {
+                (body || []).forEach(function (n) {
+                    if (target) { return; }
+                    if (n.kind === 'group') { walk(n.body); return; }
+                    if (n.kind === 'question' && n.type === 'geopoint') { target = n; }
+                });
+            })(inst.node && inst.node.body);
+            if (!target) { return ''; }
+            inst.geoFromAddress = inst.geoFromAddress || {};
+            var now = current(inst, target);
+            var ours = now !== '' && inst.geoFromAddress[target.name] === now;
+            if (target.calculation || (now !== '' && !ours) || inst.rel[target.name] === false
+                || evalBool(target.readOnly, inst, target, false) || lockedRow(inst)) { return ''; }
+            var point = answerFromGeometry(target, { x: Number(location.x), y: Number(location.y) });
+            if (ours && point === now) { return ''; }
+            inst.values[target.name] = point;
+            inst.touched[target.name] = true;
+            inst.geoFromAddress[target.name] = current(inst, target);
+            return ours ? 'moved' : 'set';
+        }
+
+        function finish(words, location) {
+            var placed = placeFrom(location);
+            if (placed) { refresh(false); }
+            say((placed === 'moved' ? t('{0} chosen. The location is moved to this address.')
+                : placed ? t('{0} chosen. The location is set from this address.') : t('{0} is chosen.')).replace('{0}', '\u2068' + words + '\u2069'));
+        }
+
+        function choose(m) {
+            var mine = ++asked;
+            clearTimeout(timer);
+            input.value = m.text;
+            setOpen(false);
+            setValue(inst, q, m.text);
+            if (m.location || !m.magicKey) { finish(m.text, m.location); return; }
+            say(t('Searching…'));
+            // A suggestion is a name; the address and its place are the candidate its magicKey resolves to.
+            api(service + '/findAddressCandidates?' + encodeForm({ f: 'json', SingleLine: m.text, magicKey: m.magicKey, maxLocations: 1, outSR: '4326' }))
+                .then(function (body) {
+                    if (mine !== asked) { return; }
+                    var best = ((body && body.candidates) || [])[0];
+                    var words = best && best.address ? String(best.address) : m.text;
+                    if (words !== m.text) {
+                        if (document.activeElement !== input || input.value === m.text) { input.value = words; }
+                        setValue(inst, q, words);
+                    }
+                    finish(words, best && best.location);
+                }, function () {
+                    if (mine === asked) { finish(m.text, null); }
+                });
+        }
+
+        input.addEventListener('input', function () {
+            asked++;
+            clearTimeout(timer);
+            setValue(inst, q, input.value);
+            var words = input.value.trim();
+            if (!searchable()) { setOpen(false); return; }
+            if (words.length < GEOCODE_MIN) {
+                matches = [];
+                draw();
+                say(words.length ? t('Type at least 3 characters to search for an address.') : '');
+                return;
+            }
+            timer = setTimeout(function () { ask(words); }, GEOCODE_WAIT_MS);
+        });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (!matches.length) { return; }
+                e.preventDefault();
+                if (list.hidden) { setOpen(true); }
+                setActive(e.key === 'ArrowDown' ? (active + 1) % matches.length : (active <= 0 ? matches.length - 1 : active - 1));
+            } else if (e.key === 'Enter') {
+                if (!list.hidden && active >= 0 && matches[active]) { e.preventDefault(); choose(matches[active]); return; }
+                // Enter here is a search, as its key says, never the form's sending (review 46).
+                // Where it cannot search, Enter does nothing here either: sending is the Submit button's (UX review 47).
+                e.preventDefault();
+                if (searchable()) {
+                    clearTimeout(timer);
+                    var words = input.value.trim();
+                    if (words.length >= GEOCODE_MIN) { ask(words); } else { say(t('Type at least 3 characters to search for an address.')); }
+                }
+            } else if (e.key === 'Escape') {
+                if (!list.hidden) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+            }
+        });
+        input.addEventListener('blur', function () { setOpen(false); });
+
+        return {
+            node: el('div', { class: 'combo geocode' }, [input, why, list, status]),
+            controls: function () { return [input]; },
+            sync: function (ro) {
+                locked = !!ro;
+                syncInput(input, current(inst, q), ro);
+                if (ro) { clearTimeout(timer); setOpen(false); }
+                // The phone's Enter key is labelled for what it does: a search where there is one.
+                var hint = searchable() ? 'search' : 'done';
+                if (input.getAttribute('enterkeyhint') !== hint) { input.setAttribute('enterkeyhint', hint); }
+                // Read-only, in mode=view among them, the address is the text alone: no search to explain.
+                var said = ro ? '' : !service ? t('Address search is not available for this form. Type the address; it is kept as you type it.')
+                    : navigator.onLine === false ? t('Address search needs a connection. Type the address; it is kept as you type it.') : '';
+                if (why.textContent !== said) { why.textContent = said; }
+                why.hidden = !said;
+            }
+        };
     }
 
     // ----- Barcode (ADR-287 §5.22). The answer is always a text box, so it can be typed on every browser; where the page
@@ -2904,7 +3127,8 @@
     function autocompleteWidget(inst, q, id, describedBy) {
         var input = el('input', {
             type: 'text', id: id, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': id + '-list',
-            'aria-describedby': describedBy, 'data-focus': 'input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done'
+            'aria-describedby': describedBy, 'data-focus': 'input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done',
+            dir: 'auto'
         });
         var list = el('ul', { id: id + '-list', role: 'listbox', class: 'combo-list', hidden: true, 'aria-label': text(q.labels, q.name) });
         var status = el('p', { class: 'hint combo-status', role: 'status', 'aria-live': 'polite' });
@@ -2941,7 +3165,7 @@
             input.value = choiceLabel(row);
             typed = false;
             setOpen(false);
-            status.textContent = choiceLabel(row) + ' — ' + t('selected');
+            status.textContent = t('{0} is chosen.').replace('{0}', '\u2068' + choiceLabel(row) + '\u2069');
             setValue(inst, q, name);
         }
 
@@ -2950,7 +3174,7 @@
             matches = rows.filter(function (row) { return !needle || fold(choiceLabel(row)).indexOf(needle) >= 0; });
             list.textContent = '';
             matches.slice(0, COMBO_LIMIT).forEach(function (row, n) {
-                var li = el('li', { id: id + '-o' + n, role: 'option', class: 'combo-option', 'aria-selected': 'false', text: choiceLabel(row) });
+                var li = el('li', { id: id + '-o' + n, role: 'option', class: 'combo-option', 'aria-selected': 'false', text: choiceLabel(row), dir: 'auto' });
                 li.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the focus in the box
                 li.addEventListener('click', function () { choose(row); input.focus(); });
                 list.appendChild(li);
@@ -2960,7 +3184,7 @@
             input.removeAttribute('aria-activedescendant');
             if (announce) {
                 status.textContent = matches.length === 0 ? t('No choices match.')
-                    : (isTurkish() ? matches.length + ' seçenek. ' : matches.length + (matches.length === 1 ? ' choice. ' : ' choices. '))
+                    : (matches.length === 1 ? t('One choice.') : t('Choices: {0}.').replace('{0}', String(matches.length))) + ' '
                         + (matches.length > COMBO_LIMIT ? t('Only the first 100 are listed; keep typing to narrow them.') : '');
             }
         }
