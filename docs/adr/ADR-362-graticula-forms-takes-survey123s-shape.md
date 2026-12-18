@@ -262,6 +262,32 @@ measured them repaired and returned *ship*; of its minors, a new question's firs
 now written in the author's language, and the unchosen star's outline was measured at 3.57:1 on white and 3.9:1 in
 dark, above the 3:1 a control needs.
 
+### 5.7 Single choice grid *(step 5b, 2026-12-18)*
+
+Survey123's web designer has a Single select grid: questions as rows, one set of choices as columns. The fill page
+already draws one — a group with the `table-list` appearance whose questions share a list (ADR-287 §5.10) — so the
+designer's Add gains **Single choice grid** on the Choice shelf, which writes that group with two single-choice rows
+over a new three-choice list. The list is shared, so a choice changed in one row is changed in all, and the Edit panel
+says so. With a grid or one of its rows chosen, Add offers only **Row**, and says why: the server refuses any other
+question inside a `table-list`, and a button that adds something the check then refuses is a button that lies.
+
+**Found on the way.** A shared list's sentence was split around its name, so the translation matched its first words
+and the rest stayed English; it is whole now. And a check script's second run in another language was refused
+publishing, because the first run's choice list outlived its deleted service as a shared domain with other choices —
+the domain behaving as ADR-287 says (one shared domain per choice list, its decision item 11 (c)), the script now naming each run's forms afresh.
+
+**Reviews.** The thirty-fifth review returned *rework* with four majors. A grid's row offered types and appearances
+the table ignores — Dropdown was accepted and still drawn as radios — so a row has neither now, and the grid's own panel,
+which offered an appearance that would quietly undo it, edits its columns instead. On a phone the row's name scrolled
+away with the choices, so it now stays in place as they pass under it; one fieldset per row was weighed and not done,
+the thirty-sixth review judging the sticky name enough for four or five columns. And where a new question goes was a
+sentence split around its label, so it was half English in Turkish; each case is a whole sentence now, and Add inside a
+grid says *Add a row* and offers *Add a question after the grid*, which a grid at the form's end had no way to. A new
+grid's first label is its type's name. The thirty-sixth review returned *ship*; of its minors the table's corner stays
+with the row names and the sticky edge has a line, and the Turkish sentences quote the label. Not done: a fade showing
+there is more to the right, the row names sitting a little above their radios, and a row's error being part of every
+radio's name.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.

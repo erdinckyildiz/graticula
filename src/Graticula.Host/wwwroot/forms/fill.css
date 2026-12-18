@@ -330,6 +330,12 @@ button.quiet.guidance-toggle { margin: 0 0 4px; min-height: 44px; padding: 8px 0
 .matrix td { padding: 0 2px; }
 .matrix .cell-hit { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 @media (max-width: 480px) { .matrix tbody th { min-width: 7em; padding-inline-end: 6px; } }
+/* ADR-362 §5.7, review 35: a row's name stays in view while its choices scroll under it on a phone. */
+.matrix tbody th, .matrix thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); max-width: 40vw; }
+/* Its edge shows that the choices pass under it (review 36). */
+.matrix tbody th, .matrix thead th:first-child { box-shadow: inset -1px 0 0 var(--rule); }
+[dir="rtl"] .matrix tbody th, [dir="rtl"] .matrix thead th:first-child { box-shadow: inset 1px 0 0 var(--rule); }
+@media (max-width: 360px) { .matrix th, .matrix td { padding-inline: 4px; } .matrix td { padding: 0 1px; } }
 .matrix .error { font-weight: 400; }
 
 /* Link parameters (ADR-287 §5.10): hide=header|navbar|offline. The title stays for screen readers. */

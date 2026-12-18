@@ -61,6 +61,8 @@ const FD_TYPES = [
   { key: "select_multiple", word: "Multiple choice", type: "select_multiple", choices: true, shelf: "Choice", family: "choice" },
   { key: "dropdown", word: "Dropdown", type: "select_one", appearance: "minimal", choices: true, shelf: "Choice", family: "choice" },
   { key: "likert", word: "Likert", type: "select_one", appearance: "likert", choices: true, shelf: "Choice", family: "choice" },
+  // A grid is a table-list group of single-choice rows over one list: its columns (ADR-362 §5.7).
+  { key: "grid", word: "Single choice grid", type: "begin group", appearance: "table-list", container: true, grid: true, shelf: "Choice" },
   { key: "acknowledge", word: "Acknowledge", type: "acknowledge", shelf: "Choice" },
   { key: "integer", word: "Number", type: "integer", shelf: "Number and date", family: "value" },
   { key: "decimal", word: "Decimal number", type: "decimal", shelf: "Number and date", family: "value" },
@@ -140,7 +142,7 @@ const fdTypeWord = (base, appearance) => {
 function fdRowWord(node) {
   const survey = fdSheet("survey");
   if (node.kind === "question") return fdSpecOf(node.row)?.word || fdTypeWord(fdType(node.row).base, fdGet(survey, node.row, "appearance"));
-  if (node.kind === "group") return fdGet(survey, node.row, "appearance").split(/\s+/).includes("field-list") ? "Page" : "Group";
+  if (node.kind === "group") return fdSpecOf(node.row)?.word || "Group";
   return "Repeat";
 }
 
@@ -662,17 +664,54 @@ function fdDuplicate(node) {
   return copies[0];
 }
 
+/** A grid (ADR-362 §5.7): a group with the table-list appearance. */
+const fdIsGrid = node => node?.kind === "group" && fdGet(fdSheet("survey"), node.row, "appearance").split(/\s+/).includes("table-list");
+
+/** The grid a chosen card is, or is a row of; null when it is neither. */
+const fdGridOf = node => fdIsGrid(node) ? node : fdIsGrid(node?.parent) ? node.parent : null;
+
+/** The list a card's choices are edited in: a question's own, or, for a grid, the one its rows share. */
+function fdListOf(row) {
+  const node = row && fdNodeOf(row);
+  if (fdIsGrid(node)) {
+    const first = node.children.find(c => c.kind === "question" && fdType(c.row).list);
+    return first ? fdType(first.row).list : null;
+  }
+  return row ? fdType(row).list : null;
+}
+
+/** Adds a row to a grid: a single choice over the grid's own list, after the chosen row or at the grid's end. */
+function fdAddGridRow(grid, chosen) {
+  const survey = fdSheet("survey");
+  const first = grid.children.find(c => c.kind === "question" && fdType(c.row).list);
+  const list = first ? fdType(first.row).list : null;
+  if (!list) return null;
+  const at = chosen && chosen !== grid ? chosen.end + 1 : grid.end;
+  const row = [];
+  fdPut(survey, row, "type", `select_one ${list}`);
+  fdPut(survey, row, "name", fdUnique("row", fdNames(null)));
+  fdPut(survey, row, "label", fdT("Row {0}", grid.children.length + 1));
+  fdAutoNames.add(row);
+  survey.rows.splice(at, 0, row);
+  return row;
+}
+
 /** Adds a question of a type: inside the chosen group or repeat, after the chosen question, or at the end. */
 function fdAdd(spec) {
   const survey = fdSheet("survey");
   const rows = survey.rows;
   const chosen = fdState.selected ? fdNodeOf(fdState.selected) : null;
-  let at = chosen ? (chosen.children ? chosen.end : chosen.end + 1) : rows.length;
+  // After a grid, chosen by its Add a question after the grid: past its end, not inside it.
+  // Honoured only while the grid it was asked from, or one of its rows, is still the chosen card.
+  const after = fdState.addAfter && fdGridOf(chosen)?.row === fdState.addAfter ? fdGridOf(chosen) : null;
+  fdState.addAfter = null;
+  let at = after ? after.end + 1 : chosen ? (chosen.children ? chosen.end : chosen.end + 1) : rows.length;
   // Trailing blank rows stay last, so a workbook's spacing is not moved by an add at the end.
-  if (!chosen) while (at > 0 && !fdType(rows[at - 1]).base) at--;
+  if (!chosen && !after) while (at > 0 && !fdType(rows[at - 1]).base) at--;
   // The first label is written in the author's language: it is the form's text, and a Turkish author's form said
   // "Question" to its respondents while the designer's card showed it translated (review 34).
-  const label = fdT(spec.container ? (spec.key === "repeat" ? "Repeat" : spec.page ? "Page" : "Group") : spec.type === "note" ? "Note" : "Question");
+  // A grid's first label is its type's name: its prompt is its table's caption and its region's name too (review 35).
+  const label = fdT(spec.container ? (spec.key === "repeat" ? "Repeat" : spec.page ? "Page" : spec.grid ? "Single choice grid" : "Group") : spec.type === "note" ? "Note" : "Question");
   const name = fdUnique(spec.container ? spec.key : fdSlug(spec.word), fdNames(null));
   const row = [];
   let typeCell = spec.type;
@@ -695,6 +734,23 @@ function fdAdd(spec) {
   }
   fdAutoNames.add(row);
   const added = [row];
+  if (spec.grid) {
+    // Two rows and three columns to start with, the list shared, so a choice changed in one row is changed in all.
+    const list = fdUnique(`${name}_list`, new Set(fdSheetMade("choices", ["list_name", "name", "label"]).rows.map(r => fdGet(fdSheet("choices"), r, fdListCol(fdSheet("choices"))))));
+    for (const words of ["Choice 1", "Choice 2", "Choice 3"]) fdAddChoice(list, fdT(words));
+    const taken = fdNames(null);
+    taken.add(name);
+    for (const words of ["Row 1", "Row 2"]) {
+      const q = [];
+      const qName = fdUnique("row", taken);
+      taken.add(qName);
+      fdPut(survey, q, "type", `select_one ${list}`);
+      fdPut(survey, q, "name", qName);
+      fdPut(survey, q, "label", fdT(words));
+      fdAutoNames.add(q);
+      added.push(q);
+    }
+  }
   if (spec.container) {
     const end = [];
     fdPut(survey, end, "type", spec.key === "repeat" ? "end repeat" : "end group");
@@ -733,11 +789,30 @@ function fdDrawAdd() {
     return;
   }
   const chosen = fdState.selected ? fdNodeOf(fdState.selected) : null;
-  const where = !chosen ? "at the end of the form"
-    : chosen.children ? `inside the ${chosen.kind} <b>${h(fdGet(fdSheet("survey"), chosen.row, "label") || fdGet(fdSheet("survey"), chosen.row, "name"))}</b>`
-    : `after <b>${h(fdGet(fdSheet("survey"), chosen.row, "label") || fdGet(fdSheet("survey"), chosen.row, "name"))}</b>`;
+  // Each sentence whole, its card's label a value in it: the page is translated a text at a time (review 35).
+  const labelOf = n => fdGet(fdSheet("survey"), n.row, "label") || fdGet(fdSheet("survey"), n.row, "name");
+  const after = fdState.addAfter && fdGridOf(chosen)?.row === fdState.addAfter ? fdGridOf(chosen) : null;
+  if (!after) fdState.addAfter = null;
+  const grid = after ? null : fdGridOf(chosen);
+  const where = after ? `A new question goes after the grid ${labelOf(after)}.`
+    : grid ? (chosen === grid ? `A new row goes at the end of the grid ${labelOf(grid)}.` : `A new row goes after ${labelOf(chosen)}.`)
+    : !chosen ? "A new question goes at the end of the form."
+    : chosen.children ? (chosen.kind === "repeat" ? `A new question goes inside the repeat ${labelOf(chosen)}.`
+      : fdRowWord(chosen) === "Page" ? `A new question goes inside the page ${labelOf(chosen)}.`
+      : `A new question goes inside the group ${labelOf(chosen)}.`)
+    : `A new question goes after ${labelOf(chosen)}.`;
+  // Inside a grid only a row can go: the server refuses anything but a choice over the grid's list there.
+  if (grid) {
+    panel.innerHTML = `
+      <p class="hint" id="fdAddWhere">${h(where)}</p>
+      <p class="hint">Every row of a grid is a single choice over the grid's choices, so a row is all that can be added here.</p>
+      <div class="fdtypes"><button type="button" class="fdtype" data-fd-add-row="1" aria-describedby="fdAddWhere">Add a row</button>
+        <button type="button" class="fdtype" data-fd-add-after="1">Add a question after the grid</button></div>`;
+    fdAttachHelper();
+    return;
+  }
   panel.innerHTML = `
-    <p class="hint" id="fdAddWhere">A new question goes ${where}.</p>
+    <p class="hint" id="fdAddWhere">${h(where)}</p>
     ${FD_SHELVES.map((shelf, i) => `<h4 class="fdshelf" id="fdShelf${i}">${h(shelf)}</h4>
       <div class="fdtypes" role="group" aria-labelledby="fdShelf${i}">
         ${FD_TYPES.filter(t => t.shelf === shelf).map(t => `<button type="button" class="fdtype" data-fd-add="${t.key}" aria-describedby="fdAddWhere">${h(t.word)}</button>`).join("")}
@@ -850,7 +925,10 @@ function fdDrawEdit() {
   const kin = spec?.family ? FD_TYPES.filter(t => t.family === spec.family) : [];
   parts.push(`<button type="button" class="linkbtn fdtocard" id="fdToCard">Back to the question in the form</button>`);
   parts.push(`<h3 class="fdedithead" id="fdEditHead" tabindex="-1">${h(fdRowWord(node))}</h3>`);
-  if (kin.length > 1 && !fdState.published) {
+  // A grid's row is a single choice and the table draws nothing else (review 35); a grid is a table and nothing else.
+  const gridRow = fdIsGrid(node.parent);
+  const grid = fdIsGrid(node);
+  if (kin.length > 1 && !fdState.published && !gridRow) {
     parts.push(fdField("fdTypePick", "Type", `<select id="fdTypePick">${kin.map(t =>
       `<option value="${h(t.key)}"${t === spec ? " selected" : ""}>${h(t.word)}</option>`).join("")}</select>`,
       "Only types that store an answer the same way, so nothing already written is lost."));
@@ -866,6 +944,7 @@ function fdDrawEdit() {
       : "The name the form knows it by."));
 
   if (list && (base === "select_one" || base === "select_multiple")) parts.push(fdChoicesMarkup(list, ro));
+  if (grid && fdListOf(row)) parts.push(fdChoicesMarkup(fdListOf(row), ro));
   if (base === "range") parts.push(fdRangeMarkup(get("parameters"), ro));
 
   if (answers && !["calculate", "hidden"].includes(base)) {
@@ -888,11 +967,11 @@ function fdDrawEdit() {
 
   const appearances = Object.entries(FD_APPEARANCES).filter(([, types]) => types.includes(base)).map(([a]) => a);
   const appearance = get("appearance").trim();
-  if (appearances.length || appearance) {
+  if ((appearances.length || appearance) && !grid && !gridRow) {
     const known = !appearance || appearances.includes(appearance);
     parts.push(known
       ? fdField("fdAppearance", "Appearance", `<select id="fdAppearance" data-fd-cell="appearance"${ro}><option value="">Default</option>${appearances.map(a =>
-        `<option value="${h(a)}"${a === appearance ? " selected" : ""}>${h(FD_APPEARANCE_WORDS[a] || a)} (${h(a)})</option>`).join("")}</select>`)
+        `<option value="${h(a)}"${a === appearance ? " selected" : ""}>${h(fdT(FD_APPEARANCE_WORDS[a] || a))} (${h(a)})</option>`).join("")}</select>`)
       : fdField("fdAppearance", "Appearance", `<input type="text" id="fdAppearance" data-fd-cell="appearance" value="${h(appearance)}" spellcheck="false"${ro}>`,
         "Written in the workbook; kept as it is."));
   }
@@ -972,7 +1051,7 @@ function fdChoicesMarkup(list, ro) {
   const rows = fdChoices(list);
   const users = fdListUsers(list);
   return `<fieldset class="fdchoices"><legend>Choices</legend>
-    ${users > 1 ? `<p class="hint">This list, <code>${h(list)}</code>, is shared by ${users} questions; a change here changes all of them.</p>` : ""}
+    ${users > 1 ? `<p class="hint">${h(`The list ${list} is shared by ${users} questions; a change here changes all of them.`)}</p>` : ""}
     <ol class="fdchoicelist">${rows.map((r, i) => `<li data-fd-choice="${i}">
       <label class="sr-only" for="fdChoiceLabel${i}">Choice ${i + 1} label</label>
       <input type="text" id="fdChoiceLabel${i}" data-fd-choice-cell="label" value="${h(fdGet(sheet, r, "label"))}" placeholder="Label"${ro}>
@@ -1381,6 +1460,7 @@ const fdNarrow = () => window.matchMedia("(max-width: 960px)").matches;
 
 function fdPick(row, tab = "edit") {
   fdState.selected = row;
+  fdState.addAfter = null;
   fdDrawCanvas();
   fdSelectTab(tab, false);
   // One column on a phone puts the panel under the whole form; it is brought up, or the tap looks like nothing.
@@ -1437,6 +1517,27 @@ document.addEventListener("click", event => {
   const tab = FD_TABS.find(([key]) => t.id === `fdTab-${key}`);
   if (tab) { fdSelectTab(tab[0]); return; }
 
+  if (t.dataset.fdAddAfter) {
+    const grid = fdGridOf(fdState.selected ? fdNodeOf(fdState.selected) : null);
+    if (!grid) return;
+    fdState.addAfter = grid.row;
+    fdDrawAdd();
+    document.querySelector("#fdPanel .fdtype")?.focus();
+    return;
+  }
+  if (t.dataset.fdAddRow) {
+    const chosen = fdState.selected ? fdNodeOf(fdState.selected) : null;
+    const grid = fdGridOf(chosen);
+    const row = grid && fdAddGridRow(grid, chosen);
+    if (!row) return;
+    fdState.selected = row;
+    fdChanged();
+    fdSelectTab("edit", false);
+    fdSay(fdT("Row added. Its label is selected for typing."));
+    $("fdLabel")?.focus();
+    $("fdLabel")?.select();
+    return;
+  }
   if (t.dataset.fdAdd) {
     const spec = FD_TYPES.find(x => x.key === t.dataset.fdAdd);
     const wasPaged = /(^|\s)pages(\s|$)/.test(fdGet(fdSheet("settings"), fdSheet("settings").rows[0], "style"));
@@ -1480,8 +1581,8 @@ document.addEventListener("click", event => {
 
   // Choices.
   if (t.id === "fdChoiceAdd") {
-    const { list } = fdType(fdState.selected);
-    fdAddChoice(list, `Choice ${fdChoices(list).length + 1}`);
+    const list = fdListOf(fdState.selected);
+    fdAddChoice(list, fdT("Choice {0}", fdChoices(list).length + 1));
     fdChanged();
     fdDrawEdit();
     const inputs = document.querySelectorAll('#fdPanel [data-fd-choice-cell="label"]');
@@ -1490,7 +1591,7 @@ document.addEventListener("click", event => {
     return;
   }
   if (t.dataset.fdChoiceAct) {
-    const { list } = fdType(fdState.selected);
+    const list = fdListOf(fdState.selected);
     const own = fdChoices(list);
     const i = Number(t.closest("[data-fd-choice]").dataset.fdChoice);
     const rows = fdSheet("choices").rows;
@@ -1564,7 +1665,7 @@ document.addEventListener("input", event => {
   }
 
   if (t.dataset.fdChoiceCell && row) {
-    const { list } = fdType(row);
+    const list = fdListOf(row);
     const choice = fdChoices(list)[Number(t.closest("[data-fd-choice]").dataset.fdChoice)];
     const sheet = fdSheet("choices");
     fdPut(sheet, choice, t.dataset.fdChoiceCell, t.value);
