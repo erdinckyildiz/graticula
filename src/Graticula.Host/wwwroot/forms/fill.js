@@ -2909,7 +2909,7 @@
         // (UX review 45); the page's own table (t) is its only translator here.
         var pending = el('p', { class: 'rank-pending', id: id + '-pending' });
         var list = el('ol', { class: 'rank-list', id: id, role: 'list', tabindex: '-1', 'data-problem-focus': '',
-            'aria-labelledby': id + '-label', 'aria-describedby': describedBy + ' ' + id + '-needed ' + id + '-pending' });
+            'aria-labelledby': id + '-label', 'aria-describedby': [describedBy, id + '-needed', id + '-pending'].join(' ') });
         var keep = el('button', { type: 'button', class: 'quiet', 'data-focus': 'rank-keep', text: t('Keep this order') });
         var clear = el('button', { type: 'button', class: 'quiet', 'data-focus': 'rank-clear', text: t('Clear the order') });
         var tools = el('div', { class: 'inline rank-tools' }, [keep, clear]);

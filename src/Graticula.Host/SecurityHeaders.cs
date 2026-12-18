@@ -245,7 +245,8 @@ internal static class SecurityHeaders
         // <b>'self', since 2026-11-17 — ADR-287 §5.27.</b> A form's scripts (pulldata("@javascript")) run in a frame of
         // /forms/script-sandbox.html with sandbox="allow-scripts", an opaque origin the page cannot be reached from and
         // that cannot reach the page. 'self' admits only this origin, and every other page here refuses to be framed
-        // (frame-ancestors 'none', X-Frame-Options DENY) — so what can actually load in a frame is that sandbox.
+        // (frame-ancestors 'none', X-Frame-Options DENY) — so what can actually load in a frame is that sandbox, or a
+        // form's own page, which this origin may frame since ADR-361 §5.34.
         + "frame-src 'self'; "
         + "form-action 'self'; "
         + "frame-ancestors 'none'; "
@@ -337,6 +338,17 @@ internal static class SecurityHeaders
     /// </summary>
     internal const string EmbedPath = "/studio/scene-embed.html";
 
+    /// <summary>
+    /// A form's own page's policy (<see cref="IsFormPage"/>): the form client's, framable by this origin and by the sites the
+    /// operator names. This origin since 2026-12-18 — ADR-361 §5.34, an experience's Survey123 widget frames the page, and
+    /// a page this server serves gains nothing by refusing a frame of its own origin, which can already do anything the
+    /// page can (INFERRED (vv)).
+    /// </summary>
+    /// <param name="embedOrigins">The operator's sites (<c>Graticula:EmbedOrigins</c>).</param>
+    /// <returns>The policy.</returns>
+    internal static string FormPagePolicy(IReadOnlyList<string> embedOrigins) =>
+        FormsPolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'" + string.Concat((embedOrigins ?? []).Select(o => " " + o)), StringComparison.Ordinal);
+
     /// <summary>A policy's <c>frame-ancestors</c> widened to the operator's list, for the embed address only.</summary>
     internal static string Framable(string policy, IReadOnlyList<string> embedOrigins) =>
         embedOrigins.Count == 0 ? policy
@@ -414,13 +426,16 @@ internal static class SecurityHeaders
                 // ten-year-old estate honours the newer one.
                 // ADR-275: the embed address, framed by the operator's sites, says so in frame-ancestors alone —
                 // X-Frame-Options cannot name a list, and a browser that reads both obeys the stricter.
+                bool formPage = IsFormPage(context.Request.Path);
                 bool embed = embedders.Count > 0
-                    && (context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase) || IsFormPage(context.Request.Path));
+                    && (context.Request.Path.Equals(EmbedPath, StringComparison.OrdinalIgnoreCase) || formPage);
 
                 // ADR-287 §5.8: the form designer frames the form page's preview, from this origin and no other.
                 bool preview = context.Request.Path.Equals(FormPreviewPath, StringComparison.OrdinalIgnoreCase);
 
-                if (preview)
+                // ADR-361 §5.34: an experience's Survey123 widget frames a form's own page from this origin, so that page
+                // is framable by this origin whether or not the operator names other sites.
+                if (preview || (formPage && !embed))
                 {
                     Set(headers, "X-Frame-Options", "SAMEORIGIN");
                 }
@@ -443,7 +458,8 @@ internal static class SecurityHeaders
                 bool console = IsSurface(context.Request.Path);
 
                 Set(headers, "Content-Security-Policy",
-                    embed ? Framable(IsFormClient(context.Request.Path) ? FormsPolicy : surfacePolicy, embedders) : console ? surfacePolicy
+                    formPage ? FormPagePolicy(embedders)
+                    : embed ? Framable(surfacePolicy, embedders) : console ? surfacePolicy
                     : preview ? FormsPolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal)
                     : IsFormClient(context.Request.Path) ? FormsPolicy : html ? HtmlPolicy : DocumentPolicy);
 

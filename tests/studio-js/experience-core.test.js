@@ -942,3 +942,107 @@ test("axis ticks are round numbers, and a profile writes as CSV", () => {
   assert.equal(X.profileCsv([{ d: 1500, z: 900.123, x: 32.5, y: 39.9 }], false), "distance_km,elevation_m,longitude,latitude\r\n1.5000,900.12,32.500000,39.900000\r\n");
   assert.ok(X.profileCsv([{ d: 1609.344, z: 304.8, x: 0, y: 0 }], true).includes("1.0000,1000.00"));
 });
+
+// ------------------------------------------------------------------------------------------- Survey123 (format §5.25)
+
+const FORM = "0123456789abcdef0123456789abcdef";
+
+test("a Survey123's options read every observed shape, the older and the odd ones too", () => {
+  const plain = X.surveyOptions({ config: { surveyItemId: FORM, portalUrl: "", embeds: ["fullScreen", "onSubmitted"], hides: ["navbar", "footer", "theme"], mode: "new" } });
+  assert.deepEqual(plain, { formId: FORM, portalUrl: "", mode: "new", hide: ["navbar", "footer", "theme"], mapping: [], linked: false, use: null, title: "" });
+  // No mode at all (2 of 20), an empty mapping with the link off, and the older copy of the survey.
+  const older = X.surveyOptions({ config: { surveyItemId: "", hides: ["header", "Navbar", "navbar", "nonsense"], fieldQuestionMapping: [], activeLinkData: false,
+    selectedSurvey: { id: FORM, value: FORM, title: "Feedback", label: "Feedback" } } });
+  assert.equal(older.formId, FORM, "the older copy's id where surveyItemId is empty");
+  assert.equal(older.mode, "new");
+  assert.deepEqual(older.hide, ["header", "navbar"], "known parts once each, in lower case");
+  assert.equal(older.title, "Feedback");
+  assert.equal(X.surveyOptions({ config: { surveyItemId: FORM, mode: "copy" } }).mode, "new", "a mode this page does not know");
+  assert.equal(X.surveyOptions({ config: { surveyItemId: FORM, mode: "Edit" } }).mode, "edit");
+  assert.equal(X.surveyOptions({}).formId, "");
+  assert.equal(X.surveyOptions({ config: { selectedSurvey: null, hides: "navbar", fieldQuestionMapping: null } }).hide.length, 0);
+});
+
+test("a Survey123's mapping and the layer it follows: its data source, else the map layer the older shape names", () => {
+  const linked = X.surveyOptions({ useDataSources: [], useMapWidgetIds: ["widget_1"], config: { surveyItemId: FORM, mode: "new", activeLinkData: true,
+    fieldQuestionMapping: [{ field: "Name", question: "company" }, { field: "Permit", question: "permit" }, { field: "", question: "x" }, "odd", { field: "Other", question: "company" }],
+    layerViewInfo: { jimuMapViewId: "widget_1-dataSource_1", jimuLayerId: "dataSource_1-layer-3", datasourceId: "dataSource_1-layer-3", rootDatasourceId: "dataSource_1" } } });
+  assert.deepEqual(linked.mapping, [{ field: "Name", question: "company" }, { field: "Permit", question: "permit" }], "a question once, the first pair kept");
+  assert.equal(linked.linked, true);
+  assert.deepEqual(linked.use, { dataSourceId: "dataSource_1-layer-3", mainDataSourceId: "dataSource_1-layer-3", rootDataSourceId: "dataSource_1" });
+  const own = X.surveyOptions({ useDataSources: [{ dataSourceId: "ds-2", mainDataSourceId: "ds-2", rootDataSourceId: "ds" }],
+    config: { surveyItemId: FORM, fieldQuestionMapping: [{ field: "A", question: "a" }], activeLinkData: false, layerViewInfo: { datasourceId: "other" } } });
+  assert.equal(own.use.dataSourceId, "ds-2", "the widget's own data source wins");
+  assert.equal(own.linked, false, "a mapping switched off is not used");
+  assert.equal(X.surveyOptions({ config: { surveyItemId: FORM, fieldQuestionMapping: [{ field: "A", question: "a" }] } }).linked, true, "on unless it says false");
+});
+
+test("where a Survey123's form is: none chosen, another portal's, or this server's to ask", () => {
+  const at = "https://gis.example.org";
+  assert.equal(X.surveyWhere({ formId: "" }, at), "none");
+  assert.equal(X.surveyWhere({ formId: FORM, portalUrl: "" }, at), "ask");
+  assert.equal(X.surveyWhere({ formId: FORM.toUpperCase(), portalUrl: "https://gis.example.org/portal" }, at), "ask", "this server named as the portal");
+  assert.equal(X.surveyWhere({ formId: FORM, portalUrl: "https://www.arcgis.com" }, at), "elsewhere");
+  assert.equal(X.surveyWhere({ formId: "survey-1", portalUrl: "" }, at), "elsewhere", "not an item id of this server's kind");
+  assert.equal(X.surveyWhere({ formId: FORM, portalUrl: "http://[bad" }, at), "elsewhere");
+});
+
+test("a Survey123's address: a new response, or the selected record to change or read, with what it hides", () => {
+  const read = url => { const u = new URL(url, "https://h"); return { path: u.pathname, q: Object.fromEntries(u.searchParams) }; };
+  const o = { formId: FORM.toUpperCase(), mode: "new", hide: ["navbar", "theme"], mapping: [], linked: false };
+  assert.equal(X.surveyUrl(o), `/forms/${FORM}?hide=navbar,theme`, "the id in lower case; hide= as the fill page reads it");
+  assert.equal(X.surveyUrl({ ...o, hide: [] }), `/forms/${FORM}`);
+  assert.equal(X.surveyUrl({ ...o, formId: "survey-1" }), null, "not this server's");
+  const edit = { ...o, mode: "edit", hide: [] };
+  assert.equal(X.surveyUrl(edit, null), null, "no record selected: no form to open");
+  assert.deepEqual(read(X.surveyUrl(edit, { objectId: 42 })).q, { mode: "edit", objectId: "42" });
+  assert.deepEqual(read(X.surveyUrl({ ...edit, mode: "view" }, { objectId: "7", globalId: "abcdef01-2345-6789-abcd-ef0123456789" })).q,
+    { mode: "view", globalId: "{ABCDEF01-2345-6789-ABCD-EF0123456789}" }, "the GlobalID wins, written as the page writes it");
+  assert.equal(X.surveyUrl(edit, { objectId: "1; drop" }), null, "an id that is not a whole number");
+  assert.equal(X.surveyUrl(edit, { objectId: 3, attributes: { a: "x" } }).includes("field:"), false, "a record opened keeps its own answers");
+});
+
+test("a new response is filled from the selected record's mapped fields, encoded", () => {
+  const o = { formId: FORM, mode: "new", hide: ["header"], linked: true,
+    mapping: [{ field: "Company_name", question: "company" }, { field: "Permit", question: "permit" }, { field: "Missing", question: "gone" }, { field: "Empty", question: "empty" }] };
+  const url = X.surveyUrl(o, { objectId: 1, attributes: { COMPANY_NAME: "Water & Sons, Ltd.", Permit: 120, Empty: "" } });
+  assert.ok(url.startsWith(`/forms/${FORM}?`));
+  const q = new URL(url, "https://h").searchParams;
+  assert.equal(q.get("field:company"), "Water & Sons, Ltd.", "the field found in another case, its value encoded");
+  assert.equal(q.get("field:permit"), "120");
+  assert.equal(q.has("field:gone"), false);
+  assert.equal(q.has("field:empty"), false);
+  assert.equal(q.get("hide"), "header");
+  assert.equal(q.has("mode"), false, "a new response says no mode");
+  assert.equal(X.surveyUrl({ ...o, linked: false }, { objectId: 1, attributes: { Permit: 1 } }), `/forms/${FORM}?hide=header`, "a mapping switched off fills nothing");
+  assert.equal(X.surveyUrl(o, null), `/forms/${FORM}?hide=header`, "nothing selected: an empty response");
+});
+
+test("a form's questions a mapping may fill, and whether a layer is the form's own", () => {
+  const client = { title: "T", form: { defaultLanguage: "en", root: { body: [
+    { kind: "question", name: "company", type: "text", labels: { en: "<b>Company</b>" } },
+    { kind: "question", name: "intro", type: "note", labels: { en: "Read me" } },
+    { kind: "group", name: "g", body: [{ kind: "question", name: "permit", type: "integer", labels: {} }] },
+    { kind: "repeat", name: "visits", body: [{ kind: "question", name: "when", type: "date", labels: { en: "When" } }] },
+  ] } } };
+  assert.deepEqual(X.surveyQuestions(client), [{ name: "company", label: "Company", type: "text" }, { name: "permit", label: "permit", type: "integer" }]);
+  assert.deepEqual(X.surveyQuestions(null), []);
+  const pub = { layers: [{ repeat: "visits", url: "/rest/services/F/FeatureServer/1" },
+    { repeat: "", url: "/rest/services/Hosted/F/FeatureServer/0", inboxUrl: "https://h/rest/services/Hosted/F_inbox/FeatureServer/0" }] };
+  assert.equal(X.surveyLayerMatches(pub, "https://h/rest/services/hosted/f/FeatureServer/0/", "https://h"), true);
+  assert.equal(X.surveyLayerMatches(pub, "/rest/services/Hosted/F_inbox/FeatureServer/0?token=x", "https://h"), true, "the Inbox's view");
+  assert.equal(X.surveyLayerMatches(pub, "/rest/services/F/FeatureServer/1", "https://h"), false, "a repeat's table is not the form's records");
+  assert.equal(X.surveyLayerMatches(null, "/x", "https://h"), false);
+});
+
+test("the record a selection names, and a mapping written back", () => {
+  assert.deepEqual(X.surveySelected({ objectIds: [5, 6], idField: "OBJECTID" }), { objectId: 5, count: 2 });
+  assert.equal(X.surveySelected({ where: "a = 1" }), null, "a filter selects no record");
+  assert.equal(X.surveySelected(null), null);
+  const c = X.setSurveyMapping({}, [{ field: "A", question: "a" }, { field: "", question: "b" }]);
+  assert.deepEqual(c, { fieldQuestionMapping: [{ field: "A", question: "a" }], activeLinkData: true });
+  assert.equal(X.setSurveyMapping(c, []).activeLinkData, false);
+  assert.ok(X.FIRST_SET.has("survey123"));
+  assert.equal(X.iconOf("survey123"), X.ICON.survey);
+  assert.equal(X.kindName("survey123"), "Survey123");
+});

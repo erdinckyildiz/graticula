@@ -58,6 +58,21 @@ public sealed class EmbedOriginsTests
         Assert.Contains("script-src 'self';", framable, StringComparison.Ordinal);
     }
 
+    /// <summary>ADR-361 §5.34: an experience's Survey123 widget frames a form's page from this origin, with or without other sites.</summary>
+    [Fact]
+    public void A_forms_page_may_be_framed_by_this_origin_whether_or_not_a_site_is_named()
+    {
+        string alone = SecurityHeaders.FormPagePolicy([]);
+        Assert.Contains("frame-ancestors 'self';", alone, StringComparison.Ordinal);
+        Assert.DoesNotContain("frame-ancestors 'none'", alone, StringComparison.Ordinal);
+        Assert.Equal(SecurityHeaders.FormsPolicy.Replace("frame-ancestors 'none'", string.Empty, StringComparison.Ordinal),
+            alone.Replace("frame-ancestors 'self'", string.Empty, StringComparison.Ordinal));
+
+        string named = SecurityHeaders.FormPagePolicy(["https://maps.example.org"]);
+        Assert.Contains("frame-ancestors 'self' https://maps.example.org;", named, StringComparison.Ordinal);
+        Assert.Contains("script-src 'self';", named, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Only_frame_ancestors_is_widened_and_nothing_when_no_site_is_named()
     {

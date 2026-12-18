@@ -3942,6 +3942,123 @@
     frame.innerHTML = `<p class="xbBox">${h(t(what))} <a href="${h(url)}" target="_blank" rel="noopener noreferrer">${h(t("Open it in a new tab"))}</a>${host ? ` (${h(host)})` : ""}.</p>`;
   }
 
+  /**
+   * A Survey123 (ADR-361 §5.34, format §5.25): a form of this server (ADR-362) in a frame of its own page, addressed as
+   * the widget says — a new response, or the record selected in its layer opened to change or to read, with the mapped
+   * fields of a selected record filling a new one, and the parts it hides hidden. A form that is not on this server is
+   * said, not framed. The frame is the form's page itself: its focus, its scroll and its offline copy are its own.
+   */
+  DRAW.survey123 = (w, frame) => {
+    const o = X.surveyOptions(w);
+    const wrap = document.createElement("div");
+    wrap.className = "xbSurvey";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Survey"));
+    const says = document.createElement("p");
+    says.className = "xbSurveySays";
+    says.setAttribute("role", "status");
+    wrap.appendChild(says);
+    frame.appendChild(wrap);
+    const tell = text => { says.textContent = text; says.hidden = !text; };
+    tell("");
+    const where = X.surveyWhere(o, location.origin);
+    if (where === "none") { tell(t("No form is chosen for this widget yet.")); return; }
+    if (where === "elsewhere") { tell(t("This survey is not on this server, so it cannot be shown here. Its settings are kept as they came.")); return; }
+    tell(t("Loading the form…"));
+    surveyFrame(w, o, wrap, tell).catch(e => tell(t("Could not be drawn: {0}", failure(e))));
+  };
+
+  /** A Survey123 widget once its form is asked for: the frame, and the record it follows. */
+  async function surveyFrame(w, o, wrap, tell) {
+    let client;
+    try { client = await api(`/forms/${encodeURIComponent(o.formId.toLowerCase())}/form.json`); }
+    catch (e) {
+      // The server answers 404 both for a form it does not have and for one the reader may not open (INFERRED (tt)).
+      tell(e.status === 404 ? t("This survey is not on this server, or it is not shared with you.") : t("The form could not be read: {0}", failure(e)));
+      return;
+    }
+    const title = (client && typeof client.title === "string" && client.title) || o.title || t("Survey");
+    const record = o.mode === "edit" || o.mode === "view";
+    let layer = null;
+    if (o.use) {
+      const source = X.layerSource(state.model, o.use);
+      try { layer = source ? await Dash.layerFor(source) : null; } catch { layer = null; }
+    }
+    if (record) {
+      if (!client.publication) { tell(t("This form is not published yet, so it has no records to open.")); return; }
+      if (!o.use) { tell(t("No layer is chosen for the records this form opens yet.")); return; }
+      if (!layer) { tell(t("The layer whose records this form opens cannot be read.")); return; }
+      // A record of another layer would open a different record of the form's, or none (INFERRED (ss)).
+      if (!X.surveyLayerMatches(client.publication, layer.url, location.origin)) {
+        tell(t("The layer this widget follows is not the form's own layer, so its records cannot be opened in the form."));
+        return;
+      }
+    }
+    const linked = o.mode === "new" && o.linked && layer;
+    const bare = u => String(u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+    const urls = new Map(); // a selection source's id → its layer's address, asked once
+    const urlOf = async id => {
+      if (!urls.has(id)) {
+        urls.set(id, (async () => {
+          const src = Dash.state.model ? D.sourceOf(Dash.state.model, id) : null;
+          const ds = src && Array.isArray(src.datasets) ? src.datasets.find(d => d && d.source) : null;
+          try { return ds ? bare((await Dash.layerFor(ds.source)).url) : ""; } catch { return ""; }
+        })());
+      }
+      return urls.get(id);
+    };
+    /** The record selected in the widget's layer now: the first of the last selection made on it. */
+    const current = async () => {
+      if (!layer) return null;
+      const want = bare(layer.url);
+      for (const [id, sel] of Object.entries(Dash.state.selections || {})) {
+        const picked = X.surveySelected(sel);
+        if (picked && await urlOf(id) === want) return picked;
+      }
+      return null;
+    };
+    let f = null, shown = null, asked = 0;
+    const show = async picked => {
+      const n = ++asked;
+      let rec = picked;
+      if (picked && linked) {
+        try {
+          const answer = await api(`${layer.url}/query`, { f: "json", objectIds: String(picked.objectId), outFields: "*", returnGeometry: "false" });
+          const feature = ((answer && answer.features) || [])[0];
+          rec = { ...picked, attributes: feature ? feature.attributes : {} };
+        } catch { rec = { ...picked, attributes: {} }; }
+      }
+      if (n !== asked || !wrap.isConnected) return;
+      const url = X.surveyUrl(o, rec);
+      if (!url) {
+        if (f) { f.remove(); f = null; shown = null; }
+        tell(o.mode === "edit" ? t("Select a record to change it in this form.") : t("Select a record to read it in this form."));
+        return;
+      }
+      tell(picked && picked.count > 1 ? t("{0} records are selected; the first is opened.", picked.count) : "");
+      if (url === shown) return;
+      shown = url;
+      if (!f) {
+        f = document.createElement("iframe");
+        f.className = "xbSurveyFrame";
+        f.title = title;
+        // The questions' camera, location and microphone, as the form's own embed code allows them (ADR-362 §5.3). Not
+        // sandboxed: it is this server's page, and a sandbox would cut it from the reader's session (INFERRED (vv)).
+        f.allow = ["camera", "geolocation", "microphone"].join("; ");
+        f.referrerPolicy = "no-referrer";
+        wrap.appendChild(f);
+      }
+      f.src = url;
+    };
+    await show(record || linked ? await current() : null);
+    if (!record && !linked) return;
+    const heard = e => {
+      if (!wrap.isConnected) { window.removeEventListener("graticula-selection", heard); return; }
+      urlOf(e.detail && e.detail.sourceId).then(async u => { if (u && u === bare(layer.url)) await show(await current()); });
+    };
+    window.addEventListener("graticula-selection", heard);
+  }
+
   /** Embedded content by address: this server's in a frame, another site's as a link (ADR-320 §5.3). */
   DRAW["common/embed"] = (w, frame) => {
     const c = w.config || {};

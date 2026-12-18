@@ -981,6 +981,7 @@
     for (const id of sources) {
       if (defaults[id]) state.selections[id] = JSON.parse(JSON.stringify(defaults[id]));
       else delete state.selections[id];
+      heardSelection(id);
     }
     updateClear();
     const frame = state.drawn.get(widgetId) && state.drawn.get(widgetId).frame;
@@ -1065,6 +1066,14 @@
   }
 
   /**
+   * Says on the window that a source's selection changed, for what follows it without being one of this runtime's
+   * widgets: an experience's Survey123 widget opens the record selected in its layer (ADR-361 §5.34).
+   */
+  function heardSelection(sourceId) {
+    window.dispatchEvent(new CustomEvent("graticula-selection", { detail: { sourceId } }));
+  }
+
+  /**
    * A source's selection changed (ADR-320 §5.5): kept, its filter targets redrawn, and its zoom, pan and flash actions
    * done on their maps. `geometries` are the selected features' shapes in WGS84, for the map actions.
    */
@@ -1073,6 +1082,7 @@
     if (!source) return;
     const empty = D.emptySelection(selection);
     if (empty) delete state.selections[sourceId]; else state.selections[sourceId] = selection;
+    heardSelection(sourceId);
     updateClear();
     const count = await redrawTargets(sourceId);
     // A chart, a list or a table shows what is selected in it, so it is drawn again too; a selector's own control

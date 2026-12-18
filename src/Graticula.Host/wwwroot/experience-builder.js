@@ -81,6 +81,7 @@
       { kind: "common/chart", name: "Chart", icon: "chart", w: 35, h: 40 },
       { kind: "common/filter", name: "Filter", icon: "filter", w: 22, h: 20 },
       { kind: "arcgis/feature-info", name: "Feature info", icon: "info", w: 25, h: 40 },
+      { kind: "survey123", name: "Survey123", icon: "survey", w: 30, h: 70 },
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
@@ -131,6 +132,10 @@
       case "arcgis/elevation-profile": return { configInfo: {}, generalSettings: { allowExport: true, buttonStyle: "ICONTEXT", isDrawToolActive: false,
         isSelectToolActive: false, keepResultsWhenClosed: true, showAxisTitles: true, showGridAxis: true, showLegend: true }, useMapWidget: true };
       case "common/edit": return { editMode: "GEOMETRY", layersConfig: [], description: "", noDataMessage: "" };
+      // A new response, the five parts every surveyed widget may hide hidden, and `embeds` as all twenty write it
+      // (format §5.25, INFERRED (uu)); the form is chosen in its settings.
+      case "survey123": return { surveyItemId: "", portalUrl: "", embeds: ["fullScreen", "onSubmitted"], hides: ["navbar", "header", "description", "footer", "theme"],
+        mode: "new", fieldQuestionMapping: [], activeLinkData: false, selectedSurveyQuestionFields: [] };
       case "arcgis/directions": return { routeConfig: { presetStart: null, presetEnd: null }, searchConfig: { dataConfig: [] } };
       case "arcgis/map-layers": return { useMapWidget: true };
       case "arcgis/bookmark": return { displayFromWeb: true, bookmarks: [] };
@@ -1362,6 +1367,8 @@
           + field("xbSetNavType", "Shown as", `<select id="xbSetNavType">${options([["nav", t("A button for each view")], ["navButtonGroup", t("Previous and Next")]], d.type === "navButtonGroup" ? "navButtonGroup" : "nav")}</select>`)
           + field("xbSetNavDir", "Direction", `<select id="xbSetNavDir">${options([["across", t("Across")], ["down", t("Up and down")]], d.vertical ? "down" : "across")}</select>`)
         : `<p class="xbHint">${h(t("Add a section first: a navigator changes the view a section shows."))}</p>`;
+    } else if (kind === "survey123") {
+      body += surveySettings(w);
     } else {
       if (!heldSlots(w).length) body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
@@ -1673,6 +1680,8 @@
       wireActions(w);
     } else if (kind === "common/filter") {
       wireFilters(w);
+    } else if (kind === "survey123") {
+      wireSurvey(w, on, before);
     } else if (kind === "common/navigator") {
       const d = () => (c.display = isObject(c.display) ? c.display : {});
       on("xbSetSection", "change", el => { c.data = { ...(isObject(c.data) ? c.data : {}), type: "AUTO", section: el.value, views: (sectionOf(el.value) || { views: [] }).views.slice() }; });
@@ -1680,6 +1689,107 @@
       on("xbSetNavDir", "change", el => { d().vertical = el.value === "down"; });
     }
     wireCommon(w.id, before);
+  }
+
+  /** The parts of a form's page a Survey123 may hide, named as the form's own embed names them (ADR-362 §5.3). */
+  const SURVEY_HIDE_NAMES = { navbar: "The top bar's buttons (Drafts, Outbox, language)", header: "The header", description: "The description",
+    footer: "The footer", theme: "The colours", offline: "The offer to keep the form on the device" };
+
+  /**
+   * A Survey123's settings (ADR-361 §5.34): its form, what it opens, the layer whose selected record it reads, which
+   * answers a selected record fills (a new response only), and the parts of the form's page it hides.
+   */
+  function surveySettings(w) {
+    const o = X.surveyOptions(w);
+    const fresh = o.mode === "new";
+    return field("xbSetSvForm", "Form", `<select id="xbSetSvForm"><option value="">${h(t("Loading the forms…"))}</option></select>`, "A form of this server. A reader who may not open it is told so.")
+      + field("xbSetSvMode", "Opens", `<select id="xbSetSvMode">${options([["new", t("A new response")], ["edit", t("The selected record, to change it")], ["view", t("The selected record, to read it")]], o.mode)}</select>`)
+      + field("xbSetSvLayer", "Records from", `<select id="xbSetSvLayer"><option value="">${h(t("Loading the layers…"))}</option></select>`,
+        fresh ? "A record selected in this layer fills the answers chosen below. With no layer, every response starts empty."
+          : "The record selected in this layer, in a table, a list or by a Select widget, is opened. It must be the form's own layer.")
+      + (fresh ? `<fieldset class="xbWhen" id="xbSetSvMap"><legend>${h(t("Answers filled from the selected record"))}</legend><p class="xbHint">${h(t("Loading the questions…"))}</p></fieldset>` : "")
+      + `<fieldset class="xbWhen"><legend>${h(t("Hidden in the widget"))}</legend>${X.SURVEY_HIDES.map(p =>
+        `<label class="xbCheck"><input type="checkbox" data-sv-hide="${h(p)}"${o.hide.includes(p) ? " checked" : ""}> ${h(t(SURVEY_HIDE_NAMES[p]))}</label>`).join("")}</fieldset>`;
+  }
+
+  /** A Survey123's settings wired: each change written in the format's shape, and the panel drawn again where it depends on it. */
+  function wireSurvey(w, on, before) {
+    const c = w.config;
+    const again = id => { drawSettings(); $(id)?.focus(); };
+    const formSel = $("xbSetSvForm");
+    page.api("/sharing/rest/search", { f: "json", q: 'type:"Form"', num: 100, sortField: "title", sortOrder: "asc" }).then(found => {
+      if ($("xbSetSvForm") !== formSel) return;
+      const o = X.surveyOptions(w);
+      const list = ((found && found.results) || []).filter(x => x && typeof x.id === "string");
+      const known = list.some(x => x.id.toLowerCase() === o.formId.toLowerCase());
+      formSel.innerHTML = options([["", t(list.length ? "Choose a form" : "No form can be chosen yet. Make one in Forms first.")],
+        ...(o.formId && !known ? [[o.formId, t("A survey that is not on this server ({0})", o.formId)]] : []),
+        ...list.map(x => [x.id, x.title || x.id])], known ? list.find(x => x.id.toLowerCase() === o.formId.toLowerCase()).id : o.formId);
+    }).catch(() => {
+      if ($("xbSetSvForm") === formSel) formSel.innerHTML = `<option value="">${h(t("The forms could not be listed."))}</option>`;
+    });
+    // Another form: its questions are other ones, and the older shape's copy of the survey named the one before (INFERRED (uu)).
+    on("xbSetSvForm", "change", el => { c.surveyItemId = el.value; c.portalUrl = ""; delete c.selectedSurvey; X.setSurveyMapping(c, []); });
+    formSel.addEventListener("change", () => again("xbSetSvForm"));
+    on("xbSetSvMode", "change", el => { c.mode = el.value; });
+    $("xbSetSvMode").addEventListener("change", () => again("xbSetSvMode"));
+    for (const box of $("xbSettings").querySelectorAll("[data-sv-hide]")) box.addEventListener("change", () => {
+      before();
+      c.hides = X.SURVEY_HIDES.filter(p => { const b = $("xbSettings").querySelector(`[data-sv-hide="${p}"]`); return b && b.checked; });
+      changed("");
+    });
+    const layerSel = $("xbSetSvLayer");
+    layerChoices().then(async choices => {
+      if ($("xbSetSvLayer") !== layerSel) return;
+      const o = X.surveyOptions(w);
+      const now = o.use ? o.use.dataSourceId : "";
+      layerSel.innerHTML = choices.length
+        ? options([["", t("No layer")], ...choices.map(x => [`${x.dsId}-${x.layerId}`, x.label])], now)
+        : `<option value="">${h(t("Add a map and choose its web map first"))}</option>`;
+      layerSel.addEventListener("change", () => {
+        const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layerSel.value);
+        snapshot();
+        w.useDataSources = pick ? [useOf(pick.dsId, pick.layerId)] : [];
+        // The map layer the older shape named would stand in for no layer at all.
+        delete c.layerViewInfo;
+        X.setSurveyMapping(c, []);
+        changed("");
+        again("xbSetSvLayer");
+      });
+      await fillSurveyMap(w, choices, before);
+    });
+  }
+
+  /** A new response's mapping: a row for each of the form's questions, choosing the field of the layer that fills it. */
+  async function fillSurveyMap(w, choices, before) {
+    const box = $("xbSetSvMap");
+    if (!box) return;
+    const o = X.surveyOptions(w);
+    const legend = `<legend>${h(t("Answers filled from the selected record"))}</legend>`;
+    const pick = o.use ? choices.find(x => `${x.dsId}-${x.layerId}` === o.use.dataSourceId) : null;
+    if (X.surveyWhere(o, location.origin) !== "ask" || !pick) {
+      box.innerHTML = `${legend}<p class="xbHint">${h(t("Choose a form of this server and a layer first."))}</p>`;
+      return;
+    }
+    let client = null;
+    try { client = await page.api(`/forms/${encodeURIComponent(o.formId.toLowerCase())}/form.json`); } catch { client = null; }
+    const info = await layerInfo(pick.url);
+    if ($("xbSetSvMap") !== box) return;
+    const questions = X.surveyQuestions(client);
+    const fields = ((info && info.fields) || []).filter(f => f && f.name && f.type !== "esriFieldTypeGeometry");
+    if (!client || !questions.length) {
+      box.innerHTML = `${legend}<p class="xbHint">${h(t(client ? "This form has no question an answer can be filled into." : "The form's questions could not be read."))}</p>`;
+      return;
+    }
+    const mapped = new Map(o.mapping.map(m => [m.question, m.field]));
+    box.innerHTML = legend + questions.map((q, i) => `<div class="xbField"><label for="xbSvQ${i}" translate="no">${h(q.label)}</label>`
+      + `<select id="xbSvQ${i}" data-sv-q="${h(q.name)}">${options([["", t("Not filled")], ...fields.map(f => [f.name, f.alias || f.name])], mapped.get(q.name) || "")}</select></div>`).join("")
+      + `<p class="xbHint">${h(t("Each answer is filled from the field chosen for it when a reader has selected a record. The reader can still change it."))}</p>`;
+    for (const sel of box.querySelectorAll("[data-sv-q]")) sel.addEventListener("change", () => {
+      before();
+      X.setSurveyMapping(w.config, [...box.querySelectorAll("[data-sv-q]")].filter(s => s.value).map(s => ({ field: s.value, question: s.dataset.svQ })));
+      changed("");
+    });
   }
 
   /** "When clicked, opens": nothing, an address, a page, a window, or a view of a section on this page. */
