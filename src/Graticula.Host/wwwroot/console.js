@@ -37776,21 +37776,14 @@ async function drawFormResults() {
   const filter = f.filter || {};
   const where = formFilterWhere(filter, asked, columns);
   const query = params => api(`${url}/query?${new URLSearchParams({ f: "json", where, ...params })}`);
-  const summarised = asked.filter(q => FORM_CHOICE_TYPES.has(q.type) || FORM_NUMBER_TYPES.has(q.type));
   const index = String(top.url).slice(String(top.url).lastIndexOf("/") + 1);
 
   let all;
   let count;
-  let stats;
   try {
-    [all, count, ...stats] = await Promise.all([
+    [all, count] = await Promise.all([
       where === "1=1" ? null : api(`${url}/query?${new URLSearchParams({ f: "json", where: "1=1", returnCountOnly: "true" })}`),
       query({ returnCountOnly: "true" }),
-      ...summarised.map(q => FORM_CHOICE_TYPES.has(q.type)
-        ? query({ groupByFieldsForStatistics: columns[q.name],
-            outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "n" }]) })
-        : query({ outStatistics: JSON.stringify(["min", "max", "avg", "count"].map(t =>
-            ({ statisticType: t, onStatisticField: columns[q.name], outStatisticFieldName: `s_${t}` }))) })),
     ]);
   } catch (e) {
     if (formHere !== f) return;
@@ -37807,39 +37800,6 @@ async function drawFormResults() {
   f.exportWhere = filtered ? { layer: index, where } : null;
   const drawn = top.geometryType && formGeometryWord(top.geometryType) !== "table without a location";
   const others = (pub.layers || []).filter(l => l.repeat);
-
-  const summaryHtml = (q, answer) => {
-    const label = formLabel(q.labels, f.form, q.name);
-    const features = answer?.features || [];
-    if (FORM_NUMBER_TYPES.has(q.type)) {
-      const a = features[0]?.attributes || {};
-      const answered = Number(a.s_count) || 0;
-      const fmt = formNumber;
-      return `<section class="formsum" data-question="${h(q.name)}"><h6 translate="no">${h(label)}</h6>${answered
-        ? `<dl class="facts2 formnumbers"><dt>Answered</dt><dd>${num(answered)}</dd><dt>Lowest</dt><dd>${fmt(a.s_min)}</dd>
-            <dt>Highest</dt><dd>${fmt(a.s_max)}</dd><dt>Average</dt><dd>${fmt(a.s_avg)}</dd></dl>`
-        : `<p class="hint">No answers yet.</p>`}</section>`;
-    }
-    // A choice question: each choice in the list's own order, the ones nobody chose included. A multiple-choice answer
-    // is stored as its names joined by commas (§5.10), so each combination's count is added to every name in it.
-    const labels = formChoiceLabels(f.form, q.list);
-    const counts = new Map([...labels.keys()].map(k => [k, 0]));
-    let unanswered = 0;
-    for (const one of features) {
-      const value = one.attributes?.[columns[q.name]];
-      const n = Number(one.attributes?.n) || 0;
-      if (value === null || value === undefined || value === "") { unanswered += n; continue; }
-      const names = q.type === "select_multiple" ? String(value).split(/[,\s]+/).filter(Boolean) : [String(value)];
-      for (const name of names) counts.set(name, (counts.get(name) || 0) + n);
-    }
-    return `<section class="formsum" data-question="${h(q.name)}"><h6 translate="no">${h(label)}</h6>
-      <table class="formchoices"><thead><tr><th scope="col">Choice</th><th scope="col" class="num">Answers</th><th scope="col"><span class="sr-only">Proportion</span></th></tr></thead>
-      <tbody>${[...counts].map(([name, n]) => `<tr><td translate="no">${h(labels.get(name) || name)}</td><td class="num">${num(n)}</td>
-        <td><div class="formbar" role="img" aria-label="${h(labels.get(name) || name)}: ${num(n)} of ${num(total)}"><div class="formbarfill"
-          style="width: ${total ? Math.round(1000 * n / total) / 10 : 0}%"></div></div>${
-          total ? `<span class="hint formpct">${Math.round(100 * n / total)}%</span>` : ""}</td></tr>`).join("")}
-        ${unanswered ? `<tr><td class="hint">Not answered</td><td class="num">${num(unanswered)}</td><td></td></tr>` : ""}</tbody></table></section>`;
-  };
 
   // <b>Reports sit under the table they are chosen in</b>, not after the summaries: the tick boxes and Create report were
   // 700 pixels apart at 1280 and a thousand on a phone (UX review of ADR-301 §5.8, 2026-11-17). Survey123 puts its
@@ -37899,14 +37859,8 @@ async function drawFormResults() {
     </div>
     ${reportSection}`}`;
   analyze.hidden = false;
-  analyze.innerHTML = `
-    <h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4>
-    ${sourceSays ? `<p class="hint">${h(sourceSays)}</p>` : ""}
-    <p id="formAnalyzeCount"><b>${num(total)}</b> ${total === 1 ? "submission" : "submissions"}${filtered
-      ? `, of ${num(everything)}: the filter set on Data counts here too. <button type="button" class="linkbtn" data-doc-tab="data">Change it on Data</button>` : ""}</p>
-    ${total === 0 ? `<p class="hint">${filtered ? "No submission matches the filter." : "No answers yet. When someone sends the form, each question's answers are counted here."}</p>`
-      : summarised.length ? `<div class="formsums">${summarised.map((q, i) => summaryHtml(q, stats[i])).join("")}</div>`
-      : `<p class="hint">This form has no choice or number question to count; its answers are on Data.</p>`}`;
+  f.analyzeArgs = { url, where, asked, columns, total, everything, filtered, sourceSays };
+  formDrawAnalyze(f);
   formFilterFollows(asked, f.form);
   if (tables.length > 1 && $("formTableWrap")) {
     $("formTableWrap").setAttribute("role", "tabpanel");
@@ -37918,6 +37872,428 @@ async function drawFormResults() {
   if (total && drawn && !f.mapHidden) formDrawMap(url, where);
   if (total && f.recordId != null && f.formView) formOpenRecord(f, f.recordId, { quiet: true });
 }
+
+// ---------------------------------------------------------------------------------------------------- Analyze (§5.12)
+
+/** The chart each kind of question offers, the first its default, as Survey123's Analyze offers them (ADR-362 §5.12). */
+const FORM_DATE_TYPES = new Set(["date", "dateTime"]);
+const FORM_TEXT_TYPES = new Set(["text", "barcode"]);
+const FORM_CHARTS = { choice: [["column", "Column"], ["bar", "Bar"], ["pie", "Pie"]], number: [["histogram", "Histogram"]],
+  date: [["histogram", "Histogram"]], text: [["cloud", "Word cloud"]] };
+// The validated categorical palette (dataviz reference), in its fixed order; a choice past the seventh folds into Other.
+const FORM_PIE = { light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"],
+  dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"] };
+const FORM_ANALYZE_CAP = 10000;
+// The commonest words of the languages Studio speaks, left out of a word cloud (UX review 42: "the", "with" and "near"
+// were three of its nine words).
+const FORM_STOP_WORDS = new Set(("the and for with near from that this are was were has have not but you your its our "
+  + "bir ile için gibi daha çok olan olarak ama veya her şey "
+  + "der die das und mit von für den dem des ein eine nicht ist "
+  + "los las del con por para una que sin sus "
+  + "और के की का में है से पर एक "
+  + "في من على إلى عن مع هذا هذه التي الذي").split(" "));
+
+const formKind = q => FORM_CHOICE_TYPES.has(q.type) ? "choice" : FORM_NUMBER_TYPES.has(q.type) ? "number"
+  : FORM_DATE_TYPES.has(q.type) ? "date" : FORM_TEXT_TYPES.has(q.type) ? "text" : "";
+
+/**
+ * Analyze, in Survey123's shape (ADR-362 §5.12): a toolbar with the period, Filter, Navigation and Print; a card per
+ * question with its chart types as tabs, the chart, its table (which can be hidden) and Answered / Skipped. Data's
+ * filter counts here too; the period is Analyze's own.
+ */
+async function formDrawAnalyze(f, { announce = false } = {}) {
+  const box = $("docFormAnalyze");
+  const A = f.analyzeArgs;
+  if (!box || !A) return;
+  const range = f.analyzeRange || "all";
+  let where = A.where;
+  if (range !== "all") {
+    const since = new Date(Date.now() - Number(range) * 86400000);
+    const clause = `created_date >= TIMESTAMP '${since.toISOString().slice(0, 19).replace("T", " ")}'`;
+    where = where === "1=1" ? clause : `(${where}) AND ${clause}`;
+  }
+  const query = params => api(`${A.url}/query?${new URLSearchParams({ f: "json", where, ...params })}`);
+  const navOpen = !!f.analyzeNav;
+  // Drawn afresh when Data read the answers again (a filter, Refresh), so the toolbar's words are the filter's now.
+  if (!box.querySelector("#formAnalyzeBody") || box.formArgs !== A) {
+    box.formArgs = A;
+    box.innerHTML = `
+      <h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4>
+      ${A.sourceSays ? `<p class="hint">${h(A.sourceSays)}</p>` : ""}
+      <div class="formdatabar formanalyzebar">
+        <span class="formbargroup"><label for="formAnalyzeRange">Sent in</label>
+          <select id="formAnalyzeRange">${FORM_METRIC_RANGES.map(([value, words]) =>
+            `<option value="${value}"${value === range ? " selected" : ""}>${words}</option>`).join("")}</select>
+          <button type="button" class="ghost" id="formAnalyzeFilter">${A.filtered ? "Filter (on)" : "Filter"}</button></span>
+        <span class="formbargroup"><button type="button" class="ghost formdisclose" id="formAnalyzeNav" aria-expanded="${navOpen}"
+            aria-controls="formAnalyzeNavBox">Navigation</button>
+          <button type="button" class="ghost" id="formAnalyzePrint">Print</button></span>
+        <span class="formcount" id="formAnalyzeCount"></span>
+      </div>
+      <div class="printonly formprinthead" id="formAnalyzePrintHead"></div>
+      <div class="formanalyze${navOpen ? " withnav" : ""}">
+        <nav id="formAnalyzeNavBox" class="formanalyzenav" aria-labelledby="formAnalyzeNavHead"${navOpen ? "" : " hidden"}>
+          <h5 id="formAnalyzeNavHead">Questions</h5><ol></ol></nav>
+        <div id="formAnalyzeBody" class="formanalyzebody"><p class="hint">Reading the answers…</p></div>
+      </div>
+      <p class="sr-only" id="formAnalyzeSays" role="status" aria-live="polite"></p>`;
+  }
+  const body = $("formAnalyzeBody");
+  body.setAttribute("aria-busy", "true");
+  const current = () => formHere === f && f.analyzeArgs === A && (f.analyzeRange || "all") === range && body.isConnected;
+  const shown = A.asked;
+  const valued = shown.filter(q => ["number", "date", "text"].includes(formKind(q)));
+  let counts;
+  let groups;
+  let stats;
+  let values = [];
+  let capped = false;
+  try {
+    const answered = [{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "n" },
+      ...shown.map((q, i) => ({ statisticType: "count", onStatisticField: A.columns[q.name], outStatisticFieldName: `a_${i}` }))];
+    [counts, groups, stats] = await Promise.all([
+      query({ outStatistics: JSON.stringify(answered) }),
+      Promise.all(shown.map(q => formKind(q) === "choice" ? query({ groupByFieldsForStatistics: A.columns[q.name],
+        outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "n" }]) }) : null)),
+      Promise.all(shown.map(q => formKind(q) === "number" ? query({ outStatistics: JSON.stringify(["min", "max", "avg", "count"].map(t =>
+        ({ statisticType: t, onStatisticField: A.columns[q.name], outStatisticFieldName: `s_${t}` }))) }) : null)),
+    ]);
+    // The answers a histogram or a word cloud is drawn from, read a page at a time up to a cap that is said.
+    if (valued.length) {
+      const fields = [...new Set(valued.map(q => A.columns[q.name]))].join(",");
+      for (let offset = 0; offset < FORM_ANALYZE_CAP; offset += 2000) {
+        const page = await query({ outFields: fields, returnGeometry: "false", orderByFields: "objectid", resultOffset: String(offset), resultRecordCount: "2000" });
+        values.push(...(page.features || []).map(x => x.attributes || {}));
+        if (!page.exceededTransferLimit && (page.features || []).length < 2000) break;
+        if (offset + 2000 >= FORM_ANALYZE_CAP) capped = true;
+      }
+    }
+  } catch (e) {
+    if (!current()) return;
+    body.removeAttribute("aria-busy");
+    body.innerHTML = `<p class="bad">The answers could not be read: ${h(lowerFirst(e.message || String(e)))}</p>`;
+    if (announce) $("formAnalyzeSays").textContent = "The answers could not be read.";
+    return;
+  }
+  if (!current()) return;
+  body.removeAttribute("aria-busy");
+  const c = counts?.features?.[0]?.attributes || {};
+  const total = Number(c.n) || 0;
+  $("formAnalyzeCount").textContent = range === "all" && !A.filtered ? `Submissions: ${num(total)}`
+    : `Submissions counted: ${num(total)} of ${num(A.everything)}`;
+  // What a printed page is of (UX review 42): the toolbar is not printed, so its facts are said here.
+  const period = (FORM_METRIC_RANGES.find(([v]) => v === range) || FORM_METRIC_RANGES[0])[1];
+  $("formAnalyzePrintHead").innerHTML = `<h4 translate="no">${h(f.form?.title || f.doc?.title || "")}</h4>
+    <p><span>${period}</span> · <span>${h($("formAnalyzeCount").textContent)}</span>${A.filtered ? ` · <span>Filtered on Data</span>` : ""}</p>
+    <p>${h(`Printed ${new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`)}</p>`;
+  f.analyzeData = {};
+  shown.forEach((q, i) => {
+    f.analyzeData[q.name] = { q, total, answered: Number(c[`a_${i}`]) || 0, groups: groups[i]?.features || [],
+      stats: stats[i]?.features?.[0]?.attributes || null,
+      values: valued.includes(q) ? values.map(v => v[A.columns[q.name]]).filter(v => v !== null && v !== undefined && v !== "") : null };
+  });
+  const nav = $("formAnalyzeNavBox").querySelector("ol");
+  nav.innerHTML = shown.map(q => `<li><a href="#formQ-${h(q.name)}" data-form-jump="${h(q.name)}"><bdi translate="no">${
+    h(formLabel(q.labels, f.form, q.name))}</bdi></a></li>`).join("");
+  body.innerHTML = total === 0
+    ? `<p class="hint">${A.filtered || range !== "all" ? "No submission was sent in this period, or the filter keeps none."
+      : "No answers yet. When someone sends the form, each question's answers are counted here."}</p>`
+    : `${capped ? `<p class="hint">Histograms and word clouds are drawn from the first ${num(FORM_ANALYZE_CAP)} submissions; the counts are of all of them.</p>` : ""}
+      <div class="formsums">${shown.map(q => formAnalyzeCard(f, q.name)).join("")}</div>`;
+  formThinNames(body);
+  if (announce) $("formAnalyzeSays").textContent = `Submissions counted: ${num(total)}.`;
+}
+
+/** One question's card: its heading and chart tabs, the chart, Answered / Skipped, and its table. */
+function formAnalyzeCard(f, name) {
+  const d = f.analyzeData?.[name];
+  if (!d) return "";
+  const q = d.q;
+  const kind = formKind(q);
+  const label = formLabel(q.labels, f.form, q.name);
+  const charts = FORM_CHARTS[kind] || [];
+  f.analyzeCharts ||= {};
+  const chart = charts.some(([k]) => k === f.analyzeCharts[name]) ? f.analyzeCharts[name] : charts[0]?.[0] || "";
+  f.analyzeTables ||= {};
+  const tableOn = f.analyzeTables[name] !== false;
+  const id = `formQ-${name}`;
+  const tabs = charts.length > 1 ? `<div class="formcharttabs" role="tablist" aria-label="${h(`Chart of ${label}`)}">${charts.map(([k, words]) =>
+    `<button type="button" role="tab" id="${h(`${id}-${k}`)}" data-form-chart="${h(k)}" data-question="${h(name)}" aria-selected="${k === chart}"
+      tabindex="${k === chart ? 0 : -1}" aria-controls="${h(`${id}-panel`)}">${words}</button>`).join("")}</div>`
+    : charts.length ? `<span class="hint formchartname">${charts[0][1]}</span>` : "";
+  const skipped = Math.max(0, d.total - d.answered);
+  const drawn = formAnalyzeChart(f, d, kind, chart, label);
+  return `<section class="formsum formcard" id="${h(id)}" data-question="${h(name)}" aria-labelledby="${h(`${id}-head`)}">
+    <div class="formcardhead"><h5 id="${h(`${id}-head`)}" tabindex="-1" translate="no">${h(label)}</h5>${tabs}${charts.length > 1 ? `<span class="printonly hint">${
+      (charts.find(([k]) => k === chart) || [, ""])[1]}</span>` : ""}</div>
+    <div id="${h(`${id}-panel`)}" class="formchart"${charts.length > 1 ? ` role="tabpanel" tabindex="0" aria-labelledby="${h(`${id}-${chart}`)}"` : ""}>${drawn.chart}</div>
+    <p class="formanswered"><span>${`Answered: ${num(d.answered)}`}</span> · <span>${`Skipped: ${num(skipped)}`}</span></p>
+    ${drawn.table ? `<button type="button" class="linkbtn" data-form-table="${h(name)}" aria-expanded="${tableOn}" aria-controls="${h(`${id}-table`)}">${
+      tableOn ? "Hide table" : "Show table"}</button>
+    <div id="${h(`${id}-table`)}"${tableOn ? "" : " hidden"}>${drawn.table}</div>` : ""}
+  </section>`;
+}
+
+/** Numbers into at most ten equal bins, whole-number bins for whole numbers. */
+function formBins(values, whole) {
+  const nums = values.map(Number).filter(Number.isFinite);
+  if (!nums.length) return [];
+  let lo = Math.min(...nums), hi = Math.max(...nums);
+  if (lo === hi) return [{ from: lo, to: hi, n: nums.length }];
+  let k = Math.min(10, Math.max(1, Math.ceil(Math.log2(nums.length) + 1)));
+  let width = (hi - lo) / k;
+  if (whole) { width = Math.max(1, Math.ceil(width)); k = Math.ceil((hi - lo + 1) / width); }
+  const bins = Array.from({ length: k }, (_, i) => ({ from: lo + i * width, to: whole ? lo + (i + 1) * width - 1 : lo + (i + 1) * width, n: 0 }));
+  for (const v of nums) bins[Math.min(k - 1, Math.floor((v - lo) / width))].n++;
+  return bins;
+}
+
+/** Dates into days, months or years, whichever gives the span a readable number of columns. */
+function formDateBins(values) {
+  const days = values.map(Number).filter(Number.isFinite).map(v => new Date(v));
+  if (!days.length) return [];
+  const span = (Math.max(...days) - Math.min(...days)) / 86400000;
+  const unit = span <= 31 ? "day" : span <= 1100 ? "month" : "year";
+  const keyOf = d => unit === "day" ? d.toISOString().slice(0, 10) : unit === "month" ? d.toISOString().slice(0, 7) : String(d.getUTCFullYear());
+  // A column's own name is short, and its year is said once, under the first column and where it changes (UX review 42:
+  // "Jan 2025" in a 22 px column wrapped to "Jan / 2").
+  const at = key => new Date(unit === "day" ? `${key}T00:00:00Z` : unit === "month" ? `${key}-01T00:00:00Z` : `${key}-01-01T00:00:00Z`);
+  const shortOf = key => unit === "day" ? at(key).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" })
+    : unit === "month" ? at(key).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" }) : key;
+  const longOf = key => unit === "day" ? at(key).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" })
+    : unit === "month" ? at(key).toLocaleDateString(undefined, { year: "numeric", month: "long", timeZone: "UTC" }) : key;
+  const counts = new Map();
+  for (const d of days) counts.set(keyOf(d), (counts.get(keyOf(d)) || 0) + 1);
+  // Every period from the first to the last, the empty ones at zero: a gap is part of the shape (UX review 43).
+  const keys = [];
+  const last = keyOf(new Date(Math.max(...days)));
+  for (let d = new Date(Math.min(...days)), guard = 0; guard < 400; guard++) {
+    const key = keyOf(d);
+    keys.push(key);
+    if (key >= last) break;
+    if (unit === "day") d.setUTCDate(d.getUTCDate() + 1);
+    else if (unit === "month") { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1); }
+    else { d.setUTCMonth(0, 1); d.setUTCFullYear(d.getUTCFullYear() + 1); }
+  }
+  let year = "";
+  return keys.map(key => [key, counts.get(key) || 0]).map(([key, n]) => {
+    const y = key.slice(0, 4);
+    const sub = unit !== "year" && y !== year ? y : "";
+    year = y;
+    return { name: longOf(key), short: shortOf(key), sub, n };
+  });
+}
+
+/**
+ * Every k-th column's name is shown, k from the width the names have now (UX review 44: at 390 px a fixed "more than
+ * twelve" clipped "Jan" and "2026" into 23 px). A name that starts a year is always shown and its neighbours within k
+ * give way; a shown name may spill into the hidden ones beside it.
+ */
+function formThinNames(root) {
+  for (const row of root?.querySelectorAll?.(".formcolsnames") || []) {
+    const names = [...row.children];
+    if (!names.length) continue;
+    const k = Math.max(1, Math.ceil(names.length * 40 / Math.max(1, row.clientWidth)));
+    const keep = names.map((_, i) => i % k === 0);
+    names.forEach((el, i) => {
+      if (k === 1 || !el.querySelector(".formcolsub")) return;
+      keep[i] = true;
+      for (let j = Math.max(0, i - k + 1); j < Math.min(names.length, i + k); j++) if (j !== i && !names[j].querySelector(".formcolsub")) keep[j] = false;
+    });
+    names.forEach((el, i) => el.classList.toggle("thin", !keep[i]));
+    row.classList.toggle("spill", k > 1);
+  }
+}
+let formThinTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(formThinTimer);
+  formThinTimer = setTimeout(() => formThinNames(document.getElementById("formAnalyzeBody")), 150);
+});
+
+/** Columns of value over name, in plain HTML so long names wrap and the page's direction holds. */
+function formColumns(rows, max, label, hist = false) {
+  // Every second name is left out when the columns are too many to name each (UX review 42), the hover still says it.
+  return `<div class="formcols${hist ? " hist" : ""}" role="img" aria-label="${h(`${label}: ${rows.map(r => `${r.name} ${num(r.n)}`).join(", ")}`)}">
+    <div class="formcolsbars">${rows.map(r => `<div class="formcol" title="${h(`${r.name}: ${num(r.n)}`)}"><span class="formcolvalue">${num(r.n)}</span><span class="formcolbar"
+      style="height: ${max ? Math.max(r.n ? 2 : 0, Math.round(100 * r.n / max)) : 0}%"></span></div>`).join("")}</div>
+    <div class="formcolsnames" aria-hidden="true">${rows.map(r => `<span class="formcolname" translate="no">${h(r.short || r.name)}${
+      r.sub ? `<span class="formcolsub">${h(r.sub)}</span>` : ""}</span>`).join("")}</div></div>`;
+}
+
+function formAnalyzeChart(f, d, kind, chart, label) {
+  const q = d.q;
+  if (kind === "choice") {
+    const labels = formChoiceLabels(f.form, q.list);
+    const counts = new Map([...labels.keys()].map(k => [k, 0]));
+    for (const one of d.groups) {
+      const value = one.attributes?.[f.analyzeArgs.columns[q.name]];
+      const n = Number(one.attributes?.n) || 0;
+      if (value === null || value === undefined || value === "") continue;
+      // A multiple-choice answer is stored as its names joined by commas (§5.10): each combination counts for every name.
+      const names = q.type === "select_multiple" ? String(value).split(/[,\s]+/).filter(Boolean) : [String(value)];
+      for (const name of names) counts.set(name, (counts.get(name) || 0) + n);
+    }
+    const rows = [...counts].map(([name, n]) => ({ key: name, name: labels.get(name) || name, n }));
+    const max = Math.max(0, ...rows.map(r => r.n));
+    const of = d.answered || 0;
+    const table = `<table class="formchoices"><thead><tr><th scope="col">Choice</th><th scope="col" class="num">Answers</th><th scope="col"><span class="sr-only">Proportion</span></th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td translate="no">${h(r.name)}</td><td class="num">${num(r.n)}</td>
+        <td><div class="formbarcell"><div class="formbar" role="img" aria-label="${h(r.name)}: ${num(r.n)} of ${num(of)}"><div class="formbarfill"
+          style="width: ${of ? Math.round(1000 * r.n / of) / 10 : 0}%"></div></div>${of ? `<span class="hint formpct">${Math.round(100 * r.n / of)}%</span>` : ""}</div></td></tr>`).join("")}</tbody></table>`;
+    if (!of) return { chart: `<p class="hint">No answers yet.</p>`, table: "" };
+    if (chart === "bar") {
+      return { table, chart: `<div class="formbars" role="img" aria-label="${h(`${label}: ${rows.map(r => `${r.name} ${num(r.n)}`).join(", ")}`)}">${rows.map(r =>
+        `<span class="formbarsname" translate="no">${h(r.name)}</span><span class="formbarstrack" title="${h(`${r.name}: ${num(r.n)}`)}"><span class="formbarsfill"
+          style="width: ${max ? Math.round(1000 * r.n / max) / 10 : 0}%"></span></span><span class="formbarsvalue">${num(r.n)}</span>`).join("")}</div>` };
+    }
+    if (chart === "pie") return { table, chart: formPie(rows, label) };
+    return { table, chart: formColumns(rows, max, label) };
+  }
+  if (kind === "number") {
+    const a = d.stats || {};
+    const whole = q.type === "integer";
+    const bins = formBins(d.values || [], whole);
+    const fmt = formNumber;
+    const name = b => b.from === b.to ? fmt(b.from) : whole ? `${fmt(b.from)}–${fmt(b.to)}` : `${fmt(Math.round(b.from * 100) / 100)}–${fmt(Math.round(b.to * 100) / 100)}`;
+    const rows = bins.map(b => ({ name: name(b), n: b.n }));
+    if (!d.answered) return { chart: `<p class="hint">No answers yet.</p>`, table: "" };
+    return {
+      chart: formColumns(rows, Math.max(...rows.map(r => r.n)), label, true),
+      table: `<dl class="facts2 formnumbers"><dt>Answered</dt><dd>${num(Number(a.s_count) || 0)}</dd><dt>Lowest</dt><dd>${fmt(a.s_min)}</dd>
+        <dt>Highest</dt><dd>${fmt(a.s_max)}</dd><dt>Average</dt><dd>${fmt(a.s_avg)}</dd></dl>
+        <table class="formchoices"><thead><tr><th scope="col">From – to</th><th scope="col" class="num">Answers</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${h(r.name)}</td><td class="num">${num(r.n)}</td></tr>`).join("")}</tbody></table>`,
+    };
+  }
+  if (kind === "date") {
+    const rows = formDateBins(d.values || []);
+    if (!rows.length) return { chart: `<p class="hint">No answers yet.</p>`, table: "" };
+    return {
+      chart: formColumns(rows, Math.max(...rows.map(r => r.n)), label, true),
+      table: `<table class="formchoices"><thead><tr><th scope="col">Period</th><th scope="col" class="num">Answers</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${h(r.name)}</td><td class="num">${num(r.n)}</td></tr>`).join("")}</tbody></table>`,
+    };
+  }
+  if (kind === "text") {
+    const answers = new Map();
+    const words = new Map();
+    for (const v of d.values || []) {
+      const text = String(v).trim();
+      answers.set(text, (answers.get(text) || 0) + 1);
+      // A word is three letters or more, case folded so "Oak" and "oak" are one, and not one of the commonest words.
+      for (const w of text.toLocaleLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]{2,}/gu) || []) if (!FORM_STOP_WORDS.has(w)) words.set(w, (words.get(w) || 0) + 1);
+    }
+    if (!answers.size) return { chart: `<p class="hint">No answers yet.</p>`, table: "" };
+    const top = [...words].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 40);
+    const most = top[0]?.[1] || 1;
+    const common = [...answers].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10);
+    return {
+      chart: top.length ? `<p class="formcloud" role="img" aria-label="${h(`Most frequent words in ${label}: ${top.slice(0, 10).map(([w, n]) => `${w} ${num(n)}`).join(", ")}`)}" translate="no">${
+        top.map(([w, n], j) => { const i = top.findIndex(([, m]) => m === n); /* a tie is one size */ return `<span title="${h(`${w}: ${num(n)}`)}" style="font-size: ${(0.85 + 1.4 * (1 - i / Math.max(1, top.length - 1)) ** 2).toFixed(2)}rem${
+          i < 3 ? "; font-weight: 600" : ""}">${h(w)}${i < 3 ? ` <small class="formcloudn">${num(n)}</small>` : ""}</span>`; }).join(" ")}</p>`
+        : `<p class="hint">No word of three letters or more.</p>`,
+      table: `<table class="formchoices"><caption class="hint">The most common answers</caption><thead><tr><th scope="col">Answer</th><th scope="col" class="num">Answers</th></tr></thead>
+        <tbody>${common.map(([text, n]) => `<tr><td translate="no">${h(text)}</td><td class="num">${num(n)}</td></tr>`).join("")}</tbody></table>`,
+    };
+  }
+  return { chart: `<p class="hint">${/^geo/.test(q.type) ? "Its answers are places: they are on Data's map." : "This kind of answer is not charted; the answers are on Data."}</p>`, table: "" };
+}
+
+/** A pie of the choices, seven hues in a fixed order and the rest as Other, each slice named beside it in a legend. */
+function formPie(rows, label) {
+  const dark = document.documentElement.dataset.theme === "dark";
+  const hues = FORM_PIE.light.map((_, i) => `var(--pie-${i + 1})`);
+  const kept = rows.filter(r => r.n > 0);
+  const none = rows.filter(r => r.n === 0);
+  const slices = kept.length > hues.length ? [...kept.slice(0, hues.length - 1), { name: "Other", n: kept.slice(hues.length - 1).reduce((s, r) => s + r.n, 0), other: true }] : kept;
+  const all = slices.reduce((s, r) => s + r.n, 0) || 1;
+  let angle = -Math.PI / 2;
+  const paths = slices.map((r, i) => {
+    const share = r.n / all;
+    const colour = r.other ? "var(--muted)" : hues[i];
+    if (share >= 0.9999) return `<circle cx="50" cy="50" r="48" fill="${colour}"><title>${h(`${r.name}: ${num(r.n)}`)}</title></circle>`;
+    const a0 = angle, a1 = angle + share * 2 * Math.PI;
+    angle = a1;
+    const p = t => `${(50 + 48 * Math.cos(t)).toFixed(2)} ${(50 + 48 * Math.sin(t)).toFixed(2)}`;
+    return `<path d="M50 50 L${p(a0)} A48 48 0 ${share > 0.5 ? 1 : 0} 1 ${p(a1)} Z" fill="${colour}"><title>${h(`${r.name}: ${num(r.n)}`)}</title></path>`;
+  }).join("");
+  return `<div class="formpie"><svg viewBox="0 0 100 100" width="160" height="160" role="img" aria-label="${h(`${label}: ${slices.map(r =>
+    `${r.name} ${Math.round(100 * r.n / all)}%`).join(", ")}`)}"><g class="formpieslices">${paths}</g></svg>
+    <ul class="formpielegend">${slices.map((r, i) => `<li><span class="formpieswatch" style="background: ${r.other ? "var(--muted)" : hues[i]}" aria-hidden="true"></span><span translate="no">${
+      h(r.name)}</span> <span class="hint">${num(r.n)} · ${Math.round(100 * r.n / all)}%</span></li>`).join("")}${none.map(r =>
+      `<li><span class="formpieswatch none" aria-hidden="true"></span><span translate="no">${h(r.name)}</span> <span class="hint">0 · 0%</span></li>`).join("")}</ul></div>`;
+}
+
+document.addEventListener("change", event => {
+  const f = formHere;
+  if (!f?.analyzeArgs || event.target?.id !== "formAnalyzeRange") return;
+  f.analyzeRange = event.target.value;
+  formDrawAnalyze(f, { announce: true });
+});
+
+document.addEventListener("click", event => {
+  const f = formHere;
+  if (!f?.analyzeArgs || !(event.target instanceof Element)) return;
+  const t = event.target.closest("#formAnalyzeFilter, #formAnalyzeNav, #formAnalyzePrint, [data-form-chart], [data-form-table], [data-form-jump]");
+  if (!t || !t.closest("#docFormAnalyze")) return;
+  if (t.id === "formAnalyzeFilter") {
+    // Data's filter is the one: Filter opens it there, as "Change it on Data" did.
+    document.querySelector('#docTabs [data-doc-tab="data"]')?.click();
+    // Data is drawn already: its own Filter button opens the box and takes the focus into it.
+    const open = $("formFilterOpen");
+    if (open && open.getAttribute("aria-expanded") !== "true") open.click(); else $("formFilterQ")?.focus();
+    return;
+  }
+  if (t.id === "formAnalyzeNav") {
+    f.analyzeNav = t.getAttribute("aria-expanded") !== "true";
+    t.setAttribute("aria-expanded", String(f.analyzeNav));
+    $("formAnalyzeNavBox").hidden = !f.analyzeNav;
+    t.closest("#docFormAnalyze").querySelector(".formanalyze")?.classList.toggle("withnav", f.analyzeNav);
+    return;
+  }
+  if (t.id === "formAnalyzePrint") {
+    // Survey123's Print current view: the cards as they are drawn, without the app around them.
+    document.documentElement.classList.add("printanalyze");
+    window.addEventListener("afterprint", () => document.documentElement.classList.remove("printanalyze"), { once: true });
+    window.print();
+    return;
+  }
+  if (t.dataset.formJump) {
+    event.preventDefault();
+    const head = $(`formQ-${t.dataset.formJump}-head`);
+    // The card, not its heading, is scrolled to: the card's scroll margin clears the top bar (UX review 43).
+    head?.closest(".formcard")?.scrollIntoView({ block: "start" });
+    head?.focus({ preventScroll: true });
+    return;
+  }
+  const name = t.dataset.question || t.dataset.formTable;
+  const card = $(`formQ-${name}`);
+  if (!card) return;
+  if (t.dataset.formChart) {
+    f.analyzeCharts[name] = t.dataset.formChart;
+  } else {
+    f.analyzeTables[name] = t.getAttribute("aria-expanded") !== "true";
+  }
+  const keep = t.dataset.formChart ? `[data-form-chart="${t.dataset.formChart}"]` : "[data-form-table]";
+  card.outerHTML = formAnalyzeCard(f, name);
+  formThinNames($(`formQ-${name}`));
+  $(`formQ-${name}`)?.querySelector(keep)?.focus();
+});
+
+// The chart tabs move with the arrow keys, Home and End, as a tab list does; in a right-to-left page the arrows turn.
+document.addEventListener("keydown", event => {
+  const t = event.target instanceof Element ? event.target.closest("[data-form-chart]") : null;
+  if (!t || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const tabs = [...t.parentElement.querySelectorAll("[data-form-chart]")];
+  const rtl = getComputedStyle(t).direction === "rtl";
+  let at = tabs.indexOf(t);
+  if (event.key === "Home") at = 0;
+  else if (event.key === "End") at = tabs.length - 1;
+  else at = (at + ((event.key === "ArrowRight") !== rtl ? 1 : -1) + tabs.length) % tabs.length;
+  event.preventDefault();
+  tabs[at].click();
+  $("formAnalyzeSays").textContent = `${tabs[at].textContent.trim()} chart.`;
+});
 
 /** The periods Overview's counts are read over (ADR-362 §5.5): presets, as Survey123's Overview has them. */
 const FORM_METRIC_RANGES = [["all", "All time"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["365", "Last 12 months"]];
@@ -38010,10 +38386,158 @@ async function drawFormMetrics(f, url, says = "", announce = false) {
     ${anonymous ? `<p class="hint">${anonymous === 1 ? "One record was sent without signing in; its sender is not counted in Participants."
       : `${num(anonymous)} records were sent without signing in; their senders are not counted in Participants.`}</p>` : ""}
     ${n ? "" : `<p class="hint">${range === "all" ? "No submissions yet. When someone sends the form, they are counted here."
-      : "No submissions in this period."}</p>`}`;
+      : "No submissions in this period."}</p>`}
+    ${n ? `<section class="formtimeline" aria-labelledby="formTimelineHead"><h5 id="formTimelineHead">Submissions over time</h5>
+      <div id="formTimelineChart"><p class="hint">Reading the submissions…</p></div></section>` : ""}`;
   // Said when the reader chooses a period, not when the page opens: the counts are on the page to be read.
   if (announce) $("formMetricsSays").textContent = (FORM_METRIC_SAYS[range] || FORM_METRIC_SAYS.all).replace("{0}", num(n));
+  if (n) formDrawTimeline(f, url, where, range, Number(a.first), Number(a.last), current);
 }
+
+/** The most submissions the timeline is drawn from; past it the chart says so. */
+const FORM_TIMELINE_CAP = 10000;
+
+/**
+ * Overview's chart of submissions over time (ADR-362 §5.13), as Survey123's Overview draws one under its four counts:
+ * one line, the count per day, week or month — whichever gives the period a readable number of points — with every
+ * period in it, the empty ones at zero. Hovering a point says its count; the same numbers are a table one press away.
+ */
+async function formDrawTimeline(f, url, where, range, first, last, current) {
+  const box = $("formTimelineChart");
+  if (!box) return;
+  const times = [];
+  let capped = false;
+  try {
+    for (let offset = 0; offset < FORM_TIMELINE_CAP; offset += 2000) {
+      const page = await api(`${url}/query?${new URLSearchParams({ f: "json", where, outFields: "created_date", returnGeometry: "false",
+        orderByFields: "created_date", resultOffset: String(offset), resultRecordCount: "2000" })}`);
+      times.push(...(page.features || []).map(x => Number(x.attributes?.created_date)).filter(Number.isFinite));
+      if (!page.exceededTransferLimit && (page.features || []).length < 2000) break;
+      if (offset + 2000 >= FORM_TIMELINE_CAP) capped = true;
+    }
+  } catch (e) {
+    if (!current() || !box.isConnected) return;
+    box.innerHTML = `<p class="bad">The submissions over time could not be read: ${h(lowerFirst(e.message || String(e)))}</p>`;
+    return;
+  }
+  if (!current() || !box.isConnected) return;
+  const day = 86400000;
+  const end = Date.now();
+  // All time spans a week at least: a form whose submissions are all of one day is otherwise one point and no line.
+  // Not earlier than the form was made: days before it are not days without submissions (UX review 44).
+  const made = (v => typeof v === "number" ? v : Date.parse(v))(f.item?.created ?? f.doc?.created);
+  const start = range === "all" ? Math.min(Number.isFinite(first) ? first : end, Math.max(end - 6 * day, Number.isFinite(made) ? made : 0))
+    : end - Number(range) * day;
+  const span = Math.max(day, (range === "all" ? Math.max(end, last || end) : end) - start);
+  const unit = span <= 62 * day ? "day" : span <= 366 * day ? "week" : "month";
+  // Periods by the reader's own calendar: a day from midnight, a week from Monday, a month from its first.
+  const floor = t => {
+    const d = new Date(t);
+    d.setHours(0, 0, 0, 0);
+    if (unit === "week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    if (unit === "month") d.setDate(1);
+    return d.getTime();
+  };
+  const next = t => {
+    const d = new Date(t);
+    if (unit === "day") d.setDate(d.getDate() + 1); else if (unit === "week") d.setDate(d.getDate() + 7); else d.setMonth(d.getMonth() + 1);
+    return d.getTime();
+  };
+  const points = [];
+  for (let t = floor(start), guard = 0; t <= end && guard < 400; t = next(t), guard++) points.push({ t, n: 0 });
+  for (const t of times) {
+    const k = floor(t);
+    const p = points.find(x => x.t === k);
+    if (p) p.n++;
+  }
+  const date = t => unit === "month" ? new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short" })
+    : new Date(t).toLocaleDateString(undefined, { dateStyle: "medium" });
+  // A week is said as one, not as its Monday's date alone (UX review 43).
+  const name = t => unit === "week" ? `Week of ${date(t)}` : date(t);
+  // Whole sentences, so each language has its own: "Submissions {0}" with "per day" in English beside it did not.
+  const said = unit === "day" ? "Submissions per day" : unit === "week" ? "Submissions per week" : "Submissions per month";
+  const max = Math.max(1, ...points.map(p => p.n));
+  // A whole-number axis: 0, and up to four steps above it.
+  const step = Math.max(1, Math.ceil(max / 4));
+  const top = step * Math.ceil(max / step);
+  const W = 640, H = 200, L = 36, R = 12, T = 12, B = 28;
+  // The time axis runs in the page's direction (UX review 43: Analyze's histograms do, and two directions one tab apart
+  // were the fault); the value axis is at the inline start. x is the physical position in the drawing.
+  const rtl = document.dir === "rtl";
+  const along = i => points.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (points.length - 1);
+  const x = i => rtl ? W - L - along(i) : L + along(i);
+  const y = n => T + (H - T - B) * (1 - n / top);
+  const ticks = [];
+  for (let v = 0; v <= top; v += step) ticks.push(v);
+  const labelsAt = points.length <= 1 ? [0] : [0, Math.floor((points.length - 1) / 2), points.length - 1];
+  const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.n).toFixed(1)}`).join(" ");
+  const busiest = points.reduce((b, p) => p.n > b.n ? p : b, points[0]);
+  f.timeline = { points, name, x, y };
+  const gridFrom = rtl ? R : L, gridTo = rtl ? W - L : W - R;
+  box.innerHTML = `<p class="hint" id="formTimelineUnit">${said}</p>
+    <p class="sr-only" id="formTimelineSpan"><span>${h(`From ${date(points[0].t)} to ${date(points[points.length - 1].t)}.`)}</span> <span>${
+      h(`Submissions in all: ${num(points.reduce((s, p) => s + p.n, 0))}.`)}</span> <span>${h(unit === "week"
+      ? `The most: ${num(busiest.n)}, in the week of ${date(busiest.t)}.` : `The most: ${num(busiest.n)}, in ${date(busiest.t)}.`)}</span></p>
+    <div class="formtimelineplot">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-labelledby="formTimelineUnit formTimelineSpan">
+        <g class="formtimelinegrid">${ticks.map(v => `<line x1="${gridFrom}" x2="${gridTo}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join("")}</g>
+        <path class="formtimelineline" d="${line}" vector-effect="non-scaling-stroke"/>
+        <line class="formtimelinecross" id="formTimelineCross" x1="0" x2="0" y1="${T}" y2="${H - B}" vector-effect="non-scaling-stroke" hidden/>
+      </svg>
+      <div class="formtimelineaxis" aria-hidden="true">${ticks.map(v => `<span style="top: ${(100 * y(v) / H).toFixed(2)}%">${num(v)}</span>`).join("")}</div>
+      <div class="formtimelinedates" aria-hidden="true">${labelsAt.map((i, k) => {
+        // Placed by the physical x; the first and last labels hang inward from their ends.
+        const edge = labelsAt.length === 1 ? "mid" : k === 0 ? (rtl ? "right" : "left") : k === labelsAt.length - 1 ? (rtl ? "left" : "right") : "mid";
+        return `<span class="${edge}" style="left: ${(100 * x(i) / W).toFixed(2)}%">${h(date(points[i].t))}</span>`;
+      }).join("")}</div>
+${points.length <= 2 ? points.map((p, i) => `<span class="formtimelinedot fixed" style="left: ${(100 * x(i) / W).toFixed(2)}%; top: ${
+        (100 * y(p.n) / H).toFixed(2)}%"></span>`).join("") : ""}
+      <span class="formtimelinedot" id="formTimelineDot" hidden></span>
+      <div class="formtimelinetip" id="formTimelineTip" role="presentation" hidden></div>
+    </div>
+    ${capped ? `<p class="hint">Drawn from the first ${num(FORM_TIMELINE_CAP)} submissions of the period.</p>` : ""}
+    <button type="button" class="linkbtn" id="formTimelineTableOpen" aria-expanded="false" aria-controls="formTimelineTable">Show as a table</button>
+    <div id="formTimelineTable" hidden><table class="formchoices"><thead><tr><th scope="col">${unit === "day" ? "Day" : unit === "week" ? "Week of" : "Month"}</th>
+      <th scope="col" class="num">Submissions</th></tr></thead><tbody>${points.map(p => `<tr><td>${h(date(p.t))}</td><td class="num">${num(p.n)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+// The timeline's hover: the nearest period's count beside a crosshair; and the table, one press away.
+document.addEventListener("pointermove", event => {
+  const plot = event.target instanceof Element ? event.target.closest(".formtimelineplot") : null;
+  const tip = $("formTimelineTip");
+  if (!plot) { if (tip && !tip.hidden) { tip.hidden = true; $("formTimelineCross")?.setAttribute("hidden", ""); if ($("formTimelineDot")) $("formTimelineDot").hidden = true; } return; }
+  const tl = formHere?.timeline;
+  if (!tl || !tip) return;
+  const box = plot.getBoundingClientRect();
+  const svgX = 640 * (event.clientX - box.left) / box.width;
+  let best = 0;
+  tl.points.forEach((p, i) => { if (Math.abs(tl.x(i) - svgX) < Math.abs(tl.x(best) - svgX)) best = i; });
+  const p = tl.points[best];
+  const cross = $("formTimelineCross");
+  cross.setAttribute("x1", tl.x(best).toFixed(1));
+  cross.setAttribute("x2", tl.x(best).toFixed(1));
+  cross.removeAttribute("hidden");
+  const dot = $("formTimelineDot");
+  dot.hidden = false;
+  dot.style.left = `${(100 * tl.x(best) / 640).toFixed(2)}%`;
+  dot.style.top = `${(100 * tl.y(p.n) / 200).toFixed(2)}%`;
+  tip.hidden = false;
+  // The count its own text, so the catalogue translates it: the date beside it is already the reader's.
+  // "Submissions: N", a colon and no plural, which Arabic's counted nouns need (UX review 43).
+  tip.innerHTML = `<span>${h(tl.name(p.t))}</span> · <span>${`Submissions: ${num(p.n)}`}</span>`;
+  // Centred on the point and kept inside the plot by its own width (UX review 43: it ran off a phone's edge).
+  const at = plot.clientWidth * tl.x(best) / 640;
+  tip.style.left = `${Math.max(0, Math.min(plot.clientWidth - tip.offsetWidth, at - tip.offsetWidth / 2)).toFixed(0)}px`;
+});
+
+document.addEventListener("click", event => {
+  const t = event.target instanceof Element ? event.target.closest("#formTimelineTableOpen") : null;
+  if (!t) return;
+  const open = t.getAttribute("aria-expanded") !== "true";
+  t.setAttribute("aria-expanded", String(open));
+  t.textContent = open ? "Hide the table" : "Show as a table";
+  $("formTimelineTable").hidden = !open;
+});
 
 /** The most submissions the results map draws, the latest first. */
 const FORM_MAP_LIMIT = 2000;

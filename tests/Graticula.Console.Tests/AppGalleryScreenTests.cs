@@ -104,7 +104,7 @@ public sealed class AppGalleryScreenTests : ConsoleTest
 
             await OpenAsync($"/studio/#/item/{item}?tab=analyze", token);
             // No one has answered yet, so Analyze counts none and says so.
-            await WaitForAsync(Shown("#docFormAnalyze") + " && (document.getElementById('docFormAnalyze').textContent || '').includes('0 submissions')",
+            await WaitForAsync(Shown("#docFormAnalyze") + " && (document.getElementById('formAnalyzeCount')?.textContent || '').includes('Submissions: 0')",
                 "?tab=analyze did not open Analyze with its count.");
             Assert.Equal(["Overview", "Design", "Analyze", "Data", "Collaborate", "Settings"],
                 await Browser.EvaluateAsync<string[]>("[...document.querySelectorAll('#docTabs a')].map(a => a.textContent.trim())") ?? []);

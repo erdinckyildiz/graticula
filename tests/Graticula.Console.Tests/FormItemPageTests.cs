@@ -228,7 +228,9 @@ public sealed class FormItemPageTests : ConsoleTest
                 "[...document.querySelectorAll('#formLatest thead th')].map(c => c.textContent.trim())") ?? [];
             Assert.Contains("Bina adı", heads);
 
-            // The summary: the choice counted, the one nobody chose listed at zero, and the number's range.
+            // The summary: the choice counted, the one nobody chose listed at zero, and the number's range. Analyze reads its
+            // own answers since ADR-362 §5.12, after the table.
+            await WaitForAsync("!!document.querySelector('.formsum[data-question=yas] .formnumbers')", "Analyze drew no card for the number.");
             string[][] choices = await Browser.EvaluateAsync<string[][]>(
                 "[...document.querySelectorAll('.formsum[data-question=hasar] tbody tr')].map(r => [...r.cells].slice(0, 2).map(c => c.textContent.trim()))") ?? [];
             Assert.Contains(choices, r => r[0] == "Ağır" && r[1] == "1");

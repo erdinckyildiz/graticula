@@ -575,6 +575,111 @@ The second round found three faults in those fixes, all fixed:
 - The receding option's opacity dimmed the focus ring to 2.58:1. An option with the focus is drawn at full strength.
 - The missing submission's sentence is reworded: *There is no submission with that number, or you cannot open it.*
 
+### 5.12 Analyze in Survey123's shape *(step 7, 2026-12-18)*
+
+Survey123's Analyze was observed live (§4): a toolbar with a date range, Filter, Navigation and Print current view;
+the questions listed in a panel at the start; one card per question, its chart types as tabs on the card's header, the
+chart, a table that can be hidden, and *Answered* and *Skipped*. Analyze now has that shape:
+
+| Part | What it does |
+|---|---|
+| Toolbar | *Sent in* (all time, the last 7 or 30 days, the last 12 months, as Overview's), Filter, Navigation, Print, and the count. |
+| Navigation | The questions as links, beside the cards. A link takes the focus to its card. |
+| Card | The question's label, then its chart types as tabs (arrow keys, Home, End; the arrows turn in RTL), the chart, *Answered: N · Skipped: M*, and its table with *Hide table*. |
+| Choice | Column, Bar or Pie. Every choice is counted, the ones nobody chose at 0. A multiple choice counts each name in a combination. The pie has seven hues in a fixed order, the dataviz reference's validated palette, and the rest as *Other*, each slice named with its share in a legend. |
+| Number | A histogram of at most ten bins (whole-number bins for whole numbers), with the lowest, highest and average. |
+| Date | A histogram by day, month or year, whichever suits the span. |
+| Text | A word cloud of the forty most frequent words of three letters or more, and the ten most common answers. |
+
+The counts are the server's, of every submission. A histogram and a word cloud are drawn from the answers themselves,
+read up to 10,000 submissions; past that the card says so.
+
+**INFERRED (q).** The period is Analyze's own and the filter is Data's. Filter on Analyze opens Data's filter.
+Survey123 has one filter on each page.
+
+**INFERRED (r).** Navigation starts closed, so the cards have the page's width. Survey123's starts open.
+
+**INFERRED (s).** A place is not mapped on its card. The card says its answers are on Data's map, which already draws
+them. Survey123's choice cards also have a Map tab. It is not done.
+
+**INFERRED (t).** Print prints the cards as they are drawn, with the browser's own print dialog. The toolbar, the
+navigation and the table buttons are left out.
+
+**INFERRED (u).** A choice's table stays shown by default. The pie's lighter hues are below 3:1 on white, which the
+dataviz reference allows only with visible labels or a table beside them.
+
+**Checked** by `forms_analyze_check.py` on the fixture in English, Turkish and Arabic, at 1440 and 390 px and in the
+dark theme: 29 checks.
+
+**Reviews.** The forty-second review returned *rework* with a critical: a date histogram's names ("Jan 2025") wrapped
+to "Jan / 2" in 22 px columns. A column now has a short name and the year is said once, under the first column and
+where it changes, and which names are shown is measured from the width the row has, so a phone shows every second or
+third and a shown one may run into the room of the hidden ones beside it. Its majors: *Skipped* was English in every
+language; the navigation covered the cards at 900 px and below; a printed page did not say what it was of; histogram
+bins had gaps and no baseline. Print now heads the page with the form's title, the period, the count and when it was
+printed; bins touch on a baseline. Its minors were taken: one card per row, as Survey123's; the pie keeps a choice
+nobody chose in its legend and takes the theme's hues, so changing theme repaints it; a word cloud leaves out the
+commonest words of the five languages, sizes by rank and gives the first three their counts; cards are `h5` under the
+navigation's `h4`; a chart panel can be reached by Tab.
+The forty-third review measured those repaired and found the navigation still over the cards (its phone rule came
+before the rule it overrode), the proportion cell's old flex rule cutting the row's rule short, a focus jump hiding
+its heading under the top bar, and a date histogram leaving out the empty months between two answers. All four are
+fixed: every period from the first answer to the last is a column, the empty ones at zero. Also from it: a year is not
+hidden with its month, a single chart's name is printed once, and Turkish says *Yanıtlanan* in both places. The
+forty-fourth found the names still clipped at 390 px, which the measured thinning above repaired.
+
+### 5.13 Overview's submissions over time *(2026-12-18)*
+
+Survey123's Overview draws, under its four counts, a chart of the records sent over the chosen period. A form's
+Overview here gains **Submissions over time** under its Submissions panel: one line, the count per day, week or month,
+for the period chosen above it. Every period in the span is a point, the empty ones at zero, so a quiet week is seen as
+quiet rather than skipped. Hovering the chart shows a crosshair, the nearest point and a tip with its date and count;
+**Show as a table** gives the same numbers as a table. The chart is an image named by its heading and its unit; the
+table is how a screen reader reads the numbers.
+
+**INFERRED (v).** The unit is chosen from the span: by day up to 62 days, by week (from Monday) up to a year, by month
+past that. Survey123 picks its own; ours is not a setting. Periods follow the reader's calendar and time zone.
+
+**INFERRED (w).** ~~The time axis runs left to right in every language, Arabic included.~~ *(Reversed by the
+forty-third review; see Reviews below.)* The chart is read from the first 10,000 records of the period, and says so
+past that; the counts above it are the server's, of all of them.
+
+**Checked** by `forms_overview_check.py` on the fixture in English and Arabic, at 1440 and 390 px and 1024 px dark:
+21 checks.
+
+**Reviews.** The forty-third review sent the chart back with three majors. All time drew nothing for a form whose
+submissions were all of one day — one point, no line. Arabic's dates were scrambled ("182026/11/") because the plot
+was set left to right and the dates carry right-to-left marks. And the tip ran off a phone's edge. All time is now no
+shorter than a week and no earlier than the form was made; one or two points are drawn as dots. The tip is placed by
+its own width inside the plot and wraps under 400 px; the dates and the tip keep the page's direction. Its minors: a
+week is said as *Week of* in the tip and the summary (the axis keeps the date, the forty-fourth review measured the
+longer words overlapping on a phone), the summary gives the period's total, and the tip says *Submissions: N* — a
+colon, no plural, which Arabic's counted nouns need.
+INFERRED (w) is reversed by that review: Analyze's histograms run in the page's direction, so a timeline that did not
+put two directions of time one tab apart. **The time axis runs in the page's direction, right to left in Arabic.**
+
+### 5.14 A form's card: its records, its ways as icons, and a star *(2026-12-18)*
+
+A Survey123 tile says how many records the survey has, names its ways with icons, and since June 2024 marks a
+favourite with a star on the tile. A published form's card in the Forms gallery now carries a **Records: N** badge on
+its picture, counted through the layer the reader may read (`returnCountOnly`); a reader who cannot read it sees no
+badge rather than a wrong zero. The card's ways — Overview, Design, Analyze, Data, Collaborate — each have an icon
+beside their word, and **Favorite** is a star button (`aria-pressed`) at the end of the row, so it leaves the ⋯ menu
+of §5.4 for forms. Dashboards and Experience Builder keep it in their menu: their tiles in ArcGIS have no star.
+
+**INFERRED (x).** The count is read each time the gallery is opened, four forms at a time; it is not refreshed while
+the gallery stays open.
+
+**INFERRED (y).** The words stay beside the icons. Survey123's tile shows icons alone with their names on hover; a
+name only on hover is not one a touch screen or a screen reader's user gets as readily.
+
+**Checked** by `forms_gallery_check.py` on the fixture in English and Arabic: 22 checks.
+
+**Reviews.** The forty-fourth review found no blocking fault and four minors, all taken. Collaborate sat alone on a
+second line and Tab reached it before the star on the line above; a form's ways are now icon over word in equal
+columns, and the star and ⋯ end the last line. The badge's dark scrim vanished on a dark picture and now has a rule
+round it. And a count stayed as it was until the page was reloaded; it is read again on each visit.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -593,7 +698,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(p) above, for the owner's confirmation.
+- INFERRED (a)–(y) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters

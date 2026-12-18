@@ -182,6 +182,7 @@ public sealed class FormReportReaderScreenTests : ConsoleTest
                 await Browser.EvaluateAsync<string>("document.getElementById('formResultsSource').textContent"));
 
             // The summary counts what they may read, not the form's three.
+            await WaitForAsync("!!document.querySelector('.formsum[data-question=\"hasar\"] tbody tr:nth-child(2) .num')", "Analyze drew no card for the choice.");
             Assert.Contains("2", await Browser.EvaluateAsync<string>(
                 "document.querySelector('.formsum[data-question=\"hasar\"] tbody tr:nth-child(2) .num').textContent"), StringComparison.Ordinal);
 

@@ -22,7 +22,7 @@ const AG_APPS = {
     about: "Forms people fill in, online or offline, and the answers they send.",
     make: "New form",
     none: "You have no forms yet.", noneShared: "No form is shared with you.",
-    noneFavorite: "No form is among your favorites. Add one from a card's menu.",
+    noneFavorite: "No form is among your favorites. Add one with the star on its card.",
     glyph: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   },
   dashboards: {
@@ -84,6 +84,7 @@ async function showAppGallery(app, scope) {
   $("agSort").value = agState.sort;
   agDrawScopes();
   $("agGrid").innerHTML = "";
+  agRecordCounts.clear();
   $("agSays").textContent = agSay("reading");
   $("agTitle").focus();
   try {
@@ -148,6 +149,27 @@ function agInstall() {
     #agGrid .agacts:has(details[open]) { z-index: 5; }
 
     #agGrid > li:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* ADR-362 §5.14: Survey123's tile — the number of records on the picture, and an icon by each way in. */
+    #agGrid .agthumb { position: relative; }
+    #agGrid .agrecords { position: absolute; inset-block-end: 8px; inset-inline-start: 8px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(16, 24, 38, .82); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    #agGrid .agrecords:empty { display: none; }
+    #agGrid .agacts .aglinks > a { gap: 5px; }
+    #agGrid .agacts .aglinks svg { width: 15px; height: 15px; flex: none; }
+    #agGrid .agacts .agfav { min-height: 32px; min-width: 32px; padding: 6px; border: 0; background: none; color: var(--muted);
+      border-radius: var(--round); display: inline-flex; align-items: center; justify-content: center; }
+    #agGrid .agacts .agfav:hover { background: var(--surface-2); }
+    #agGrid .agacts .agfav[aria-pressed="true"] { color: var(--accent-ink); }
+    #agGrid .agacts .agfav svg { width: 18px; height: 18px; }
+    #agGrid .agacts .agfav[aria-pressed="true"] svg { fill: currentColor; }
+    /* UX review 44: Collaborate was alone on a second line, and Tab went to it before the star above it. */
+    #agGrid .agacts.agways { align-items: flex-end; }
+    #agGrid .agacts.agways .aglinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 2px; }
+    #agGrid .agacts.agways .aglinks > a { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 12px; text-align: center;
+      justify-content: center; }
+    #agGrid .agacts.agways .aglinks svg { width: 17px; height: 17px; }
+    #agGrid .agrecords { background: var(--ag-scrim, rgba(16, 24, 38, .82)); }
+    :root[data-theme="dark"] #agGrid .agrecords { --ag-scrim: rgba(0, 0, 0, .78); box-shadow: 0 0 0 1px var(--rule-strong); }
     #agGrid > li:focus-within a:focus-visible { outline: none; text-decoration: underline; }
     #view-apps .agempty { grid-column: 1 / -1; padding: 40px 16px; text-align: center; border: 1px dashed var(--rule-strong);
       border-radius: var(--round); }
@@ -167,6 +189,7 @@ function agInstall() {
       #view-apps .aghead { align-items: stretch; }
       #agGrid .agacts .aglinks > a { min-height: 44px; }
       #agGrid .agacts .menu > summary { min-height: 44px; min-width: 44px; }
+      #agGrid .agacts .agfav { min-height: 44px; min-width: 44px; }
     }
   `;
   document.head.appendChild(style);
@@ -256,10 +279,23 @@ function agDraw() {
 
   $("agSays").textContent = list.length === 1 ? agSay("one") : agSay("many", num(list.length));
   $("agGrid").innerHTML = shown.map(d => agCard(d)).join("");
+  agFillRecords();
   $("agMore").innerHTML = list.length > shown.length
     ? `<button type="button" id="agShowMore">Show ${num(Math.min(AG_PAGE, list.length - shown.length))} more</button>` : "";
   if (had) document.querySelector(`[data-ag-focus="${CSS.escape(had)}"]`)?.focus();
 }
+
+/** The small pictures beside a form card's ways in, as Survey123's tile has an icon row (ADR-362 §5.14). */
+const AG_ICONS = {
+  o: '<circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/>',
+  d: '<path d="M10.8 2.6l2.6 2.6-7.6 7.6-3.2.6.6-3.2z"/>',
+  a: '<path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"/>',
+  t: '<rect x="2.2" y="3" width="11.6" height="10" rx="1"/><path d="M2.2 6.3h11.6M2.2 9.6h11.6M6.1 3v10"/>',
+  c: '<circle cx="5.6" cy="6" r="2.1"/><circle cx="11" cy="6.6" r="1.7"/><path d="M1.8 13c.4-2.3 2-3.4 3.8-3.4S9 10.7 9.4 13M9.6 10.3c.4-.3 1-.5 1.4-.5 1.5 0 2.6 1 3 3.2"/>',
+};
+const agIcon = key => AG_ICONS[key] ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true" focusable="false">${AG_ICONS[key]}</svg>` : "";
+const AG_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>';
 
 /** One card: the picture, the title that opens it, who and when, and the app's own ways in. */
 function agCard(d) {
@@ -282,15 +318,49 @@ function agCard(d) {
        ["Details", item, "i"]];
   const title = d.title || "Untitled";
   return `<li>
-    <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}</div>
+    <div class="agthumb${d.thumbnail ? "" : " agnopic"}">${picture}${a.kind === "form" && d.url
+      ? `<span class="agrecords" data-ag-records="${h(d.id)}"></span>` : ""}</div>
     <div class="agbody">
       <h2><a href="${a.kind === "form" ? item : a.kind === "webexperience" ? `/studio/experience.html?id=${id}` : `/studio/dashboard.html?id=${id}`}" data-ag-focus="${h(d.id)}:t" translate="no">${h(title)}</a></h2>
       <p class="agmeta">${d.mine ? "" : `<span translate="no">${h(d.owner || "")}</span> · `}<span>Changed ${h(day(d.modified))}</span></p>
       <div class="agstate">${pill(d.sharing || "private")}${published ? ` <span class="hint">${published}</span>` : ""}</div>
     </div>
-    <nav class="agacts" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
-      `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${label}</a>`).join("")}</span>${agMenu(d, title)}</nav>
+    <nav class="agacts${a.kind === "form" ? " agways" : ""}" aria-label="${h(title)}"><span class="aglinks">${ways.map(([label, href, key]) =>
+      `<a href="${href}" data-ag-focus="${h(d.id)}:${key}">${a.kind === "form" ? agIcon(key) : ""}<span>${label}</span></a>`).join("")}</span>${
+      a.kind === "form" ? `<button type="button" class="agfav" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v" aria-pressed="${agFavorite(d)}"
+        aria-label="${h(`Favorite: ${title}`)}" title="Favorite">${AG_STAR}</button>` : ""}${agMenu(d, title)}</nav>
   </li>`;
+}
+
+/** Each published form's number of records, by item id: a number, or null where the reader cannot count them. */
+const agRecordCounts = new Map();
+
+/**
+ * Survey123's "Records: N" on a tile (ADR-362 §5.14): the form's own table counted, through the layer the reader may
+ * read. A reader who cannot read it sees no badge rather than a wrong zero.
+ */
+async function agFillRecords() {
+  const spans = [...document.querySelectorAll("[data-ag-records]")];
+  const put = (span, n) => { if (span.isConnected) span.textContent = n === null || n === undefined ? "" : `Records: ${num(n)}`; };
+  const pending = [];
+  for (const span of spans) {
+    const id = span.dataset.agRecords;
+    if (agRecordCounts.has(id)) { put(span, agRecordCounts.get(id)); continue; }
+    pending.push([span, id]);
+  }
+  for (let i = 0; i < pending.length; i += 4) {
+    await Promise.all(pending.slice(i, i + 4).map(async ([span, id]) => {
+      let n = null;
+      try {
+        const client = await api(`/forms/${encodeURIComponent(id)}/form.json`);
+        const top = (client?.publication?.layers || []).find(l => !l.repeat);
+        if (top?.url) n = Number((await api(`${top.url}/query?${new URLSearchParams({ f: "json", where: "1=1", returnCountOnly: "true" })}`))?.count);
+        if (!Number.isFinite(n)) n = null;
+      } catch { n = null; }
+      agRecordCounts.set(id, n);
+      document.querySelectorAll(`[data-ag-records="${CSS.escape(id)}"]`).forEach(x => put(x, n));
+    }));
+  }
 }
 
 /** Whether an item is among the member's favourites (console.js keeps the list). */
@@ -309,7 +379,7 @@ function agMenu(d, title) {
   const items = [
     page ? `<a href="${h(page)}" target="_blank" rel="noopener" data-ag-focus="${h(d.id)}:f" aria-label="${h("Open the form in a new tab")}">Open the form</a>` : "",
     page ? `<button type="button" data-ag-copy="${h(page)}" data-ag-focus="${h(d.id)}:l">Copy link</button>` : "",
-    `<button type="button" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v">${agFavorite(d) ? "Remove from favorites" : "Add to favorites"}</button>`,
+    agState.app === "forms" ? "" : `<button type="button" data-ag-fav="${h(d.id)}" data-ag-focus="${h(d.id)}:v">${agFavorite(d) ? "Remove from favorites" : "Add to favorites"}</button>`,
     d.manages ? `<a href="${settings}" data-ag-focus="${h(d.id)}:s">Settings</a>` : "",
     d.manages ? `<a class="danger" href="${settings}" data-ag-focus="${h(d.id)}:x">Delete…</a>` : "",
   ].filter(Boolean).join("");
@@ -378,7 +448,7 @@ async function agToggleFavorite(button) {
     const next = card?.nextElementSibling?.querySelector("h2 a") || card?.previousElementSibling?.querySelector("h2 a");
     agDraw();
     if (agState.scope === "favorites" && !want) (next ? document.querySelector(`[data-ag-focus="${CSS.escape(next.dataset.agFocus)}"]`) : $("agScopes").querySelector("[aria-current]"))?.focus();
-    else document.querySelector(`[data-ag-focus="${CSS.escape(id)}:m"]`)?.focus();
+    else document.querySelector(`[data-ag-focus="${CSS.escape(id)}:${button.classList.contains("agfav") ? "v" : "m"}"]`)?.focus();
   } catch (e) {
     toast(e.message || String(e));
   } finally {

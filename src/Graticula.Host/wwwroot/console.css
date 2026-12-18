@@ -8706,8 +8706,6 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .fdlive p { margin: 0; }
 .fdnew { color: var(--warn); font-weight: 600; }
 .formpct { margin-inline-start: 6px; }
-.formchoices td:has(.formbar) { display: flex; align-items: center; gap: 6px; }
-.formchoices td:has(.formbar) .formbar { flex: 1; }
 .formfilterrow { position: relative; }
 
 /* ADR-300 §5.1: a form's Inbox settings, under its state on the item page. */
@@ -9261,3 +9259,92 @@ label.check:has(> #memberPickAllNarrow) { white-space: nowrap; flex: none; }
   #drawerAccount #myProfile, #drawerAccount #themeToggle, #drawerAccount #signout { min-height: 44px; }
   :root #navDrawer #tabs a[data-tab], :root #navDrawer #tabs a[data-link] { min-height: 44px; }
 }
+
+/* Analyze in Survey123's shape (ADR-362 §5.12): a toolbar, the questions in a panel at the start, a card per question. */
+.formanalyzebar { margin-block: 4px 12px; }
+.formanalyzebar label { color: var(--muted); }
+.formanalyze { display: block; }
+.formanalyze.withnav { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.formanalyzenav { position: sticky; top: 64px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+@media (max-width: 900px) { .formanalyze.withnav { grid-template-columns: minmax(0, 1fr); } .formanalyzenav { position: static; } }
+.formanalyzenav h5 { margin: 0 0 6px; }
+.formanalyzenav ol { margin: 0; padding-inline-start: 1.4em; }
+.formanalyzenav li { margin-block: 4px; overflow-wrap: anywhere; }
+.formanalyze .formsums { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.formcard { border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); padding: 0 14px 12px; scroll-margin-top: 64px; }
+.formcardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+  margin-inline: -14px; padding: 10px 14px; border-block-end: 1px solid var(--rule); background: var(--surface-2); border-radius: 8px 8px 0 0; }
+.formcardhead h5 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.formcharttabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
+.formcharttabs button { border: 0; background: none; padding: 4px 10px; border-radius: 4px; min-height: 28px; color: var(--muted); }
+.formcharttabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent, #fff); }
+.formchart { padding-block: 12px 4px; }
+.formanswered { margin: 4px 0; color: var(--muted); }
+.formcols { max-width: 900px; }
+.formcolsbars { display: flex; align-items: stretch; gap: 8px; height: 180px; border-block-end: 1px solid var(--rule-strong, var(--rule)); }
+.formcolsnames { display: flex; gap: 8px; padding-block-start: 4px; }
+.formcols.hist .formcolsbars, .formcols.hist .formcolsnames { gap: 1px; }
+.formcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.formcolbar { width: 100%; max-width: 56px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.formcols.hist .formcolbar { max-width: none; border-radius: 2px 2px 0 0; }
+.formcolvalue { font-variant-numeric: tabular-nums; font-size: .85rem; }
+.formcolname { flex: 1 1 0; min-width: 0; font-size: .8rem; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.formcols:not(.hist) .formcolname { white-space: normal; overflow-wrap: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.formcolsub { display: block; font-size: .75rem; }
+/* formThinNames hides the names between the shown ones; a shown one spills into their room (UX review 44). */
+.formcolname.thin { visibility: hidden; }
+.formcolsnames.spill .formcolname:not(.thin) { overflow: visible; text-overflow: clip; }
+.formcardhead .formchartname { align-self: center; }
+.formbars { display: grid; grid-template-columns: minmax(0, max-content) minmax(60px, 1fr) auto; gap: 8px 10px; align-items: center; }
+.formbarsname { overflow-wrap: anywhere; }
+.formbarstrack { height: 14px; }
+.formbarsfill { display: block; height: 100%; background: var(--accent); border-start-end-radius: 4px; border-end-end-radius: 4px; }
+.formbarsvalue { font-variant-numeric: tabular-nums; }
+.formpie { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.formpie svg { flex: none; }
+.formpieslices path, .formpieslices circle { stroke: var(--surface); stroke-width: 1; }
+.formpielegend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.formpieswatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
+.formpieswatch.none { background: none; box-shadow: inset 0 0 0 1px var(--rule-strong, var(--rule)); }
+/* The pie's hues, the dataviz reference's validated palette, light and dark: chosen by the theme, so a change of theme
+   repaints an open pie (UX review 42). */
+:root { --pie-1: #257de0; --pie-2: #f47230; --pie-3: #00b894; --pie-4: #f2a600; --pie-5: #ee7fac; --pie-6: #008a17; --pie-7: #6a4ce2; }
+:root[data-theme="dark"] { --pie-1: #338ced; --pie-2: #e76624; --pie-3: #00a888; --pie-4: #d28e05; --pie-5: #e24d8b; --pie-6: #0aac23; --pie-7: #9887ef; }
+.formcloudn { font-size: .7em; font-weight: 400; color: var(--muted); }
+.formbarcell { display: flex; align-items: center; gap: 6px; }
+.formbarcell .formbar { flex: 1; }
+.printonly { display: none; }
+.formcloud { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+.formcard .formchoices caption { text-align: start; padding-block-end: 4px; }
+@media print {
+  html.printanalyze body * { visibility: hidden; }
+  html.printanalyze #docFormAnalyze, html.printanalyze #docFormAnalyze * { visibility: visible; }
+  html.printanalyze #docFormAnalyze { position: absolute; inset-inline-start: 0; top: 0; width: 100%; }
+  html.printanalyze .formanalyzebar, html.printanalyze .formanalyzenav, html.printanalyze [data-form-table] { display: none; }
+  html.printanalyze .formanalyze.withnav { display: block; }
+  html.printanalyze .formcard { break-inside: avoid; }
+  html.printanalyze .formcharttabs { display: none; }
+  html.printanalyze .printonly { display: block; }
+  html.printanalyze .formcardhead .printonly { display: inline; }
+}
+
+/* Overview's submissions over time (ADR-362 §5.13). The time axis runs left to right in every language, as a calendar's
+   does; the words around it follow the page. */
+.formtimeline { margin-block-start: 16px; }
+.formtimeline h5 { margin: 0 0 2px; }
+.formtimelineplot { position: relative; height: 200px; margin-block: 8px 28px; padding-inline-start: 0; }
+.formtimelineplot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.formtimelinegrid line { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.formtimelineline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.formtimelinecross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.formtimelineaxis span { position: absolute; inset-inline-start: 0; transform: translateY(-50%); font-size: .75rem; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.formtimelinedates span { position: absolute; top: calc(100% + 4px); font-size: .75rem; color: var(--muted); white-space: nowrap;
+  transform: translateX(-50%); unicode-bidi: isolate; }
+.formtimelinedates span.left { transform: none; }
+.formtimelinedates span.right { transform: translateX(-100%); }
+.formtimelinedot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface); transform: translate(-50%, -50%); pointer-events: none; }
+.formtimelinetip { position: absolute; top: -6px; padding: 4px 8px; border-radius: 6px; background: var(--ink, #111); color: var(--surface);
+  font-size: .8rem; white-space: nowrap; pointer-events: none; transform: translateY(-100%); unicode-bidi: isolate; }
+@media (max-width: 400px) { .formtimelinetip { white-space: normal; max-width: 100%; } }
