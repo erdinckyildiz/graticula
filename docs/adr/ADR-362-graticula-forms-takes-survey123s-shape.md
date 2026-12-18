@@ -288,6 +288,51 @@ with the row names and the sticky edge has a line, and the Turkish sentences quo
 there is more to the right, the row names sitting a little above their radios, and a row's error being part of every
 radio's name.
 
+### 5.8 Undo and Redo *(step 5c, 2026-12-18)*
+
+Survey123's web designer gained undo and redo in July 2026 (gap list, Design). The designer here had one step of undo,
+offered only after a delete. Its top bar now has **Undo** and **Redo** beside Save, and Ctrl+Z and Ctrl+Y (or
+Ctrl+Shift+Z) do the same outside a text box; inside one they stay the box's own, taking back what was typed in it, as
+every text box does. Every change is remembered, up to a hundred, as the form it was before; typing in one box is one
+change until the typing pauses, or an undo would take back a letter. The chosen card stays at its place in the form,
+and the panel the author was on stays open. The history lasts while the designer is open: it is not saved with the
+form, and Save does not clear it. The delete's own Undo link is kept beside the line that says what was deleted, and it
+is the same history: it takes back the delete as the bar's Undo would, so Redo deletes it again. Undoing back to the
+form as it was last saved says *Saved* and turns Save off again.
+
+**Reviews.** UX review 37 (2026-12-18) sent this back with three major findings and five minor ones, all verified on the
+fixture and fixed:
+
+- In the Type select, Ctrl+Z went to the browser, whose undo reached into the label box the author was not looking
+  at. A select has no undo of its own, so the designer's is used there now, and in a checkbox or a slider.
+- Ctrl+Z on a card dropped the focus to the top of the page. It now stays on the chosen card.
+- The delete's link kept a history of its own. Its restore counted as a new change, so the bar's Undo deleted the
+  question again.
+- Undoing everything still said *Unsaved changes*.
+- In Turkish at 390 px, Save wrapped away from its neighbours. The buttons are now one group; on a phone Undo and Redo
+  show only their arrows and keep their names for a screen reader.
+- Undo and Redo looked as heavy as Publish. They are now quiet buttons with arrows.
+- On a non-Latin keyboard layout the shortcut did nothing. It now falls back to the key's position.
+- Two undos in a row said the same sentence, which a screen reader may not read a second time.
+
+**One part of the last finding was not taken.** The review asked that each undo name its change ("Undone: Label of
+Number changed"). That needs a name at every place the designer changes the form, about forty, and a wrong name is
+worse than none. The sentence instead says how many changes are left ("One change undone. 2 more can be undone."), so
+two undos in a row are two different sentences. Review 38 accepted this; naming each change waits for the backlog.
+
+Review 38, the second round, passed it, with every first-round finding measured as fixed. It found three more minor
+things, and all three were fixed:
+
+- The delete line was English in every language ("Soru deleted."), which the catalog had never held, because the
+  extractor skips a lone lower-case word beside a value. It is now a whole sentence.
+- Ctrl+Z in a panel control sent the focus to the card. It now stays on the same control when that control is still
+  there.
+- Undo, Redo and Save sat in the bar beside the error when the form could not be read. They are now hidden until a
+  form is read.
+
+Two points are open: whether NVDA reads the new sentences, and whether the Arabic count wants the dual. Neither was
+measured.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.

@@ -8353,6 +8353,17 @@ th.tick .tickword { display: none; }
 #fdTitle:focus { outline: none; }
 .fdbar .fill { flex: 1; }
 .fdback { font-size: 13px; width: 100%; }
+/* ADR-362 §5.8: the buttons stay one group in one order; the state line wraps, not Save away from its neighbours. */
+.fdacts { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-inline-start: auto; }
+.fdhist { display: flex; gap: 8px; margin-inline-end: 8px; }
+.fdhist button { display: inline-flex; align-items: center; gap: 6px; }
+.fdhist svg { width: 16px; height: 16px; flex: none; }
+[dir="rtl"] .fdhist svg { transform: scaleX(-1); }
+@media (max-width: 480px) {
+  /* A phone keeps the arrows and reads the word: the name is still the button's. */
+  .fdhistword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fdhist button { min-width: 44px; justify-content: center; }
+}
 .fdstate { font-size: 13px; color: var(--muted); }
 .fdstate.dirty { color: var(--warn); font-weight: 600; }
 .fdsayline { display: flex; align-items: center; gap: 10px; min-height: 30px; margin: 2px 0 8px; }

@@ -3294,8 +3294,21 @@
       <h1 id="fdTitle" tabindex="-1">Form designer</h1>
       <span class="fill"></span>
       <span id="fdState" class="fdstate" role="status"></span>
-      <button type="button" class="primary" id="fdSave" disabled>Save</button>
-      <button type="button" id="fdPublish" aria-describedby="fdPublishWhy" hidden>Publish…</button>
+      <!-- ADR-362 §5.8: Undo and Redo over every change, Ctrl+Z and Ctrl+Y outside a text box. -->
+      <span class="fdacts">
+        <span class="fdhist">
+          <button type="button" class="ghost" id="fdHistUndo" aria-keyshortcuts="Control+Z" title="Ctrl+Z" disabled><svg
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span
+            class="fdhistword">Undo</span></button>
+          <button type="button" class="ghost" id="fdHistRedo" aria-keyshortcuts="Control+Y" title="Ctrl+Y" disabled><svg
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true" focusable="false"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg><span
+            class="fdhistword">Redo</span></button>
+        </span>
+        <button type="button" class="primary" id="fdSave" disabled>Save</button>
+        <button type="button" id="fdPublish" aria-describedby="fdPublishWhy" hidden>Publish…</button>
+      </span>
       <span id="fdPublishWhy" class="sr-only">Opens the form's page with what publishing does, for confirming.</span>
     </div>
     <div id="fdLive" class="fdlive" hidden></div>

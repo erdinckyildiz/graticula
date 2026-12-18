@@ -440,6 +440,9 @@ async function showFormDesigner(id) {
   $("fdPanel").innerHTML = "";
   $("fdProblems").hidden = true;
   $("fdSays").textContent = "";
+  // No form, nothing to undo, save or publish: the bar's buttons wait for one (review 38).
+  document.querySelector("#view-formdesign .fdacts").hidden = true;
+  $("fdState").textContent = "";
 
   let read;
   try {
@@ -448,6 +451,7 @@ async function showFormDesigner(id) {
     $("fdCanvas").innerHTML = `<p class="bad-inline">${h(e.message || e)}</p>`;
     return;
   }
+  document.querySelector("#view-formdesign .fdacts").hidden = false;
   if (!/\/item\/[^/]+\/design/.test(location.pathname)) return;
 
   const kept = fdKept.get(read.id || id);
@@ -464,6 +468,13 @@ async function showFormDesigner(id) {
     publishedNames: new Set((read.publication?.layers || []).flatMap(l => [...Object.keys(l.columns || {}),
       ...(l.location ? [l.location] : []), ...(l.attachments || [])])),
     model: JSON.parse(kept || JSON.stringify(read.model)),
+    // ADR-362 §5.8: the form as it was before each change, and as it was before each undo.
+    past: [],
+    future: [],
+    shown: kept || JSON.stringify(read.model),
+    lastFrom: null,
+    lastAt: 0,
+    saved: null,
     dirty: !!kept,
     selected: null,
     tab: "add",
@@ -480,10 +491,15 @@ async function showFormDesigner(id) {
   fdSheetMade("choices", ["list_name", "name", "label"]);
   fdSheetMade("settings", ["form_title"]);
   if (!fdSheet("settings").rows.length) fdSheet("settings").rows.push([]);
+  // The history starts from the form as the designer holds it, its missing sheets made.
+  fdState.shown = JSON.stringify(fdState.model);
+  // The form as the server holds it: undoing back to it is back to saved. Unknown when the tab kept unsaved changes.
+  fdState.saved = kept ? null : fdState.shown;
 
   $("fdTitle").textContent = fdState.title;
   document.title = `${fdState.title} · Designer`;
   fdDrawBar();
+  fdDrawHistory();
   fdDrawNotices();
   fdDrawCanvas();
   fdSelectTab(fdState.published ? "preview" : "add", false);
@@ -537,8 +553,10 @@ function fdDrawNotices() {
 /** Marks the form changed: kept for this tab, Save offered, and checked again shortly. */
 function fdChanged(redrawCanvas = true, keepUndo = false) {
   if (!keepUndo) fdState.undo = null;
-  fdState.dirty = true;
-  fdKept.set(fdState.id, JSON.stringify(fdState.model));
+  const now = JSON.stringify(fdState.model);
+  fdState.dirty = now !== fdState.saved;
+  fdRecord(now);
+  fdKept.set(fdState.id, now);
   fdDrawBar();
   if (redrawCanvas) fdDrawCanvas();
   fdScheduleCheck(700);
@@ -1407,13 +1425,15 @@ async function fdSave() {
   const button = $("fdSave");
   button.disabled = true;
   fdSay("Saving…");
+  const body = JSON.stringify(state.model);
   try {
     const saved = await api(`/admin/forms/${encodeURIComponent(state.id)}/model`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(state.model),
+      body,
     });
     if (fdState !== state) return;
+    state.saved = body;
     state.dirty = false;
     state.changedSincePublished = !!saved?.changedSincePublished;
     fdKept.delete(state.id);
@@ -1443,7 +1463,9 @@ window.addEventListener("beforeunload", event => {
 /** Deletes a question or a whole group, says what went, and offers it back once (the UX review of 2026-11-09). */
 function fdDeleteWithUndo(node, name) {
   const inside = node.children ? fdWalk(node).length : 0;
-  const said = inside ? `${name} and the ${inside} ${inside === 1 ? "question" : "questions"} in it deleted.` : `${name} deleted.`;
+  // Whole sentences through the catalog: the name is the author's and stays as written (review 38).
+  const said = !inside ? fdT("{0} was deleted.", name) : inside === 1 ? fdT("{0} and the one question in it deleted.", name)
+    : fdT("{0} and the {1} questions in it deleted.", name, inside);
   const all = fdWalk(fdTree());
   const at = all.findIndex(n => n.row === node.row);
   fdRemember(said, at);
@@ -1473,11 +1495,81 @@ function fdPick(row, tab = "edit") {
 /** The card of a row, its pick button, for focus. */
 const fdCardButton = row => row ? $("fdCanvas").querySelector(`[data-fd-key="${fdKey(row)}"] [data-fd-act="pick"]`) : null;
 
+// ------------------------------------------------------------------------------------------- undo and redo (§5.8)
+
+/** The most changes Undo goes back through. */
+const FD_HISTORY = 100;
+
+/**
+ * Remembers the form as it was before a change. Typing in one box is one change until the typing pauses, or Undo
+ * would take back a letter at a time; anything else is a change of its own.
+ */
+function fdRecord(now) {
+  if (now === fdState.shown) return;
+  const from = document.activeElement?.matches?.("#fdPanel input[type=text], #fdPanel textarea, #fdPanel input:not([type])")
+    ? document.activeElement.id || document.activeElement.dataset.fdChoiceCell || "text" : null;
+  const typing = from && from === fdState.lastFrom && Date.now() - fdState.lastAt < 1500;
+  if (!typing) {
+    fdState.past.push(fdState.shown);
+    if (fdState.past.length > FD_HISTORY) fdState.past.shift();
+  }
+  fdState.future = [];
+  fdState.shown = now;
+  fdState.lastFrom = from;
+  fdState.lastAt = Date.now();
+  fdDrawHistory();
+}
+
+function fdDrawHistory() {
+  const undo = $("fdHistUndo");
+  const redo = $("fdHistRedo");
+  if (!undo || !redo) return;
+  undo.disabled = !fdState.past.length || fdState.published;
+  redo.disabled = !fdState.future.length || fdState.published;
+}
+
+/** Goes one change back (-1) or forward (1), keeping the chosen card where it was in the form if it is still there. */
+function fdHistoryStep(step) {
+  const from = step < 0 ? fdState.past : fdState.future;
+  const to = step < 0 ? fdState.future : fdState.past;
+  if (!from.length) return false;
+  const at = fdState.selected ? fdWalk(fdTree()).findIndex(n => n.row === fdState.selected) : -1;
+  // A card's button is drawn again, and a focus left on it would fall to the page's top.
+  const onCanvas = $("fdCanvas")?.contains(document.activeElement);
+  // A control in the panel is drawn again too; the author goes on from the same one if it is still there (review 38).
+  const inPanel = $("fdPanel")?.contains(document.activeElement) ? document.activeElement.id : "";
+  to.push(fdState.shown);
+  fdState.shown = from.pop();
+  fdState.model = JSON.parse(fdState.shown);
+  fdState.lastFrom = null;
+  fdState.undo = null;
+  const nodes = fdWalk(fdTree());
+  fdState.selected = at >= 0 ? (nodes[Math.min(at, nodes.length - 1)]?.row || null) : null;
+  fdState.dirty = fdState.shown !== fdState.saved;
+  if (fdState.dirty) fdKept.set(fdState.id, fdState.shown); else fdKept.delete(fdState.id);
+  fdDrawBar();
+  fdDrawCanvas();
+  fdSelectTab(fdState.tab === "edit" && !fdState.selected ? "add" : fdState.tab, false);
+  fdScheduleCheck(700);
+  fdDrawHistory();
+  const again = inPanel && $(inPanel);
+  if (again && $("fdPanel").contains(again)) again.focus();
+  else if (onCanvas || document.activeElement === document.body) {
+    (fdCardButton(fdState.selected) || $("fdCanvas")?.querySelector('[data-fd-act="pick"]') || $("fdTitle"))?.focus();
+  }
+  // How many are left, so two undos in a row are two different sentences and both are read out.
+  const left = from.length;
+  fdSay(step < 0
+    ? (left ? fdT("One change undone. {0} more can be undone.", left) : "One change undone. Nothing more can be undone.")
+    : (left ? fdT("One change redone. {0} more can be redone.", left) : "One change redone. Nothing more can be redone."));
+  return true;
+}
+
 // ------------------------------------------------------------------------------------------------- undo (one step)
 
 /** Remembers the form before a delete, so the delete can be taken back from the line that says it happened. */
 function fdRemember(said, at) {
-  fdState.undo = { model: JSON.stringify(fdState.model), said, at };
+  fdState.undo = { said, at };
 }
 
 function fdUndoOffer(undo) {
@@ -1494,14 +1586,20 @@ document.addEventListener("click", event => {
   if (!t) return;
 
   if (t.id === "fdSave") { fdSave(); return; }
+  if (t.id === "fdHistUndo" || t.id === "fdHistRedo") {
+    fdHistoryStep(t.id === "fdHistUndo" ? -1 : 1);
+    // The button stays where the focus was, unless it has nothing more to do.
+    if (t.disabled) $(t.id === "fdHistUndo" ? "fdHistRedo" : "fdHistUndo")?.focus();
+    return;
+  }
   if (t.id === "fdPublish") { formPublishOnOpen = true; navigateTo(`#/item/${encodeURIComponent(fdState.id)}`); return; }
   if (t.id === "fdUndo" && fdState.undo) {
-    fdState.model = JSON.parse(fdState.undo.model);
+    // The bar's Undo, said here as what it takes back: one history, so Redo deletes it again (ADR-362 §5.8).
     const { said, at } = fdState.undo;
-    fdState.undo = null;
+    if (!fdHistoryStep(-1)) return;
     // Back where it was, chosen, and focused: the thing that came back is the thing the person is looking for.
     fdState.selected = fdWalk(fdTree())[at]?.row || null;
-    fdChanged();
+    fdDrawCanvas();
     fdSelectTab(fdState.selected ? "edit" : "add", false);
     fdSay(`Undone: ${said}`);
     fdCardButton(fdState.selected)?.focus();
@@ -1810,6 +1908,22 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
     fdDeleteWithUndo(node, name);
   }
+});
+
+/**
+ * Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) undo and redo the designer's changes — except in a text box, where they are the
+ * box's own, taking back what was typed in it, as every text box does.
+ */
+document.addEventListener("keydown", event => {
+  if (!fdState || !$("view-formdesign")?.classList.contains("on") || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const key = /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : (/^Key([ZY])$/.exec(event.code)?.[1] || "").toLowerCase();
+  if (key !== "z" && key !== "y") return;
+  // A text box takes back its own typing; a select, a checkbox or a slider has no undo of its own, so the designer's is used.
+  if (event.target instanceof Element && event.target.matches(
+    "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]), textarea, [contenteditable]")) return;
+  if (!$("view-formdesign").contains(document.activeElement) && document.activeElement !== document.body) return;
+  event.preventDefault();
+  fdHistoryStep(key === "y" || event.shiftKey ? 1 : -1);
 });
 
 /** Arrow keys move between the panel's tabs, as a tab list's do. */
