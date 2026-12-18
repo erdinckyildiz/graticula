@@ -37199,6 +37199,20 @@ function formQuestions(form) {
   return out;
 }
 
+/** A repeat's label as the form gives it (its table's tab on Data), else the name it was published under. */
+function formRepeatLabel(form, name, fallback) {
+  let found = null;
+  const walk = body => {
+    for (const node of body || []) {
+      if (found) return;
+      if (node.kind === "repeat" && node.name === name) found = node;
+      else if (node.body) walk(node.body);
+    }
+  };
+  walk(form?.root?.body);
+  return formLabel(found?.labels, form, "") || fallback || name;
+}
+
 /** A label in the form's default language, then any language it has, then the name. */
 function formLabel(labels, form, fallback) {
   const all = labels || {};
@@ -37694,11 +37708,11 @@ const FORM_CHOICE_TYPES = new Set(["select_one", "select_multiple"]);
 const FORM_NUMBER_TYPES = new Set(["integer", "decimal", "range"]);
 
 /**
- * Results (§5.7): how many answers, the latest twenty from the top layer, and a summary per question — counts per choice,
+ * Results (§5.7): how many answers, a page of them in a table (ADR-362 §5.10), and a summary per question — counts per choice,
  * and the lowest, highest and average of a number. Read from the layer with the owner's token, as Data reads it; for a
  * reader who does not manage the form, from what they may query — the layer, else the form's Inbox view (formReaderSource).
  *
- * <b>Two tabs since ADR-353</b>, as Survey123 splits them: the count, the filter, the download, the map, the latest and
+ * <b>Two tabs since ADR-353</b>, as Survey123 splits them: the count, the filter, the download, the map, the table and
  * the reports are Data's (`docFormResults`); the summary per question is Analyze's (`docFormAnalyze`). One reading draws
  * both, so the filter set on Data is the one Analyze counts by.
  */
@@ -37764,17 +37778,14 @@ async function drawFormResults() {
   const query = params => api(`${url}/query?${new URLSearchParams({ f: "json", where, ...params })}`);
   const summarised = asked.filter(q => FORM_CHOICE_TYPES.has(q.type) || FORM_NUMBER_TYPES.has(q.type));
   const index = String(top.url).slice(String(top.url).lastIndexOf("/") + 1);
-  const dataPage = `${servicePage(pub.service, "hosted")}?tab=data&layer=${encodeURIComponent(index)}`;
 
   let all;
   let count;
-  let latest;
   let stats;
   try {
-    [all, count, latest, ...stats] = await Promise.all([
+    [all, count, ...stats] = await Promise.all([
       where === "1=1" ? null : api(`${url}/query?${new URLSearchParams({ f: "json", where: "1=1", returnCountOnly: "true" })}`),
       query({ returnCountOnly: "true" }),
-      query({ outFields: "*", returnGeometry: "false", orderByFields: "objectid DESC", resultRecordCount: "20" }),
       ...summarised.map(q => FORM_CHOICE_TYPES.has(q.type)
         ? query({ groupByFieldsForStatistics: columns[q.name],
             outStatistics: JSON.stringify([{ statisticType: "count", onStatisticField: "objectid", outStatisticFieldName: "n" }]) })
@@ -37794,9 +37805,7 @@ async function drawFormResults() {
   const filtered = where !== "1=1";
   // What the download takes: the submissions the filter keeps, each with its repeats' answers (ADR-107 §8).
   f.exportWhere = filtered ? { layer: index, where } : null;
-  const rows = latest?.features || [];
   const drawn = top.geometryType && formGeometryWord(top.geometryType) !== "table without a location";
-  const when = a => Number.isFinite(a?.created_date) ? imcWhen(a.created_date) : "";
   const others = (pub.layers || []).filter(l => l.repeat);
 
   const summaryHtml = (q, answer) => {
@@ -37806,7 +37815,7 @@ async function drawFormResults() {
       const a = features[0]?.attributes || {};
       const answered = Number(a.s_count) || 0;
       const fmt = formNumber;
-      return `<section class="formsum" data-question="${h(q.name)}"><h6>${h(label)}</h6>${answered
+      return `<section class="formsum" data-question="${h(q.name)}"><h6 translate="no">${h(label)}</h6>${answered
         ? `<dl class="facts2 formnumbers"><dt>Answered</dt><dd>${num(answered)}</dd><dt>Lowest</dt><dd>${fmt(a.s_min)}</dd>
             <dt>Highest</dt><dd>${fmt(a.s_max)}</dd><dt>Average</dt><dd>${fmt(a.s_avg)}</dd></dl>`
         : `<p class="hint">No answers yet.</p>`}</section>`;
@@ -37823,9 +37832,9 @@ async function drawFormResults() {
       const names = q.type === "select_multiple" ? String(value).split(/[,\s]+/).filter(Boolean) : [String(value)];
       for (const name of names) counts.set(name, (counts.get(name) || 0) + n);
     }
-    return `<section class="formsum" data-question="${h(q.name)}"><h6>${h(label)}</h6>
+    return `<section class="formsum" data-question="${h(q.name)}"><h6 translate="no">${h(label)}</h6>
       <table class="formchoices"><thead><tr><th scope="col">Choice</th><th scope="col" class="num">Answers</th><th scope="col"><span class="sr-only">Proportion</span></th></tr></thead>
-      <tbody>${[...counts].map(([name, n]) => `<tr><td>${h(labels.get(name) || name)}</td><td class="num">${num(n)}</td>
+      <tbody>${[...counts].map(([name, n]) => `<tr><td translate="no">${h(labels.get(name) || name)}</td><td class="num">${num(n)}</td>
         <td><div class="formbar" role="img" aria-label="${h(labels.get(name) || name)}: ${num(n)} of ${num(total)}"><div class="formbarfill"
           style="width: ${total ? Math.round(1000 * n / total) / 10 : 0}%"></div></div>${
           total ? `<span class="hint formpct">${Math.round(100 * n / total)}%</span>` : ""}</td></tr>`).join("")}
@@ -37836,38 +37845,59 @@ async function drawFormResults() {
   // 700 pixels apart at 1280 and a thousand on a phone (UX review of ADR-301 §5.8, 2026-11-17). Survey123 puts its
   // Report action on the table's own toolbar for the same reason.
   const reportSection = `<section id="formReports" class="formreports" aria-labelledby="formReportsHead"><h5 id="formReportsHead">Reports</h5><p class="hint">Reading the report templates…</p></section>`;
+  // <b>Data is laid out as Survey123's (ADR-362 §5.10)</b>: one toolbar, the map over the table with a splitter between
+  // them, a tab per table, and the chosen submission in a panel at the end. Filter and Export open under the toolbar.
+  const filterOpen = f.filterOpen ?? filtered;
+  const mapViewer = throughLayer && pub.service ? `/studio/webmap.html?service=${encodeURIComponent(`hosted/${pub.service}`)}` : "";
+  const tables = throughLayer ? [top, ...others] : [top];
+  f.tab = tables.some(l => (l.repeat || "") === (f.tab || "")) ? (f.tab || "") : "";
+  f.formView ??= true;
+  f.data = { url, where, asked, columns, total, everything, top, tables, owns };
   box.innerHTML = `
     <h4 id="formResultsHead">Results</h4>
     ${sourceSays ? `<p id="formResultsSource" class="hint">${h(sourceSays)}</p>` : ""}
-    <p id="formResultCount"><b>${num(total)}</b> ${filtered ? `of ${num(everything)} ${everything === 1 ? "submission matches" : "submissions match"} the filter`
-      : total === 1 ? "submission" : "submissions"}${everything && throughLayer
-      ? ` · <a href="${dataPage}">Open all ${num(everything)} in Data</a>` : ""}</p>
-    ${everything ? formFilterMarkup(filter, asked, f.form) : ""}
-    ${everything && (owns || f.mayExport) ? formExportMarkup(everything, filtered ? total : null) : ""}
-    ${total && drawn ? `<div id="formMap" class="formmap" role="region" aria-label="${h(`${num(Math.min(total, FORM_MAP_LIMIT))} submissions on a map`)}"
-        aria-describedby="formMapHow"></div>
-      <p class="hint" id="formMapHow">Choose a point to see its answers. Zoom with Ctrl and the wheel, or with two fingers on a
-        phone.${total > FORM_MAP_LIMIT ? ` The map shows the latest ${num(FORM_MAP_LIMIT)}.` : ""}</p>
-      <div id="formMapCard" class="formmapcard" role="status" aria-live="polite"></div>` : ""}
+    <div class="formdatabar">
+      <span class="formbargroup"><button type="button" class="ghost" id="formRefresh">Refresh</button>
+      ${everything ? `<button type="button" class="ghost formdisclose" id="formFilterOpen" aria-expanded="${filterOpen}" aria-controls="formFilterBox">${
+        filtered ? "Filter (on)" : "Filter"}</button>` : ""}</span>
+      <span class="formbargroup">${total ? `<button type="button" class="ghost" id="formReportJump">Report</button>` : ""}
+      ${everything && (owns || f.mayExport) ? `<button type="button" class="ghost formdisclose" id="formExportOpen" aria-expanded="${!!f.exportOpen}" aria-controls="formExportBox">Export</button>` : ""}
+      ${total && drawn ? `<button type="button" class="ghost" id="formMapToggle" aria-controls="formMapPart" aria-expanded="${!f.mapHidden}">${f.mapHidden ? "Show the map" : "Hide the map"}</button>` : ""}
+      ${mapViewer && everything ? `<a class="ghostlink" id="formMapViewer" href="${h(mapViewer)}" data-keep>Open in Map Viewer</a>` : ""}</span>
+      ${total ? `<span class="formbargroup"><label class="formswitch"><input type="checkbox" role="switch" id="formFormView"${f.formView ? " checked" : ""}><span>Form view</span></label></span>` : ""}
+      <p id="formResultCount">${filtered ? `Submissions the filter keeps: ${num(total)} of ${num(everything)}` : `Submissions: ${num(total)}`}</p>
+    </div>
+    ${everything ? `<div id="formFilterBox"${filterOpen ? "" : " hidden"}>${formFilterMarkup(filter, asked, f.form)}</div>` : ""}
+    ${everything && (owns || f.mayExport) ? `<div id="formExportBox"${f.exportOpen ? "" : " hidden"}>${formExportMarkup(everything, filtered ? total : null)}</div>` : ""}
     ${total === 0 ? `<p class="hint" id="formResultsNone">${filtered ? "No submission matches the filter." : f.source?.via === "inbox"
       // Through the Inbox, none here is not none sent: the form may have answers that are not this reader's.
       ? "The Inbox gives you no submissions yet. When one is meant for you, it appears here."
-      : "No answers yet. When someone sends the form, the latest appear here with a summary per question."}</p>` : `
-      <h5>Latest submissions</h5>
-      <div class="widetable" tabindex="0" role="region" aria-label="Latest submissions"><table class="formresults" id="formLatest">
-        <thead><tr>${formReportPickHead(rows)}<th scope="col">Sent</th>${asked.map(q => `<th scope="col"${FORM_NUMBER_TYPES.has(q.type) ? ' class="num"' : ""}>${
-          h(formLabel(q.labels, f.form, q.name))}</th>`).join("")}</tr></thead>
-        <tbody>${rows.map(r => `<tr>${formReportPickCell(r.attributes, when(r.attributes))}<td>${h(when(r.attributes))}</td>${asked.map(q => {
-          const shown = formValueShown(q, r.attributes?.[columns[q.name]], f.form);
-          // The cell is cut short at a width; its whole value is in its title.
-          return `<td${FORM_NUMBER_TYPES.has(q.type) ? ' class="num"' : ""}${shown.length > 24 ? ` title="${h(shown)}"` : ""}>${h(shown)}</td>`;
-        }).join("")}</tr>`).join("")}</tbody>
-      </table></div>
-      ${total > rows.length ? `<p class="hint">The latest ${num(rows.length)} of ${num(total)}.</p>` : ""}
-      ${reportSection}`}
-    ${others.length && throughLayer ? `<p class="hint">Answers to repeats are in their own related ${others.length === 1 ? "table" : "tables"}: ${others.map(l =>
-      `<a href="${servicePage(pub.service, "hosted")}?tab=data&layer=${encodeURIComponent(String(l.url).slice(String(l.url).lastIndexOf("/") + 1))}">${h(l.name)}</a>`).join(", ")}.</p>` : ""}
-    ${total === 0 ? reportSection : ""}`;
+      : "No answers yet. When someone sends the form, they appear here in a table, on a map and one by one."}</p>${reportSection}` : `
+    <div class="formdata">
+      <div class="formdatamain">
+        ${drawn ? `<div id="formMapPart"${f.mapHidden ? " hidden" : ""}>
+          <div id="formMap" class="formmap" role="region" style="--formmap-h:${f.mapHeight || 320}px"
+            aria-label="${h(`${num(Math.min(total, FORM_MAP_LIMIT))} submissions on a map`)}" aria-describedby="formMapHow"></div>
+          <div class="formsplit" id="formSplit" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="formMap"
+            aria-label="The map's height" aria-valuemin="${FORM_MAP_MIN}" aria-valuemax="${FORM_MAP_MAX}" aria-valuenow="${f.mapHeight || 320}"
+            aria-valuetext="${h(`${f.mapHeight || 320} pixels`)}"><span aria-hidden="true"></span></div>
+          <div class="formsplitbtns"><button type="button" class="ghost formicon" data-form-map-step="-120" aria-label="Make the map shorter"${(f.mapHeight || 320) <= FORM_MAP_MIN ? " disabled" : ""}>${FORM_ICON_UP}</button><button
+            type="button" class="ghost formicon" data-form-map-step="120" aria-label="Make the map taller"${(f.mapHeight || 320) >= FORM_MAP_MAX ? " disabled" : ""}>${FORM_ICON_DOWN}</button></div>
+          <p class="hint" id="formMapHow">Choose a point to open its submission. Zoom with Ctrl and the wheel, or with two fingers on a
+            phone.${total > FORM_MAP_LIMIT ? ` The map shows the latest ${num(FORM_MAP_LIMIT)}.` : ""}</p>
+        </div>` : ""}
+        ${tables.length > 1 ? `<div class="formtabs" role="tablist" aria-label="Tables">${tables.map(l => {
+          const key = l.repeat || "";
+          const on = key === f.tab;
+          return `<button type="button" role="tab" id="formTab-${h(key || "top")}" data-form-tab="${h(key)}" aria-controls="formTableWrap"
+            aria-selected="${on}" tabindex="${on ? 0 : -1}"><bdi translate="no">${h(key ? formRepeatLabel(f.form, key, l.name) : (f.form?.title || f.doc?.title || l.name))}</bdi></button>`;
+        }).join("")}</div>` : ""}
+        <div id="formTableWrap"><p class="hint">Reading the submissions…</p></div>
+        <p class="sr-only" id="formTableSays" role="status" aria-live="polite"></p>
+      </div>
+      <aside id="formRecord" class="formrecord" aria-labelledby="formRecordHead" hidden></aside>
+    </div>
+    ${reportSection}`}`;
   analyze.hidden = false;
   analyze.innerHTML = `
     <h4 id="formAnalyzeHead" tabindex="-1">Analyze</h4>
@@ -37878,8 +37908,15 @@ async function drawFormResults() {
       : summarised.length ? `<div class="formsums">${summarised.map((q, i) => summaryHtml(q, stats[i])).join("")}</div>`
       : `<p class="hint">This form has no choice or number question to count; its answers are on Data.</p>`}`;
   formFilterFollows(asked, f.form);
+  if (tables.length > 1 && $("formTableWrap")) {
+    $("formTableWrap").setAttribute("role", "tabpanel");
+    $("formTableWrap").setAttribute("aria-labelledby", `formTab-${f.tab || "top"}`);
+  }
+  const rows = total ? await formDrawTable(f) : [];
+  if (formHere !== f) return;
   formDrawReports(f, rows);
-  if (total && drawn) formDrawMap(url, where);
+  if (total && drawn && !f.mapHidden) formDrawMap(url, where);
+  if (total && f.recordId != null && f.formView) formOpenRecord(f, f.recordId, { quiet: true });
 }
 
 /** The periods Overview's counts are read over (ADR-362 §5.5): presets, as Survey123's Overview has them. */
@@ -37980,6 +38017,10 @@ async function drawFormMetrics(f, url, says = "", announce = false) {
 
 /** The most submissions the results map draws, the latest first. */
 const FORM_MAP_LIMIT = 2000;
+/** How many rows Data's table shows at once, and the map's height range in pixels (ADR-362 §5.10). */
+const FORM_PAGE = 25;
+const FORM_MAP_MIN = 160;
+const FORM_MAP_MAX = 720;
 
 /** A text as a SQL string literal, its apostrophes doubled — the where is parsed by the server, never passed through. */
 const formSql = v => `'${String(v).replace(/'/g, "''")}'`;
@@ -38037,7 +38078,7 @@ function formFilterMarkup(filter, asked, form) {
       <button type="submit" class="primary">Apply</button>
       <button type="button" id="formFilterClear"${Object.values(filter).some(Boolean) ? "" : " disabled"}>Clear</button>
     </div>
-    <p class="hint">The count, the latest, the summary and the map follow the filter.</p>
+    <p class="hint">The count, the table, the summary and the map follow the filter.</p>
   </fieldset></form>`;
 }
 
@@ -38124,6 +38165,8 @@ async function formExport(button) {
 
 /** The map of the submissions the filter selects, over OpenStreetMap, the latest first. */
 let formMap = null;
+/** Shows a submission chosen elsewhere on the map (`null` for none); set once the map is drawn. */
+let formMapChoose = () => {};
 async function formDrawMap(url, where) {
   const box = $("formMap");
   if (!box || !await loadOpenLayers() || !document.body.contains(box)) return;
@@ -38171,41 +38214,436 @@ async function formDrawMap(url, where) {
   for (const [selector, name] of [[".ol-zoom-in", "Zoom in"], [".ol-zoom-out", "Zoom out"]]) box.querySelector(selector)?.setAttribute("aria-label", name);
   if (source.getFeatures().length) formMap.getView().fit(source.getExtent(), { padding: [30, 30, 30, 30], maxZoom: 17 });
 
-  // A point chosen shows its answers under the map, as Survey123's Data tab opens a record from its map.
-  formMap.on("singleclick", async event => {
-    const hit = formMap.forEachFeatureAtPixel(event.pixel, one => one, { hitTolerance: 6 });
-    chosen = hit || null;
+  // A point chosen opens its submission, as Survey123's Data tab opens a record from its map; a row chosen in the table
+  // is shown here, and brought into view when it is outside it.
+  formMapChoose = (id, bring) => {
+    chosen = id == null ? null : source.getFeatureById(id) || source.getFeatures().find(one => one.get("objectid") === id) || null;
     layer.changed();
-    const card = $("formMapCard");
-    if (!card) return;
-    if (!hit) { card.innerHTML = ""; return; }
-    card.innerHTML = `<p class="hint">Reading that submission…</p>`;
-    await formMapCard(url, hit.getId() ?? hit.get("objectid"));
+    if (!chosen || !bring) return;
+    const extent = formMap.getView().calculateExtent(formMap.getSize());
+    const at = chosen.getGeometry().getExtent();
+    if (!ol.extent.containsExtent(extent, at)) formMap.getView().animate({ center: ol.extent.getCenter(at), duration: 250 });
+  };
+  if (formHere?.recordId != null) formMapChoose(formHere.recordId, false);
+  formMap.on("singleclick", event => {
+    const hit = formMap.forEachFeatureAtPixel(event.pixel, one => one, { hitTolerance: 6 });
+    if (!hit || !formHere) return;
+    formOpenRecord(formHere, Number(hit.getId() ?? hit.get("objectid")), { from: "map" });
   });
 }
 
-/** The answers of one submission under the map: when it was sent and what it says, by the form's own labels. */
-async function formMapCard(url, objectId) {
-  const f = formHere;
-  const card = $("formMapCard");
-  const top = (f?.read.publication?.layers || []).find(l => !l.repeat);
-  if (!card || !top || objectId === undefined || objectId === null) return;
+/** The record panel's arrows and its close, drawn as the designer's toolbar draws its own; the arrows turn with the page. */
+const FORM_ICON_PREV = `<svg class="flip" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const FORM_ICON_NEXT = `<svg class="flip" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const FORM_ICON_UP = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m3 10 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const FORM_ICON_DOWN = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const FORM_ICON_CLOSE = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+
+/**
+ * Data's table (ADR-362 §5.10): one page of the chosen table, sorted by the column the reader chose, newest first until
+ * they choose one. The submissions' own table carries the report tick boxes and opens a submission; a repeat's table
+ * lists its rows. Answers the top table's rows, for Reports to keep its choice by, and `null` for a repeat's.
+ */
+async function formDrawTable(f, { says = "", keep = "" } = {}) {
+  const d = f.data;
+  const wrap = $("formTableWrap");
+  if (!d || !wrap) return [];
+  const key = f.tab || "";
+  const layer = d.tables.find(l => (l.repeat || "") === key) || d.top;
+  const repeat = !!layer.repeat;
+  const columns = layer.columns || {};
+  const asked = repeat
+    ? formQuestions(f.form).filter(q => q.repeat === layer.repeat && columns[q.name] && !FORM_NOT_ANSWERS.has(q.type)
+      && formLabel(q.labels, f.form, ""))
+    : d.asked;
+  // A repeat's rows are not filtered: the filter is on the submissions, and a row does not carry its submission's answers.
+  const url = repeat ? layer.url : d.url;
+  const where = repeat ? "1=1" : d.where;
+  f.pages ||= {};
+  f.sorts ||= {};
+  const sort = f.sorts[key] || { field: repeat ? "objectid" : "created_date", desc: true };
+  const page = f.pages[key] || 0;
+  let answer;
+  let counted;
+  wrap.setAttribute("aria-busy", "true");
+  try {
+    [answer, counted] = await Promise.all([
+      api(`${url}/query?${new URLSearchParams({ f: "json", where, outFields: "*", returnGeometry: "false",
+        orderByFields: `${sort.field} ${sort.desc ? "DESC" : "ASC"}${sort.field === "objectid" ? "" : `, objectid ${sort.desc ? "DESC" : "ASC"}`}`,
+        resultOffset: String(page * FORM_PAGE), resultRecordCount: String(FORM_PAGE) })}`),
+      repeat ? api(`${url}/query?${new URLSearchParams({ f: "json", where, returnCountOnly: "true" })}`) : null,
+    ]);
+  } catch (e) {
+    if (formHere !== f || !wrap.isConnected) return [];
+    wrap.removeAttribute("aria-busy");
+    wrap.innerHTML = `<p class="bad">The table could not be read: ${h(lowerFirst(e.message || String(e)))}</p>`;
+    return [];
+  }
+  if (formHere !== f || !wrap.isConnected || (f.tab || "") !== key) return repeat ? null : [];
+  wrap.removeAttribute("aria-busy");
+  const total = repeat ? Number(counted?.count) || 0 : d.total;
+  const rows = answer?.features || [];
+  // A page past the end (a submission deleted since) goes back to the first rather than showing an empty table.
+  if (!rows.length && page > 0) { f.pages[key] = 0; return formDrawTable(f, { says, keep }); }
+  const when = a => Number.isFinite(a?.created_date) ? imcWhen(a.created_date) : "";
+  const sent = !repeat || rows.some(r => Number.isFinite(r.attributes?.created_date));
+  // A column is sorted by its heading, a button; the order is the heading's aria-sort, and the arrow is for the eye.
+  // A question's heading is the author's words; Sent is ours, and is translated.
+  const head = (field, label, numeric, ours = false) => {
+    const on = sort.field === field;
+    return `<th scope="col"${numeric ? ' class="num"' : ""}${on ? ` aria-sort="${sort.desc ? "descending" : "ascending"}"` : ""}><button type="button"
+      class="formsort" data-form-sort="${h(field)}"><bdi${ours ? "" : ' translate="no"'}>${h(label)}</bdi><span class="formsortmark" aria-hidden="true">${on ? (sort.desc ? "▼" : "▲") : ""}</span></button></th>`;
+  };
+  // A row is named by its place and its first answer: several sent in the same minute are the ordinary case.
+  const firstAnswer = a => asked.map(q => formValueShown(q, a[columns[q.name]], f.form)).find(v => v !== "") || "";
+  const first = page * FORM_PAGE + 1;
+  const last = page * FORM_PAGE + rows.length;
+  wrap.innerHTML = !rows.length
+    ? `<p class="hint">${repeat ? "Nobody has added a row to this table yet." : "No submission matches the filter."}</p>`
+    : `<div class="widetable" tabindex="0" role="region" aria-label="${h(repeat ? formRepeatLabel(f.form, layer.repeat, layer.name) : "Submissions")}"><table class="formresults" id="formLatest">
+      <thead><tr>${repeat ? "" : formReportPickHead(rows)}${sent ? head("created_date", "Sent", false, true) : ""}${asked.map(q =>
+        head(columns[q.name], formLabel(q.labels, f.form, q.name), FORM_NUMBER_TYPES.has(q.type))).join("")}</tr></thead>
+      <tbody>${rows.map((r, i) => {
+        const a = r.attributes || {};
+        const id = Number(a.objectid);
+        const first = firstAnswer(a);
+        const opener = repeat ? h(when(a))
+          : `<button type="button" class="formopen" data-form-record="${id}" data-form-at="${page * FORM_PAGE + i + 1}" data-form-first="${h(first)}" aria-label="${h(first
+            ? `Open submission ${num(page * FORM_PAGE + i + 1)} of ${num(total)}: ${first}`
+            : `Open submission ${num(page * FORM_PAGE + i + 1)} of ${num(total)}`)}">${h(when(a) || `#${id}`)}</button>`;
+        return `<tr${repeat ? "" : ` data-form-row="${id}"`}${!repeat && id === f.recordId ? ' class="on"' : ""}>${repeat ? "" : formReportPickCell(a, when(a))}${
+          sent ? `<td>${opener}</td>` : ""}${asked.map(q => {
+          const shown = formValueShown(q, a[columns[q.name]], f.form);
+          // The cell is cut short at a width; its whole value is in its title.
+          return `<td translate="no"${FORM_NUMBER_TYPES.has(q.type) ? ' class="num"' : ""}${shown.length > 24 ? ` title="${h(shown)}"` : ""}>${h(shown)}</td>`;
+        }).join("")}</tr>`;
+      }).join("")}</tbody>
+    </table></div>
+    ${total > FORM_PAGE ? `<nav class="formpager" aria-label="${h(repeat ? `Pages of ${formRepeatLabel(f.form, layer.repeat, layer.name)}` : "Pages of submissions")}">
+      <button type="button" data-form-page="-1"${page ? "" : " disabled"}>Previous</button>
+      <span id="formPageAt">${num(first)}–${num(last)} of ${num(total)}</span>
+      <button type="button" data-form-page="1"${last < total ? "" : " disabled"}>Next</button>
+    </nav>` : ""}`;
+  if (keep) {
+    const again = wrap.querySelector(keep);
+    if (again && !again.disabled) again.focus();
+    else (wrap.querySelector("[data-form-page]:not([disabled])") || wrap.querySelector(".widetable"))?.focus();
+  }
+  if (says) $("formTableSays").textContent = says;
+  if (repeat) return null;
+  f.pageRows = rows.map(r => Number(r.attributes?.objectid));
+  formReportPicked();
+  return rows;
+}
+
+/** Picks one of Data's tables by its tab, as a tab list does: the tab takes the selection and its table is read. */
+async function formPickTab(f, key) {
+  if ((f.tab || "") === key) return;
+  f.tab = key;
+  for (const tab of document.querySelectorAll("[data-form-tab]")) {
+    const on = tab.dataset.formTab === key;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+  }
+  $("formTableWrap")?.setAttribute("aria-labelledby", `formTab-${key || "top"}`);
+  await formDrawTable(f);
+  if (formHere !== f) return;
+  const bar = document.querySelector("#formRecord .formrecordbar");
+  if (bar && f.recordId != null) bar.outerHTML = formRecordBar(f, f.recordId);
+  const rows = document.querySelectorAll("#formLatest tbody tr").length;
+  const name = document.querySelector(`[data-form-tab="${CSS.escape(key)}"]`)?.textContent.trim() || "";
+  $("formTableSays").textContent = rows ? `Showing the table ${name}: ${rows === 1 ? "one row" : `${num(rows)} rows`}.` : `Showing the table ${name}: no rows.`;
+}
+
+/** The record panel's own bar: the previous and next submission in the table's order, where it is, and close. */
+function formRecordBar(f, id) {
+  const at = f.tab ? -1 : (f.pageRows || []).indexOf(id);
+  const where = at < 0 ? -1 : (f.pages?.[""] || 0) * FORM_PAGE + at;
+  const total = f.data?.total || 0;
+  return `<div class="formrecordbar">
+    <button type="button" class="ghost formicon" data-form-step="-1" aria-label="Previous submission"${where > 0 ? "" : " disabled"}>${FORM_ICON_PREV}</button>
+    <button type="button" class="ghost formicon" data-form-step="1" aria-label="Next submission"${where >= 0 && where < total - 1 ? "" : " disabled"}>${FORM_ICON_NEXT}</button>
+    ${where >= 0 ? `<span class="hint">${`Submission ${num(where + 1)} of ${num(total)}`}</span>` : ""}
+    <button type="button" class="ghost formicon" id="formRecordClose" aria-label="Close the submission">${FORM_ICON_CLOSE}</button>
+  </div>`;
+}
+
+/** Takes the record panel away and gives the table its width back. */
+function formHideRecord() {
+  const panel = $("formRecord");
+  if (!panel) return;
+  panel.hidden = true;
+  panel.innerHTML = "";
+  panel.closest(".formdata")?.classList.remove("withrecord");
+  formMap?.updateSize();
+}
+
+/**
+ * The chosen submission in a panel at the end of the table (ADR-362 §5.10), as Survey123's Form view shows one: who sent
+ * it and when, then every question's answer under its label, an unanswered one said as such. The row is marked and the map
+ * shows the point. With Form view off a choice only marks the row and the point.
+ */
+async function formOpenRecord(f, id, { from = "", quiet = false } = {}) {
+  const d = f.data;
+  if (!d || !Number.isFinite(id)) return;
+  f.recordId = id;
+  for (const row of document.querySelectorAll("#formLatest tr[data-form-row]")) row.classList.toggle("on", Number(row.dataset.formRow) === id);
+  formMapChoose(id, from !== "map");
+  const panel = $("formRecord");
+  if (!panel) return;
+  if (!f.formView) { formHideRecord(); return; }
+  const opening = panel.hidden;
+  panel.hidden = false;
+  panel.closest(".formdata")?.classList.add("withrecord");
+  if (opening) formMap?.updateSize();
+  if (!panel.innerHTML) panel.innerHTML = `<p class="hint">Reading the submission…</p>`;
+  panel.setAttribute("aria-busy", "true");
   let answer;
   try {
-    answer = await api(`${url}/query?${new URLSearchParams({ f: "json", objectIds: String(objectId), outFields: "*", returnGeometry: "false" })}`);
+    answer = await api(`${d.url}/query?${new URLSearchParams({ f: "json", objectIds: String(id), outFields: "*", returnGeometry: "true", outSR: "4326" })}`);
   } catch (e) {
-    card.innerHTML = `<p class="bad-inline">${h(lowerFirst(e.message || String(e)))}</p>`;
+    if (formHere !== f || f.recordId !== id) return;
+    panel.removeAttribute("aria-busy");
+    panel.innerHTML = `${formRecordBar(f, id)}<p class="bad">The submission could not be read: ${h(lowerFirst(e.message || String(e)))}</p>`;
     return;
   }
-  const a = answer?.features?.[0]?.attributes;
-  if (!a || formHere !== f) return;
-  const asked = formQuestions(f.form).filter(q => !q.repeat && top.columns?.[q.name] && !FORM_NOT_ANSWERS.has(q.type)
-    && formLabel(q.labels, f.form, ""));
-  const facts = asked.map(q => [formLabel(q.labels, f.form, q.name), formValueShown(q, a[top.columns[q.name]], f.form)])
-    .filter(([, v]) => v !== "");
-  card.innerHTML = `<h6>Sent ${h(Number.isFinite(a.created_date) ? imcWhen(a.created_date) : "")}</h6>
-    <dl class="facts2">${facts.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join("")}</dl>`;
+  if (formHere !== f || f.recordId !== id || !panel.isConnected) return;
+  panel.removeAttribute("aria-busy");
+  const one = answer?.features?.[0];
+  const a = one?.attributes;
+  if (!a) {
+    panel.innerHTML = `${formRecordBar(f, id)}<p class="hint">This submission is no longer there.</p>`;
+    return;
+  }
+  // `anonymous` is the server's own principal for a submission sent without signing in, as Overview counts it.
+  const who = a.created_user && a.created_user !== "anonymous" ? a.created_user : "";
+  const sentAt = Number.isFinite(a.created_date) ? imcWhen(a.created_date) : "";
+  const changedAt = Number.isFinite(a.last_edited_date) && Number.isFinite(a.created_date) && a.last_edited_date - a.created_date > 60000
+    ? imcWhen(a.last_edited_date) : "";
+  const g = one.geometry;
+  const point = g && Number.isFinite(g.x) && Number.isFinite(g.y);
+  const degrees = v => Number(v).toLocaleString(undefined, { maximumFractionDigits: 6 });
+  panel.innerHTML = `${formRecordBar(f, id)}
+    <h5 id="formRecordHead" tabindex="-1"><bdi translate="no">${h(f.form?.title || f.doc?.title || "")}</bdi></h5>
+    <dl class="formrecordmeta"><dt>Sent by</dt><dd>${who ? `<bdi translate="no">${h(who)}</bdi>` : "Somebody who did not sign in"}</dd>${
+      sentAt ? `<dt>Sent</dt><dd>${h(sentAt)}</dd>` : ""}${changedAt ? `<dt>Last changed</dt><dd>${h(changedAt)}</dd>` : ""}</dl>
+    <dl class="formrecordanswers">${d.asked.map(q => {
+      const shown = formValueShown(q, a[d.top.columns[q.name]], f.form);
+      return `<dt><bdi translate="no">${h(formLabel(q.labels, f.form, q.name))}</bdi></dt><dd>${shown === ""
+        ? `<span class="hint">Not answered</span>` : `<bdi translate="no">${h(shown)}</bdi>`}</dd>`;
+    }).join("")}${point ? `<dt>Latitude</dt><dd>${h(degrees(g.y))}</dd><dt>Longitude</dt><dd>${h(degrees(g.x))}</dd>` : ""}</dl>`;
+  if (from === "step") return;
+  if (!quiet) $("formRecordHead").focus();
+  else if (from === "row") {
+    $("formTableSays").textContent = "The submission is open.";
+    // In one column the panel is under the table, out of sight of the row that opened it.
+    if (opening && window.matchMedia("(max-width: 900px)").matches) panel.scrollIntoView({ block: "start" });
+  }
 }
+
+/** Steps the record panel through the table in its order, reading the next or previous page at a page's end. */
+async function formStepRecord(f, dir) {
+  if (f.tab) return;
+  let at = (f.pageRows || []).indexOf(f.recordId) + dir;
+  if (at < 0 || at >= (f.pageRows || []).length) {
+    f.pages ||= {};
+    f.pages[""] = Math.max(0, (f.pages[""] || 0) + dir);
+    await formDrawTable(f);
+    if (formHere !== f) return;
+    at = dir > 0 ? 0 : f.pageRows.length - 1;
+  }
+  const id = f.pageRows[at];
+  if (id === undefined) return;
+  await formOpenRecord(f, id, { from: "step" });
+  // Beside the table the row is brought into view; in one column that would carry the page away from the panel.
+  if (window.matchMedia("(min-width: 901px)").matches) document.querySelector("#formLatest tr.on")?.scrollIntoView({ block: "nearest" });
+  const again = document.querySelector(`#formRecord [data-form-step="${dir}"]`);
+  if (again && !again.disabled) again.focus(); else $("formRecordHead")?.focus();
+  // Said from the row's own data, never from its label, which the page may already have translated (review 40).
+  const opener = document.querySelector(`#formLatest [data-form-record="${id}"]`);
+  const place = num(Number(opener?.dataset.formAt) || 0);
+  const first = opener?.dataset.formFirst || "";
+  const total = num(f.data?.total || 0);
+  $("formTableSays").textContent = !opener ? "" : first ? `Submission ${place} of ${total}: ${first}.` : `Submission ${place} of ${total}.`;
+}
+
+/** Closes the record panel, and gives focus back to the row it was opened from. */
+function formCloseRecord(f) {
+  const id = f.recordId;
+  f.recordId = null;
+  formHideRecord();
+  for (const row of document.querySelectorAll("#formLatest tr.on")) row.classList.remove("on");
+  formMapChoose(null, false);
+  (document.querySelector(`#formLatest [data-form-record="${id}"]`) || $("formFormView"))?.focus();
+}
+
+/** The map's height, kept between the limits, said by the splitter and taken by the map. */
+function formSetMapHeight(f, px) {
+  const height = Math.round(Math.min(FORM_MAP_MAX, Math.max(FORM_MAP_MIN, px)));
+  f.mapHeight = height;
+  $("formMap")?.style.setProperty("--formmap-h", `${height}px`);
+  const split = $("formSplit");
+  if (split) {
+    split.setAttribute("aria-valuenow", String(height));
+    split.setAttribute("aria-valuetext", `${height} pixels`);
+  }
+  for (const b of document.querySelectorAll("[data-form-map-step]")) {
+    b.disabled = Number(b.dataset.formMapStep) < 0 ? height <= FORM_MAP_MIN : height >= FORM_MAP_MAX;
+  }
+  formMap?.updateSize();
+}
+
+document.addEventListener("click", async event => {
+  const f = formHere;
+  if (!f?.data || !(event.target instanceof Element)) return;
+  const t = event.target.closest("#formRefresh, #formFilterOpen, #formExportOpen, #formReportJump, #formMapToggle, #formRecordClose,"
+    + " [data-form-tab], [data-form-sort], [data-form-page], [data-form-record], [data-form-step], [data-form-map-step], #formLatest tr[data-form-row]");
+  if (!t || !t.closest("#docFormResults")) return;
+  if (t.id === "formRefresh") {
+    await drawFormResults();
+    $("formRefresh")?.focus();
+    if ($("formTableSays")) $("formTableSays").textContent = "The submissions were read again.";
+    return;
+  }
+  if (t.id === "formFilterOpen" || t.id === "formExportOpen") {
+    const box = $(t.getAttribute("aria-controls"));
+    if (!box) return;
+    const open = t.getAttribute("aria-expanded") !== "true";
+    t.setAttribute("aria-expanded", String(open));
+    box.hidden = !open;
+    if (t.id === "formFilterOpen") f.filterOpen = open; else f.exportOpen = open;
+    if (open) box.querySelector("select, input, button:not([disabled])")?.focus();
+    return;
+  }
+  if (t.id === "formReportJump") {
+    const head = $("formReportsHead");
+    if (!head) return;
+    head.tabIndex = -1;
+    head.scrollIntoView({ block: "start" });
+    head.focus({ preventScroll: true });
+    return;
+  }
+  if (t.id === "formMapToggle") {
+    f.mapHidden = !f.mapHidden;
+    $("formMapPart").hidden = f.mapHidden;
+    t.textContent = f.mapHidden ? "Show the map" : "Hide the map";
+    t.setAttribute("aria-expanded", String(!f.mapHidden));
+    if (!f.mapHidden) {
+      if (formMap?.getTargetElement()?.isConnected) formMap.updateSize(); else await formDrawMap(f.data.url, f.data.where);
+    }
+    return;
+  }
+  if (t.id === "formRecordClose") { formCloseRecord(f); return; }
+  if (t.dataset.formMapStep) {
+    formSetMapHeight(f, (f.mapHeight || 320) + Number(t.dataset.formMapStep));
+    // At its limit the button turns off; the keyboard goes to the other one rather than to the page (review 40).
+    if (t.disabled) document.querySelector(`[data-form-map-step="${-Number(t.dataset.formMapStep)}"]`)?.focus();
+    $("formTableSays").textContent = `The map is ${f.mapHeight} pixels high.`;
+    return;
+  }
+  if (t.dataset.formTab !== undefined) { await formPickTab(f, t.dataset.formTab); return; }
+  if (t.dataset.formSort) {
+    const key = f.tab || "";
+    f.sorts ||= {};
+    f.pages ||= {};
+    const was = f.sorts[key] || { field: key ? "objectid" : "created_date", desc: true };
+    f.sorts[key] = was.field === t.dataset.formSort ? { field: was.field, desc: !was.desc } : { field: t.dataset.formSort, desc: false };
+    f.pages[key] = 0;
+    const label = t.querySelector("bdi")?.textContent || "";
+    await formDrawTable(f, { keep: `[data-form-sort="${CSS.escape(t.dataset.formSort)}"]`,
+      says: f.sorts[key].desc ? `Sorted by ${label}, descending.` : `Sorted by ${label}, ascending.` });
+    return;
+  }
+  if (t.dataset.formPage) {
+    const key = f.tab || "";
+    f.pages ||= {};
+    f.pages[key] = Math.max(0, (f.pages[key] || 0) + Number(t.dataset.formPage));
+    await formDrawTable(f, { keep: `[data-form-page="${t.dataset.formPage}"]` });
+    const at = $("formPageAt")?.textContent;
+    if (at) $("formTableSays").textContent = `Showing ${at}.`;
+    return;
+  }
+  if (t.dataset.formRecord) {
+    await formOpenRecord(f, Number(t.dataset.formRecord));
+    if (!f.formView) $("formTableSays").textContent = "Marked on the map. Turn on Form view to read it here.";
+    return;
+  }
+  if (t.dataset.formStep) { await formStepRecord(f, Number(t.dataset.formStep)); return; }
+  // A row chosen with the pointer opens its submission as its Sent button does, without moving the keyboard.
+  if (t.matches("tr[data-form-row]") && !event.target.closest("input, button, a, label")) {
+    await formOpenRecord(f, Number(t.dataset.formRow), { quiet: true, from: "row" });
+  }
+});
+
+document.addEventListener("change", event => {
+  if (event.target?.id !== "formFormView" || !formHere?.data) return;
+  const f = formHere;
+  f.formView = event.target.checked;
+  if (!f.formView) formHideRecord();
+  else if (f.recordId != null) formOpenRecord(f, f.recordId, { quiet: true });
+});
+
+document.addEventListener("keydown", event => {
+  const f = formHere;
+  if (!f?.data || !(event.target instanceof Element)) return;
+  const tab = event.target.closest("[data-form-tab]");
+  if (tab && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+    const all = [...document.querySelectorAll("[data-form-tab]")];
+    const rtl = getComputedStyle(tab).direction === "rtl";
+    let i = all.indexOf(tab);
+    if (event.key === "Home") i = 0;
+    else if (event.key === "End") i = all.length - 1;
+    else i = (i + ((event.key === "ArrowRight") !== rtl ? 1 : -1) + all.length) % all.length;
+    event.preventDefault();
+    all[i].focus();
+    formPickTab(f, all[i].dataset.formTab);
+    return;
+  }
+  if (event.target.id === "formSplit" && ["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(event.key)) {
+    event.preventDefault();
+    const now = f.mapHeight || 320;
+    const step = event.key.startsWith("Page") ? 120 : 40;
+    formSetMapHeight(f, event.key === "Home" ? FORM_MAP_MIN : event.key === "End" ? FORM_MAP_MAX
+      : now + (event.key === "ArrowDown" || event.key === "PageDown" ? step : -step));
+    return;
+  }
+  if (event.key === "Escape" && (event.target.closest("#formRecord")
+      || (event.target.closest("#formTableWrap") && f.recordId != null && !$("formRecord")?.hidden))) {
+    event.preventDefault();
+    formCloseRecord(f);
+    return;
+  }
+  const box = event.key === "Escape" ? event.target.closest("#formFilterBox, #formExportBox") : null;
+  if (box && !box.hidden) {
+    event.preventDefault();
+    const opener = $(box.id === "formFilterBox" ? "formFilterOpen" : "formExportOpen");
+    box.hidden = true;
+    opener?.setAttribute("aria-expanded", "false");
+    if (box.id === "formFilterBox") f.filterOpen = false; else f.exportOpen = false;
+    opener?.focus();
+  }
+});
+
+// The splitter is dragged as well as stepped: the map follows the pointer between its limits.
+document.addEventListener("pointerdown", event => {
+  const split = event.target instanceof Element ? event.target.closest("#formSplit") : null;
+  const f = formHere;
+  if (!split || !f) return;
+  event.preventDefault();
+  split.focus();
+  split.setPointerCapture(event.pointerId);
+  const from = event.clientY;
+  const start = f.mapHeight || 320;
+  const move = e => formSetMapHeight(f, start + e.clientY - from);
+  const done = () => {
+    split.removeEventListener("pointermove", move);
+    split.removeEventListener("pointerup", done);
+    split.removeEventListener("pointercancel", done);
+  };
+  split.addEventListener("pointermove", move);
+  split.addEventListener("pointerup", done);
+  split.addEventListener("pointercancel", done);
+});
 
 document.addEventListener("submit", event => {
   if (event.target?.id !== "formFilter" || !formHere) return;
@@ -38223,6 +38661,7 @@ document.addEventListener("submit", event => {
   }
   formHere.filter = { q: $("formFilterQ").value, op: $("formFilterOp").value, v: $("formFilterV")?.value ?? "",
     from: $("formFilterFrom").value, to: $("formFilterTo").value };
+  formHere.pages = {};
   formRedrawResults();
 });
 
@@ -38617,7 +39056,7 @@ document.addEventListener("click", async event => {
     return;
   }
   if (t.id === "formDownload") { await formDownloadWorkbook(); return; }
-  if (t.id === "formFilterClear") { formHere.filter = {}; await formRedrawResults(); return; }
+  if (t.id === "formFilterClear") { formHere.filter = {}; formHere.pages = {}; await formRedrawResults(); return; }
   if (t.id === "formExportGo") { await formExport(t); return; }
   if (t.id === "formInboxSave") { await formInboxSave(t); return; }
   if (t.id === "formShareSave") await formShareSave(t);
@@ -38658,7 +39097,7 @@ function formReportPicked() {
   }
   // A polite live region: ticking a box, or every box, says how many are chosen now, not only when the button is reached.
   const over = formReportPdfOver(f, n);
-  const words = n === 0 ? (boxes.length ? "No submission chosen. Tick them in Latest submissions to make a report."
+  const words = n === 0 ? (boxes.length ? "No submission chosen. Tick them in the table to make a report."
       : "No submission is shown, so there is none to make a report of.")
     : over ? `${num(n)} chosen. Separate PDFs are limited to ${num(f.reportMaxPdf)}: choose fewer, or make one document.`
     : n === 1 ? "1 submission chosen." : `${num(n)} submissions chosen.`;

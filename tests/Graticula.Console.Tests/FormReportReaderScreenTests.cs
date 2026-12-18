@@ -176,7 +176,7 @@ public sealed class FormReportReaderScreenTests : ConsoleTest
             Assert.Contains("Kule", latest, StringComparison.Ordinal);
             Assert.Contains("Saray", latest, StringComparison.Ordinal);
             Assert.DoesNotContain("Han", latest, StringComparison.Ordinal);
-            Assert.StartsWith("2 submissions", (await Browser.EvaluateAsync<string>("document.getElementById('formResultCount').textContent") ?? string.Empty).Trim(), StringComparison.Ordinal);
+            Assert.StartsWith("Submissions: 2", (await Browser.EvaluateAsync<string>("document.getElementById('formResultCount').textContent") ?? string.Empty).Trim(), StringComparison.Ordinal);
             // The Inbox's filter may pick a member's own submissions or assign them others': the sentence must be true of both.
             Assert.Equal("Only the submissions this form's Inbox gives you, not everyone's. Its owner decides which those are.",
                 await Browser.EvaluateAsync<string>("document.getElementById('formResultsSource').textContent"));
@@ -194,6 +194,7 @@ public sealed class FormReportReaderScreenTests : ConsoleTest
             await Browser.EvaluateAsync<bool>("(document.getElementById('formFilterQ').value = 'ad', document.getElementById('formFilterQ').dispatchEvent(new Event('change', { bubbles: true })), true)");
             await WaitForAsync("!!document.getElementById('formFilterV')", "Choosing a question did not offer a value box.");
             await Browser.EvaluateAsync<bool>("(document.getElementById('formFilterV').value = 'kule', true)");
+            await ClickAsync("#formFilterOpen");   // Filter opens under Data's toolbar (ADR-362 §5.10)
             await ClickAsync("#formFilter button[type=submit]");
             await WaitForAsync("document.querySelectorAll('#formLatest tbody tr').length === 1"
                 + " && (document.getElementById('formResultCount').textContent || '').includes('1 of 2')",

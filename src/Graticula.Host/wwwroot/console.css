@@ -8600,7 +8600,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .formexport { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
 .formexport .hint { flex-basis: 100%; margin: 0; }
 /* ADR-301: feature reports, under the results. */
-.formreports { margin-top: 16px; }
+.formreports { margin-top: 16px; max-width: 52rem; }
 .formreporttemplates { list-style: none; padding: 0; margin: 0 0 8px; }
 .formreporttemplates li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--rule); }
 /* The size sat 6px high: a .hint keeps its bottom margin in a centred flex row. */
@@ -8623,9 +8623,75 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
 .formreportissues { margin: 4px 0 8px; padding-inline-start: 20px; }
 .formreportissues code { overflow-wrap: anywhere; }
 .formpick { width: 2.5em; text-align: center; }
-.formmap { height: 320px; border: 1px solid var(--rule); border-radius: 6px; margin: 0 0 12px; }
-.formmapcard:not(:empty) { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; margin: -4px 0 12px; }
-.formmapcard h6 { margin: 0 0 6px; }
+.formmap { height: var(--formmap-h, 320px); border: 1px solid var(--rule); border-radius: 6px; margin: 0; }
+/*
+  <b>Data as Survey123 lays it out (ADR-362 §5.10)</b>: one toolbar, the map over the table with a splitter between them,
+  a tab per table, and the chosen submission in a panel at the end of both.
+*/
+.formdatabar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 0 8px; margin: 0 0 12px;
+  border-bottom: 1px solid var(--rule); }
+.formbargroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.formdatabar #formResultCount { margin-block: 0; margin-inline-start: auto; color: var(--muted); }
+.formdatabar .ghostlink { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; color: var(--link); }
+.formdisclose::after { /* a down chevron: in RTL its sides swap, so it turns the other way (review 40) */ content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 8px; margin-block-end: 3px;
+  border-inline-end: 1.6px solid currentColor; border-block-end: 1.6px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+.formdisclose[aria-expanded="true"]::after { transform: rotate(-135deg); margin-block-end: -2px; }
+:dir(rtl) .formdisclose::after { transform: rotate(-45deg); }
+:dir(rtl) .formdisclose[aria-expanded="true"]::after { transform: rotate(135deg); }
+.formswitch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.formswitch input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+#formFilterBox .formfilter fieldset { margin-top: 0; }
+.formdata { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.formdata.withrecord { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+#formMapPart { position: relative; }
+.formsplit { display: flex; align-items: center; justify-content: center; height: 24px; margin: 2px 0 0; cursor: row-resize;
+  touch-action: none; border-radius: 4px; }
+.formsplitbtns { position: absolute; inset-inline-end: 0; display: flex; gap: 2px; margin-top: -30px; }
+.formsplitbtns .formicon { min-width: 32px; min-height: 32px; }
+.formsplit > span { width: 48px; height: 4px; border-radius: 2px; background: var(--rule-strong); }
+.formsplit:hover > span, .formsplit:focus-visible > span { background: var(--accent); }
+.formsplit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#formMapHow { margin: 2px 0 12px; }
+.formtabs { display: flex; gap: 2px; overflow-x: auto; margin: 0 0 8px; border-bottom: 1px solid var(--rule); }
+.formtabs [role="tab"] { min-height: 40px; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  background: none; color: var(--muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.formtabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.formsort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.formsortmark { min-width: 10px; font-size: 10px; color: var(--muted); }
+.formopen { padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; }
+#formLatest tbody tr[data-form-row] { cursor: pointer; }
+#formLatest tbody tr[data-form-row]:hover { background: var(--surface-2); }
+#formLatest tbody tr.on, :root[data-theme="dark"] #formLatest tbody tr.on td:last-child { background: var(--accent-soft); }
+#formLatest tbody tr.on { box-shadow: inset 3px 0 0 var(--accent); }
+:dir(rtl) #formLatest tbody tr.on { box-shadow: inset -3px 0 0 var(--accent); }
+.formpager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 0; }
+.formrecord { scroll-margin-top: 64px; position: sticky; top: 70px; max-height: calc(100vh - 82px); overflow: auto; padding: 4px 16px 16px;
+  border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+.formrecordbar { display: flex; align-items: center; gap: 2px; margin: 0 -10px 4px; }
+.formrecordbar .hint { margin: 0 6px; }
+.formrecordbar #formRecordClose { margin-inline-start: auto; }
+.formicon { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; padding: 0; }
+.formicon:disabled { opacity: .4; }
+:dir(rtl) .formicon svg.flip { transform: scaleX(-1); }
+#formRecordHead { margin: 4px 0 12px; font-size: 17px; scroll-margin-top: 80px; }
+#formReportsHead { scroll-margin-top: 80px; }
+.formrecordmeta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0 0 8px; padding: 10px 12px;
+  border-radius: 4px; background: var(--surface-2); font-size: 13px; }
+.formrecordmeta dt { color: var(--muted); }
+.formrecordmeta dd { margin: 0; overflow-wrap: anywhere; }
+.formrecordanswers { margin: 0; }
+.formrecordanswers dt { margin: 14px 0 2px; color: var(--muted); font-size: 13px; }
+.formrecordanswers dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.formrecordanswers dd .hint { font-weight: 400; }
+/* Data keeps one width whether or not a submission is open, as the designer does (review 40). */
+#app:has(> .view.on #docOverview[data-formtab="data"]) { align-self: stretch; margin-inline: max(0px, calc((100% - 1720px) / 2)); }
+:root[data-assistant="open"] #app:has(> .view.on #docOverview[data-formtab="data"]) { margin-inline-end: min(420px, 100vw); }
+#formMap .ol-zoom button { width: 28px; height: 28px; }
+@media (max-width: 900px) {
+  .formdata.withrecord { grid-template-columns: minmax(0, 1fr); }
+  .formrecord { position: static; max-height: none; }
+}
 .formbar { background: var(--rule-strong); }
 @media (max-width: 600px) {
   .formfilterrow { flex-direction: column; align-items: stretch; }

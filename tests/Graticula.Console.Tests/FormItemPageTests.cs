@@ -219,7 +219,7 @@ public sealed class FormItemPageTests : ConsoleTest
 
             await OpenAsync($"/studio/#/item/{item}?tab=data", token, cookie);
             await WaitForAsync(Shown("#formLatest"), "Results showed no table of submissions.");
-            Assert.StartsWith("1 submission", await Browser.EvaluateAsync<string>("document.getElementById('formResultCount').textContent.trim()"));
+            Assert.StartsWith("Submissions: 1", await Browser.EvaluateAsync<string>("document.getElementById('formResultCount').textContent.trim()"));
             string[] cells = await Browser.EvaluateAsync<string[]>(
                 "[...document.querySelectorAll('#formLatest tbody tr:first-child td')].map(c => c.textContent.trim())") ?? [];
             Assert.Contains(name, cells);
@@ -254,17 +254,18 @@ public sealed class FormItemPageTests : ConsoleTest
             await WaitForAsync("document.getElementById('formFilterV')?.tagName === 'SELECT'", "Choosing a choice question did not offer its choices.");
             await Browser.EvaluateAsync<bool>("(() => { document.getElementById('formFilterV').value = 'yok';"
                 + " document.getElementById('formFilter').requestSubmit(); return true; })()");
-            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('0 of 1')"
+            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('Submissions the filter keeps: 0 of 1')"
                 + " && document.activeElement?.id === 'formResultCount'",
                 "Filtering for a choice nobody chose did not say 0 of 1 and put focus on the count.");
             // A filtered download takes what the filter shows (ADR-107 §8): nothing here, so there is nothing to download.
             Assert.Equal("Nothing to download", await Browser.EvaluateAsync<string>("document.getElementById('formExportGo').textContent.trim()"));
             Assert.Equal("true", await Browser.EvaluateAsync<string>("document.getElementById('formExportGo').getAttribute('aria-disabled')"));
             await ClickAsync("#formFilterClear");
-            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('1 submission')",
+            await WaitForAsync("(document.getElementById('formResultCount')?.textContent || '').startsWith('Submissions: 1')",
                 "Clear did not bring every submission back.");
 
             await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/data-exports'], true)");
+            await ClickAsync("#formExportOpen");   // Export opens under Data's toolbar (ADR-362 §5.10)
             await Browser.EvaluateAsync<bool>("(document.getElementById('formExportFormat').value = 'csv', true)");
             Assert.Equal("Download all 1", await Browser.EvaluateAsync<string>("document.getElementById('formExportGo').textContent.trim()"));
             await ClickAsync("#formExportGo");

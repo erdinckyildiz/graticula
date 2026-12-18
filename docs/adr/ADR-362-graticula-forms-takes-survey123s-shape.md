@@ -429,6 +429,72 @@ The third round found two, both fixed:
 - A coloured title band kept its own 12 px padding, so the title missed the labels' edge, and a Latin title in
   Arabic sat at the band's left. The band now uses the sheet's padding and the title is in `<bdi>`.
 
+### 5.10 Data in Survey123's layout *(step 6a, 2026-12-18)*
+
+Survey123's Data page was observed live (§4): a toolbar, a map over a table with a splitter between them, a tab per
+table, and, when a row is chosen with **Form view** on, the record in a panel at the end with arrows to step through
+the records. Data now has that shape:
+
+| Part | What it does |
+|---|---|
+| Toolbar | Refresh, Filter, Report, Export, Hide the map, Open in Map Viewer, Form view, and the count. Filter and Export open under the toolbar. Filter starts open while a filter is set. Report moves focus to the Reports section. |
+| Map and splitter | The splitter is a `separator`. Drag it, or use the arrow keys, Page Up/Down, Home and End, to set the map's height between 160 and 720 px. Choosing a point opens its submission. |
+| Tabs | One per table, when the form has repeats: the submissions and each repeat's rows, named by the repeat's label. A repeat's table is not filtered, because its rows do not carry the submission's answers. |
+| Table | 25 rows a page with Previous and Next. Any column sorts from its heading, with `aria-sort`. The table is newest first until a heading is chosen. Each row's Sent date is a button that opens it. A row clicked with the pointer opens it too. |
+| Record panel | Arrows step through the table in its order, across pages, with "N of M". Below them: the form's title; who sent it (or *Somebody who did not sign in*) and when, and when it was last changed if that is later; then every question's answer under its label, with *Not answered* where it is empty; then latitude and longitude. Escape or ✕ closes it, and focus goes back to the row. Under 1100 px the panel sits below the table and is scrolled into view. |
+
+**INFERRED (i).** The record panel reads; it does not change anything. Survey123's panel also has Edit, Delete, Print
+and a settings menu. Edit needs the fill page to open an existing record (`mode=edit`), which is step 6b, and Delete
+comes with it. Print is not done.
+
+**INFERRED (j).** The location is shown as latitude and longitude, without the panel's own small map. The map above
+already marks the chosen point and brings it into view.
+
+**INFERRED (k).** Form view is on when the page opens. With it off, choosing a row only marks the row and its point.
+
+**Found on the way.** The form's own words in the results were run through the interface's translation. A question
+labelled *Height* showed as *Yükseklik* in Turkish, because the catalogue has the word. The table's headings and
+cells, the tab names, the record panel and Analyze's question headings and choices are now `translate="no"`.
+
+**Reviews.** UX review 40 (2026-12-18) sent this back with one critical, five major and six minor findings, and
+one suggestion. All but the suggestion's related-records half were fixed:
+
+- **Critical.** No table tab was selected on first load, so the tab list was not in the Tab order.
+- The panel opened under Reports below 1100 px. Reports now follow the table and its panel. The panel stays beside the
+  table down to 900 px.
+- Every row's opener had the same name when submissions shared a minute. Rows are now named by place and first answer
+  ("Open submission 3 of 30: tree 27"), and so is each step. Ties are broken by `objectid` in the sort's own
+  direction, so ascending and descending differ.
+- The count and "N of M" were not in the catalogue, and Arabic scrambled them. They are now whole sentences
+  ("Submissions: {0}", "Submission {0} of {1}"). The Sent heading is ours, and is translated again.
+- The splitter now has buttons ("Make the map shorter/taller"), as WCAG 2.5.7 asks, and a 24 px bar.
+- On a repeat's tab the panel's arrows looked active and did nothing. They are now off.
+- Minor findings:
+  - Escape closes the panel from the table, and closes Filter and Export.
+  - Hide the map says `aria-expanded`.
+  - A tab change is announced.
+  - In the dark theme the row highlight reaches the last cell.
+  - The toolbar is in groups, and Filter and Export carry a chevron.
+  - The page no longer widens when the panel opens.
+  - The map's zoom buttons are 28 px.
+
+Not done, recorded in §8: a repeat's row cannot be traced to its submission yet.
+
+The second round found five more, all fixed:
+
+- **Major.** Stepping through the records announced the opener's label with "Open submission" stripped off. In Turkish
+  and Arabic that label had already been translated, so the strip did nothing and a step said a command instead of a
+  place. The sentence is now built from the row's own data.
+- In RTL the disclosure chevron pointed sideways.
+- On a phone, a step scrolled the page away from the panel.
+- The "beside the table" announcement was wrong in one column.
+- ▲▼ stayed enabled at the height limits.
+
+The third round passed it. Two minor findings remained, both fixed:
+
+- Focus fell to the page when a ▲▼ button turned off at its limit.
+- On a phone the panel's bar scrolled under the app's own bar.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -447,7 +513,7 @@ Survey123's full set (form background and text, input colours, background pictur
 
 ## 8. Open points
 
-- INFERRED (a)–(h) above, for the owner's confirmation.
+- INFERRED (a)–(k) above, for the owner's confirmation.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
@@ -461,6 +527,8 @@ Survey123's full set (form background and text, input colours, background pictur
 
   Still not established: the filter's controls, page navigation, the map question's controls, validation wording,
   and the embed API.
+- Data (§5.10): a repeat's rows have no column naming their submission, and choosing a submission does not filter
+  them, as Survey123's related records do.
 - Seen live and not yet built:
   - Overview's chart of submissions over time;
   - the card's Records badge and its icon row;
