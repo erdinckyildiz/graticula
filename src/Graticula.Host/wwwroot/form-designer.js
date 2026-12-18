@@ -89,6 +89,48 @@ const FD_TYPES = [
   { key: "repeat", word: "Repeat", type: "begin repeat", container: true, shelf: "Structure" },
 ];
 
+/**
+ * A glyph for each type under Add, as Survey123's buttons carry one (§5.9). Drawn here, from plain shapes: the
+ * look is the convention — a calendar for a date, a pin for a point — and none is taken from anyone's set.
+ */
+const FD_GLYPHS = {
+  text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
+  multiline: '<path d="M4 6h16M4 10h16M4 14h16M4 18h10"/>',
+  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  barcode: '<path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/>',
+  note: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/>',
+  select_one: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>',
+  select_multiple: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  dropdown: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m14 11 2 2 2-2"/>',
+  likert: '<circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h2M14.5 12h2"/>',
+  grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  acknowledge: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  integer: '<path d="M5 9h2v8M10 9h4l-4 8h4M17 9h3l-2 3a2.5 2.5 0 1 1-1 4"/>',
+  decimal: '<path d="M5 9h2v8"/><circle cx="10" cy="16.5" r=".8" fill="currentColor"/><path d="M13 9h4l-4 8h4"/>',
+  slider: '<path d="M3 12h18"/><circle cx="9" cy="12" r="3"/>',
+  rating: '<path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>',
+  date: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  dateTime: '<rect x="3" y="5" width="12" height="12" rx="2"/><path d="M3 9h12M7 3v3M11 3v3"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1 1"/>',
+  geopoint: '<path d="M12 21s-6-5.4-6-11a6 6 0 0 1 12 0c0 5.6-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
+  geotrace: '<circle cx="5" cy="18" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="15" r="2"/><path d="m6.3 16.4 4.4-6.8M13.7 9.3l3.8 4.3"/>',
+  geoshape: '<path d="M5 8 12 4l7 5-2 10H7z"/>',
+  image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
+  signature: '<path d="M3 18c3-1 4-10 7-10s-1 9 2 9 3-5 5-5 2 3 4 3M3 21h18"/>',
+  draw: '<path d="m4 20 4-1 10-10-3-3L5 16z"/><path d="m13 7 3 3"/>',
+  annotate: '<rect x="3" y="5" width="14" height="12" rx="2"/><path d="m14 21 2-1 5-5-2-2-5 5z"/>',
+  file: '<path d="m20 11-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/>',
+  audio: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  hidden: '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-3 3.6M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a9 9 0 0 0 4-.9"/>',
+  calculate: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',
+  page: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  group: '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2"/><path d="M7 8h10M7 12h10"/>',
+  repeat: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+};
+const fdGlyph = key => FD_GLYPHS[key] ? `<svg class="fdglyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${FD_GLYPHS[key]}</svg>` : "";
+
 /** The Add list's headings, in order. */
 const FD_SHELVES = ["Text", "Choice", "Number and date", "Location and media", "Behind the scenes", "Structure"];
 
@@ -438,6 +480,8 @@ async function showFormDesigner(id) {
   $("fdBack").href = pathOf(`#/item/${encodeURIComponent(id)}`);
   $("fdCanvas").innerHTML = `<p class="hint">Reading the form…</p>`;
   $("fdPanel").innerHTML = "";
+  $("fdTools").innerHTML = "";
+  if ($("fdPreviewDialog")?.open) $("fdPreviewDialog").close();
   $("fdProblems").hidden = true;
   $("fdSays").textContent = "";
   // No form, nothing to undo, save or publish: the bar's buttons wait for one (review 38).
@@ -502,7 +546,9 @@ async function showFormDesigner(id) {
   fdDrawHistory();
   fdDrawNotices();
   fdDrawCanvas();
-  fdSelectTab(fdState.published ? "preview" : "add", false);
+  fdState.toolsOpen = !window.matchMedia("(max-width: 1279px)").matches;
+  fdDrawRail();
+  fdSelectTab("add", false);
   fdSay(kept ? "Your unsaved changes to this form are back. Save keeps them; leaving the tab loses them." : "");
   fdScheduleCheck(0);
   $("fdTitle").focus();
@@ -575,6 +621,8 @@ function fdDrawCanvas() {
 
   const nodes = fdWalk(tree);
   const stop = fdState.selected && nodes.some(n => n.row === fdState.selected) ? fdState.selected : nodes[0]?.row;
+  // Each question numbered as the form will be, in a gutter beside it (§5.9); what is not shown gets no number.
+  let number = 0;
   const card = (node, index, siblings) => {
     const { base, list } = fdType(node.row);
     const key = fdKey(node.row);
@@ -587,25 +635,25 @@ function fdDrawCanvas() {
     const word = fdRowWord(node);
     const hint = fdGet(survey, node.row, "hint");
     const options = list && (base === "select_one" || base === "select_multiple") ? fdChoices(list) : [];
-    const shown = options.slice(0, 4).map(r => fdGet(fdSheet("choices"), r, "label") || fdGet(fdSheet("choices"), r, "name"));
+    const counted = node.kind === "question" && !["hidden", "calculate"].includes(base);
+    const at = counted ? ++number : 0;
     const head = `
       <div class="fdqhead">
+        ${at ? `<span class="fdqnum" aria-hidden="true">${at}</span>` : ""}
         <button type="button" class="fdqpick" data-fd-act="pick" aria-pressed="${selected}" tabindex="${node.row === stop ? 0 : -1}"
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete">
-          <span class="fdqtype">${h(word)}</span>
-          <span class="fdqlabel">${label ? h(label) : `<i>No label</i>`}${required ? ` <span class="fdreq" aria-label="required">*</span>` : ""}</span>
-          ${hint ? `<span class="fdqhint">${h(hint)}</span>` : ""}
-          ${shown.length ? `<span class="fdqchoices">${shown.map(c => `<span class="fdqchoice">${h(c)}</span>`).join("")}${
-            options.length > shown.length ? `<span class="fdqmore">and ${options.length - shown.length} more</span>` : ""}</span>` : ""}
-          <span class="fdqname"><code>${h(name || "—")}</code>${fdState.live && node.kind === "question" && name && !fdState.publishedNames.has(name)
+          <span class="fdqlabel">${label ? `<bdi>${h(label)}</bdi>` : `<i>No label</i>`}${required ? ` <span class="fdreq" aria-label="required">*</span>` : ""}</span>
+          ${hint ? `<span class="fdqhint"><bdi>${h(hint)}</bdi></span>` : ""}
+          ${fdMockOf(node, options)}
+          <span class="fdqname"><span class="fdqtype">${h(word)}</span> · <code>${h(name || "—")}</code>${fdState.live && node.kind === "question" && name && !fdState.publishedNames.has(name)
             && !["note", "begin group", "begin repeat"].includes(base) ? ` · <span class="fdnew">new, not published</span>` : ""}${shownWhen ? ` · <span class="fdrule">shown when a rule holds</span>` : ""}${
             flagged ? ` · <span class="fdflag">needs a change</span>` : ""}</span>
         </button>
         ${fdState.published || !selected ? "" : `<span class="fdqacts">
-          <button type="button" class="ghost tiny fdicon" data-fd-act="up" aria-label="Move ${h(label || name)} up"${index === 0 && node.parent.kind === "root" ? " disabled" : ""}>↑</button>
-          <button type="button" class="ghost tiny fdicon" data-fd-act="down" aria-label="Move ${h(label || name)} down"${index === siblings.length - 1 && node.parent.kind === "root" ? " disabled" : ""}>↓</button>
-          <button type="button" class="ghost tiny fdicon" data-fd-act="copy" aria-label="Duplicate ${h(label || name)}">⧉</button>
-          <button type="button" class="ghost tiny fdicon" data-fd-act="delete" aria-label="Delete ${h(label || name)}">✕</button>
+          <button type="button" class="ghost tiny fdicon" data-fd-act="up" aria-label="Move ${h(label || name)} up"${index === 0 && node.parent.kind === "root" ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button type="button" class="ghost tiny fdicon" data-fd-act="down" aria-label="Move ${h(label || name)} down"${index === siblings.length - 1 && node.parent.kind === "root" ? " disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+          <button type="button" class="ghost tiny fdicon" data-fd-act="copy" aria-label="Duplicate ${h(label || name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></button>
+          <button type="button" class="ghost tiny fdicon" data-fd-act="delete" aria-label="Delete ${h(label || name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </span>`}
       </div>`;
     const inner = node.children
@@ -613,7 +661,8 @@ function fdDrawCanvas() {
         : `<p class="hint fdempty">${node.kind === "repeat" ? "Empty. Choose this repeat and add a question: it goes inside."
           : fdRowWord(node) === "Page" ? "Empty. Choose this page and add a question: it goes inside."
           : "Empty. Choose this group and add a question: it goes inside."}</p>`}</div>` : "";
-    return `<div class="fdq fd${node.kind}${selected ? " on" : ""}${flagged ? " flagged" : ""}" data-fd-key="${key}">${head}${inner}</div>`;
+    const across = fdIsGrid(node) ? fdGridColumns(node) : 0;
+    return `<div class="fdq fd${node.kind}${fdIsGrid(node) ? " fdgridq" : ""}${fdIsGrid(node.parent) ? " fdgridrow" : ""}${selected ? " on" : ""}${flagged ? " flagged" : ""}" data-fd-key="${key}"${across ? ` style="--fd-cols:${across}"` : ""}>${head}${inner}</div>`;
   };
 
   const settings = fdSheet("settings");
@@ -624,11 +673,11 @@ function fdDrawCanvas() {
   const description = look("graticula:description");
   const pageColour = hex(look("graticula:page_color"));
   canvas.style.background = pageColour || "";
-  canvas.innerHTML = `
-    <div class="fdformhead${head || headInk ? " themed" : ""}"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle" dir="auto">${h(formTitle)}</h2></div>
-    ${description ? `<p class="fdformdesc" dir="auto">${h(description.split(/\n\s*\n/)[0])}</p>` : ""}
+  canvas.innerHTML = `<div class="fdsheet">
+    <div class="fdformhead${head || headInk ? " themed" : ""}"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle"><bdi>${h(formTitle)}</bdi></h2></div>
+    ${description ? `<p class="fdformdesc"><bdi>${h(description.split(/\n\s*\n/)[0])}</bdi></p>` : ""}
     ${tree.children.length ? tree.children.map((c, i) => card(c, i, tree.children)).join("")
-      : `<p class="hint fdempty">No questions yet. ${fdState.published ? "" : "Choose a type under <b>Add</b> to ask the first one."}</p>`}`;
+      : `<p class="hint fdempty">No questions yet. ${fdState.published ? "" : "Choose a type under <b>Add</b> to ask the first one."}</p>`}</div>`;
 
   if (had?.key) {
     const back = canvas.querySelector(`[data-fd-key="${had.key}"] [data-fd-act="${had.act || "pick"}"]`)
@@ -637,6 +686,65 @@ function fdDrawCanvas() {
     else canvas.querySelector(`[data-fd-key="${had.key}"] [data-fd-act="pick"]`)?.focus();
   }
   fdUndoOffer(fdState.undo);
+}
+
+/** How many columns a grid's table has: its list's choices. */
+function fdGridColumns(node) {
+  const list = fdType(node.children[0]?.row || []).list || fdListOf(node.row);
+  return Math.max(1, list ? fdChoices(list).length : 0);
+}
+
+/**
+ * What a question looks like on the form, drawn under its label in the canvas (§5.9): a box for text, circles for a
+ * single choice, stars for a rating. Only a picture — hidden from a screen reader, whose card already says the type.
+ */
+function fdMockOf(node, options) {
+  if (node.kind !== "question") {
+    if (!fdIsGrid(node)) return "";
+    const list = fdType(node.children[0]?.row || []).list || fdListOf(node.row);
+    const columns = list ? fdChoices(list).map(r => fdGet(fdSheet("choices"), r, "label") || fdGet(fdSheet("choices"), r, "name")) : [];
+    return columns.length ? `<span class="fdmk fdmk-gridhead" aria-hidden="true" style="--fd-cols:${columns.length}"><span></span>${
+      columns.map(c => `<span><bdi>${h(c)}</bdi></span>`).join("")}</span>` : "";
+  }
+  const row = node.row;
+  const { base } = fdType(row);
+  const spec = fdSpecOf(row);
+  const kind = spec?.key || base;
+  const choice = r => fdGet(fdSheet("choices"), r, "label") || fdGet(fdSheet("choices"), r, "name");
+  const box = (cls = "", inside = "") => `<span class="fdmk-box ${cls}">${inside}</span>`;
+  const wrap = inner => `<span class="fdmk" aria-hidden="true">${inner}</span>`;
+  if (fdIsGrid(node.parent)) {
+    return `<span class="fdmk fdmk-gridline" aria-hidden="true">${
+      options.map(() => `<span class="fdmk-dot"></span>`).join("")}</span>`;
+  }
+  const few = options.slice(0, 5);
+  const more = options.length > few.length ? `<span class="fdmk-more">and ${options.length - few.length} more</span>` : "";
+  switch (kind) {
+    case "multiline": return wrap(box("tall"));
+    case "email": return wrap(box("", fdGlyph("email")));
+    case "website": return wrap(box("", fdGlyph("website")));
+    case "barcode": return wrap(`<span class="fdmk-row">${box()}${box("square", fdGlyph("barcode"))}</span>`);
+    case "note": case "hidden": case "calculate": return "";
+    case "integer": case "decimal": return wrap(box("short"));
+    case "slider": return wrap(`<span class="fdmk-slider"><span class="fdmk-thumb"></span></span>`);
+    case "rating": {
+      const end = Number(/end=(\d+)/.exec(fdGet(fdSheet("survey"), row, "parameters"))?.[1]) || 5;
+      return wrap(`<span class="fdmk-stars">${fdGlyph("rating").repeat(Math.min(10, Math.max(1, end)))}</span>`);
+    }
+    case "date": return wrap(box("short", fdGlyph("date")));
+    case "time": return wrap(box("short", fdGlyph("time")));
+    case "dateTime": return wrap(`<span class="fdmk-row">${box("short", fdGlyph("date"))}${box("short", fdGlyph("time"))}</span>`);
+    case "geopoint": case "geotrace": case "geoshape": return wrap(`<span class="fdmk-map">${fdGlyph(kind)}</span>`);
+    case "image": case "signature": case "draw": case "annotate": case "file": case "audio":
+      return wrap(`<span class="fdmk-drop">${fdGlyph(kind)}</span>`);
+    case "acknowledge": return wrap(`<span class="fdmk-opt"><span class="fdmk-check"></span></span>`);
+    case "dropdown": return wrap(box("", `<svg class="fdglyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="m7 10 5 5 5-5"/></svg>`));
+    case "likert": return wrap(`<span class="fdmk-likert" style="--fd-cols:${Math.max(1, options.length)}">${
+      options.map(r => `<span><span class="fdmk-dot"></span><span class="fdmk-word"><bdi>${h(choice(r))}</bdi></span></span>`).join("")}</span>`);
+    case "select_one": case "select_multiple": return wrap(`<span class="fdmk-opts">${few.map(r =>
+      `<span class="fdmk-opt"><span class="${kind === "select_one" ? "fdmk-dot" : "fdmk-check"}"></span><span><bdi>${h(choice(r))}</bdi></span></span>`).join("")}${more}</span>`);
+    default: return wrap(box());
+  }
 }
 
 /** Moves a block among its siblings, into a group beside it, or out of the one it is in — Survey123's arrows. */
@@ -780,27 +888,80 @@ function fdAdd(spec) {
 
 // ------------------------------------------------------------------------------------------------------ the panel
 
-const FD_TABS = [["add", "Add"], ["edit", "Edit"], ["settings", "Settings"], ["appearance", "Appearance"], ["preview", "Preview"]];
+/**
+ * The rail's tools, on the left (§5.9). The chosen question's properties are not a tab any more: they are the right
+ * column, always open, as Survey123's are; "edit" draws them and leaves the rail where it was.
+ */
+const FD_TABS = [["add", "Add"], ["settings", "Settings"], ["appearance", "Appearance"]];
 
 function fdSelectTab(tab, focus = true) {
+  if (tab === "edit") { fdDrawEdit(); return; }
+  if (tab === "preview") { fdOpenPreview(); return; }
   fdState.tab = tab;
   for (const [key] of FD_TABS) {
     const button = $(`fdTab-${key}`);
     button.setAttribute("aria-selected", String(key === tab));
     button.tabIndex = key === tab ? 0 : -1;
   }
-  $("fdPreviewPane").hidden = tab !== "preview";
-  $("fdPanel").hidden = tab === "preview";
   if (tab === "add") fdDrawAdd();
-  else if (tab === "edit") fdDrawEdit();
   else if (tab === "settings") fdDrawSettings();
-  else if (tab === "appearance") fdDrawAppearance();
-  else fdShowPreview();
+  else fdDrawAppearance();
+  fdDrawEdit();
   if (focus) $(`fdTab-${tab}`).focus();
 }
 
+/** Preview, from the bar: the form as a phone draws it, in a dialog over the designer. */
+function fdOpenPreview() {
+  const dialog = $("fdPreviewDialog");
+  if (!dialog.open) dialog.showModal();
+  fdShowPreview();
+}
+
+/** The rail is a column of tabs beside the tools, and a row of them above when the screen is too narrow for three. */
+const fdRailAcross = () => window.matchMedia("(max-width: 960px)").matches;
+/**
+ * The tools close to the rail, as Survey123's do, and leave the form the room (§5.9). Open on a wide screen, closed
+ * under 1280 px, where three full columns would leave the form too narrow; one column has no rail to close to.
+ */
+function fdDrawRail() {
+  $("fdTabs")?.setAttribute("aria-orientation", fdRailAcross() ? "horizontal" : "vertical");
+  const open = fdRailAcross() || fdState?.toolsOpen !== false;
+  document.querySelector("#view-formdesign .fdgrid")?.classList.toggle("toolsclosed", !open);
+  for (const [key] of FD_TABS) $(`fdTab-${key}`)?.setAttribute("aria-expanded", String(open));
+}
+window.matchMedia("(max-width: 960px)").addEventListener?.("change", fdDrawRail);
+/** A question just added, brought into view: the drawer over the form put away, the card scrolled to (review 39). */
+function fdShowNew(row) {
+  if (fdToolsFloat() && fdState.toolsOpen) { fdState.toolsOpen = false; fdDrawRail(); }
+  if (!fdNarrow()) fdCardButton(row)?.closest(".fdq")?.scrollIntoView({ block: "nearest" });
+}
+/** After an Add the label field takes focus; in one column it sits in the properties above the tools, so it is scrolled to (review 39 round 3). */
+function fdFocusNewLabel() {
+  const label = $("fdLabel");
+  if (!label) return;
+  label.focus({ preventScroll: true });
+  if (fdNarrow()) label.scrollIntoView({ block: "center" });
+}
+
+/** Under 1280 px and over 960 the open tools lie over the form rather than narrowing it (review 39). */
+const fdToolsFloat = () => window.matchMedia("(min-width: 961px) and (max-width: 1279px)").matches;
+document.addEventListener("focusout", event => {
+  if (!fdState || !fdToolsFloat() || !fdState.toolsOpen || !(event.target instanceof Element) || !event.target.closest(".fdtools")) return;
+  if (event.relatedTarget instanceof Element && event.relatedTarget.closest(".fdtools")) return;
+  if (!event.relatedTarget) return;
+  fdState.toolsOpen = false;
+  fdDrawRail();
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !fdState || !fdToolsFloat() || !fdState.toolsOpen) return;
+  if (!(event.target instanceof Element) || !event.target.closest("#fdTools, .fdtoolhead")) return;
+  fdState.toolsOpen = false;
+  fdDrawRail();
+  $(`fdTab-${fdState.tab}`).focus();
+});
+
 function fdDrawAdd() {
-  const panel = $("fdPanel");
+  const panel = $("fdTools");
   panel.setAttribute("aria-labelledby", "fdTab-add");
   if (fdState.published) {
     panel.innerHTML = `<p class="hint">A published form's questions cannot be changed yet.</p>`;
@@ -833,7 +994,7 @@ function fdDrawAdd() {
     <p class="hint" id="fdAddWhere">${h(where)}</p>
     ${FD_SHELVES.map((shelf, i) => `<h4 class="fdshelf" id="fdShelf${i}">${h(shelf)}</h4>
       <div class="fdtypes" role="group" aria-labelledby="fdShelf${i}">
-        ${FD_TYPES.filter(t => t.shelf === shelf).map(t => `<button type="button" class="fdtype" data-fd-add="${t.key}" aria-describedby="fdAddWhere">${h(t.word)}</button>`).join("")}
+        ${FD_TYPES.filter(t => t.shelf === shelf).map(t => `<button type="button" class="fdtype" data-fd-add="${t.key}" aria-describedby="fdAddWhere">${fdGlyph(t.key)}<span>${h(t.word)}</span></button>`).join("")}
       </div>`).join("")}`;
   fdAttachHelper();
 }
@@ -894,7 +1055,7 @@ function fdAddFromHelper(answer) {
 /** The helper's button, at the top of Add; a redraw makes a new panel, so it is attached again each time. */
 function fdAttachHelper() {
   if (typeof asstHelpAttach !== "function" || fdState.published) return;
-  const panel = $("fdPanel");
+  const panel = $("fdTools");
   const anchor = document.createElement("div");
   anchor.className = "fdhelper";
   // After the line that says where a new question goes, which is where the helper's go too.
@@ -924,11 +1085,12 @@ const fdField = (id, label, control, hint) => `<div class="stacked fdfield"><lab
 
 function fdDrawEdit() {
   const panel = $("fdPanel");
-  panel.setAttribute("aria-labelledby", "fdTab-edit");
   const row = fdState.selected;
   const node = row ? fdNodeOf(row) : null;
   if (!node) {
-    panel.innerHTML = `<p class="hint">Choose a question in the form to edit it.</p>`;
+    panel.innerHTML = `<h3 class="fdedithead" id="fdEditHead" tabindex="-1">Properties</h3>
+      <p class="hint">Choose a question on the form to change it.</p>
+      <p class="hint">The form's title, language and pages are under Settings, and its header and colours under Appearance.</p>`;
     return;
   }
   const survey = fdSheet("survey");
@@ -1194,7 +1356,7 @@ function fdLanguageField(current, ro) {
 }
 
 function fdDrawSettings() {
-  const panel = $("fdPanel");
+  const panel = $("fdTools");
   panel.setAttribute("aria-labelledby", "fdTab-settings");
   const settings = fdSheet("settings");
   const row = settings.rows[0];
@@ -1227,7 +1389,7 @@ function fdDrawSettings() {
 
 /** Survey123's Appearance panel as its own tab (twenty-fifth review: last in Settings, it was 1,290 px down). */
 function fdDrawAppearance() {
-  const panel = $("fdPanel");
+  const panel = $("fdTools");
   panel.setAttribute("aria-labelledby", "fdTab-appearance");
   const settings = fdSheet("settings");
   const row = settings.rows[0];
@@ -1364,7 +1526,7 @@ async function fdRunCheck() {
   if (check.accepted && check.form) state.lastForm = check.form;
   fdDrawProblems();
   fdDrawCanvas();
-  if (state.tab === "edit") fdMarkFields();
+  if (state.selected) fdMarkFields();
   const now = check.refusals.length;
   if (now !== before && state.announced !== now) {
     state.announced = now;
@@ -1395,6 +1557,15 @@ function fdDrawProblems() {
 
 function fdShowPreview() {
   const frame = $("fdPreviewFrame");
+  if (!frame.dataset.escape) {
+    // The phone is the same origin: a key pressed in it never reaches the dialog, so Escape is listened for there too.
+    frame.dataset.escape = "1";
+    frame.addEventListener("load", () => frame.contentWindow?.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !$("fdPreviewDialog").open) return;
+      $("fdPreviewDialog").close();
+      $("fdPreviewOpen").focus();
+    }));
+  }
   if (!frame.getAttribute("src")) frame.setAttribute("src", "/forms/preview");
   fdSendPreview();
 }
@@ -1484,10 +1655,11 @@ function fdPick(row, tab = "edit") {
   fdState.selected = row;
   fdState.addAfter = null;
   fdDrawCanvas();
+  if (fdState.tab === "add") fdDrawAdd();
   fdSelectTab(tab, false);
-  // One column on a phone puts the panel under the whole form; it is brought up, or the tap looks like nothing.
+  // One column on a phone puts the properties under the whole form; they are brought up, or the tap looks like nothing.
   if (fdNarrow()) {
-    $("fdTabs").scrollIntoView({ block: "start" });
+    $("fdPanel").scrollIntoView({ block: "start" });
     $("fdEditHead")?.focus({ preventScroll: true });
   }
 }
@@ -1506,7 +1678,7 @@ const FD_HISTORY = 100;
  */
 function fdRecord(now) {
   if (now === fdState.shown) return;
-  const from = document.activeElement?.matches?.("#fdPanel input[type=text], #fdPanel textarea, #fdPanel input:not([type])")
+  const from = document.activeElement?.matches?.(":is(#fdPanel, #fdTools) :is(input[type=text], input[type=url], input[type=number], textarea, input:not([type]))")
     ? document.activeElement.id || document.activeElement.dataset.fdChoiceCell || "text" : null;
   const typing = from && from === fdState.lastFrom && Date.now() - fdState.lastAt < 1500;
   if (!typing) {
@@ -1537,7 +1709,7 @@ function fdHistoryStep(step) {
   // A card's button is drawn again, and a focus left on it would fall to the page's top.
   const onCanvas = $("fdCanvas")?.contains(document.activeElement);
   // A control in the panel is drawn again too; the author goes on from the same one if it is still there (review 38).
-  const inPanel = $("fdPanel")?.contains(document.activeElement) ? document.activeElement.id : "";
+  const inPanel = document.activeElement?.closest?.("#fdPanel, #fdTools") ? document.activeElement.id : "";
   to.push(fdState.shown);
   fdState.shown = from.pop();
   fdState.model = JSON.parse(fdState.shown);
@@ -1549,11 +1721,11 @@ function fdHistoryStep(step) {
   if (fdState.dirty) fdKept.set(fdState.id, fdState.shown); else fdKept.delete(fdState.id);
   fdDrawBar();
   fdDrawCanvas();
-  fdSelectTab(fdState.tab === "edit" && !fdState.selected ? "add" : fdState.tab, false);
+  fdSelectTab(fdState.tab, false);
   fdScheduleCheck(700);
   fdDrawHistory();
   const again = inPanel && $(inPanel);
-  if (again && $("fdPanel").contains(again)) again.focus();
+  if (again && again.closest("#fdPanel, #fdTools")) again.focus();
   else if (onCanvas || document.activeElement === document.body) {
     (fdCardButton(fdState.selected) || $("fdCanvas")?.querySelector('[data-fd-act="pick"]') || $("fdTitle"))?.focus();
   }
@@ -1581,6 +1753,7 @@ function fdUndoOffer(undo) {
 
 document.addEventListener("click", event => {
   if (!fdState || !(event.target instanceof Element) || !event.target.closest("#view-formdesign")) return;
+  if (fdToolsFloat() && fdState.toolsOpen && event.target.closest("#fdCanvas, .fdside")) { fdState.toolsOpen = false; fdDrawRail(); }
   if (event.target.closest("#fdSkip")) { event.preventDefault(); $(`fdTab-${fdState.tab}`).focus(); return; }
   const t = event.target.closest("button");
   if (!t) return;
@@ -1592,6 +1765,8 @@ document.addEventListener("click", event => {
     if (t.disabled) $(t.id === "fdHistUndo" ? "fdHistRedo" : "fdHistUndo")?.focus();
     return;
   }
+  if (t.id === "fdPreviewOpen") { fdOpenPreview(); return; }
+  if (t.id === "fdPreviewClose") { $("fdPreviewDialog").close(); $("fdPreviewOpen").focus(); return; }
   if (t.id === "fdPublish") { formPublishOnOpen = true; navigateTo(`#/item/${encodeURIComponent(fdState.id)}`); return; }
   if (t.id === "fdUndo" && fdState.undo) {
     // The bar's Undo, said here as what it takes back: one history, so Redo deletes it again (ADR-362 §5.8).
@@ -1613,14 +1788,17 @@ document.addEventListener("click", event => {
     return;
   }
   const tab = FD_TABS.find(([key]) => t.id === `fdTab-${key}`);
-  if (tab) { fdSelectTab(tab[0]); return; }
+  if (tab) { fdState.toolsOpen = true; fdDrawRail(); fdSelectTab(tab[0]); return; }
+  if (t.id === "fdToolsClose") { fdState.toolsOpen = false; fdDrawRail(); $(`fdTab-${fdState.tab}`).focus(); return; }
+  // 9: on a phone, Add is under the whole form; this brings it up.
+  if (t.id === "fdJumpAdd") { fdSelectTab("add", false); $("fdTools").scrollIntoView({ block: "start" }); $("fdTab-add").focus(); return; }
 
   if (t.dataset.fdAddAfter) {
     const grid = fdGridOf(fdState.selected ? fdNodeOf(fdState.selected) : null);
     if (!grid) return;
     fdState.addAfter = grid.row;
     fdDrawAdd();
-    document.querySelector("#fdPanel .fdtype")?.focus();
+    document.querySelector("#fdTools .fdtype")?.focus();
     return;
   }
   if (t.dataset.fdAddRow) {
@@ -1632,7 +1810,8 @@ document.addEventListener("click", event => {
     fdChanged();
     fdSelectTab("edit", false);
     fdSay(fdT("Row added. Its label is selected for typing."));
-    $("fdLabel")?.focus();
+    fdShowNew(row);
+    fdFocusNewLabel();
     $("fdLabel")?.select();
     return;
   }
@@ -1642,10 +1821,12 @@ document.addEventListener("click", event => {
     const row = fdAdd(spec);
     fdState.selected = row;
     fdChanged();
+    fdDrawAdd();
     fdSelectTab("edit", false);
     fdSay(spec.page && !wasPaged ? "Page added, and the form now shows each group as its own page. Its label is selected for typing."
       : fdT("{0} added. Its label is selected for typing.", fdT(spec.word)));
-    $("fdLabel")?.focus();
+    fdShowNew(row);
+    fdFocusNewLabel();
     $("fdLabel")?.select();
     return;
   }
@@ -1742,7 +1923,7 @@ document.addEventListener("click", event => {
 
 /** Typing in the Edit and Settings panels writes the cell at once; the canvas and the check follow. */
 document.addEventListener("input", event => {
-  if (!fdState || !(event.target instanceof Element) || !event.target.closest("#fdPanel")) return;
+  if (!fdState || !(event.target instanceof Element) || !event.target.closest("#fdPanel, #fdTools")) return;
   const t = event.target;
   const survey = fdSheet("survey");
   const row = fdState.selected;
@@ -1821,7 +2002,7 @@ document.addEventListener("input", event => {
 
 /** Checkboxes and selects, whose change is the edit. */
 document.addEventListener("change", event => {
-  if (!fdState || !(event.target instanceof Element) || !event.target.closest("#fdPanel")) return;
+  if (!fdState || !(event.target instanceof Element) || !event.target.closest("#fdPanel, #fdTools")) return;
   const t = event.target;
   const survey = fdSheet("survey");
   const row = fdState.selected;
@@ -1931,7 +2112,8 @@ document.addEventListener("keydown", event => {
   if (!fdState || !(event.target instanceof Element) || event.target.getAttribute("role") !== "tab" || !event.target.closest("#fdTabs")) return;
   const keys = FD_TABS.map(([key]) => key);
   const at = keys.indexOf(fdState.tab);
-  const to = event.key === "ArrowRight" ? (at + 1) % keys.length : event.key === "ArrowLeft" ? (at + keys.length - 1) % keys.length
+  const to = event.key === "ArrowRight" || event.key === "ArrowDown" ? (at + 1) % keys.length
+    : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (at + keys.length - 1) % keys.length
     : event.key === "Home" ? 0 : event.key === "End" ? keys.length - 1 : -1;
   if (to < 0) return;
   event.preventDefault();

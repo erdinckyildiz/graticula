@@ -300,8 +300,9 @@ public sealed class FormItemPageTests : ConsoleTest
             await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/check', '/model'], true)");
 
             await ClickAsync("[data-fd-add=select_one]");
-            await WaitForAsync("document.getElementById('fdTab-edit').getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'fdLabel'",
-                "Adding a question did not open Edit with its label ready for typing.");
+            // ADR-362 §5.9: the properties are the right column, always open, and the new question's label is ready.
+            await WaitForAsync("!!document.querySelector('#fdPanel #fdLabel') && document.activeElement?.id === 'fdLabel'",
+                "Adding a question did not open its properties with its label ready for typing.");
             await TypeAsync("#fdLabel", "Hasar var mı");
             Assert.Equal("hasar_var_mi", await Browser.EvaluateAsync<string>("document.getElementById('fdName').value"));
             await TypeAsync("#fdChoiceLabel0", "Evet");
@@ -351,8 +352,8 @@ public sealed class FormItemPageTests : ConsoleTest
             (_, string[][] choices) = SheetOf(sheets, "choices");
             Assert.Equal(["hasar_var_mi_list|evet|Evet", "hasar_var_mi_list|hayir|Hayır"], choices.Select(c => string.Join('|', c)).ToArray());
 
-            // The preview draws the saved form as the phone does, the question behind the rule hidden until it holds.
-            await ClickAsync("#fdTab-preview");
+            // The preview, from the bar, draws the saved form as the phone does, the question behind the rule hidden until it holds.
+            await ClickAsync("#fdPreviewOpen");
             await WaitForAsync("!!document.getElementById('fdPreviewFrame').dataset.drawn"
                 + " && document.getElementById('fdPreviewFrame').contentDocument?.body?.textContent.includes('Hasar var mı')",
                 "The preview did not draw the form.");
@@ -411,10 +412,10 @@ public sealed class FormItemPageTests : ConsoleTest
             await TypeAsync("#fdLabel", "Adı");
 
             // Moving the second question up moves the row, and only the row.
-            await ClickAsync("#fdCanvas > .fdq ~ .fdq [data-fd-act=pick]");
-            await WaitForAsync(Shown("#fdCanvas > .fdq ~ .fdq [data-fd-act=up]"), "The chosen card offers no Move up.");
-            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#fdCanvas > .fdq:not(.on) [data-fd-act=up]').length"));
-            await ClickAsync("#fdCanvas > .fdq ~ .fdq [data-fd-act=up]");
+            await ClickAsync("#fdCanvas .fdsheet > .fdq ~ .fdq [data-fd-act=pick]");
+            await WaitForAsync(Shown("#fdCanvas .fdsheet > .fdq ~ .fdq [data-fd-act=up]"), "The chosen card offers no Move up.");
+            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#fdCanvas .fdsheet > .fdq:not(.on) [data-fd-act=up]').length"));
+            await ClickAsync("#fdCanvas .fdsheet > .fdq ~ .fdq [data-fd-act=up]");
             await ClickAsync("#fdSave");
             await WaitForAsync("document.getElementById('fdSays').textContent.startsWith('Saved')", "Save did not say it saved.");
 

@@ -38,10 +38,10 @@ public sealed class AppGalleryScreenTests : ConsoleTest
 
             // The card's ways in are the form page's tabs, each an address.
             string card = $"[...document.querySelectorAll('#agGrid > li')].find(li => li.textContent.includes('{formId}'))";
-            string[] ways = await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts a')].map(a => a.textContent.trim())") ?? [];
+            string[] ways = await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts .aglinks > a')].map(a => a.textContent.trim())") ?? [];
             Assert.Equal(["Overview", "Design", "Analyze", "Data", "Collaborate"], ways);
-            Assert.EndsWith($"{item}?tab=analyze", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts a')][2].getAttribute('href')"));
-            Assert.EndsWith($"{item}/design", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts a')][1].getAttribute('href')"));
+            Assert.EndsWith($"{item}?tab=analyze", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts .aglinks > a')][2].getAttribute('href')"));
+            Assert.EndsWith($"{item}/design", await Browser.EvaluateAsync<string>($"[...{card}.querySelectorAll('.agacts .aglinks > a')][1].getAttribute('href')"));
             Assert.Contains("Not published", await Browser.EvaluateAsync<string>($"{card}.querySelector('.agstate').textContent"));
 
             // Search narrows the cards and says when nothing matches.
@@ -163,7 +163,7 @@ public sealed class AppGalleryScreenTests : ConsoleTest
             string card = $"[...document.querySelectorAll('#agGrid > li')].find(li => li.textContent.includes('{formId}'))";
             await WaitForAsync($"!!{card}", "A form shared with the organization is not under a member's Shared with me.");
             Assert.Equal(["Overview", "Analyze", "Data"],
-                await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts a')].map(a => a.textContent.trim())") ?? []);
+                await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts .aglinks > a')].map(a => a.textContent.trim())") ?? []);
 
             await OpenAsync($"/studio/#/item/{item}", readerToken);
             await WaitForAsync("document.querySelectorAll('#docTabs a').length > 0", "A reader's form page drew no tabs.");

@@ -155,6 +155,9 @@
 "(max-width: 1100px)": [
 "console.js:35697"
 ],
+"(max-width: 1279px)": [
+"form-designer.js:549"
+],
 "(max-width: 720px)": [
 "app-launcher.js:92",
 "console.js:45030"
@@ -165,10 +168,15 @@
 "dashboard.js:16"
 ],
 "(max-width: 960px)": [
-"form-designer.js:1481"
+"form-designer.js:1625",
+"form-designer.js:914",
+"form-designer.js:925"
 ],
 "(min-width: 1024px)": [
 "console.js:16701"
+],
+"(min-width: 961px) and (max-width: 1279px)": [
+"form-designer.js:927"
 ],
 "(more matched)": [
 "assistant-studio.js:560"
@@ -306,7 +314,7 @@
 "index.html:1513"
 ],
 ", of a receiver on the internet. An address on this server's own network (private, loopback or link-local) is refused unless the administrator allows such addresses with": [
-"index.html:4291"
+"index.html:4316"
 ],
 ", open without signing in.": [
 "index.html:446"
@@ -525,7 +533,7 @@
 "console.js:40732"
 ],
 "3857, or a definition pasted whole": [
-"index.html:4136"
+"index.html:4161"
 ],
 "3D analysis": [
 "scene.js:2086"
@@ -601,7 +609,7 @@
 "stream.html:156"
 ],
 "; plain": [
-"index.html:4293"
+"index.html:4318"
 ],
 "? It is empty.": [
 "console.js:39887"
@@ -650,7 +658,7 @@
 "console.js:38511"
 ],
 "A Turkish form's buttons are in Turkish.": [
-"form-designer.js:1185"
+"form-designer.js:1320"
 ],
 "A UX review found this the same day: the sentence arrives 250 ms after typing stops and a screen reader said nothing, so somebody would have to guess when the answer had come and go back to read it — before deciding whether to overwrite a published service. Two paragraphs of exactly this shape in this file already carried a status role; this one was the third and did not. -->": [
 "console.js:24993"
@@ -698,7 +706,7 @@
 "assistant-studio.js:361"
 ],
 "A choice's value, not its label.": [
-"form-designer.js:978"
+"form-designer.js:1113"
 ],
 "A classified renderer needs at least one class.": [
 "console.js:14495"
@@ -1038,28 +1046,28 @@
 "console.js:2527"
 ],
 "A new question goes after the grid {0}.": [
-"form-designer.js:815"
+"form-designer.js:949"
 ],
 "A new question goes after {0}.": [
-"form-designer.js:821"
+"form-designer.js:955"
 ],
 "A new question goes at the end of the form.": [
-"form-designer.js:817"
+"form-designer.js:951"
 ],
 "A new question goes inside the group {0}.": [
-"form-designer.js:820"
+"form-designer.js:954"
 ],
 "A new question goes inside the page {0}.": [
-"form-designer.js:819"
+"form-designer.js:953"
 ],
 "A new question goes inside the repeat {0}.": [
-"form-designer.js:818"
+"form-designer.js:952"
 ],
 "A new row goes after {0}.": [
-"form-designer.js:816"
+"form-designer.js:950"
 ],
 "A new row goes at the end of the grid {0}.": [
-"form-designer.js:816"
+"form-designer.js:950"
 ],
 "A new sign-in provider": [
 "console.js:2467"
@@ -1148,7 +1156,7 @@
 "assistant-studio.js:250"
 ],
 "A published form's questions cannot be changed yet.": [
-"form-designer.js:806"
+"form-designer.js:940"
 ],
 "A quoted name in the SQL is not closed.": [
 "arcade-featureset.js:76"
@@ -1187,7 +1195,7 @@
 "experience-builder.js:1341"
 ],
 "A rule asks about a question before this one; there is none yet.": [
-"form-designer.js:1160"
+"form-designer.js:1295"
 ],
 "A scale is a number such as 50000, for 1:50,000 — or empty for no limit.": [
 "console.js:31587"
@@ -1490,7 +1498,7 @@
 "console.js:43187"
 ],
 "Accepted when": [
-"form-designer.js:1107"
+"form-designer.js:1242"
 ],
 "Accepting lets your groups and theirs take each other's members. Declining removes the invitation; they can": [
 "console.js:43084"
@@ -1605,7 +1613,7 @@
 "console.js:43754"
 ],
 "Active: send messages from now on": [
-"index.html:4308"
+"index.html:4333"
 ],
 "Add": [
 "console.js:17254",
@@ -1616,7 +1624,7 @@
 "console.js:17762"
 ],
 "Add a choice": [
-"form-designer.js:1082"
+"form-designer.js:1217"
 ],
 "Add a class": [
 "console.js:12016",
@@ -1628,7 +1636,7 @@
 ],
 "Add a condition": [
 "dashboard-designer.js:1536",
-"form-designer.js:1159"
+"form-designer.js:1294"
 ],
 "Add a connection": [
 "index.html:1459"
@@ -1689,11 +1697,14 @@
 "index.html:3031",
 "index.html:3036"
 ],
+"Add a question": [
+"index.html:3350"
+],
 "Add a question after the grid": [
-"form-designer.js:824"
+"form-designer.js:958"
 ],
 "Add a row": [
-"form-designer.js:824"
+"form-designer.js:958"
 ],
 "Add a section first: a navigator changes the view a section shows.": [
 "experience-builder.js:1364"
@@ -1987,10 +1998,10 @@
 "experience.js:2131"
 ],
 "Added {0}{1}": [
-"form-designer.js:890"
+"form-designer.js:1024"
 ],
 "Added {0}{1}{2}. Check them before you save; Undo here takes them out.": [
-"form-designer.js:890"
+"form-designer.js:1024"
 ],
 "Adding stopped; nothing was added.": [
 "webmap.js:3075",
@@ -2077,7 +2088,7 @@
 "console.js:25139"
 ],
 "After submitting, go to": [
-"form-designer.js:1221"
+"form-designer.js:1356"
 ],
 "Aggregate points": [
 "analysis.js:23"
@@ -2121,17 +2132,17 @@
 "locator-studio.js:647"
 ],
 "All of them": [
-"form-designer.js:1155"
+"form-designer.js:1290"
 ],
 "All on one page": [
-"form-designer.js:126"
+"form-designer.js:168"
 ],
 "All organization content": [
 "index.html:2279"
 ],
 "All organizations": [
 "console.js:306",
-"index.html:3464",
+"index.html:3489",
 "locator-studio.js:151"
 ],
 "All organizations on this server": [
@@ -2232,10 +2243,10 @@
 "network-studio.js:250"
 ],
 "Always shown.": [
-"form-designer.js:1158"
+"form-designer.js:1293"
 ],
 "An": [
-"form-designer.js:1222"
+"form-designer.js:1357"
 ],
 "An API key cannot administer, so administering always takes a person who signed in with a code.": [
 "console.js:2261"
@@ -2255,11 +2266,11 @@
 "arcade.js:568"
 ],
 "An EPSG code, or a reference definition pasted whole — WKT 1, WKT 2 or a PROJ string": [
-"index.html:4136"
+"index.html:4161"
 ],
 "An XLSForm expression, such as": [
-"form-designer.js:1127",
-"form-designer.js:983"
+"form-designer.js:1118",
+"form-designer.js:1262"
 ],
 "An account made at a first sign-in is named by its part before an @, with spaces as dots: Ada Lovelace becomes Ada.Lovelace. Only one certificate sign-in can be on at a time.": [
 "console.js:2719"
@@ -2354,7 +2365,7 @@
 "arcade.js:531"
 ],
 "An expression: the answer is required while it is true.": [
-"form-designer.js:974"
+"form-designer.js:1109"
 ],
 "An https file has no bucket settings; they are for": [
 "console.js:27378"
@@ -2510,7 +2521,7 @@
 "index.html:2368"
 ],
 "Any of them": [
-"form-designer.js:1155"
+"form-designer.js:1290"
 ],
 "Any status": [
 "console.js:18770",
@@ -2589,8 +2600,8 @@
 ],
 "Appearance": [
 "dashboard-designer.js:1404",
-"form-designer.js:1029",
-"form-designer.js:783"
+"form-designer.js:1126",
+"form-designer.js:1128"
 ],
 "Applied, but check:": [
 "webmap-form.js:142"
@@ -2694,7 +2705,7 @@
 "arcade.js:28"
 ],
 "Are you sure?": [
-"index.html:4251"
+"index.html:4276"
 ],
 "Area": [
 "arcade.js:2679",
@@ -2741,7 +2752,7 @@
 "webmap.js:4850"
 ],
 "Around the form. In dark mode the page and the buttons take the dark theme's colours; the header keeps its own.": [
-"form-designer.js:1263"
+"form-designer.js:1398"
 ],
 "Array": [
 "arcade.js:1622",
@@ -2786,7 +2797,7 @@
 ],
 "As a table": [
 "console.js:33699",
-"form-designer.js:126"
+"form-designer.js:168"
 ],
 "As in the data set's metadata record, its unique resource identifier. Fill in the code to make WFS a Download service; the namespace is optional and needs a code.": [
 "console.js:40843"
@@ -2798,7 +2809,7 @@
 "webmap-popup-designer.js:330"
 ],
 "As the workbook writes it, such as": [
-"form-designer.js:1188"
+"form-designer.js:1323"
 ],
 "Ascending": [
 "dashboard-designer.js:1308",
@@ -3071,7 +3082,7 @@
 "experience-builder.js:859"
 ],
 "Back to the question in the form": [
-"form-designer.js:944"
+"form-designer.js:1079"
 ],
 "Back to the services directory": [
 "map.html:192",
@@ -3189,12 +3200,12 @@
 "index.html:1274"
 ],
 "Behind the scenes": [
+"form-designer.js:135",
 "form-designer.js:84",
-"form-designer.js:85",
-"form-designer.js:93"
+"form-designer.js:85"
 ],
 "Behind the title. Empty: the page's own.": [
-"form-designer.js:1260"
+"form-designer.js:1395"
 ],
 "Below": [
 "dashboard-designer.js:663"
@@ -3289,7 +3300,7 @@
 "i18n.js:469"
 ],
 "Browse…": [
-"index.html:3404"
+"index.html:3429"
 ],
 "Bu cevap kabul edilmiyor.": [
 "forms/fill.js:231"
@@ -3379,7 +3390,7 @@
 "experience.js:776"
 ],
 "Button colour": [
-"form-designer.js:1262"
+"form-designer.js:1397"
 ],
 "Buttons": [
 "dashboard-designer.js:1291"
@@ -3478,9 +3489,9 @@
 "webmap-form.js:1254"
 ],
 "Calculation": [
-"form-designer.js:1029",
-"form-designer.js:85",
-"form-designer.js:982"
+"form-designer.js:1117",
+"form-designer.js:1164",
+"form-designer.js:85"
 ],
 "Calls": [
 "assistant-settings.js:437",
@@ -3707,7 +3718,7 @@
 ],
 "Change owner": [
 "console.js:7742",
-"index.html:3961"
+"index.html:3986"
 ],
 "Change owner…": [
 "console.js:6755",
@@ -3719,7 +3730,7 @@
 "Change role": [
 "console.js:16880",
 "console.js:16925",
-"index.html:3433"
+"index.html:3458"
 ],
 "Change role…": [
 "console.js:16824"
@@ -3843,7 +3854,7 @@
 "webmap-form.js:750"
 ],
 "Changes saved here are a draft: the people filling it in get them when it is published again. A new question becomes a new field; a question taken out keeps its field and its answers; a question's type and the layer name cannot change.": [
-"form-designer.js:540"
+"form-designer.js:586"
 ],
 "Changes to this layer, newest first. Choose one to see that feature's versions.": [
 "console.js:20702"
@@ -3935,40 +3946,40 @@
 "Choice": [
 "console.js:37826",
 "console.js:38059",
-"form-designer.js:60"
+"form-designer.js:135"
 ],
 "Choice 1": [
-"form-designer.js:739",
-"form-designer.js:758"
+"form-designer.js:840",
+"form-designer.js:859"
 ],
 "Choice 2": [
-"form-designer.js:740",
-"form-designer.js:758"
+"form-designer.js:841",
+"form-designer.js:859"
 ],
 "Choice 3": [
-"form-designer.js:758"
+"form-designer.js:859"
 ],
 "Choice filter": [
-"form-designer.js:1030"
+"form-designer.js:1165"
 ],
 "Choice list": [
 "console.js:37562",
-"form-designer.js:1031"
+"form-designer.js:1166"
 ],
 "Choice lists": [
 "console.js:37580"
 ],
 "Choice {0}": [
-"form-designer.js:1683"
+"form-designer.js:1835"
 ],
 "Choice {0} label": [
-"form-designer.js:1073"
+"form-designer.js:1208"
 ],
 "Choice {0} value": [
-"form-designer.js:1073"
+"form-designer.js:1208"
 ],
 "Choices": [
-"form-designer.js:1071",
+"form-designer.js:1206",
 "forms/fill.js:404"
 ],
 "Choose": [
@@ -4097,8 +4108,8 @@
 "Choose a question": [
 "console.js:38025"
 ],
-"Choose a question in the form to edit it.": [
-"form-designer.js:931"
+"Choose a question on the form to change it.": [
+"form-designer.js:1064"
 ],
 "Choose a shape to draw on the map.": [
 "experience.js:1190",
@@ -4116,7 +4127,7 @@
 "stream-studio.js:146"
 ],
 "Choose a type under": [
-"form-designer.js:631"
+"form-designer.js:679"
 ],
 "Choose a view to edit what is in it. The first is shown when the page opens.": [
 "experience-builder.js:1755"
@@ -4521,6 +4532,9 @@
 "Close the table": [
 "webmap.html:897"
 ],
+"Close the tools": [
+"index.html:3342"
+],
 "Closed, and it summarises itself on the right.": [
 "console.js:12016"
 ],
@@ -4687,7 +4701,7 @@
 "experience-builder.js:2102"
 ],
 "Conditions that must hold": [
-"form-designer.js:1155"
+"form-designer.js:1290"
 ],
 "Cone": [
 "scene.js:660"
@@ -5165,7 +5179,7 @@
 ],
 "Create scene layer": [
 "console.js:39331",
-"index.html:3934"
+"index.html:3959"
 ],
 "Create scene layer…": [
 "console.js:9366"
@@ -5395,7 +5409,7 @@
 "console.js:3532"
 ],
 "Database connection": [
-"index.html:4322"
+"index.html:4347"
 ],
 "Database on disk": [
 "console.js:29175"
@@ -5527,7 +5541,7 @@
 "Default": [
 "console.js:42391",
 "dashboard-designer.js:1440",
-"form-designer.js:991"
+"form-designer.js:1126"
 ],
 "Default (12/21/1997 6:00 PM)": [
 "webmap-popup-designer.js:228",
@@ -5541,9 +5555,9 @@
 "index.html:1055"
 ],
 "Default language": [
-"form-designer.js:1031",
-"form-designer.js:1187",
-"form-designer.js:1191"
+"form-designer.js:1166",
+"form-designer.js:1322",
+"form-designer.js:1326"
 ],
 "Default number format": [
 "index.html:1351"
@@ -5552,8 +5566,8 @@
 "webmap.js:4898"
 ],
 "Default value": [
-"form-designer.js:1029",
-"form-designer.js:977"
+"form-designer.js:1112",
+"form-designer.js:1164"
 ],
 "Default: {0}": [
 "experience-builder.js:1534"
@@ -5607,7 +5621,7 @@
 "console.js:45748"
 ],
 "Delete everything": [
-"index.html:4421"
+"index.html:4446"
 ],
 "Delete features": [
 "console.js:11677",
@@ -5711,7 +5725,7 @@
 "Delete this service": [
 "console.js:33803",
 "console.js:33833",
-"index.html:3855"
+"index.html:3880"
 ],
 "Delete this style": [
 "console.js:8786"
@@ -5800,7 +5814,7 @@
 "console.js:6775"
 ],
 "Deleting this service": [
-"index.html:3850"
+"index.html:3875"
 ],
 "Deleting this service removes it; an image uploaded for it goes with it.": [
 "console.js:11423"
@@ -5901,8 +5915,7 @@
 "dashboard-designer.js:412"
 ],
 "Designer tools": [
-"index.html:3324",
-"index.html:3325"
+"index.html:3327"
 ],
 "Details": [
 "app-galleries.js:280",
@@ -6318,7 +6331,7 @@
 "dashboard-designer.js:340"
 ],
 "Drag and drop a JPG, PNG or GIF file.": [
-"index.html:3402"
+"index.html:3427"
 ],
 "Drag and drop files here": [
 "console.js:29501"
@@ -6381,7 +6394,7 @@
 "console.js:7819"
 ],
 "Drawing": [
-"form-designer.js:125",
+"form-designer.js:167",
 "form-designer.js:80"
 ],
 "Drawing a new feature": [
@@ -6451,7 +6464,7 @@
 "console.js:10514"
 ],
 "Drawn over a photo": [
-"form-designer.js:125"
+"form-designer.js:167"
 ],
 "Drawn the default way or noted — no change needed": [
 "console.js:37335"
@@ -6472,7 +6485,7 @@
 "dashboard-designer.js:1291"
 ],
 "Dropdown": [
-"form-designer.js:126",
+"form-designer.js:168",
 "form-designer.js:62"
 ],
 "Dropped": [
@@ -6850,7 +6863,7 @@
 "experience.js:189"
 ],
 "Empty lets the person add as many as they need; a number or an expression fixes it.": [
-"form-designer.js:999"
+"form-designer.js:1134"
 ],
 "Empty looks for Entra ID's and AD FS's display name, then displayName and cn.": [
 "console.js:2643"
@@ -6874,13 +6887,13 @@
 "console.js:1815"
 ],
 "Empty. Choose this group and add a question: it goes inside.": [
-"form-designer.js:615"
+"form-designer.js:663"
 ],
 "Empty. Choose this page and add a question: it goes inside.": [
-"form-designer.js:614"
+"form-designer.js:662"
 ],
 "Empty. Choose this repeat and add a question: it goes inside.": [
-"form-designer.js:613"
+"form-designer.js:661"
 ],
 "Empty: Pro is matched at this server's own address{0}. Set one only when Pro reaches the database somewhere else.": [
 "console.js:26445"
@@ -6892,7 +6905,7 @@
 "console.js:2620"
 ],
 "Empty: the person starts the next form. 0 starts it at once. Not used with an address above. Stored as": [
-"form-designer.js:1224"
+"form-designer.js:1359"
 ],
 "En az": [
 "forms/fill.js:1638",
@@ -7117,7 +7130,7 @@
 "arcade.js:1674"
 ],
 "Err": [
-"form-designer.js:1042"
+"form-designer.js:1177"
 ],
 "Error": [
 "analysis.js:412"
@@ -7230,7 +7243,7 @@
 "console.js:25111"
 ],
 "Every layer is drawn and served in this. Leave it empty and the service serves each layer in whatever its own table is stored in.": [
-"index.html:4151"
+"index.html:4176"
 ],
 "Every layer you tick becomes a layer inside this one service, at": [
 "console.js:30589"
@@ -7287,7 +7300,7 @@
 "console.js:39267"
 ],
 "Every row of a grid is a single choice over the grid's choices, so a row is all that can be added here.": [
-"form-designer.js:824"
+"form-designer.js:958"
 ],
 "Every row of the chosen layers is written by the server, up to two million in all. GeoPackage, File Geodatabase, KML and Excel hold every layer in one file; the others write a file per layer, in one zip.": [
 "console.js:33725"
@@ -7374,7 +7387,7 @@
 "backups-restore.js:362"
 ],
 "Everything in Studio you can see: content by its title, tags, description, owner or item id; groups; and, for whoever manages members, members.": [
-"index.html:3451"
+"index.html:3476"
 ],
 "Everything of yours is in a folder.": [
 "console.js:6062"
@@ -7763,8 +7776,8 @@
 "contingent-studio.js:185"
 ],
 "Field name": [
-"form-designer.js:1028",
-"form-designer.js:960"
+"form-designer.js:1095",
+"form-designer.js:1163"
 ],
 "Field of {0}": [
 "dashboard-designer.js:1950"
@@ -8086,7 +8099,7 @@
 "console.js:22933"
 ],
 "Footer": [
-"form-designer.js:1253"
+"form-designer.js:1388"
 ],
 "For": [
 "console.js:12630"
@@ -8107,7 +8120,7 @@
 "console.js:27378"
 ],
 "For best results, the image should be 200 × 200 pixels, and at most a megabyte.": [
-"index.html:3403"
+"index.html:3428"
 ],
 "For data that already lives in a PostGIS database this server can reach.": [
 "console.js:29941"
@@ -8126,7 +8139,7 @@
 "forms/fill.js:383"
 ],
 "For how many minutes": [
-"index.html:4189"
+"index.html:4214"
 ],
 "For layers in the datastore or in GeoParquet files.": [
 "console.js:12835",
@@ -8162,7 +8175,7 @@
 "forms/fill.js:276"
 ],
 "Form designer": [
-"form-designer.js:437",
+"form-designer.js:479",
 "index.html:3294"
 ],
 "Form expression failed:": [
@@ -8182,8 +8195,8 @@
 "webmap-form.js:163"
 ],
 "Form title": [
-"form-designer.js:1031",
-"form-designer.js:1204",
+"form-designer.js:1166",
+"form-designer.js:1339",
 "webmap-form.js:255"
 ],
 "Form · title and description": [
@@ -8549,7 +8562,7 @@
 "console.js:39777"
 ],
 "Give the form a title first; a blank form has no workbook to take one from.": [
-"form-designer.js:1946"
+"form-designer.js:2099"
 ],
 "Give the locator a title.": [
 "locator-studio.js:561",
@@ -8618,7 +8631,7 @@
 "forms/fill.js:378"
 ],
 "Go on": [
-"index.html:4259"
+"index.html:4284"
 ],
 "Go south on {0}": [
 "experience-core.js:1074"
@@ -8767,8 +8780,8 @@
 ],
 "Group": [
 "console.js:10311",
-"form-designer.js:145",
-"form-designer.js:732"
+"form-designer.js:187",
+"form-designer.js:833"
 ],
 "Group Layer": [
 "console.js:19650",
@@ -8945,13 +8958,13 @@
 "dashboard-designer.js:473"
 ],
 "Header colour": [
-"form-designer.js:1260"
+"form-designer.js:1395"
 ],
 "Header picture": [
-"form-designer.js:1255"
+"form-designer.js:1390"
 ],
 "Header text colour": [
-"form-designer.js:1261"
+"form-designer.js:1396"
 ],
 "Heading": [
 "experience-builder.js:1261",
@@ -9095,8 +9108,8 @@
 "console.js:41301"
 ],
 "Hint": [
-"form-designer.js:1028",
-"form-designer.js:957"
+"form-designer.js:1092",
+"form-designer.js:1163"
 ],
 "Hint, shown in the empty box": [
 "webmap-form.js:360"
@@ -9281,7 +9294,7 @@
 "index.html:3017"
 ],
 "I have it": [
-"index.html:4382"
+"index.html:4407"
 ],
 "I have saved my recovery codes": [
 "console.js:34854"
@@ -10360,7 +10373,7 @@
 "console.js:6940"
 ],
 "Kept as written in the workbook:": [
-"form-designer.js:1009"
+"form-designer.js:1144"
 ],
 "Kept as written.": [
 "dashboard-designer.js:1517"
@@ -10384,7 +10397,7 @@
 "webmap.js:1252"
 ],
 "Kept in this browser. Until you choose, you see the organization's default.": [
-"index.html:3374"
+"index.html:3399"
 ],
 "Kept so either organization can see what was. Deleting one removes it from both organizations' lists.": [
 "console.js:43102"
@@ -10471,7 +10484,7 @@
 "Label": [
 "console.js:12567",
 "dashboard-designer.js:1463",
-"form-designer.js:1028"
+"form-designer.js:1089"
 ],
 "Label and format": [
 "webmap.js:1636"
@@ -10485,7 +10498,7 @@
 "webmap.html:933"
 ],
 "Labels are edited in": [
-"form-designer.js:550"
+"form-designer.js:596"
 ],
 "Labels for {0} are off. Turn on Show labels to see them.": [
 "webmap.js:4868"
@@ -10518,14 +10531,14 @@
 ],
 "Language and number format": [
 "index.html:1346",
-"index.html:3369"
+"index.html:3394"
 ],
 "Large": [
 "experience-builder.js:523"
 ],
 "Largest": [
 "analysis.js:227",
-"form-designer.js:1113"
+"form-designer.js:1248"
 ],
 "Largest (pt)": [
 "webmap.js:1517"
@@ -10662,8 +10675,8 @@
 ],
 "Layer name": [
 "console.js:29941",
-"form-designer.js:1031",
-"form-designer.js:1206"
+"form-designer.js:1166",
+"form-designer.js:1341"
 ],
 "Layer settings": [
 "scene.js:350",
@@ -10760,7 +10773,7 @@
 "console.js:32493"
 ],
 "Leave a box empty to follow the server's configured value. A change applies from the next operation; nothing restarts.": [
-"index.html:3786"
+"index.html:3811"
 ],
 "Leave a box empty to follow the server. A value typed here applies to every layer in this service, and is held down to the server's own limit rather than refused.": [
 "console.js:12835"
@@ -10776,7 +10789,7 @@
 "console.js:39568"
 ],
 "Leave empty to keep the current secret.": [
-"index.html:4300"
+"index.html:4325"
 ],
 "Leave empty to start with no filter. A starting value filters as soon as the dashboard opens.": [
 "dashboard-designer.js:1340"
@@ -10939,7 +10952,7 @@
 "form-designer.js:63"
 ],
 "Likert scale": [
-"form-designer.js:126"
+"form-designer.js:168"
 ],
 "Line": [
 "dashboard-designer.js:1411",
@@ -10992,7 +11005,7 @@
 "dashboard.js:637"
 ],
 "Links are hard to read on the page colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1299"
+"form-designer.js:1434"
 ],
 "Links in the header": [
 "dashboard-designer.js:465"
@@ -11091,9 +11104,9 @@
 "scene.js:2090"
 ],
 "Location and media": [
+"form-designer.js:135",
 "form-designer.js:75",
-"form-designer.js:76",
-"form-designer.js:77"
+"form-designer.js:76"
 ],
 "Location found, accurate to": [
 "forms/fill.js:3125"
@@ -11137,7 +11150,7 @@
 "index.html:2034"
 ],
 "Longest answer, in characters": [
-"form-designer.js:1112"
+"form-designer.js:1247"
 ],
 "Longest recording:": [
 "forms/fill.js:3578",
@@ -11347,7 +11360,7 @@
 ],
 "Making {0}…": [
 "console.js:38875",
-"form-designer.js:1954"
+"form-designer.js:2107"
 ],
 "Maltese": [
 "console.js:40748"
@@ -11424,7 +11437,7 @@
 "webmap.js:6647"
 ],
 "Map ground": [
-"form-designer.js:1215",
+"form-designer.js:1350",
 "index.html:1851",
 "scene.js:1628"
 ],
@@ -11479,7 +11492,7 @@
 "form-designer.js:75"
 ],
 "Map properties": [
-"index.html:4130",
+"index.html:4155",
 "webmap.js:3408"
 ],
 "Map properties…": [
@@ -11782,7 +11795,7 @@
 "webmap.html:1014"
 ],
 "Message when it is not met": [
-"form-designer.js:1103"
+"form-designer.js:1238"
 ],
 "Messages ({0})": [
 "console.js:44658"
@@ -11897,7 +11910,7 @@
 "index.html:1535"
 ],
 "Month and year": [
-"form-designer.js:125"
+"form-designer.js:167"
 ],
 "Monthly budget": [
 "index.html:1515"
@@ -12038,8 +12051,8 @@
 "console.js:39801"
 ],
 "Moved {0} {1}.": [
-"form-designer.js:1667",
-"form-designer.js:1895"
+"form-designer.js:1819",
+"form-designer.js:2047"
 ],
 "Moved “{0}” down.": [
 "experience-builder.js:433"
@@ -12087,7 +12100,7 @@
 "form-designer.js:61"
 ],
 "Multiple choice from a file": [
-"form-designer.js:135"
+"form-designer.js:177"
 ],
 "Multipoint": [
 "arcade.js:2750",
@@ -12145,7 +12158,7 @@
 "My organization": [
 "experience-builder.js:1226",
 "experience-core.js:1366",
-"index.html:3463"
+"index.html:3488"
 ],
 "My profile": [
 "index.html:218"
@@ -12383,7 +12396,7 @@
 "New domain": [
 "console.js:28086",
 "console.js:28299",
-"index.html:3388"
+"index.html:3413"
 ],
 "New experience": [
 "app-galleries.js:42",
@@ -12751,7 +12764,7 @@
 "console.js:24179"
 ],
 "No ground, just the points": [
-"form-designer.js:1216"
+"form-designer.js:1351"
 ],
 "No group changes. Neither organization has members of the other in a group limited to partner organizations, and nobody of either manages a group of the other.": [
 "console.js:43316"
@@ -12806,7 +12819,7 @@
 "console.js:1804"
 ],
 "No label": [
-"form-designer.js:596"
+"form-designer.js:645"
 ],
 "No labels on {0}. Save the map to keep it.": [
 "webmap.js:4865"
@@ -12971,7 +12984,7 @@
 "experience.js:822"
 ],
 "No questions yet. {0}": [
-"form-designer.js:631"
+"form-designer.js:679"
 ],
 "No quota": [
 "console.js:19874"
@@ -13528,7 +13541,7 @@
 "console.js:38909"
 ],
 "Not made: {0}": [
-"form-designer.js:1965"
+"form-designer.js:2118"
 ],
 "Not made{0}: {1}": [
 "console.js:38910"
@@ -13992,7 +14005,7 @@
 "experience.js:3261"
 ],
 "Nothing on this server can retrieve it again — closing this without copying it means issuing another one.": [
-"index.html:4378"
+"index.html:4403"
 ],
 "Nothing reported. The viewer sends a row only when something fails in a browser — a script error, or a layer that would not draw — so an empty list here is the good outcome.": [
 "console.js:36024"
@@ -14095,19 +14108,19 @@
 "arcade.js:3406"
 ],
 "Number and date": [
+"form-designer.js:135",
 "form-designer.js:67",
-"form-designer.js:68",
-"form-designer.js:70"
+"form-designer.js:68"
 ],
 "Number boxes": [
 "dashboard-designer.js:1342"
 ],
 "Number format": [
-"index.html:3372"
+"index.html:3397"
 ],
 "Number of times": [
-"form-designer.js:1030",
-"form-designer.js:998"
+"form-designer.js:1133",
+"form-designer.js:1165"
 ],
 "Number selector": [
 "dashboard-core.js:33",
@@ -14362,16 +14375,16 @@
 "dashboard-designer.js:1335"
 ],
 "One change redone. Nothing more can be redone.": [
-"form-designer.js:1564"
+"form-designer.js:1709"
 ],
 "One change redone. {0} more can be redone.": [
-"form-designer.js:1564"
+"form-designer.js:1709"
 ],
 "One change undone. Nothing more can be undone.": [
-"form-designer.js:1563"
+"form-designer.js:1708"
 ],
 "One change undone. {0} more can be undone.": [
-"form-designer.js:1563"
+"form-designer.js:1708"
 ],
 "One color": [
 "webmap.js:1482"
@@ -14462,10 +14475,10 @@
 "console.js:12016"
 ],
 "One thing needs": [
-"form-designer.js:1371"
+"form-designer.js:1506"
 ],
 "One thing needs changing": [
-"form-designer.js:1386"
+"form-designer.js:1521"
 ],
 "One value": [
 "dashboard-designer.js:1340"
@@ -14586,7 +14599,7 @@
 "console.js:43908"
 ],
 "Only types that store an answer the same way, so nothing already written is lost.": [
-"form-designer.js:952"
+"form-designer.js:1087"
 ],
 "Only whoever may change this dashboard can edit it; it is open to read.": [
 "dashboard.js:463"
@@ -14783,7 +14796,7 @@
 "dashboard.js:2357"
 ],
 "OpenStreetMap (default)": [
-"form-designer.js:1216"
+"form-designer.js:1351"
 ],
 "OpenStreetMap search": [
 "locator-order.js:30"
@@ -14795,7 +14808,7 @@
 "console.js:4969"
 ],
 "OpenTopoMap, with contours": [
-"form-designer.js:1216"
+"form-designer.js:1351"
 ],
 "Opened from this device; the server could not be reached.": [
 "forms/fill.js:301",
@@ -14824,7 +14837,7 @@
 "scene.js:2365"
 ],
 "Opens the form's page with what publishing does, for confirming.": [
-"index.html:3312"
+"index.html:3316"
 ],
 "Opens when the experience starts": [
 "experience-builder.js:871"
@@ -15061,13 +15074,13 @@
 "experience-builder.js:881"
 ],
 "Page added, and the form now shows each group as its own page. Its label is selected for typing.": [
-"form-designer.js:1646"
+"form-designer.js:1798"
 ],
 "Page address": [
 "experience-builder.js:1220"
 ],
 "Page colour": [
-"form-designer.js:1263"
+"form-designer.js:1398"
 ],
 "Page size": [
 "console.js:8432",
@@ -15185,10 +15198,10 @@
 "webmap.js:6294"
 ],
 "Pause a database": [
-"index.html:4182"
+"index.html:4207"
 ],
 "Pause it": [
-"index.html:4201"
+"index.html:4226"
 ],
 "Pause it in System": [
 "console.js:26300"
@@ -15208,7 +15221,7 @@
 ],
 "Payload URL": [
 "console.js:43743",
-"index.html:4285"
+"index.html:4310"
 ],
 "Pen colour": [
 "forms/fill.js:3811",
@@ -15263,16 +15276,16 @@
 "console.js:13980"
 ],
 "Pick the button colour": [
-"form-designer.js:1262"
+"form-designer.js:1397"
 ],
 "Pick the header colour": [
-"form-designer.js:1260"
+"form-designer.js:1395"
 ],
 "Pick the header text colour": [
-"form-designer.js:1261"
+"form-designer.js:1396"
 ],
 "Pick the page colour": [
-"form-designer.js:1263"
+"form-designer.js:1398"
 ],
 "Picture": [
 "console.js:15972",
@@ -15505,7 +15518,7 @@
 "Preview": [
 "dashboard-designer.js:1056",
 "experience-builder.js:516",
-"form-designer.js:783"
+"index.html:3312"
 ],
 "Preview form": [
 "console.js:36368",
@@ -15577,7 +15590,7 @@
 "experience.js:2516"
 ],
 "Profile photo": [
-"index.html:3396"
+"index.html:3421"
 ],
 "Profile updated": [
 "console.js:43475"
@@ -15597,9 +15610,9 @@
 "arcade.js:1522"
 ],
 "Properties": [
+"form-designer.js:1064",
 "scene.html:641",
-"scene.js:297",
-"scene.js:324"
+"scene.js:297"
 ],
 "Proportion": [
 "console.js:37826"
@@ -15655,7 +15668,7 @@
 ],
 "Publish again…": [
 "console.js:37510",
-"form-designer.js:521"
+"form-designer.js:567"
 ],
 "Publish an orthophoto, a satellite image or an elevation model from a GeoTIFF, JPEG 2000, NetCDF or HDF.": [
 "console.js:29501"
@@ -15747,8 +15760,8 @@
 ],
 "Publish…": [
 "console.js:37506",
-"form-designer.js:521",
-"index.html:3310"
+"form-designer.js:567",
+"index.html:3314"
 ],
 "Push": [
 "arcade.js:1695",
@@ -15857,7 +15870,7 @@
 "Question": [
 "console.js:37562",
 "console.js:38025",
-"form-designer.js:732"
+"form-designer.js:833"
 ],
 "Questions": [
 "console.js:37490"
@@ -15972,7 +15985,7 @@
 ],
 "Read only": [
 "console.js:39292",
-"form-designer.js:976"
+"form-designer.js:1111"
 ],
 "Read the data": [
 "console.js:12016",
@@ -16115,7 +16128,7 @@
 ],
 "Reading the form…": [
 "console.js:37386",
-"form-designer.js:439"
+"form-designer.js:481"
 ],
 "Reading the history…": [
 "console.js:12707"
@@ -16300,7 +16313,7 @@
 "index.html:2279"
 ],
 "Reclaim a worker left unused for longer than:": [
-"index.html:3800"
+"index.html:3825"
 ],
 "Record": [
 "forms/fill.js:357",
@@ -16308,7 +16321,7 @@
 "forms/fill.js:4648"
 ],
 "Record name": [
-"form-designer.js:1213"
+"form-designer.js:1348"
 ],
 "Record opened from the Inbox.": [
 "forms/fill.js:441",
@@ -16328,7 +16341,7 @@
 "experience.js:4047"
 ],
 "Recorded with every answer, so a change of form can be told apart in the results.": [
-"form-designer.js:1209"
+"form-designer.js:1344"
 ],
 "Recorded — {0}{1}": [
 "console.js:11574"
@@ -16462,7 +16475,7 @@
 "dashboard.js:2968"
 ],
 "Refuse work above this many candidate segment pairs:": [
-"index.html:3797"
+"index.html:3822"
 ],
 "Refused": [
 "console.js:30537",
@@ -16578,7 +16591,7 @@
 "console.js:11754"
 ],
 "Remove a member": [
-"index.html:4399"
+"index.html:4424"
 ],
 "Remove a table…": [
 "console.js:11754"
@@ -16629,7 +16642,7 @@
 "Remove photo": [
 "forms/fill.js:3809",
 "forms/fill.js:3906",
-"index.html:3410"
+"index.html:3435"
 ],
 "Remove point": [
 "forms/fill.js:3409"
@@ -16828,7 +16841,7 @@
 "Rename": [
 "console.js:24315",
 "console.js:39878",
-"index.html:4207"
+"index.html:4232"
 ],
 "Rename folder": [
 "console.js:39690",
@@ -16857,8 +16870,8 @@
 "console.js:12016"
 ],
 "Repeat": [
-"form-designer.js:146",
-"form-designer.js:732",
+"form-designer.js:188",
+"form-designer.js:833",
 "form-designer.js:89"
 ],
 "Replace": [
@@ -16942,10 +16955,10 @@
 "Required": [
 "console.js:29766",
 "experience.js:2945",
-"form-designer.js:1030"
+"form-designer.js:1107"
 ],
 "Required when": [
-"form-designer.js:973"
+"form-designer.js:1108"
 ],
 "Required, but left empty because it needed a connection:": [
 "forms/fill.js:396",
@@ -16983,7 +16996,7 @@
 ],
 "Restore": [
 "console.js:5605",
-"index.html:4245"
+"index.html:4270"
 ],
 "Restore of {0}": [
 "backups-restore.js:131"
@@ -16995,7 +17008,7 @@
 "backups-restore.js:386"
 ],
 "Restore this backup?": [
-"index.html:4234"
+"index.html:4259"
 ],
 "Restore…": [
 "console.js:39088"
@@ -17189,16 +17202,16 @@
 "console.js:37227"
 ],
 "Row 1": [
-"form-designer.js:761"
+"form-designer.js:862"
 ],
 "Row 2": [
-"form-designer.js:761"
+"form-designer.js:862"
 ],
 "Row added. Its label is selected for typing.": [
-"form-designer.js:1634"
+"form-designer.js:1785"
 ],
 "Row {0}": [
-"form-designer.js:711"
+"form-designer.js:812"
 ],
 "Rows": [
 "console.js:30589"
@@ -17344,7 +17357,7 @@
 "index.html:1068"
 ],
 "Save parameters": [
-"index.html:3811"
+"index.html:3836"
 ],
 "Save privileges": [
 "index.html:2841"
@@ -17440,7 +17453,7 @@
 "console.js:40477"
 ],
 "Saved — publish again to go live": [
-"form-designer.js:524"
+"form-designer.js:570"
 ],
 "Saved, but the index was not built: {0}": [
 "locator-studio.js:609"
@@ -17549,7 +17562,7 @@
 "console.js:28626"
 ],
 "Saved.{0}{1}": [
-"form-designer.js:1442"
+"form-designer.js:1586"
 ],
 "Saved: drawn at every scale.": [
 "console.js:19347"
@@ -17639,8 +17652,8 @@
 "assistant-settings.js:389"
 ],
 "Scale": [
-"form-designer.js:1030",
-"form-designer.js:1090"
+"form-designer.js:1165",
+"form-designer.js:1225"
 ],
 "Scale 1:{0} on A4": [
 "webmap.js:6643"
@@ -17772,7 +17785,7 @@
 "Search in": [
 "experience-builder.js:1230",
 "experience.js:1987",
-"index.html:3462"
+"index.html:3487"
 ],
 "Search layers": [
 "scene.html:479",
@@ -17859,7 +17872,7 @@
 ],
 "Secret": [
 "console.js:1809",
-"index.html:4297"
+"index.html:4322"
 ],
 "Secret access key": [
 "console.js:27378"
@@ -18145,7 +18158,7 @@
 "console.js:12016"
 ],
 "Service timeouts": [
-"index.html:3788"
+"index.html:3813"
 ],
 "Services": [
 "console.js:18157",
@@ -18224,7 +18237,7 @@
 "console.js:28737"
 ],
 "Set in the server's configuration, not here": [
-"index.html:3805"
+"index.html:3830"
 ],
 "Set it": [
 "index.html:467"
@@ -18290,7 +18303,7 @@
 "dashboard-designer.js:1335"
 ],
 "Several lines": [
-"form-designer.js:125"
+"form-designer.js:167"
 ],
 "Several submissions as": [
 "console.js:38725"
@@ -18475,7 +18488,7 @@
 "dashboard-designer.js:1397"
 ],
 "Show each group as its own page": [
-"form-designer.js:1203"
+"form-designer.js:1338"
 ],
 "Show groups as": [
 "index.html:2313"
@@ -18548,9 +18561,9 @@
 "webmap-popup-designer.js:375"
 ],
 "Show this only when": [
-"form-designer.js:1028",
-"form-designer.js:1125",
-"form-designer.js:1154"
+"form-designer.js:1163",
+"form-designer.js:1260",
+"form-designer.js:1289"
 ],
 "Show what matches all of them": [
 "experience-builder.js:2091"
@@ -18575,7 +18588,7 @@
 "console.js:45610"
 ],
 "Showing the last version that passed the check: {0} {1} changing.": [
-"form-designer.js:1376"
+"form-designer.js:1511"
 ],
 "Showing what was read at {0}.": [
 "store-ha.js:277"
@@ -18602,16 +18615,16 @@
 "experience-builder.js:1309"
 ],
 "Shown above the questions. A blank line starts a new paragraph; web addresses become links. Stored as": [
-"form-designer.js:1252"
+"form-designer.js:1387"
 ],
 "Shown above the search buttons.": [
 "experience-builder.js:1262"
 ],
 "Shown above the title. The name of a picture uploaded with the form; uploading one here fills it in.": [
-"form-designer.js:1258"
+"form-designer.js:1393"
 ],
 "Shown after an answer was sent, instead of the page's own sentence. Stored as": [
-"form-designer.js:1220"
+"form-designer.js:1355"
 ],
 "Shown as": [
 "console.js:21390",
@@ -18619,10 +18632,10 @@
 "console.js:41305"
 ],
 "Shown at the top of the form. The item keeps its own title, changed on its page.": [
-"form-designer.js:1205"
+"form-designer.js:1340"
 ],
 "Shown below the Submit button. Stored as": [
-"form-designer.js:1254"
+"form-designer.js:1389"
 ],
 "Shown in place of the Graticula mark on wide screens, 28 pixels tall and at most 140 wide, on the bar's colour: use a version that reads on it. PNG, JPEG or WebP, up to 256 KB.": [
 "index.html:1414"
@@ -18646,10 +18659,10 @@
 "webmap-popup-designer.js:275"
 ],
 "Shown under the label, in smaller type.": [
-"form-designer.js:958"
+"form-designer.js:1093"
 ],
 "Shown when": [
-"form-designer.js:1126"
+"form-designer.js:1261"
 ],
 "Shown when zoomed in beyond": [
 "scene.js:541"
@@ -18739,7 +18752,7 @@
 "index.html:1582"
 ],
 "Signature": [
-"form-designer.js:125",
+"form-designer.js:167",
 "form-designer.js:79"
 ],
 "Signature captured.": [
@@ -18781,7 +18794,7 @@
 "console.js:35065"
 ],
 "Signs every message: the receiver checks the": [
-"index.html:4300"
+"index.html:4325"
 ],
 "Signs in through": [
 "index.html:3047"
@@ -18816,11 +18829,11 @@
 "form-designer.js:60"
 ],
 "Single choice from a file": [
-"form-designer.js:134"
+"form-designer.js:176"
 ],
 "Single choice grid": [
 "form-designer.js:65",
-"form-designer.js:732"
+"form-designer.js:833"
 ],
 "Single line text": [
 "form-designer.js:52"
@@ -18887,7 +18900,7 @@
 "index.html:84"
 ],
 "Skip to the designer tools": [
-"index.html:3315"
+"index.html:3319"
 ],
 "Skip to the form": [
 "forms/fill.html:23",
@@ -18955,7 +18968,7 @@
 ],
 "Smallest": [
 "analysis.js:227",
-"form-designer.js:1113"
+"form-designer.js:1248"
 ],
 "Smallest (pt)": [
 "webmap.js:1517"
@@ -19183,7 +19196,7 @@
 "index.html:2663"
 ],
 "Stars": [
-"form-designer.js:126"
+"form-designer.js:168"
 ],
 "Start": [
 "console.js:18813",
@@ -19202,7 +19215,7 @@
 "forms/fill.js:378"
 ],
 "Start a new form after submitting, in seconds": [
-"form-designer.js:1223"
+"form-designer.js:1358"
 ],
 "Start at {0}": [
 "experience-core.js:1072"
@@ -19322,7 +19335,7 @@
 "Step": [
 "dashboard-designer.js:1340",
 "dashboard-designer.js:1860",
-"form-designer.js:1090"
+"form-designer.js:1225"
 ],
 "Step back": [
 "webmap.html:872"
@@ -19511,9 +19524,9 @@
 "console.js:15971"
 ],
 "Structure": [
+"form-designer.js:135",
 "form-designer.js:87",
-"form-designer.js:88",
-"form-designer.js:89"
+"form-designer.js:88"
 ],
 "Studio": [
 "console.js:3540",
@@ -19563,7 +19576,7 @@
 "Style": [
 "console.js:11190",
 "console.js:12016",
-"index.html:3702"
+"index.html:3727"
 ],
 "Style sources": [
 "index.html:1811"
@@ -20016,7 +20029,7 @@
 "webmap-popup-designer.js:353"
 ],
 "Thank-you message": [
-"form-designer.js:1219"
+"form-designer.js:1354"
 ],
 "That address reaches {0} once DNS points": [
 "console.js:42692"
@@ -20189,7 +20202,7 @@
 "arcade-featureset.js:177"
 ],
 "The Submit button and links. Button text is white.": [
-"form-designer.js:1262"
+"form-designer.js:1397"
 ],
 "The address is on the clipboard.": [
 "console.js:33145"
@@ -20250,7 +20263,7 @@
 "assistant-help.js:371"
 ],
 "The assistant wrote no question the designer can add. Ask in other words.": [
-"form-designer.js:856"
+"form-designer.js:990"
 ],
 "The attached photo": [
 "forms/fill.js:3807",
@@ -20328,7 +20341,7 @@
 "webmap-assistant.js:449"
 ],
 "The check left {0} {1}, listed on the form's page.": [
-"form-designer.js:1443"
+"form-designer.js:1587"
 ],
 "The check left {0} {1}, listed under Form.": [
 "console.js:37352"
@@ -20343,6 +20356,9 @@
 "The choices of this question are not available.": [
 "forms/fill.js:328",
 "forms/fill.js:5978"
+],
+"The chosen question": [
+"index.html:3352"
 ],
 "The class of value {0} needs a name.": [
 "console.js:40701"
@@ -20392,7 +20408,7 @@
 "index.html:1376"
 ],
 "The column its answer is stored in. It starts with a letter or _ and holds letters, digits, _, - and . — and it cannot change once the form is published.": [
-"form-designer.js:961"
+"form-designer.js:1096"
 ],
 "The columns of this layer are not edited here: its table was not created by this server. A registered table is changed in the database it was registered from, and this server reads the new shape within thirty seconds.": [
 "console.js:9892"
@@ -20643,10 +20659,10 @@
 "console.js:38307"
 ],
 "The footer's grey text is hard to read on the page colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1303"
+"form-designer.js:1438"
 ],
 "The form as a phone draws it": [
-"index.html:3335"
+"index.html:3361"
 ],
 "The form could not be loaded:": [
 "forms/fill.js:6484"
@@ -20674,7 +20690,7 @@
 "console.js:37713"
 ],
 "The form is published: publish it again on its page to make this version live.": [
-"form-designer.js:1442"
+"form-designer.js:1586"
 ],
 "The form is removed in this draft.": [
 "webmap-form.js:117"
@@ -20686,7 +20702,7 @@
 "webmap-form.js:721"
 ],
 "The form passes its check.": [
-"form-designer.js:1372"
+"form-designer.js:1507"
 ],
 "The form this map holds for the layer.": [
 "webmap-form.js:139",
@@ -20699,10 +20715,13 @@
 "app-galleries.js:357"
 ],
 "The form's questions": [
-"index.html:3322"
+"index.html:3349"
 ],
 "The form's title, and the name its layer is given when it is published.": [
 "console.js:37272"
+],
+"The form's title, language and pages are under Settings, and its header and colours under Appearance.": [
+"form-designer.js:1064"
 ],
 "The gallery group was deleted, so maps offer OpenStreetMap and the map ground only.": [
 "console.js:28509"
@@ -20741,10 +20760,10 @@
 "dashboard-designer.js:496"
 ],
 "The header's text is hard to read on its colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1293"
+"form-designer.js:1428"
 ],
 "The header, description, footer and colours are under Appearance.": [
-"form-designer.js:1225"
+"form-designer.js:1360"
 ],
 "The history could not be read. {0}": [
 "console.js:20601"
@@ -20804,7 +20823,7 @@
 "console.js:27459"
 ],
 "The label is what people see; the value is what is stored.": [
-"form-designer.js:1071"
+"form-designer.js:1206"
 ],
 "The language every member sees, and the sign-in page and public forms too. Left to each member's browser, a member may choose their own in My profile. The number format is a default a member may change.": [
 "index.html:1347"
@@ -20816,7 +20835,7 @@
 "locale-settings.js:57"
 ],
 "The languages this form's labels are written in. {0}": [
-"form-designer.js:1193"
+"form-designer.js:1328"
 ],
 "The last backup, started {0}, failed: {1}": [
 "console.js:39077"
@@ -20961,7 +20980,7 @@
 "scene.js:1317"
 ],
 "The list {0} is shared by {1} questions; a change here changes all of them.": [
-"form-designer.js:1072"
+"form-designer.js:1207"
 ],
 "The location could not be found.": [
 "forms/fill.js:245",
@@ -20993,10 +21012,10 @@
 "org-theme.js:233"
 ],
 "The longest a request may wait for a free worker:": [
-"index.html:3792"
+"index.html:3817"
 ],
 "The longest one operation may run:": [
-"index.html:3789"
+"index.html:3814"
 ],
 "The look of {0} was set.": [
 "scene.js:1103"
@@ -21136,7 +21155,7 @@
 "console.js:10529"
 ],
 "The name the form knows it by.": [
-"form-designer.js:962"
+"form-designer.js:1097"
 ],
 "The name {0} sends for them:": [
 "console.js:21925"
@@ -21247,7 +21266,7 @@
 "console.js:27506"
 ],
 "The password the server issued:": [
-"index.html:4366"
+"index.html:4391"
 ],
 "The password you have was chosen by the server and passed to you by somebody else, so it is known to at least two people. Nothing on this server answers to it except this form.": [
 "index.html:469"
@@ -21274,7 +21293,7 @@
 "forms/fill.js:3910"
 ],
 "The picture could not be uploaded: {0}": [
-"form-designer.js:1333"
+"form-designer.js:1468"
 ],
 "The picture for a picture marker": [
 "console.js:12016"
@@ -21289,7 +21308,7 @@
 "console.js:15984"
 ],
 "The picture {0} is uploaded and used as the header picture.": [
-"form-designer.js:1331"
+"form-designer.js:1466"
 ],
 "The pill was appended to it, so on a long layer name the ellipsis ate the one fact a reader arriving from a link cannot get anywhere else: whether what they are about to restyle is public. -->": [
 "console.js:12016"
@@ -21887,7 +21906,7 @@
 "console.js:10950"
 ],
 "The title's colour. A warning below says when it is hard to read on the header.": [
-"form-designer.js:1261"
+"form-designer.js:1396"
 ],
 "The token is not filled in: it is sealed and never read back, so a correction types it again.": [
 "console.js:27418"
@@ -21908,7 +21927,7 @@
 "console.js:12835"
 ],
 "The type is now {0}.": [
-"form-designer.js:1844"
+"form-designer.js:1996"
 ],
 "The unit \"{0}\" is not one this runtime knows.": [
 "dashboard-core.js:462"
@@ -22396,13 +22415,13 @@
 "forms/fill.js:6618"
 ],
 "This form is published.": [
-"form-designer.js:540"
+"form-designer.js:586"
 ],
 "This form no longer passes its check, so it cannot be published or filled in.": [
 "console.js:37503"
 ],
 "This form uses what the designer does not edit:": [
-"form-designer.js:548"
+"form-designer.js:594"
 ],
 "This grants nothing by itself.": [
 "console.js:16959"
@@ -22442,7 +22461,7 @@
 "console.js:12016"
 ],
 "This is the only time it is shown.": [
-"index.html:4378"
+"index.html:4403"
 ],
 "This is the only time they are shown.": [
 "console.js:34854"
@@ -22687,7 +22706,7 @@
 "experience-builder.js:1998"
 ],
 "This member owns content that keeps serving after they are gone. It has to belong to somebody: choose who receives it, or remove it with them.": [
-"index.html:4402"
+"index.html:4427"
 ],
 "This month": [
 "dashboard-designer.js:1490",
@@ -23162,7 +23181,7 @@
 "console.js:30019"
 ],
 "To restore, type the backup's name:": [
-"index.html:4239"
+"index.html:4264"
 ],
 "To use another layer, disable tasks first.": [
 "console.js:7201"
@@ -23306,13 +23325,13 @@
 "stream.html:140"
 ],
 "Transfer and remove": [
-"index.html:4420"
+"index.html:4445"
 ],
 "Transfer everything to:": [
-"index.html:4408"
+"index.html:4433"
 ],
 "Transferring changes nothing a client can see — every URL keeps working and nothing is unpublished. Deleting unpublishes the layers and removes the services and folders along with the account.": [
-"index.html:4413"
+"index.html:4438"
 ],
 "TranslateText": [
 "arcade.js:3377"
@@ -23559,7 +23578,7 @@
 "arcade.js:3404"
 ],
 "Türkçe (tr)": [
-"form-designer.js:1188"
+"form-designer.js:1323"
 ],
 "URL clients will use.": [
 "console.js:30796"
@@ -23606,7 +23625,7 @@
 ],
 "Undo: {0}": [
 "assistant-studio.js:291",
-"form-designer.js:1579"
+"form-designer.js:1724"
 ],
 "Undoing…": [
 "assistant-studio.js:998"
@@ -23621,7 +23640,7 @@
 "assistant-studio.js:296"
 ],
 "Undone: {0}": [
-"form-designer.js:1604"
+"form-designer.js:1752"
 ],
 "Undone: {0}. {1}": [
 "assistant-studio.js:1008"
@@ -23765,7 +23784,7 @@
 "store-ha.js:119"
 ],
 "Up to date with your changes.": [
-"form-designer.js:1375"
+"form-designer.js:1510"
 ],
 "Up to {0}. Every page of this console allows the same origins, so its maps draw those styles too.": [
 "console.js:29044"
@@ -23780,7 +23799,7 @@
 ],
 "Update data": [
 "console.js:9359",
-"index.html:3915"
+"index.html:3940"
 ],
 "Update features": [
 "console.js:11677"
@@ -23821,7 +23840,7 @@
 "app-galleries.js:409"
 ],
 "Upload a picture": [
-"form-designer.js:1257"
+"form-designer.js:1392"
 ],
 "Upload an XLSForm workbook": [
 "console.js:37240"
@@ -23859,7 +23878,7 @@
 ],
 "Uploading {0}…": [
 "console.js:40065",
-"form-designer.js:1319"
+"form-designer.js:1454"
 ],
 "Uploading…": [
 "console.js:45686"
@@ -23901,7 +23920,7 @@
 "assistant-settings.js:418"
 ],
 "Use": [
-"index.html:3725"
+"index.html:3750"
 ],
 "Use B1 to B{0}, numbers, + - * / and parentheses.": [
 "console.js:41315"
@@ -23940,8 +23959,8 @@
 "index.html:1512"
 ],
 "Use the builder": [
-"form-designer.js:1109",
-"form-designer.js:1128"
+"form-designer.js:1244",
+"form-designer.js:1263"
 ],
 "Use the dark theme": [
 "console.js:22581"
@@ -23984,7 +24003,7 @@
 "view.js:563"
 ],
 "Use the server's values": [
-"index.html:3812"
+"index.html:3837"
 ],
 "Use the server’s": [
 "forms/fill.html:99",
@@ -23998,7 +24017,7 @@
 "forms/fill.js:6009"
 ],
 "Use your own tiles": [
-"index.html:3721"
+"index.html:3746"
 ],
 "Used by": [
 "console.js:28086",
@@ -24077,12 +24096,12 @@
 "index.html:1280"
 ],
 "Validation": [
-"form-designer.js:1028",
-"form-designer.js:1099",
-"form-designer.js:1106"
+"form-designer.js:1163",
+"form-designer.js:1234",
+"form-designer.js:1241"
 ],
 "Validation message": [
-"form-designer.js:1029"
+"form-designer.js:1164"
 ],
 "Validation of {0}": [
 "backups-restore.js:131"
@@ -24184,7 +24203,7 @@
 ],
 "Version": [
 "console.js:29139",
-"form-designer.js:1208"
+"form-designer.js:1343"
 ],
 "Version {0} of {1}": [
 "console.js:20820"
@@ -24568,7 +24587,7 @@
 "console.js:19509"
 ],
 "What lies under the map of a location question. Stored as": [
-"form-designer.js:1218"
+"form-designer.js:1353"
 ],
 "What lists and ArcGIS clients call it. Its service name,": [
 "console.js:10772"
@@ -24589,7 +24608,7 @@
 "console.js:2719"
 ],
 "What needs changing": [
-"index.html:3321"
+"index.html:3348"
 ],
 "What one request may spend": [
 "console.js:8443"
@@ -24692,13 +24711,13 @@
 "console.js:21358"
 ],
 "What was found": [
-"index.html:3468"
+"index.html:3493"
 ],
 "What was refused is not retried by this screen.": [
 "console.js:31010"
 ],
 "What you are doing": [
-"index.html:4192"
+"index.html:4217"
 ],
 "What you delete waits here for {0} days, then is deleted for": [
 "console.js:5594"
@@ -24776,7 +24795,7 @@
 "index.html:1504"
 ],
 "Where each message is posted: the full address, starting with": [
-"index.html:4291"
+"index.html:4316"
 ],
 "Where groups are": [
 "console.js:2620"
@@ -24834,7 +24853,7 @@
 "console.js:10195"
 ],
 "Which layer is drawn": [
-"index.html:3694"
+"index.html:3719"
 ],
 "Which layer, in the column where everything else about appearance is chosen.": [
 "console.js:12016"
@@ -24878,7 +24897,7 @@
 "forms/fill.js:3837"
 ],
 "White text is hard to read on the button colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1296"
+"form-designer.js:1431"
 ],
 "Who": [
 "index.html:2075",
@@ -25080,7 +25099,7 @@
 ],
 "Worker processes": [
 "console.js:16537",
-"index.html:3796"
+"index.html:3821"
 ],
 "Working out what publishing makes…": [
 "console.js:37533"
@@ -25120,9 +25139,9 @@
 "raster-save.js:117"
 ],
 "Write it as an expression instead": [
-"form-designer.js:1100",
-"form-designer.js:1116",
-"form-designer.js:1161"
+"form-designer.js:1235",
+"form-designer.js:1251",
+"form-designer.js:1296"
 ],
 "Write it as latitude,longitude: a latitude between -90 and 90, then a longitude between -180 and 180.": [
 "forms/fill.js:321",
@@ -25135,7 +25154,7 @@
 "assistant-help.js:15"
 ],
 "Write the button colour as #rrggbb, such as #1565d8.": [
-"form-designer.js:1288"
+"form-designer.js:1423"
 ],
 "Write the comment first.": [
 "console.js:45709"
@@ -25155,13 +25174,13 @@
 "webmap-popup-panel.js:155"
 ],
 "Write the header colour as #rrggbb, such as #1565d8.": [
-"form-designer.js:1287"
+"form-designer.js:1422"
 ],
 "Write the header text colour as #rrggbb, such as #ffffff.": [
-"form-designer.js:1288"
+"form-designer.js:1423"
 ],
 "Write the page colour as #rrggbb, such as #f4f6f8.": [
-"form-designer.js:1289"
+"form-designer.js:1424"
 ],
 "Write the place as latitude,longitude.": [
 "forms/fill.js:333",
@@ -25200,7 +25219,7 @@
 "console.js:38688"
 ],
 "Written in the workbook; kept as it is.": [
-"form-designer.js:994"
+"form-designer.js:1129"
 ],
 "Written. Check it before you save.{0}": [
 "assistant-help.js:36"
@@ -25245,7 +25264,7 @@
 "forms/fill.js:2986"
 ],
 "Year only": [
-"form-designer.js:125"
+"form-designer.js:167"
 ],
 "Yellow": [
 "forms/fill.js:3814",
@@ -25634,7 +25653,7 @@
 "contingent-studio.js:79"
 ],
 "Your unsaved changes to this form are back. Save keeps them; leaving the tab loses them.": [
-"form-designer.js:506"
+"form-designer.js:552"
 ],
 "Your unsent changes to this record were reopened.": [
 "forms/fill.js:440",
@@ -25859,7 +25878,7 @@
 "console.js:3201"
 ],
 "a schema change": [
-"index.html:4193"
+"index.html:4218"
 ],
 "a service": [
 "console.js:36594"
@@ -25920,7 +25939,7 @@
 "forms/fill.js:3362"
 ],
 "address. The person is told first, and may stay. Stored as": [
-"form-designer.js:1222"
+"form-designer.js:1357"
 ],
 "adresine {0} saniye içinde yönlendirileceksiniz.": [
 "forms/fill.js:6273"
@@ -25929,7 +25948,7 @@
 "forms/fill.js:6277"
 ],
 "after the question you chose": [
-"form-designer.js:890"
+"form-designer.js:1024"
 ],
 "after {0} attempts": [
 "console.js:43702"
@@ -25994,7 +26013,7 @@
 "and $1": [
 "assistant-help.js:330",
 "console.js:10947",
-"form-designer.js:889"
+"form-designer.js:1023"
 ],
 "and HTTP Basic requests made as them are refused. Scripts need an API key instead.": [
 "console.js:2261"
@@ -26216,7 +26235,7 @@
 "console.js:21358"
 ],
 "at the end of the form": [
-"form-designer.js:890"
+"form-designer.js:1024"
 ],
 "at this server and the server's certificate covers it.": [
 "console.js:42692"
@@ -26254,7 +26273,7 @@
 "dashboard.js:996"
 ],
 "bad-inline fdinvalid": [
-"form-designer.js:1056"
+"form-designer.js:1191"
 ],
 "base64 decoding is not in the first version": [
 "forms/xlsform-eval.js:86"
@@ -26269,14 +26288,14 @@
 "console.js:30218"
 ],
 "begin group": [
-"form-designer.js:154",
-"form-designer.js:248",
-"form-designer.js:249"
+"form-designer.js:196",
+"form-designer.js:290",
+"form-designer.js:291"
 ],
 "begin repeat": [
-"form-designer.js:154",
-"form-designer.js:248",
-"form-designer.js:601"
+"form-designer.js:1132",
+"form-designer.js:196",
+"form-designer.js:290"
 ],
 "behind a proxy (with": [
 "console.js:2729"
@@ -26441,7 +26460,7 @@
 "console.js:26934"
 ],
 "comes after this question": [
-"form-designer.js:1147"
+"form-designer.js:1282"
 ],
 "condition added": [
 "dashboard-designer.js:1585"
@@ -26575,7 +26594,7 @@
 "dashboard-designer.js:1483"
 ],
 "does not include": [
-"form-designer.js:339"
+"form-designer.js:381"
 ],
 "does the same, and tells another administrator reading this page that the machine is out for work, not by accident.": [
 "console.js:44789"
@@ -26676,12 +26695,12 @@
 "console.js:7415"
 ],
 "end group": [
-"form-designer.js:252",
-"form-designer.js:774"
+"form-designer.js:294",
+"form-designer.js:875"
 ],
 "end repeat": [
-"form-designer.js:252",
-"form-designer.js:774"
+"form-designer.js:294",
+"form-designer.js:875"
 ],
 "ends are edited here.": [
 "console.js:14633"
@@ -26974,7 +26993,7 @@
 "mcp-catalog-studio.js:269"
 ],
 "header, an HMAC-SHA256 of the body under this secret. It is never shown again.": [
-"index.html:4301"
+"index.html:4326"
 ],
 "health unreachable": [
 "console.js:29339"
@@ -27203,9 +27222,9 @@
 "console.js:30215"
 ],
 "is answered": [
-"form-designer.js:338",
-"form-designer.js:339",
-"form-designer.js:340"
+"form-designer.js:380",
+"form-designer.js:381",
+"form-designer.js:382"
 ],
 "is at least": [
 "console.js:37992",
@@ -27252,9 +27271,9 @@
 "webmap.js:1761"
 ],
 "is not answered": [
-"form-designer.js:338",
-"form-designer.js:339",
-"form-designer.js:340"
+"form-designer.js:380",
+"form-designer.js:381",
+"form-designer.js:382"
 ],
 "is one file.": [
 "console.js:27378"
@@ -27276,10 +27295,10 @@
 "console.js:35717"
 ],
 "is then accepted too, but only for those addresses. No user name or password in the address, and a redirect is not followed.": [
-"index.html:4294"
+"index.html:4319"
 ],
 "is this question's answer.": [
-"form-designer.js:1108"
+"form-designer.js:1243"
 ],
 "is what WMS, WFS and OGC API Features list it as. Left empty, they show its name. ArcGIS clients always show the name, because they use it to find the layer.": [
 "console.js:11744"
@@ -27450,7 +27469,7 @@
 "forms/fill.js:570"
 ],
 "label::{0}": [
-"form-designer.js:234"
+"form-designer.js:276"
 ],
 "label[for=language] > span, .language > span": [
 "forms/fill.js:503"
@@ -27530,7 +27549,7 @@
 "console.js:41591"
 ],
 "list name": [
-"form-designer.js:292"
+"form-designer.js:334"
 ],
 "lists everything you can see, by scope and type.": [
 "console.js:42015"
@@ -27675,7 +27694,7 @@
 "console.js:45252"
 ],
 "needs a change": [
-"form-designer.js:602"
+"form-designer.js:650"
 ],
 "needs attention": [
 "forms/fill.js:1827",
@@ -27688,7 +27707,7 @@
 "backups-restore.js:362"
 ],
 "new, not published": [
-"form-designer.js:601"
+"form-designer.js:649"
 ],
 "no attributes": [
 "view.js:1350"
@@ -28636,7 +28655,7 @@
 "index.html:3083"
 ],
 "shown when a rule holds": [
-"form-designer.js:601"
+"form-designer.js:649"
 ],
 "shown when…": [
 "webmap-form.js:299"
@@ -28739,7 +28758,7 @@
 "network-studio.js:93"
 ],
 "string-length(.) <= {0}": [
-"form-designer.js:416"
+"form-designer.js:458"
 ],
 "styled in this map": [
 "console.js:6736"
@@ -28888,7 +28907,7 @@
 "scene.js:1696"
 ],
 "the columns {0}": [
-"form-designer.js:544"
+"form-designer.js:590"
 ],
 "the connection to the server was lost. Try again.": [
 "console.js:36286",
@@ -29094,7 +29113,7 @@
 "assistant-settings.js:94"
 ],
 "the question $1 is no longer in the form": [
-"form-designer.js:1017"
+"form-designer.js:1152"
 ],
 "the reader could not say what kind of class this is": [
 "console.js:30626"
@@ -29201,7 +29220,7 @@
 "assistant-studio.js:433"
 ],
 "the sheets {0}": [
-"form-designer.js:545"
+"form-designer.js:591"
 ],
 "the site root": [
 "console.js:9446",
@@ -29282,11 +29301,11 @@
 ],
 "thing needs": [
 "console.js:37331",
-"form-designer.js:1376"
+"form-designer.js:1511"
 ],
 "things need": [
 "console.js:37331",
-"form-designer.js:1376"
+"form-designer.js:1511"
 ],
 "this basemap": [
 "console.js:28550"
@@ -29413,7 +29432,7 @@
 "console.js:7733"
 ],
 "to ask the first one.": [
-"form-designer.js:631"
+"form-designer.js:679"
 ],
 "to confirm": [
 "index.html:2235"
@@ -29917,7 +29936,7 @@
 "assistant-help.js:33"
 ],
 "{0} added. Its label is selected for typing.": [
-"form-designer.js:1647"
+"form-designer.js:1799"
 ],
 "{0} address points, {1} streets; built {2}{3}.": [
 "locator-studio.js:691"
@@ -29938,10 +29957,10 @@
 "console.js:2120"
 ],
 "{0} and the one question in it deleted.": [
-"form-designer.js:1467"
+"form-designer.js:1611"
 ],
 "{0} and the {1} questions in it deleted.": [
-"form-designer.js:1468"
+"form-designer.js:1612"
 ],
 "{0} and {1} both use": [
 "console.js:40694"
@@ -29996,7 +30015,7 @@
 "console.js:28513"
 ],
 "{0} before this form can be saved": [
-"form-designer.js:1386"
+"form-designer.js:1521"
 ],
 "{0} behind": [
 "store-ha.js:122",
@@ -30037,7 +30056,7 @@
 "assistant-studio.js:361"
 ],
 "{0} changing before the form can be saved; listed above the form.": [
-"form-designer.js:1371"
+"form-designer.js:1506"
 ],
 "{0} child{1}": [
 "console.js:19660"
@@ -30134,7 +30153,7 @@
 "webmap.js:6675"
 ],
 "{0} duplicated; the copy is selected.": [
-"form-designer.js:1674"
+"form-designer.js:1826"
 ],
 "{0} empty": [
 "webmap-form.js:1589"
@@ -31335,10 +31354,10 @@
 "webmap-form.js:720"
 ],
 "{0} things need": [
-"form-designer.js:1371"
+"form-designer.js:1506"
 ],
 "{0} things need changing": [
-"form-designer.js:1386"
+"form-designer.js:1521"
 ],
 "{0} tiles": [
 "console.js:40030",
@@ -31431,7 +31450,7 @@
 ],
 "{0} was deleted.": [
 "form-attachments.js:339",
-"form-designer.js:1467",
+"form-designer.js:1611",
 "scene.js:1949"
 ],
 "{0} was deleted. The recycle bin keeps it.": [
@@ -31624,7 +31643,7 @@
 "console.js:33707"
 ],
 "{0} · Designer": [
-"form-designer.js:500"
+"form-designer.js:544"
 ],
 "{0} · Graticula": [
 "dashboard.js:514",
@@ -31810,7 +31829,7 @@
 "console.js:1885"
 ],
 "{0}Err{1}": [
-"form-designer.js:1054"
+"form-designer.js:1189"
 ],
 "{0}Hits": [
 "locator-studio.js:327",

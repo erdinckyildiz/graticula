@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | `ACCEPTED WITH CONDITIONS` |
-| **Confidence** | `MEDIUM` — Survey123's behaviour is read from its public documentation and one public survey's page and item data (§4); the inside of a survey's tabs is still not observed on a live portal, as [ADR-353](ADR-353-studio-has-apps-forms-and-dashboards.md) §4 already says |
+| **Confidence** | `MEDIUM` — Survey123's behaviour is read from its public documentation and one public survey's page and item data (§4); the inside of a survey's tabs was first observed on a live portal on 2026-12-18 (§4), after steps 1–5c were built from documentation |
 | **Decided** | 2026-12-18, by owner decision (§1) |
 | **Supersedes** | — |
 | **Superseded by** | — |
@@ -79,6 +79,22 @@ have (§4), to copy something whose inside is only partly documented.
 
 The gap study read only public documentation, one public survey's page as rendered and its item data as data. No
 Survey123 JavaScript was read and nobody signed in anywhere.
+
+**Observed live, 2026-12-18.** After step 5c the owner gave access to an organisation's ArcGIS Enterprise 2026.1
+portal. The Survey123 website was signed in to with it and every tab of an existing survey was looked at. It was
+read-only: nothing was saved, submitted or deleted. The record is
+`D:/temp/dash-tools/forms-survey123/observed-2026-12-18.md`, outside the repository because its screenshots show
+real people's records. What the screens showed and the documentation had not said:
+
+| Observed | Where it lands |
+|---|---|
+| The designer has three columns: an icon rail with an **Add** panel of type buttons with icons, grouped (Text, number, date, and time; Choice; Location; Media and files; Note, Page, Group); the form drawn **as it will look**, its questions numbered in a gutter; the chosen question's properties on the right. Undo, Redo, Preview and Save are at the top right. | §5.9 |
+| Overview has a **line chart of submissions over time** under its four counts, with a date range, and more below it ("Top participants") | §8 |
+| Data is a **map above a table**, with a splitter between them, one tab per layer, a date range, Filter, Report, Export, Open in Map Viewer and a **Form view** toggle | step 6 |
+| Analyze has a **Navigation** list of the questions beside one card per question, each with chart types as tabs (Histogram for a date, Word cloud for text, Column · Bar · Pie · Map for a choice), a table under the chart, and *Answered / Skipped* | step 7 |
+| The My Surveys card has a thumbnail with a **Records: N** badge, the title, "by owner", and an icon row: Edit, Collaborate, Analyze, Data, Favourite, ⋯ | §8 |
+
+No Survey123 JavaScript was read for any of it.
 
 ## 5. Decision
 
@@ -333,6 +349,86 @@ things, and all three were fixed:
 Two points are open: whether NVDA reads the new sentences, and whether the Arabic count wants the dual. Neither was
 measured.
 
+### 5.9 The designer in Survey123's three columns *(step 5d, 2026-12-18)*
+
+Seen live (§4), Survey123's designer differs most from this one in structure. It has the tools on the left behind a
+rail, the form in the middle drawn as the person filling it in will see it, and the chosen question's properties on
+the right. This designer had a list of cards and one tabbed panel, where Edit was one tab among Add, Settings,
+Appearance and Preview. The owner chose to do this before step 6: *"Önce tasarımcı"*.
+
+The designer now has three columns:
+
+- **Left:** a rail of three tools, **Add**, **Settings** and **Appearance**, with icons. Its panel closes with ✕ to
+  leave the rail alone, as Survey123's does. It starts closed under 1280 px, where three full columns would leave the
+  form too narrow, and a tool from the rail opens it again.
+- **Middle:** the form, drawn as it will look. It is a sheet as wide as the fill page draws a form, on the page
+  colour, under its themed header and description. Each question is numbered in a gutter, and the answer is drawn
+  under the label: a box, the choices with their circles or squares, stars, a slider, a map or a drop area. The
+  drawing is a picture, hidden from a screen reader; the card's name already says the type. The type and field
+  name stay on a small line under each question, which Survey123 does not show; here they say which column an
+  answer is kept in.
+- **Right:** the chosen question's properties, always open, beside the form; with nothing chosen, they say how to
+  choose one.
+
+Each type under Add carries an icon, drawn here from plain shapes. **Preview** leaves the panel for the bar, beside
+Undo and Redo, and opens the phone in a dialog. Under 961 px the columns stack: the form, then the properties, then
+the tools, with the rail as a row. The page is as wide as the window while the designer is open, where other pages
+keep a reading width.
+
+**Kept from before:** the type list and its order, the cards' keyboard model (one tab stop, arrows, Alt+arrows to
+move, Delete), and the properties' fields. Survey123's shelf names were not taken: the shelves stay this designer's
+own — Text, Choice, Number and date, Location and media, Behind the scenes, Structure.
+
+**Found on the way:**
+
+- The forms gallery's console test still expected the card's links before step 3's ⋯ menu added Settings and Delete.
+  CI has not run the console tests since D-398, which is how that went unnoticed.
+- In a properties column 300 px wide, a choice's arrows were pushed off the edge, because a fieldset is never
+  narrower than its content.
+
+**Reviews.** UX review 39 (2026-12-18) sent this back. It found 5 major and 6 minor findings, and 2 suggestions. The
+11 findings and 1 of the suggestions were verified on the fixture and fixed:
+
+- **Under the app bar.** After a scroll, both side columns stuck under the app's own sticky bar. The chosen
+  question's heading was hidden.
+- **Toolbar over the label.** The chosen card's buttons lay over a long label. They now sit on the card's top edge.
+- **Escape in Preview.** Escape did nothing once focus was inside the preview's phone. A key pressed in the frame
+  never reaches the dialog, so it is listened for in the frame too.
+- **Type names broke mid-word.** In a 266 px tools panel, "Acknowledge" and Turkish "Derecelendirme" broke in the
+  middle. The tools column is now 360–400 px.
+- **Stored values cut off.** A choice's stored value was cut off at every width.
+- **Form squeezed under 1280 px.** Under 1280 px, opening a tool narrowed the form to 277 px. The open tools now
+  lie over the form as a drawer beside the rail. A click on the form, or Escape, puts them away.
+- **Minor findings and the suggestion taken.**
+  - A dead band under the properties is gone.
+  - A label in another script now aligns to the sheet.
+  - On a phone, Add was at the very end of the page. A sticky *Add a question* button brings it up.
+  - The card's buttons now use the rail's icons instead of text glyphs.
+  - The slider's knob read as a live control and is now an outline.
+  - The canvas border that made the form a card inside a card is gone.
+
+The other suggestion is recorded and not done. The properties' native selects should become the house listbox the
+next time the panel is changed for its own sake. It is older than this step.
+
+The second round found six more, all fixed:
+
+- A grid question's dots did not line up under their column headings. The heading and each row now share one
+  column template, so they are within 1 px at every width and in both directions.
+- Tab out of the drawer left focus on a card under it. Focus leaving the drawer now puts it away.
+- A question added from the drawer could land below the screen. The drawer closes and the new card is scrolled to.
+- The form's title and description sat on a different edge from the question labels.
+- The phone's *Add a question* button was a second primary button. It is now secondary.
+- `text-align: match-parent` does not work in Chrome. A label in another script is in `<bdi>` instead of
+  `dir="auto"`.
+
+The third round found two, both fixed:
+
+- **Major.** On a phone, Add put focus in the label field of the properties, which sit above the tools in one
+  column, so it was off screen. Typing renamed a card nobody could see. The field is now scrolled to the centre.
+  The check now asserts that the focused field is inside the viewport, not only that it has focus.
+- A coloured title band kept its own 12 px padding, so the title missed the labels' edge, and a Latin title in
+  Arabic sat at the band's left. The band now uses the sheet's padding and the title is in `<bdi>`.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -357,7 +453,18 @@ Survey123's full set (form background and text, input colours, background pictur
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
   `encodeUrlParams`, `width`, `signIn`, `open` and `version`.
 - Not established from public sources (gap.md): the My Surveys card, Overview's layout, the Data page's filter, page
-  navigation, the map question's controls, validation wording, and the JavaScript embed API.
+  navigation, the map question's controls, validation wording, and the JavaScript embed API. **Observed live on
+  2026-12-18 (§4):**
+  - the card;
+  - Overview's layout: a chart of submissions over time is missing here;
+  - the Data and Analyze layouts.
+
+  Still not established: the filter's controls, page navigation, the map question's controls, validation wording,
+  and the embed API.
+- Seen live and not yet built:
+  - Overview's chart of submissions over time;
+  - the card's Records badge and its icon row;
+  - Survey123's types Ranking, Address and Location list.
 
 ## 9. Dependencies
 
