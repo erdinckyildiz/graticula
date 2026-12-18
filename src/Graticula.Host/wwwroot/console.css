@@ -8582,7 +8582,7 @@ label.check.fdfield { display: flex; gap: 8px; align-items: center; }
   .fdicon { min-width: 44px; min-height: 44px; }
   .fdcanvas { padding: 12px 8px; }
   .fdq.on { margin-block-start: 0; }
-  .fdjumpadd { display: block; position: sticky; bottom: 12px; margin: 12px 0 0 auto; z-index: 2; min-height: 44px;
+  .fdjumpadd { display: block; position: sticky; bottom: 12px; margin-block: 12px 0; margin-inline-start: auto; z-index: 2; min-height: 44px;
     background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); box-shadow: 0 4px 12px rgb(0 0 0 / .2); }
   .fdtoolpanel .fdtypes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* On a phone the chosen card's buttons sit above its label, not over it. */
