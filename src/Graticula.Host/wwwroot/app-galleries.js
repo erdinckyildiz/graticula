@@ -18,29 +18,32 @@
 const AG_APPS = {
   forms: {
     kind: "form", title: "Forms", one: "form", many: "forms",
-    mine: "My forms", shared: "Shared with me", favorites: "Favorites",
+    mine: "My forms", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
     about: "Forms people fill in, online or offline, and the answers they send.",
     make: "New form",
     none: "You have no forms yet.", noneShared: "No form is shared with you.",
+    noneOrganization: "Nobody else in the organization has a form.",
     noneFavorite: "No form is among your favorites. Add one with the star on its card.",
     glyph: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   },
   dashboards: {
     kind: "dashboard", title: "Dashboards", one: "dashboard", many: "dashboards",
-    mine: "My dashboards", shared: "Shared with me", favorites: "Favorites",
+    mine: "My dashboards", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
     about: "Indicators, charts, lists and maps that filter one another.",
     make: "New dashboard",
     none: "You have no dashboards yet.", noneShared: "No dashboard is shared with you.",
+    noneOrganization: "Nobody else in the organization has a dashboard.",
     noneFavorite: "No dashboard is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-3M12 16V8M17 16v-5"/>',
   },
   // ADR-361 §5.9: Experience Builder's home, the experiences this server builds and runs.
   experiences: {
     kind: "webexperience", title: "Experience Builder", one: "experience", many: "experiences",
-    mine: "My experiences", shared: "Shared with me", favorites: "Favorites",
+    mine: "My experiences", shared: "Shared with me", organization: "My organization", favorites: "Favorites",
     about: "Pages of text, pictures, maps, tables and charts, built by placing widgets.",
     make: "New experience",
     none: "You have no experiences yet.", noneShared: "No experience is shared with you.",
+    noneOrganization: "Nobody else in the organization has an experience.",
     noneFavorite: "No experience is among your favorites. Add one from a card's menu.",
     glyph: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
   },
@@ -66,7 +69,13 @@ async function showAppGallery(app, scope) {
   const changed = agState.app !== app;
   agState.app = AG_APPS[app] ? app : "forms";
   if (changed) { agState.filter = ""; agState.shown = AG_PAGE; }
-  agState.scope = scope === "shared" || scope === "favorites" ? scope : "mine";
+  // ADR-362 §5.23: the second list is everybody else's. For a member that is what was shared with them; for an
+  // administrator, who reads every item, it is the whole organization, and Shared with me was a false name for it.
+  const others = agOthers();
+  agState.scope = scope === "favorites" ? scope : scope === "shared" || scope === "organization" ? others : "mine";
+  if (scope && scope !== agState.scope && scope !== "mine" && typeof history !== "undefined") {
+    history.replaceState(history.state, "", pathOf(agState.scope === "mine" ? `#/${agState.app}` : `#/${agState.app}/${agState.scope}`));
+  }
   agInstall();
   // The gallery's address is the list. New form is drawn inside this view and hides the list, so a reader who left it
   // open and went to Dashboards found Forms' choices under the Dashboards title (owner, 2026-12-16).
@@ -264,11 +273,21 @@ function agInstall() {
   };
 }
 
-/** Mine and Shared with me, as Survey123's My surveys and Organization. Links, so each is an address. */
+/**
+ * Which name the list of everybody else's items has for this reader (ADR-362 §5.23, owner 2026-12-19): *My organization*
+ * for whoever may view all content, as Survey123's My organization, so an administrator who has to change somebody's
+ * form finds it there; *Shared with me* for everybody else, because that is all they are shown.
+ */
+function agOthers() {
+  return typeof privileges !== "undefined" && privileges.has("admin:viewAllContent") ? "organization" : "shared";
+}
+
+/** Mine, then Shared with me or My organization, as Survey123's. Links, so each is an address. */
 function agDrawScopes() {
   const a = AG_APPS[agState.app];
   const base = `#/${agState.app}`;
-  $("agScopes").innerHTML = [["mine", a.mine], ["shared", a.shared], ["favorites", a.favorites]].map(([key, label]) =>
+  const others = agOthers();
+  $("agScopes").innerHTML = [["mine", a.mine], [others, a[others]], ["favorites", a.favorites]].map(([key, label]) =>
     `<a href="${pathOf(key === "mine" ? base : `${base}/${key}`)}" data-ag-scope="${key}"${
       key === agState.scope ? ' aria-current="page"' : ""}>${h(label)}</a>`).join("");
 }
@@ -300,7 +319,7 @@ function agDraw() {
     const typed = agState.filter.trim();
     $("agSays").textContent = !searching ? "" : agSay("none", typed);
     $("agGrid").innerHTML = searching ? "" : `<li class="agempty"><p>${h(agState.scope === "mine" ? a.none
-      : agState.scope === "favorites" ? a.noneFavorite : a.noneShared)}</p>${
+      : agState.scope === "favorites" ? a.noneFavorite : agState.scope === "organization" ? a.noneOrganization : a.noneShared)}</p>${
       agState.scope === "mine" && agState.mayCreate ? `<button type="button" class="primary" data-ag-new>${h(a.make)}</button>` : ""}</li>`;
     $("agMore").innerHTML = "";
     return;

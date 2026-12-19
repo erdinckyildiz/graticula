@@ -52,13 +52,15 @@ public sealed class AppGalleryScreenTests : ConsoleTest
             await WaitForAsync("document.querySelectorAll('#agGrid > li').length === 1", "Searching for the form's own id did not find it alone.");
             await TypeAsync("#agFilter", "");
 
-            // Shared with me is an address of its own, and the reader's own form is not in it.
-            await ClickAsync("[data-ag-scope=shared]");
-            await WaitForAsync("location.pathname.endsWith('/studio/forms/shared')"
-                + " && document.querySelector('#agScopes [aria-current=page]')?.dataset.agScope === 'shared'",
-                "Shared with me did not become the address /studio/forms/shared.");
+            // An administrator's second list is the organization's (ADR-362 §5.23), an address of its own, and the
+            // reader's own form is not in it. The old address still reaches it.
+            Assert.Equal("My organization", await Browser.EvaluateAsync<string>("document.querySelectorAll('#agScopes a')[1].textContent"));
+            await ClickAsync("[data-ag-scope=organization]");
+            await WaitForAsync("location.pathname.endsWith('/studio/forms/organization')"
+                + " && document.querySelector('#agScopes [aria-current=page]')?.dataset.agScope === 'organization'",
+                "My organization did not become the address /studio/forms/organization.");
             await WaitForAsync("!!document.getElementById('agGrid').children.length || (document.getElementById('agSays').textContent || '').length > 0",
-                "Shared with me drew nothing at all.");
+                "My organization drew nothing at all.");
             Assert.DoesNotContain(formId, await Browser.EvaluateAsync<string>("document.getElementById('agGrid').textContent"));
             await ClickAsync("[data-ag-scope=mine]");
             await WaitForAsync("location.pathname.endsWith('/studio/forms')", "My forms did not come back to /studio/forms.");
@@ -162,6 +164,8 @@ public sealed class AppGalleryScreenTests : ConsoleTest
             await OpenAsync("/studio/#/forms/shared", readerToken);
             string card = $"[...document.querySelectorAll('#agGrid > li')].find(li => li.textContent.includes('{formId}'))";
             await WaitForAsync($"!!{card}", "A form shared with the organization is not under a member's Shared with me.");
+            // A member is shown only what is shared with them, so their second list keeps that name (ADR-362 §5.23).
+            Assert.Equal("Shared with me", await Browser.EvaluateAsync<string>("document.querySelector('#agScopes [aria-current=page]')?.textContent"));
             Assert.Equal(["Overview", "Analyze", "Data"],
                 await Browser.EvaluateAsync<string[]>($"[...{card}.querySelectorAll('.agacts .aglinks > a')].map(a => a.textContent.trim())") ?? []);
 
@@ -198,8 +202,8 @@ public sealed class AppGalleryScreenTests : ConsoleTest
             + " && (document.querySelectorAll('#agGrid > li').length > 0)",
             "The Dashboards gallery did not open with its cards or its empty state.");
         Assert.Equal("New dashboard", await Browser.EvaluateAsync<string>("document.getElementById('agNew').textContent"));
-        Assert.EndsWith("/studio/dashboards/shared",
-            await Browser.EvaluateAsync<string>("new URL(document.querySelector('[data-ag-scope=shared]').href).pathname"));
+        Assert.EndsWith("/studio/dashboards/organization",
+            await Browser.EvaluateAsync<string>("new URL(document.querySelector('[data-ag-scope=organization]').href).pathname"));
 
         await ClickAsync("#agNew");
         await WaitForAsync("document.getElementById('addItem').open", "New dashboard did not open New item.");

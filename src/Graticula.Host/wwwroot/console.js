@@ -3959,7 +3959,7 @@ function route() {
     return;
   }
 
-  // <b>Studio's Forms and Dashboards apps — `#/forms`, `#/forms/shared`, `#/dashboards` (ADR-353)</b>, the galleries
+  // <b>Studio's Forms and Dashboards apps — `#/forms`, `#/forms/shared` or `#/forms/organization`, `#/dashboards` (ADR-353, ADR-362 §5.23)</b>, the galleries
   // Survey123's website and ArcGIS Dashboards open on; app-galleries.js draws them.
   // `#/experiences` is Experience Builder's home (ADR-361 §5.9).
   if ((rest[0] === "forms" || rest[0] === "dashboards" || rest[0] === "experiences") && surface === "studio" && typeof showAppGallery === "function") {

@@ -1166,6 +1166,47 @@ Experience Builder's, which have no band; the search moved in all three so the g
 **INFERRED (bc).** Only the first location question is listed in Analyze, the one that is the geometry. A second
 location question is a column and was already listed, with the same card.
 
+### 5.23 An administrator's second list is the organization's *(2026-12-19)*
+
+The owner, looking at the comparison: *"organization durumu shared with me'ye göre daha mantıklı olabiliyor. Adminler
+için. Değişiklik yapmak gerekirse diye"*: for administrators, Organization is the better list, so they can find a form
+that has to be changed.
+
+The gallery's second list was always *everything not mine* (`/content/documents` filtered by `mine`). The server already
+gives an administrator every item, because `admin:viewAllContent` reads everything (`LayerAccess.Evaluate`). For an
+administrator, that list was therefore the whole organization, and *Shared with me* was the wrong name for it. Nothing
+was missing on the server. The name was wrong, and the address with it.
+
+- A reader who holds `admin:viewAllContent` sees **My organization** in that place, as Survey123's and ArcGIS
+  Dashboards' galleries name it, at `/studio/forms/organization`.
+  The same applies to `/studio/dashboards/organization` and `/studio/experiences/organization`. When the list is
+  empty, it says *Nobody else in the organization has a form.*
+- Every other reader keeps **Shared with me** at `…/shared`, because what was shared with them is all that list holds.
+- Either address reaches the reader's own list. The address is replaced in the history, so a link copied by one
+  kind of reader still opens for the other.
+- What a card offers is unchanged. Design, Collaborate, Settings and Delete were already drawn by the item's
+  `manages`, and an administrator with `admin:manageAllContent` holds it for every item.
+
+**INFERRED (bd).** The administrator's *My organization* replaces *Shared with me*; it is not a fourth tab beside it.
+Every item shared with an administrator is also in the organization's list, so a second tab would list a subset of
+the first.
+
+**INFERRED (be).** The list follows `admin:viewAllContent`, the privilege that makes it the organization's, not
+`admin:manageAllContent`, which decides only what a card offers. A role that may view all content and change none of
+it sees *My organization* and cards with no Design.
+
+**INFERRED (bf).** Dashboards and Experience Builder follow Forms, because the three galleries are one layout. ArcGIS
+Dashboards' and Experience Builder's own galleries also have an organization list.
+
+**Review 52** (ux-designer, from the code) accepted this with changes, and both changes were made:
+- The label was *Organization*. Studio's Content page already has a scope called *Organization*, and it lists only
+  items shared with the organization, never anyone's private ones. One word would then name two different lists, so
+  the gallery says *My organization*, as its reference does.
+- An unknown scope was written into the address as `/forms/mine`, although the link marked current is `/forms`. It
+  is now written as `/forms`.
+- The review also noted that an administrator no longer has a list of only what was shared with them. Survey123
+  shows both lists. That is kept as an open point, not built.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -1193,6 +1234,8 @@ Survey123's full set (form background and text, input colours, background pictur
 - ~~INFERRED (az)–(bc) in §5.22, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-19, all as
   written**, each asked on its own: the numbers in the ring's colour, the time kept in the ring, the band on Forms'
   gallery only, and only the first location question added to Analyze.
+- INFERRED (bd)–(bf) in §5.23, for the owner's confirmation.
+- An administrator's *Shared with me* beside *My organization*, as Survey123 has (review 52): not built.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
 - Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
