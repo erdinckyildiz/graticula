@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -31,6 +32,8 @@ class MainActivity : ComponentActivity() {
     var stack by mutableStateOf(listOf<Screen>())
     var signInError by mutableStateOf<String?>(null)
     var signingIn by mutableStateOf(false)
+    /** Bumped whenever the account changes, because the account lives in SharedPreferences, which Compose cannot see. */
+    var accountTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +71,7 @@ class MainActivity : ComponentActivity() {
         launch {
             try {
                 api.finishSignIn(uri)
+                accountTick++
                 stack = listOf(Screen.Forms)
             } catch (e: Exception) {
                 signInError = e.message

@@ -205,7 +205,8 @@ fun FormsScreen(app: MainActivity) {
     var confirmOut by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
 
-    LaunchedEffect(refresh) {
+    val tick = app.accountTick
+    LaunchedEffect(refresh, tick) {
         error = null
         try {
             if (app.account.signedIn && app.account.fullName == null) runCatching { app.api.loadSelf() }
@@ -246,7 +247,7 @@ fun FormsScreen(app: MainActivity) {
         },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
+            item(key = "account-$tick") {
                 if (app.account.signedIn) AccountCard(app)
                 else Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AccentSoft).padding(start = 14.dp),
