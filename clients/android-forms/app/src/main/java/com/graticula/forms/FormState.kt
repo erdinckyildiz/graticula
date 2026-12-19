@@ -11,8 +11,7 @@ import java.util.UUID
  * One row being filled in: the form's root, or one item of a repeat. Each has its own answers and its own GlobalID,
  * and becomes one row of the layer its repeat was published to — as `fill.js` builds them.
  */
-class Instance(val group: Group, val parent: Instance?) {
-    val id: String = "{" + UUID.randomUUID().toString().uppercase() + "}"
+class Instance(val group: Group, val parent: Instance?, val id: String = "{" + UUID.randomUUID().toString().uppercase() + "}") {
     val values = HashMap<String, String>()
     val touched = HashSet<String>()
     val repeats = HashMap<String, MutableList<Instance>>()
@@ -269,6 +268,47 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             .put("attachments", attachments)
             .put("done", JSONObject())
             .put("attached", JSONObject())
+    }
+
+    /** The answers as a draft keeps them: every item of every repeat with its GlobalID, and the files attached. */
+    fun save(): JSONObject {
+        fun out(inst: Instance): JSONObject {
+            val o = JSONObject().put("id", inst.id)
+            o.put("values", JSONObject(inst.values as Map<*, *>))
+            o.put("touched", JSONArray(inst.touched.toList()))
+            val reps = JSONObject()
+            inst.repeats.forEach { (name, items) -> reps.put(name, JSONArray(items.map { out(it) })) }
+            o.put("repeats", reps)
+            files[inst.id]?.let { m ->
+                o.put("files", JSONObject().also { f -> m.forEach { (q, a) -> f.put(q, JSONObject().put("path", a.path).put("name", a.name).put("type", a.type)) } })
+            }
+            return o
+        }
+        return JSONObject().put("formId", form.id).put("title", form.title).put("started", started)
+            .put("saved", System.currentTimeMillis()).put("root", out(root))
+    }
+
+    /** A draft's answers put back; repeats are rebuilt item by item under the same GlobalIDs. */
+    fun load(draft: JSONObject) {
+        fun into(inst: Instance, o: JSONObject) {
+            inst.values.clear(); inst.touched.clear(); inst.repeats.clear()
+            o.optJSONObject("values")?.let { v -> v.keys().forEach { k -> inst.values[k] = v.getString(k) } }
+            o.optJSONArray("touched")?.let { t -> for (i in 0 until t.length()) inst.touched.add(t.getString(i)) }
+            o.optJSONObject("files")?.let { f ->
+                val m = files.getOrPut(inst.id) { HashMap() }
+                f.keys().forEach { q -> val a = f.getJSONObject(q); m[q] = Attached(a.getString("path"), a.getString("name"), a.getString("type")) }
+            }
+            val reps = o.optJSONObject("repeats") ?: JSONObject()
+            fun groups(nodes: List<FormNode>): List<Group> = nodes.flatMap { n -> if (n is Group) (if (n.repeat) listOf(n) else groups(n.body)) else emptyList() }
+            groups(inst.group.body).forEach { g ->
+                val arr = reps.optJSONArray(g.name)
+                inst.repeats[g.name] = if (arr == null) mutableListOf(Instance(g, inst).also { prepare(it) })
+                else (0 until arr.length()).map { i -> val c = arr.getJSONObject(i); Instance(g, inst, c.getString("id")).also { into(it, c) } }.toMutableList()
+            }
+        }
+        files.clear()
+        draft.optJSONObject("root")?.let { into(root, it) }
+        recompute()
     }
 
     companion object {

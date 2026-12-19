@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -18,7 +19,7 @@ sealed class Screen {
     object Welcome : Screen()
     object Forms : Screen()
     data class Home(val item: Api.Item) : Screen()
-    data class Fill(val item: Api.Item, val form: FormDoc) : Screen()
+    data class Fill(val item: Api.Item, val form: FormDoc, val draft: String? = null) : Screen()
     data class Done(val item: Api.Item, val queued: Boolean, val message: String?) : Screen()
 }
 
@@ -46,7 +47,7 @@ class MainActivity : ComponentActivity() {
                     is Screen.Welcome -> WelcomeScreen(this)
                     is Screen.Forms -> FormsScreen(this)
                     is Screen.Home -> HomeScreen(this, s.item)
-                    is Screen.Fill -> FillScreen(this, s.item, s.form)
+                    is Screen.Fill -> key(s) { FillScreen(this, s.item, s.form, s.draft) }
                     is Screen.Done -> DoneScreen(this, s)
                 }
             }

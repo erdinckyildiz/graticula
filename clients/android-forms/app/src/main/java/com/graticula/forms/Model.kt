@@ -178,7 +178,7 @@ object Supported {
                         walk(n.body)
                     }
                     is Question -> {
-                        if (n.type !in all) out.add(t("Questions of type {0} ({1})", n.type, n.name))
+                        if (n.type !in all) out.add(t("“{0}”, a {1} question", plain(n.labels[""] ?: n.labels.values.firstOrNull() ?: n.name), n.type))
                         if (n.type == "image" && n.appearance.any { it == "draw" || it == "annotate" }) out.add(t("Drawing on a picture ({0})", n.name))
                         listOf(n.required, n.constraint, n.calculation, n.readOnly, n.choiceFilter).forEach { expr(it, n.name) }
                         if (n.default?.contains("(") == true || n.default?.contains("\${") == true) expr(n.default, n.name)

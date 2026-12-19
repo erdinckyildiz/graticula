@@ -93,6 +93,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.location.LocationManagerCompat
@@ -117,8 +130,14 @@ class Ctx(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
-    val state = remember(form) { FormState(form, Locale.getDefault().language, app.account.username ?: "") }
+fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc, draft: String? = null) {
+    // The draft's name: a new submission gets one at once, so every change from the first is kept (ux review 54, #4).
+    val draftName = remember(form) { draft ?: UUID.randomUUID().toString() }
+    val state = remember(form) {
+        FormState(form, Locale.getDefault().language, app.account.username ?: "").also { st ->
+            draft?.let { d -> app.store.drafts(form.id).firstOrNull { it.file.nameWithoutExtension == d }?.let { st.load(it.json) } }
+        }
+    }
     var version by remember { mutableIntStateOf(0) }
     var showProblems by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -129,6 +148,9 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     fun dirty() = state.root.answered()
+    fun keepDraft() { if (dirty()) app.store.saveDraft(draftName, state.save()) }
+    fun dropDraft() { app.store.drafts(form.id).filter { it.file.nameWithoutExtension == draftName }.forEach { app.store.discard(it) } }
+    fun changed() { version++; keepDraft() }
 
     fun submit() {
         showProblems = true
@@ -144,6 +166,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
         sending = true
         app.launch {
             val kept = app.store.queue(state.record())
+            dropDraft()
             try {
                 app.api.send(kept.json) { app.store.save(kept) }
                 app.store.markSent(kept)
@@ -159,7 +182,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
 
     androidx.activity.compose.BackHandler { if (!dirty()) app.pop() else leave = true }
 
-    val ctx = Ctx(state, version, showProblems, { version++ }, app.store.media, positions)
+    val ctx = Ctx(state, version, showProblems, { changed() }, app.store.media, positions)
 
     Scaffold(
         containerColor = Page,
@@ -177,10 +200,11 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
                     if (count > 0) {
                         Text(
                             if (count == 1) t("1 question needs your attention.") else t("{0} questions need your attention.", count),
-                            color = Bad, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp),
+                            color = Bad, fontSize = 14.sp,
+                            modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
-                    Button(onClick = { submit() }, enabled = !sending, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp)) {
+                    Button(onClick = { submit() }, enabled = !sending, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(10.dp)) {
                         if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(t("Submit"), fontSize = 16.sp)
                     }
@@ -204,9 +228,14 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
         AlertDialog(
             onDismissRequest = { leave = false },
             title = { Text(t("Leave this form?")) },
-            text = { Text(t("Your answers are not saved.")) },
-            confirmButton = { TextButton(onClick = { leave = false; app.pop() }) { Text(t("Leave")) } },
-            dismissButton = { TextButton(onClick = { leave = false }) { Text(t("Keep filling in")) } },
+            text = { Text(t("Keep it as a draft to finish later, or discard your answers.")) },
+            confirmButton = { TextButton(onClick = { leave = false; keepDraft(); app.pop() }) { Text(t("Keep as draft")) } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { leave = false; dropDraft(); app.pop() }) { Text(t("Discard"), color = Bad) }
+                    TextButton(onClick = { leave = false }) { Text(t("Keep filling in")) }
+                }
+            },
         )
     }
     refused?.let { msg ->
@@ -226,7 +255,10 @@ private fun Nodes(c: Ctx, inst: Instance, nodes: List<FormNode>) {
         when (n) {
             is Group -> if (n.repeat) RepeatBlock(c, inst, n) else {
                 val label = plain(c.state.text(inst, n.labels))
-                if (label.isNotEmpty()) Text(label, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Ink, modifier = Modifier.padding(top = 8.dp))
+                if (label.isNotEmpty()) Text(
+                    label, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = Ink,
+                    modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                )
                 Nodes(c, inst, n.body)
             }
             is Question -> if (n.type !in Supported.silent) QuestionCard(c, inst, n)
@@ -234,32 +266,43 @@ private fun Nodes(c: Ctx, inst: Instance, nodes: List<FormNode>) {
     }
 }
 
-/** A repeat: its items one under another, each removable, and Add below — as Survey123's field app lists them. */
+/**
+ * A repeat: one bordered block per item with its own header — "Kat 1 / 2" and Remove — nested by a rule on the left
+ * rather than a box in a box, and one full-width Add after the last item (ux review 54, #6).
+ */
 @Composable
 private fun RepeatBlock(c: Ctx, inst: Instance, g: Group) {
     val items = inst.repeats[g.name] ?: emptyList()
-    val title = plain(c.state.label(g.labels)).ifEmpty { g.name }
+    val title = plain(c.state.text(inst, g.labels)).ifEmpty { g.name }
     val canAdd = g.parameters["allowAdds"] != "false"
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp)).background(Color(0xFFFAFBFD)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Ink)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEachIndexed { i, child ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("{0} of {1}", i + 1, items.size), color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (items.size > 1 || child.answered()) {
-                    IconButton(onClick = {
-                        if (items.size > 1) c.state.removeItem(inst, g, child) else { c.state.removeItem(inst, g, child); c.state.addItem(inst, g) }
-                        c.changed()
-                    }) { Icon(Icons.Outlined.Delete, t("Remove item {0}", i + 1), tint = Muted) }
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Accent))
+                Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            t("{0} {1} of {2}", title, i + 1, items.size), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        if (items.size > 1 || child.answered()) {
+                            IconButton(onClick = {
+                                c.state.removeItem(inst, g, child)
+                                if (items.size <= 1) c.state.addItem(inst, g)
+                                c.changed()
+                            }) { Icon(Icons.Outlined.Delete, t("Remove {0} {1}", title, i + 1), tint = Muted) }
+                        }
+                    }
+                    Nodes(c, child, g.body)
                 }
             }
-            Nodes(c, child, g.body)
         }
         if (canAdd) {
-            OutlinedButton(onClick = { c.state.addItem(inst, g); c.changed() }, shape = RoundedCornerShape(10.dp)) {
-                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text(t("Add {0}", title.lowercase(Locale.getDefault())))
+            OutlinedButton(
+                onClick = { c.state.addItem(inst, g); c.changed() }, shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Outline), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) {
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text(t("Add {0}", title))
             }
         }
     }
@@ -271,85 +314,105 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
     val value = inst.values[q.name] ?: ""
     val problem = if (c.showProblems || q.name in inst.touched) state.problem(inst, q).also { c.version } else null
     val readOnly = state.readOnly(inst, q)
+    val required = state.required(inst, q)
+    val label = plain(state.text(inst, q.labels))
+    // What TalkBack says for the control: its question, and that it is required (ux review 54, #1 and #3).
+    val spoken = label + if (required) ", " + t("required") else ""
     fun set(v: String) { state.set(inst, q.name, v); c.changed() }
     Card(
         modifier = Modifier.onGloballyPositioned { c.positions[inst.id + "/" + q.name] = it.positionInWindow().y },
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(12.dp),
-        border = if (problem != null) BorderStroke(1.5.dp, Bad) else null,
+        border = BorderStroke(if (problem != null) 2.dp else 1.dp, if (problem != null) Bad else Line),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row {
-                Text(plain(state.text(inst, q.labels)), fontWeight = FontWeight.Medium, fontSize = 16.sp, color = Ink, modifier = Modifier.weight(1f, fill = false))
-                if (state.required(inst, q)) Text(" *", color = Bad, fontSize = 16.sp)
+                Text(label, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = Ink, modifier = Modifier.weight(1f, fill = false))
+                if (required) Text(" *", color = Bad, fontSize = 16.sp, modifier = Modifier.clearAndSetSemantics { })
             }
             plain(state.text(inst, q.hints)).takeIf { it.isNotEmpty() }?.let {
                 Spacer(Modifier.height(2.dp)); Text(it, color = Muted, fontSize = 14.sp)
             }
             if (q.type != "note") Spacer(Modifier.height(10.dp))
+            val group = Modifier.semantics { contentDescription = spoken; if (problem != null) error(problem) }
             when (q.type) {
                 "text", "integer", "decimal" -> OutlinedTextField(
                     value = value, onValueChange = { set(it) }, readOnly = readOnly,
                     singleLine = "multiline" !in q.appearance, minLines = if ("multiline" in q.appearance) 3 else 1,
+                    isError = problem != null,
                     keyboardOptions = KeyboardOptions(keyboardType = when (q.type) {
                         "integer" -> KeyboardType.Number; "decimal" -> KeyboardType.Decimal; else -> KeyboardType.Text
                     }),
-                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Outline),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = spoken; if (problem != null) error(problem) },
                 )
                 "select_one" -> {
                     val choices = state.choices(inst, q)
-                    if ("likert" in q.appearance) Likert(choices.map { it.name to plain(state.label(it.labels)) }, value, !readOnly) { set(it) }
-                    else choices.forEach { ch ->
-                        ChoiceRow(plain(state.label(ch.labels)), selected = value == ch.name, multi = false, enabled = !readOnly) {
-                            set(if (value == ch.name && !state.required(inst, q)) "" else ch.name)
+                    Column(group.selectableGroup()) {
+                        if ("likert" in q.appearance) Likert(choices.map { it.name to plain(state.label(it.labels)) }, value, !readOnly) { set(it) }
+                        else choices.forEach { ch ->
+                            ChoiceRow(plain(state.label(ch.labels)), selected = value == ch.name, multi = false, enabled = !readOnly) {
+                                set(if (value == ch.name && !required) "" else ch.name)
+                            }
                         }
                     }
                 }
                 "select_multiple" -> {
                     val picked = value.split(" ").filter { it.isNotEmpty() }
-                    state.choices(inst, q).forEach { ch ->
-                        ChoiceRow(plain(state.label(ch.labels)), selected = ch.name in picked, multi = true, enabled = !readOnly) {
-                            set((if (ch.name in picked) picked - ch.name else picked + ch.name).joinToString(" "))
+                    Column(group) {
+                        state.choices(inst, q).forEach { ch ->
+                            ChoiceRow(plain(state.label(ch.labels)), selected = ch.name in picked, multi = true, enabled = !readOnly) {
+                                set((if (ch.name in picked) picked - ch.name else picked + ch.name).joinToString(" "))
+                            }
                         }
                     }
                 }
-                "range" -> RangeField(q, value, readOnly) { set(it) }
-                "acknowledge" -> ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") }
-                "date", "time", "dateTime" -> DateField(q, value, readOnly) { set(it) }
-                "geopoint" -> GeopointField(value, readOnly) { set(it) }
-                "image" -> if ("signature" in q.appearance) SignatureField(c, inst, q) else ImageField(c, inst, q)
+                "range" -> Box(group) { RangeField(q, value, readOnly) { set(it) } }
+                "acknowledge" -> Box(group) { ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") } }
+                "date", "time", "dateTime" -> Box(group) { DateField(q, value, readOnly) { set(it) } }
+                "geopoint" -> Box(group) { GeopointField(value, readOnly) { set(it) } }
+                "image" -> Box(group) { if ("signature" in q.appearance) SignatureField(c, inst, q) else ImageField(c, inst, q) }
             }
             problem?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Bad, fontSize = 14.sp) }
         }
     }
 }
 
+/** One choice: the whole row is the radio button or checkbox to TalkBack, 56 dp tall for gloved hands (ux review 54, #2, #7). */
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, multi: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (selected) AccentSoft else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick).padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val base = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp))
+        .background(if (selected) AccentSoft else Color.Transparent)
+    val interactive = if (multi) base.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
+    else base.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+    Row(interactive.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         if (multi) Checkbox(checked = selected, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(12.dp))
         else RadioButton(selected = selected, onClick = null, enabled = enabled, modifier = Modifier.padding(12.dp))
         Text(label, fontSize = 16.sp, color = Ink)
     }
 }
 
-/** `likert`: the choices in one row, a dot above each label — Survey123's likert control. */
+/**
+ * `likert`: the choices in one row, a dot above each label — Survey123's likert control; one under another when a
+ * label is too long to share a row (ux review 54, #7).
+ */
 @Composable
 private fun Likert(choices: List<Pair<String, String>>, value: String, enabled: Boolean, set: (String) -> Unit) {
+    if (choices.any { it.second.length > 10 } || choices.size > 5) {
+        choices.forEach { (name, label) -> ChoiceRow(label, selected = value == name, multi = false, enabled = enabled) { set(name) } }
+        return
+    }
     Row(Modifier.fillMaxWidth()) {
         choices.forEach { (name, label) ->
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled) { set(name) }.padding(vertical = 6.dp),
+                Modifier.weight(1f).heightIn(min = 72.dp).clip(RoundedCornerShape(8.dp))
+                    .background(if (value == name) AccentSoft else Color.Transparent)
+                    .selectable(selected = value == name, enabled = enabled, role = Role.RadioButton) { set(name) }.padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 RadioButton(selected = value == name, onClick = null, enabled = enabled)
                 Spacer(Modifier.height(4.dp))
-                Text(label, fontSize = 13.sp, color = if (value == name) Accent else Ink, maxLines = 3,
+                Text(label, fontSize = 15.sp, color = if (value == name) Accent else Ink, maxLines = 2,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
@@ -405,7 +468,8 @@ private fun DateField(q: Question, value: String, readOnly: Boolean, set: (Strin
         }, d.year, d.monthValue - 1, d.dayOfMonth).show()
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Page).clickable { open() }.padding(14.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Outline, RoundedCornerShape(8.dp))
+            .clickable(enabled = !readOnly, role = Role.Button) { open() }.padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (q.type == "time") Icons.Outlined.Schedule else Icons.Outlined.CalendarMonth, null, tint = Accent)

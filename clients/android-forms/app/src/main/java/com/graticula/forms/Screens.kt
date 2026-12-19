@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,13 +25,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -80,6 +85,8 @@ val AccentSoft = Color(0xFFE8F0FE)
 val Ink = Color(0xFF101826)
 val Muted = Color(0xFF5B6475)
 val Line = Color(0xFFE1E5EC)
+/** Control boundaries: 3.9:1 on white, WCAG 1.4.11 (ux review 54, #5). */
+val Outline = Color(0xFF7A8494)
 val Page = Color(0xFFF5F7FA)
 val Good = Color(0xFF1E7B45)
 val Bad = Color(0xFFB3261E)
@@ -90,7 +97,7 @@ fun GraticulaTheme(content: @Composable () -> Unit) {
         colorScheme = lightColorScheme(
             primary = Accent, onPrimary = Color.White, primaryContainer = AccentSoft, onPrimaryContainer = Ink,
             background = Page, surface = Color.White, onSurface = Ink, onBackground = Ink,
-            surfaceVariant = Page, onSurfaceVariant = Muted, outline = Color(0xFFB8C0CC), outlineVariant = Line,
+            surfaceVariant = Page, onSurfaceVariant = Muted, outline = Outline, outlineVariant = Line,
             error = Bad,
         ),
         content = content,
@@ -155,7 +162,7 @@ fun WelcomeScreen(app: MainActivity) {
             OutlinedTextField(
                 value = url, onValueChange = { url = it; error = null },
                 label = { Text(t("Your organization's address")) },
-                placeholder = { Text("gis.example.com") },
+                supportingText = { Text(t("For example {0}", "gis.example.com")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { go(true) }),
@@ -181,7 +188,7 @@ fun WelcomeScreen(app: MainActivity) {
             Spacer(Modifier.height(14.dp))
             Text(
                 t("Without signing in you see only forms shared with everyone."),
-                color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                color = Muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -196,6 +203,7 @@ fun FormsScreen(app: MainActivity) {
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var confirmOut by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
 
     LaunchedEffect(refresh) {
         error = null
@@ -222,14 +230,37 @@ fun FormsScreen(app: MainActivity) {
                 },
                 actions = {
                     IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, t("Refresh")) }
-                    IconButton(onClick = { confirmOut = true }) { Icon(Icons.AutoMirrored.Outlined.Logout, if (app.account.signedIn) t("Sign out") else t("Change organization")) }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, t("More")) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (app.account.signedIn) t("Sign out") else t("Change organization")) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) },
+                                onClick = { menu = false; confirmOut = true },
+                            )
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, actionIconContentColor = Color.White),
             )
         },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { AccountCard(app) }
+            item {
+                if (app.account.signedIn) AccountCard(app)
+                else Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AccentSoft).padding(start = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Public, null, tint = Accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(t("Public forms only."), color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    TextButton(
+                        onClick = { app.openBrowser(app.api.authorizeUrl()) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(t("Sign in"), fontWeight = FontWeight.SemiBold) }
+                }
+            }
             if (error != null) item { Text(error!!, color = Bad, modifier = Modifier.padding(4.dp)) }
             val list = items
             if (list == null && error == null) item {
@@ -338,8 +369,9 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
     var tick by remember { mutableIntStateOf(0) }
     val outbox = remember(tick) { app.store.outbox(item.id) }
     val sent = remember(tick) { app.store.sent(item.id) }
+    val drafts = remember(tick) { app.store.drafts(item.id) }
 
-    fun collect() {
+    fun collect(draft: String? = null) {
         busy = true; error = null; gaps = emptyList()
         app.launch {
             try {
@@ -350,7 +382,7 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
                 }
                 val form = FormDoc.parse(json)
                 val missing = Supported.gaps(form)
-                if (missing.isNotEmpty()) gaps = missing else app.push(Screen.Fill(item, form))
+                if (missing.isNotEmpty()) gaps = missing else app.push(Screen.Fill(item, form, draft))
             } catch (e: Exception) {
                 error = e.message
             } finally { busy = false }
@@ -409,6 +441,21 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
             }
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
                 Column {
+                    BoxRow(Icons.Outlined.EditNote, t("Drafts"), drafts.size, null) {}
+                    drafts.take(5).forEach { k ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { collect(k.file.nameWithoutExtension) }
+                                .padding(start = 56.dp, end = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                t("Saved {0}", DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(k.json.optLong("saved")))),
+                                color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f),
+                            )
+                            Text(t("Open"), color = Accent, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    HorizontalDivider(color = Line)
                     BoxRow(Icons.Outlined.Inbox, t("Outbox"), outbox.size, if (outbox.isEmpty()) null else t("Send")) { sendAll() }
                     outbox.firstOrNull { it.message.isNotEmpty() }?.let {
                         Text(it.message, color = Bad, fontSize = 13.sp, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 10.dp))

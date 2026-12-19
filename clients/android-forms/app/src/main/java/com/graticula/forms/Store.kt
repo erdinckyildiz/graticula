@@ -14,6 +14,15 @@ class Store(context: Context) {
     private val forms = File(root, "forms").apply { mkdirs() }
     private val outbox = File(root, "outbox").apply { mkdirs() }
     private val sent = File(root, "sent").apply { mkdirs() }
+    private val drafts = File(root, "drafts").apply { mkdirs() }
+
+    /** A submission being filled in, kept after every change, so neither a rotation nor the system closing the app loses it. */
+    fun saveDraft(name: String, json: JSONObject): Kept {
+        val f = File(drafts, "$name.json")
+        f.writeText(json.toString())
+        return Kept(f, json)
+    }
+    fun drafts(formId: String? = null) = list(drafts, formId).sortedByDescending { it.json.optLong("saved") }
 
     fun keepForm(id: String, json: String) = File(forms, "$id.json").writeText(json)
     fun form(id: String): String? = File(forms, "$id.json").takeIf { it.exists() }?.readText()
@@ -57,5 +66,5 @@ class Store(context: Context) {
 
     fun discard(k: Kept) { k.file.delete() }
 
-    fun clearAll() { listOf(forms, outbox, sent, media).forEach { d -> d.listFiles()?.forEach { it.delete() } } }
+    fun clearAll() { listOf(forms, outbox, sent, drafts, media).forEach { d -> d.listFiles()?.forEach { it.delete() } } }
 }
