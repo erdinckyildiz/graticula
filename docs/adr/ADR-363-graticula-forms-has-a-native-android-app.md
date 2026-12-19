@@ -84,15 +84,15 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
 ## 5. Decision
 
 1. **Graticula Forms has a native Android app** (owner, §1), application id `com.graticula.forms`, in this repository at
-   `clients/android-forms/`. *(INFERRED (a): the location. A second repository would be a second product's
+   `clients/android-forms/`. *(INFERRED (a), **CONFIRMED 2026-12-19 by the owner, asked directly**: the location. A second repository would be a second product's
    release cycle; one directory beside the server keeps the server's form model and the app in the same commit.)*
-2. **Kotlin and Jetpack Compose, minimum Android 8.0 (API 26).** *(INFERRED (b). Compose is Android's current UI
+2. **Kotlin and Jetpack Compose, minimum Android 8.0 (API 26).** *(INFERRED (b), **CONFIRMED 2026-12-19 by the owner, asked directly**. Compose is Android's current UI
    toolkit; API 26 covers the devices still sold and the field devices still in use.)*
 3. **Sign-in is OAuth 2.0 authorization code with PKCE (S256) in the system browser**, through a built-in client
    `graticula-forms` whose only redirect is `graticula-forms://auth/` (migration 157), as Field Maps signs in. The app
    never sees a password, so a portal that signs its members in through an identity provider (ADR-089) works unchanged.
    **A person may also continue without signing in**, and then sees and fills only forms shared with everyone.
-   *(INFERRED (c): the anonymous path. Survey123's field app has it too.)*
+   *(INFERRED (c), **CONFIRMED 2026-12-19 by the owner, asked directly**: the anonymous path. Survey123's field app has it too.)*
 4. **The app reads the same form model as the web form** — `form.json`, `graticula-form/1` — and writes the same
    records the same way: `applyEdits` to each layer's `submitUrl`. It adds nothing to the server's form surface.
 5. **A Viewer fills in a form shared with everyone, signed in** — the server already decides this (ADR-362 §5.24); the
@@ -104,14 +104,14 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
    answered not sent — the owner's 2026-11-09 rule for `fill.js`); with `required`, `relevant`, `constraint`,
    `calculation`, `default`, `readonly`, `choice_filter`, `${name}` in labels and hints, and `count()`/`sum()` over a
    repeat. A form using anything else lists what the app does not have yet and offers the web form instead — never a
-   form with questions silently missing. *(INFERRED (d): the slice and the refusal.)*
+   form with questions silently missing. *(INFERRED (d), **CONFIRMED 2026-12-19 by the owner, asked directly**: the slice and the refusal.)*
 7. **Answers are kept on the device.** An unsent submission is kept in the Outbox and sent when asked; a form opened
-   once opens again with no connection. *(INFERRED (e).)*
+   once opens again with no connection. *(INFERRED (e), **CONFIRMED 2026-12-19 by the owner, asked directly**.)*
 8. **No store listing and no release yet.** The app is built from source; how it is signed and distributed is its own
    decision when it is (condition 3).
 9. **The app speaks the device's language**, its own words keyed by their English text as `fill.js`'s `t('…')` are,
    English and Turkish first; a form's own text is in the form's languages, picked by the device's language and the
-   form's default. *(INFERRED (g): Turkish first, the owner's language; Studio's other four follow — condition 5.)*
+   form's default. *(INFERRED (g), **CONFIRMED 2026-12-19 by the owner, asked directly**: Turkish first, the owner's language; Studio's other four follow — condition 5.)*
 
 ## 6. Consequences
 
@@ -157,6 +157,6 @@ until it is paid the app refuses forms the web fills in (§5.6).
 ## 11. Dissent
 
 This session recommended Alternative B (§2) on the strength of one renderer, and records that it was overruled rather
-than persuaded. The owner gave no reason; the one this session reads into the choice *(INFERRED (f))* — the app is to
+than persuaded. The owner gave no reason at the time; the one this session read into the choice, and the owner confirmed when asked, *(INFERRED (f), **CONFIRMED 2026-12-19 by the owner, asked directly**)* — the app is to
 be compared with Survey123's field app, and a web page in a frame loses that comparison — is the stronger one for what
 the app is for.
