@@ -124,7 +124,7 @@ fun WelcomeScreen(app: MainActivity) {
     val shownError = error ?: app.signInError
 
     fun go(signIn: Boolean) {
-        if (url.isBlank()) { error = "Enter your organization's address."; return }
+        if (url.isBlank()) { error = t("Enter your organization's address."); return }
         busy = true; error = null; app.signInError = null
         app.account.portal = Api.normalize(url)
         app.launch {
@@ -133,9 +133,9 @@ fun WelcomeScreen(app: MainActivity) {
                 if (signIn) app.openBrowser(app.api.authorizeUrl())
                 else { app.account.anonymous = true; app.reset(Screen.Forms) }
             } catch (e: Offline) {
-                error = "Could not reach ${app.account.portal}. Check the address and your connection."
+                error = t("Could not reach {0}. Check the address and your connection.", app.account.portal)
             } catch (e: Exception) {
-                error = "${app.account.portal} does not answer as a Graticula organization. (${e.message})"
+                error = t("{0} does not answer as a Graticula organization. ({1})", app.account.portal, e.message)
             } finally { busy = false }
         }
     }
@@ -150,11 +150,11 @@ fun WelcomeScreen(app: MainActivity) {
             Text("Graticula", color = Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.5.sp)
             Text("Forms", color = Ink, fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
-            Text("Fill in your organization's forms, online or with no signal.", color = Muted, fontSize = 16.sp)
+            Text(t("Fill in your organization's forms, online or with no signal."), color = Muted, fontSize = 16.sp)
             Spacer(Modifier.height(36.dp))
             OutlinedTextField(
                 value = url, onValueChange = { url = it; error = null },
-                label = { Text("Your organization's address") },
+                label = { Text(t("Your organization's address")) },
                 placeholder = { Text("gis.example.com") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
@@ -171,16 +171,16 @@ fun WelcomeScreen(app: MainActivity) {
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
             ) {
                 if (busy || app.signingIn) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text("Sign in", fontSize = 16.sp)
+                else Text(t("Sign in"), fontSize = 16.sp)
             }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { go(false) }, enabled = !busy && !app.signingIn,
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
-            ) { Text("Continue without signing in", fontSize = 16.sp) }
+            ) { Text(t("Continue without signing in"), fontSize = 16.sp) }
             Spacer(Modifier.height(14.dp))
             Text(
-                "Without signing in you see only forms shared with everyone.",
+                t("Without signing in you see only forms shared with everyone."),
                 color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -203,7 +203,7 @@ fun FormsScreen(app: MainActivity) {
             if (app.account.signedIn && app.account.fullName == null) runCatching { app.api.loadSelf() }
             items = app.api.forms()
         } catch (e: Offline) {
-            error = "No connection. Forms you opened before still open."
+            error = t("No connection. Forms you opened before still open.")
         } catch (e: Exception) {
             error = e.message
             if (e is Refused && e.code == 498) app.reset(Screen.Welcome)
@@ -216,13 +216,13 @@ fun FormsScreen(app: MainActivity) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("My forms", fontWeight = FontWeight.SemiBold)
+                        Text(t("My forms"), fontWeight = FontWeight.SemiBold)
                         Text(app.account.orgName ?: app.account.portal ?: "", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
                     }
                 },
                 actions = {
-                    IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, "Refresh") }
-                    IconButton(onClick = { confirmOut = true }) { Icon(Icons.AutoMirrored.Outlined.Logout, if (app.account.signedIn) "Sign out" else "Change organization") }
+                    IconButton(onClick = { refresh++ }) { Icon(Icons.Filled.Refresh, t("Refresh")) }
+                    IconButton(onClick = { confirmOut = true }) { Icon(Icons.AutoMirrored.Outlined.Logout, if (app.account.signedIn) t("Sign out") else t("Change organization")) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, actionIconContentColor = Color.White),
             )
@@ -236,7 +236,7 @@ fun FormsScreen(app: MainActivity) {
                 Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
             if (list != null && list.isEmpty()) item {
-                Text("No forms are shared with you yet.", color = Muted, modifier = Modifier.padding(8.dp))
+                Text(t("No forms are shared with you yet."), color = Muted, modifier = Modifier.padding(8.dp))
             }
             items(list ?: emptyList(), key = { it.id }) { item -> FormCard(app, item) }
         }
@@ -245,19 +245,19 @@ fun FormsScreen(app: MainActivity) {
     if (confirmOut) {
         AlertDialog(
             onDismissRequest = { confirmOut = false },
-            title = { Text(if (app.account.signedIn) "Sign out?" else "Change organization?") },
+            title = { Text(if (app.account.signedIn) t("Sign out?") else t("Change organization?")) },
             text = {
                 val waiting = app.store.outbox().size
-                Text(if (waiting > 0) "$waiting submission(s) in the Outbox are kept on this device and sent when you are back." else "You can sign in again at any time.")
+                Text(if (waiting > 0) t("{0} submission(s) in the Outbox are kept on this device and sent when you are back.", waiting) else t("You can sign in again at any time."))
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmOut = false
                     app.account.signOut()
                     app.reset(Screen.Welcome)
-                }) { Text(if (app.account.signedIn) "Sign out" else "Change") }
+                }) { Text(if (app.account.signedIn) t("Sign out") else t("Change")) }
             },
-            dismissButton = { TextButton(onClick = { confirmOut = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmOut = false }) { Text(t("Cancel")) } },
         )
     }
 }
@@ -280,15 +280,15 @@ fun AccountCard(app: MainActivity) {
             Column(Modifier.weight(1f)) {
                 if (a.signedIn) {
                     Text(a.fullName ?: a.username ?: "", fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text("Signed in" + (a.username?.let { " as $it" } ?: ""), color = Muted, fontSize = 13.sp)
+                    Text(a.username?.let { t("Signed in as {0}", it) } ?: t("Signed in"), color = Muted, fontSize = 13.sp)
                 } else {
-                    Text("Not signed in", fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text("Public forms only", color = Muted, fontSize = 13.sp)
+                    Text(t("Not signed in"), fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(t("Public forms only"), color = Muted, fontSize = 13.sp)
                 }
             }
             a.role?.takeIf { a.signedIn }?.let { role ->
                 Text(
-                    role, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    t(role), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(AccentSoft).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -314,7 +314,7 @@ fun FormCard(app: MainActivity, item: Api.Item) {
                     if (item.access == "public") {
                         Icon(Icons.Outlined.Public, null, tint = Muted, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Public · ", color = Muted, fontSize = 13.sp)
+                        Text(t("Public · "), color = Muted, fontSize = 13.sp)
                     }
                     Text(item.owner, color = Muted, fontSize = 13.sp)
                 }
@@ -346,7 +346,7 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
                 val json = try {
                     app.api.formJson(item.id).also { app.store.keepForm(item.id, it) }
                 } catch (e: Offline) {
-                    app.store.form(item.id) ?: throw Offline("No connection, and this form has not been opened on this device before.")
+                    app.store.form(item.id) ?: throw Offline(t("No connection, and this form has not been opened on this device before."))
                 }
                 val form = FormDoc.parse(json)
                 val missing = Supported.gaps(form)
@@ -361,9 +361,9 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
         busy = true; error = null
         app.launch {
             for (k in outbox) {
-                try { app.api.submit(k.json); app.store.markSent(k) }
+                try { app.api.send(k.json) { app.store.save(k) }; app.store.markSent(k) }
                 catch (e: Offline) { error = e.message; break }
-                catch (e: Exception) { app.store.markFailed(k, e.message ?: "Refused.") }
+                catch (e: Exception) { app.store.markFailed(k, e.message ?: t("Refused.")) }
             }
             busy = false; tick++
         }
@@ -374,7 +374,7 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
         topBar = {
             TopAppBar(
                 title = { Text(item.title, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-                navigationIcon = { IconButton(onClick = { app.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = { app.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White),
             )
         },
@@ -390,31 +390,31 @@ fun HomeScreen(app: MainActivity, item: Api.Item) {
                         modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text("Collect", fontSize = 16.sp)
+                        else Text(t("Collect"), fontSize = 16.sp)
                     }
                 }
             }
             error?.let { Text(it, color = Bad) }
             if (gaps.isNotEmpty()) {
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("This app cannot fill in this form yet", fontWeight = FontWeight.SemiBold, color = Ink)
+                        Text(t("This app cannot fill in this form yet"), fontWeight = FontWeight.SemiBold, color = Ink)
                         Spacer(Modifier.height(6.dp))
-                        Text("It uses:", color = Muted)
+                        Text(t("It uses:"), color = Muted)
                         gaps.forEach { Text("•  $it", color = Ink) }
                         Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = { app.openBrowser(app.api.webForm(item.id)) }) { Text("Open the web form") }
+                        OutlinedButton(onClick = { app.openBrowser(app.api.webForm(item.id)) }) { Text(t("Open the web form")) }
                     }
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
                 Column {
-                    BoxRow(Icons.Outlined.Inbox, "Outbox", outbox.size, if (outbox.isEmpty()) null else "Send") { sendAll() }
+                    BoxRow(Icons.Outlined.Inbox, t("Outbox"), outbox.size, if (outbox.isEmpty()) null else t("Send")) { sendAll() }
                     outbox.firstOrNull { it.message.isNotEmpty() }?.let {
                         Text(it.message, color = Bad, fontSize = 13.sp, modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 10.dp))
                     }
                     HorizontalDivider(color = Line)
-                    BoxRow(Icons.Outlined.TaskAlt, "Sent", sent.size, null) {}
+                    BoxRow(Icons.Outlined.TaskAlt, t("Sent"), sent.size, null) {}
                     sent.take(5).forEach { k ->
                         Text(
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(k.json.optLong("sentAt"))),
@@ -455,23 +455,23 @@ fun DoneScreen(app: MainActivity, s: Screen.Done) {
                 tint = if (s.queued) Muted else Good, modifier = Modifier.size(88.dp),
             )
             Spacer(Modifier.height(20.dp))
-            Text(if (s.queued) "Saved in the Outbox" else "Sent", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(if (s.queued) t("Saved in the Outbox") else t("Sent"), fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Ink)
             Spacer(Modifier.height(8.dp))
             Text(
-                s.message ?: if (s.queued) "It is sent when you are back online." else "Thank you. Your answers reached ${app.account.orgName ?: "the organization"}.",
+                s.message ?: if (s.queued) t("It is sent when you are back online.") else t("Thank you. Your answers reached {0}.", app.account.orgName ?: t("the organization")),
                 color = Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(32.dp))
             Button(
                 onClick = { collectAgain(app, s.item) },
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
-            ) { Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Fill in another", fontSize = 16.sp) }
+            ) { Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text(t("Fill in another"), fontSize = 16.sp) }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { app.pop() },
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.outlinedButtonColors(),
-            ) { Text("Done", fontSize = 16.sp) }
+            ) { Text(t("Done"), fontSize = 16.sp) }
         }
     }
 }

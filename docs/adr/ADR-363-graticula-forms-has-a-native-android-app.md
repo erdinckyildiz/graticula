@@ -97,15 +97,21 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
    records the same way: `applyEdits` to each layer's `submitUrl`. It adds nothing to the server's form surface.
 5. **A Viewer fills in a form shared with everyone, signed in** — the server already decides this (ADR-362 §5.24); the
    app does not second-guess it, and shows the server's sentence when a form is refused.
-6. **A form the app cannot render is not opened.** The first slice renders text, integer, decimal, `select_one`,
-   `select_multiple`, date, time, dateTime, note, calculate, hidden and non-repeating groups, with `required`,
-   `relevant`, `constraint`, `calculation`, `default` and `readonly`. A form using anything else lists the question
-   types the app does not have yet and offers the web form instead — never a form with questions silently missing.
-   *(INFERRED (d): the slice and the refusal.)*
+6. **A form the app cannot render is not opened.** The first slice renders text, integer, decimal, range,
+   `select_one` (with `likert`), `select_multiple`, date, time, dateTime, note, acknowledge, geopoint (the device's
+   own position), image (camera or gallery) and `signature`, calculate, hidden and the metadata questions, groups, and
+   repeats nested to any depth (each item a row of its repeat's layer under its parent's GlobalID, an item nobody
+   answered not sent — the owner's 2026-11-09 rule for `fill.js`); with `required`, `relevant`, `constraint`,
+   `calculation`, `default`, `readonly`, `choice_filter`, `${name}` in labels and hints, and `count()`/`sum()` over a
+   repeat. A form using anything else lists what the app does not have yet and offers the web form instead — never a
+   form with questions silently missing. *(INFERRED (d): the slice and the refusal.)*
 7. **Answers are kept on the device.** An unsent submission is kept in the Outbox and sent when asked; a form opened
    once opens again with no connection. *(INFERRED (e).)*
 8. **No store listing and no release yet.** The app is built from source; how it is signed and distributed is its own
    decision when it is (condition 3).
+9. **The app speaks the device's language**, its own words keyed by their English text as `fill.js`'s `t('…')` are,
+   English and Turkish first; a form's own text is in the form's languages, picked by the device's language and the
+   form's default. *(INFERRED (g): Turkish first, the owner's language; Studio's other four follow — condition 5.)*
 
 ## 6. Consequences
 
@@ -140,6 +146,8 @@ until it is paid the app refuses forms the web fills in (§5.6).
    handed to anyone outside the project.
 4. **The question types the web has and the app does not** are listed in this record and burned down; §5.6's refusal
    is the bridge, not the destination.
+5. **The app's words in Studio's other languages** — German, Spanish, Arabic (right to left) and Hindi — as
+   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md) gives the website.
 
 ## 10. Revisit triggers
 

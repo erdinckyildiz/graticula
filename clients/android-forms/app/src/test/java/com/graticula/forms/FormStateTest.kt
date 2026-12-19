@@ -20,23 +20,24 @@ class FormStateTest {
     @Test fun required_relevant_and_constraint() {
         val f = doc(q("park", "text", ""","required":"yes""""), q("n", "integer", ""","relevant":"${'$'}{park} != ''","constraint":". < 10","constraintMessages":{"":"Under ten."}"""))
         val s = FormState(f, "en", "alex")
-        assertEquals(listOf("park"), s.problems().map { it.first.name })
+        val r = s.root
+        assertEquals(listOf("park"), s.problems().map { it.second.name })
         val n = f.root.body[1]
-        assertFalse(s.shown(n))
-        s.set("park", "Riverside")
-        assertTrue(s.shown(n))
-        s.set("n", "12")
-        assertEquals("Under ten.", s.problem(n as Question))
-        s.set("n", "3")
-        assertNull(s.problem(n))
+        assertFalse(s.shown(r, n))
+        s.set(r, "park", "Riverside")
+        assertTrue(s.shown(r, n))
+        s.set(r, "n", "12")
+        assertEquals("Under ten.", s.problem(r, n as Question))
+        s.set(r, "n", "3")
+        assertNull(s.problem(r, n))
     }
 
     @Test fun a_hidden_answer_is_not_sent() {
         val f = doc(q("park", "text"), q("n", "integer", ""","relevant":"${'$'}{park} = 'x'""""))
         val s = FormState(f, "en", "alex")
-        s.set("n", "4")
-        s.set("park", "y")
-        val a = s.record().getJSONArray("adds").getJSONObject(0).getJSONObject("attributes")
+        s.set(s.root, "n", "4")
+        s.set(s.root, "park", "y")
+        val a = adds(s.record(), 0).getJSONObject(0).getJSONObject("attributes")
         assertEquals("y", a.getString("park"))
         assertFalse(a.has("n"))
         assertTrue(a.getString("globalid").startsWith("{"))
@@ -45,26 +46,60 @@ class FormStateTest {
     @Test fun values_are_converted_as_the_web_form_converts_them() {
         val f = doc(q("n", "integer"), q("pick", "select_multiple"), q("d", "date"))
         val s = FormState(f, "en", "alex")
-        s.set("n", "7"); s.set("pick", "a b"); s.set("d", "2026-12-19")
-        val a = s.record().getJSONArray("adds").getJSONObject(0).getJSONObject("attributes")
+        s.set(s.root, "n", "7"); s.set(s.root, "pick", "a b"); s.set(s.root, "d", "2026-12-19")
+        val a = adds(s.record(), 0).getJSONObject(0).getJSONObject("attributes")
         assertEquals(7L, a.getLong("n"))
         assertEquals("a b", a.getString("pick"))
         assertTrue(a.get("d") is Long)
-        assertEquals("/rest/x_submit/0", s.record().getString("submitUrl"))
+        assertEquals("/rest/x_submit/0", s.record().getJSONArray("layers").getJSONObject(0).getString("submitUrl"))
     }
 
     @Test fun a_choice_filter_reads_the_choices_columns() {
         val f = doc(q("park", "text"), q("pick", "select_one", ""","choiceFilter":"g = ${'$'}{park}""""))
         val s = FormState(f, "en", "alex")
-        s.set("park", "2")
-        assertEquals(listOf("b"), s.choices(f.root.body[1] as Question).map { it.name })
+        s.set(s.root, "park", "2")
+        assertEquals(listOf("b"), s.choices(s.root, f.root.body[1] as Question).map { it.name })
     }
 
     @Test fun calculations_follow_answers() {
         val f = doc(q("park", "text"), q("c", "calculate", ""","calculation":"concat('at ', ${'$'}{park})""""))
         val s = FormState(f, "en", "alex")
-        s.set("park", "Riverside")
-        assertEquals("at Riverside", s.values["c"])
+        s.set(s.root, "park", "Riverside")
+        assertEquals("at Riverside", s.root.values["c"])
+    }
+
+    private fun adds(record: org.json.JSONObject, layer: Int) = record.getJSONArray("layers").getJSONObject(layer).getJSONArray("adds")
+
+    @Test fun a_repeat_sends_its_answered_items_to_its_own_layer_under_the_parent() {
+        val f = FormDoc.parse(
+            """{"id":"f1","title":"T","form":{"format":"graticula-form/1","title":"T","root":{"kind":"repeat","name":"","labels":{},
+               "body":[${q("park", "text")},{"kind":"repeat","name":"floors","labels":{},"body":[${q("n", "integer")}]},
+               ${q("total", "calculate", ""","calculation":"count(${'$'}{floors})"""")}, ${q("s", "calculate", ""","calculation":"sum(${'$'}{n})"""")}]},
+               "choices":{}},
+               "publication":{"layers":[{"repeat":"","url":"/x/0","columns":{"park":"park","total":"total","s":"s"},"attachments":[]},
+                 {"repeat":"floors","url":"/x/1","submitUrl":"/xs/1","parentRepeat":"","columns":{"n":"n"},"attachments":[]}]}}"""
+        )
+        val s = FormState(f, "en", "alex")
+        val floors = f.root.body[1] as Group
+        s.set(s.root, "park", "P")
+        s.set(s.root.repeats["floors"]!![0], "n", "2")
+        s.set(s.addItem(s.root, floors), "n", "5")
+        s.addItem(s.root, floors) // nobody answers this one
+        assertEquals("3", s.root.values["total"])
+        assertEquals("7", s.root.values["s"])
+        val record = s.record()
+        assertEquals(2, record.getJSONArray("layers").length())
+        val parent = adds(record, 0).getJSONObject(0).getJSONObject("attributes").getString("globalid")
+        val kids = adds(record, 1)
+        assertEquals(2, kids.length())
+        assertEquals(parent, kids.getJSONObject(0).getJSONObject("attributes").getString("parentglobalid"))
+        assertEquals("/xs/1", record.getJSONArray("layers").getJSONObject(1).getString("submitUrl"))
+    }
+
+    @Test fun a_geopoint_becomes_the_rows_geometry() {
+        val g = FormState.geometryOf("geopoint", "41.0123 28.9784 35.0 4.5")!!
+        assertEquals(28.9784, g.getDouble("x"), 1e-9)
+        assertEquals(41.0123, g.getDouble("y"), 1e-9)
     }
 
     @Test fun an_unknown_type_or_function_is_a_gap() {

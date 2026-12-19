@@ -122,7 +122,7 @@ class Api(private val account: Account) {
             account.token
         } catch (e: Refused) {
             account.signOut()
-            throw Refused("Your sign-in has ended. Sign in again.", 498)
+            throw Refused(t("Your sign-in has ended. Sign in again."), 498)
         }
     }
 
@@ -132,10 +132,10 @@ class Api(private val account: Account) {
         account.fullName = self.optString("fullName").ifEmpty { null }
         val type = self.optString("userLicenseTypeId")
         account.role = when {
-            type.contains("viewer", ignoreCase = true) -> "Viewer"
-            self.optString("role") == "org_admin" -> "Administrator"
-            self.optString("role") == "org_publisher" -> "Publisher"
-            self.optString("role") == "org_user" -> "User"
+            type.contains("viewer", ignoreCase = true) -> t("Viewer")
+            self.optString("role") == "org_admin" -> t("Administrator")
+            self.optString("role") == "org_publisher" -> t("Publisher")
+            self.optString("role") == "org_user" -> t("User")
             else -> self.optString("roleId").ifEmpty { self.optString("role") }.replaceFirstChar { it.uppercase() }
         }
     }
@@ -165,22 +165,96 @@ class Api(private val account: Account) {
 
     fun webForm(id: String): Uri = Uri.parse("$portal/forms/$id")
 
-    /** One submission, as `fill.js` `sendLayer` sends it: GlobalIDs, all or nothing. */
-    suspend fun submit(record: JSONObject) {
-        val url = record.getString("submitUrl").let { if (it.startsWith("http")) it else portal + it }
-        val result = post("$url/applyEdits", form(
-            "f" to "json", "useGlobalIds" to "true", "rollbackOnFailure" to "true",
-            "adds" to record.getJSONArray("adds").toString(),
-        ))
-        val adds = result.optJSONArray("addResults")
-        val first = adds?.optJSONObject(0)
-        if (first == null || !first.optBoolean("success")) {
-            val err = first?.optJSONObject("error")
-            val msg = err?.optString("description")?.ifEmpty { null } ?: err?.optString("message") ?: "The server did not take the record."
-            // An earlier attempt that did arrive: the GlobalID is already there (fill.js treats it so too).
-            if (Regex("duplicate|unique", RegexOption.IGNORE_CASE).containsMatchIn(msg)) return
-            throw Refused(msg, 400)
+    /**
+     * One submission, as `fill.js` `sendRecord` sends it: each layer's rows by GlobalID, parents first and all or nothing
+     * per layer, then each file to the row it belongs to. What has arrived is written into the record as it arrives
+     * ([save]), so a submission cut off halfway resumes rather than sending its rows twice.
+     */
+    suspend fun send(record: JSONObject, save: () -> Unit) {
+        val done = record.optJSONObject("done") ?: JSONObject().also { record.put("done", it) }
+        val attached = record.optJSONObject("attached") ?: JSONObject().also { record.put("attached", it) }
+        val layers = record.getJSONArray("layers")
+        for (li in 0 until layers.length()) {
+            val layer = layers.getJSONObject(li)
+            val adds = layer.getJSONArray("adds")
+            val pending = org.json.JSONArray()
+            for (i in 0 until adds.length()) {
+                val gid = adds.getJSONObject(i).getJSONObject("attributes").getString("globalid")
+                if (!done.has(gid)) pending.put(adds.getJSONObject(i))
+            }
+            if (pending.length() == 0) continue
+            val result = post(absolute(layer.getString("submitUrl")) + "/applyEdits", form(
+                "f" to "json", "useGlobalIds" to "true", "rollbackOnFailure" to "true", "adds" to pending.toString(),
+            ))
+            val results = result.optJSONArray("addResults")
+            val refusals = ArrayList<String>()
+            for (i in 0 until pending.length()) {
+                val gid = pending.getJSONObject(i).getJSONObject("attributes").getString("globalid")
+                val r = results?.optJSONObject(i)
+                if (r != null && r.optBoolean("success")) { done.put(gid, r.optLong("objectId", -1)); continue }
+                val err = r?.optJSONObject("error")
+                val msg = err?.optString("description")?.ifEmpty { null } ?: err?.optString("message") ?: "The server did not take the record."
+                // A row an earlier attempt delivered: its GlobalID is already there (fill.js reads it so too).
+                if (Regex("duplicate|unique", RegexOption.IGNORE_CASE).containsMatchIn(msg)) done.put(gid, -1) else refusals.add(msg)
+            }
+            save()
+            if (refusals.isNotEmpty()) throw Refused(refusals.distinct().joinToString(" "), 400)
         }
+        val files = record.optJSONArray("attachments") ?: org.json.JSONArray()
+        for (i in 0 until files.length()) {
+            val f = files.getJSONObject(i)
+            val key = f.getString("globalid") + "/" + f.getString("question")
+            if (attached.has(key)) continue
+            val oid = done.optLong(f.getString("globalid"), Long.MIN_VALUE)
+            if (oid == Long.MIN_VALUE) throw Refused("The row of ${f.getString("question")} was not added.", 400)
+            if (oid == -1L) throw Refused("The record reached the server on an earlier attempt, but this device could not learn which row it became, so ${f.getString("name")} could not be attached.", 400)
+            val answer = upload(
+                absolute(f.getString("submitUrl")) + "/" + oid + "/addAttachment?parentGlobalId=" + URLEncoder.encode(f.getString("globalid"), "UTF-8"),
+                f.getString("question"), java.io.File(f.getString("path")), f.getString("name"), f.getString("type"),
+            )
+            val r = answer.optJSONObject("addAttachmentResult")
+            if (r != null && !r.optBoolean("success", true)) {
+                throw Refused(r.optJSONObject("error")?.optString("description")?.ifEmpty { null } ?: "The attachment was refused.", 400)
+            }
+            attached.put(key, true)
+            save()
+        }
+    }
+
+    private fun absolute(url: String) = if (url.startsWith("http")) url else portal + url
+
+    /** `multipart/form-data`: `f`, then `keywords` (the question, before the file, as fill.js sends it), then the file. */
+    private suspend fun upload(url: String, keywords: String, file: java.io.File, name: String, type: String): JSONObject = withContext(Dispatchers.IO) {
+        val token = fresh()
+        val boundary = "----graticula" + System.nanoTime()
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 15_000
+            c.readTimeout = 120_000
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("User-Agent", "GraticulaForms/" + BuildInfo.VERSION + " Android")
+            if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            c.outputStream.use { out ->
+                fun field(n: String, v: String) = out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$n\"\r\n\r\n$v\r\n".toByteArray())
+                field("f", "json")
+                field("keywords", keywords)
+                if (token != null) field("token", token)
+                out.write("--$boundary\r\nContent-Disposition: form-data; name=\"attachment\"; filename=\"$name\"\r\nContent-Type: $type\r\n\r\n".toByteArray())
+                file.inputStream().use { it.copyTo(out) }
+                out.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val status = c.responseCode
+            val text = (if (status >= 400) c.errorStream else c.inputStream)?.bufferedReader()?.readText() ?: ""
+            val json = runCatching { JSONObject(text) }.getOrNull() ?: JSONObject()
+            json.optJSONObject("error")?.let { throw Refused(it.optString("message").ifEmpty { "The attachment was refused." }, it.optInt("code", status)) }
+            if (status >= 400) throw Refused("The server answered $status.", status)
+            json
+        } catch (e: IOException) {
+            throw Offline(t("The server could not be reached."))
+        } finally { c.disconnect() }
     }
 
     // ------------------------------------------------------------------------------------------- http
@@ -222,7 +296,7 @@ class Api(private val account: Account) {
             }
             text
         } catch (e: IOException) {
-            throw Offline("The server could not be reached.")
+            throw Offline(t("The server could not be reached."))
         } finally {
             c.disconnect()
         }

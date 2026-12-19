@@ -1,16 +1,32 @@
 package com.graticula.forms
 
+import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.location.LocationManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,8 +37,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,9 +54,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,68 +67,91 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.location.LocationManagerCompat
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.roundToInt
 
 /** Labels may carry XLSForm's Markdown and a little HTML; the first slice shows their text. */
 fun plain(s: String) = s.replace(Regex("<[^>]+>"), "").replace(Regex("[*_#`]"), "").trim()
 
+/** What one question's control needs from the screen around it. */
+class Ctx(val state: FormState, val version: Int, val showProblems: Boolean, val changed: () -> Unit, val media: File)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
-    val state = remember(form) { FormState(form, java.util.Locale.getDefault().language, app.account.username ?: "") }
+    val state = remember(form) { FormState(form, Locale.getDefault().language, app.account.username ?: "") }
     var version by remember { mutableIntStateOf(0) }
     var showProblems by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var leave by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<String?>(null) }
+    val scroll = rememberScrollState()
 
-    fun change(name: String, v: String) { state.set(name, v); version++ }
+    fun dirty() = state.root.answered()
 
     fun submit() {
         showProblems = true
-        if (state.problems().isNotEmpty()) { version++; return }
+        version++
+        if (state.problems().isNotEmpty()) return
         sending = true
         app.launch {
             val kept = app.store.queue(state.record())
             try {
-                app.api.submit(kept.json)
+                app.api.send(kept.json) { app.store.save(kept) }
                 app.store.markSent(kept)
-                app.replace(Screen.Done(item, queued = false, message = form.thankYou?.let { plain(state.pick(mapOf("" to it))) }))
+                app.replace(Screen.Done(item, queued = false, message = form.thankYou?.let { plain(it) }))
             } catch (e: Offline) {
                 app.replace(Screen.Done(item, queued = true, message = null))
             } catch (e: Exception) {
-                app.store.markFailed(kept, e.message ?: "Refused.")
+                app.store.markFailed(kept, e.message ?: t("Refused."))
                 refused = e.message
             } finally { sending = false }
         }
     }
 
-    androidx.activity.compose.BackHandler { if (state.touched.isEmpty()) app.pop() else leave = true }
+    androidx.activity.compose.BackHandler { if (!dirty()) app.pop() else leave = true }
+
+    val ctx = Ctx(state, version, showProblems, { version++ }, app.store.media)
 
     Scaffold(
         containerColor = Page,
         topBar = {
             TopAppBar(
                 title = { Text(form.title, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-                navigationIcon = {
-                    IconButton(onClick = { if (state.touched.isEmpty()) app.pop() else leave = true }) { Icon(Icons.Filled.Close, "Close") }
-                },
+                navigationIcon = { IconButton(onClick = { if (!dirty()) app.pop() else leave = true }) { Icon(Icons.Filled.Close, t("Close")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Accent, titleContentColor = Color.White, navigationIconContentColor = Color.White),
             )
         },
@@ -115,26 +161,26 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
                     val count = if (showProblems) state.problems().size.also { version } else 0
                     if (count > 0) {
                         Text(
-                            if (count == 1) "1 question needs your attention." else "$count questions need your attention.",
+                            if (count == 1) t("1 question needs your attention.") else t("{0} questions need your attention.", count),
                             color = Bad, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
                     Button(onClick = { submit() }, enabled = !sending, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(10.dp)) {
                         if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text("Submit", fontSize = 16.sp)
+                        else Text(t("Submit"), fontSize = 16.sp)
                     }
                 }
             }
         },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (app.account.signedIn) {
-                Text("Signed in as ${app.account.username}" + (app.account.role?.let { " · $it" } ?: ""), color = Muted, fontSize = 13.sp)
+                Text(t("Signed in as {0}", app.account.username) + (app.account.role?.let { " · " + t(it) } ?: ""), color = Muted, fontSize = 13.sp)
             }
-            Nodes(state, form.root.body, version, showProblems, ::change)
+            Nodes(ctx, state.root, form.root.body)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -142,79 +188,120 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
     if (leave) {
         AlertDialog(
             onDismissRequest = { leave = false },
-            title = { Text("Leave this form?") },
-            text = { Text("Your answers are not saved.") },
-            confirmButton = { TextButton(onClick = { leave = false; app.pop() }) { Text("Leave") } },
-            dismissButton = { TextButton(onClick = { leave = false }) { Text("Keep filling in") } },
+            title = { Text(t("Leave this form?")) },
+            text = { Text(t("Your answers are not saved.")) },
+            confirmButton = { TextButton(onClick = { leave = false; app.pop() }) { Text(t("Leave")) } },
+            dismissButton = { TextButton(onClick = { leave = false }) { Text(t("Keep filling in")) } },
         )
     }
     refused?.let { msg ->
         AlertDialog(
             onDismissRequest = { refused = null },
-            title = { Text("Not sent") },
-            text = { Text("$msg\n\nIt is kept in the Outbox.") },
+            title = { Text(t("Not sent")) },
+            text = { Text(t("{0}\n\nIt is kept in the Outbox.", msg)) },
             confirmButton = { TextButton(onClick = { refused = null; app.pop() }) { Text("OK") } },
         )
     }
 }
 
 @Composable
-private fun Nodes(state: FormState, nodes: List<FormNode>, version: Int, showProblems: Boolean, change: (String, String) -> Unit) {
+private fun Nodes(c: Ctx, inst: Instance, nodes: List<FormNode>) {
     nodes.forEach { n ->
-        if (!state.shown(n)) return@forEach
+        if (!c.state.shown(inst, n)) return@forEach
         when (n) {
-            is Group -> {
-                val label = plain(state.label(n.labels))
+            is Group -> if (n.repeat) RepeatBlock(c, inst, n) else {
+                val label = plain(c.state.text(inst, n.labels))
                 if (label.isNotEmpty()) Text(label, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Ink, modifier = Modifier.padding(top = 8.dp))
-                Nodes(state, n.body, version, showProblems, change)
+                Nodes(c, inst, n.body)
             }
-            is Question -> if (n.type !in Supported.silent) QuestionCard(state, n, version, showProblems, change)
+            is Question -> if (n.type !in Supported.silent) QuestionCard(c, inst, n)
+        }
+    }
+}
+
+/** A repeat: its items one under another, each removable, and Add below — as Survey123's field app lists them. */
+@Composable
+private fun RepeatBlock(c: Ctx, inst: Instance, g: Group) {
+    val items = inst.repeats[g.name] ?: emptyList()
+    val title = plain(c.state.label(g.labels)).ifEmpty { g.name }
+    val canAdd = g.parameters["allowAdds"] != "false"
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp)).background(Color(0xFFFAFBFD)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Ink)
+        items.forEachIndexed { i, child ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("{0} of {1}", i + 1, items.size), color = Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                if (items.size > 1 || child.answered()) {
+                    IconButton(onClick = {
+                        if (items.size > 1) c.state.removeItem(inst, g, child) else { c.state.removeItem(inst, g, child); c.state.addItem(inst, g) }
+                        c.changed()
+                    }) { Icon(Icons.Outlined.Delete, t("Remove item {0}", i + 1), tint = Muted) }
+                }
+            }
+            Nodes(c, child, g.body)
+        }
+        if (canAdd) {
+            OutlinedButton(onClick = { c.state.addItem(inst, g); c.changed() }, shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text(t("Add {0}", title.lowercase(Locale.getDefault())))
+            }
         }
     }
 }
 
 @Composable
-private fun QuestionCard(state: FormState, q: Question, version: Int, showProblems: Boolean, change: (String, String) -> Unit) {
-    val value = state.values[q.name] ?: ""
-    val problem = if (showProblems || q.name in state.touched) state.problem(q).also { version } else null
-    val readOnly = state.readOnly(q)
+private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
+    val state = c.state
+    val value = inst.values[q.name] ?: ""
+    val problem = if (c.showProblems || q.name in inst.touched) state.problem(inst, q).also { c.version } else null
+    val readOnly = state.readOnly(inst, q)
+    fun set(v: String) { state.set(inst, q.name, v); c.changed() }
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(12.dp),
-        border = if (problem != null) androidx.compose.foundation.BorderStroke(1.5.dp, Bad) else null,
+        border = if (problem != null) BorderStroke(1.5.dp, Bad) else null,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row {
-                Text(plain(state.label(q.labels)), fontWeight = FontWeight.Medium, fontSize = 16.sp, color = Ink, modifier = Modifier.weight(1f, fill = false))
-                if (state.required(q)) Text(" *", color = Bad, fontSize = 16.sp)
+                Text(plain(state.text(inst, q.labels)), fontWeight = FontWeight.Medium, fontSize = 16.sp, color = Ink, modifier = Modifier.weight(1f, fill = false))
+                if (state.required(inst, q)) Text(" *", color = Bad, fontSize = 16.sp)
             }
-            plain(state.pick(q.hints)).takeIf { it.isNotEmpty() }?.let {
+            plain(state.text(inst, q.hints)).takeIf { it.isNotEmpty() }?.let {
                 Spacer(Modifier.height(2.dp)); Text(it, color = Muted, fontSize = 14.sp)
             }
             if (q.type != "note") Spacer(Modifier.height(10.dp))
             when (q.type) {
                 "text", "integer", "decimal" -> OutlinedTextField(
-                    value = value, onValueChange = { change(q.name, it) }, readOnly = readOnly,
+                    value = value, onValueChange = { set(it) }, readOnly = readOnly,
                     singleLine = "multiline" !in q.appearance, minLines = if ("multiline" in q.appearance) 3 else 1,
                     keyboardOptions = KeyboardOptions(keyboardType = when (q.type) {
                         "integer" -> KeyboardType.Number; "decimal" -> KeyboardType.Decimal; else -> KeyboardType.Text
                     }),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                "select_one" -> state.choices(q).forEach { c ->
-                    ChoiceRow(plain(state.label(c.labels)), selected = value == c.name, multi = false, enabled = !readOnly) {
-                        change(q.name, if (value == c.name && !state.required(q)) "" else c.name)
+                "select_one" -> {
+                    val choices = state.choices(inst, q)
+                    if ("likert" in q.appearance) Likert(choices.map { it.name to plain(state.label(it.labels)) }, value, !readOnly) { set(it) }
+                    else choices.forEach { ch ->
+                        ChoiceRow(plain(state.label(ch.labels)), selected = value == ch.name, multi = false, enabled = !readOnly) {
+                            set(if (value == ch.name && !state.required(inst, q)) "" else ch.name)
+                        }
                     }
                 }
                 "select_multiple" -> {
                     val picked = value.split(" ").filter { it.isNotEmpty() }
-                    state.choices(q).forEach { c ->
-                        ChoiceRow(plain(state.label(c.labels)), selected = c.name in picked, multi = true, enabled = !readOnly) {
-                            change(q.name, (if (c.name in picked) picked - c.name else picked + c.name).joinToString(" "))
+                    state.choices(inst, q).forEach { ch ->
+                        ChoiceRow(plain(state.label(ch.labels)), selected = ch.name in picked, multi = true, enabled = !readOnly) {
+                            set((if (ch.name in picked) picked - ch.name else picked + ch.name).joinToString(" "))
                         }
                     }
                 }
-                "date", "time", "dateTime" -> DateField(q, value, readOnly) { change(q.name, it) }
+                "range" -> RangeField(q, value, readOnly) { set(it) }
+                "acknowledge" -> ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") }
+                "date", "time", "dateTime" -> DateField(q, value, readOnly) { set(it) }
+                "geopoint" -> GeopointField(value, readOnly) { set(it) }
+                "image" -> if ("signature" in q.appearance) SignatureField(c, inst, q) else ImageField(c, inst, q)
             }
             problem?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Bad, fontSize = 14.sp) }
         }
@@ -232,6 +319,47 @@ private fun ChoiceRow(label: String, selected: Boolean, multi: Boolean, enabled:
         if (multi) Checkbox(checked = selected, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(12.dp))
         else RadioButton(selected = selected, onClick = null, enabled = enabled, modifier = Modifier.padding(12.dp))
         Text(label, fontSize = 16.sp, color = Ink)
+    }
+}
+
+/** `likert`: the choices in one row, a dot above each label — Survey123's likert control. */
+@Composable
+private fun Likert(choices: List<Pair<String, String>>, value: String, enabled: Boolean, set: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        choices.forEach { (name, label) ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled) { set(name) }.padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                RadioButton(selected = value == name, onClick = null, enabled = enabled)
+                Spacer(Modifier.height(4.dp))
+                Text(label, fontSize = 13.sp, color = if (value == name) Accent else Ink, maxLines = 3,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RangeField(q: Question, value: String, readOnly: Boolean, set: (String) -> Unit) {
+    val start = q.parameters["start"]?.toDoubleOrNull() ?: 1.0
+    val end = q.parameters["end"]?.toDoubleOrNull() ?: 10.0
+    val step = q.parameters["step"]?.toDoubleOrNull()?.let { kotlin.math.abs(it) }?.takeIf { it > 0 } ?: 1.0
+    val lo = minOf(start, end); val hi = maxOf(start, end)
+    val steps = (((hi - lo) / step).roundToInt() - 1).coerceAtLeast(0)
+    val v = value.toDoubleOrNull()
+    fun show(d: Double) = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(show(lo), color = Muted)
+            Slider(
+                value = (v ?: lo).toFloat(), onValueChange = { f -> set(show(lo + ((f - lo) / step).roundToInt() * step)) },
+                valueRange = lo.toFloat()..hi.toFloat(), steps = steps, enabled = !readOnly,
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            )
+            Text(show(hi), color = Muted)
+        }
+        Text(if (v == null) t("Not answered") else show(v), color = if (v == null) Muted else Accent, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -266,10 +394,167 @@ private fun DateField(q: Question, value: String, readOnly: Boolean, set: (Strin
     ) {
         Icon(if (q.type == "time") Icons.Outlined.Schedule else Icons.Outlined.CalendarMonth, null, tint = Accent)
         Spacer(Modifier.width(12.dp))
-        Text(shown.ifEmpty { if (q.type == "time") "Choose a time" else "Choose a date" }, color = if (shown.isEmpty()) Muted else Ink, fontSize = 16.sp)
+        Text(shown.ifEmpty { if (q.type == "time") t("Choose a time") else t("Choose a date") }, color = if (shown.isEmpty()) Muted else Ink, fontSize = 16.sp)
         if (value.isNotEmpty() && !readOnly) {
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { set("") }) { Text("Clear") }
+            TextButton(onClick = { set("") }) { Text(t("Clear")) }
+        }
+    }
+}
+
+/** A point from the device's own location, `lat lon alt accuracy` as XLSForm stores a geopoint. */
+@Composable
+private fun GeopointField(value: String, readOnly: Boolean, set: (String) -> Unit) {
+    val context = LocalContext.current
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    fun locate() {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val provider = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER)
+            .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        if (provider == null) { note = t("Location is off on this device."); return }
+        busy = true; note = null
+        try {
+            LocationManagerCompat.getCurrentLocation(lm, provider, null as android.os.CancellationSignal?, ContextCompat.getMainExecutor(context)) { loc: android.location.Location? ->
+                busy = false
+                if (loc == null) note = t("The device did not find its position. Try again in the open.")
+                else set("%.7f %.7f %.1f %.1f".format(Locale.ROOT, loc.latitude, loc.longitude, loc.altitude, loc.accuracy))
+            }
+        } catch (e: SecurityException) { busy = false; note = t("Location permission was not given.") }
+    }
+
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.any { it }) locate() else note = t("Location permission was not given.")
+    }
+
+    val p = value.trim().split(Regex("\\s+")).mapNotNull { it.toDoubleOrNull() }
+    Column {
+        if (p.size >= 2) {
+            Text("%.6f, %.6f".format(Locale.ROOT, p[0], p[1]), fontSize = 16.sp, color = Ink, fontWeight = FontWeight.Medium)
+            if (p.size >= 4) Text(t("Accuracy ±{0} m", p[3].roundToInt()), color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+        }
+        if (!readOnly) Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (fine || coarse) locate()
+                else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }, enabled = !busy, shape = RoundedCornerShape(10.dp)) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Outlined.MyLocation, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (p.size >= 2) t("Update my position") else t("Use my position"))
+            }
+            if (p.size >= 2) TextButton(onClick = { set("") }) { Text(t("Clear")) }
+        }
+        note?.let { Spacer(Modifier.height(6.dp)); Text(it, color = Bad, fontSize = 14.sp) }
+    }
+}
+
+/** A photo from the camera or the gallery, copied into the app's storage until its submission is sent. */
+@Composable
+private fun ImageField(c: Ctx, inst: Instance, q: Question) {
+    val context = LocalContext.current
+    val file = c.state.fileOf(inst, q)
+    var pending by remember { mutableStateOf<File?>(null) }
+
+    fun keep(f: File) { c.state.attach(inst, q, Attached(f.absolutePath, "${q.name}-${f.name}", "image/jpeg")); c.changed() }
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = pending
+        if (ok && f != null && f.length() > 0) keep(f) else f?.delete()
+        pending = null
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            val f = File(c.media, UUID.randomUUID().toString() + ".jpg")
+            context.contentResolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
+            keep(f)
+        }
+    }
+
+    Column {
+        if (file != null) {
+            val bmp = remember(file.path) { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 }) }
+            if (bmp != null) Image(
+                bmp.asImageBitmap(), "Photo for ${q.name}", contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(10.dp)),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val f = File(c.media, UUID.randomUUID().toString() + ".jpg").also { pending = it }
+                camera.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+            }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text(t("Camera")) }
+            OutlinedButton(onClick = {
+                gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.Image, null); Spacer(Modifier.width(6.dp)); Text(t("Gallery")) }
+            if (file != null) TextButton(onClick = { File(file.path).delete(); c.state.attach(inst, q, null); c.changed() }) { Text(t("Remove")) }
+        }
+    }
+}
+
+/** `signature`: a pad drawn with a finger, saved as a PNG when the person is done. */
+@Composable
+private fun SignatureField(c: Ctx, inst: Instance, q: Question) {
+    val file = c.state.fileOf(inst, q)
+    val strokes = remember { mutableStateListOf<List<Offset>>() }
+    val current = remember { mutableStateListOf<Offset>() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+
+    fun save() {
+        if (strokes.isEmpty() || size.width == 0) return
+        val bmp = android.graphics.Bitmap.createBitmap(size.width, size.height, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val paint = android.graphics.Paint().apply {
+            color = android.graphics.Color.BLACK; strokeWidth = 6f; style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND; isAntiAlias = true
+        }
+        strokes.forEach { s ->
+            val path = android.graphics.Path()
+            s.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+            canvas.drawPath(path, paint)
+        }
+        val f = File(c.media, UUID.randomUUID().toString() + ".png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        c.state.attach(inst, q, Attached(f.absolutePath, "${q.name}-${f.name}", "image/png"))
+        c.changed()
+    }
+
+    Column {
+        if (file != null && strokes.isEmpty()) {
+            val bmp = remember(file.path) { BitmapFactory.decodeFile(file.path) }
+            if (bmp != null) Image(bmp.asImageBitmap(), t("Signature"), modifier = Modifier.fillMaxWidth().height(160.dp)
+                .clip(RoundedCornerShape(10.dp)).border(1.dp, Line, RoundedCornerShape(10.dp)))
+        } else {
+            Canvas(
+                Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(10.dp)).background(Color.White)
+                    .border(1.dp, Line, RoundedCornerShape(10.dp)).onSizeChanged { size = it }
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { current.clear(); current.add(it) },
+                            onDrag = { change, _ -> current.add(change.position) },
+                            onDragEnd = { strokes.add(current.toList()); current.clear(); save() },
+                        )
+                    },
+            ) {
+                (strokes + listOf(current.toList())).forEach { s ->
+                    if (s.size > 1) {
+                        val path = Path().apply { moveTo(s[0].x, s[0].y); s.drop(1).forEach { lineTo(it.x, it.y) } }
+                        drawPath(path, Ink, style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
+            }
+            if (strokes.isEmpty()) Text(t("Sign above with your finger."), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (file != null || strokes.isNotEmpty()) {
+            TextButton(onClick = {
+                strokes.clear(); file?.let { File(it.path).delete() }; c.state.attach(inst, q, null); c.changed()
+            }) { Text(t("Clear signature")) }
         }
     }
 }

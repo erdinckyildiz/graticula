@@ -18,6 +18,8 @@ data class Group(
     override val relevant: String?,
     val repeat: Boolean,
     val body: List<FormNode>,
+    val parameters: Map<String, String> = emptyMap(),
+    val repeatCount: String? = null,
 ) : FormNode()
 
 data class Question(
@@ -36,6 +38,7 @@ data class Question(
     val readOnly: String?,
     val choiceFilter: String?,
     val appearance: List<String>,
+    val parameters: Map<String, String>,
 ) : FormNode()
 
 data class Choice(val name: String, val labels: Map<String, String>, val filters: Map<String, String>)
@@ -127,10 +130,12 @@ data class FormDoc(
                     o.optStringOrNull("readOnly"),
                     o.optStringOrNull("choiceFilter"),
                     o.optJSONArray("appearance").toStrings(),
+                    strings(o.optJSONObject("parameters")),
                 )
             } else {
                 val body = o.optJSONArray("body")
-                Group(name, labels, relevant, kind == "repeat", (0 until (body?.length() ?: 0)).map { node(body!!.getJSONObject(it)) })
+                Group(name, labels, relevant, kind == "repeat", (0 until (body?.length() ?: 0)).map { node(body!!.getJSONObject(it)) },
+                    strings(o.optJSONObject("parameters")), o.optStringOrNull("repeatCount"))
             }
         }
 
@@ -149,7 +154,10 @@ fun JSONArray?.toStrings(): List<String> = if (this == null) emptyList() else (0
 
 /** The question types ADR-363 §5.6's first slice renders. */
 object Supported {
-    val shown = setOf("text", "integer", "decimal", "select_one", "select_multiple", "date", "time", "dateTime", "note")
+    val shown = setOf(
+        "text", "integer", "decimal", "range", "select_one", "select_multiple", "date", "time", "dateTime", "note",
+        "acknowledge", "geopoint", "image",
+    )
     val silent = setOf("calculate", "hidden", "start", "end", "today", "username", "email", "deviceid")
     val all = shown + silent
 
@@ -166,11 +174,12 @@ object Supported {
                 expr(n.relevant, n.name)
                 when (n) {
                     is Group -> {
-                        if (n.repeat) out.add("Repeats (${n.name})")
+                        if (n.repeatCount != null) out.add(t("A repeat with a set number of items ({0})", n.name))
                         walk(n.body)
                     }
                     is Question -> {
-                        if (n.type !in all) out.add("Questions of type ${n.type} (${n.name})")
+                        if (n.type !in all) out.add(t("Questions of type {0} ({1})", n.type, n.name))
+                        if (n.type == "image" && n.appearance.any { it == "draw" || it == "annotate" }) out.add(t("Drawing on a picture ({0})", n.name))
                         listOf(n.required, n.constraint, n.calculation, n.readOnly, n.choiceFilter).forEach { expr(it, n.name) }
                         if (n.default?.contains("(") == true || n.default?.contains("\${") == true) expr(n.default, n.name)
                     }
@@ -178,8 +187,7 @@ object Supported {
             }
         }
         walk(form.root.body)
-        (fns - Expr.functions).forEach { out.add("The function $it()") }
-        if (form.layers.any { it.attachments.isNotEmpty() }) out.add("Photos and files")
+        (fns - Expr.functions).forEach { out.add(t("The function {0}()", it)) }
         return out.toList()
     }
 }

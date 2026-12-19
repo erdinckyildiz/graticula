@@ -27,6 +27,8 @@ interface Scope {
     fun ref(name: String): String
     fun current(): String
     fun path(name: String): String = throw ExprError("A path ($name) is not something this app reads here.")
+    /** Every answer to `name` in the submission, across a repeat's items: what count() and sum() read. */
+    fun all(name: String): List<String> = listOf(ref(name))
 }
 
 sealed class Node {
@@ -56,7 +58,7 @@ object Expr {
         "ceiling", "abs", "pow", "sqrt", "min", "max", "concat", "string-length", "contains", "starts-with",
         "ends-with", "substr", "substring", "substring-before", "substring-after", "normalize-space", "translate",
         "selected", "count-selected", "selected-at", "join", "coalesce", "today", "now", "date", "decimal-date-time",
-        "date-time", "format-date", "format-date-time", "regex", "uuid", "once", "position", "jr:choice-name"
+        "date-time", "format-date", "format-date-time", "regex", "uuid", "once", "position", "jr:choice-name", "count", "sum"
     )
 
     fun functionsIn(n: Node, out: MutableSet<String>) {
@@ -249,6 +251,17 @@ object Expr {
     private fun words(v: Any) = toStr(v).trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
     private fun call(fn: String, a: List<Node>, s: Scope): Any {
+        // A reference to a repeat, or to a question inside one, is a node-set to these: every item's answer.
+        if ((fn == "count" || fn == "sum" || ((fn == "max" || fn == "min") && a.size == 1)) && a.size == 1 && a[0] is Node.Ref) {
+            val all = s.all((a[0] as Node.Ref).name)
+            val nums = all.map { toNum(it) }.filter { !it.isNaN() }
+            return when (fn) {
+                "count" -> all.size.toDouble()
+                "sum" -> nums.sum()
+                "max" -> nums.maxOrNull() ?: Double.NaN
+                else -> nums.minOrNull() ?: Double.NaN
+            }
+        }
         fun arg(i: Int): Any = evaluate(a[i], s)
         fun str(i: Int) = toStr(arg(i))
         fun num(i: Int) = toNum(arg(i))
@@ -317,6 +330,8 @@ object Expr {
             "uuid" -> UUID.randomUUID().toString()
             "once" -> s.current().ifEmpty { str(0) }
             "position" -> 1.0
+            "count" -> if (a.isEmpty()) 0.0 else 1.0
+            "sum" -> num(0)
             "jr:choice-name" -> str(0)
             else -> throw ExprError("The function $fn() is not in this app yet.")
         }

@@ -8,140 +8,268 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * One submission being filled in: the answers, and what the form's rules make of them.
- *
- * Relevance, calculations and validity are recomputed from all answers after every change, as `fill.js` does; a form
- * of a few hundred questions recomputes in well under a frame. A question that is not relevant keeps its answer while
- * hidden and does not send it — XLSForm's rule.
+ * One row being filled in: the form's root, or one item of a repeat. Each has its own answers and its own GlobalID,
+ * and becomes one row of the layer its repeat was published to — as `fill.js` builds them.
  */
-class FormState(val form: FormDoc, val language: String, private val username: String) {
+class Instance(val group: Group, val parent: Instance?) {
+    val id: String = "{" + UUID.randomUUID().toString().uppercase() + "}"
     val values = HashMap<String, String>()
     val touched = HashSet<String>()
-    private val relevantNow = HashMap<String, Boolean>()
-    private val questions = LinkedHashMap<String, Question>()
+    val repeats = HashMap<String, MutableList<Instance>>()
+    val shown = HashMap<String, Boolean>()
+
+    /** A question's answer here, or in the item or form around this one — XLSForm's `${name}` from inside a repeat. */
+    fun lookup(name: String): String? = values[name] ?: parent?.lookup(name)
+
+    /** Every answer to `name` below this instance: `count()` and `sum()` read a repeat's questions this way. */
+    fun all(name: String): List<String> {
+        val out = ArrayList<String>()
+        values[name]?.let { out.add(it) }
+        repeats.values.forEach { items -> items.forEach { out.addAll(it.all(name)) } }
+        return out
+    }
+
+    fun answered(): Boolean = touched.any { (values[it] ?: "").isNotEmpty() } || repeats.values.any { l -> l.any { it.answered() } }
+}
+
+/** A photo, a signature or a file the person attached; kept as a file in the app's storage until it is sent. */
+data class Attached(val path: String, val name: String, val type: String)
+
+/**
+ * One submission being filled in: the answers, and what the form's rules make of them.
+ *
+ * Relevance, calculations and validity are recomputed from all answers after every change, as `fill.js` does. A
+ * question that is not relevant keeps its answer while hidden and does not send it — XLSForm's rule.
+ */
+class FormState(val form: FormDoc, val language: String, private val username: String) {
+    val root = Instance(form.root, null)
+    val files = HashMap<String, MutableMap<String, Attached>>() // instance id -> question -> file
     val started: String = Expr.nowLocal()
+    private val repeatNames = HashSet<String>()
 
     init {
-        fun index(nodes: List<FormNode>): Unit = nodes.forEach { n ->
-            when (n) {
-                is Question -> questions[n.name] = n
-                is Group -> index(n.body)
-            }
-        }
+        fun index(nodes: List<FormNode>): Unit = nodes.forEach { n -> if (n is Group) { if (n.repeat) repeatNames.add(n.name); index(n.body) } }
         index(form.root.body)
-        questions.values.forEach { q ->
-            when (q.type) {
-                "start" -> values[q.name] = started
-                "today" -> values[q.name] = LocalDate.now().toString()
-                "username" -> values[q.name] = username
-                "deviceid" -> values[q.name] = "graticula-forms"
-            }
-            val d = q.default
-            if (d != null && q.calculation == null) {
-                values[q.name] = if (d.contains("(") || d.contains("\${")) runCatching { Expr.str(d, scope(q.name)) }.getOrDefault("") else d
-            }
-        }
+        prepare(root)
         recompute()
     }
 
-    fun scope(self: String, choice: Choice? = null) = object : Scope {
-        override fun ref(name: String) = values[name] ?: ""
-        override fun current() = values[self] ?: ""
+    /** A new instance's first answers: metadata, defaults, and one item in each repeat — Survey123's and fill.js's start. */
+    private fun prepare(inst: Instance) {
+        fun walk(nodes: List<FormNode>): Unit = nodes.forEach { n ->
+            when (n) {
+                is Question -> {
+                    when (n.type) {
+                        "start" -> inst.values[n.name] = started
+                        "today" -> inst.values[n.name] = LocalDate.now().toString()
+                        "username" -> inst.values[n.name] = username
+                        "deviceid" -> inst.values[n.name] = "graticula-forms"
+                    }
+                    val d = n.default
+                    if (d != null && n.calculation == null) {
+                        inst.values[n.name] = if (d.contains("(") || d.contains("\${")) runCatching { Expr.str(d, scope(inst, n.name)) }.getOrDefault("") else d
+                    }
+                }
+                is Group -> if (n.repeat) {
+                    inst.repeats[n.name] = mutableListOf(Instance(n, inst).also { prepare(it) })
+                } else walk(n.body)
+            }
+        }
+        walk(inst.group.body)
+    }
+
+    fun addItem(parent: Instance, repeat: Group): Instance {
+        val item = Instance(repeat, parent).also { prepare(it) }
+        parent.repeats.getOrPut(repeat.name) { mutableListOf() }.add(item)
+        recompute()
+        return item
+    }
+
+    fun removeItem(parent: Instance, repeat: Group, item: Instance) {
+        parent.repeats[repeat.name]?.remove(item)
+        files.remove(item.id)
+        recompute()
+    }
+
+    fun scope(inst: Instance, self: String, choice: Choice? = null) = object : Scope {
+        override fun ref(name: String): String = inst.lookup(name) ?: if (name in repeatNames) countOf(inst, name) else ""
+        override fun current() = inst.values[self] ?: ""
         override fun path(name: String): String =
             if (choice != null) (if (name == "name") choice.name else choice.filters[name] ?: "") else ""
+        override fun all(name: String): List<String> =
+            if (name in repeatNames) List(countOf(inst, name).toInt()) { "" } else top(inst).all(name)
     }
 
-    fun set(name: String, value: String) {
-        values[name] = value
-        touched.add(name)
+    private fun top(inst: Instance): Instance = inst.parent?.let { top(it) } ?: inst
+    private fun countOf(inst: Instance, repeat: String): String {
+        var at: Instance? = inst
+        while (at != null) { at.repeats[repeat]?.let { return it.size.toString() }; at = at.parent }
+        return "0"
+    }
+
+    fun set(inst: Instance, name: String, value: String) {
+        inst.values[name] = value
+        inst.touched.add(name)
         recompute()
     }
+
+    fun attach(inst: Instance, q: Question, file: Attached?) {
+        val m = files.getOrPut(inst.id) { HashMap() }
+        if (file == null) m.remove(q.name) else m[q.name] = file
+        set(inst, q.name, file?.name ?: "")
+    }
+
+    fun fileOf(inst: Instance, q: Question): Attached? = files[inst.id]?.get(q.name)
 
     fun recompute() {
         // Twice, so a calculation that reads one further down the form settles; XLSForm forbids cycles.
-        repeat(2) {
-            relevantNow.clear()
-            fun walk(nodes: List<FormNode>, parentShown: Boolean): Unit = nodes.forEach { n ->
-                val shown = parentShown && (n.relevant == null || runCatching { Expr.bool(n.relevant!!, scope(n.name)) }.getOrDefault(true))
-                relevantNow[n.name] = shown
-                if (n is Group) walk(n.body, shown)
-                if (n is Question && n.calculation != null && shown) {
-                    values[n.name] = runCatching { Expr.str(n.calculation, scope(n.name)) }.getOrDefault("")
-                        .let { if (it == "NaN") "" else it }
+        repeat(2) { walk(root, root.group.body, true) }
+    }
+
+    private fun walk(inst: Instance, nodes: List<FormNode>, parentShown: Boolean) {
+        nodes.forEach { n ->
+            val shown = parentShown && (n.relevant == null || runCatching { Expr.bool(n.relevant!!, scope(inst, n.name)) }.getOrDefault(true))
+            inst.shown[n.name] = shown
+            when (n) {
+                is Group -> if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).forEach { walk(it, n.body, shown) } else walk(inst, n.body, shown)
+                is Question -> if (n.calculation != null && shown) {
+                    inst.values[n.name] = runCatching { Expr.str(n.calculation, scope(inst, n.name)) }.getOrDefault("").let { if (it == "NaN") "" else it }
                 }
             }
-            walk(form.root.body, true)
         }
     }
 
-    fun shown(n: FormNode) = relevantNow[n.name] ?: true
+    fun shown(inst: Instance, n: FormNode) = inst.shown[n.name] ?: true
 
-    fun required(q: Question) = flag(q.required, q.name)
-    fun readOnly(q: Question) = q.calculation != null && q.type != "calculate" || flag(q.readOnly, q.name)
+    fun required(inst: Instance, q: Question) = flag(inst, q.required, q.name)
+    fun readOnly(inst: Instance, q: Question) = q.calculation != null && q.type != "calculate" || flag(inst, q.readOnly, q.name)
 
-    private fun flag(text: String?, self: String): Boolean = when (text?.trim()?.lowercase()) {
+    private fun flag(inst: Instance, text: String?, self: String): Boolean = when (text?.trim()?.lowercase()) {
         null, "", "no", "false", "false()" -> false
         "yes", "true", "true()" -> true
-        else -> runCatching { Expr.bool(text, scope(self)) }.getOrDefault(false)
+        else -> runCatching { Expr.bool(text, scope(inst, self)) }.getOrDefault(false)
     }
 
-    fun choices(q: Question): List<Choice> {
+    fun choices(inst: Instance, q: Question): List<Choice> {
         val all = form.choices[q.list] ?: return emptyList()
         val filter = q.choiceFilter ?: return all
-        return all.filter { c -> runCatching { Expr.bool(filter, scope(q.name, c)) }.getOrDefault(true) }
+        return all.filter { c -> runCatching { Expr.bool(filter, scope(inst, q.name, c)) }.getOrDefault(true) }
     }
 
     fun label(m: Map<String, String>): String = pick(m)
+
+    /** A label or hint with each `${name}` replaced by that answer, as XLSForm shows them. */
+    fun text(inst: Instance, m: Map<String, String>): String =
+        Regex("""\$\{([^}]+)\}""").replace(pick(m)) { r -> inst.lookup(r.groupValues[1].trim()) ?: "" }
 
     fun pick(m: Map<String, String>): String =
         m[language] ?: m[""] ?: form.defaultLanguage?.let { m[it] } ?: m.values.firstOrNull() ?: ""
 
     /** The problem with one question's answer, in the form's words when it has them; null when there is none. */
-    fun problem(q: Question): String? {
-        if (!shown(q) || q.type in Supported.silent || q.type == "note") return null
-        val v = values[q.name] ?: ""
+    fun problem(inst: Instance, q: Question): String? {
+        if (!shown(inst, q) || q.type in Supported.silent || q.type == "note") return null
+        val v = inst.values[q.name] ?: ""
         if (v.isEmpty()) {
-            return if (required(q)) pick(q.requiredMessages).ifEmpty { "This question needs an answer." } else null
+            return if (required(inst, q)) pick(q.requiredMessages).ifEmpty { t("This question needs an answer.") } else null
         }
         when (q.type) {
-            "integer" -> if (v.toLongOrNull() == null) return "Enter a whole number."
-            "decimal" -> if (v.toDoubleOrNull() == null) return "Enter a number."
+            "integer" -> if (v.toLongOrNull() == null) return t("Enter a whole number.")
+            "decimal", "range" -> if (v.toDoubleOrNull() == null) return t("Enter a number.")
         }
         val c = q.constraint ?: return null
-        val ok = runCatching { Expr.bool(c, scope(q.name)) }.getOrDefault(true)
-        return if (ok) null else pick(q.constraintMessages).ifEmpty { "This answer is not allowed." }
+        val ok = runCatching { Expr.bool(c, scope(inst, q.name)) }.getOrDefault(true)
+        return if (ok) null else pick(q.constraintMessages).ifEmpty { t("This answer is not allowed.") }
     }
 
-    fun problems(): List<Pair<Question, String>> = questions.values.mapNotNull { q -> problem(q)?.let { q to it } }
+    /** Every problem in the submission, items of repeats included, in the order the form shows them. */
+    fun problems(): List<Triple<Instance, Question, String>> {
+        val out = ArrayList<Triple<Instance, Question, String>>()
+        fun walk(inst: Instance, nodes: List<FormNode>) {
+            nodes.forEach { n ->
+                if (!shown(inst, n)) return@forEach
+                when (n) {
+                    is Question -> problem(inst, n)?.let { out.add(Triple(inst, n, it)) }
+                    is Group -> if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).filter { it.answered() }.forEach { walk(it, n.body) } else walk(inst, n.body)
+                }
+            }
+        }
+        walk(root, root.group.body)
+        return out
+    }
 
     /**
-     * The submission as `applyEdits` takes it (ADR-363 §5.4): one add to the form's own layer, answers under the
-     * publication's column names, values converted as `fill.js` `attributeValue` converts them.
+     * The submission as the Outbox keeps it (ADR-363 §5.4): one entry per layer, parents first, each with its rows as
+     * `applyEdits` takes them, and the files to attach afterwards. Answers go under the publication's column names,
+     * converted as `fill.js` `attributeValue` converts them; a repeat item nobody answered is not sent (owner decision
+     * 2026-11-09, as in `fill.js`).
      */
     fun record(): JSONObject {
-        questions.values.filter { it.type == "end" }.forEach { values[it.name] = Expr.nowLocal() }
-        val layer = form.layers.firstOrNull { it.repeat.isEmpty() } ?: throw IllegalStateException("The form has no layer.")
-        val attributes = JSONObject()
-        attributes.put("globalid", "{" + UUID.randomUUID().toString().uppercase() + "}")
-        questions.values.forEach { q ->
-            if (!shown(q)) return@forEach
-            val column = layer.columns[q.name] ?: return@forEach
-            val v = values[q.name] ?: return@forEach
-            if (v.isEmpty()) return@forEach
-            attributes.put(column, attributeValue(q.type, v) ?: return@forEach)
+        val now = Expr.nowLocal()
+        val byLayer = LinkedHashMap<String, Pair<Layer, JSONArray>>()
+        val attachments = JSONArray()
+
+        fun emit(inst: Instance, repeat: String) {
+            val layer = form.layers.firstOrNull { it.repeat == repeat } ?: throw IllegalStateException("No layer for ${repeat.ifEmpty { "the form" }}.")
+            val attributes = JSONObject().put("globalid", inst.id)
+            inst.parent?.let { attributes.put("parentglobalid", it.id) }
+            var geometry: JSONObject? = null
+            fun fill(nodes: List<FormNode>) {
+                nodes.forEach { n ->
+                    if (!shown(inst, n)) return@forEach
+                    when (n) {
+                        is Group -> if (!n.repeat) fill(n.body)
+                        is Question -> {
+                            if (n.type == "end") inst.values[n.name] = now
+                            val v = inst.values[n.name] ?: ""
+                            if (n.name == layer.location) { geometry = geometryOf(n.type, v); return@forEach }
+                            if (n.name in layer.attachments) {
+                                fileOf(inst, n)?.let { f ->
+                                    attachments.put(JSONObject().put("url", layer.url).put("submitUrl", layer.submitUrl ?: layer.url)
+                                        .put("globalid", inst.id).put("question", n.name).put("path", f.path).put("name", f.name).put("type", f.type))
+                                }
+                                return@forEach
+                            }
+                            val column = layer.columns[n.name] ?: return@forEach
+                            if (v.isEmpty()) return@forEach
+                            attributes.put(column, attributeValue(n.type, v) ?: return@forEach)
+                        }
+                    }
+                }
+            }
+            fill(inst.group.body)
+            val add = JSONObject().put("attributes", attributes)
+            geometry?.let { add.put("geometry", it) }
+            byLayer.getOrPut(layer.url) { layer to JSONArray() }.second.put(add)
+
+            fun children(nodes: List<FormNode>) {
+                nodes.forEach { n ->
+                    if (!shown(inst, n) || n !is Group) return@forEach
+                    if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).filter { it.answered() }.forEach { emit(it, n.name) }
+                    else children(n.body)
+                }
+            }
+            children(inst.group.body)
+        }
+        emit(root, "")
+
+        val layers = JSONArray()
+        byLayer.values.forEach { (layer, adds) ->
+            layers.put(JSONObject().put("url", layer.url).put("submitUrl", layer.submitUrl ?: layer.url).put("adds", adds))
         }
         return JSONObject()
             .put("formId", form.id)
             .put("title", form.title)
             .put("created", System.currentTimeMillis())
-            .put("submitUrl", layer.submitUrl ?: layer.url)
-            .put("adds", JSONArray().put(JSONObject().put("attributes", attributes)))
+            .put("layers", layers)
+            .put("attachments", attachments)
+            .put("done", JSONObject())
+            .put("attached", JSONObject())
     }
 
     companion object {
         fun attributeValue(type: String, v: String): Any? = when (type) {
             "integer" -> v.toLongOrNull()
-            "decimal" -> v.toDoubleOrNull()
+            "decimal", "range" -> v.toDoubleOrNull()
             "date", "today" -> runCatching {
                 LocalDate.parse(v.take(10)).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             }.getOrNull()
@@ -149,6 +277,14 @@ class FormState(val form: FormDoc, val language: String, private val username: S
                 LocalDateTime.parse(v.take(19)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             }.getOrNull()
             else -> v
+        }
+
+        /** `lat lon [alt acc]` → an ArcGIS point in WGS 84, as `fill.js` `geometryOf` writes it. */
+        fun geometryOf(type: String, v: String): JSONObject? {
+            if (type != "geopoint") return null
+            val p = v.trim().split(Regex("\\s+")).mapNotNull { it.toDoubleOrNull() }
+            if (p.size < 2) return null
+            return JSONObject().put("x", p[1]).put("y", p[0]).put("spatialReference", JSONObject().put("wkid", 4326))
         }
     }
 }

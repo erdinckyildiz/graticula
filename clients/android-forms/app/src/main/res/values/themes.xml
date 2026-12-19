@@ -2,5 +2,8 @@
 <resources>
     <style name="Theme.GraticulaForms" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
+        <!-- The platform's date and time pickers take the brand colour, not the theme's teal. -->
+        <item name="android:colorAccent">#1565D8</item>
+        <item name="android:colorPrimary">#1565D8</item>
     </style>
 </resources>

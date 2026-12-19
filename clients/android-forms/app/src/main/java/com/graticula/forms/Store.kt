@@ -40,9 +40,15 @@ class Store(context: Context) {
 
     fun markSent(k: Kept) {
         k.json.put("sentAt", System.currentTimeMillis()).remove("message")
+        k.json.optJSONArray("attachments")?.let { a -> for (i in 0 until a.length()) File(a.getJSONObject(i).optString("path")).delete() }
         File(sent, k.file.name).writeText(k.json.toString())
         k.file.delete()
     }
+
+    fun save(k: Kept) { k.file.writeText(k.json.toString()) }
+
+    /** Where a photo or a signature waits until its submission is sent. */
+    val media = File(root, "media").apply { mkdirs() }
 
     fun markFailed(k: Kept, message: String) {
         k.json.put("message", message)
@@ -51,5 +57,5 @@ class Store(context: Context) {
 
     fun discard(k: Kept) { k.file.delete() }
 
-    fun clearAll() { listOf(forms, outbox, sent).forEach { d -> d.listFiles()?.forEach { it.delete() } } }
+    fun clearAll() { listOf(forms, outbox, sent, media).forEach { d -> d.listFiles()?.forEach { it.delete() } } }
 }
