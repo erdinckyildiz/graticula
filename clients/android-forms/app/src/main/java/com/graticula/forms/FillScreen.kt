@@ -83,7 +83,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -107,7 +110,10 @@ import kotlin.math.roundToInt
 fun plain(s: String) = s.replace(Regex("<[^>]+>"), "").replace(Regex("[*_#`]"), "").trim()
 
 /** What one question's control needs from the screen around it. */
-class Ctx(val state: FormState, val version: Int, val showProblems: Boolean, val changed: () -> Unit, val media: File)
+class Ctx(
+    val state: FormState, val version: Int, val showProblems: Boolean, val changed: () -> Unit, val media: File,
+    val positions: MutableMap<String, Float>,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,13 +125,22 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
     var leave by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
+    val positions = remember { HashMap<String, Float>() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     fun dirty() = state.root.answered()
 
     fun submit() {
         showProblems = true
         version++
-        if (state.problems().isNotEmpty()) return
+        val first = state.problems().firstOrNull()
+        if (first != null) {
+            // To the first question that needs attention, as Survey123 does.
+            positions[first.first.id + "/" + first.second.name]?.let { y ->
+                scope.launch { scroll.animateScrollTo((scroll.value + y - 400f).toInt().coerceAtLeast(0)) }
+            }
+            return
+        }
         sending = true
         app.launch {
             val kept = app.store.queue(state.record())
@@ -144,7 +159,7 @@ fun FillScreen(app: MainActivity, item: Api.Item, form: FormDoc) {
 
     androidx.activity.compose.BackHandler { if (!dirty()) app.pop() else leave = true }
 
-    val ctx = Ctx(state, version, showProblems, { version++ }, app.store.media)
+    val ctx = Ctx(state, version, showProblems, { version++ }, app.store.media, positions)
 
     Scaffold(
         containerColor = Page,
@@ -258,6 +273,7 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
     val readOnly = state.readOnly(inst, q)
     fun set(v: String) { state.set(inst, q.name, v); c.changed() }
     Card(
+        modifier = Modifier.onGloballyPositioned { c.positions[inst.id + "/" + q.name] = it.positionInWindow().y },
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(12.dp),
         border = if (problem != null) BorderStroke(1.5.dp, Bad) else null,

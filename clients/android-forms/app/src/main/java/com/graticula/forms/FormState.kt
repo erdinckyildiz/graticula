@@ -29,6 +29,9 @@ class Instance(val group: Group, val parent: Instance?) {
         return out
     }
 
+    /** This item and each item around it answered: an untouched item inside an answered one is still not sent. */
+    fun answeredUp(): Boolean = parent == null || (answered() && parent.answeredUp())
+
     fun answered(): Boolean = touched.any { (values[it] ?: "").isNotEmpty() } || repeats.values.any { l -> l.any { it.answered() } }
 }
 
@@ -168,6 +171,8 @@ class FormState(val form: FormDoc, val language: String, private val username: S
     /** The problem with one question's answer, in the form's words when it has them; null when there is none. */
     fun problem(inst: Instance, q: Question): String? {
         if (!shown(inst, q) || q.type in Supported.silent || q.type == "note") return null
+        // An item of a repeat nobody answered is not sent (fill.js), so it is not held to its rules either.
+        if (!inst.answeredUp()) return null
         val v = inst.values[q.name] ?: ""
         if (v.isEmpty()) {
             return if (required(inst, q)) pick(q.requiredMessages).ifEmpty { t("This question needs an answer.") } else null
