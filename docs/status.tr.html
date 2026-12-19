@@ -110,23 +110,23 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>1abd8777</code> · 2026-12-17 23:12</p>
+<p class="stamp">Şu commit’ten üretildi: <code>c95a4eb1</code> · 2026-12-19 08:47</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
-<div class="kpi "><div class="kpi-v">334</div><div class="kpi-l">ADR</div><div class="kpi-n">99 koşulsuz kabul</div></div>
-<div class="kpi good"><div class="kpi-v">855/938</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">71 canlı · 12 kararıyla birlikte ertelendi</div></div>
+<div class="kpi "><div class="kpi-v">335</div><div class="kpi-l">ADR</div><div class="kpi-n">99 koşulsuz kabul</div></div>
+<div class="kpi good"><div class="kpi-v">855/942</div><div class="kpi-l">kapatılan ADR koşulu</div><div class="kpi-n">75 canlı · 12 kararıyla birlikte ertelendi</div></div>
 <div class="kpi "><div class="kpi-v">1</div><div class="kpi-l">açık soru</div><div class="kpi-n">246 yanıtlandı</div></div>
-<div class="kpi warn"><div class="kpi-v">35</div><div class="kpi-l">açık borç</div><div class="kpi-n">428 ödendi · 23 tetiğini bekliyor</div></div>
+<div class="kpi warn"><div class="kpi-v">36</div><div class="kpi-l">açık borç</div><div class="kpi-n">428 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8314</div><div class="kpi-l">test</div><div class="kpi-n">865 kaynak dosya, 385,931 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8356</div><div class="kpi-l">test</div><div class="kpi-n">866 kaynak dosya, 386,303 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
 <div class="cards">
 <article class="card blocking"><div class="card-h"><span class="id">Sahibi</span><span class="owner blocking-tag">1 açık</span></div><p><b>Q-228</b> — Which portal address owns the services at the root /rest/services?</p></article>
 <article class="card"><div class="card-h"><span class="id">Dışarıdan bir incelemeci</span><span class="owner">1 kapı</span></div><p><b>Operations</b> — Needs a deployment somebody operates.</p><p class="muted-t">§67 also still owes a review round by somebody who did not participate. Rounds 1 and 2 were self-review; round 3 was commissioned and briefed by the author.</p></article>
-<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">110 madde</span></div><p><b>71 ADR conditions</b> outstanding across 40 decisions — the largest commitment on this page.</p><p><b>35 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
+<article class="card"><div class="card-h"><span class="id">Bizim</span><span class="owner">115 madde</span></div><p><b>75 ADR conditions</b> outstanding across 41 decisions — the largest commitment on this page.</p><p><b>36 debts</b> with their repayment triggers already written down.</p><p><b>3 capability areas</b> not started: Publishing, Observability, Resource governance.</p><p><b>1 review gates</b> nobody else is blocking: Extensibility.</p></article>
 </div>
 <h2 style="margin-top:34px">Açık koşullar, karara göre</h2>
 <p class="sub">Bir koşul, ADR’nin kendi metninde işaretlendiğinde kapanmış sayılır. Bu sayfa hiçbir şeyi kendisi kapatmıyor — sadece sözü veren karardan okuyor.</p>
@@ -135,6 +135,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="bar"><div class="bar-l">ADR-361 · Studio runs and builds Web Experie</div><div class="bar-t"><div class="bar-f" style="width:83%"></div></div><div class="bar-n">5</div></div>
 <div class="bar"><div class="bar-l">ADR-347 · MCP changes existing items</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-349 · The interface in the reader&#x27;s lang</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
+<div class="bar"><div class="bar-l">ADR-363 · Graticula Forms has a native Andro</div><div class="bar-t"><div class="bar-f" style="width:67%"></div></div><div class="bar-n">4</div></div>
 <div class="bar"><div class="bar-l">ADR-252 · grapy holds linear referencing sys</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-356 · The dashboard builder takes ArcGIS</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
 <div class="bar"><div class="bar-l">ADR-358 · The assistant builds a whole dashb</div><div class="bar-t"><div class="bar-f" style="width:50%"></div></div><div class="bar-n">3</div></div>
@@ -523,6 +524,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr><td class="id">360</td><td>Studio takes Portal&#x27;s shape, in its own look</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM.</td><td class="num">1/3</td></tr>
 <tr><td class="id">361</td><td>Studio runs and builds Web Experience items: its own runtime and builder, whose format is the item&#x27;s JSON</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">LOW — the storage shape was read from nine real items on an ArcGIS Enterprise 2025.2…</td><td class="num">0/5</td></tr>
 <tr><td class="id">362</td><td>Graticula Forms takes Survey123&#x27;s shape, one visible part at a time</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — Survey123&#x27;s behaviour is read from its public documentation and one public…</td><td class="num">0/3</td></tr>
+<tr><td class="id">363</td><td>Graticula Forms has a native Android app</td><td><span class="pill cond">ACCEPTED WITH CONDITIONS</span></td><td class="muted-t">MEDIUM — the server half is measured (§4); the app is a first slice, and how far a second…</td><td class="num">0/4</td></tr>
 </tbody></table></div></section>
 <section><h2>Açık sorular</h2>
 <p class="sub">Belirsizlik gizlenmiyor, kayda geçiyor. Buranın boş olması belirsizliğin değil, kaydın bittiği anlamına gelirdi.</p>
@@ -590,6 +592,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <tr class=""><td class="id">D-648</td><td>What a dashboard&#x27;s look still leaves unread (ADR-355).</td><td class="muted-t">A user&#x27;s dashboard looks wrong because of one of them, or the owner asks.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-649</td><td>What the dashboard builder&#x27;s forms do not edit yet (ADR-356).</td><td class="muted-t">An author needs one of them, or the owner asks.</td><td><span class="pill warn">OPEN</span></td></tr>
 <tr class=""><td class="id">D-650</td><td>extractChanges refuses a generation the server handed out a moment before.</td><td class="muted-t">The test fails again, or a client reports the refusal.</td><td><span class="pill warn">OPEN</span></td></tr>
+<tr class=""><td class="id">D-651</td><td>A form opened from the device draws in the system font.</td><td class="muted-t">A form&#x27;s owner or a reviewer reports the offline page looks broken, or the shell cache is changed for another reason.</td><td><span class="pill warn">OPEN</span></td></tr>
 </tbody></table></div>
 <p class="sub">428 ödendi — hepsi neye mal olduğuyla birlikte defterde duruyor, çünkü ödenmiş borç kanıttır ve bu sayfa yalnızca iştir</p>
 </section>
@@ -689,15 +692,15 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3270</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:37.1%"></div></div><div class="bar-n">1214</div></div>
-<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.5%"></div></div><div class="bar-n">1095</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.3%"></div></div><div class="bar-n">664</div></div>
-<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.2%"></div></div><div class="bar-n">629</div></div>
-<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:15.1%"></div></div><div class="bar-n">495</div></div>
-<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.5%"></div></div><div class="bar-n">245</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3312</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.7%"></div></div><div class="bar-n">1214</div></div>
+<div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.1%"></div></div><div class="bar-n">1095</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.0%"></div></div><div class="bar-n">664</div></div>
+<div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.0%"></div></div><div class="bar-n">629</div></div>
+<div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:14.9%"></div></div><div class="bar-n">495</div></div>
+<div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.4%"></div></div><div class="bar-n">245</div></div>
 <div class="bar"><div class="bar-l">Providers.DuckDb</div><div class="bar-t"><div class="bar-f" style="width:4.0%"></div></div><div class="bar-n">131</div></div>
-<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.8%"></div></div><div class="bar-n">124</div></div>
+<div class="bar"><div class="bar-l">Api.Wfs</div><div class="bar-t"><div class="bar-f" style="width:3.7%"></div></div><div class="bar-n">124</div></div>
 <div class="bar"><div class="bar-l">Providers.Oracle</div><div class="bar-t"><div class="bar-f" style="width:3.2%"></div></div><div class="bar-n">106</div></div>
 <div class="bar"><div class="bar-l">Providers.MySql</div><div class="bar-t"><div class="bar-f" style="width:2.1%"></div></div><div class="bar-n">70</div></div>
 <div class="bar"><div class="bar-l">Architecture</div><div class="bar-t"><div class="bar-f" style="width:1.9%"></div></div><div class="bar-n">62</div></div>
@@ -752,20 +755,20 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
-<li><code>1abd8777</code><time>2026-12-17</time><span>A preplanned area&#x27;s package test waits for the area&#x27;s status as well as the package&#x27;s</span></li>
-<li><code>b67ee6e2</code><time>2026-12-17</time><span>Elevation profile: a line partly off the surface keeps its length, and the phone draws from a bar on the map (ux 23, 24)</span></li>
-<li><code>e8cbc178</code><time>2026-12-17</time><span>Experience Builder: the Elevation profile widget draws a line&#x27;s profile on the organisation&#x27;s surface (ADR-361 §5.33)</span></li>
-<li><code>a0d36079</code><time>2026-12-17</time><span>Edit, twenty-second review: clicked points are counted and taken back, a bar on the phone&#x27;s map, the question leaves with its box (ADR-361 §5.32)</span></li>
-<li><code>4c8d6a33</code><time>2026-12-17</time><span>Edit, twenty-first review: a save redraws what reads the layer, the delete question is tied and said, actions look like actions (ADR-361 §5.32)</span></li>
-<li><code>c7b6f006</code><time>2026-12-17</time><span>Edit: add a feature by drawing it, change or delete one chosen on the map (ADR-361 §5.32)</span></li>
-<li><code>871409f7</code><time>2026-12-17</time><span>Directions, twentieth review: sentences name their stop whole, a changed stop clears the route, focus and hover kept (ADR-361 §5.31)</span></li>
-<li><code>c7667e3d</code><time>2026-12-17</time><span>Experience Builder: Directions — stops typed, named or chosen on the map, a route from the organization&#x27;s route service (ADR-361 §5.31, format §5.22)</span></li>
-<li><code>527982e6</code><time>2026-12-17</time><span>Add Data, nineteenth review: counts, Show more, its own scrolling list, no layer twice (ADR-361 §5.30)</span></li>
-<li><code>6c33e6c8</code><time>2026-12-17</time><span>Experience Builder: Add Data — search, address and file, added to the page&#x27;s map for the visit (ADR-361 §5.30, format §5.21)</span></li>
-<li><code>4d2782bd</code><time>2026-12-17</time><span>Experience: a tall column scrolls; the converted place reads right in Arabic (ADR-361 review 18)</span></li>
-<li><code>d0f2a5c5</code><time>2026-12-17</time><span>Coordinate Conversion: the seventeenth review&#x27;s fixes (ADR-361 §5.29)</span></li>
-<li><code>42365e10</code><time>2026-12-17</time><span>Experience Builder: Coordinate Conversion, and My Location&#x27;s search ends (ADR-361 §5.29)</span></li>
-<li><code>d1306a00</code><time>2026-12-17</time><span>Swipe and My Location: the fifteenth review&#x27;s fixes (ADR-361 §5.27, §5.28)</span></li>
+<li><code>c95a4eb1</code><time>2026-12-19</time><span>An administrator&#x27;s second gallery list is My organization, not Shared with me (ADR-362 §5.23)</span></li>
+<li><code>68c19e8a</code><time>2026-12-19</time><span>Forms closer to Survey123: a band on the gallery, rings on Overview, the place in Analyze, the fill page&#x27;s look in the designer (ADR-362 §5.22)</span></li>
+<li><code>5bedca64</code><time>2026-12-19</time><span>Owner confirms ADR-362&#x27;s INFERRED (ap)-(ay), the Survey123 look of Forms (2026-12-19)</span></li>
+<li><code>fe775f95</code><time>2026-12-18</time><span>Forms look like Survey123&#x27;s: a coloured band with the tabs, Analyze&#x27;s question list, a date range on three tabs, a wider gallery and a themed fill page (ADR-362 §5.20, §5.21)</span></li>
+<li><code>f80bbdad</code><time>2026-12-18</time><span>Owner decision of 2026-12-18: ADR-361&#x27;s INFERRED (a)-(qq) confirmed as written too</span></li>
+<li><code>c0922a72</code><time>2026-12-18</time><span>Owner decisions of 2026-12-18: ADR-362&#x27;s INFERRED (a)-(ao) and ADR-361&#x27;s (rr)-(yy) confirmed as written, (vv) by name</span></li>
+<li><code>65dbd06a</code><time>2026-12-18</time><span>The Survey123 widget after four rounds of UX review 48: records are picked from a table on the form&#x27;s own layer, unsent answers are held, and the framed form follows the experience (ADR-361 §5.34, ADR-362 §5.3, §5.11)</span></li>
+<li><code>ce381f5e</code><time>2026-12-18</time><span>Merge the Survey123 widget for experiences (ADR-361 §5.34) into the Survey123 forms branch</span></li>
+<li><code>315ac4af</code><time>2026-12-18</time><span>Forms take Address and Location list questions; Data names a repeat row&#x27;s submission and narrows to it; the record panel prints (ADR-362 §5.16-5.19, ADR-287 §5.10)</span></li>
+<li><code>b76bed5b</code><time>2026-12-18</time><span>Experience Builder&#x27;s Survey123 widget frames a Graticula form: new, edit or view, with a field-to-question mapping (ADR-361 §5.34)</span></li>
+<li><code>2b7f680e</code><time>2026-12-18</time><span>Forms take a Ranking question: XLSForm rank, stored as its names in order (ADR-362 §5.15, ADR-287 §5.10)</span></li>
+<li><code>8dc193de</code><time>2026-12-18</time><span>Analyze in Survey123&#x27;s shape, Overview&#x27;s submissions over time, and a form card&#x27;s records and star (ADR-362 step 7, §5.12-5.14)</span></li>
+<li><code>8b5a18c4</code><time>2026-12-18</time><span>A submission opens by its link to edit or to read, and Data&#x27;s panel has Edit and Delete (ADR-362 step 6b)</span></li>
+<li><code>1c604ced</code><time>2026-12-18</time><span>A form&#x27;s Data tab takes Survey123&#x27;s layout (ADR-362 step 6a)</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>

@@ -1,0 +1,88 @@
+package com.graticula.forms
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+
+/** The screens, as a stack held here: the app is small enough that a navigation library would be the larger part. */
+sealed class Screen {
+    object Welcome : Screen()
+    object Forms : Screen()
+    data class Home(val item: Api.Item) : Screen()
+    data class Fill(val item: Api.Item, val form: FormDoc) : Screen()
+    data class Done(val item: Api.Item, val queued: Boolean, val message: String?) : Screen()
+}
+
+class MainActivity : ComponentActivity() {
+    lateinit var account: Account
+    lateinit var api: Api
+    lateinit var store: Store
+
+    var stack by mutableStateOf(listOf<Screen>())
+    var signInError by mutableStateOf<String?>(null)
+    var signingIn by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        account = Account(this)
+        api = Api(account)
+        store = Store(this)
+        stack = listOf(if (account.portal != null && (account.signedIn || account.anonymous)) Screen.Forms else Screen.Welcome)
+        handle(intent)
+        setContent {
+            GraticulaTheme {
+                BackHandler(enabled = stack.size > 1) { pop() }
+                when (val s = stack.last()) {
+                    is Screen.Welcome -> WelcomeScreen(this)
+                    is Screen.Forms -> FormsScreen(this)
+                    is Screen.Home -> HomeScreen(this, s.item)
+                    is Screen.Fill -> FillScreen(this, s.item, s.form)
+                    is Screen.Done -> DoneScreen(this, s)
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** The browser returning from the organisation's sign-in page. */
+    private fun handle(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "graticula-forms") return
+        signingIn = true
+        signInError = null
+        launch {
+            try {
+                api.finishSignIn(uri)
+                stack = listOf(Screen.Forms)
+            } catch (e: Exception) {
+                signInError = e.message
+                stack = listOf(Screen.Welcome)
+            } finally {
+                signingIn = false
+            }
+        }
+    }
+
+    fun push(s: Screen) { stack = stack + s }
+    fun pop() { if (stack.size > 1) stack = stack.dropLast(1) }
+    fun replace(s: Screen) { stack = stack.dropLast(1) + s }
+    fun reset(s: Screen) { stack = listOf(s) }
+
+    fun openBrowser(uri: Uri) = startActivity(Intent(Intent.ACTION_VIEW, uri))
+
+    fun launch(block: suspend () -> Unit) { lifecycleScope.launch { block() } }
+}

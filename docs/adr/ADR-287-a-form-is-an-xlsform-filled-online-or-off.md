@@ -133,7 +133,7 @@ Graticula's browser code is classic scripts with no bundler. Both bring their ow
 language inside Studio. And both go through XForms XML as an intermediate step, which a server that reads the
 spreadsheet itself does not need.
 
-### Alternative G — A native mobile app — not chosen
+### Alternative G — A native mobile app — not chosen *(reversed in part 2026-12-19 by owner decision, [ADR-363](ADR-363-graticula-forms-has-a-native-android-app.md): an Android app, fully native, beside the web form)*
 
 **Argument for.** Native apps have unrestricted storage, background sync, and camera and GPS access without browser
 prompts.
