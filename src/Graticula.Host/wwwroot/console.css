@@ -8564,6 +8564,29 @@ th.tick .tickword { display: none; }
 .fdFileInput:focus-visible + label { outline: 2px solid var(--accent, #1565d8); outline-offset: 2px; }
 .fdfield textarea#fdSetDescription, .fdfield textarea#fdSetFooter { font: inherit; }
 .fdColour { display: flex; gap: 8px; align-items: center; }
+/* ADR-362 §5.26: the theme gallery — a swatch per theme, the page around the header and the button. */
+.fdThemes { border: 0; margin: 0 0 12px; padding: 0; min-inline-size: 0; }
+.fdThemes legend { font-weight: 600; padding: 0; margin-block-end: 6px; }
+.fdThemeRow { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.fdTheme { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1px solid var(--rule, #c9d1dc);
+  border-radius: 8px; cursor: pointer; font-size: 13px; min-block-size: 44px; position: relative; }
+.fdTheme input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.fdTheme:has(input:checked) { border-color: var(--accent, #1565d8); box-shadow: 0 0 0 1px var(--accent, #1565d8); }
+/* Checked is said by a tick as well as the border, so it is not the focus ring made thicker (ux review 58). */
+.fdTheme:has(input:checked)::after { content: "✓"; position: absolute; inset-block-start: -7px; inset-inline-end: -7px;
+  inline-size: 18px; block-size: 18px; border-radius: 50%; background: var(--accent, #1565d8); color: #fff;
+  font-size: 12px; line-height: 18px; text-align: center; font-weight: 700; }
+.fdTheme[hidden] { display: none; }
+.fdTheme > span:last-child { text-align: center; overflow-wrap: normal; }
+.fdTheme:has(input:focus-visible) { outline: 2px solid var(--accent, #1565d8); outline-offset: 2px; }
+.fdTheme:has(input:disabled) { cursor: default; opacity: .6; }
+.fdThemeSwatch { display: grid; grid-template-rows: 1fr 8px; gap: 4px; inline-size: 100%; block-size: 44px; padding: 4px;
+  border-radius: 4px; border: 1px solid var(--rule, #c9d1dc); box-sizing: border-box; }
+.fdThemeSwatch span:first-child { outline: 1px solid var(--rule, #c9d1dc); outline-offset: -1px; }
+.fdThemeSwatch span:first-child { display: grid; place-items: center; border-radius: 3px; font-size: 12px; font-weight: 600; }
+.fdThemeSwatch span:last-child { border-radius: 3px; inline-size: 50%; }
+.fdThemeCopy { display: flex; gap: 8px; flex-wrap: wrap; }
+.fdThemeCopy select { flex: 1 1 12rem; min-inline-size: 0; }
 .fdColour input[type="text"] { flex: 1 1 auto; min-width: 0; font-family: var(--mono, monospace); }
 .fdColour input[type="color"] { inline-size: 44px; block-size: 36px; padding: 2px; flex: none; }
 .fdUpload { display: inline-flex; margin-top: 6px; position: relative; }

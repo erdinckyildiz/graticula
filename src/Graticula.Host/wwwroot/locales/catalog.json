@@ -172,7 +172,7 @@
 ],
 "(max-width: 960px)": [
 "form-designer.js:1001",
-"form-designer.js:1929",
+"form-designer.js:2051",
 "form-designer.js:990"
 ],
 "(min-width: 1024px)": [
@@ -649,7 +649,7 @@
 "console.js:30529"
 ],
 "A Location list is the form's location, and a table has one, so it is not duplicated.": [
-"form-designer.js:2149"
+"form-designer.js:2272"
 ],
 "A MapLibre style document. Fetch it first — an empty box means none is stored, and the composition is being served.": [
 "console.js:12025"
@@ -1166,7 +1166,7 @@
 ],
 "A preview of the form as it is being designed. Answers are not sent.": [
 "forms/fill.js:294",
-"forms/fill.js:7578"
+"forms/fill.js:7579"
 ],
 "A private dashboard{0}{1}.": [
 "assistant-studio.js:253"
@@ -1346,6 +1346,9 @@
 "A text value is not closed.": [
 "arcade.js:81"
 ],
+"A theme sets the four colours below; change any of them after.": [
+"form-designer.js:1737"
+],
 "A tick is a ceiling, not a grant: what a caller may do is this, narrowed by their privileges and by what the data supports. Unticking is the only direction that has an effect. Every layer in this service offers what is ticked here.": [
 "console.js:12844"
 ],
@@ -1490,6 +1493,9 @@
 ],
 "API keys": [
 "console.js:1800"
+],
+"Aa": [
+"form-designer.js:1748"
 ],
 "AaNnXx90DdHhBb#": [
 "forms/fill.js:3315"
@@ -2822,7 +2828,7 @@
 "webmap.js:4850"
 ],
 "Around the form. In dark mode the page and the buttons take the dark theme's colours; the header keeps its own.": [
-"form-designer.js:1702"
+"form-designer.js:1704"
 ],
 "Array": [
 "arcade.js:1622",
@@ -3282,10 +3288,13 @@
 "form-designer.js:92"
 ],
 "Behind the title. Empty: the page's own.": [
-"form-designer.js:1699"
+"form-designer.js:1701"
 ],
 "Below": [
 "dashboard-designer.js:663"
+],
+"Berry": [
+"form-designer.js:1720"
 ],
 "Between 1 and 60 minutes.": [
 "console.js:26545"
@@ -3473,7 +3482,7 @@
 "experience.js:776"
 ],
 "Button colour": [
-"form-designer.js:1701"
+"form-designer.js:1703"
 ],
 "Buttons": [
 "dashboard-designer.js:1291"
@@ -4065,7 +4074,7 @@
 "console.js:37627"
 ],
 "Choice {0}": [
-"form-designer.js:2162"
+"form-designer.js:2285"
 ],
 "Choice {0} label": [
 "form-designer.js:1311"
@@ -4141,7 +4150,8 @@
 "console.js:4222"
 ],
 "Choose a form": [
-"experience-builder.js:1729"
+"experience-builder.js:1729",
+"form-designer.js:1740"
 ],
 "Choose a form of this server and a layer first.": [
 "experience-builder.js:1823"
@@ -4310,6 +4320,9 @@
 ],
 "Choose the field that names each track.": [
 "stream-core.js:106"
+],
+"Choose the form whose colours to copy.": [
+"form-designer.js:1815"
 ],
 "Choose the rest.": [
 "mcp-catalog-studio.js:151"
@@ -4724,6 +4737,9 @@
 "console.js:42717",
 "index.html:1383"
 ],
+"Colours copied. Save to keep them.": [
+"form-designer.js:1823"
+],
 "Colours run from brown, water and bare ground, through yellow to green, dense vegetation.": [
 "console.js:42845"
 ],
@@ -4996,6 +5012,9 @@
 "Copy codes": [
 "console.js:34863"
 ],
+"Copy colours": [
+"form-designer.js:1741"
+],
 "Copy embed code": [
 "console.js:39726"
 ],
@@ -5027,6 +5046,9 @@
 ],
 "Copy the code": [
 "experience.js:3719"
+],
+"Copy the colours of another form": [
+"form-designer.js:1739"
 ],
 "Copy the item ID": [
 "console.js:36569"
@@ -5404,9 +5426,9 @@
 "webmap.js:4723"
 ],
 "Custom": [
+"form-designer.js:1736",
 "org-theme.js:123",
-"org-theme.js:72",
-"org-theme.js:91"
+"org-theme.js:72"
 ],
 "Custom grid in EPSG:{0}": [
 "console.js:22463"
@@ -6132,7 +6154,7 @@
 "Discard this draft? It cannot be recovered.": [
 "forms/fill.js:315",
 "forms/fill.js:5444",
-"forms/fill.js:7460"
+"forms/fill.js:7461"
 ],
 "Discard this record? It has not been accepted by the server and cannot be recovered.": [
 "forms/fill.js:307",
@@ -6412,7 +6434,7 @@
 "Draft discarded.": [
 "forms/fill.js:316",
 "forms/fill.js:5449",
-"forms/fill.js:7471"
+"forms/fill.js:7472"
 ],
 "Draft discarded. The record is shown as stored.": [
 "forms/fill.js:317",
@@ -8261,7 +8283,7 @@
 "console.js:22942"
 ],
 "Footer": [
-"form-designer.js:1692"
+"form-designer.js:1694"
 ],
 "For": [
 "console.js:12639"
@@ -8317,6 +8339,7 @@
 "console.js:12025"
 ],
 "Forest": [
+"form-designer.js:1717",
 "org-theme.js:72"
 ],
 "Forget remembered shape": [
@@ -8736,10 +8759,10 @@
 "console.js:41166"
 ],
 "Give the form a title first; a blank form has no workbook to take one from.": [
-"form-designer.js:2433"
+"form-designer.js:2573"
 ],
 "Give the layer's address and choose its field first.": [
-"form-designer.js:2098"
+"form-designer.js:2221"
 ],
 "Give the locator a title.": [
 "locator-studio.js:561",
@@ -8827,7 +8850,7 @@
 ],
 "Go to Studio": [
 "forms/fill.js:2904",
-"forms/fill.js:7417"
+"forms/fill.js:7418"
 ],
 "Go to element {0}": [
 "webmap-popup-designer.js:466"
@@ -9112,6 +9135,9 @@
 "Handoff revision 2026-09-04: this and the symbol sets are the two blocks that made the column read as a wall of controls, and a reader who has not asked for either should not be paying for them. The summary is what a disclosure owes: *nothing*, or *its width, by length_m* — so the row answers the question without being opened. -->": [
 "console.js:12025"
 ],
+"Harbour": [
+"form-designer.js:1716"
+],
 "Hard to see: {0}; 3:1 or more reads well.": [
 "dashboard-core.js:1779"
 ],
@@ -9139,13 +9165,13 @@
 "dashboard-designer.js:473"
 ],
 "Header colour": [
-"form-designer.js:1699"
+"form-designer.js:1701"
 ],
 "Header picture": [
-"form-designer.js:1694"
+"form-designer.js:1696"
 ],
 "Header text colour": [
-"form-designer.js:1700"
+"form-designer.js:1702"
 ],
 "Heading": [
 "experience-builder.js:1267",
@@ -9557,7 +9583,7 @@
 ],
 "If this form is shared with your organization, sign in and open this link again.": [
 "forms/fill.js:495",
-"forms/fill.js:7434"
+"forms/fill.js:7435"
 ],
 "If this mentions a network or certificate": [
 "map.js:626"
@@ -11214,7 +11240,7 @@
 "dashboard.js:639"
 ],
 "Links are hard to read on the page colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1738"
+"form-designer.js:1860"
 ],
 "Links in the header": [
 "dashboard-designer.js:465"
@@ -11587,7 +11613,7 @@
 ],
 "Making {0}…": [
 "console.js:40264",
-"form-designer.js:2441"
+"form-designer.js:2581"
 ],
 "Maltese": [
 "console.js:42137"
@@ -12286,8 +12312,8 @@
 "console.js:41190"
 ],
 "Moved {0} {1}.": [
-"form-designer.js:2145",
-"form-designer.js:2381"
+"form-designer.js:2268",
+"form-designer.js:2521"
 ],
 "Moved “{0}” down.": [
 "experience-builder.js:439"
@@ -12674,11 +12700,11 @@
 ],
 "New form started. The earlier draft is kept on this device.": [
 "forms/fill.js:322",
-"forms/fill.js:7456"
+"forms/fill.js:7457"
 ],
 "New form started. The earlier draft is kept under Drafts.": [
 "forms/fill.js:321",
-"forms/fill.js:7456"
+"forms/fill.js:7457"
 ],
 "New group": [
 "console.js:558",
@@ -13843,7 +13869,7 @@
 "console.js:40298"
 ],
 "Not made: {0}": [
-"form-designer.js:2452"
+"form-designer.js:2592"
 ],
 "Not made{0}: {1}": [
 "console.js:40299"
@@ -14683,16 +14709,16 @@
 "dashboard-designer.js:1335"
 ],
 "One change redone. Nothing more can be redone.": [
-"form-designer.js:2013"
+"form-designer.js:2135"
 ],
 "One change redone. {0} more can be redone.": [
-"form-designer.js:2013"
+"form-designer.js:2135"
 ],
 "One change undone. Nothing more can be undone.": [
-"form-designer.js:2012"
+"form-designer.js:2134"
 ],
 "One change undone. {0} more can be undone.": [
-"form-designer.js:2012"
+"form-designer.js:2134"
 ],
 "One choice.": [
 "forms/fill.js:2288",
@@ -14787,10 +14813,10 @@
 "console.js:12025"
 ],
 "One thing needs": [
-"form-designer.js:1810"
+"form-designer.js:1932"
 ],
 "One thing needs changing": [
-"form-designer.js:1825"
+"form-designer.js:1947"
 ],
 "One value": [
 "dashboard-designer.js:1340"
@@ -15146,7 +15172,7 @@
 "Opened from this device; the server could not be reached.": [
 "forms/fill.html:85",
 "forms/fill.js:305",
-"forms/fill.js:7565"
+"forms/fill.js:7566"
 ],
 "Opened in a new tab.": [
 "experience-builder.js:1859"
@@ -15413,13 +15439,13 @@
 "experience-builder.js:801"
 ],
 "Page added, and the form now shows each group as its own page. Its label is selected for typing.": [
-"form-designer.js:2123"
+"form-designer.js:2246"
 ],
 "Page address": [
 "experience-builder.js:1226"
 ],
 "Page colour": [
-"form-designer.js:1702"
+"form-designer.js:1704"
 ],
 "Page size": [
 "console.js:8441",
@@ -15630,16 +15656,16 @@
 "console.js:13989"
 ],
 "Pick the button colour": [
-"form-designer.js:1701"
+"form-designer.js:1703"
 ],
 "Pick the header colour": [
-"form-designer.js:1699"
+"form-designer.js:1701"
 ],
 "Pick the header text colour": [
-"form-designer.js:1700"
+"form-designer.js:1702"
 ],
 "Pick the page colour": [
-"form-designer.js:1702"
+"form-designer.js:1704"
 ],
 "Picture": [
 "console.js:15981",
@@ -17609,7 +17635,7 @@
 "form-designer.js:938"
 ],
 "Row added. Its label is selected for typing.": [
-"form-designer.js:2089"
+"form-designer.js:2212"
 ],
 "Row {0}": [
 "form-designer.js:888"
@@ -17687,6 +17713,9 @@
 ],
 "Sample request": [
 "stream.html:152"
+],
+"Sand": [
+"form-designer.js:1718"
 ],
 "Sat": [
 "forms/xlsform-eval.js:681"
@@ -17966,7 +17995,7 @@
 "console.js:28635"
 ],
 "Saved.{0}{1}": [
-"form-designer.js:1890"
+"form-designer.js:2012"
 ],
 "Saved: drawn at every scale.": [
 "console.js:19356"
@@ -19024,7 +19053,7 @@
 "console.js:46999"
 ],
 "Showing the last version that passed the check: {0} {1} changing.": [
-"form-designer.js:1815"
+"form-designer.js:1937"
 ],
 "Showing the open submission’s rows: {0}.": [
 "console.js:39516"
@@ -19063,13 +19092,13 @@
 "experience-builder.js:1315"
 ],
 "Shown above the questions. A blank line starts a new paragraph; web addresses become links. Stored as": [
-"form-designer.js:1691"
+"form-designer.js:1693"
 ],
 "Shown above the search buttons.": [
 "experience-builder.js:1268"
 ],
 "Shown above the title. The name of a picture uploaded with the form; uploading one here fills it in.": [
-"form-designer.js:1697"
+"form-designer.js:1699"
 ],
 "Shown after an answer was sent, instead of the page's own sentence. Stored as": [
 "form-designer.js:1659"
@@ -19083,7 +19112,7 @@
 "form-designer.js:1644"
 ],
 "Shown below the Submit button. Stored as": [
-"form-designer.js:1693"
+"form-designer.js:1695"
 ],
 "Shown in place of the Graticula mark on wide screens, 28 pixels tall and at most 140 wide, on the bar's colour: use a version that reads on it. PNG, JPEG or WebP, up to 256 KB.": [
 "index.html:1414"
@@ -19360,6 +19389,9 @@
 ],
 "Skipped: {0}": [
 "console.js:38107"
+],
+"Slate": [
+"form-designer.js:1719"
 ],
 "Slice": [
 "arcade.js:1706",
@@ -20201,6 +20233,9 @@
 "Sunday, December 21, 1997": [
 "webmap.js:4887"
 ],
+"Sunrise": [
+"form-designer.js:1721"
+],
 "Sunucuda": [
 "forms/fill.js:446"
 ],
@@ -20592,6 +20627,12 @@
 "That filter was not accepted: {0}": [
 "scene.js:568"
 ],
+"That form uses the page's own colours, so there is nothing to copy.": [
+"form-designer.js:1821"
+],
+"That form's colours could not be read. It may not be published yet.": [
+"form-designer.js:1825"
+],
 "That has passed: nobody can sign in with it until the provider's new metadata is here.": [
 "console.js:33225"
 ],
@@ -20727,7 +20768,7 @@
 "arcade-featureset.js:177"
 ],
 "The Submit button and links. Button text is white.": [
-"form-designer.js:1701"
+"form-designer.js:1703"
 ],
 "The address is on the clipboard.": [
 "console.js:33154"
@@ -20877,7 +20918,7 @@
 "webmap-assistant.js:449"
 ],
 "The check left {0} {1}, listed on the form's page.": [
-"form-designer.js:1891"
+"form-designer.js:2013"
 ],
 "The check left {0} {1}, listed under Form.": [
 "console.js:37399"
@@ -21208,22 +21249,22 @@
 "experience-builder.js:1697"
 ],
 "The footer's grey text is hard to read on the page colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1742"
+"form-designer.js:1864"
 ],
 "The form as a phone draws it": [
 "index.html:3363"
 ],
 "The form could not be loaded:": [
 "forms/fill.js:2905",
-"forms/fill.js:7428"
+"forms/fill.js:7429"
 ],
 "The form could not be loaded: you are offline and it has not been downloaded to this device.": [
 "forms/fill.js:306",
-"forms/fill.js:7424"
+"forms/fill.js:7425"
 ],
 "The form could not be opened": [
 "forms/fill.js:2902",
-"forms/fill.js:7421"
+"forms/fill.js:7422"
 ],
 "The form could not be read, so its answers cannot be shown.": [
 "console.js:37764"
@@ -21246,10 +21287,10 @@
 ],
 "The form is on this device.": [
 "forms/fill.js:244",
-"forms/fill.js:7564"
+"forms/fill.js:7565"
 ],
 "The form is published: publish it again on its page to make this version live.": [
-"form-designer.js:1890"
+"form-designer.js:2012"
 ],
 "The form is removed in this draft.": [
 "webmap-form.js:117"
@@ -21265,7 +21306,7 @@
 "forms/fill.js:6680"
 ],
 "The form passes its check.": [
-"form-designer.js:1811"
+"form-designer.js:1933"
 ],
 "The form this map holds for the layer.": [
 "webmap-form.js:139",
@@ -21330,7 +21371,7 @@
 "dashboard-designer.js:496"
 ],
 "The header's text is hard to read on its colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1732"
+"form-designer.js:1854"
 ],
 "The header, description, footer and colours are under Appearance.": [
 "form-designer.js:1664"
@@ -21765,7 +21806,7 @@
 "The new form waits until you start it.": [
 "forms/fill.js:7094",
 "forms/fill.js:7095",
-"forms/fill.js:7484"
+"forms/fill.js:7485"
 ],
 "The object id ArcGIS clients use": [
 "console.js:41722"
@@ -21905,7 +21946,7 @@
 "forms/fill.js:4443"
 ],
 "The picture could not be uploaded: {0}": [
-"form-designer.js:1772"
+"form-designer.js:1894"
 ],
 "The picture for a picture marker": [
 "console.js:12025"
@@ -21920,7 +21961,7 @@
 "console.js:15993"
 ],
 "The picture {0} is uploaded and used as the header picture.": [
-"form-designer.js:1770"
+"form-designer.js:1892"
 ],
 "The pill was appended to it, so on a long layer name the ellipsis ate the one fact a reader arriving from a link cannot get anywhere else: whether what they are about to restyle is public. -->": [
 "console.js:12025"
@@ -21965,7 +22006,7 @@
 "console.js:16434"
 ],
 "The preview could not be drawn:": [
-"forms/fill.js:7616"
+"forms/fill.js:7617"
 ],
 "The preview is not available here.": [
 "console.js:16383"
@@ -22558,7 +22599,7 @@
 "console.js:10959"
 ],
 "The title's colour. A warning below says when it is hard to read on the header.": [
-"form-designer.js:1700"
+"form-designer.js:1702"
 ],
 "The token is not filled in: it is sealed and never read back, so a correction types it again.": [
 "console.js:27427"
@@ -22580,7 +22621,7 @@
 "console.js:12844"
 ],
 "The type is now {0}.": [
-"form-designer.js:2330"
+"form-designer.js:2470"
 ],
 "The unit \"{0}\" is not one this runtime knows.": [
 "dashboard-core.js:462"
@@ -23056,7 +23097,7 @@
 ],
 "This form asks you to sign in first. Sign in, then open this link again.": [
 "forms/fill.js:2895",
-"forms/fill.js:7393"
+"forms/fill.js:7394"
 ],
 "This form has no question an answer can be filled into.": [
 "experience-builder.js:1833"
@@ -23070,7 +23111,7 @@
 ],
 "This form is not open to your account": [
 "forms/fill.js:2900",
-"forms/fill.js:7415"
+"forms/fill.js:7416"
 ],
 "This form is not published yet, so it has no records to open.": [
 "experience-builder.js:1791",
@@ -23082,7 +23123,7 @@
 ],
 "This form is not published yet. You can look at it, but answers cannot be sent.": [
 "forms/fill.js:293",
-"forms/fill.js:7579"
+"forms/fill.js:7580"
 ],
 "This form is not published, so it has no records to open.": [
 "forms/fill.js:391",
@@ -24340,7 +24381,7 @@
 ],
 "Undo: {0}": [
 "assistant-studio.js:291",
-"form-designer.js:2028"
+"form-designer.js:2150"
 ],
 "Undoing…": [
 "assistant-studio.js:998"
@@ -24355,7 +24396,7 @@
 "assistant-studio.js:296"
 ],
 "Undone: {0}": [
-"form-designer.js:2056"
+"form-designer.js:2179"
 ],
 "Undone: {0}. {1}": [
 "assistant-studio.js:1008"
@@ -24499,7 +24540,7 @@
 "store-ha.js:119"
 ],
 "Up to date with your changes.": [
-"form-designer.js:1814"
+"form-designer.js:1936"
 ],
 "Up to {0}. Every page of this console allows the same origins, so its maps draw those styles too.": [
 "console.js:29053"
@@ -24555,7 +24596,7 @@
 "app-galleries.js:540"
 ],
 "Upload a picture": [
-"form-designer.js:1696"
+"form-designer.js:1698"
 ],
 "Upload an XLSForm workbook": [
 "console.js:37287"
@@ -24593,7 +24634,7 @@
 ],
 "Uploading {0}…": [
 "console.js:41454",
-"form-designer.js:1758"
+"form-designer.js:1880"
 ],
 "Uploading…": [
 "console.js:47075"
@@ -25621,7 +25662,7 @@
 "forms/fill.js:4370"
 ],
 "White text is hard to read on the button colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
-"form-designer.js:1735"
+"form-designer.js:1857"
 ],
 "Who": [
 "index.html:2075",
@@ -25905,7 +25946,7 @@
 "forms/fill.js:6676"
 ],
 "Write the button colour as #rrggbb, such as #1565d8.": [
-"form-designer.js:1727"
+"form-designer.js:1849"
 ],
 "Write the comment first.": [
 "console.js:47098"
@@ -25925,13 +25966,13 @@
 "webmap-popup-panel.js:155"
 ],
 "Write the header colour as #rrggbb, such as #1565d8.": [
-"form-designer.js:1726"
+"form-designer.js:1848"
 ],
 "Write the header text colour as #rrggbb, such as #ffffff.": [
-"form-designer.js:1727"
+"form-designer.js:1849"
 ],
 "Write the page colour as #rrggbb, such as #f4f6f8.": [
-"form-designer.js:1728"
+"form-designer.js:1850"
 ],
 "Write the place as latitude,longitude.": [
 "forms/fill.js:339",
@@ -26250,7 +26291,7 @@
 ],
 "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.": [
 "forms/fill.js:2903",
-"forms/fill.js:7416"
+"forms/fill.js:7417"
 ],
 "Your account, server health: {0}": [
 "console.js:46555"
@@ -30149,11 +30190,11 @@
 ],
 "thing needs": [
 "console.js:37378",
-"form-designer.js:1815"
+"form-designer.js:1937"
 ],
 "things need": [
 "console.js:37378",
-"form-designer.js:1815"
+"form-designer.js:1937"
 ],
 "this basemap": [
 "console.js:28559"
@@ -30790,8 +30831,8 @@
 "assistant-help.js:33"
 ],
 "{0} added. Its label is selected for typing.": [
-"form-designer.js:2108",
-"form-designer.js:2124"
+"form-designer.js:2231",
+"form-designer.js:2247"
 ],
 "{0} address points, {1} streets; built {2}{3}.": [
 "locator-studio.js:691"
@@ -30816,10 +30857,10 @@
 "console.js:2120"
 ],
 "{0} and the one question in it deleted.": [
-"form-designer.js:1915"
+"form-designer.js:2037"
 ],
 "{0} and the {1} questions in it deleted.": [
-"form-designer.js:1916"
+"form-designer.js:2038"
 ],
 "{0} and {1} both use": [
 "console.js:42083"
@@ -30874,7 +30915,7 @@
 "console.js:28522"
 ],
 "{0} before this form can be saved": [
-"form-designer.js:1825"
+"form-designer.js:1947"
 ],
 "{0} behind": [
 "store-ha.js:122",
@@ -30915,7 +30956,7 @@
 "assistant-studio.js:361"
 ],
 "{0} changing before the form can be saved; listed above the form.": [
-"form-designer.js:1810"
+"form-designer.js:1932"
 ],
 "{0} child{1}": [
 "console.js:19669"
@@ -31020,7 +31061,7 @@
 "webmap.js:6675"
 ],
 "{0} duplicated; the copy is selected.": [
-"form-designer.js:2153"
+"form-designer.js:2276"
 ],
 "{0} empty": [
 "webmap-form.js:1589"
@@ -32244,10 +32285,10 @@
 "webmap-form.js:720"
 ],
 "{0} things need": [
-"form-designer.js:1810"
+"form-designer.js:1932"
 ],
 "{0} things need changing": [
-"form-designer.js:1825"
+"form-designer.js:1947"
 ],
 "{0} tiles": [
 "console.js:41419",
@@ -32340,7 +32381,7 @@
 ],
 "{0} was deleted.": [
 "form-attachments.js:339",
-"form-designer.js:1915",
+"form-designer.js:2037",
 "scene.js:1949"
 ],
 "{0} was deleted. The recycle bin keeps it.": [

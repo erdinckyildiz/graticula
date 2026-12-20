@@ -1672,6 +1672,7 @@ function fdDrawAppearance() {
   const row = settings.rows[0];
   panel.innerHTML = fdAppearance(name => fdGet(settings, row, name), fdState.published ? " disabled" : "");
   fdSayContrast();
+  fdFillThemeSources();
 }
 
 /**
@@ -1687,6 +1688,7 @@ function fdAppearance(get, ro) {
       <p class="hint" id="${id}Says">${hint}</p></div>`;
   };
   return `<div class="fdGroup">
+    ${fdThemeGallery(get, ro)}
     ${fdField("fdSetDescription", "Description", `<textarea id="fdSetDescription" data-fd-setting="graticula:description" rows="3"${ro}>${h(get("graticula:description"))}</textarea>`,
       "Shown above the questions. A blank line starts a new paragraph; web addresses become links. Stored as <code>graticula:description</code>.")}
     ${fdField("fdSetFooter", "Footer", `<textarea id="fdSetFooter" data-fd-setting="graticula:footer" rows="2"${ro}>${h(get("graticula:footer"))}</textarea>`,
@@ -1702,6 +1704,126 @@ function fdAppearance(get, ro) {
     ${colour("fdSetPage", "graticula:page_color", "Page colour", "Around the form. In dark mode the page and the buttons take the dark theme's colours; the header keeps its own.", "Pick the page colour")}
     <p class="hint fdContrast" id="fdSetContrast" role="status" aria-live="polite"></p>
   </div>`;
+}
+
+/**
+ * ADR-362 §5.26: Survey123's theme gallery, as a row of themes above the colours. Each sets the four colours at once and
+ * is held to the checks fdSayContrast says (header 4.5:1, white on the button 4.5:1, links and the footer's grey on the
+ * page 4.5:1), measured when they were chosen. Default empties the four, so the page draws its own.
+ */
+const FD_THEMES = [
+  ["default", "Default", ["", "", "", ""]],
+  ["harbour", "Harbour", ["#1d3557", "#ffffff", "#1d5fa8", "#f1f5f9"]],
+  ["forest", "Forest", ["#2d5a3d", "#ffffff", "#2f6b45", "#f2f6f1"]],
+  ["sand", "Sand", ["#f3e9d2", "#3d2f1a", "#8a4b12", "#fbf8f1"]],
+  ["slate", "Slate", ["#334155", "#ffffff", "#3b4f6b", "#f5f6f8"]],
+  ["berry", "Berry", ["#6d1f45", "#ffffff", "#8c2558", "#fbf5f8"]],
+  ["sunrise", "Sunrise", ["#c2410c", "#ffffff", "#b23c0a", "#fff8f3"]],
+];
+const FD_THEME_BOXES = ["fdSetHeaderColour", "fdSetHeaderText", "fdSetAccent", "fdSetPage"];
+
+/** The gallery, with the theme the four colours now make checked — none when they were set by hand. */
+function fdThemeGallery(get, ro) {
+  const now = ["graticula:header_color", "graticula:header_text_color", "graticula:accent_color", "graticula:page_color"]
+    .map(c => String(get(c) || "").trim().toLowerCase());
+  // Colours that match no theme are the form's own, kept as Custom: a theme chosen by a stray arrow key replaced them
+  // with nothing to go back to (ux review 58). Custom is the group's checked stop then, and choosing it brings them back.
+  const matched = FD_THEMES.some(([, , colours]) => colours.every((c, i) => c === now[i]));
+  fdState.themeCustom = matched ? null : now;
+  return `<fieldset class="fdThemes"><legend>${h("Theme")}</legend>
+    <div class="fdThemeRow">${FD_THEMES.map(([key, name, colours]) =>
+      fdThemeTile(key, name, colours, colours.every((c, i) => c === now[i]), ro)).join("")}${
+      fdThemeTile("custom", "Custom", now, !matched, ro, matched)}</div>
+    <p class="hint">${h("A theme sets the four colours below; change any of them after.")}</p>
+  </fieldset>
+  <div class="stacked fdfield"><label for="fdThemeFrom">${h("Copy the colours of another form")}</label>
+    <span class="fdThemeCopy"><select id="fdThemeFrom"${ro}><option value="">${h("Choose a form")}</option></select>
+    <button type="button" class="quiet" id="fdThemeCopy"${ro}>${h("Copy colours")}</button></span>
+    <p class="hint" id="fdThemeFromSays" role="status" aria-live="polite"></p></div>`;
+}
+
+/** One tile of the gallery: its radio, a swatch of page, header and button, and its name. */
+function fdThemeTile(key, name, colours, checked, ro, hidden = false) {
+  const [header, ink, accent, page] = colours;
+  return `<label class="fdTheme${key === "custom" ? " fdThemeCustom" : ""}"${hidden ? " hidden" : ""}><input type="radio" name="fdTheme" value="${key}" data-fd-theme="${key}"${checked ? " checked" : ""}${ro}>
+    <span class="fdThemeSwatch" aria-hidden="true" style="background:${page || "var(--surface, #fff)"}">
+      <span style="background:${header || "var(--surface, #fff)"};color:${ink || "inherit"}" translate="no">Aa</span>
+      <span style="background:${accent || "var(--accent, #1565d8)"}"></span></span>
+    <span>${h(name)}</span></label>`;
+}
+
+/** Shows the Custom tile with the colours now in the boxes, checked, when they match no theme. */
+function fdKeepCustom(now) {
+  const tile = document.querySelector(".fdThemeCustom");
+  if (!tile) return;
+  fdState.themeCustom = now;
+  const [header, ink, accent, page] = now;
+  const swatch = tile.querySelector(".fdThemeSwatch");
+  swatch.style.background = page || "var(--surface, #fff)";
+  swatch.children[0].style.background = header || "var(--surface, #fff)";
+  swatch.children[0].style.color = ink || "inherit";
+  swatch.children[1].style.background = accent || "var(--accent, #1565d8)";
+  tile.hidden = false;
+  tile.querySelector("input").checked = true;
+}
+
+/** Writes four colours into their boxes, each as typed, so the settings, the pickers and the contrast follow. */
+let fdApplyingTheme = false;
+function fdApplyTheme(colours) {
+  fdApplyingTheme = true;
+  try {
+    FD_THEME_BOXES.forEach((id, i) => {
+      const box = $(id);
+      if (!box) return;
+      box.value = colours[i] || "";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  } finally { fdApplyingTheme = false; }
+  // The four written, the gallery says what they make: a theme, or Custom when they were copied from elsewhere.
+  const now = FD_THEME_BOXES.map(id => ($(id)?.value || "").trim().toLowerCase());
+  const match = FD_THEMES.find(([, , c]) => c.every((v, i) => v === now[i]));
+  if (match) document.querySelectorAll("[data-fd-theme]").forEach(r => { r.checked = r.dataset.fdTheme === match[0]; });
+  else fdKeepCustom(now);
+}
+
+/** The reader's other published forms, for the copy list: the gallery's list, asked once a drawing. */
+async function fdFillThemeSources() {
+  const select = $("fdThemeFrom");
+  if (!select || select.dataset.filled) return;
+  select.dataset.filled = "1";
+  try {
+    const answer = await api("/content/documents");
+    (answer?.documents || [])
+      // Only a published form has colours its page draws (ux review 58).
+      .filter(d => d.kind === "form" && d.url && d.id !== fdState?.id)
+      .sort((x, y) => String(x.title || "").localeCompare(String(y.title || ""), undefined, { sensitivity: "base" }))
+      .forEach(d => {
+        const option = document.createElement("option");
+        option.value = d.id;
+        option.textContent = d.title || d.id;
+        option.setAttribute("translate", "no");
+        select.appendChild(option);
+      });
+  } catch { /* the list stays with its one choice, and Copy says why when pressed */ }
+}
+
+/** Copies the four colours a published form shows: what its page draws, not its workbook. */
+async function fdCopyTheme() {
+  const id = $("fdThemeFrom").value;
+  const says = $("fdThemeFromSays");
+  says.textContent = "";
+  if (!id) { says.textContent = "Choose the form whose colours to copy."; $("fdThemeFrom").focus(); return; }
+  try {
+    const form = await api(`/forms/${encodeURIComponent(id)}/form.json`);
+    // The page's form is under form: form.json is { id, title, form, publication, … } (ux review 58).
+    const a = form?.form?.appearance || {};
+    const colours = [a.headerColor, a.headerTextColor, a.accentColor, a.pageColor].map(c => c || "");
+    if (colours.every(c => !c)) { says.textContent = "That form uses the page's own colours, so there is nothing to copy."; return; }
+    fdApplyTheme(colours);
+    says.textContent = "Colours copied. Save to keep them.";
+  } catch {
+    says.textContent = "That form's colours could not be read. It may not be published yet.";
+  }
 }
 
 /** The WCAG contrast of two #rrggbb colours. */
@@ -2036,6 +2158,7 @@ document.addEventListener("click", event => {
   if (!t) return;
 
   if (t.id === "fdSave") { fdSave(); return; }
+  if (t.id === "fdThemeCopy") { fdCopyTheme(); return; }
   if (t.id === "fdHistUndo" || t.id === "fdHistRedo") {
     fdHistoryStep(t.id === "fdHistUndo" ? -1 : 1);
     // The button stays where the focus was, unless it has nothing more to do.
@@ -2285,6 +2408,17 @@ document.addEventListener("input", event => {
     return;
   }
 
+  // ADR-362 §5.26: a theme writes its four colours.
+  if (t.dataset.fdTheme) {
+    const custom = fdState.themeCustom;
+    const theme = FD_THEMES.find(([key]) => key === t.dataset.fdTheme);
+    if (theme) fdApplyTheme(theme[2]);
+    else if (t.dataset.fdTheme === "custom" && custom) fdApplyTheme(custom);
+    fdState.themeCustom = custom;
+    t.checked = true;
+    return;
+  }
+
   // A colour picker writes its colour into the text box beside it, which is what is kept (ADR-362 §5.1).
   if (t.dataset.fdColourFor) {
     const box = $(t.dataset.fdColourFor);
@@ -2300,6 +2434,12 @@ document.addEventListener("input", event => {
     const picker = document.querySelector(`[data-fd-colour-for="${t.id}"]`);
     if (picker && /^#[0-9a-f]{6}$/i.test(t.value)) picker.value = t.value.toLowerCase();
     if (picker) fdSayContrast();
+    if (picker) {
+      const now = FD_THEME_BOXES.map(id => ($(id)?.value || "").trim().toLowerCase());
+      const match = FD_THEMES.find(([, , colours]) => colours.every((c, i) => c === now[i]));
+      if (match) document.querySelectorAll("[data-fd-theme]").forEach(r => { r.checked = r.dataset.fdTheme === match[0]; });
+      else if (!fdApplyingTheme) fdKeepCustom(now);
+    }
   }
 });
 

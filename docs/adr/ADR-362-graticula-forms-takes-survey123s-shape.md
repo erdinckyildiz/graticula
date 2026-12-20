@@ -1322,12 +1322,50 @@ publisher means for members.
   Studio before the browser's.
 - Not taken: a return address on *Sign in*. Studio's sign-in has none to take.
 
+### 5.26 A theme gallery, and a theme copied from another form *(2026-12-20)*
+
+Survey123's Appearance panel starts with a row of theme tiles, and offers **Theme from existing survey**. The
+designer's Appearance tab now starts the same way.
+
+- **Theme** is a row of seven choices: *Default*, *Harbour*, *Forest*, *Sand*, *Slate*, *Berry* and *Sunrise*. Each
+  writes the four colours below it at once (header, header text, button, page). *Default* empties them, so the page
+  draws its own. The colours stay editable, and a colour typed by hand unchecks the theme it no longer matches.
+- Every theme passes the checks the tab already states, measured when the themes were chosen: header text on header
+  5.2:1 or more, white on the button 5.9:1 or more, links on the page 5.6:1 or more, and the footer's grey on the page
+  5.6:1 or more.
+- **Copy the colours of another form** lists the reader's other forms. It copies the four colours that form's
+  published page draws, read from its `form.json`, into the boxes, to be saved with the rest.
+
+Nothing new is stored. A theme is the four `graticula:` colour columns that §5.1 already keeps, so a workbook
+written by the gallery is the same as one written by hand.
+
+**INFERRED (bo).** The themes are this designer's own seven, not Survey123's. Survey123's default tiles are Esri's
+colours and were not copied; the number and names are a choice made here.
+
+**INFERRED (bp).** There is no organization's shared theme, the house tile of Survey123's gallery. It needs a place
+for an organization's settings that a publisher reads. Copying from a form covers the same need in one step: a form
+kept as the house theme.
+
+**INFERRED (bq).** Copying takes the published colours, not the other form's saved draft. They are what people see,
+and a form never published has none to copy, so the list offers published forms only.
+
+**Reviews.** The fifty-eighth review (ux-designer, 2026-12-20) returned *rework*:
+- *Copy colours* never copied: it read `appearance` from the top of `form.json`, where the page's form is under `form`.
+  The test now copies from a published form.
+- A stray arrow key in the group chose a theme and lost colours typed by hand. Colours that match no theme are now
+  **Custom**, a tile that is checked then and brings them back when chosen again.
+- Checked is shown by a tick as well as the border.
+- The swatch's edge shows in the dark theme.
+- The list offers only published forms, and the status line is announced again when it repeats.
+
+The fifty-ninth review accepted it. Its one nit, Turkish names broken mid-word, is taken.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
 
 **Negative.** A workbook moved to Survey123 Connect loses its appearance (§2 A). The theme is four colours, not
-Survey123's full set (form background and text, input colours, background pictures) or its theme gallery.
+Survey123's full set (form background and text, input colours, background pictures); its gallery is §5.26's.
 
 **State.** None new: the settings are in the form's workbook, the picture among the item's resources (ADR-264).
 
@@ -1353,8 +1391,9 @@ Survey123's full set (form background and text, input colours, background pictur
   2026-12-19, all as written** (*"onayladım"*). The text that marks them `INFERRED` is kept as the record of how each
   was reached.
 - An administrator's *Shared with me* beside *My organization*, as Survey123 has (review 52): not built.
-- Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
-  colours, CAPTCHA, and the thank-you's link to edit the response.
+- Not done in step 1: background pictures, input colours, CAPTCHA, and the thank-you's link to edit the response.
+  ~~Survey123's theme gallery and a theme copied from another survey.~~ Built in §5.26.
+- INFERRED (bo)–(bq) in §5.26, for the owner's confirmation.
 - Not done in step 2: Survey123's link targets for its other apps and the JavaScript embed API. ~~The URL
   parameters `encodeUrlParams`, `width`, `signIn`, `open` and `version`.~~ Read since §5.25.
 - INFERRED (bl)–(bn) in §5.25, for the owner's confirmation.

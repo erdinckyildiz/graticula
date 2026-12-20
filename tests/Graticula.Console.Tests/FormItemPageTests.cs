@@ -436,6 +436,85 @@ public sealed class FormItemPageTests : ConsoleTest
         }
     }
 
+    /// <summary>ADR-362 §5.26: Survey123's theme gallery — a theme writes the four colours, and a colour typed by hand unchecks it.</summary>
+    [Fact]
+    public async Task A_theme_from_the_gallery_writes_the_four_colours_and_is_saved()
+    {
+        string formId = NewFormId();
+        JsonObject model = new()
+        {
+            ["format"] = "xlsform/1",
+            ["sheets"] = new JsonArray(
+                Sheet("survey", ["type", "name", "label"], ["text", "ad", "Ad"]),
+                Sheet("settings", ["form_title", "form_id"], ["Temalı", formId])),
+        };
+        (int added, string addBody) = await AdminAsync(HttpMethod.Post, "/admin/forms",
+            new JsonObject { ["title"] = "Temalı " + formId, ["model"] = model }.ToJsonString());
+        Assert.True(added == 201, $"Adding the form answered {added}: {addBody}");
+        string item = JsonDocument.Parse(addBody).RootElement.GetProperty("id").GetString()!;
+        string sourceId = NewFormId();
+        JsonObject sourceModel = new()
+        {
+            ["format"] = "xlsform/1",
+            ["sheets"] = new JsonArray(
+                Sheet("survey", ["type", "name", "label"], ["text", "ad", "Ad"]),
+                Sheet("settings", ["form_title", "form_id", "graticula:header_color", "graticula:header_text_color", "graticula:accent_color", "graticula:page_color"],
+                    ["Kaynak", sourceId, "#123456", "#ffffff", "#1d5fa8", "#f1f5f9"])),
+        };
+        (int sourced, string sourceBody) = await AdminAsync(HttpMethod.Post, "/admin/forms",
+            new JsonObject { ["title"] = "Kaynak " + sourceId, ["model"] = sourceModel }.ToJsonString());
+        Assert.True(sourced == 201, $"Adding the source form answered {sourced}: {sourceBody}");
+        string source = JsonDocument.Parse(sourceBody).RootElement.GetProperty("id").GetString()!;
+
+        try
+        {
+            (int published, string publication) = await AdminAsync(HttpMethod.Post, $"/admin/forms/{source}/publish", "{}");
+            Assert.True(published == 200, $"Publishing the source form answered {published}: {publication}");
+            await OpenDesignerAsync(item);
+            await Browser.EvaluateAsync<bool>("(window.__letWritesTo = ['/check', '/model'], true)");
+            await ClickAsync("#fdTab-appearance");
+            await WaitForAsync("!!document.querySelector('[data-fd-theme=forest]')", "Appearance drew no theme gallery.");
+            Assert.True(await Browser.EvaluateAsync<bool>("document.querySelector('[data-fd-theme=default]').checked"),
+                "A form with no colours did not show Default as its theme.");
+
+            await ClickAsync("[data-fd-theme=forest]");
+            Assert.Equal("#2d5a3d", await Browser.EvaluateAsync<string>("document.getElementById('fdSetHeaderColour').value"));
+            Assert.Equal("#f2f6f1", await Browser.EvaluateAsync<string>("document.getElementById('fdSetPage').value"));
+            Assert.Equal("", await Browser.EvaluateAsync<string>("document.getElementById('fdSetContrast').textContent.trim()"));
+
+            // A colour typed by hand is no longer the theme: it is Custom, and Custom brings it back after a theme.
+            await TypeAsync("#fdSetPage", "#ffffff");
+            Assert.Equal("custom", await Browser.EvaluateAsync<string>("document.querySelector('[data-fd-theme]:checked')?.value"));
+            await ClickAsync("[data-fd-theme=sand]");
+            Assert.Equal("#fbf8f1", await Browser.EvaluateAsync<string>("document.getElementById('fdSetPage').value"));
+            await ClickAsync("[data-fd-theme=custom]");
+            Assert.Equal("#ffffff", await Browser.EvaluateAsync<string>("document.getElementById('fdSetPage').value"));
+            Assert.Equal("#2d5a3d", await Browser.EvaluateAsync<string>("document.getElementById('fdSetHeaderColour').value"));
+
+            // Copying takes the colours another form's published page draws (ux review 58: it read the wrong level).
+            await WaitForAsync($"[...document.getElementById('fdThemeFrom').options].some(o => o.value === '{source}')",
+                "The copy list did not offer the published form.");
+            await Browser.EvaluateAsync<bool>($"(document.getElementById('fdThemeFrom').value = '{source}', true)");
+            await ClickAsync("#fdThemeCopy");
+            await WaitForAsync("document.getElementById('fdSetHeaderColour').value === '#123456'", "Copy colours did not copy the header colour.");
+            Assert.Equal("custom", await Browser.EvaluateAsync<string>("document.querySelector('[data-fd-theme]:checked')?.value"));
+            await ClickAsync("[data-fd-theme=forest]");
+
+            await ClickAsync("#fdSave");
+            await WaitForAsync("document.getElementById('fdSays').textContent.startsWith('Saved')", "Save did not say it saved.");
+            (_, string body) = await AdminAsync(HttpMethod.Get, $"/admin/forms/{item}");
+            Assert.Contains("#2f6b45", body, StringComparison.Ordinal);
+            Assert.Contains("graticula:accent_color", body, StringComparison.Ordinal);
+
+            NothingWentWrong(await PageErrorsAsync());
+        }
+        finally
+        {
+            await RemoveAsync(item, formId);
+            await RemoveAsync(source, sourceId);
+        }
+    }
+
     /// <summary>New item › Form makes a blank form and opens it in the designer, as Survey123's "Blank survey" does.</summary>
     [Fact]
     public async Task A_blank_form_is_made_from_New_item_and_opens_in_the_designer()
