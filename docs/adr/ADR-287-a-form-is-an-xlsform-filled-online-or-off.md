@@ -448,7 +448,7 @@ measurable question. The two device claims are, so they are conditions and not a
       and gives each layer of the publication its `submitUrl`; going back to private takes the view back to private.
       **And a view whose capabilities include `Create` now takes new rows from anybody who can read it** — adds only,
       through `applyEdits` and `addAttachment`; updates and deletes keep [ADR-075](ADR-075-a-layer-is-edited-by-its-owner.md)'s
-      rule, and so does every write to a layer that is not a view. This is a change to who may write, made overnight and **confirmed by the owner the next morning** (*"Kalsın"*).
+      rule, and so does every write to a layer that is not a view. *(Narrowed 2026-12-19 by owner decision, [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md) §5.24: a viewer — the Viewer role or the Viewer user type — adds only through a view shared with everyone.)* This is a change to who may write, made overnight and **confirmed by the owner the next morning** (*"Kalsın"*).
       [ADR-113](ADR-113-a-hosted-layer-has-views.md) §6 said *"Survey-style add only public views work"*; measured
       2026-11-09, an anonymous add through such a view was refused with 401, because ADR-075's owner rule was asked
       first and views were never excepted. Without the exception no public survey can exist. A form is shared to `private`, `organization` or `public` only: sharing it to groups or to all organizations would need the submit view shared the same way, which is not built, so those are refused.

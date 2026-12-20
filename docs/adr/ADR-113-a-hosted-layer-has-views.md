@@ -129,6 +129,7 @@ source's views and links a view to its source; *Create view* is on the source's 
 > Measured that night: an anonymous add through a public Create-only view was refused with 401, because
 > [ADR-075](ADR-075-a-layer-is-edited-by-its-owner.md)'s owner rule was asked before anything about views. A view offering
 > `Create` now takes adds from anybody who can read it; updates and deletes keep ADR-075's rule.
+> *(Narrowed 2026-12-19, [ADR-362](ADR-362-graticula-forms-takes-survey123s-shape.md) §5.24: a viewer adds only through a view shared with everyone.)*
 
 **Negative.** A view's history and feature-level history reads are not offered (the history table is the source's).
 A new source field needs the view remade to appear.

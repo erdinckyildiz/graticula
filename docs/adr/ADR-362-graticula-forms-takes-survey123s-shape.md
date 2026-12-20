@@ -1207,6 +1207,76 @@ Dashboards' and Experience Builder's own galleries also have an organization lis
 - The review also noted that an administrator no longer has a list of only what was shared with them. Survey123
   shows both lists. That is kept as an open point, not built.
 
+### 5.24 A viewer only views, and fills in only forms shared with everyone *(2026-12-19)*
+
+The owner, 2026-12-19, after it was measured that an account of the Viewer user type, and one of the Viewer role, sent
+answers to a form shared with the organization and to one shared with everyone:
+
+> *"viewer kendi yaptıklarını düzeltebilmeli mi emin değilim. normalde viewer'in tek yapabilmesi gereken view etmek.
+> ama public bir survey'e de insert yapabilmeli."* … *"özetle viewer olan birisi … bizdeki forms sayfasını …
+> açamamalı bile"* … *"o sayfa ona kapalı olmalı"*
+
+A viewer only views. The one exception is a form shared with everyone, which anybody fills in, signed in or not, so
+a viewer may fill it in too. Forms itself is closed to them. Esri's rule differs: a signed-in Viewer cannot submit
+even to a public survey. The owner called that absurd, and this rule departs from it on purpose.
+
+What was there before: an add-only view (ADR-287 §5.11 (l)) took rows from anybody who could read it, and a form's
+Inbox (ADR-300 §5.1) took updates from any signed-in member it showed rows to. Neither asked for a privilege, so a
+viewer could do both.
+
+- **Who is a viewer** (`Authorize.IsViewer`): an account that holds neither `features:edit` nor `content:create`. That
+  is the Viewer role, whatever the user type, and the Viewer user type, whatever the role.
+- **The server.**
+  - An add-only view takes rows from anybody who can read it when the view is shared with everyone. Otherwise it
+    takes rows from anybody who can read it and is not a viewer.
+  - A per-reader view refuses a viewer's updates.
+  - A viewer's request for `form.json` of a form not shared with everyone is refused with 403. The refusal gives the
+    reason, so a viewer never fills in a form only to be refused at Submit.
+  - A form shared with everyone gives a viewer no Inbox.
+  - The owner of the form and an administrator are unaffected.
+- **Studio.**
+  - The Forms gallery tells a viewer that it is not open to them and lists nothing.
+  - The app launcher does not offer Forms to a viewer.
+  - A form's item page shows a viewer an item's Overview, without Forms' tabs or results.
+- **The Viewer descriptions.** The role and the user type now both say that a viewer fills in forms shared with
+  everyone.
+
+**INFERRED (bg).** A viewer is the Viewer role or the Viewer user type: whoever neither edits features nor creates
+content. The User role creates content and edits no layer. It is not a viewer, and it keeps filling in forms shared
+with it, as it did.
+
+**INFERRED (bh).** A viewer does not open a form that is not shared with everyone; refusing only its Submit is not
+enough. *"Açamamalı bile"* was said of the Forms page. It is applied to the form as well, because a form that opens
+and cannot be sent is the trap the 403 exists to prevent.
+
+**INFERRED (bi).** A viewer has no Inbox and changes none of their own answers. The owner was unsure, then said a
+viewer should only view.
+
+**INFERRED (bj).** A viewer's page for a form shows the item and none of Forms' tabs (Analyze, Data). Those tabs are
+Forms' pages, and *"o sayfa ona kapalı olmalı"* closes Forms to them. The layer itself, if it is shared with them,
+can still be read in Map Viewer, because that is viewing.
+
+**INFERRED (bk).** The rule is about add-only views, not only forms'. Every add-only view refuses a viewer unless it is
+shared with everyone, because the reason, *a viewer only views*, does not depend on who made the view.
+
+**Reviews.** The fifty-third review (ux-designer, 2026-12-20) returned *rework*. Two of its findings were critical: the
+fill page's refusal came out garbled in Turkish and Arabic, and the item page of a form shared with the organization
+still offered a viewer *Open form*. Its major finding was that the launcher kept offering Forms after an in-place
+sign-in. Each is repaired:
+- The 403 carries `reason: "viewOnly"`, and the page says the refusal as one whole sentence in the reader's language,
+  under its own heading, with a way back to Studio and no empty Outbox.
+- *Open form* is drawn for a viewer only on a form shared with everyone.
+- The launcher asks who is signed in each time it opens, and hides Forms rather than removing it.
+
+The minor findings are taken too:
+- The gallery no longer promises a link it does not show.
+- A reader is told *No summary.*, *No description.* or *No metadata.* rather than asked to write one.
+- The Arabic agreement is corrected.
+
+The fifty-fourth review confirmed six of the seven and found the refusal's heading still English. The heading carries
+the form's own title, kept from translation; on a refusal it carries the page's words, so it is now released to the
+translation. The other refusals ("The form could not be opened") now take the same heading, hidden Outbox and focus.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -1234,7 +1304,9 @@ Survey123's full set (form background and text, input colours, background pictur
 - ~~INFERRED (az)–(bc) in §5.22, for the owner's confirmation.~~ **Confirmed by the owner 2026-12-19, all as
   written**, each asked on its own: the numbers in the ring's colour, the time kept in the ring, the band on Forms'
   gallery only, and only the first location question added to Analyze.
-- INFERRED (bd)–(bf) in §5.23, for the owner's confirmation.
+- ~~INFERRED (bd)–(bf) in §5.23 and (bg)–(bk) in §5.24, for the owner's confirmation.~~ **Confirmed by the owner
+  2026-12-19, all as written** (*"onayladım"*). The text that marks them `INFERRED` is kept as the record of how each
+  was reached.
 - An administrator's *Shared with me* beside *My organization*, as Survey123 has (review 52): not built.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
