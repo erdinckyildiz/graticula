@@ -80,6 +80,7 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
 | A client finds forms with ArcGIS's item search | `/sharing/rest/search?q=type:"Form"` answers the forms the caller may open, public ones to anybody | measured 2026-12-19 |
 | A native app can sign in with OAuth code + PKCE and a custom scheme | the built-in `fieldmaps` client signs ArcGIS Field Maps in through `arcgis-fieldmaps://auth/` (migration 30s, ADR-076); `code_challenge_method=S256` is enforced on exchange | [OAuthEndpoints.cs](../../src/Graticula.Host/OAuthEndpoints.cs), measured with Field Maps 2026-11-08 |
 | The app, signed in as a Viewer, fills in and sends a form shared with everyone | on the dev server, the emulator (Android 15) sent *Android field check* as a Viewer: the rank stored as `litter,lights,paint`, a `repeat_count` of 2 gave two species rows (Oak, Pine), `created_user` the Viewer's name. The file picker was not exercised | measured 2026-12-20 on dev |
+| The app reads a list from a CSV uploaded with the form | on dev, a public form with `select_one_from_file trees.csv` filtered by a zone: the emulator showed Oak and Birch for North and *Pine, Scots* (a quoted CSV cell) for South, and the record stored `zone=north`, `tree=oak`, `created_user` the Viewer's name | measured 2026-12-21 on dev |
 | Survey123's field app refuses a Viewer at sign-in | *"You do not have sufficient user level to access this application"*, Windows field app, portal 2026.1 | measured 2026-12-19 on a production portal (not named) |
 
 ## 5. Decision
