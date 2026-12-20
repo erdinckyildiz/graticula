@@ -1277,12 +1277,276 @@ The fifty-fourth review confirmed six of the seven and found the refusal's headi
 the form's own title, kept from translation; on a refusal it carries the page's words, so it is now released to the
 translation. The other refusals ("The form could not be opened") now take the same heading, hidden Outbox and focus.
 
+### 5.25 The rest of Survey123's link parameters *(2026-12-20)*
+
+Step 2 left five of Survey123's link parameters unread (§8). The fill page now reads them, so a link written for
+Survey123's web app either works here or says in the notices panel what it could not use, as every other parameter
+does (ADR-287 §5.10):
+
+- **`width`** sets the form's column, as Survey123's does: pixels from 280 to 4,000 (`900` or `900px`), or a share of
+  the window above 0 and up to 1 (`0.5`). The header follows the column. A value outside those is a notice, and the
+  page keeps its own 720 pixels.
+- **`signIn=show`** offers **Sign in** beside the bar's tools to somebody who has not signed in. **`signIn=require`**
+  asks them to sign in before the form, with the same link, and draws no form. Offline, `require` is not applied,
+  because the device copy is what a person offline came for.
+- **`open=web`** is this page and says nothing. **`open=native`** and **`open=menu`** hand Survey123's form to its
+  field app; this page says it opens the form itself.
+- **`version=latest`** says nothing, because the page always asks the server for the form first and uses the device
+  copy only when it cannot. Any other value is a notice.
+- **`encodeUrlParams=true`** packs the other parameters into one, **`code`**, and replaces the address with it; a
+  link carrying `code` is read as the parameters it packs. `id` and `preview` stay as they are. A `code` that cannot
+  be read is a notice.
+- **`isOrgSignIn`** is read and ignored: this server has one sign-in.
+
+**INFERRED (bl).** `code` is the parameters' query string in base64url. Survey123's own encoding is not documented
+in a public source and was not observed, so a `code` written by Survey123 is not expected to open here. The packing
+hides the parameters from a casual reader. It is not a secret, and the page refuses what it would refuse unpacked.
+
+**INFERRED (bm).** `open=native` does not hand the form to Graticula Forms for Android (ADR-363). The app has no
+address that opens a form yet, only its sign-in return. That address is the app's to add, and the parameter can
+follow it.
+
+**INFERRED (bn).** `signIn=require` asks only for a sign-in, not for a particular account. The form's sharing
+decides who may open it, as before; `require` keeps an anonymous person from filling in a public form that the
+publisher means for members.
+
+**Reviews.** The fifty-sixth review (ux-designer, 2026-12-20) returned *rework*:
+- *Sign in* was an unstyled link, 1.15:1 on the blue header. It is now drawn as the bar's other tools are.
+- `width` moved the column but not the sheet's header. The header now follows it.
+- A fraction now has a floor of 280 pixels, as pixel widths have.
+- The `require` screen kept the placeholder heading and the empty Outbox. It now has its own translated heading, which
+  takes focus, and hides the Outbox, as the refusals do.
+- The notices came out in fragments when the language was chosen in Studio, and one Arabic line came out as a different
+  sentence. That fault is older than §5.25: `scheme` and `autoReload` broke the same way. Each notice is now the
+  parameter, kept from translation, beside its sentence, and the page's own sentences follow the language chosen in
+  Studio before the browser's.
+- Not taken: a return address on *Sign in*. Studio's sign-in has none to take.
+
+### 5.26 A theme gallery, and a theme copied from another form *(2026-12-20)*
+
+Survey123's Appearance panel starts with a row of theme tiles, and offers **Theme from existing survey**. The
+designer's Appearance tab now starts the same way.
+
+- **Theme** is a row of seven choices: *Default*, *Harbour*, *Forest*, *Sand*, *Slate*, *Berry* and *Sunrise*. Each
+  writes the four colours below it at once (header, header text, button, page). *Default* empties them, so the page
+  draws its own. The colours stay editable, and a colour typed by hand unchecks the theme it no longer matches.
+- Every theme passes the checks the tab already states, measured when the themes were chosen: header text on header
+  5.2:1 or more, white on the button 5.9:1 or more, links on the page 5.6:1 or more, and the footer's grey on the page
+  5.6:1 or more.
+- **Copy the colours of another form** lists the reader's other forms. It copies the four colours that form's
+  published page draws, read from its `form.json`, into the boxes, to be saved with the rest.
+
+Nothing new is stored. A theme is the four `graticula:` colour columns that §5.1 already keeps, so a workbook
+written by the gallery is the same as one written by hand.
+
+**INFERRED (bo).** The themes are this designer's own seven, not Survey123's. Survey123's default tiles are Esri's
+colours and were not copied; the number and names are a choice made here.
+
+**INFERRED (bp).** There is no organization's shared theme, the house tile of Survey123's gallery. It needs a place
+for an organization's settings that a publisher reads. Copying from a form covers the same need in one step: a form
+kept as the house theme.
+
+**INFERRED (bq).** Copying takes the published colours, not the other form's saved draft. They are what people see,
+and a form never published has none to copy, so the list offers published forms only.
+
+**Reviews.** The fifty-eighth review (ux-designer, 2026-12-20) returned *rework*:
+- *Copy colours* never copied: it read `appearance` from the top of `form.json`, where the page's form is under `form`.
+  The test now copies from a published form.
+- A stray arrow key in the group chose a theme and lost colours typed by hand. Colours that match no theme are now
+  **Custom**, a tile that is checked then and brings them back when chosen again.
+- Checked is shown by a tick as well as the border.
+- The swatch's edge shows in the dark theme.
+- The list offers only published forms, and the status line is announced again when it repeats.
+
+The fifty-ninth review accepted it. Its one nit, Turkish names broken mid-word, is taken.
+
+### 5.27 The thank-you links to the answer just sent *(2026-12-20)*
+
+Survey123's thank-you screen has **Link** and **Use a survey link** buttons that put a link to the survey into the
+message, so a respondent can view or edit the response they just sent, by its `globalId`. The designer now offers the
+same as two buttons under *Thank-you message*:
+- **Insert a link to view the answer** writes `{viewAnswer}` on a line of its own, at the caret.
+- **Insert a link to edit the answer** writes `{editAnswer}` the same way.
+
+On the fill page:
+- `{viewAnswer}` and `{editAnswer}` become links named *Open your answer* and *Change your answer* in the reader's
+  language. Each opens this page with `mode=view` or `mode=edit` and the GlobalID of the record just sent (§5.11).
+- They are offered only to somebody signed in who can open the record: the form's owner or an administrator, who
+  read every record, or a member whose Inbox holds their own (ADR-300). An add-only view gives no rows back to anybody
+  else, so for them the link could only open to a refusal. The token and its line are left out, and the designer's
+  hint says so. `form.json` says `manages` for this, true for the owner and an administrator.
+- `{globalId}` written by hand in an address is replaced by the same GlobalID.
+- The thank-you's addresses become links, as the description's do. One of this page opens in the same tab, and
+  another site's opens in a new one. The thank-you keeps its lines, and a long address wraps.
+
+What the link opens is decided where it always was (§5.11, ADR-300): a reader who may read the record sees it, and
+one who may edit it edits it.
+
+**INFERRED (br).** The links are tokens, named and addressed by the page, not addresses written into the form.
+Survey123's inserted link is an address. Here a written address would carry whichever host the designer was opened
+on, and a reader would hear a 140-character address read out (review 60). Survey123's own syntax was not
+established from a public source.
+
+**INFERRED (bs).** The thank-you's addresses became links here, not only the tokens. Before this, a publisher's
+address in the thank-you was plain text, while the description and footer linked theirs (§5.2).
+
+**Reviews.** The sixtieth review (ux-designer, 2026-12-20) returned *rework* on the first shape, which inserted an
+address. The address widened a phone's page by 241 pixels and was read out whole. It also carried the designer's host
+and led an anonymous sender to a refusal saying the answer *may have been deleted*. The tokens are its repair, with the
+wrapping, the theme's link colour, a four-line box, the box's own undo kept, and one Turkish word for *answer*.
+The sixty-first (2026-12-20) returned *rework* on the tokens: they were offered to every member signed in, not only
+to one who can open the record, and the designer's buttons named a different link from the one the page shows. Both
+are repaired, with the spaces after the caret taken into the insert and each link's direction its own.
+The sixty-second (2026-12-21) accepted, with nits taken: the two links are taller targets, the hint says what the
+tokens become, and the Arabic buttons quote with «».
+
+### 5.28 A picture behind the page, and the answers' colours *(2026-12-20)*
+
+Survey123's theme has a web page background picture, and `inputTextColor` and `inputBackgroundColor` among its form
+colours. The settings sheet takes three more `graticula:` columns, and the designer's Appearance tab sets each:
+- **`graticula:page_image`** is a picture uploaded with the form, drawn behind the page around the card. It covers
+  the page and stays still while the card scrolls. It is checked as the header picture is (§5.1): a picture file
+  named without a folder. It is kept on the device with the form, as the header picture is.
+- **`graticula:input_color`** and **`graticula:input_text_color`** colour the boxes people type and choose in.
+
+A pair hard to read is a notice, as the other pairs are (§5.1): the answer text on its box below 4.5:1.
+
+**INFERRED (bt).** The picture and the answers' colours are drawn on a light page only, as the page colour is
+(§5.2, INFERRED (d)). A dark page keeps its own. Colours checked against a light page say nothing about a dark one,
+and a picture under dark text would be a guess.
+
+**INFERRED (bu).** There is one page picture and no form background picture. Survey123's theme also has a picture
+behind the form's content; behind questions, it competes with what people read.
+
+**Reviews.** The sixty-first review (ux-designer, 2026-12-20) returned *rework*:
+- a box that cannot be changed — read-only or disabled — kept the answer colour on the page's grey, which could fall
+  to 1.1:1. It now keeps its own box colour, and the edge says the state;
+- the example text in a box stayed the browser's grey. It is now the answer colour mixed with the box's, and the
+  designer says when that mix is hard to read;
+- the colours were set once. They now follow the device turning dark and light while the form is open;
+- the designer's canvas now shows the answers' colours and the page picture;
+- the hint names the lists people choose from, which take the colour, and not the round and square buttons;
+- a picture named that is not among the form's files is said, for the page picture and the header picture alike.
+
+The sixty-second (2026-12-21) returned *rework* on one line: a read-only box had lost its only cue. Its edge is now
+dotted (a disabled one's is dashed), and a picture not found is said as a warning, with the box marked invalid. Not
+taken: a sample word in the canvas's mock box.
+
+### 5.29 The JavaScript embed API *(2026-12-20)*
+
+Survey123's web app has a JavaScript API, `Survey123WebForm`, for a site that puts a survey on its own page and talks
+to it: fill answers in, read them, submit, and hear it loaded, changed and sent. Its names were read on 2026-12-20 from
+Esri's public developer documentation (the guide *Embed a survey using JavaScript* and the API reference for
+`Survey123WebForm` and `Survey123WebFormOptions`).
+
+The server serves **`/forms/api.js`**, a class **`GraticulaForm`** with the same option, method and event names:
+- options `container`, `itemId`, `portalUrl`, `questionValue` (and its older name `defaultQuestionValue`),
+  `hideElements`, `width`, `autoRefresh`, `mode` with `globalId` or `objectId`, `title`, `height`, `colorScheme`, and
+  the callbacks `onFormLoaded`,
+  `onFormSubmitted`, `onQuestionValueChanged`, `onFormResized` and `onFormFailed`;
+- methods `setQuestionValue`, `getQuestionValue`, `getQuestions`, `submitForm`, `setMode`, `on`, `off`, the
+  `setOn…` setters, and `destroy`;
+- events `formLoaded`, `formSubmitted`, `questionValueChanged`, `formResized` and `formFailed`.
+
+The options become the link parameters the page already reads (§5.3, §5.25), so a value the page refuses is refused
+the same and said on the page. The form is the server's own page in a frame, and the two talk by `postMessage`, each
+to the other's window at the other's origin only. Besides:
+- The frame follows the height of the form's content, growing and shrinking, unless the site gives a height.
+- It is drawn light or dark as the host's page declares (`color-scheme`), not as the visitor's device is, unless the
+  site says `colorScheme`. A light site with a dark-mode visitor got a black slab (review 62).
+- It is named for the form it holds unless the site gives `title`.
+- A call made before the form is drawn waits for it. After `formFailed` it is refused with the failure's reason, and
+  each call gives up after 30 seconds.
+- `submitForm` resolves `{ sent, queued, errors }`. A record kept on the visitor's device to send later is `queued`,
+  not sent, and `formSubmitted` is said only for a record sent. `errors` names each answer that stopped it.
+- Numbers are numbers in the answers the host reads. `questionValueChanged` is said for what the visitor changes, not
+  for what the host sets.
+- Framed by another site, the page offers nothing to install: no offline panel, no skip link. A form it cannot open
+  is one neutral line, *This form is not available here*, with no item id and no sign-in, and focus stays on the
+  host's page.
+
+Who may use it is three rules, each already decided elsewhere or below:
+1. A site frames the page only when the administrator names it in `Graticula:EmbedOrigins` (§5.3). The page answers
+   the site's hello at once; a site not named hears `formFailed` with `frameBlocked` five seconds after the frame
+   loads, because the page never does.
+2. A page of this server's own origin is answered for any form it can open. It can already do anything the page can.
+3. **INFERRED (bv).** A page of another origin is answered only for a form shared with everyone, a new answer, and
+   nobody signed in on the page. Otherwise it hears `formFailed` with `notPublic`, `notNew` or `signedIn`, and its
+   calls are refused with the same word. What a visitor types into a public form is what the site that framed it may
+   read. A member's records, and the answers their sign-in fills in (`${username}`, their e-mail), are not. The
+   session cookie is `SameSite=Strict`, so a framing site of another *site* never has the member signed in; a sibling
+   host of the same site does, and the third condition is for it. For the same reason a form not shared with everyone
+   is usually not found at all from another site: the visitor is anonymous there, and the reason is `notFound`, not
+   `notPublic`. That the form exists is not said.
+
+**INFERRED (bw).** There is no `Survey123WebForm` alias, and the script is not at Survey123's address
+(`/api/jsapi/`). A page moved from Survey123 changes its script tag and the class's name and nothing else. Giving
+Esri's class name to another product's script would let a page believe it talks to Survey123.
+
+**INFERRED (bx).** No `clientId`, `token` or `credential`. Survey123 needs a registered app and a token for a private
+survey; rule 3 keeps another site away from private forms entirely, so there is nothing to sign in for. A private
+form on a page of this server's own origin uses the member's own session.
+
+**INFERRED (by).** The methods return Promises, `setQuestionValue` and `submitForm` included, where Survey123's return
+nothing: a value refused is said (`{ errors: { question: why } }`), and `submitForm` says whether it sent. A page
+written for Survey123 that ignores the return value works unchanged. `formSubmitted` carries `{ kind, values }`, the
+answers on the form's first level, and not Survey123's `surveyFeatureSet`.
+
+Not taken from Survey123's list: repeats (`addRepeat`, `deleteRepeat`, `getRepeatCount`), pages (`getPages`,
+`goToPage`), `setGeometry` and `setGeopoint`, `setLanguage`, `setStyle` and `setTheme`, `validateForm`,
+`onFormSubmit` and `onQuestionValidated`, `isDisabledSubmitToFeatureService`, and `hideElements`' `submit`,
+`pageNavigation`, `modeIcon`, `leaveDialog` and `field:` parts.
+
+**Reviews.** The sixty-second review (ux-designer, 2026-12-21) returned *rework*:
+- the frame only grew, as the page measured its own viewport;
+- `submitForm` said `sent` for a record kept on the device;
+- a form that could not be opened took the focus from the host's page and showed the item id, the server's English
+  and a sign-in link to another site's visitor;
+- a call made before the form loaded never settled;
+- the frame followed the device's dark mode rather than the site's.
+
+It also found a failure refused with `notLoaded`, a 30-second wait on a refused frame, a fixed English frame title,
+the offline panel in another site's frame, `submitForm` with no reasons, numbers as strings, and an inline message
+kept from the page's translation. Each is repaired as described above.
+
+The sixty-third (2026-12-21) returned *rework* on two:
+- the frame was measured without the margins that collapse through the page's body, and was cut short;
+- a frame appended before its address started the five seconds on its blank document, so a form slower than that
+  was reported `frameBlocked` while it worked.
+
+Both are repaired. A late hello now also clears `frameBlocked`. A refused frame says its height, a dark site declared
+with the `color-scheme` meta tag is read, the error summary's message is translated apart from the form's labels,
+and a Submit refused with no answer at fault says `notPublished` or `refused`.
+
+The reasons a host can hear, in `formFailed` and in a refused call:
+
+| Reason | Meaning |
+|---|---|
+| `frameBlocked` | The server does not let this site frame the page. |
+| `notFound` | No such form, or none this visitor can open. |
+| `viewOnly` | A Viewer signed in, on a form not shared with everyone (§5.24). |
+| `signInRequired` | The link says `signIn=require` and nobody is signed in. |
+| `offline` | The form is neither reachable nor kept on the device. |
+| `notOpened` | The server refused the form for another reason. |
+| `timeout` | The page answered, but the form was not drawn within a minute; for a call, no answer in 30 seconds. |
+| `notPublic`, `notNew`, `signedIn` | Rule 3 above. |
+| `notLoaded`, `unknownMethod`, `destroyed` | A call only: before the page answered, a name the page does not have, or after `destroy()`. |
+| `notPublished`, `refused`, `formNotOpen` | In `errors['']` only: Submit with nothing wrong in an answer, on a form not published or a record the server refused; a value set while the form is not open for answers. |
+
+The errors that name a question are sentences in the page's language, to show the visitor; only the error with no
+question is a word to branch on.
+
+The sixty-fourth (2026-12-21) accepted the embed with nits, taken: the reason list above, the Arabic plural of the
+summary's heading, a blocked frame folded away rather than left as the browser's error page, and no empty band under
+a refused frame's line.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
 
-**Negative.** A workbook moved to Survey123 Connect loses its appearance (§2 A). The theme is four colours, not
-Survey123's full set (form background and text, input colours, background pictures) or its theme gallery.
+**Negative.** A workbook moved to Survey123 Connect loses its appearance (§2 A). The theme is Survey123's
+colours less the form's own background and text, and one picture behind the page rather than two (§5.28); its
+gallery is §5.26's.
 
 **State.** None new: the settings are in the form's workbook, the picture among the item's resources (ADR-264).
 
@@ -1308,10 +1572,16 @@ Survey123's full set (form background and text, input colours, background pictur
   2026-12-19, all as written** (*"onayladım"*). The text that marks them `INFERRED` is kept as the record of how each
   was reached.
 - An administrator's *Shared with me* beside *My organization*, as Survey123 has (review 52): not built.
-- Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
-  colours, CAPTCHA, and the thank-you's link to edit the response.
-- Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
-  `encodeUrlParams`, `width`, `signIn`, `open` and `version`.
+- Not done in step 1: CAPTCHA. ~~Background pictures, input colours.~~ Built in §5.28.
+- INFERRED (bt)–(bu) in §5.28, for the owner's confirmation. ~~The thank-you's link to edit the
+  response.~~ Built in §5.27.
+- INFERRED (br)–(bs) in §5.27, for the owner's confirmation.
+  ~~Survey123's theme gallery and a theme copied from another survey.~~ Built in §5.26.
+- INFERRED (bo)–(bq) in §5.26, for the owner's confirmation.
+- INFERRED (bv)–(by) in §5.29, for the owner's confirmation.
+- Not done in step 2: Survey123's link targets for its other apps. ~~The JavaScript embed API.~~ Built in §5.29. ~~The URL
+  parameters `encodeUrlParams`, `width`, `signIn`, `open` and `version`.~~ Read since §5.25.
+- INFERRED (bl)–(bn) in §5.25, for the owner's confirmation.
 - Not established from public sources (gap.md): the My Surveys card, Overview's layout, the Data page's filter, page
   navigation, the map question's controls, validation wording, and the JavaScript embed API. **Observed live on
   2026-12-18 (§4):**
@@ -1319,8 +1589,8 @@ Survey123's full set (form background and text, input colours, background pictur
   - Overview's layout: a chart of submissions over time is missing here;
   - the Data and Analyze layouts.
 
-  Still not established: the filter's controls, page navigation, the map question's controls, validation wording,
-  and the embed API.
+  Still not established: the filter's controls, page navigation, the map question's controls and validation
+  wording. The embed API was read from Esri's developer documentation on 2026-12-20 (§5.29).
 - ~~Data (§5.10): a repeat's rows have no column naming their submission, and choosing a submission does not filter
   them, as Survey123's related records do.~~ Built in §5.18.
 - Seen live and not yet built:

@@ -141,6 +141,9 @@ public static class FormCompiled
         ["headerTextColor"] = a.HeaderTextColour,
         ["accentColor"] = a.AccentColour,
         ["pageColor"] = a.PageColour,
+        ["pageImage"] = a.PageImage,
+        ["inputColor"] = a.InputColour,
+        ["inputTextColor"] = a.InputTextColour,
         ["autoReload"] = a.AutoReload,
     };
 

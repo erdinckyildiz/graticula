@@ -88,7 +88,9 @@ public static class FormCatalog
         "clean_text_values", "name", "submission_url", "graticula:basemap", "graticula:thank_you", "graticula:redirect",
         // ADR-362 §5.1: Survey123's header, description, footer and theme, and the reload after a submission.
         "graticula:description", "graticula:footer", "graticula:header_image", "graticula:header_color",
-        "graticula:header_text_color", "graticula:accent_color", "graticula:page_color", "graticula:auto_reload");
+        "graticula:header_text_color", "graticula:accent_color", "graticula:page_color", "graticula:auto_reload",
+        // ADR-362 §5.28: the picture behind the page, and the answers' colours.
+        "graticula:page_image", "graticula:input_color", "graticula:input_text_color");
 
     /// <summary>The grounds a publisher may put under a location question's map (§5.15, 2026-11-15).</summary>
     public static readonly FrozenSet<string> Basemaps = Set("osm", "topo", "none");

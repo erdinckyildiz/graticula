@@ -122,7 +122,7 @@ body {
 /* ADR-362 §5.2: the form's header, as Survey123's — a picture above the title, both in the theme's header colours. */
 /* The header lines up with the form's column (main: 720px less its 16px gutters), and a picture fills the column's
    width as a banner, cropped rather than shrunk, and shorter on a phone (twenty-fifth review). */
-.bar { padding-inline: max(16px, calc((100% - 688px) / 2)); }
+.bar { padding-inline: max(16px, calc((100% - (var(--form-width, 720px) - 32px)) / 2)); }
 .bar-head { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 16rem; }
 .bar:has(.form-header-image:not([hidden])) .bar-head { flex-basis: 100%; }
 .form-header-image img { display: block; width: 100%; height: auto; max-height: 200px; object-fit: cover; }
@@ -132,12 +132,20 @@ body {
 .themed .bar button.quiet:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .themed .bar .language { color: inherit; }
 .themed .bar button.quiet { background: transparent; color: inherit; border-color: currentColor; }
+/* ADR-362 §5.25: signIn=show's Sign in, drawn as the bar's other tools (Drafts, Outbox) are — ux review 56. */
+.bar-tools a.bar-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; box-sizing: border-box;
+  border: 1px solid var(--control-edge); border-radius: 6px; color: var(--accent-ink); background: var(--surface);
+  font-weight: 600; text-decoration: none; }
+.themed .bar-tools a.bar-link, .sheet .bar-tools a.bar-link { background: transparent; color: inherit; border-color: currentColor; }
+.bar-tools a.bar-link:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .themed .bar .count { color: var(--ink); }
 /* The description above the questions and the footer below Submit: the author's words, paragraphs and links. */
 .form-text { overflow-wrap: anywhere; }
 .form-text p { margin: 0 0 8px; }
 .form-text p:last-child { margin-bottom: 0; }
-.form-text a { color: var(--accent-ink); }
+.form-text a, #done-text a { color: var(--accent-ink); }
+/* ADR-362 §5.27: the publisher's thank-you wraps a long address rather than widening the page (ux review 60). */
+#done-text { overflow-wrap: anywhere; }
 .form-text a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .form-description { margin: 16px 0; }
 .form-footer { margin: 24px 0 8px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
@@ -157,7 +165,8 @@ body {
   background: var(--surface-2); color: var(--ink); font-size: 13px; text-align: center;
 }
 
-main, .outbox, .offline-panel, .connection { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+/* ADR-362 §5.25: width= in the link sets --form-width; 720px is the page's own. */
+main, .outbox, .offline-panel, .connection { max-width: var(--form-width, 720px); margin: 0 auto; padding: 0 16px; }
 main { padding-bottom: 48px; outline: none; }
 
 .connection:empty { display: none; }
@@ -204,8 +213,9 @@ input[type=month], input[type=password], select, textarea {
   min-height: 44px;
   padding: 8px 10px;
   font: inherit;
-  color: var(--ink);
-  background: var(--surface);
+  /* ADR-362 §5.28: the publisher's answer colours, when set (light only). */
+  color: var(--input-ink, var(--ink));
+  background: var(--input, var(--surface));
   border: 1px solid var(--control-edge);
   border-radius: 6px;
 }
@@ -214,10 +224,13 @@ select[multiple] { min-height: 120px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, canvas:focus-visible {
   outline: 3px solid var(--accent); outline-offset: 2px;
 }
-input[readonly], textarea[readonly] { background: var(--surface-2); }
+/* A box the publisher coloured keeps its colours when it cannot be changed: its text was checked against that box, not
+   the page's grey (ux review 61). The edge says the state. */
+input[readonly], textarea[readonly] { background: var(--input, var(--surface-2)); border-style: dotted; cursor: default; }
+input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--input-ink, var(--ink)) 70%, var(--input, var(--surface))); opacity: 1; }
 /* A disabled box looked like an empty one waiting for an answer: a search() list with no connection was tapped and did
    nothing (UX review 2026-11-16). */
-input:disabled:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=range]), select:disabled, textarea:disabled { background: var(--surface-2); border-style: dashed; cursor: not-allowed; }
+input:disabled:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=range]), select:disabled, textarea:disabled { background: var(--input, var(--surface-2)); border-style: dashed; cursor: not-allowed; }
 
 .choices { display: grid; gap: 2px; }
 .choice { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 2px; cursor: pointer; }
@@ -572,8 +585,11 @@ html.viewing-record #body button:disabled, html.viewing-record #body .map-hint {
 .sheet body { background: var(--page-tint); }
 /* A page colour the author chose (--paper, light only) is the page around the card, as it was before. */
 :root.sheet[style*="--paper"] body { background: var(--paper); }
+/* ADR-362 §5.28: a picture behind the page, over the page colour, covering it and still while the card scrolls. */
+:root[style*="--page-image"] body { background-image: var(--page-image); background-size: cover; background-position: center;
+  background-attachment: fixed; }
 .sheet .bar {
-  max-width: 720px; margin: 24px auto 0; padding: 16px 24px;
+  max-width: var(--form-width, 720px); margin: 24px auto 0; padding: 16px 24px;
   background: var(--header, var(--band)); color: var(--header-ink, var(--band-ink));
   border: 0; border-radius: 8px 8px 0 0;
 }
@@ -624,3 +640,11 @@ html.viewing-record #body button:disabled, html.viewing-record #body .map-hint {
 @media (max-width: 400px) { .sheet .bar { padding-block: 12px; } .sheet .bar h1 { font-size: 18px; line-height: 1.3; } }
 /* A choice question's legend sat 2 px inside the other labels: the browser's own legend padding (UX review 50, 6). */
 .question legend { padding-inline: 0; }
+
+/* ADR-362 §5.29: in another site's frame there is nothing to install, and the frame is the form: no skip link, no
+   offline panel (ux review 62). */
+html.framed-elsewhere .skip, html.framed-elsewhere #offline-panel { display: none !important; }
+
+/* ADR-362 §5.27: the links to the answer just sent are each a line of their own; a finger needs room between them
+   (ux review 62). */
+#done-text a[href*="mode="] { display: inline-block; padding-block: 4px; }

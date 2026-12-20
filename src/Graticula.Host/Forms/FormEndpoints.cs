@@ -1352,7 +1352,20 @@ public static partial class FormEndpoints
         // ADR-362 §5.16: each address question's locator, for this person.
         Dictionary<string, string?> geocoders = await GeocodersAsync(context, check.Definition, cancellation).ConfigureAwait(false);
 
-        return Results.Json(new { id = document.Id, title = document.Title, form = FormCompiled.Json(check.Definition, geocoders), publication, scripts });
+        // ADR-362 §5.29: who the form is shared with, for the embed API's rule on other sites. §5.27: whether this caller
+        // manages the form and so reads any of its records, for the thank-you's links to the answer just sent.
+        bool manages = !current.Principal.IsAnonymous && LayerAccess.MayManage(document.Owner, current.Principal, current.Authorization);
+
+        return Results.Json(new
+        {
+            id = document.Id,
+            title = document.Title,
+            form = FormCompiled.Json(check.Definition, geocoders),
+            publication,
+            scripts,
+            sharing = document.Sharing.ToString().ToLowerInvariant(),
+            manages,
+        });
     }
 
     // ---------------------------------------------------------------------------------------------------------- helpers
