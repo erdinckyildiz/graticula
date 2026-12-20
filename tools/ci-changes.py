@@ -17,6 +17,9 @@ reason to test less.
   than listed here, so a reference added later is followed without anybody remembering
   this file. A change to what every build reads (Directory.*, global.json, the
   workflows) runs everything.
+- android=true when a changed file is under clients/android-forms/, under the form
+  expression corpus both evaluators read (tests/forms-corpus/), or in the workflows
+  (ADR-363 condition 2). The app is not a .NET project, so the code jobs do not cover it.
 """
 import os
 import re
@@ -34,6 +37,8 @@ PROVIDERS = {
     "mysql": ("tests/Graticula.Providers.MySql.Tests/Graticula.Providers.MySql.Tests.csproj", []),
     "sqlserver": ("tests/Graticula.Providers.SqlServer.Tests/Graticula.Providers.SqlServer.Tests.csproj", []),
 }
+
+ANDROID = ("clients/android-forms/", "tests/forms-corpus/")
 
 REFERENCE = re.compile(r'<ProjectReference\s+Include="([^"]+)"')
 
@@ -71,7 +76,7 @@ def changed_files(base, head="HEAD"):
 def decide(files):
     """{job: (runs, [files that make it run])}."""
     if files is None:
-        return {k: (True, ["(base unknown: everything runs)"]) for k in ["code", *PROVIDERS]}
+        return {k: (True, ["(base unknown: everything runs)"]) for k in ["code", *PROVIDERS, "android"]}
     everything = [f for f in files if f.startswith(EVERY_BUILD)]
     code = [f for f in files if not is_documentation(f)]
     answer = {"code": (bool(code), code)}
@@ -79,6 +84,8 @@ def decide(files):
         directories = project_directories(csproj)
         hits = everything + [f for f in files if f in extra or any(f.startswith(d + "/") for d in directories)]
         answer[name] = (bool(code) and bool(hits), hits)
+    android = [f for f in files if f.startswith(ANDROID) or f.startswith(".github/workflows/")]
+    answer["android"] = (bool(android), android)
     return answer
 
 

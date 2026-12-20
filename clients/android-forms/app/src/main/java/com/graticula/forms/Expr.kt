@@ -182,6 +182,7 @@ object Expr {
     // ------------------------------------------------------------------------------------------------ values
 
     private val dateRx = Regex("""^\d{4}-\d{2}-\d{2}$""")
+    private val xpathNumber = Regex("""^-?(\d+(\.\d*)?|\.\d+)$""")
     private val dateTimeRx = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*$""")
 
     fun toNum(v: Any): Double = when (v) {
@@ -193,7 +194,10 @@ object Expr {
                 s.isEmpty() -> Double.NaN
                 dateRx.matches(s) -> LocalDate.parse(s).toEpochDay().toDouble()
                 dateTimeRx.matches(s) -> runCatching { decimalDateTime(s) }.getOrDefault(Double.NaN)
-                else -> s.toDoubleOrNull() ?: Double.NaN
+                // XPath 1.0's Number: digits with an optional point and a leading minus; no exponent, no
+                // Infinity (the shared corpus, JavaRosa's vectors).
+                xpathNumber.matches(s) -> s.toDouble()
+                else -> Double.NaN
             }
         }
     }
@@ -248,7 +252,9 @@ object Expr {
         is Node.Call -> call(n.fn, n.args, s)
     }
 
-    private fun words(v: Any) = toStr(v).trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    // A multi-select answer: XForms separates the choices with spaces, this product (as Survey123) with commas, and a
+    // choice name holds neither, so both are separators, as in the web form's evaluator.
+    private fun words(v: Any) = toStr(v).split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
 
     private fun call(fn: String, a: List<Node>, s: Scope): Any {
         // A reference to a repeat, or to a question inside one, is a node-set to these: every item's answer.
@@ -295,13 +301,17 @@ object Expr {
             "substr", "substring" -> {
                 val text = str(0)
                 if (fn == "substr") {
-                    val from = num(1).toInt().coerceIn(0, text.length)
-                    val to = if (a.size > 2) num(2).toInt().coerceIn(from, text.length) else text.length
+                    // ODK's substr: zero-based, end excluded, and a negative index counts from the end.
+                    fun at(x: Double): Int { val i = x.toInt(); return (if (i < 0) text.length + i else i).coerceIn(0, text.length) }
+                    val from = at(num(1))
+                    val to = if (a.size > 2) at(num(2)).coerceAtLeast(from) else text.length
                     text.substring(from, to)
                 } else {
-                    val from = (Math.round(num(1)).toInt() - 1).coerceIn(0, text.length)
-                    val to = if (a.size > 2) (from + Math.round(num(2)).toInt()).coerceIn(from, text.length) else text.length
-                    text.substring(from, to)
+                    // XPath 1.0: the characters whose one-based position p has round(start) <= p < round(start) + round(length).
+                    val start = floor(num(1) + 0.5)
+                    val end = if (a.size > 2) start + floor(num(2) + 0.5) else Double.POSITIVE_INFINITY
+                    if (start.isNaN() || end.isNaN()) "" else
+                        text.filterIndexed { i, _ -> (i + 1).toDouble().let { p -> p >= start && p < end } }
                 }
             }
             "substring-before" -> str(0).substringBefore(str(1), "")
@@ -311,7 +321,7 @@ object Expr {
                 val from = str(1); val to = str(2)
                 str(0).mapNotNull { c -> val i = from.indexOf(c); if (i < 0) c else to.getOrNull(i) }.joinToString("")
             }
-            "selected" -> str(1) in words(arg(0))
+            "selected" -> str(1).trim() in words(arg(0))
             "count-selected" -> words(arg(0)).size.toDouble()
             "selected-at" -> words(arg(0)).getOrNull(num(1).toInt()) ?: ""
             "join" -> a.drop(1).indices.joinToString(str(0)) { str(it + 1) }

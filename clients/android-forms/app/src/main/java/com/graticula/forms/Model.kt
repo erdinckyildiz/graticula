@@ -156,7 +156,7 @@ fun JSONArray?.toStrings(): List<String> = if (this == null) emptyList() else (0
 object Supported {
     val shown = setOf(
         "text", "integer", "decimal", "range", "select_one", "select_multiple", "date", "time", "dateTime", "note",
-        "acknowledge", "geopoint", "image",
+        "acknowledge", "geopoint", "image", "rank", "audio", "video", "file",
     )
     val silent = setOf("calculate", "hidden", "start", "end", "today", "username", "email", "deviceid")
     val all = shown + silent
@@ -174,7 +174,7 @@ object Supported {
                 expr(n.relevant, n.name)
                 when (n) {
                     is Group -> {
-                        if (n.repeatCount != null) out.add(t("A repeat with a set number of items ({0})", n.name))
+                        expr(n.repeatCount, n.name)
                         walk(n.body)
                     }
                     is Question -> {

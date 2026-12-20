@@ -140,14 +140,45 @@ until it is paid the app refuses forms the web fills in (§5.6).
 
 1. **A shared expression corpus** — forms, answers, and the expected relevance, validity and calculated values — run
    by the server's tests against `xlsform-eval.js` and by the app's unit tests against its evaluator, so the two
-   cannot disagree unseen.
-2. **CI builds the app** and runs its unit tests.
+   cannot disagree unseen. **DISCHARGED 2026-12-20:** `tests/forms-corpus/expressions.json`, 191 expressions — 146 of
+   them JavaRosa's own vectors as `XlsformEvaluatorExpectedResultsTests` already copied them, 45 worked out by hand for
+   this product (answers by `${name}`, `.`, repeats, comma-separated multi-select) — read by
+   `tests/studio-js/forms-corpus.test.js` (the web's evaluator, in CI's studio-js job) and by `CorpusTest.kt` (the
+   app's, in CI's android job). It found the app wrong on 11 the first time it ran, and every one was the app's:
+   a multi-select answer with commas was not read (`selected`, `count-selected`, `selected-at`), `substr()` clamped
+   a negative index instead of counting from the end, `substring()` did not round as XPath does, and `number()` took
+   `1.1e6` and `Infinity`, which XPath's Number does not. It also found the app **writing** a multi-select answer
+   with spaces where `fill.js` and Survey123 write commas, so the same form's records differed by the client that
+   sent them; the app now writes commas and sends a draft kept with spaces as commas. One expectation was mine and
+   wrong — `sum()` over an empty answer, which the specification counts as 0 — and was corrected in the corpus, not in
+   either evaluator.
+2. **CI builds the app** and runs its unit tests. **DISCHARGED 2026-12-20:** CI's `android` job (JDK 21, the
+   project's Gradle wrapper, `testDebugUnitTest assembleDebug`), run when `tools/ci-changes.py` reports a change under
+   `clients/android-forms/`, `tests/forms-corpus/` or the workflows.
 3. **Signing and distribution** (a release APK, a store listing, or neither) decided by the owner before any build is
    handed to anyone outside the project.
 4. **The question types the web has and the app does not** are listed in this record and burned down; §5.6's refusal
-   is the bridge, not the destination.
+   is the bridge, not the destination. **PARTLY DISCHARGED 2026-12-20.** Added: `rank` (Survey123's Ranking, as
+   `fill.js` draws it: an untouched order is no answer, Move up and Move down are buttons), `audio`, `video` and `file`
+   (a file from the device, and for `video` the camera's recording, sent as the row's attachment) and `repeat_count`
+   (the items follow the count, 0 to 200, and are sent answered or not, as `fill.js` sends them). **Still refused, each
+   with its reason:**
+   - `barcode` — needs a scanner on the device: the camera with a decoder library, or Google's code scanner, which
+     brings Google Play services. Neither is chosen yet.
+   - `geotrace` and `geoshape` — need a map to draw on. The app has no map, and the choice of one (a tile client and
+     whose tiles, offline included) is a decision of its own.
+   - `select_one_from_file` and `select_multiple_from_file` — read a CSV uploaded with the form; the app does not yet
+     download a form's media files.
+   - `image` with `draw` or `annotate` — a drawing canvas over a picture.
+   The `audio` field picks a recording from the device; it does not record, because Android has no recorder every
+   device is sure to answer, and a recorder of the app's own is not written yet.
 5. **The app's words in Studio's other languages** — German, Spanish, Arabic (right to left) and Hindi — as
-   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md) gives the website.
+   [ADR-351](ADR-351-an-organizations-default-language-and-number-format.md) gives the website. **PARTLY DISCHARGED
+   2026-12-20:** every word of the app is in all five languages (`Strings.kt`); a key Studio's catalogue already
+   translates takes Studio's words, the rest were translated for the app, and `StringsTest` fails a language that
+   lacks a key or drops one of its `{n}`. What is open: the German, Spanish, Arabic and Hindi words that are the app's
+   own were written by this session and read by no speaker of them, and the app has not been looked at right to left
+   on a device.
 
 ## 10. Revisit triggers
 

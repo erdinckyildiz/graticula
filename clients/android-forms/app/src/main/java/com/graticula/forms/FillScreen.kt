@@ -1,6 +1,12 @@
 package com.graticula.forms
 
 import android.Manifest
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.AttachFile
+import android.provider.OpenableColumns
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -274,7 +280,9 @@ private fun Nodes(c: Ctx, inst: Instance, nodes: List<FormNode>) {
 private fun RepeatBlock(c: Ctx, inst: Instance, g: Group) {
     val items = inst.repeats[g.name] ?: emptyList()
     val title = plain(c.state.text(inst, g.labels)).ifEmpty { g.name }
-    val canAdd = g.parameters["allowAdds"] != "false"
+    // A repeat_count sets the number of items: nothing to add or remove by hand.
+    val counted = g.repeatCount != null
+    val canAdd = g.parameters["allowAdds"] != "false" && !counted
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEachIndexed { i, child ->
             Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
@@ -285,7 +293,7 @@ private fun RepeatBlock(c: Ctx, inst: Instance, g: Group) {
                             t("{0} {1} of {2}", title, i + 1, items.size), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        if (items.size > 1 || child.answered()) {
+                        if (!counted && (items.size > 1 || child.answered())) {
                             IconButton(onClick = {
                                 c.state.removeItem(inst, g, child)
                                 if (items.size <= 1) c.state.addItem(inst, g)
@@ -358,15 +366,18 @@ private fun QuestionCard(c: Ctx, inst: Instance, q: Question) {
                     }
                 }
                 "select_multiple" -> {
-                    val picked = value.split(" ").filter { it.isNotEmpty() }
+                    // Stored comma-separated, as fill.js and Survey123 store it; a space is read too (ADR-363 condition 1).
+                    val picked = value.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
                     Column(group) {
                         state.choices(inst, q).forEach { ch ->
                             ChoiceRow(plain(state.label(ch.labels)), selected = ch.name in picked, multi = true, enabled = !readOnly) {
-                                set((if (ch.name in picked) picked - ch.name else picked + ch.name).joinToString(" "))
+                                set((if (ch.name in picked) picked - ch.name else picked + ch.name).joinToString(","))
                             }
                         }
                     }
                 }
+                "rank" -> Box(group) { RankField(c, inst, q, value, readOnly) { set(it) } }
+                "audio", "video", "file" -> Box(group) { FileField(c, inst, q, readOnly) }
                 "range" -> Box(group) { RangeField(q, value, readOnly) { set(it) } }
                 "acknowledge" -> Box(group) { ChoiceRow(t("OK"), selected = value == "OK", multi = true, enabled = !readOnly) { set(if (value == "OK") "" else "OK") } }
                 "date", "time", "dateTime" -> Box(group) { DateField(q, value, readOnly) { set(it) } }
@@ -530,6 +541,110 @@ private fun GeopointField(value: String, readOnly: Boolean, set: (String) -> Uni
             if (p.size >= 2) TextButton(onClick = { set("") }) { Text(t("Clear")) }
         }
         note?.let { Spacer(Modifier.height(6.dp)); Text(it, color = Bad, fontSize = 14.sp) }
+    }
+}
+
+/**
+ * `rank`: Survey123's Ranking (ADR-362 §5.15), as `fill.js` `rankWidget` draws it. Every choice is shown in an order with
+ * its place, and the answer is the names in that order joined by commas. An order nobody touched is not an answer: the
+ * person moves a choice, or presses Keep this order. Move up and Move down are buttons, so TalkBack reaches them.
+ */
+@Composable
+private fun RankField(c: Ctx, inst: Instance, q: Question, value: String, readOnly: Boolean, set: (String) -> Unit) {
+    val choices = c.state.choices(inst, q)
+    val names = choices.map { it.name }
+    val labels = choices.associate { it.name to plain(c.state.label(it.labels)) }
+    val given = value.split(',').map { it.trim() }.filter { it.isNotEmpty() && it in names }.distinct()
+    val order = given + names.filter { it !in given }
+    var said by remember { mutableStateOf("") }
+
+    fun move(i: Int, by: Int) {
+        val to = i + by
+        if (to < 0 || to >= order.size) return
+        val next = order.toMutableList(); val name = next.removeAt(i); next.add(to, name)
+        set(next.joinToString(","))
+        said = t("{0}, position {1} of {2}.", labels[name] ?: name, to + 1, order.size)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        order.forEachIndexed { i, name ->
+            val words = labels[name] ?: name
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(1.dp, Line, RoundedCornerShape(10.dp))
+                    .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            ) {
+                Text("${i + 1}", color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(28.dp))
+                Text(words, color = Ink, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
+                if (!readOnly) {
+                    IconButton(onClick = { move(i, -1) }, enabled = i > 0) { Icon(Icons.Outlined.KeyboardArrowUp, t("Move {0} up", words)) }
+                    IconButton(onClick = { move(i, 1) }, enabled = i < order.size - 1) { Icon(Icons.Outlined.KeyboardArrowDown, t("Move {0} down", words)) }
+                }
+            }
+        }
+        if (value.isEmpty() && !readOnly) Text(t("Not answered yet. Move a choice, or press Keep this order."), color = Muted, fontSize = 14.sp)
+        if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { set(order.joinToString(",")); said = t("The order is kept as your answer.") }) { Text(t("Keep this order")) }
+            if (value.isNotEmpty()) TextButton(onClick = { set(""); said = t("The order is cleared. This question is not answered.") }) { Text(t("Clear the order")) }
+        }
+        Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite; if (said.isNotEmpty()) contentDescription = said })
+    }
+}
+
+/**
+ * `audio`, `video` and `file`: a file from the device, or for `video` a recording from the camera, copied into the app's
+ * storage and sent as the row's attachment, as a photo is.
+ */
+@Composable
+private fun FileField(c: Ctx, inst: Instance, q: Question, readOnly: Boolean) {
+    val context = LocalContext.current
+    val file = c.state.fileOf(inst, q)
+    var pending by remember { mutableStateOf<File?>(null) }
+
+    fun keep(f: File, type: String) { c.state.attach(inst, q, Attached(f.absolutePath, "${q.name}-${f.name}", type)); c.changed() }
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            val resolver = context.contentResolver
+            var name = uri.lastPathSegment ?: "file"
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
+                if (cur.moveToFirst()) cur.getString(0)?.let { name = it }
+            }
+            val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(80)
+            val f = File(c.media, UUID.randomUUID().toString().take(8) + "-" + safe)
+            resolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
+            keep(f, resolver.getType(uri) ?: "application/octet-stream")
+        }
+    }
+    val record = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok ->
+        val f = pending
+        if (ok && f != null && f.length() > 0) keep(f, "video/mp4") else f?.delete()
+        pending = null
+    }
+
+    Column {
+        if (file != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .border(1.dp, Line, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                Icon(when (q.type) { "audio" -> Icons.Outlined.Mic; "video" -> Icons.Outlined.Videocam; else -> Icons.Outlined.AttachFile }, null, tint = Muted)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(file.name.removePrefix(q.name + "-").substringAfter('-'), color = Ink, fontSize = 15.sp)
+                    Text(android.text.format.Formatter.formatShortFileSize(context, File(file.path).length()), color = Muted, fontSize = 13.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (q.type == "video") OutlinedButton(onClick = {
+                val f = File(c.media, UUID.randomUUID().toString() + ".mp4").also { pending = it }
+                record.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+            }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.Videocam, null); Spacer(Modifier.width(6.dp)); Text(t("Record video")) }
+            OutlinedButton(onClick = {
+                pick.launch(when (q.type) { "audio" -> "audio/*"; "video" -> "video/*"; else -> "*/*" })
+            }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Outlined.AttachFile, null); Spacer(Modifier.width(6.dp)); Text(t("Choose a file")) }
+            if (file != null) TextButton(onClick = { File(file.path).delete(); c.state.attach(inst, q, null); c.changed() }) { Text(t("Remove")) }
+        }
     }
 }
 

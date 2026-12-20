@@ -1,5 +1,7 @@
 package com.graticula.forms
 
+import kotlin.math.floor
+
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -70,10 +72,13 @@ class FormState(val form: FormDoc, val language: String, private val username: S
                     val d = n.default
                     if (d != null && n.calculation == null) {
                         inst.values[n.name] = if (d.contains("(") || d.contains("\${")) runCatching { Expr.str(d, scope(inst, n.name)) }.getOrDefault("") else d
+                        // XLSForm writes a multi-select default with spaces; the answer is kept with commas, as fill.js keeps it.
+                        if (n.type == "select_multiple") inst.values[n.name] = inst.values[n.name].orEmpty().split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.joinToString(",")
                     }
                 }
                 is Group -> if (n.repeat) {
-                    inst.repeats[n.name] = mutableListOf(Instance(n, inst).also { prepare(it) })
+                    // A repeat_count's items are made by the count (recompute), as fill.js makes them.
+                    inst.repeats[n.name] = if (n.repeatCount != null) mutableListOf() else mutableListOf(Instance(n, inst).also { prepare(it) })
                 } else walk(n.body)
             }
         }
@@ -133,12 +138,27 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             val shown = parentShown && (n.relevant == null || runCatching { Expr.bool(n.relevant!!, scope(inst, n.name)) }.getOrDefault(true))
             inst.shown[n.name] = shown
             when (n) {
-                is Group -> if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).forEach { walk(it, n.body, shown) } else walk(inst, n.body, shown)
+                is Group -> if (n.repeat) {
+                    if (n.repeatCount != null && shown) fitCount(inst, n)
+                    (inst.repeats[n.name] ?: emptyList<Instance>()).forEach { walk(it, n.body, shown) }
+                } else walk(inst, n.body, shown)
                 is Question -> if (n.calculation != null && shown) {
                     inst.values[n.name] = runCatching { Expr.str(n.calculation, scope(inst, n.name)) }.getOrDefault("").let { if (it == "NaN") "" else it }
                 }
             }
         }
+    }
+
+    /**
+     * `repeat_count`: the repeat has as many items as its expression says, 0 to 200, as fill.js keeps it. Items are added
+     * at the end and taken from the end; a taken item's answers and files go with it.
+     */
+    private fun fitCount(inst: Instance, g: Group) {
+        val n = runCatching { Expr.eval(g.repeatCount!!, scope(inst, g.name)).let { Expr.toNum(it) } }.getOrDefault(0.0)
+        val count = if (n.isNaN()) 0 else floor(n).toInt().coerceIn(0, 200)
+        val list = inst.repeats.getOrPut(g.name) { mutableListOf() }
+        while (list.size < count) list.add(Instance(g, inst).also { prepare(it) })
+        while (list.size > count) files.remove(list.removeAt(list.size - 1).id)
     }
 
     fun shown(inst: Instance, n: FormNode) = inst.shown[n.name] ?: true
@@ -193,7 +213,7 @@ class FormState(val form: FormDoc, val language: String, private val username: S
                 if (!shown(inst, n)) return@forEach
                 when (n) {
                     is Question -> problem(inst, n)?.let { out.add(Triple(inst, n, it)) }
-                    is Group -> if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).filter { it.answered() }.forEach { walk(it, n.body) } else walk(inst, n.body)
+                    is Group -> if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).filter { n.repeatCount != null || it.answered() }.forEach { walk(it, n.body) } else walk(inst, n.body)
                 }
             }
         }
@@ -248,7 +268,8 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             fun children(nodes: List<FormNode>) {
                 nodes.forEach { n ->
                     if (!shown(inst, n) || n !is Group) return@forEach
-                    if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).filter { it.answered() }.forEach { emit(it, n.name) }
+                    // An item nobody answered is not sent (owner, 2026-11-09), unless a repeat_count asked for it.
+                    if (n.repeat) (inst.repeats[n.name] ?: emptyList<Instance>()).filter { n.repeatCount != null || it.answered() }.forEach { emit(it, n.name) }
                     else children(n.body)
                 }
             }
@@ -302,7 +323,7 @@ class FormState(val form: FormDoc, val language: String, private val username: S
             fun groups(nodes: List<FormNode>): List<Group> = nodes.flatMap { n -> if (n is Group) (if (n.repeat) listOf(n) else groups(n.body)) else emptyList() }
             groups(inst.group.body).forEach { g ->
                 val arr = reps.optJSONArray(g.name)
-                inst.repeats[g.name] = if (arr == null) mutableListOf(Instance(g, inst).also { prepare(it) })
+                inst.repeats[g.name] = if (arr == null) (if (g.repeatCount != null) mutableListOf() else mutableListOf(Instance(g, inst).also { prepare(it) }))
                 else (0 until arr.length()).map { i -> val c = arr.getJSONObject(i); Instance(g, inst, c.getString("id")).also { into(it, c) } }.toMutableList()
             }
         }
@@ -315,6 +336,8 @@ class FormState(val form: FormDoc, val language: String, private val username: S
         fun attributeValue(type: String, v: String): Any? = when (type) {
             "integer" -> v.toLongOrNull()
             "decimal", "range" -> v.toDoubleOrNull()
+            // Comma-separated, as fill.js and Survey123 store a multi-select answer; a draft kept with spaces is sent the same.
+            "select_multiple" -> v.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.joinToString(",")
             "date", "today" -> runCatching {
                 LocalDate.parse(v.take(10)).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             }.getOrNull()
