@@ -498,6 +498,10 @@
     // owner decision 2026-11-16 (ADR-300 §5.12). A form that names its language keeps it, whatever the browser says.
     function namesLanguage(l) { return /\([a-z]{2,3}\)|türkçe|turkish|english|ingilizce/i.test(l || ''); }
     function browserIsTurkish() {
+        // The reader's choice in Studio first (i18n.js), then the browser's: a Turkish choice made in Studio left this
+        // page's own sentences English while the page around them was translated a fragment at a time (ux review 56).
+        var chosen = window.GraticulaI18n && window.GraticulaI18n.lang;
+        if (chosen) { return chosen === 'tr'; }
         var said = (navigator.languages && navigator.languages[0]) || navigator.language || '';
         return /^tr\b/i.test(said);
     }
@@ -2886,7 +2890,15 @@
 
 
     Object.assign(TR, {
+        "Write width as pixels, from 280 to 4000, or as a share of the window between 0 and 1.": "width değerini 280 ile 4000 arasında piksel olarak ya da 0 ile 1 arasında pencerenin bir payı olarak yazın.",
+        "Write signIn as show or require.": "signIn değerini show ya da require olarak yazın.",
+        "This form asks you to sign in first. Sign in, then open this link again.": "Bu form önce giriş yapmanızı istiyor. Giriş yapın, sonra bu bağlantıyı yeniden açın.",
+        "The form opens on this page; this server does not hand a link to an app on the device.": "Form bu sayfada açılır; bu sunucu cihazdaki bir uygulamaya bağlantı vermez.",
+        "Write open as web, native or menu.": "open değerini web, native ya da menu olarak yazın.",
+        "Write version as latest. This page always opens the form as last published.": "version değerini latest olarak yazın. Bu sayfa formu her zaman son yayımlandığı haliyle açar.",
+        "The parameters in code could not be read; the link may have been cut short.": "code içindeki parametreler okunamadı; bağlantı kısalmış olabilir.",
         "This form is not open to your account": "Bu form hesabınıza açık değil",
+        "Sign in to fill in this form": "Bu formu doldurmak için giriş yapın",
         "The form could not be opened": "Form açılamadı",
         "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.": "Hesabınız yalnızca görüntüleyebilir; bu yüzden yalnızca herkesle paylaşılan formları doldurabilir. Bu formu doldurmak için bir yöneticiden hesabınızın rolünü ya da kullanıcı türünü değiştirmesini isteyin.",
         "Go to Studio": "Studio sayfasına git",
@@ -6619,10 +6631,10 @@
 
     // description, footer and theme since 2026-12-18 (ADR-362 §5.3), the parts step 1 added, so an embed can hide them.
     var HIDE_PARTS = ['header', 'navbar', 'offline', 'description', 'footer', 'theme'];
-    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null };
+    var link = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null, width: null, signIn: null };
 
     function parseLink(search) {
-        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null };
+        var out = { fields: {}, hide: [], center: null, autoReload: null, notices: [], prefillNotices: [], record: null, scheme: null, width: null, signIn: null };
         // ADR-362 §5.11: mode=edit or mode=view with objectId= or globalId= opens a submission already sent, as Survey123's
         // web app does. mode=new is the default and says nothing. mode=copy is Survey123's too, and not this page's.
         var mode = '', modeGiven = false, objectId = null, globalId = null;
@@ -6651,6 +6663,25 @@
                 var sc = value.trim().toLowerCase();
                 if (sc === 'light' || sc === 'dark') { out.scheme = sc; }
                 else { out.notices.push('scheme=' + shorten(value) + ' — ' + t('Write scheme as light or dark.')); }
+            } else if (key === 'width') {
+                // ADR-362 §5.25: Survey123's form width, in pixels (with or without px) or as a share of the window.
+                var wm = /^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/i.exec(value);
+                var wn = wm ? Number(wm[1]) : NaN;
+                if (wm && !wm[2] && wn > 0 && wn <= 1) { out.width = 'max(280px, ' + (wn * 100) + 'vw)'; }
+                else if (wm && wn >= 280 && wn <= 4000) { out.width = wn + 'px'; }
+                else { out.notices.push('width=' + shorten(value) + ' — ' + t('Write width as pixels, from 280 to 4000, or as a share of the window between 0 and 1.')); }
+            } else if (key === 'signIn') {
+                var si = value.trim().toLowerCase();
+                if (si === 'show' || si === 'require') { out.signIn = si; }
+                else { out.notices.push('signIn=' + shorten(value) + ' — ' + t('Write signIn as show or require.')); }
+            } else if (key === 'open') {
+                // web is this page. native and menu hand the form to Survey123's field app; this server has none to hand it to.
+                var op = value.trim().toLowerCase();
+                if (op === 'native' || op === 'menu') { out.notices.push('open=' + shorten(value) + ' — ' + t('The form opens on this page; this server does not hand a link to an app on the device.')); }
+                else if (op !== 'web') { out.notices.push('open=' + shorten(value) + ' — ' + t('Write open as web, native or menu.')); }
+            } else if (key === 'version') {
+                // Survey123's cached copy is what version=latest skips; this page asks the server first whenever it can.
+                if (value.trim().toLowerCase() !== 'latest') { out.notices.push('version=' + shorten(value) + ' — ' + t('Write version as latest. This page always opens the form as last published.')); }
             } else if (key === 'redirect') {
                 out.notices.push('redirect=' + value + ' — ' + t('Where people are sent after submitting is set in the form by its publisher, not by a link.'));
             } else if (key === 'mode') {
@@ -6686,13 +6717,56 @@
 
     function shorten(v) { v = String(v); return v.length > 40 ? v.slice(0, 40) + '…' : v; }
 
+    // ADR-362 §5.25: encodeUrlParams=true packs the link's other parameters into one, code, as base64url of their query
+    // string, and puts that address in place of the one typed; a link with code= is read as the parameters it packs.
+    // The packing hides them from a casual reader; it is not a secret, and anything the page refuses is refused the same.
+    var LINK_KEEP = ['id', 'preview'];
+    function unpackLink(search) {
+        var params = new URLSearchParams(search);
+        var notices = [];
+        var code = params.get('code');
+        if (code !== null) {
+            params.delete('code');
+            try {
+                var b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) { b64 += '='; }
+                var bytes = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+                new URLSearchParams(new TextDecoder('utf-8', { fatal: true }).decode(bytes)).forEach(function (v, k) { params.append(k, v); });
+            } catch (e) { notices.push('code — ' + t('The parameters in code could not be read; the link may have been cut short.')); }
+        } else if ((params.get('encodeUrlParams') || '').trim().toLowerCase() === 'true') {
+            params.delete('encodeUrlParams');
+            var kept = new URLSearchParams(), packed = new URLSearchParams();
+            params.forEach(function (v, k) { (LINK_KEEP.indexOf(k) >= 0 ? kept : packed).append(k, v); });
+            if (String(packed)) {
+                var text = new TextEncoder().encode(String(packed));
+                var bin = '';
+                text.forEach(function (b) { bin += String.fromCharCode(b); });
+                kept.set('code', btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+            }
+            try { history.replaceState(history.state, '', location.pathname + (String(kept) ? '?' + kept : '') + location.hash); } catch (e) { /* a sandboxed frame */ }
+        }
+        params.delete('encodeUrlParams');
+        params.delete('isOrgSignIn');
+        return { search: '?' + params, notices: notices };
+    }
+
     function drawLinkNotices() {
         var box = $('link-notices');
         if (!box) { return; }
         var all = link.notices.concat(link.prefillNotices);
         var ul = $('link-notices-list');
         ul.textContent = '';
-        all.forEach(function (n) { ul.appendChild(el('li', { text: n })); });
+        // The parameter as typed, kept from translation, apart from the sentence, which the page's translator then sees
+        // whole; one text node of both came out in fragments, and in Arabic as a different sentence (ux review 56).
+        all.forEach(function (n) {
+            var at = String(n).indexOf(' — ');
+            if (at < 0) { ul.appendChild(el('li', { text: n })); return; }
+            var li = el('li', {});
+            li.appendChild(el('code', { translate: 'no', dir: 'ltr', text: n.slice(0, at) }));
+            li.appendChild(document.createTextNode(' — '));
+            li.appendChild(el('span', { text: n.slice(at + 3) }));
+            ul.appendChild(li);
+        });
         box.hidden = all.length === 0;
     }
 
@@ -7263,8 +7337,12 @@
             return;
         }
 
-        link = parseLink(location.search);
+        var unpacked = unpackLink(location.search);
+        link = parseLink(unpacked.search);
+        link.notices = unpacked.notices.concat(link.notices);
         applyHide();
+        // ADR-362 §5.25: width= sets the form's column; the header follows it (fill.css --form-width).
+        if (link.width) { document.documentElement.style.setProperty('--form-width', link.width); }
         registerWorker();
         drawConnection();
         window.addEventListener('online', function () { drawConnection(); exchanged = false; sendOutbox(); });
@@ -7304,6 +7382,24 @@
         var loaded;
         try {
             await whoAmI();
+            // ADR-362 §5.25: signIn=require asks for a sign-in before the form; show offers one beside the bar's tools.
+            if (!me.name && link.signIn === 'require' && navigator.onLine) {
+                // As the refusals below: the heading says it, in the page's language, and takes focus.
+                $('form-title').removeAttribute('translate');
+                $('form-title').removeAttribute('dir');
+                $('form-title').setAttribute('tabindex', '-1');
+                $('form-title').textContent = t('Sign in to fill in this form');
+                document.title = $('form-title').textContent;
+                if ($('outbox-count').textContent === '0') { $('outbox-toggle').hidden = true; }
+                $('loading').textContent = t('This form asks you to sign in first. Sign in, then open this link again.') + ' ';
+                $('loading').appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
+                drawLinkNotices();
+                $('form-title').focus();
+                return;
+            }
+            if (!me.name && link.signIn === 'show') {
+                $('outbox-toggle').parentNode.appendChild(el('a', { id: 'sign-in', class: 'bar-link', href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
+            }
             loaded = await loadDoc();
         } catch (e) {
             // ADR-362 §5.24: a viewer opening a form not shared with everyone. The server says why with a reason, and the

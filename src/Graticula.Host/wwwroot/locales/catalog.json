@@ -1,7 +1,7 @@
 {
 "\" is not available yet: it was not uploaded with the form, or could not be read.": [
-"forms/fill.js:1917",
-"forms/fill.js:934"
+"forms/fill.js:1921",
+"forms/fill.js:938"
 ],
 "\"{0}\" is not a condition Studio reads.": [
 "experience-core.js:774"
@@ -141,7 +141,7 @@
 "assistant-studio.js:303"
 ],
 "(filled in an earlier version of the form)": [
-"forms/fill.js:5208"
+"forms/fill.js:5220"
 ],
 "(layer id)": [
 "console.js:30028"
@@ -238,11 +238,11 @@
 ],
 "(shown when online)": [
 "forms/fill.js:448",
-"forms/fill.js:5590"
+"forms/fill.js:5602"
 ],
 "(started in an earlier version of the form)": [
 "forms/fill.js:313",
-"forms/fill.js:5418"
+"forms/fill.js:5430"
 ],
 "(subtype {0})": [
 "console.js:21079",
@@ -344,22 +344,22 @@
 "stream-core.js:152"
 ],
 "-label {0}-c": [
-"forms/fill.js:1948"
+"forms/fill.js:1952"
 ],
 "-label {0}-existing": [
-"forms/fill.js:5584"
+"forms/fill.js:5596"
 ],
 "-label {0}-limit": [
-"forms/fill.js:4098"
+"forms/fill.js:4110"
 ],
 "-label {0}-value": [
-"forms/fill.js:2544"
+"forms/fill.js:2548"
 ],
 "-label {0}-weeklabel": [
-"forms/fill.js:3478"
+"forms/fill.js:3490"
 ],
 "-label {0}-year": [
-"forms/fill.js:3476"
+"forms/fill.js:3488"
 ],
 ". A code is never sent anywhere else.": [
 "index.html:3091"
@@ -375,7 +375,7 @@
 ],
 "0 is none at all and 10 is the most.": [
 "forms/fill.js:379",
-"forms/fill.js:4213"
+"forms/fill.js:4225"
 ],
 "0 to 2,147,483,647": [
 "console.js:42611"
@@ -749,7 +749,7 @@
 ],
 "A copy of a record is not made by this page; open it with mode=edit or mode=view.": [
 "forms/fill.js:385",
-"forms/fill.js:6660"
+"forms/fill.js:6691"
 ],
 "A copy that follows every change. Promoted automatically if the primary is lost.": [
 "store-ha.js:46"
@@ -807,7 +807,7 @@
 ],
 "A field parameter needs a question name after field:.": [
 "forms/fill.js:325",
-"forms/fill.js:6631"
+"forms/fill.js:6643"
 ],
 "A field whose values are unique, such as an asset or parcel number.": [
 "console.js:33576"
@@ -926,15 +926,15 @@
 "webmap-assistant.js:169"
 ],
 "A line of": [
-"forms/fill.js:3948"
+"forms/fill.js:3960"
 ],
 "A line of {0} points.": [
-"forms/fill.js:3948",
+"forms/fill.js:3960",
 "webmap.js:5425"
 ],
 "A link cannot fill this kind of question.": [
 "forms/fill.js:341",
-"forms/fill.js:6768"
+"forms/fill.js:6842"
 ],
 "A list": [
 "console.js:21373",
@@ -1052,10 +1052,10 @@
 "console.js:21487"
 ],
 "A new form starts in 1 second.": [
-"forms/fill.js:7033"
+"forms/fill.js:7107"
 ],
 "A new form starts in {0} seconds.": [
-"forms/fill.js:7033"
+"forms/fill.js:7107"
 ],
 "A new form, not applied to the map yet.": [
 "webmap-form.js:139",
@@ -1166,7 +1166,7 @@
 ],
 "A preview of the form as it is being designed. Answers are not sent.": [
 "forms/fill.js:294",
-"forms/fill.js:7483"
+"forms/fill.js:7578"
 ],
 "A private dashboard{0}{1}.": [
 "assistant-studio.js:253"
@@ -1196,12 +1196,12 @@
 ],
 "A record is opened by its link only online.": [
 "forms/fill.js:392",
-"forms/fill.js:6523",
-"forms/fill.js:6537"
+"forms/fill.js:6535",
+"forms/fill.js:6549"
 ],
 "A record is opened only with mode=edit or mode=view beside it.": [
 "forms/fill.js:389",
-"forms/fill.js:6682"
+"forms/fill.js:6713"
 ],
 "A record selected in this layer fills the answers chosen below. With no layer, every response starts empty.": [
 "experience-builder.js:1709"
@@ -1492,7 +1492,7 @@
 "console.js:1800"
 ],
 "AaNnXx90DdHhBb#": [
-"forms/fill.js:3303"
+"forms/fill.js:3315"
 ],
 "AbortError": [
 "console.js:24047",
@@ -1597,13 +1597,13 @@
 "console.js:2425"
 ],
 "Accurate to": [
-"forms/fill.js:3679"
+"forms/fill.js:3691"
 ],
 "Accurate to about {0}.": [
 "experience.js:1792"
 ],
 "Accurate to {0} m.": [
-"forms/fill.js:3679"
+"forms/fill.js:3691"
 ],
 "Acknowledge": [
 "form-designer.js:68"
@@ -1813,7 +1813,7 @@
 "webmap.js:2527"
 ],
 "Add at least": [
-"forms/fill.js:1667"
+"forms/fill.js:1671"
 ],
 "Add at least one assignee.": [
 "console.js:7327"
@@ -1822,7 +1822,7 @@
 "console.js:7326"
 ],
 "Add at least {0} points.": [
-"forms/fill.js:1667"
+"forms/fill.js:1671"
 ],
 "Add at least {0} {1}{2}.": [
 "form-attachments.js:73"
@@ -1912,7 +1912,7 @@
 ],
 "Add my position": [
 "forms/fill.js:264",
-"forms/fill.js:3867"
+"forms/fill.js:3879"
 ],
 "Add one in Settings": [
 "console.js:768",
@@ -1970,7 +1970,7 @@
 ],
 "Add typed point": [
 "forms/fill.js:265",
-"forms/fill.js:3871"
+"forms/fill.js:3883"
 ],
 "Add under": [
 "console.js:17265"
@@ -2090,13 +2090,13 @@
 "form-designer.js:219"
 ],
 "Address search is not available for this form. Type the address; it is kept as you type it.": [
-"forms/fill.js:2276",
-"forms/fill.js:2485"
+"forms/fill.js:2280",
+"forms/fill.js:2489"
 ],
 "Address search needs a connection. Type the address; it is kept as you type it.": [
-"forms/fill.js:2275",
-"forms/fill.js:2374",
-"forms/fill.js:2486"
+"forms/fill.js:2279",
+"forms/fill.js:2378",
+"forms/fill.js:2490"
 ],
 "Address to POST to": [
 "stream.html:147"
@@ -2251,7 +2251,7 @@
 ],
 "Already on the server. These cannot be changed or removed here; new files are added beside them.": [
 "forms/fill.js:449",
-"forms/fill.js:5594"
+"forms/fill.js:5606"
 ],
 "Already shared": [
 "console.js:10320"
@@ -2559,7 +2559,7 @@
 ],
 "Answers from a link fill in a new form only; the record opened keeps its own.": [
 "forms/fill.js:390",
-"forms/fill.js:6677"
+"forms/fill.js:6708"
 ],
 "Answers kept": [
 "console.js:22923"
@@ -2712,7 +2712,7 @@
 "webmap.js:4931"
 ],
 "Ara": [
-"forms/fill.js:536"
+"forms/fill.js:540"
 ],
 "ArcGIS": [
 "console.js:12025"
@@ -2966,7 +2966,7 @@
 ],
 "At least": [
 "dashboard-designer.js:1341",
-"forms/fill.js:3946",
+"forms/fill.js:3958",
 "webmap-form.js:430"
 ],
 "At least one format stays offered.": [
@@ -2985,7 +2985,7 @@
 "experience-builder.js:1235"
 ],
 "At least {0} points are needed.": [
-"forms/fill.js:3946"
+"forms/fill.js:3958"
 ],
 "At most": [
 "dashboard-designer.js:1341",
@@ -3294,7 +3294,7 @@
 "console.js:38467"
 ],
 "Beyaz": [
-"forms/fill.js:4338"
+"forms/fill.js:4350"
 ],
 "BigInteger": [
 "console.js:29355"
@@ -3307,8 +3307,8 @@
 "console.js:17771"
 ],
 "Black": [
-"forms/fill.js:4337",
-"forms/fill.js:4358"
+"forms/fill.js:4349",
+"forms/fill.js:4370"
 ],
 "Blank": [
 "dashboard-core.js:868",
@@ -3319,8 +3319,8 @@
 ],
 "Blue": [
 "console.js:42702",
-"forms/fill.js:4336",
-"forms/fill.js:4358"
+"forms/fill.js:4348",
+"forms/fill.js:4370"
 ],
 "Blues": [
 "console.js:42640"
@@ -3543,7 +3543,7 @@
 "console.js:12025"
 ],
 "Calculate": [
-"forms/fill.js:2099",
+"forms/fill.js:2103",
 "forms/fill.js:254"
 ],
 "Calculate (map algebra)": [
@@ -3559,7 +3559,7 @@
 "webmap-form.js:391"
 ],
 "Calculated.": [
-"forms/fill.js:2105",
+"forms/fill.js:2109",
 "forms/fill.js:255"
 ],
 "Calculates {0}.": [
@@ -3586,11 +3586,11 @@
 "mcp-settings.js:59"
 ],
 "Camera permission was refused. Type the code instead.": [
-"forms/fill.js:2626",
+"forms/fill.js:2630",
 "forms/fill.js:356"
 ],
 "Camera preview": [
-"forms/fill.js:2531",
+"forms/fill.js:2535",
 "forms/fill.js:348"
 ],
 "Can also edit features in layers shared with it.": [
@@ -3624,7 +3624,7 @@
 "raster-save.js:462"
 ],
 "Cancel scan": [
-"forms/fill.js:2530",
+"forms/fill.js:2534",
 "forms/fill.js:347"
 ],
 "Cancel throws it away.": [
@@ -3909,12 +3909,12 @@
 ],
 "Changed on the server since you downloaded it.": [
 "forms/fill.js:459",
-"forms/fill.js:5153",
-"forms/fill.js:5956"
+"forms/fill.js:5165",
+"forms/fill.js:5968"
 ],
 "Changed on the server since you downloaded it. Compare the two and choose which to keep.": [
 "forms/fill.js:482",
-"forms/fill.js:5205"
+"forms/fill.js:5217"
 ],
 "Changed {0}": [
 "app-galleries.js:380"
@@ -3950,7 +3950,7 @@
 ],
 "Changes to:": [
 "forms/fill.js:481",
-"forms/fill.js:5202"
+"forms/fill.js:5214"
 ],
 "Changes you have not saved in this page will be lost.": [
 "webmap-assistant.js:427"
@@ -3962,16 +3962,16 @@
 "console.js:43869"
 ],
 "Changing a record from the Inbox:": [
-"forms/fill.js:6000"
+"forms/fill.js:6012"
 ],
 "Changing a record from the Inbox: {0}. Submit sends your changes to it.": [
-"forms/fill.js:6000"
+"forms/fill.js:6012"
 ],
 "Changing a submission:": [
-"forms/fill.js:5998"
+"forms/fill.js:6010"
 ],
 "Changing a submission: {0}. Submit sends your changes to it.": [
-"forms/fill.js:5998"
+"forms/fill.js:6010"
 ],
 "Charcoal": [
 "org-theme.js:72"
@@ -4011,7 +4011,7 @@
 ],
 "Check this answer.": [
 "forms/fill.js:380",
-"forms/fill.js:4232"
+"forms/fill.js:4244"
 ],
 "Check {0} listed above.": [
 "webmap-form.js:720"
@@ -4078,8 +4078,8 @@
 "forms/fill.js:428"
 ],
 "Choices: {0}.": [
-"forms/fill.js:2285",
-"forms/fill.js:3203"
+"forms/fill.js:2289",
+"forms/fill.js:3215"
 ],
 "Choose": [
 "dashboard-designer.js:1340",
@@ -4252,8 +4252,8 @@
 ],
 "Choose an answer above first.": [
 "forms/fill.js:256",
-"forms/fill.js:3222",
-"forms/fill.js:3265"
+"forms/fill.js:3234",
+"forms/fill.js:3277"
 ],
 "Choose an image…": [
 "index.html:1418"
@@ -4293,8 +4293,8 @@
 "experience-core.js:1203"
 ],
 "Choose or take a photo, then draw on it if you need to. The photo can be sent as it is.": [
-"forms/fill.js:4327",
-"forms/fill.js:4418"
+"forms/fill.js:4339",
+"forms/fill.js:4430"
 ],
 "Choose the date to give every undated image.": [
 "console.js:41799"
@@ -4427,8 +4427,8 @@
 ],
 "Clear drawing": [
 "forms/fill.js:258",
-"forms/fill.js:4265",
-"forms/fill.js:4440"
+"forms/fill.js:4277",
+"forms/fill.js:4452"
 ],
 "Clear filters": [
 "index.html:3222"
@@ -4453,15 +4453,15 @@
 ],
 "Clear signature": [
 "forms/fill.js:251",
-"forms/fill.js:4265"
+"forms/fill.js:4277"
 ],
 "Clear the filters": [
 "console.js:16796",
 "webmap.js:2505"
 ],
 "Clear the order": [
-"forms/fill.js:2895",
-"forms/fill.js:2930"
+"forms/fill.js:2907",
+"forms/fill.js:2942"
 ],
 "Clear the profile": [
 "experience.js:2347"
@@ -4668,11 +4668,11 @@
 "console.js:17505"
 ],
 "Code read.": [
-"forms/fill.js:2634",
+"forms/fill.js:2638",
 "forms/fill.js:351"
 ],
 "Code read:": [
-"forms/fill.js:2634",
+"forms/fill.js:2638",
 "forms/fill.js:352"
 ],
 "Collaborate": [
@@ -4780,8 +4780,8 @@
 ],
 "Compare": [
 "forms/fill.js:462",
-"forms/fill.js:5219",
-"forms/fill.js:5966"
+"forms/fill.js:5231",
+"forms/fill.js:5978"
 ],
 "Comparison": [
 "console.js:38832"
@@ -5652,7 +5652,7 @@
 "arcade.js:1406"
 ],
 "Decrease": [
-"forms/fill.js:3429",
+"forms/fill.js:3441",
 "forms/fill.js:409"
 ],
 "Default": [
@@ -6067,7 +6067,7 @@
 "arcade.js:3397"
 ],
 "Dil": [
-"forms/fill.js:528"
+"forms/fill.js:532"
 ],
 "Dimensions": [
 "scene.js:2068"
@@ -6109,7 +6109,7 @@
 "Discard": [
 "console.js:1154",
 "forms/fill.js:268",
-"forms/fill.js:5229"
+"forms/fill.js:5241"
 ],
 "Discard answers": [
 "experience.js:4168"
@@ -6131,16 +6131,16 @@
 ],
 "Discard this draft? It cannot be recovered.": [
 "forms/fill.js:315",
-"forms/fill.js:5432",
-"forms/fill.js:7365"
+"forms/fill.js:5444",
+"forms/fill.js:7460"
 ],
 "Discard this record? It has not been accepted by the server and cannot be recovered.": [
 "forms/fill.js:307",
-"forms/fill.js:5245"
+"forms/fill.js:5257"
 ],
 "Discard this record? It is no longer on the server, and your answers cannot be recovered.": [
 "forms/fill.js:485",
-"forms/fill.js:5231"
+"forms/fill.js:5243"
 ],
 "Discard your changes in the table?": [
 "webmap.js:5946",
@@ -6295,8 +6295,8 @@
 "console.js:17276"
 ],
 "Done drawing": [
-"forms/fill.js:4343",
-"forms/fill.js:4441"
+"forms/fill.js:4355",
+"forms/fill.js:4453"
 ],
 "Done keeps these on the page.": [
 "console.js:21367"
@@ -6384,20 +6384,20 @@
 "console.js:38884"
 ],
 "Downloaded": [
-"forms/fill.js:5901"
+"forms/fill.js:5913"
 ],
 "Downloaded 1 record.": [
-"forms/fill.js:5901"
+"forms/fill.js:5913"
 ],
 "Downloaded {0} records.": [
-"forms/fill.js:5901"
+"forms/fill.js:5913"
 ],
 "Downloaded. Move the file somewhere other than this computer's Downloads folder.": [
 "console.js:34906"
 ],
 "Downloading the records…": [
 "forms/fill.js:450",
-"forms/fill.js:5823"
+"forms/fill.js:5835"
 ],
 "Downloading.": [
 "console.js:38914"
@@ -6411,26 +6411,26 @@
 ],
 "Draft discarded.": [
 "forms/fill.js:316",
-"forms/fill.js:5437",
-"forms/fill.js:7376"
+"forms/fill.js:5449",
+"forms/fill.js:7471"
 ],
 "Draft discarded. The record is shown as stored.": [
 "forms/fill.js:317",
-"forms/fill.js:6603"
+"forms/fill.js:6615"
 ],
 "Draft from": [
-"forms/fill.js:6487"
+"forms/fill.js:6499"
 ],
 "Draft from {0} reopened.": [
-"forms/fill.js:6487"
+"forms/fill.js:6499"
 ],
 "Draft resumed.": [
 "forms/fill.js:319",
-"forms/fill.js:5450"
+"forms/fill.js:5462"
 ],
 "Draft saved on this device.": [
 "forms/fill.js:309",
-"forms/fill.js:5379"
+"forms/fill.js:5391"
 ],
 "Draft, not published": [
 "experience-builder.js:592"
@@ -6447,7 +6447,7 @@
 "forms/fill.js:402"
 ],
 "Drafts,": [
-"forms/fill.js:5409"
+"forms/fill.js:5421"
 ],
 "Drag a widget onto the page, or choose it to add it.": [
 "experience-builder.js:542"
@@ -6502,8 +6502,8 @@
 "experience.js:2347"
 ],
 "Draw on the photo": [
-"forms/fill.js:4329",
-"forms/fill.js:4426"
+"forms/fill.js:4341",
+"forms/fill.js:4438"
 ],
 "Draw only the vendored Natural Earth ground": [
 "view.js:560"
@@ -6534,20 +6534,20 @@
 ],
 "Drawing captured.": [
 "forms/fill.js:259",
-"forms/fill.js:4308"
+"forms/fill.js:4320"
 ],
 "Drawing cleared.": [
 "forms/fill.js:260",
-"forms/fill.js:4313"
+"forms/fill.js:4325"
 ],
 "Drawing cleared. The photo is as it was.": [
-"forms/fill.js:4348",
-"forms/fill.js:4628"
+"forms/fill.js:4360",
+"forms/fill.js:4640"
 ],
 "Drawing needs a mouse, a pen or a finger. It cannot be done with the keyboard alone.": [
 "forms/fill.js:261",
-"forms/fill.js:4269",
-"forms/fill.js:4430"
+"forms/fill.js:4281",
+"forms/fill.js:4442"
 ],
 "Drawing order, top first": [
 "index.html:1864"
@@ -6830,7 +6830,7 @@
 "console.js:2465"
 ],
 "EditDate": [
-"forms/fill.js:5528"
+"forms/fill.js:5540"
 ],
 "Editable": [
 "form-info.js:162",
@@ -6888,7 +6888,7 @@
 "experience-builder.js:390"
 ],
 "Editor": [
-"forms/fill.js:5532"
+"forms/fill.js:5544"
 ],
 "Editors are recorded from now on.": [
 "console.js:21736"
@@ -7045,14 +7045,14 @@
 "form-designer.js:1663"
 ],
 "En az": [
-"forms/fill.js:1667",
-"forms/fill.js:3946"
+"forms/fill.js:1671",
+"forms/fill.js:3958"
 ],
 "En az {0} nokta ekleyin.": [
-"forms/fill.js:1667"
+"forms/fill.js:1671"
 ],
 "En az {0} nokta gerekir.": [
-"forms/fill.js:3946"
+"forms/fill.js:3958"
 ],
 "Enable account": [
 "console.js:16842"
@@ -7143,7 +7143,7 @@
 "experience.js:1423"
 ],
 "Enter a latitude between -90 and 90 and a longitude between -180 and 180.": [
-"forms/fill.js:1656",
+"forms/fill.js:1660",
 "forms/fill.js:237"
 ],
 "Enter a number in {0}.": [
@@ -7158,7 +7158,7 @@
 "experience-core.js:1222"
 ],
 "Enter a web address, such as example.com.": [
-"forms/fill.js:1679",
+"forms/fill.js:1683",
 "forms/fill.js:233"
 ],
 "Enter a whole number of days from 1 to 36,500, or leave the box empty to keep every version.": [
@@ -7166,18 +7166,18 @@
 ],
 "Enter a whole number.": [
 "experience-core.js:1207",
-"forms/fill.js:1651",
+"forms/fill.js:1655",
 "forms/fill.js:235"
 ],
 "Enter a year and a week number that exists.": [
-"forms/fill.js:1670",
+"forms/fill.js:1674",
 "forms/fill.js:405"
 ],
 "Enter an address that starts with https://.": [
 "experience.js:2208"
 ],
 "Enter an email address, such as name@example.com.": [
-"forms/fill.js:1678",
+"forms/fill.js:1682",
 "forms/fill.js:232"
 ],
 "Enter an expression, such as (B4 - B3) / (B4 + B3).": [
@@ -7210,7 +7210,7 @@
 "console.js:35142"
 ],
 "Enter the date as well.": [
-"forms/fill.js:1642",
+"forms/fill.js:1646",
 "forms/fill.js:243"
 ],
 "Enter the destination, or choose it on the map.": [
@@ -8297,7 +8297,7 @@
 "analysis.js:277"
 ],
 "For example:": [
-"forms/fill.js:3393",
+"forms/fill.js:3405",
 "forms/fill.js:407"
 ],
 "For how many minutes": [
@@ -8344,16 +8344,16 @@
 "index.html:3294"
 ],
 "Form expression failed:": [
-"forms/fill.js:1486"
+"forms/fill.js:1490"
 ],
 "Form expression failed: {0} —": [
-"forms/fill.js:1486"
+"forms/fill.js:1490"
 ],
 "Form helper": [
 "assistant-settings.js:23"
 ],
 "Form scripts": [
-"forms/fill.js:1109",
+"forms/fill.js:1113",
 "forms/script-sandbox.html:6"
 ],
 "Form settings": [
@@ -8371,7 +8371,7 @@
 "webmap-form.js:154"
 ],
 "Forma geç": [
-"forms/fill.js:526"
+"forms/fill.js:530"
 ],
 "Format": [
 "console.js:20443",
@@ -8399,7 +8399,7 @@
 ],
 "Forms on this device": [
 "forms/fill.js:273",
-"forms/fill.js:7199"
+"forms/fill.js:7273"
 ],
 "Forms people fill in, online or offline, and the answers they send.": [
 "app-galleries.js:22"
@@ -8544,13 +8544,13 @@
 ],
 "Gelen kutusu": [
 "forms/fill.js:432",
-"forms/fill.js:534"
+"forms/fill.js:538"
 ],
 "Gelen kutusu yenilenemedi:": [
 "forms/fill.js:454"
 ],
 "Gelen kutusu,": [
-"forms/fill.js:5930"
+"forms/fill.js:5942"
 ],
 "General": [
 "console.js:11939",
@@ -8656,7 +8656,7 @@
 "forms/fill.js:402"
 ],
 "Geri al": [
-"forms/fill.js:4342"
+"forms/fill.js:4354"
 ],
 "German": [
 "console.js:42136"
@@ -8694,10 +8694,10 @@
 ],
 "Giden kutusu": [
 "forms/fill.js:402",
-"forms/fill.js:532"
+"forms/fill.js:536"
 ],
 "Giden kutusu, bekleyen": [
-"forms/fill.js:5189"
+"forms/fill.js:5201"
 ],
 "Give": [
 "console.js:7742"
@@ -8826,8 +8826,8 @@
 "webmap-popup-designer.js:466"
 ],
 "Go to Studio": [
-"forms/fill.js:2892",
-"forms/fill.js:7322"
+"forms/fill.js:2904",
+"forms/fill.js:7417"
 ],
 "Go to element {0}": [
 "webmap-popup-designer.js:466"
@@ -9557,7 +9557,7 @@
 ],
 "If this form is shared with your organization, sign in and open this link again.": [
 "forms/fill.js:495",
-"forms/fill.js:7339"
+"forms/fill.js:7434"
 ],
 "If this mentions a network or certificate": [
 "map.js:626"
@@ -9567,7 +9567,7 @@
 ],
 "If this record is shared with your organization, sign in and open this link again.": [
 "forms/fill.js:395",
-"forms/fill.js:6509"
+"forms/fill.js:6521"
 ],
 "If you do not set it up here, you will be asked to at your next sign-in.": [
 "console.js:17529"
@@ -9729,7 +9729,7 @@
 "console.js:39895"
 ],
 "Inbox,": [
-"forms/fill.js:5930"
+"forms/fill.js:5942"
 ],
 "Included while the catalog has a geoprocessing task.": [
 "mcp-catalog-studio.js:383"
@@ -9742,7 +9742,7 @@
 "console.js:3292"
 ],
 "Increase": [
-"forms/fill.js:3430",
+"forms/fill.js:3442",
 "forms/fill.js:408"
 ],
 "Index": [
@@ -10027,7 +10027,7 @@
 ],
 "It is no longer on the server. Your answers are kept in the Outbox.": [
 "forms/fill.js:478",
-"forms/fill.js:6346"
+"forms/fill.js:6358"
 ],
 "It is not published yet. When it is, sharing it makes a view of its layers that only adds records, so people can send answers without seeing anyone else's.": [
 "console.js:39823"
@@ -10144,11 +10144,11 @@
 "console.js:37011"
 ],
 "It was changed on": [
-"forms/fill.js:6272"
+"forms/fill.js:6284"
 ],
 "It was changed on the server again. Compare once more.": [
 "forms/fill.js:477",
-"forms/fill.js:6345"
+"forms/fill.js:6357"
 ],
 "It was cut off at its length limit.": [
 "assistant-help.js:30"
@@ -10158,7 +10158,7 @@
 ],
 "It was started in an earlier version of the form; answers to questions that no longer exist were left out.": [
 "forms/fill.js:320",
-"forms/fill.js:5450"
+"forms/fill.js:5462"
 ],
 "It was the latter for an afternoon, which is also the id of the number box in the Classify row -- getElementById returns the first, so every \"12 of 256\" this code wrote went into an input's textContent, where nothing renders it.": [
 "console.js:12025"
@@ -10459,7 +10459,7 @@
 "console.js:29827"
 ],
 "Kalem rengi": [
-"forms/fill.js:4332"
+"forms/fill.js:4344"
 ],
 "Kamera önizlemesi": [
 "forms/fill.js:348"
@@ -10512,7 +10512,7 @@
 ],
 "Keep mine sends the answers you changed; answers changed only on the server stay as the server has them. Use the server’s keeps the server’s answer wherever the server changed it; your changes to the other answers, and new rows and pictures, are still sent.": [
 "forms/fill.js:493",
-"forms/fill.js:6302"
+"forms/fill.js:6314"
 ],
 "Keep old versions for:": [
 "console.js:11697"
@@ -10550,7 +10550,7 @@
 ],
 "Keep the server’s answers where the server changed them? Your changes to the other answers are still sent.": [
 "forms/fill.js:469",
-"forms/fill.js:6319"
+"forms/fill.js:6331"
 ],
 "Keep them somewhere other than the phone: a password manager, or printed and put away.": [
 "console.js:34863"
@@ -10563,8 +10563,8 @@
 "analysis.js:277"
 ],
 "Keep this order": [
-"forms/fill.js:2894",
-"forms/fill.js:2929"
+"forms/fill.js:2906",
+"forms/fill.js:2941"
 ],
 "Keep warm": [
 "console.js:12844",
@@ -10572,7 +10572,7 @@
 ],
 "Keeping the server’s version…": [
 "forms/fill.js:471",
-"forms/fill.js:6337"
+"forms/fill.js:6349"
 ],
 "Keeping warm…": [
 "console.js:23026"
@@ -10675,10 +10675,10 @@
 "forms/fill.js:351"
 ],
 "Konum": [
-"forms/fill.js:1661"
+"forms/fill.js:1665"
 ],
 "Konum bulundu,": [
-"forms/fill.js:3646"
+"forms/fill.js:3658"
 ],
 "Konum izni verilmedi.": [
 "forms/fill.js:248"
@@ -10738,7 +10738,7 @@
 "Language": [
 "console.js:42192",
 "forms/fill.html:31",
-"forms/fill.js:528"
+"forms/fill.js:532"
 ],
 "Language and number format": [
 "index.html:1346",
@@ -10778,7 +10778,7 @@
 "Last changed": [
 "app-galleries.js:251",
 "console.js:39278",
-"forms/fill.js:5953"
+"forms/fill.js:5965"
 ],
 "Last day": [
 "index.html:2082"
@@ -10799,8 +10799,8 @@
 "index.html:2081"
 ],
 "Last line undone.": [
-"forms/fill.js:4347",
-"forms/fill.js:4622"
+"forms/fill.js:4359",
+"forms/fill.js:4634"
 ],
 "Last login": [
 "console.js:17761",
@@ -10823,7 +10823,7 @@
 "console.js:36509"
 ],
 "Last refreshed": [
-"forms/fill.js:5932"
+"forms/fill.js:5944"
 ],
 "Last renewed {0}.": [
 "console.js:22858"
@@ -10855,7 +10855,7 @@
 "Latitude": [
 "console.js:39283",
 "forms/fill.js:240",
-"forms/fill.js:3665"
+"forms/fill.js:3677"
 ],
 "Latitude and longitude": [
 "experience-core.js:408",
@@ -11266,7 +11266,7 @@
 ],
 "Loading the choices…": [
 "forms/fill.js:415",
-"forms/fill.js:926"
+"forms/fill.js:930"
 ],
 "Loading the dashboard…": [
 "dashboard.html:83",
@@ -11325,10 +11325,10 @@
 "form-designer.js:78"
 ],
 "Location found, accurate to": [
-"forms/fill.js:3646"
+"forms/fill.js:3658"
 ],
 "Location found, accurate to {0} m.": [
-"forms/fill.js:3646"
+"forms/fill.js:3658"
 ],
 "Location list": [
 "form-designer.js:1418",
@@ -11337,7 +11337,7 @@
 ],
 "Location permission was refused.": [
 "forms/fill.js:248",
-"forms/fill.js:3614"
+"forms/fill.js:3626"
 ],
 "Locator": [
 "console.js:10481",
@@ -11375,12 +11375,12 @@
 ],
 "Longest recording:": [
 "forms/fill.js:365",
-"forms/fill.js:4099"
+"forms/fill.js:4111"
 ],
 "Longitude": [
 "console.js:39283",
 "forms/fill.js:245",
-"forms/fill.js:3666"
+"forms/fill.js:3678"
 ],
 "Look": [
 "scene.js:442",
@@ -11396,9 +11396,9 @@
 "mcp-catalog-studio.js:28"
 ],
 "Looking this up…": [
-"forms/fill.js:2136",
+"forms/fill.js:2140",
 "forms/fill.js:419",
-"forms/fill.js:985"
+"forms/fill.js:989"
 ],
 "Lost contact with the job. It may still finish; look in My content in a few minutes.": [
 "raster-save.js:619"
@@ -11702,11 +11702,11 @@
 ],
 "Map of the point. Use the boxes below to type it.": [
 "forms/fill.js:297",
-"forms/fill.js:3743"
+"forms/fill.js:3755"
 ],
 "Map of the points. Use the boxes below to type them.": [
 "forms/fill.js:298",
-"forms/fill.js:3743"
+"forms/fill.js:3755"
 ],
 "Map of the stream's tracks": [
 "stream.html:160"
@@ -11812,7 +11812,7 @@
 "dashboard-designer.js:1341"
 ],
 "Mavi": [
-"forms/fill.js:4336"
+"forms/fill.js:4348"
 ],
 "Max": [
 "analysis.js:227",
@@ -11886,8 +11886,8 @@
 ],
 "Medium": [
 "experience-builder.js:530",
-"forms/fill.js:4340",
-"forms/fill.js:4359"
+"forms/fill.js:4352",
+"forms/fill.js:4371"
 ],
 "Medium screens": [
 "experience-builder.js:901"
@@ -12062,7 +12062,7 @@
 ],
 "Microphone permission was refused. Choose a recording instead.": [
 "forms/fill.js:372",
-"forms/fill.js:4164"
+"forms/fill.js:4176"
 ],
 "Microsoft Excel": [
 "console.js:36101"
@@ -12169,7 +12169,7 @@
 "app-galleries.js:446"
 ],
 "More help": [
-"forms/fill.js:2204",
+"forms/fill.js:2208",
 "forms/fill.js:323"
 ],
 "More than one place matches stop no. {0}. Choose one.": [
@@ -12252,16 +12252,16 @@
 ],
 "Move {0} down": [
 "experience-builder.js:413",
-"forms/fill.js:2897",
-"forms/fill.js:2992"
+"forms/fill.js:2909",
+"forms/fill.js:3004"
 ],
 "Move {0} item{1}": [
 "console.js:6397"
 ],
 "Move {0} up": [
 "experience-builder.js:412",
-"forms/fill.js:2896",
-"forms/fill.js:2990"
+"forms/fill.js:2908",
+"forms/fill.js:3002"
 ],
 "Move “{0}”": [
 "console.js:41228",
@@ -12674,11 +12674,11 @@
 ],
 "New form started. The earlier draft is kept on this device.": [
 "forms/fill.js:322",
-"forms/fill.js:7361"
+"forms/fill.js:7456"
 ],
 "New form started. The earlier draft is kept under Drafts.": [
 "forms/fill.js:321",
-"forms/fill.js:7361"
+"forms/fill.js:7456"
 ],
 "New group": [
 "console.js:558",
@@ -12787,7 +12787,7 @@
 "webmap-form.js:388"
 ],
 "No Inbox layer for": [
-"forms/fill.js:4884"
+"forms/fill.js:4896"
 ],
 "No account? What this server shares publicly is in its": [
 "index.html:445"
@@ -12799,8 +12799,8 @@
 "experience.js:4285"
 ],
 "No addresses match. What you typed is kept as the answer.": [
-"forms/fill.js:2279",
-"forms/fill.js:2366"
+"forms/fill.js:2283",
+"forms/fill.js:2370"
 ],
 "No answer": [
 "console.js:27265"
@@ -12846,7 +12846,7 @@
 "webmap.js:6724"
 ],
 "No camera was found. Type the code instead.": [
-"forms/fill.js:2627",
+"forms/fill.js:2631",
 "forms/fill.js:357"
 ],
 "No ceiling, but a service account still never administers, creates, shares or publishes.": [
@@ -12859,7 +12859,7 @@
 "console.js:20717"
 ],
 "No choices match.": [
-"forms/fill.js:3202",
+"forms/fill.js:3214",
 "forms/fill.js:414"
 ],
 "No class matches": [
@@ -12928,7 +12928,7 @@
 ],
 "No drafts for this form.": [
 "forms/fill.js:311",
-"forms/fill.js:5412"
+"forms/fill.js:5424"
 ],
 "No elements yet. Add one.": [
 "webmap-popup-designer.js:444"
@@ -12995,7 +12995,7 @@
 ],
 "No form has been downloaded for offline use. Open a form from its link first.": [
 "forms/fill.js:274",
-"forms/fill.js:7201"
+"forms/fill.js:7275"
 ],
 "No form is among your favorites. Add one with the star on its card.": [
 "app-galleries.js:26"
@@ -13089,8 +13089,8 @@
 "experience-builder.js:1760"
 ],
 "No layer for": [
-"forms/fill.js:4881",
-"forms/fill.js:4884"
+"forms/fill.js:4893",
+"forms/fill.js:4896"
 ],
 "No layer is chosen for the records this form opens yet.": [
 "experience.js:4028"
@@ -13155,12 +13155,12 @@
 ],
 "No longer on the server.": [
 "forms/fill.js:458",
-"forms/fill.js:5159",
-"forms/fill.js:5955"
+"forms/fill.js:5171",
+"forms/fill.js:5967"
 ],
 "No longer on the server. Your answers are kept here: show them to copy them.": [
 "forms/fill.js:483",
-"forms/fill.js:5206"
+"forms/fill.js:5218"
 ],
 "No longer on this server: untick it to save.": [
 "console.js:28817"
@@ -13204,7 +13204,7 @@
 ],
 "No microphone was found. Choose a recording instead.": [
 "forms/fill.js:373",
-"forms/fill.js:4165"
+"forms/fill.js:4177"
 ],
 "No network analysis service is published yet: Content › New item › Network analysis service makes one.": [
 "network-studio.js:546"
@@ -13265,11 +13265,11 @@
 ],
 "No record matches the search.": [
 "forms/fill.js:457",
-"forms/fill.js:5946"
+"forms/fill.js:5958"
 ],
 "No records on this device.": [
 "forms/fill.js:456",
-"forms/fill.js:5945"
+"forms/fill.js:5957"
 ],
 "No related records{0}.": [
 "form-related.js:113",
@@ -13537,12 +13537,12 @@
 "scene.js:488"
 ],
 "Nokta": [
-"forms/fill.js:3882",
 "forms/fill.js:3894",
-"forms/fill.js:3908"
+"forms/fill.js:3906",
+"forms/fill.js:3920"
 ],
 "Nokta {0} eklendi.": [
-"forms/fill.js:3894"
+"forms/fill.js:3906"
 ],
 "Noktalar": [
 "forms/fill.js:302"
@@ -13628,7 +13628,7 @@
 ],
 "Not a part of the page that can be hidden:": [
 "forms/fill.js:326",
-"forms/fill.js:6637"
+"forms/fill.js:6649"
 ],
 "Not added: drop it on the page.": [
 "experience-builder.js:1146"
@@ -13657,8 +13657,8 @@
 "console.js:39282"
 ],
 "Not answered yet. Move a choice, or press Keep this order.": [
-"forms/fill.js:2898",
-"forms/fill.js:3114"
+"forms/fill.js:2910",
+"forms/fill.js:3126"
 ],
 "Not applied:": [
 "webmap-form.js:140"
@@ -13877,8 +13877,8 @@
 ],
 "Not one of this question’s choices:": [
 "forms/fill.js:335",
-"forms/fill.js:6730",
-"forms/fill.js:6740"
+"forms/fill.js:6804",
+"forms/fill.js:6814"
 ],
 "Not published": [
 "app-galleries.js:370",
@@ -14048,18 +14048,18 @@
 ],
 "Not sent": [
 "forms/fill.js:271",
-"forms/fill.js:6921"
+"forms/fill.js:6995"
 ],
 "Not sent yet: the record was changed on the server since you downloaded it. Your changes are kept in the Outbox.": [
 "forms/fill.js:487",
-"forms/fill.js:6893"
+"forms/fill.js:6967"
 ],
 "Not sent: see {0}.": [
 "raster-save.js:574"
 ],
 "Not sent: the record is no longer on the server. Your answers are kept on this device, in the Outbox, to read and copy.": [
 "forms/fill.js:488",
-"forms/fill.js:6897"
+"forms/fill.js:6971"
 ],
 "Not sent: {0}": [
 "raster-save.js:205",
@@ -14121,15 +14121,15 @@
 "console.js:6462"
 ],
 "NotAllowedError": [
-"forms/fill.js:2598",
-"forms/fill.js:4164"
+"forms/fill.js:2602",
+"forms/fill.js:4176"
 ],
 "NotBuiltFunction": [
 "arcade.js:38"
 ],
 "NotFoundError": [
-"forms/fill.js:2599",
-"forms/fill.js:4165"
+"forms/fill.js:2603",
+"forms/fill.js:4177"
 ],
 "Notations shown": [
 "experience-builder.js:1300"
@@ -14167,7 +14167,7 @@
 ],
 "Nothing downloaded to this device yet. Refresh to download the records.": [
 "forms/fill.js:455",
-"forms/fill.js:5933"
+"forms/fill.js:5945"
 ],
 "Nothing drew": [
 "console.js:11035"
@@ -14270,7 +14270,7 @@
 ],
 "Nothing is waiting to be sent.": [
 "forms/fill.js:272",
-"forms/fill.js:5193"
+"forms/fill.js:5205"
 ],
 "Nothing is wrong — the server reads it, and": [
 "console.js:15438"
@@ -14323,7 +14323,7 @@
 "webmap-form.js:851"
 ],
 "Nothing to calculate yet: answer the questions it uses first.": [
-"forms/fill.js:2105",
+"forms/fill.js:2109",
 "forms/fill.js:257"
 ],
 "Nothing to download": [
@@ -14353,7 +14353,7 @@
 ],
 "Nothing was found for this answer.": [
 "forms/fill.js:424",
-"forms/fill.js:989"
+"forms/fill.js:993"
 ],
 "Nothing was found for “{0}”.": [
 "locator-studio.js:102"
@@ -14363,7 +14363,7 @@
 ],
 "Nothing was recorded.": [
 "forms/fill.js:371",
-"forms/fill.js:4145"
+"forms/fill.js:4157"
 ],
 "Nothing was removed and no id was renamed.": [
 "console.js:19518"
@@ -14585,12 +14585,12 @@
 "dashboard-designer.js:1959"
 ],
 "On the server": [
-"forms/fill.js:2006",
+"forms/fill.js:2010",
 "forms/fill.js:446",
-"forms/fill.js:6282"
+"forms/fill.js:6294"
 ],
 "On the server; cannot be changed here": [
-"forms/fill.js:2006",
+"forms/fill.js:2010",
 "forms/fill.js:447"
 ],
 "On this page": [
@@ -14666,15 +14666,15 @@
 "dashboard-designer.js:465"
 ],
 "One address found.": [
-"forms/fill.js:2280",
-"forms/fill.js:2367"
+"forms/fill.js:2284",
+"forms/fill.js:2371"
 ],
 "One answer differs.": [
-"forms/fill.js:6297"
+"forms/fill.js:6309"
 ],
 "One answer needs attention": [
 "forms/fill.js:239",
-"forms/fill.js:4752"
+"forms/fill.js:4764"
 ],
 "One area per distance, for all features together": [
 "analysis.js:242"
@@ -14695,8 +14695,8 @@
 "form-designer.js:2012"
 ],
 "One choice.": [
-"forms/fill.js:2284",
-"forms/fill.js:3203"
+"forms/fill.js:2288",
+"forms/fill.js:3215"
 ],
 "One color": [
 "webmap.js:1482"
@@ -14754,7 +14754,7 @@
 "console.js:22687"
 ],
 "One more is kept on this device: it is no longer on the server, or its change is waiting.": [
-"forms/fill.js:5907"
+"forms/fill.js:5919"
 ],
 "One number: a count, a sum or an average": [
 "dashboard-designer.js:221"
@@ -14874,7 +14874,7 @@
 "experience.js:2164"
 ],
 "Only the first 100 are listed; keep typing to narrow them.": [
-"forms/fill.js:3204",
+"forms/fill.js:3216",
 "forms/fill.js:427"
 ],
 "Only the first {0} are listed: add a word to narrow them.": [
@@ -15037,7 +15037,7 @@
 ],
 "Open its form to compare.": [
 "forms/fill.js:484",
-"forms/fill.js:5223"
+"forms/fill.js:5235"
 ],
 "Open its item page": [
 "network-studio.js:325"
@@ -15058,7 +15058,7 @@
 ],
 "Open now": [
 "forms/fill.js:312",
-"forms/fill.js:5417"
+"forms/fill.js:5429"
 ],
 "Open submission number {0}": [
 "console.js:39102"
@@ -15146,17 +15146,17 @@
 "Opened from this device; the server could not be reached.": [
 "forms/fill.html:85",
 "forms/fill.js:305",
-"forms/fill.js:7470"
+"forms/fill.js:7565"
 ],
 "Opened in a new tab.": [
 "experience-builder.js:1859"
 ],
 "Opening a record needs objectId= or globalId= beside it.": [
 "forms/fill.js:388",
-"forms/fill.js:6672"
+"forms/fill.js:6703"
 ],
 "Opening the camera…": [
-"forms/fill.js:2583",
+"forms/fill.js:2587",
 "forms/fill.js:349"
 ],
 "Opening the job…": [
@@ -15164,12 +15164,12 @@
 ],
 "Opening the microphone…": [
 "forms/fill.js:366",
-"forms/fill.js:4121"
+"forms/fill.js:4133"
 ],
 "Opening the photo…": [
-"forms/fill.js:4344",
-"forms/fill.js:4513",
-"forms/fill.js:4567"
+"forms/fill.js:4356",
+"forms/fill.js:4525",
+"forms/fill.js:4579"
 ],
 "Opening {0}…": [
 "scene.js:2365"
@@ -15270,7 +15270,7 @@
 "console.js:1318"
 ],
 "Orta": [
-"forms/fill.js:4340"
+"forms/fill.js:4352"
 ],
 "Other": [
 "console.js:38323",
@@ -15310,7 +15310,7 @@
 "forms/fill.js:402"
 ],
 "Outbox,": [
-"forms/fill.js:5189"
+"forms/fill.js:5201"
 ],
 "Outcome": [
 "console.js:30988"
@@ -15329,10 +15329,10 @@
 ],
 "Outside the range this question allows.": [
 "forms/fill.js:333",
-"forms/fill.js:6722"
+"forms/fill.js:6796"
 ],
 "OverconstrainedError": [
-"forms/fill.js:2599"
+"forms/fill.js:2603"
 ],
 "Overlaps": [
 "arcade.js:3394",
@@ -15426,7 +15426,7 @@
 "index.html:1790"
 ],
 "Page {0} of": [
-"forms/fill.js:4712"
+"forms/fill.js:4724"
 ],
 "Page {0} of {1}": [
 "experience.js:931"
@@ -15484,7 +15484,7 @@
 "console.js:11939"
 ],
 "Part of the record was refused by the server and it is kept in the Outbox:": [
-"forms/fill.js:6911"
+"forms/fill.js:6985"
 ],
 "Participants": [
 "console.js:38614"
@@ -15572,12 +15572,12 @@
 "index.html:4312"
 ],
 "Pen colour": [
-"forms/fill.js:4332",
-"forms/fill.js:4445"
+"forms/fill.js:4344",
+"forms/fill.js:4457"
 ],
 "Pen width": [
-"forms/fill.js:4333",
-"forms/fill.js:4446"
+"forms/fill.js:4345",
+"forms/fill.js:4458"
 ],
 "People can add features but can't see, change or delete any. Use it for public surveys.": [
 "console.js:40684"
@@ -15610,12 +15610,12 @@
 "experience-builder.js:906"
 ],
 "Photo attached. You can draw on it, or leave it as it is.": [
-"forms/fill.js:4345",
-"forms/fill.js:4534"
+"forms/fill.js:4357",
+"forms/fill.js:4546"
 ],
 "Photo removed.": [
-"forms/fill.js:4351",
-"forms/fill.js:4583"
+"forms/fill.js:4363",
+"forms/fill.js:4595"
 ],
 "Photo saved.": [
 "console.js:17841"
@@ -15647,7 +15647,7 @@
 "console.js:36269"
 ],
 "Picture not available:": [
-"forms/fill.js:1320",
+"forms/fill.js:1324",
 "forms/fill.js:345"
 ],
 "Pie": [
@@ -15715,7 +15715,7 @@
 "locator-studio.js:356"
 ],
 "Point placed on the map.": [
-"forms/fill.js:3658"
+"forms/fill.js:3670"
 ],
 "Point removed.": [
 "experience.js:1327",
@@ -15726,14 +15726,14 @@
 "webmap.js:5453"
 ],
 "Point the camera at the code.": [
-"forms/fill.js:2593",
+"forms/fill.js:2597",
 "forms/fill.js:350"
 ],
 "Point {0} added, accurate to {1} m.": [
-"forms/fill.js:3883"
+"forms/fill.js:3895"
 ],
 "Point {0} added.": [
-"forms/fill.js:3894"
+"forms/fill.js:3906"
 ],
 "Point {0} added. Press Shift+Enter on the map, or Finish, to end.": [
 "experience.js:1285",
@@ -15747,7 +15747,7 @@
 "webmap.js:5453"
 ],
 "Point {0} removed.": [
-"forms/fill.js:3939"
+"forms/fill.js:3951"
 ],
 "PointToCoordinate": [
 "arcade.js:3177",
@@ -15760,7 +15760,7 @@
 "Points": [
 "console.js:14997",
 "forms/fill.js:302",
-"forms/fill.js:3865"
+"forms/fill.js:3877"
 ],
 "Polish": [
 "console.js:42137"
@@ -16417,10 +16417,10 @@
 "view.js:1231"
 ],
 "Reading a submission:": [
-"forms/fill.js:5995"
+"forms/fill.js:6007"
 ],
 "Reading a submission: {0}. Its answers cannot be changed here.": [
-"forms/fill.js:5995"
+"forms/fill.js:6007"
 ],
 "Reading feature {0}…": [
 "console.js:20729",
@@ -16697,23 +16697,23 @@
 ],
 "Record": [
 "forms/fill.js:363",
-"forms/fill.js:4102",
-"forms/fill.js:5202"
+"forms/fill.js:4114",
+"forms/fill.js:5214"
 ],
 "Record name": [
 "form-designer.js:1652"
 ],
 "Record opened from the Inbox.": [
 "forms/fill.js:465",
-"forms/fill.js:6029"
+"forms/fill.js:6041"
 ],
 "Record opened to read. Nothing can be changed.": [
 "forms/fill.js:397",
-"forms/fill.js:6608"
+"forms/fill.js:6620"
 ],
 "Record opened.": [
 "forms/fill.js:396",
-"forms/fill.js:6608"
+"forms/fill.js:6620"
 ],
 "Record who creates and edits each feature of {0}? The columns created_user, created_date,": [
 "console.js:21726"
@@ -16737,35 +16737,35 @@
 ],
 "Recording needs the form to be opened at an https address. Choose a recording instead.": [
 "forms/fill.js:376",
-"forms/fill.js:4095"
+"forms/fill.js:4107"
 ],
 "Recording not available:": [
 "forms/fill.js:377",
-"forms/fill.js:4191"
+"forms/fill.js:4203"
 ],
 "Recording saved.": [
 "forms/fill.js:368",
-"forms/fill.js:4143"
+"forms/fill.js:4155"
 ],
 "Recording stopped at the time limit and saved.": [
 "forms/fill.js:369",
-"forms/fill.js:4142"
+"forms/fill.js:4154"
 ],
 "Recording stopped because the page was left, and saved.": [
 "forms/fill.js:370",
-"forms/fill.js:4143"
+"forms/fill.js:4155"
 ],
 "Recording who created and edited each feature is switched on in": [
 "console.js:12600"
 ],
 "Recording. Press Stop recording to finish.": [
 "forms/fill.js:367",
-"forms/fill.js:4160"
+"forms/fill.js:4172"
 ],
 "Recording:": [
 "forms/fill.js:378",
-"forms/fill.js:4019",
-"forms/fill.js:4195"
+"forms/fill.js:4031",
+"forms/fill.js:4207"
 ],
 "Records": [
 "console.js:12576"
@@ -16815,8 +16815,8 @@
 ],
 "Red": [
 "console.js:42702",
-"forms/fill.js:4334",
-"forms/fill.js:4358"
+"forms/fill.js:4346",
+"forms/fill.js:4370"
 ],
 "Red band": [
 "console.js:42705",
@@ -16881,7 +16881,7 @@
 "console.js:31161"
 ],
 "Refused by the server:": [
-"forms/fill.js:5203"
+"forms/fill.js:5215"
 ],
 "Refused — {0}": [
 "console.js:18320"
@@ -17017,7 +17017,7 @@
 ],
 "Remove last point": [
 "forms/fill.js:266",
-"forms/fill.js:3868"
+"forms/fill.js:3880"
 ],
 "Remove layer": [
 "scene.js:433"
@@ -17038,12 +17038,12 @@
 "index.html:2226"
 ],
 "Remove photo": [
-"forms/fill.js:4330",
-"forms/fill.js:4427",
+"forms/fill.js:4342",
+"forms/fill.js:4439",
 "index.html:3437"
 ],
 "Remove point": [
-"forms/fill.js:3930"
+"forms/fill.js:3942"
 ],
 "Remove task settings": [
 "console.js:7235"
@@ -17145,7 +17145,7 @@
 "console.js:46376"
 ],
 "Remove {0} {1} and its answers?": [
-"forms/fill.js:2015"
+"forms/fill.js:2019"
 ],
 "Remove {0}'s second factor?\\n\\nThey will sign in with their password alone until they set one": [
 "console.js:17667"
@@ -17173,7 +17173,7 @@
 ],
 "Remove:": [
 "forms/fill.js:382",
-"forms/fill.js:4022"
+"forms/fill.js:4034"
 ],
 "Removed": [
 "console.js:27875",
@@ -17363,7 +17363,7 @@
 ],
 "Required, but left empty because it needed a connection:": [
 "forms/fill.js:420",
-"forms/fill.js:5214"
+"forms/fill.js:5226"
 ],
 "Required: {0}": [
 "console.js:2232"
@@ -17825,24 +17825,24 @@
 ],
 "Saved for offline use": [
 "forms/fill.js:281",
-"forms/fill.js:7182"
+"forms/fill.js:7256"
 ],
 "Saved from the card; the table still has unsaved changes.": [
 "webmap.js:5533"
 ],
 "Saved on this device": [
 "forms/fill.js:277",
-"forms/fill.js:7071"
+"forms/fill.js:7145"
 ],
 "Saved on this device. It will be sent when you are back online.": [
 "forms/fill.js:278",
-"forms/fill.js:6347",
-"forms/fill.js:6881"
+"forms/fill.js:6359",
+"forms/fill.js:6955"
 ],
 "Saved on this device. Sign in, then send it from the Outbox.": [
 "forms/fill.js:279",
-"forms/fill.js:6348",
-"forms/fill.js:6901"
+"forms/fill.js:6360",
+"forms/fill.js:6975"
 ],
 "Saved order: {0}. Saving changes it to: {1}.": [
 "locator-order.js:39"
@@ -18024,7 +18024,7 @@
 ],
 "Saving the form on this device…": [
 "forms/fill.js:280",
-"forms/fill.js:7177"
+"forms/fill.js:7251"
 ],
 "Saving the map keeps its bookmarks.": [
 "webmap.js:6724"
@@ -18047,10 +18047,10 @@
 "app-galleries.js:545"
 ],
 "Sayfa": [
-"forms/fill.js:4712"
+"forms/fill.js:4724"
 ],
 "Sayfa {0} /": [
-"forms/fill.js:4712"
+"forms/fill.js:4724"
 ],
 "Says": [
 "assistant-settings.js:389"
@@ -18063,11 +18063,11 @@
 "webmap.js:6643"
 ],
 "Scan": [
-"forms/fill.js:2529",
+"forms/fill.js:2533",
 "forms/fill.js:346"
 ],
 "Scan cancelled.": [
-"forms/fill.js:2644",
+"forms/fill.js:2648",
 "forms/fill.js:353"
 ],
 "Scan it with a phone's camera to open this experience there.": [
@@ -18077,11 +18077,11 @@
 "console.js:34771"
 ],
 "Scanning needs the form to be opened at an https address. Type the code instead.": [
-"forms/fill.js:2538",
+"forms/fill.js:2542",
 "forms/fill.js:361"
 ],
 "Scanning stopped because the page was left.": [
-"forms/fill.js:2647",
+"forms/fill.js:2651",
 "forms/fill.js:354"
 ],
 "Scene": [
@@ -18301,8 +18301,8 @@
 "index.html:2865"
 ],
 "SecurityError": [
-"forms/fill.js:2598",
-"forms/fill.js:4164"
+"forms/fill.js:2602",
+"forms/fill.js:4176"
 ],
 "See, add, change and delete — only rows that match the filter.": [
 "console.js:40682"
@@ -18426,7 +18426,7 @@
 ],
 "Sending your version again…": [
 "forms/fill.js:470",
-"forms/fill.js:6337"
+"forms/fill.js:6349"
 ],
 "Sending {0}…": [
 "console.js:37049",
@@ -18436,7 +18436,7 @@
 "Sending…": [
 "console.js:44545",
 "forms/fill.js:276",
-"forms/fill.js:5113"
+"forms/fill.js:5125"
 ],
 "Sends to {0}": [
 "assistant-settings.js:158"
@@ -18901,8 +18901,8 @@
 ],
 "Show answers": [
 "forms/fill.js:461",
-"forms/fill.js:5227",
-"forms/fill.js:5962"
+"forms/fill.js:5239",
+"forms/fill.js:5974"
 ],
 "Show as a table": [
 "console.js:38716",
@@ -19153,12 +19153,16 @@
 "Sign in to analyze: a result is a hosted layer of your own.": [
 "webmap.js:3348"
 ],
+"Sign in to fill in this form": [
+"forms/fill.js:2901",
+"forms/fill.js:7391"
+],
 "Sign in to open": [
 "console.js:35382"
 ],
 "Sign in to refresh the Inbox.": [
 "forms/fill.js:453",
-"forms/fill.js:5913"
+"forms/fill.js:5925"
 ],
 "Sign in to search {0}.": [
 "experience.js:2296"
@@ -19168,7 +19172,7 @@
 ],
 "Sign in to send this record.": [
 "forms/fill.js:285",
-"forms/fill.js:5172"
+"forms/fill.js:5184"
 ],
 "Sign in to {0}": [
 "console.js:43809"
@@ -19205,11 +19209,11 @@
 ],
 "Signature captured.": [
 "forms/fill.js:252",
-"forms/fill.js:4308"
+"forms/fill.js:4320"
 ],
 "Signature cleared.": [
 "forms/fill.js:253",
-"forms/fill.js:4313"
+"forms/fill.js:4325"
 ],
 "Signed in as": [
 "console.js:35485"
@@ -19304,7 +19308,7 @@
 "scene.js:444"
 ],
 "Siyah": [
-"forms/fill.js:4337"
+"forms/fill.js:4349"
 ],
 "Size": [
 "console.js:22162",
@@ -19352,7 +19356,7 @@
 ],
 "Skip to the form": [
 "forms/fill.html:23",
-"forms/fill.js:526"
+"forms/fill.js:530"
 ],
 "Skipped: {0}": [
 "console.js:38107"
@@ -19477,7 +19481,7 @@
 "console.js:40295"
 ],
 "Son yenileme:": [
-"forms/fill.js:5932"
+"forms/fill.js:5944"
 ],
 "Sort": [
 "arcade.js:1711",
@@ -19847,7 +19851,7 @@
 "Stop recording": [
 "console.js:11589",
 "forms/fill.js:364",
-"forms/fill.js:4102"
+"forms/fill.js:4114"
 ],
 "Stop recording who creates and edits features of {0}? The four columns and what they already hold are kept.": [
 "console.js:21725"
@@ -20110,7 +20114,7 @@
 "forms/fill.js:402"
 ],
 "Submitted. A new form is ready.": [
-"forms/fill.js:7027"
+"forms/fill.js:7101"
 ],
 "Subtype": [
 "contingent-studio.js:243"
@@ -20396,10 +20400,10 @@
 "store-ha.js:41"
 ],
 "Taking you to": [
-"forms/fill.js:7095"
+"forms/fill.js:7169"
 ],
 "Taking you to {0} in": [
-"forms/fill.js:7095"
+"forms/fill.js:7169"
 ],
 "Taller": [
 "dashboard-designer.js:1384"
@@ -20464,13 +20468,13 @@
 ],
 "Taslaklar": [
 "forms/fill.js:402",
-"forms/fill.js:530"
+"forms/fill.js:534"
 ],
 "Taslaklar,": [
-"forms/fill.js:5409"
+"forms/fill.js:5421"
 ],
 "Tek seçenek.": [
-"forms/fill.js:2284"
+"forms/fill.js:2288"
 ],
 "Tell another system when this service's features are created, updated or deleted. Each webhook posts a JSON message, signed if it has a secret, naming the layer and the object IDs that changed.": [
 "console.js:12844"
@@ -20557,7 +20561,7 @@
 ],
 "That answer is worked out from others, so a link cannot set it.": [
 "forms/fill.js:332",
-"forms/fill.js:6708"
+"forms/fill.js:6782"
 ],
 "That code did not match. Enter the code the app shows now. If it keeps failing, check that the phone": [
 "console.js:35110"
@@ -20580,7 +20584,7 @@
 ],
 "That draft is no longer on this device.": [
 "forms/fill.js:318",
-"forms/fill.js:5445"
+"forms/fill.js:5457"
 ],
 "That file is over a megabyte; 200 × 200 pixels is all a profile shows.": [
 "console.js:17815"
@@ -20596,7 +20600,7 @@
 ],
 "That is a group or a repeat, not a question.": [
 "forms/fill.js:330",
-"forms/fill.js:6706"
+"forms/fill.js:6780"
 ],
 "That is not the address of a feature layer on this server. It ends in FeatureServer and the layer's number.": [
 "form-designer.js:1464"
@@ -20628,7 +20632,7 @@
 ],
 "That question sits in a repeat, which a link cannot fill.": [
 "forms/fill.js:331",
-"forms/fill.js:6707"
+"forms/fill.js:6781"
 ],
 "That role is then locked on Members. {0} {1} in with {2}; this applies from their next sign-in. Groups here that no row names are left alone.": [
 "console.js:2862"
@@ -20663,7 +20667,7 @@
 ],
 "The Inbox could not be refreshed:": [
 "forms/fill.js:454",
-"forms/fill.js:5914"
+"forms/fill.js:5926"
 ],
 "The Inbox gives you no submissions yet. When one is meant for you, it appears here.": [
 "console.js:37874"
@@ -20672,10 +20676,10 @@
 "console.js:39885"
 ],
 "The Inbox’s limit is": [
-"forms/fill.js:5902"
+"forms/fill.js:5914"
 ],
 "The Inbox’s limit is {0} records; more were not downloaded.": [
-"forms/fill.js:5902"
+"forms/fill.js:5914"
 ],
 "The PDF is made on this server from the Word document. If a template cannot be converted, you can still get it as Word.": [
 "console.js:40120"
@@ -20735,8 +20739,8 @@
 "form-designer.js:1427"
 ],
 "The address search did not answer. What you typed is kept as the answer.": [
-"forms/fill.js:2282",
-"forms/fill.js:2375"
+"forms/fill.js:2286",
+"forms/fill.js:2379"
 ],
 "The analysis made {0}": [
 "assistant-studio.js:220"
@@ -20757,7 +20761,7 @@
 ],
 "The answers were copied.": [
 "forms/fill.js:479",
-"forms/fill.js:6432"
+"forms/fill.js:6444"
 ],
 "The app lists it as": [
 "console.js:34781"
@@ -20798,12 +20802,12 @@
 "form-designer.js:1086"
 ],
 "The attached photo": [
-"forms/fill.js:4328",
-"forms/fill.js:4424"
+"forms/fill.js:4340",
+"forms/fill.js:4436"
 ],
 "The attachment was refused.": [
 "forms/fill.js:291",
-"forms/fill.js:5098"
+"forms/fill.js:5110"
 ],
 "The attachments could not be read: {0}": [
 "popup-elements.js:396"
@@ -20851,7 +20855,7 @@
 "console.js:20205"
 ],
 "The camera could not be started. Type the code instead.": [
-"forms/fill.js:2628",
+"forms/fill.js:2632",
 "forms/fill.js:358"
 ],
 "The camera may go below the ground.": [
@@ -20886,12 +20890,12 @@
 ],
 "The choices could not be loaded from the layer.": [
 "forms/fill.js:418",
-"forms/fill.js:929"
+"forms/fill.js:933"
 ],
 "The choices of this question are not available.": [
 "forms/fill.js:334",
-"forms/fill.js:6726",
-"forms/fill.js:6737"
+"forms/fill.js:6800",
+"forms/fill.js:6811"
 ],
 "The choices' values in the order wanted, separated by commas, such as red,green,blue.": [
 "form-designer.js:1213"
@@ -20909,11 +20913,11 @@
 "console.js:42097"
 ],
 "The code could not be read. Type the code instead.": [
-"forms/fill.js:2629",
+"forms/fill.js:2633",
 "forms/fill.js:359"
 ],
 "The code reader could not be loaded. Connect once to download it, or type the code instead.": [
-"forms/fill.js:2630",
+"forms/fill.js:2634",
 "forms/fill.js:360"
 ],
 "The codes are copied. Paste them into your password manager.": [
@@ -21184,7 +21188,7 @@
 "experience-builder.js:2351"
 ],
 "The first": [
-"forms/fill.js:5943"
+"forms/fill.js:5955"
 ],
 "The first is the address its people sign in at. Each needs a DNS record that points at this server, and a": [
 "console.js:43927"
@@ -21194,7 +21198,7 @@
 "index.html:2167"
 ],
 "The first {0} are listed; search to narrow them.": [
-"forms/fill.js:5943"
+"forms/fill.js:5955"
 ],
 "The first {0} of {1} rows.": [
 "dashboard.js:1276"
@@ -21210,16 +21214,16 @@
 "index.html:3363"
 ],
 "The form could not be loaded:": [
-"forms/fill.js:2893",
-"forms/fill.js:7333"
+"forms/fill.js:2905",
+"forms/fill.js:7428"
 ],
 "The form could not be loaded: you are offline and it has not been downloaded to this device.": [
 "forms/fill.js:306",
-"forms/fill.js:7329"
+"forms/fill.js:7424"
 ],
 "The form could not be opened": [
-"forms/fill.js:2890",
-"forms/fill.js:7326"
+"forms/fill.js:2902",
+"forms/fill.js:7421"
 ],
 "The form could not be read, so its answers cannot be shown.": [
 "console.js:37764"
@@ -21229,7 +21233,7 @@
 "experience.js:4013"
 ],
 "The form could not be saved on this device:": [
-"forms/fill.js:7185"
+"forms/fill.js:7259"
 ],
 "The form has no elements. Add a field below.": [
 "webmap-form.js:293"
@@ -21242,7 +21246,7 @@
 ],
 "The form is on this device.": [
 "forms/fill.js:244",
-"forms/fill.js:7469"
+"forms/fill.js:7564"
 ],
 "The form is published: publish it again on its page to make this version live.": [
 "form-designer.js:1890"
@@ -21255,6 +21259,10 @@
 ],
 "The form of {0} is set in this map. Save the map to keep it.{1}": [
 "webmap-form.js:721"
+],
+"The form opens on this page; this server does not hand a link to an app on the device.": [
+"forms/fill.js:2896",
+"forms/fill.js:6680"
 ],
 "The form passes its check.": [
 "form-designer.js:1811"
@@ -21535,12 +21543,12 @@
 "network-studio.js:180"
 ],
 "The list \"": [
-"forms/fill.js:1917",
-"forms/fill.js:934"
+"forms/fill.js:1921",
+"forms/fill.js:938"
 ],
 "The list \"{0}\" is not available yet: it was not uploaded with the form, or could not be read.": [
-"forms/fill.js:1917",
-"forms/fill.js:934"
+"forms/fill.js:1921",
+"forms/fill.js:938"
 ],
 "The list could not be read: {0}": [
 "scene.js:1317"
@@ -21550,13 +21558,13 @@
 ],
 "The location could not be found.": [
 "forms/fill.js:249",
-"forms/fill.js:3614"
+"forms/fill.js:3626"
 ],
 "The location is accurate to": [
-"forms/fill.js:1662"
+"forms/fill.js:1666"
 ],
 "The location is accurate to {0} m; this form needs {1} m or better. Wait for a better fix or enter it by hand.": [
-"forms/fill.js:1662"
+"forms/fill.js:1666"
 ],
 "The locator did not answer: {0}.": [
 "locator-studio.js:332"
@@ -21599,7 +21607,7 @@
 ],
 "The map could not be loaded; use the boxes below.": [
 "forms/fill.js:304",
-"forms/fill.js:3780"
+"forms/fill.js:3792"
 ],
 "The map could not be made into a picture: {0}": [
 "webmap.js:6677"
@@ -21718,7 +21726,7 @@
 ],
 "The microphone could not be started. Choose a recording instead.": [
 "forms/fill.js:374",
-"forms/fill.js:4166"
+"forms/fill.js:4178"
 ],
 "The minimum, {0}, is more than the maximum, {1}.": [
 "contingent-studio.js:347"
@@ -21743,7 +21751,7 @@
 ],
 "The names of their attachments could not be read.": [
 "forms/fill.js:451",
-"forms/fill.js:5903"
+"forms/fill.js:5915"
 ],
 "The network analysis service ArcGIS clients signed in to this portal use for directions, service areas and the closest facility — what they read as the portal's route, serviceArea and closestFacility utility services. Clients see it only if they may read it. ArcGIS Enterprise has this under Organization › Settings › Utility services › Directions and Routing.": [
 "network-studio.js:520"
@@ -21755,9 +21763,9 @@
 "network-studio.js:515"
 ],
 "The new form waits until you start it.": [
-"forms/fill.js:7020",
-"forms/fill.js:7021",
-"forms/fill.js:7389"
+"forms/fill.js:7094",
+"forms/fill.js:7095",
+"forms/fill.js:7484"
 ],
 "The object id ArcGIS clients use": [
 "console.js:41722"
@@ -21783,12 +21791,12 @@
 "arcade.js:1101"
 ],
 "The order is cleared. This question is not answered.": [
-"forms/fill.js:2901",
-"forms/fill.js:3069"
+"forms/fill.js:2913",
+"forms/fill.js:3081"
 ],
 "The order is kept as your answer.": [
-"forms/fill.js:2900",
-"forms/fill.js:3063"
+"forms/fill.js:2912",
+"forms/fill.js:3075"
 ],
 "The order is set by an administrator who manages this organization's server settings.": [
 "locator-order.js:165"
@@ -21833,7 +21841,7 @@
 "index.html:1660"
 ],
 "The outbox could not be read:": [
-"forms/fill.js:5133"
+"forms/fill.js:5145"
 ],
 "The owner and its managers": [
 "console.js:1193"
@@ -21862,6 +21870,10 @@
 "The page “{0}” was removed with what was on it. Undo brings it back. Not saved yet.": [
 "experience-builder.js:838"
 ],
+"The parameters in code could not be read; the link may have been cut short.": [
+"forms/fill.js:2899",
+"forms/fill.js:6735"
+],
 "The password is the one thing not filled in: it is sealed and this server does not": [
 "console.js:27515"
 ],
@@ -21881,16 +21893,16 @@
 "dashboard-core.js:510"
 ],
 "The photo is attached as it is.": [
-"forms/fill.js:4350",
-"forms/fill.js:4636"
+"forms/fill.js:4362",
+"forms/fill.js:4648"
 ],
 "The photo is saved with your drawing.": [
-"forms/fill.js:4349",
-"forms/fill.js:4636"
+"forms/fill.js:4361",
+"forms/fill.js:4648"
 ],
 "The photo, to draw on": [
-"forms/fill.js:4331",
-"forms/fill.js:4431"
+"forms/fill.js:4343",
+"forms/fill.js:4443"
 ],
 "The picture could not be uploaded: {0}": [
 "form-designer.js:1772"
@@ -21953,7 +21965,7 @@
 "console.js:16434"
 ],
 "The preview could not be drawn:": [
-"forms/fill.js:7521"
+"forms/fill.js:7616"
 ],
 "The preview is not available here.": [
 "console.js:16383"
@@ -22028,14 +22040,14 @@
 ],
 "The record could not be read:": [
 "forms/fill.js:394",
-"forms/fill.js:6544",
-"forms/fill.js:6571"
+"forms/fill.js:6556",
+"forms/fill.js:6583"
 ],
 "The record reached the server on an earlier attempt, but this device could not learn which row it became, so": [
-"forms/fill.js:5077"
+"forms/fill.js:5089"
 ],
 "The record reached the server on an earlier attempt, but this device could not learn which row it became, so {0} could not be attached. Ask the form’s owner to add it by hand.": [
-"forms/fill.js:5077"
+"forms/fill.js:5089"
 ],
 "The record selected in this layer, in a table, a list or by a Select widget, is opened. It must be the form's own layer.": [
 "experience-builder.js:1710"
@@ -22083,10 +22095,10 @@
 "experience.js:3189"
 ],
 "The row of": [
-"forms/fill.js:5075"
+"forms/fill.js:5087"
 ],
 "The row of {0} was not added.": [
-"forms/fill.js:5075"
+"forms/fill.js:5087"
 ],
 "The rule on {0} lists no values.": [
 "dashboard-core.js:484"
@@ -22199,7 +22211,7 @@
 ],
 "The server could not be reached, and this browser cannot keep the record for later. Try again when you are online.": [
 "forms/fill.js:289",
-"forms/fill.js:6873"
+"forms/fill.js:6947"
 ],
 "The server could not be reached.": [
 "forms/fill.js:128",
@@ -22210,17 +22222,17 @@
 ],
 "The server could not be reached. Your answers are saved on this device and will be sent when the connection returns.": [
 "forms/fill.js:288",
-"forms/fill.js:6899"
+"forms/fill.js:6973"
 ],
 "The server did not answer for every changed row.": [
 "forms/fill.js:466",
-"forms/fill.js:6098"
+"forms/fill.js:6110"
 ],
 "The server did not take every row of": [
-"forms/fill.js:5059"
+"forms/fill.js:5071"
 ],
 "The server did not take every row of {0}.": [
-"forms/fill.js:5059"
+"forms/fill.js:5071"
 ],
 "The server does not refuse an edit that breaks them": [
 "contingent-studio.js:53"
@@ -22265,8 +22277,8 @@
 ],
 "The server refused the answers:": [
 "forms/fill.js:489",
-"forms/fill.js:6873",
-"forms/fill.js:6907"
+"forms/fill.js:6947",
+"forms/fill.js:6981"
 ],
 "The server refused the key. Check the key it asks for, or leave the field empty if it asks for none.": [
 "assistant-settings.js:83"
@@ -22279,8 +22291,8 @@
 ],
 "The server refused this record.": [
 "forms/fill.js:290",
-"forms/fill.js:5177",
-"forms/fill.js:6101"
+"forms/fill.js:5189",
+"forms/fill.js:6113"
 ],
 "The server refused to delete it.": [
 "console.js:39335",
@@ -22315,15 +22327,15 @@
 ],
 "The server’s answers were kept where it changed them, and your other changes were sent.": [
 "forms/fill.js:475",
-"forms/fill.js:6342"
+"forms/fill.js:6354"
 ],
 "The server’s version was kept.": [
 "forms/fill.js:474",
-"forms/fill.js:6343"
+"forms/fill.js:6355"
 ],
 "The server’s version was kept. Anything else you added was sent.": [
 "forms/fill.js:473",
-"forms/fill.js:6343"
+"forms/fill.js:6355"
 ],
 "The service could not be opened.": [
 "map.js:116",
@@ -22749,11 +22761,11 @@
 ],
 "There is no map to tap here. Type each point below, or add your position.": [
 "forms/fill.js:344",
-"forms/fill.js:3749"
+"forms/fill.js:3761"
 ],
 "There is no map to tap here. Type the latitude and longitude below, or use your location.": [
 "forms/fill.js:343",
-"forms/fill.js:3748"
+"forms/fill.js:3760"
 ],
 "There is no point to remove yet.": [
 "experience.js:2474",
@@ -22761,7 +22773,7 @@
 ],
 "There is no submission with that number, or you cannot open it. It may have been deleted, or it is not shared with you.": [
 "forms/fill.js:393",
-"forms/fill.js:6543"
+"forms/fill.js:6555"
 ],
 "There is no web map in your content to choose.": [
 "app-launcher.js:243"
@@ -22795,11 +22807,11 @@
 ],
 "These choices come from a layer of another server, which this form does not query.": [
 "forms/fill.js:417",
-"forms/fill.js:928"
+"forms/fill.js:932"
 ],
 "These choices come from the server and need a connection. You can still submit the form; this question can be answered later.": [
 "forms/fill.js:416",
-"forms/fill.js:927"
+"forms/fill.js:931"
 ],
 "These features have no shape to show.": [
 "webmap-assistant.js:491"
@@ -22863,12 +22875,12 @@
 "console.js:10538"
 ],
 "Thick": [
-"forms/fill.js:4341",
-"forms/fill.js:4359"
+"forms/fill.js:4353",
+"forms/fill.js:4371"
 ],
 "Thin": [
-"forms/fill.js:4339",
-"forms/fill.js:4359"
+"forms/fill.js:4351",
+"forms/fill.js:4371"
 ],
 "This JSON has no version; it is read as the classic family.": [
 "dashboard-core.js:160"
@@ -22878,44 +22890,44 @@
 ],
 "This answer comes from the server and needs a connection. It fills in by itself when you are back online; if you submit before then, it is left empty.": [
 "forms/fill.js:421",
-"forms/fill.js:986"
+"forms/fill.js:990"
 ],
 "This answer could not be looked up: the layer could not be read.": [
 "forms/fill.js:423",
-"forms/fill.js:988"
+"forms/fill.js:992"
 ],
 "This answer is left empty for now: it cannot be worked out on this device yet. It is tried again when the connection returns.": [
+"forms/fill.js:1045",
+"forms/fill.js:1239"
+],
+"This answer is left empty. It is worked out automatically only for signed-in members, and never on a form shared with everyone.": [
 "forms/fill.js:1041",
 "forms/fill.js:1235"
 ],
-"This answer is left empty. It is worked out automatically only for signed-in members, and never on a form shared with everyone.": [
-"forms/fill.js:1037",
-"forms/fill.js:1231"
-],
 "This answer is left empty. What works it out was not uploaded with the form; tell the form's owner.": [
-"forms/fill.js:1038",
-"forms/fill.js:1232"
+"forms/fill.js:1042",
+"forms/fill.js:1236"
 ],
 "This answer is left empty. Working it out failed; tell the form's owner:": [
-"forms/fill.js:1040",
-"forms/fill.js:1234"
+"forms/fill.js:1044",
+"forms/fill.js:1238"
 ],
 "This answer is left empty. Working it out took too long, so it was stopped; tell the form's owner.": [
-"forms/fill.js:1039",
-"forms/fill.js:1233"
+"forms/fill.js:1043",
+"forms/fill.js:1237"
 ],
 "This answer is not allowed.": [
-"forms/fill.js:1679",
+"forms/fill.js:1683",
 "forms/fill.js:231"
 ],
 "This answer is required.": [
-"forms/fill.js:1647",
+"forms/fill.js:1651",
 "forms/fill.js:230",
-"forms/fill.js:3076"
+"forms/fill.js:3088"
 ],
 "This answer would be looked up in a layer of another server, which this form does not query.": [
 "forms/fill.js:422",
-"forms/fill.js:987"
+"forms/fill.js:991"
 ],
 "This bookmark is in a reference this page cannot draw.": [
 "webmap.js:6765"
@@ -22925,11 +22937,11 @@
 ],
 "This browser cannot record. Choose a recording instead.": [
 "forms/fill.js:375",
-"forms/fill.js:4096",
-"forms/fill.js:4126"
+"forms/fill.js:4108",
+"forms/fill.js:4138"
 ],
 "This browser cannot scan codes. Type the code instead.": [
-"forms/fill.js:2538",
+"forms/fill.js:2542",
 "forms/fill.js:355"
 ],
 "This browser cannot share its location on this page.": [
@@ -22937,15 +22949,15 @@
 ],
 "This browser cannot tell its location.": [
 "forms/fill.js:250",
-"forms/fill.js:3612"
+"forms/fill.js:3624"
 ],
 "This browser could not keep the draft:": [
 "forms/fill.js:310",
-"forms/fill.js:5383"
+"forms/fill.js:5395"
 ],
 "This browser would not copy them; they are selected for you to copy.": [
 "forms/fill.js:480",
-"forms/fill.js:6440"
+"forms/fill.js:6452"
 ],
 "This cannot be changed. To change it, make another group and move the shares.": [
 "console.js:1154"
@@ -23042,19 +23054,23 @@
 "This file was": [
 "console.js:41761"
 ],
+"This form asks you to sign in first. Sign in, then open this link again.": [
+"forms/fill.js:2895",
+"forms/fill.js:7393"
+],
 "This form has no question an answer can be filled into.": [
 "experience-builder.js:1833"
 ],
 "This form has no question with that name.": [
 "forms/fill.js:329",
-"forms/fill.js:6704"
+"forms/fill.js:6778"
 ],
 "This form has no report template yet. Its owner adds them; ask them for one.": [
 "console.js:40134"
 ],
 "This form is not open to your account": [
-"forms/fill.js:2889",
-"forms/fill.js:7320"
+"forms/fill.js:2900",
+"forms/fill.js:7415"
 ],
 "This form is not published yet, so it has no records to open.": [
 "experience-builder.js:1791",
@@ -23062,15 +23078,15 @@
 ],
 "This form is not published yet, so there is nowhere to send it.": [
 "forms/fill.js:292",
-"forms/fill.js:6854"
+"forms/fill.js:6928"
 ],
 "This form is not published yet. You can look at it, but answers cannot be sent.": [
 "forms/fill.js:293",
-"forms/fill.js:7484"
+"forms/fill.js:7579"
 ],
 "This form is not published, so it has no records to open.": [
 "forms/fill.js:391",
-"forms/fill.js:6522"
+"forms/fill.js:6534"
 ],
 "This form is published.": [
 "form-designer.js:652"
@@ -23432,9 +23448,9 @@
 "index.html:2198"
 ],
 "This photo could not be opened for drawing. It is attached as it is.": [
-"forms/fill.js:4346",
-"forms/fill.js:4520",
-"forms/fill.js:4569"
+"forms/fill.js:4358",
+"forms/fill.js:4532",
+"forms/fill.js:4581"
 ],
 "This pop-up is made of {0} element{1}, written in ArcGIS Map Viewer, shown in this order:": [
 "webmap-popup-panel.js:60"
@@ -23640,7 +23656,7 @@
 ],
 "This submission cannot be opened": [
 "forms/fill.js:399",
-"forms/fill.js:6507"
+"forms/fill.js:6519"
 ],
 "This submission is no longer there.": [
 "console.js:39253"
@@ -24061,7 +24077,7 @@
 "Try again": [
 "console.js:7265",
 "forms/fill.js:269",
-"forms/fill.js:5241"
+"forms/fill.js:5253"
 ],
 "Try again; if it keeps failing, tell the organization's administrator.": [
 "experience.js:2502"
@@ -24214,7 +24230,7 @@
 ],
 "Type a latitude between -90 and 90 and a longitude between -180 and 180.": [
 "forms/fill.js:238",
-"forms/fill.js:3889"
+"forms/fill.js:3901"
 ],
 "Type a name to narrow the list.": [
 "experience.js:2284"
@@ -24241,9 +24257,9 @@
 "console.js:14444"
 ],
 "Type at least 3 characters to search for an address.": [
-"forms/fill.js:2277",
-"forms/fill.js:2447",
-"forms/fill.js:2466"
+"forms/fill.js:2281",
+"forms/fill.js:2451",
+"forms/fill.js:2470"
 ],
 "Type part of a name": [
 "console.js:7742"
@@ -24447,7 +24463,7 @@
 ],
 "Untitled draft": [
 "forms/fill.js:308",
-"forms/fill.js:5330"
+"forms/fill.js:5342"
 ],
 "Untitled group": [
 "scene.js:277",
@@ -24647,7 +24663,7 @@
 ],
 "Use my location": [
 "forms/fill.js:246",
-"forms/fill.js:3621"
+"forms/fill.js:3633"
 ],
 "Use the arrow keys on the chart to move along the line; the place is marked on the map.": [
 "experience.js:2343",
@@ -24695,7 +24711,7 @@
 "console.js:12627"
 ],
 "Use the pattern": [
-"forms/fill.js:1673",
+"forms/fill.js:1677",
 "forms/fill.js:406"
 ],
 "Use the server's ground": [
@@ -24713,7 +24729,7 @@
 ],
 "Use yes or no.": [
 "forms/fill.js:340",
-"forms/fill.js:6766"
+"forms/fill.js:6840"
 ],
 "Use your own tiles": [
 "index.html:3748"
@@ -25037,7 +25053,7 @@
 ],
 "Waiting for a connection.": [
 "forms/fill.js:282",
-"forms/fill.js:5166"
+"forms/fill.js:5178"
 ],
 "Waiting for its turn: one raster job runs at a time on this server.": [
 "raster-save.js:139"
@@ -25067,18 +25083,18 @@
 ],
 "Waiting to be sent.": [
 "forms/fill.js:283",
-"forms/fill.js:5207"
+"forms/fill.js:5219"
 ],
 "Waiting to load…": [
 "webmap.js:1240"
 ],
 "Waiting: sign in to send it.": [
 "forms/fill.js:284",
-"forms/fill.js:5204"
+"forms/fill.js:5216"
 ],
 "Warning:": [
-"forms/fill.js:2176",
-"forms/fill.js:2179",
+"forms/fill.js:2180",
+"forms/fill.js:2183",
 "forms/fill.js:381"
 ],
 "Warnings and above": [
@@ -25162,7 +25178,7 @@
 "arcade.js:1900"
 ],
 "Week number": [
-"forms/fill.js:3481",
+"forms/fill.js:3493",
 "forms/fill.js:411"
 ],
 "Week of": [
@@ -25519,7 +25535,7 @@
 ],
 "Where people are sent after submitting is set in the form by its publisher, not by a link.": [
 "forms/fill.js:328",
-"forms/fill.js:6655"
+"forms/fill.js:6686"
 ],
 "Where people can sign in besides a password on this server: an OpenID Connect or SAML 2.0 provider such as Microsoft Entra ID, AD FS, Keycloak, Okta or Google, an LDAP directory such as Active Directory, a certificate or smart card (PKI), or Windows sign-in (IWA). OpenID Connect, SAML and directory groups can decide their role and groups here.": [
 "index.html:3024"
@@ -25601,8 +25617,8 @@
 "console.js:27387"
 ],
 "White": [
-"forms/fill.js:4338",
-"forms/fill.js:4358"
+"forms/fill.js:4350",
+"forms/fill.js:4370"
 ],
 "White text is hard to read on the button colour: their contrast is {0}:1, and 4.5:1 is the least that reads well.": [
 "form-designer.js:1735"
@@ -25851,7 +25867,7 @@
 ],
 "Write globalId as a GlobalID: 32 letters and digits in five groups joined by hyphens.": [
 "forms/fill.js:387",
-"forms/fill.js:6668"
+"forms/fill.js:6699"
 ],
 "Write it as an expression instead": [
 "form-designer.js:1539",
@@ -25860,25 +25876,33 @@
 ],
 "Write it as latitude,longitude: a latitude between -90 and 90, then a longitude between -180 and 180.": [
 "forms/fill.js:327",
-"forms/fill.js:6642"
+"forms/fill.js:6654"
 ],
 "Write mode as new, edit or view.": [
 "forms/fill.js:383",
-"forms/fill.js:6661"
+"forms/fill.js:6692"
 ],
 "Write objectId as a whole number.": [
 "forms/fill.js:386",
-"forms/fill.js:6664"
+"forms/fill.js:6695"
 ],
 "Write one…": [
 "console.js:12025"
+],
+"Write open as web, native or menu.": [
+"forms/fill.js:2897",
+"forms/fill.js:6681"
 ],
 "Write questions with the assistant": [
 "assistant-help.js:15"
 ],
 "Write scheme as light or dark.": [
 "forms/fill.js:384",
-"forms/fill.js:6653"
+"forms/fill.js:6665"
+],
+"Write signIn as show or require.": [
+"forms/fill.js:2894",
+"forms/fill.js:6676"
 ],
 "Write the button colour as #rrggbb, such as #1565d8.": [
 "form-designer.js:1727"
@@ -25891,11 +25915,11 @@
 ],
 "Write the date and time as YYYY-MM-DDTHH:MM.": [
 "forms/fill.js:338",
-"forms/fill.js:6757"
+"forms/fill.js:6831"
 ],
 "Write the date as YYYY-MM-DD.": [
 "forms/fill.js:336",
-"forms/fill.js:6749"
+"forms/fill.js:6823"
 ],
 "Write the expression first.": [
 "webmap-popup-panel.js:155"
@@ -25911,14 +25935,22 @@
 ],
 "Write the place as latitude,longitude.": [
 "forms/fill.js:339",
-"forms/fill.js:6762"
+"forms/fill.js:6836"
 ],
 "Write the seconds before a new form starts, from 0 to 300.": [
-"forms/fill.js:6647"
+"forms/fill.js:6659"
 ],
 "Write the time as HH:MM.": [
 "forms/fill.js:337",
-"forms/fill.js:6753"
+"forms/fill.js:6827"
+],
+"Write version as latest. This page always opens the form as last published.": [
+"forms/fill.js:2898",
+"forms/fill.js:6684"
+],
+"Write width as pixels, from 280 to 4000, or as a share of the window between 0 and 1.": [
+"forms/fill.js:2893",
+"forms/fill.js:6672"
 ],
 "Write with the assistant": [
 "assistant-help.js:16",
@@ -25988,14 +26020,14 @@
 "Year": [
 "arcade.js:1885",
 "arcade.js:3383",
-"forms/fill.js:3480"
+"forms/fill.js:3492"
 ],
 "Year only": [
 "form-designer.js:217"
 ],
 "Yellow": [
-"forms/fill.js:4335",
-"forms/fill.js:4358"
+"forms/fill.js:4347",
+"forms/fill.js:4370"
 ],
 "Yellow to red": [
 "webmap.js:1823"
@@ -26063,11 +26095,11 @@
 ],
 "You are offline. Records you submit are kept on this device and sent when the connection returns.": [
 "forms/fill.js:286",
-"forms/fill.js:7159"
+"forms/fill.js:7233"
 ],
 "You are offline. The records already on this device are shown.": [
 "forms/fill.js:452",
-"forms/fill.js:5912"
+"forms/fill.js:5924"
 ],
 "You are partners with {0}. {1}": [
 "console.js:44610"
@@ -26091,7 +26123,7 @@
 "contingent.js:468"
 ],
 "You can type the coordinates instead.": [
-"forms/fill.js:3647"
+"forms/fill.js:3659"
 ],
 "You cannot edit any of this widget's layers.": [
 "experience.js:2741"
@@ -26182,7 +26214,7 @@
 ],
 "You stayed on this page.": [
 "forms/fill.js:342",
-"forms/fill.js:7289"
+"forms/fill.js:7367"
 ],
 "You stop reading what is shared with it. Nothing you own is deleted, and an owner or manager can add you back.": [
 "console.js:942"
@@ -26197,10 +26229,10 @@
 "console.js:17513"
 ],
 "You will be taken to": [
-"forms/fill.js:7091"
+"forms/fill.js:7165"
 ],
 "You will be taken to {0} in {1} seconds.": [
-"forms/fill.js:7091"
+"forms/fill.js:7165"
 ],
 "You:": [
 "assistant-studio.js:808"
@@ -26217,8 +26249,8 @@
 "app-galleries.js:106"
 ],
 "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.": [
-"forms/fill.js:2891",
-"forms/fill.js:7321"
+"forms/fill.js:2903",
+"forms/fill.js:7416"
 ],
 "Your account, server health: {0}": [
 "console.js:46555"
@@ -26238,7 +26270,7 @@
 "Your answers were sent.": [
 "experience.js:4264",
 "forms/fill.js:275",
-"forms/fill.js:6870"
+"forms/fill.js:6944"
 ],
 "Your answers were sent. Showing {0}.": [
 "experience.js:4263"
@@ -26254,12 +26286,12 @@
 ],
 "Your changes are waiting in the Outbox.": [
 "forms/fill.js:460",
-"forms/fill.js:5957"
+"forms/fill.js:5969"
 ],
 "Your changes were sent.": [
 "forms/fill.js:486",
-"forms/fill.js:6355",
-"forms/fill.js:6888"
+"forms/fill.js:6367",
+"forms/fill.js:6962"
 ],
 "Your choice when you accept": [
 "console.js:44328"
@@ -26320,7 +26352,7 @@
 ],
 "Your location could not be found. You can type the coordinates instead.": [
 "forms/fill.js:303",
-"forms/fill.js:3884"
+"forms/fill.js:3896"
 ],
 "Your location is no longer shown.": [
 "experience.js:1824"
@@ -26407,17 +26439,17 @@
 ],
 "Your unsent changes to this record were reopened.": [
 "forms/fill.js:464",
-"forms/fill.js:6014",
-"forms/fill.js:6585"
+"forms/fill.js:6026",
+"forms/fill.js:6597"
 ],
 "Your version was sent.": [
 "forms/fill.js:472",
-"forms/fill.js:6344"
+"forms/fill.js:6356"
 ],
 "Yours": [
 "forms/fill.js:467",
-"forms/fill.js:6282",
-"forms/fill.js:6291"
+"forms/fill.js:6294",
+"forms/fill.js:6303"
 ],
 "Yours. Last saved {0}.": [
 "webmap.js:3828"
@@ -26442,11 +26474,11 @@
 ],
 "Zoom in close and tap the map to add each point in turn. Two fingers move the map.": [
 "forms/fill.js:296",
-"forms/fill.js:3752"
+"forms/fill.js:3764"
 ],
 "Zoom in close and tap the map to place the point; tap again to move it. Two fingers move the map.": [
 "forms/fill.js:295",
-"forms/fill.js:3751"
+"forms/fill.js:3763"
 ],
 "Zoom in to 1:{0} to draw it — the layer's visible range": [
 "view.js:1110"
@@ -26493,7 +26525,7 @@
 ],
 "Zoomed in. Tap again to place it.": [
 "forms/fill.js:299",
-"forms/fill.js:3815"
+"forms/fill.js:3827"
 ],
 "Zoomed out to": [
 "webmap.js:4765"
@@ -26684,19 +26716,19 @@
 "console.js:7184"
 ],
 "added on the map.": [
-"forms/fill.js:3908"
+"forms/fill.js:3920"
 ],
 "added, accurate to": [
-"forms/fill.js:3883"
+"forms/fill.js:3895"
 ],
 "address. The person is told first, and may stay. Stored as": [
 "form-designer.js:1661"
 ],
 "adresine {0} saniye içinde yönlendirileceksiniz.": [
-"forms/fill.js:7090"
+"forms/fill.js:7164"
 ],
 "adresine {0} saniye içinde yönlendiriliyorsunuz.": [
-"forms/fill.js:7094"
+"forms/fill.js:7168"
 ],
 "after the question you chose": [
 "form-designer.js:1120"
@@ -26779,7 +26811,7 @@
 "console.js:30539"
 ],
 "and its answers?": [
-"forms/fill.js:2015"
+"forms/fill.js:2019"
 ],
 "and its hosted table": [
 "console.js:31742"
@@ -26825,10 +26857,10 @@
 "console.js:284"
 ],
 "answers differ.": [
-"forms/fill.js:6297"
+"forms/fill.js:6309"
 ],
 "answers need attention": [
-"forms/fill.js:4753"
+"forms/fill.js:4765"
 ],
 "any member": [
 "console.js:915",
@@ -26865,7 +26897,7 @@
 "dashboard.js:721"
 ],
 "are listed; search to narrow them.": [
-"forms/fill.js:5943"
+"forms/fill.js:5955"
 ],
 "are made for you, stored in Web Mercator so the layer can serve tiles.": [
 "console.js:29765"
@@ -27007,9 +27039,9 @@
 "console.js:33727"
 ],
 "audio::": [
-"forms/fill.js:4180",
-"forms/fill.js:4183",
-"forms/fill.js:573"
+"forms/fill.js:4192",
+"forms/fill.js:4195",
+"forms/fill.js:577"
 ],
 "autocapitalize=\"off\" autocomplete=\"off\" spellcheck=\"false\"": [
 "raster-save.js:227"
@@ -27124,7 +27156,7 @@
 "dashboard-designer.js:2181"
 ],
 "center={0} —": [
-"forms/fill.js:6642"
+"forms/fill.js:6654"
 ],
 "certificate holds until {0}.": [
 "console.js:33224"
@@ -27136,13 +27168,13 @@
 "console.js:16823"
 ],
 "changed it on": [
-"forms/fill.js:6272"
+"forms/fill.js:6284"
 ],
 "checking…": [
 "index.html:201"
 ],
 "choice distress-": [
-"forms/fill.js:4211"
+"forms/fill.js:4223"
 ],
 "choice list": [
 "console.js:37625"
@@ -27151,7 +27183,7 @@
 "console.js:37625"
 ],
 "choices distress": [
-"forms/fill.js:4204"
+"forms/fill.js:4216"
 ],
 "choose a connection…": [
 "console.js:29950",
@@ -27189,6 +27221,9 @@
 "client secret": [
 "console.js:2074"
 ],
+"code —": [
+"forms/fill.js:6735"
+],
 "col shared": [
 "console.js:6228"
 ],
@@ -27214,7 +27249,7 @@
 "console.js:26943"
 ],
 "combo geocode": [
-"forms/fill.js:2475"
+"forms/fill.js:2479"
 ],
 "comes after this question": [
 "form-designer.js:1586"
@@ -27264,7 +27299,7 @@
 "console.js:33793"
 ],
 "could not be attached. Ask the form’s owner to add it by hand.": [
-"forms/fill.js:5078"
+"forms/fill.js:5090"
 ],
 "could not be read": [
 "scene.js:291"
@@ -27317,15 +27352,15 @@
 ],
 "differs: changed by you and on the server": [
 "forms/fill.js:492",
-"forms/fill.js:6200"
+"forms/fill.js:6212"
 ],
 "differs: changed on the server, kept either way": [
 "forms/fill.js:491",
-"forms/fill.js:6199"
+"forms/fill.js:6211"
 ],
 "differs: you changed it": [
 "forms/fill.js:490",
-"forms/fill.js:6198"
+"forms/fill.js:6210"
 ],
 "digests are not in the first version": [
 "forms/xlsform-eval.js:85"
@@ -27365,7 +27400,7 @@
 "index.html:1284"
 ],
 "done queued linked-problem": [
-"forms/fill.js:6505"
+"forms/fill.js:6517"
 ],
 "dot unusable": [
 "console.js:29119"
@@ -27557,16 +27592,16 @@
 "scene.html:521"
 ],
 "field:": [
-"forms/fill.js:6630",
-"forms/fill.js:6677",
-"forms/fill.js:6776"
+"forms/fill.js:6642",
+"forms/fill.js:6708",
+"forms/fill.js:6850"
 ],
 "field: —": [
-"forms/fill.js:6631"
+"forms/fill.js:6643"
 ],
 "field:{0}={1} —": [
-"forms/fill.js:6677",
-"forms/fill.js:6776"
+"forms/fill.js:6708",
+"forms/fill.js:6850"
 ],
 "fields are": [
 "assistant-studio.js:742"
@@ -27587,7 +27622,7 @@
 "console.js:27387"
 ],
 "files existing-files": [
-"forms/fill.js:5584"
+"forms/fill.js:5596"
 ],
 "filter added": [
 "dashboard-designer.js:1576"
@@ -27702,15 +27737,15 @@
 "scene-tiles.js:27"
 ],
 "globalid = '": [
-"forms/fill.js:6038",
-"forms/fill.js:6527"
+"forms/fill.js:6050",
+"forms/fill.js:6539"
 ],
 "globalid = '{0}'": [
-"forms/fill.js:6527"
+"forms/fill.js:6539"
 ],
 "globalid IN (": [
-"forms/fill.js:4983",
-"forms/fill.js:6143"
+"forms/fill.js:4995",
+"forms/fill.js:6155"
 ],
 "globalid in ({0})": [
 "console.js:39082"
@@ -27722,7 +27757,7 @@
 "store-ha.js:184"
 ],
 "graticula:": [
-"forms/fill.js:1376"
+"forms/fill.js:1380"
 ],
 "group can also edit it.": [
 "console.js:10273"
@@ -27751,7 +27786,7 @@
 "console.js:1662"
 ],
 "haritadan eklendi.": [
-"forms/fill.js:3908"
+"forms/fill.js:3920"
 ],
 "has a value": [
 "dashboard-designer.js:1484",
@@ -27791,23 +27826,23 @@
 "console.js:45304"
 ],
 "hide={0} —": [
-"forms/fill.js:6637"
+"forms/fill.js:6649"
 ],
 "hint combo-status": [
-"forms/fill.js:2311",
-"forms/fill.js:3150"
+"forms/fill.js:2315",
+"forms/fill.js:3162"
 ],
 "hint geocode-why": [
-"forms/fill.js:2310"
+"forms/fill.js:2314"
 ],
 "hint layer-status": [
-"forms/fill.js:2111"
+"forms/fill.js:2115"
 ],
 "hint map-hint": [
-"forms/fill.js:3747"
+"forms/fill.js:3759"
 ],
 "hint recording-clock": [
-"forms/fill.js:4091"
+"forms/fill.js:4103"
 ],
 "history clean-up": [
 "console.js:46080"
@@ -27838,10 +27873,10 @@
 "console.js:14276"
 ],
 "http:": [
-"forms/fill.js:6935"
+"forms/fill.js:7009"
 ],
 "https:": [
-"forms/fill.js:6935"
+"forms/fill.js:7009"
 ],
 "if a table does not say": [
 "console.js:27387"
@@ -27858,9 +27893,9 @@
 "console.js:8239"
 ],
 "image::": [
-"forms/fill.js:572",
-"forms/fill.js:583",
-"forms/fill.js:586"
+"forms/fill.js:576",
+"forms/fill.js:587",
+"forms/fill.js:590"
 ],
 "imagesSays imageChanged{0}": [
 "console.js:41788"
@@ -27908,8 +27943,8 @@
 "dashboard-designer.js:1487"
 ],
 "in the publication.": [
-"forms/fill.js:4881",
-"forms/fill.js:4884"
+"forms/fill.js:4893",
+"forms/fill.js:4896"
 ],
 "in the service, beside its layers, as ArcGIS publishes one. An attachment table becomes the": [
 "console.js:30598"
@@ -27955,7 +27990,7 @@
 "forms/xlsform-eval.js:1650"
 ],
 "inline rank-tools": [
-"forms/fill.js:2931"
+"forms/fill.js:2943"
 ],
 "input size bounds the work, so a cap is the right limit here.": [
 "console.js:16552"
@@ -27967,10 +28002,10 @@
 "webmap-form-featuresets.js:164"
 ],
 "input:not([type=hidden]):not([type=file]), select, textarea": [
-"forms/fill.js:4774"
+"forms/fill.js:4786"
 ],
 "input[type=file], canvas, button": [
-"forms/fill.js:4775"
+"forms/fill.js:4787"
 ],
 "input[type=text], input[type=number]": [
 "console.js:41950"
@@ -28152,8 +28187,8 @@
 "console.js:13022"
 ],
 "item:": [
-"forms/fill.js:2000",
-"forms/fill.js:2035"
+"forms/fill.js:2004",
+"forms/fill.js:2039"
 ],
 "items": [
 "console.css:7084"
@@ -28162,7 +28197,7 @@
 "console.js:873"
 ],
 "its arguments are too long": [
-"forms/fill.js:1202"
+"forms/fill.js:1206"
 ],
 "its clock automatically.": [
 "console.js:17609"
@@ -28251,15 +28286,15 @@
 "console.js:16037"
 ],
 "label::": [
-"forms/fill.js:571",
-"forms/fill.js:591",
-"forms/fill.js:594"
+"forms/fill.js:575",
+"forms/fill.js:595",
+"forms/fill.js:598"
 ],
 "label::{0}": [
 "form-designer.js:327"
 ],
 "label[for=language] > span, .language > span": [
-"forms/fill.js:527"
+"forms/fill.js:531"
 ],
 "labelled “{0}”": [
 "console.js:21230"
@@ -28369,10 +28404,10 @@
 "index.html:2796"
 ],
 "m or better. Wait for a better fix or enter it by hand.": [
-"forms/fill.js:1662"
+"forms/fill.js:1666"
 ],
 "m; this form needs": [
-"forms/fill.js:1662"
+"forms/fill.js:1666"
 ],
 "machine or an air-gapped deployment will all look like this.": [
 "console.js:4716"
@@ -28395,7 +28430,7 @@
 "dashboard-designer.js:2283"
 ],
 "matrix-row type-": [
-"forms/fill.js:1942"
+"forms/fill.js:1946"
 ],
 "may add members and share services, and may not delete the group.": [
 "console.js:32379"
@@ -28444,15 +28479,15 @@
 "arcade.js:2825"
 ],
 "mode={0} —": [
-"forms/fill.js:6660",
-"forms/fill.js:6661",
-"forms/fill.js:6672"
+"forms/fill.js:6691",
+"forms/fill.js:6692",
+"forms/fill.js:6703"
 ],
 "model:": [
 "scene.js:819"
 ],
 "more are kept on this device: they are no longer on the server, or their changes are waiting.": [
-"forms/fill.js:5908"
+"forms/fill.js:5920"
 ],
 "more exist": [
 "view.js:1167",
@@ -28492,7 +28527,7 @@
 "form-designer.js:716"
 ],
 "needs attention": [
-"forms/fill.js:1856",
+"forms/fill.js:1860",
 "forms/fill.js:412"
 ],
 "neither the View nor the Download service is": [
@@ -28508,7 +28543,7 @@
 "view.js:1350"
 ],
 "no columns": [
-"forms/fill.js:916"
+"forms/fill.js:920"
 ],
 "no connection is registered": [
 "console.js:30097"
@@ -28595,10 +28630,10 @@
 "console.js:27957"
 ],
 "nokta ekleyin.": [
-"forms/fill.js:1667"
+"forms/fill.js:1671"
 ],
 "nokta gerekir.": [
-"forms/fill.js:3946"
+"forms/fill.js:3958"
 ],
 "nominate one": [
 "console.js:29950"
@@ -28641,7 +28676,7 @@
 "console.js:587"
 ],
 "not answered": [
-"forms/fill.js:2704"
+"forms/fill.js:2708"
 ],
 "not answering": [
 "console.js:8373"
@@ -28785,7 +28820,7 @@
 "console.js:40453"
 ],
 "on the server. Choose which version to keep.": [
-"forms/fill.js:6275"
+"forms/fill.js:6287"
 ],
 "on the source table and reload.": [
 "map.js:610",
@@ -28854,6 +28889,10 @@
 "open its page": [
 "locator-studio.js:640"
 ],
+"open={0} —": [
+"forms/fill.js:6680",
+"forms/fill.js:6681"
+],
 "openid profile email": [
 "console.js:2660"
 ],
@@ -28901,7 +28940,7 @@
 "webmap-popup-rich.js:214"
 ],
 "pan-x pan-y": [
-"forms/fill.js:3808"
+"forms/fill.js:3820"
 ],
 "panel pad": [
 "console.js:45124"
@@ -28910,11 +28949,11 @@
 "console.js:39048"
 ],
 "parentglobalid in (": [
-"forms/fill.js:5784"
+"forms/fill.js:5796"
 ],
 "parentglobalid in ({0})": [
 "console.js:39324",
-"forms/fill.js:5784"
+"forms/fill.js:5796"
 ],
 "password never reached this page. Remove {0} with everything it owns, then make it again.": [
 "console.js:44055"
@@ -28967,10 +29006,10 @@
 "console.js:37262"
 ],
 "points are needed.": [
-"forms/fill.js:3946"
+"forms/fill.js:3958"
 ],
 "points; the area is closed.": [
-"forms/fill.js:3947"
+"forms/fill.js:3959"
 ],
 "polygon layer": [
 "analysis.js:179",
@@ -29087,7 +29126,7 @@
 "form-attachments.js:424"
 ],
 "question type-": [
-"forms/fill.js:2059"
+"forms/fill.js:2063"
 ],
 "question was hidden": [
 "webmap-form.js:1323"
@@ -29102,21 +29141,21 @@
 "webmap-form.js:1323"
 ],
 "quiet collapse-toggle": [
-"forms/fill.js:1857"
+"forms/fill.js:1861"
 ],
 "quiet guidance-toggle": [
-"forms/fill.js:2203"
+"forms/fill.js:2207"
 ],
 "quiet rank-move": [
-"forms/fill.js:2989",
-"forms/fill.js:2991"
+"forms/fill.js:3001",
+"forms/fill.js:3003"
 ],
 "quiet since {0}": [
 "stream.js:226"
 ],
 "quiet step": [
-"forms/fill.js:3429",
-"forms/fill.js:3430"
+"forms/fill.js:3441",
+"forms/fill.js:3442"
 ],
 "r is this layer's value. Numbers, + − × ÷ written as + - * /, and parentheses: (r - 100) / 2.": [
 "raster-save.js:33"
@@ -29128,7 +29167,7 @@
 "console.js:11755"
 ],
 "rating stars": [
-"forms/fill.js:2739"
+"forms/fill.js:2743"
 ],
 "read and administration": [
 "mcp-settings.js:72"
@@ -29190,25 +29229,25 @@
 "webmap-popup-panel.js:72"
 ],
 "record matches.": [
-"forms/fill.js:5942"
+"forms/fill.js:5954"
 ],
 "record sent.": [
-"forms/fill.js:5131"
+"forms/fill.js:5143"
 ],
 "record waiting": [
-"forms/fill.js:5189"
+"forms/fill.js:5201"
 ],
 "records match.": [
-"forms/fill.js:5942"
+"forms/fill.js:5954"
 ],
 "records sent.": [
-"forms/fill.js:5131"
+"forms/fill.js:5143"
 ],
 "records waiting": [
-"forms/fill.js:5189"
+"forms/fill.js:5201"
 ],
 "records; more were not downloaded.": [
-"forms/fill.js:5902"
+"forms/fill.js:5914"
 ],
 "recycle bin expiry": [
 "console.js:46082"
@@ -29217,7 +29256,7 @@
 "console.js:6438"
 ],
 "redirect={0} —": [
-"forms/fill.js:6655"
+"forms/fill.js:6686"
 ],
 "regex(): '": [
 "forms/xlsform-eval.js:1470"
@@ -29226,7 +29265,7 @@
 "forms/xlsform-eval.js:1470"
 ],
 "regex(., '^[^@": [
-"forms/fill.js:2256"
+"forms/fill.js:2260"
 ],
 "registered from a path are not touched.": [
 "console.js:6439"
@@ -29302,10 +29341,10 @@
 "console.js:18527"
 ],
 "saniye içinde yönlendirileceksiniz.": [
-"forms/fill.js:7090"
+"forms/fill.js:7164"
 ],
 "saniye içinde yönlendiriliyorsunuz.": [
-"forms/fill.js:7094"
+"forms/fill.js:7168"
 ],
 "says which.": [
 "map.js:629"
@@ -29323,7 +29362,7 @@
 "console.js:27387"
 ],
 "scheme={0} —": [
-"forms/fill.js:6653"
+"forms/fill.js:6665"
 ],
 "sealed with a key this build does not hold": [
 "console.js:26295"
@@ -29488,8 +29527,11 @@
 "sign-in providers": [
 "console.js:4597"
 ],
+"signIn={0} —": [
+"forms/fill.js:6676"
+],
 "signature drawing": [
-"forms/fill.js:4316"
+"forms/fill.js:4328"
 ],
 "signed-in members": [
 "console.js:28821"
@@ -29549,10 +29591,10 @@
 "dashboard-designer.js:1484"
 ],
 "state left-empty": [
-"forms/fill.js:5214"
+"forms/fill.js:5226"
 ],
 "state refused": [
-"forms/fill.js:5959"
+"forms/fill.js:5971"
 ],
 "status = 'open'": [
 "console.js:40891"
@@ -29701,7 +29743,7 @@
 "console.js:37935"
 ],
 "the answer is not a value a question can hold": [
-"forms/fill.js:1183"
+"forms/fill.js:1187"
 ],
 "the app": [
 "console.js:36605"
@@ -29784,8 +29826,8 @@
 "console.js:6490"
 ],
 "the form": [
-"forms/fill.js:4881",
-"forms/fill.js:4884"
+"forms/fill.js:4893",
+"forms/fill.js:4896"
 ],
 "the form has no expression named '{0}'": [
 "form-attachments.js:289"
@@ -30372,7 +30414,7 @@
 "contingent-studio.js:145"
 ],
 "value-out barcode-value": [
-"forms/fill.js:2543"
+"forms/fill.js:2547"
 ],
 "values are": [
 "webmap-form.js:1297"
@@ -30385,6 +30427,9 @@
 ],
 "version 0": [
 "console.js:12025"
+],
+"version={0} —": [
+"forms/fill.js:6684"
 ],
 "visible to everyone in your organization": [
 "console.js:30751"
@@ -30402,7 +30447,7 @@
 "console.js:40216"
 ],
 "was not added.": [
-"forms/fill.js:5075"
+"forms/fill.js:5087"
 ],
 "was shared with can open it.": [
 "console.js:7712"
@@ -30454,6 +30499,9 @@
 ],
 "whose rows carry coordinates. A geodatabase, GeoPackage or KML can hold many layers, so it is read by a separate process and this screen reports what is in it rather than publishing straight away.": [
 "console.js:29827"
+],
+"width={0} —": [
+"forms/fill.js:6672"
 ],
 "will be reprojected on the way out: {0}.": [
 "console.js:25121"
@@ -30755,8 +30803,8 @@
 "locator-studio.js:472"
 ],
 "{0} addresses found.": [
-"forms/fill.js:2281",
-"forms/fill.js:2367"
+"forms/fill.js:2285",
+"forms/fill.js:2371"
 ],
 "{0} allows {1}.": [
 "contingent.js:424"
@@ -30885,12 +30933,12 @@
 "console.js:40052"
 ],
 "{0} chosen. The location is moved to this address.": [
-"forms/fill.js:2287",
-"forms/fill.js:2410"
+"forms/fill.js:2291",
+"forms/fill.js:2414"
 ],
 "{0} chosen. The location is set from this address.": [
-"forms/fill.js:2286",
-"forms/fill.js:2411"
+"forms/fill.js:2290",
+"forms/fill.js:2415"
 ],
 "{0} classes": [
 "console.js:14114"
@@ -31236,9 +31284,9 @@
 "dashboard-designer.js:1233"
 ],
 "{0} is chosen.": [
-"forms/fill.js:2283",
-"forms/fill.js:2411",
-"forms/fill.js:3184"
+"forms/fill.js:2287",
+"forms/fill.js:2415",
+"forms/fill.js:3196"
 ],
 "{0} is closed.": [
 "scene.js:2342"
@@ -32623,8 +32671,8 @@
 "console.js:40161"
 ],
 "{0}, position {1} of {2}.": [
-"forms/fill.js:2899",
-"forms/fill.js:2949"
+"forms/fill.js:2911",
+"forms/fill.js:2961"
 ],
 "{0}, served flat": [
 "console.js:28025"
@@ -32767,7 +32815,7 @@
 "dashboard.js:2740"
 ],
 "© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)": [
-"forms/fill.js:3727"
+"forms/fill.js:3739"
 ],
 "· Authentication:": [
 "console.js:27360"
@@ -32867,7 +32915,7 @@
 "forms/fill.js:260"
 ],
 "Çizimi bitir": [
-"forms/fill.js:4343"
+"forms/fill.js:4355"
 ],
 "Çizimi temizle": [
 "forms/fill.js:258"

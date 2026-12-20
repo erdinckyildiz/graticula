@@ -276,6 +276,55 @@ public sealed class FormFillClientScreensTests : IClassFixture<FormFillClientTes
     }
 
     [Fact]
+    public async Task Survey123s_other_link_parameters_set_the_width_offer_a_sign_in_and_pack_the_rest_into_code()
+    {
+        // ADR-362 §5.25.
+        string id = _site.Publish(new FormFillClientTests.Form
+        {
+            Root = FormFillClientTests.Form.Repeat("", [FormFillClientTests.Form.Question("ad", "text", "Ad")]),
+        });
+
+        await _site.OpenAsync(id, "?width=900&signIn=show&open=native&version=2&isOrgSignIn=false");
+        Assert.Equal("900px", await _site.EvalAsync<string>("getComputedStyle(document.querySelector('main')).maxWidth"));
+        Assert.True(await _site.EvalAsync<bool>("!!document.getElementById('sign-in')"), "signIn=show offered no sign-in.");
+        Assert.Equal("44px", await _site.EvalAsync<string>("getComputedStyle(document.getElementById('sign-in')).minHeight"));
+        Assert.Equal("open=native", await _site.EvalAsync<string>("[...document.querySelectorAll('#link-notices-list code')].map(c => c.textContent).find(c => c.startsWith('open'))"));
+        string notices = await _site.EvalAsync<string>("document.getElementById('link-notices-list').textContent") ?? "";
+        Assert.Contains("open=native", notices);
+        Assert.Contains("version=2", notices);
+        Assert.DoesNotContain("isOrgSignIn", notices);
+        Assert.DoesNotContain("width", notices);
+
+        await _site.OpenAsync(id, "?width=0.5");
+        Assert.Equal("max(280px, 50vw)", await _site.EvalAsync<string>("document.documentElement.style.getPropertyValue('--form-width')"));
+        await _site.OpenAsync(id, "?width=10&signIn=maybe");
+        notices = await _site.EvalAsync<string>("document.getElementById('link-notices-list').textContent") ?? "";
+        Assert.Contains("width=10", notices);
+        Assert.Contains("signIn=maybe", notices);
+
+        // encodeUrlParams=true hides the others behind code=, and the address it leaves opens the same form.
+        await _site.OpenAsync(id, "?encodeUrlParams=true&field:ad=Ay%C5%9Fe&hide=header");
+        string search = await _site.EvalAsync<string>("location.search") ?? "";
+        Assert.StartsWith("?code=", search);
+        Assert.DoesNotContain("field", search);
+        Assert.Equal("Ayşe", await _site.EvalAsync<string>("document.querySelector('[data-name=ad] input').value"));
+        await _site.OpenAsync(id, search);
+        Assert.Equal("Ayşe", await _site.EvalAsync<string>("document.querySelector('[data-name=ad] input').value"));
+        Assert.True(await _site.EvalAsync<bool>("document.documentElement.classList.contains('hide-header')"));
+
+        await _site.OpenAsync(id, "?code=%25%25%25");
+        Assert.Contains("code", await _site.EvalAsync<string>("document.getElementById('link-notices-list').textContent") ?? "");
+
+        // signIn=require stops before the form for somebody who has not signed in.
+        await _site.OpenAsync(id, "?signIn=require");
+        Assert.True(await _site.EvalAsync<bool>("document.getElementById('form').hidden"));
+        Assert.Contains("sign in first", await _site.EvalAsync<string>("document.getElementById('loading').textContent") ?? "");
+        Assert.Equal("Sign in to fill in this form", await _site.EvalAsync<string>("document.getElementById('form-title').textContent"));
+        Assert.Equal("form-title", await _site.EvalAsync<string>("document.activeElement.id"));
+        Assert.True(await _site.EvalAsync<bool>("document.getElementById('outbox-toggle').hidden"));
+    }
+
+    [Fact]
     public async Task A_link_with_answers_in_it_does_not_reopen_the_draft_beside_it_and_a_plain_link_does()
     {
         string id = _site.Publish(FormFillClientTests.Form.Basic());

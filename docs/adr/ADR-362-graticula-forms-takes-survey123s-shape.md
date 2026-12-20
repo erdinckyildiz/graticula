@@ -1277,6 +1277,51 @@ The fifty-fourth review confirmed six of the seven and found the refusal's headi
 the form's own title, kept from translation; on a refusal it carries the page's words, so it is now released to the
 translation. The other refusals ("The form could not be opened") now take the same heading, hidden Outbox and focus.
 
+### 5.25 The rest of Survey123's link parameters *(2026-12-20)*
+
+Step 2 left five of Survey123's link parameters unread (§8). The fill page now reads them, so a link written for
+Survey123's web app either works here or says in the notices panel what it could not use, as every other parameter
+does (ADR-287 §5.10):
+
+- **`width`** sets the form's column, as Survey123's does: pixels from 280 to 4,000 (`900` or `900px`), or a share of
+  the window above 0 and up to 1 (`0.5`). The header follows the column. A value outside those is a notice, and the
+  page keeps its own 720 pixels.
+- **`signIn=show`** offers **Sign in** beside the bar's tools to somebody who has not signed in. **`signIn=require`**
+  asks them to sign in before the form, with the same link, and draws no form. Offline, `require` is not applied,
+  because the device copy is what a person offline came for.
+- **`open=web`** is this page and says nothing. **`open=native`** and **`open=menu`** hand Survey123's form to its
+  field app; this page says it opens the form itself.
+- **`version=latest`** says nothing, because the page always asks the server for the form first and uses the device
+  copy only when it cannot. Any other value is a notice.
+- **`encodeUrlParams=true`** packs the other parameters into one, **`code`**, and replaces the address with it; a
+  link carrying `code` is read as the parameters it packs. `id` and `preview` stay as they are. A `code` that cannot
+  be read is a notice.
+- **`isOrgSignIn`** is read and ignored: this server has one sign-in.
+
+**INFERRED (bl).** `code` is the parameters' query string in base64url. Survey123's own encoding is not documented
+in a public source and was not observed, so a `code` written by Survey123 is not expected to open here. The packing
+hides the parameters from a casual reader. It is not a secret, and the page refuses what it would refuse unpacked.
+
+**INFERRED (bm).** `open=native` does not hand the form to Graticula Forms for Android (ADR-363). The app has no
+address that opens a form yet, only its sign-in return. That address is the app's to add, and the parameter can
+follow it.
+
+**INFERRED (bn).** `signIn=require` asks only for a sign-in, not for a particular account. The form's sharing
+decides who may open it, as before; `require` keeps an anonymous person from filling in a public form that the
+publisher means for members.
+
+**Reviews.** The fifty-sixth review (ux-designer, 2026-12-20) returned *rework*:
+- *Sign in* was an unstyled link, 1.15:1 on the blue header. It is now drawn as the bar's other tools are.
+- `width` moved the column but not the sheet's header. The header now follows it.
+- A fraction now has a floor of 280 pixels, as pixel widths have.
+- The `require` screen kept the placeholder heading and the empty Outbox. It now has its own translated heading, which
+  takes focus, and hides the Outbox, as the refusals do.
+- The notices came out in fragments when the language was chosen in Studio, and one Arabic line came out as a different
+  sentence. That fault is older than §5.25: `scheme` and `autoReload` broke the same way. Each notice is now the
+  parameter, kept from translation, beside its sentence, and the page's own sentences follow the language chosen in
+  Studio before the browser's.
+- Not taken: a return address on *Sign in*. Studio's sign-in has none to take.
+
 ## 6. Consequences
 
 **Positive.** A form looks like the organisation's, as a Survey123 survey does, and each step is usable on its own.
@@ -1310,8 +1355,9 @@ Survey123's full set (form background and text, input colours, background pictur
 - An administrator's *Shared with me* beside *My organization*, as Survey123 has (review 52): not built.
 - Not done in step 1: Survey123's theme gallery and a theme copied from another survey, background pictures, input
   colours, CAPTCHA, and the thank-you's link to edit the response.
-- Not done in step 2: Survey123's link targets for its other apps, the JavaScript embed API, and the URL parameters
-  `encodeUrlParams`, `width`, `signIn`, `open` and `version`.
+- Not done in step 2: Survey123's link targets for its other apps and the JavaScript embed API. ~~The URL
+  parameters `encodeUrlParams`, `width`, `signIn`, `open` and `version`.~~ Read since §5.25.
+- INFERRED (bl)–(bn) in §5.25, for the owner's confirmation.
 - Not established from public sources (gap.md): the My Surveys card, Overview's layout, the Data page's filter, page
   navigation, the map question's controls, validation wording, and the JavaScript embed API. **Observed live on
   2026-12-18 (§4):**
