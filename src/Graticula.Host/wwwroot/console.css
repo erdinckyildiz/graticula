@@ -8492,7 +8492,7 @@ th.tick .tickword { display: none; }
 /* The answer as the form draws it: lines and boxes, never a control. */
 .fdmk { display: block; color: var(--muted); }
 .fdmk-box { display: flex; align-items: center; justify-content: flex-end; height: 36px; border: 1px solid var(--rule-strong);
-  border-radius: 4px; padding: 0 10px; box-sizing: border-box; background: var(--surface); }
+  border-radius: 4px; padding: 0 10px; box-sizing: border-box; background: var(--fd-input, var(--surface)); color: var(--fd-input-ink, inherit); }
 .fdmk-box.tall { height: 72px; }
 .fdmk-box.short { max-width: 220px; }
 .fdmk-box.square { width: 40px; flex: none; justify-content: center; padding: 0; }
@@ -8586,12 +8586,14 @@ th.tick .tickword { display: none; }
 .fdThemeSwatch span:first-child { display: grid; place-items: center; border-radius: 3px; font-size: 12px; font-weight: 600; }
 .fdThemeSwatch span:last-child { border-radius: 3px; inline-size: 50%; }
 .fdThemeCopy { display: flex; gap: 8px; flex-wrap: wrap; }
+.fdThanksLinks { display: flex; gap: 8px; flex-wrap: wrap; margin-block-start: 6px; }
+.fdThanksLinks + .hint { margin-block-start: 8px; }
 .fdThemeCopy select { flex: 1 1 12rem; min-inline-size: 0; }
 .fdColour input[type="text"] { flex: 1 1 auto; min-width: 0; font-family: var(--mono, monospace); }
 .fdColour input[type="color"] { inline-size: 44px; block-size: 36px; padding: 2px; flex: none; }
 .fdUpload { display: inline-flex; margin-top: 6px; position: relative; }
 .fdUpload label.button { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border: 1px solid var(--rule-strong); border-radius: 4px; cursor: pointer; white-space: nowrap; }
-.fdContrast.warn { color: var(--warn); font-weight: 600; }
+.fdContrast.warn, .fdfield .hint.warn { color: var(--warn); font-weight: 600; }
 .fdContrast span { display: block; }
 .fdContrast span + span { margin-top: 4px; }
 label.check.fdfield { display: flex; gap: 8px; align-items: center; }

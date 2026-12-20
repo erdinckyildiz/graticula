@@ -739,6 +739,14 @@ function fdDrawCanvas() {
   const description = look("graticula:description");
   const pageColour = hex(look("graticula:page_color"));
   canvas.style.background = pageColour || "";
+  // ADR-362 §5.28: the answers' colours and the picture behind the page, as the form shows them (ux review 61).
+  const inputColour = hex(look("graticula:input_color")), inputInk = hex(look("graticula:input_text_color"));
+  if (inputColour) canvas.style.setProperty("--fd-input", inputColour); else canvas.style.removeProperty("--fd-input");
+  if (inputInk) canvas.style.setProperty("--fd-input-ink", inputInk); else canvas.style.removeProperty("--fd-input-ink");
+  const pagePicture = look("graticula:page_image").trim();
+  canvas.style.backgroundImage = pagePicture && /^[^/\\]+$/.test(pagePicture)
+    ? `url("/sharing/rest/content/items/${encodeURIComponent(fdState.id)}/resources/media/${encodeURIComponent(pagePicture)}")` : "";
+  canvas.style.backgroundSize = pagePicture ? "cover" : "";
   canvas.innerHTML = `<div class="fdsheet">
     <div class="fdformhead themed"${head || headInk ? ` style="${head ? `--fd-head:${head};` : ""}${headInk ? `--fd-head-ink:${headInk};` : ""}"` : ""}><h2 class="fdformtitle"><bdi>${h(formTitle)}</bdi></h2></div>
     ${description ? `<p class="fdformdesc"><bdi>${h(description.split(/\n\s*\n/)[0])}</bdi></p>` : ""}
@@ -1655,8 +1663,10 @@ function fdDrawSettings() {
       [["", "OpenStreetMap (default)"], ["topo", "OpenTopoMap, with contours"], ["none", "No ground, just the points"]]
         .map(([value, words]) => `<option value="${value}"${value === get("graticula:basemap").toLowerCase() ? " selected" : ""}>${h(words)}</option>`).join("")}</select>`,
       "What lies under the map of a location question. Stored as <code>graticula:basemap</code>.")}
-    ${fdField("fdSetThanks", "Thank-you message", `<textarea id="fdSetThanks" data-fd-setting="graticula:thank_you" rows="3"${ro}>${h(get("graticula:thank_you"))}</textarea>`,
-      "Shown after an answer was sent, instead of the page's own sentence. Stored as <code>graticula:thank_you</code>.")}
+    ${fdField("fdSetThanks", "Thank-you message", `<textarea id="fdSetThanks" data-fd-setting="graticula:thank_you" rows="4"${ro}>${h(get("graticula:thank_you"))}</textarea>
+      <span class="fdThanksLinks"><button type="button" class="quiet" id="fdThanksView"${ro}>${h("Insert “Open your answer”")}</button>
+      <button type="button" class="quiet" id="fdThanksEdit"${ro}>${h("Insert “Change your answer”")}</button></span>`,
+      "Shown after an answer is sent, instead of the page's own sentence. Addresses become links. {viewAnswer} and {editAnswer} become the links “Open your answer” and “Change your answer”, shown only to someone who can open that answer: the form's owner, an administrator, or the member whose Inbox holds it. Stored as <code>graticula:thank_you</code>.")}
     ${fdField("fdSetRedirect", "After submitting, go to", `<input type="url" id="fdSetRedirect" data-fd-setting="graticula:redirect" value="${h(get("graticula:redirect"))}" spellcheck="false" placeholder="https://"${ro}>`,
       "An <code>https://</code> or <code>http://</code> address. The person is told first, and may stay. Stored as <code>graticula:redirect</code>.")}
     ${fdField("fdSetReload", "Start a new form after submitting, in seconds", `<input type="number" id="fdSetReload" data-fd-setting="graticula:auto_reload" min="0" max="300" step="1" inputmode="numeric" value="${h(get("graticula:auto_reload"))}"${ro}>`,
@@ -1694,7 +1704,7 @@ function fdAppearance(get, ro) {
     ${fdField("fdSetFooter", "Footer", `<textarea id="fdSetFooter" data-fd-setting="graticula:footer" rows="2"${ro}>${h(get("graticula:footer"))}</textarea>`,
       "Shown below the Submit button. Stored as <code>graticula:footer</code>.")}
     <div class="stacked fdfield"><label for="fdSetHeaderImage">${h("Header picture")}</label>
-      <input type="text" id="fdSetHeaderImage" data-fd-setting="graticula:header_image" value="${h(get("graticula:header_image"))}" spellcheck="false" aria-describedby="fdSetHeaderImageSays"${ro}>
+      <input type="text" id="fdSetHeaderImage" data-fd-setting="graticula:header_image" value="${h(get("graticula:header_image"))}" spellcheck="false" aria-describedby="fdSetHeaderImageSays fdSetHeaderStatus"${ro}>
       <span class="fdUpload"><input type="file" id="fdSetHeaderFile" class="fdFileInput" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.bmp"${ro}><label for="fdSetHeaderFile" class="button quiet">${h("Upload a picture")}</label></span>
       <p class="hint" id="fdSetHeaderImageSays">${h("Shown above the title. The name of a picture uploaded with the form; uploading one here fills it in.")}</p>
       <p class="hint" id="fdSetHeaderStatus" role="status" aria-live="polite"></p></div>
@@ -1702,6 +1712,13 @@ function fdAppearance(get, ro) {
     ${colour("fdSetHeaderText", "graticula:header_text_color", "Header text colour", "The title's colour. A warning below says when it is hard to read on the header.", "Pick the header text colour")}
     ${colour("fdSetAccent", "graticula:accent_color", "Button colour", "The Submit button and links. Button text is white.", "Pick the button colour")}
     ${colour("fdSetPage", "graticula:page_color", "Page colour", "Around the form. In dark mode the page and the buttons take the dark theme's colours; the header keeps its own.", "Pick the page colour")}
+    <div class="stacked fdfield"><label for="fdSetPageImage">${h("Page picture")}</label>
+      <input type="text" id="fdSetPageImage" data-fd-setting="graticula:page_image" value="${h(get("graticula:page_image"))}" spellcheck="false" aria-describedby="fdSetPageImageSays fdSetPageStatus"${ro}>
+      <span class="fdUpload"><input type="file" id="fdSetPageFile" class="fdFileInput" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.bmp"${ro}><label for="fdSetPageFile" class="button quiet">${h("Upload a picture")}</label></span>
+      <p class="hint" id="fdSetPageImageSays">${h("Behind the page around the form, covering it. Not in dark mode. The name of a picture uploaded with the form; uploading one here fills it in.")}</p>
+      <p class="hint" id="fdSetPageStatus" role="status" aria-live="polite"></p></div>
+    ${colour("fdSetInput", "graticula:input_color", "Answer box colour", "Behind what people type, and in the lists they choose from. Empty: the page's own.", "Pick the answer box colour")}
+    ${colour("fdSetInputText", "graticula:input_text_color", "Answer text colour", "What people type. A warning below says when it is hard to read in its box.", "Pick the answer text colour")}
     <p class="hint fdContrast" id="fdSetContrast" role="status" aria-live="polite"></p>
   </div>`;
 }
@@ -1844,10 +1861,12 @@ function fdSayContrast() {
   if (!box) return;
   const ok = v => /^#[0-9a-f]{6}$/i.test(v);
   const header = $("fdSetHeaderColour").value, ink = $("fdSetHeaderText").value, accent = $("fdSetAccent").value, page = $("fdSetPage").value;
+  const input = $("fdSetInput")?.value || "", inputInk = $("fdSetInputText")?.value || "";
   const said = [];
   for (const [value, sentence] of [[header, "Write the header colour as #rrggbb, such as #1565d8."],
     [ink, "Write the header text colour as #rrggbb, such as #ffffff."], [accent, "Write the button colour as #rrggbb, such as #1565d8."],
-    [page, "Write the page colour as #rrggbb, such as #f4f6f8."]]) {
+    [page, "Write the page colour as #rrggbb, such as #f4f6f8."], [input, "Write the answer box colour as #rrggbb, such as #ffffff."],
+    [inputInk, "Write the answer text colour as #rrggbb, such as #101826."]]) {
     if (value.trim() && !ok(value.trim())) said.push(sentence);
   }
   if ((ok(header) || ok(ink)) && fdContrast(ok(header) ? header : "#ffffff", ok(ink) ? ink : "#101826") < 4.5) {
@@ -1863,15 +1882,25 @@ function fdSayContrast() {
   if (ok(page) && fdContrast("#566275", page) < 4.5) {
     said.push(`The footer's grey text is hard to read on the page colour: their contrast is ${fdContrast("#566275", page).toFixed(1)}:1, and 4.5:1 is the least that reads well.`);
   }
+  if (ok(input) || ok(inputInk)) {
+    const pair = fdContrast(ok(input) ? input : "#ffffff", ok(inputInk) ? inputInk : "#101826");
+    if (pair < 4.5) said.push(`Answers are hard to read in their boxes: their contrast is ${pair.toFixed(1)}:1, and 4.5:1 is the least that reads well.`);
+    // fill.css draws a box's example text in the answer colour mixed 70:30 with the box's (ux review 61).
+    const back = ok(input) ? input : "#ffffff", fore = ok(inputInk) ? inputInk : "#101826";
+    const mix = "#" + [1, 3, 5].map(i => Math.round(parseInt(fore.slice(i, i + 2), 16) * 0.7 + parseInt(back.slice(i, i + 2), 16) * 0.3)
+      .toString(16).padStart(2, "0")).join("");
+    const faint = fdContrast(back, mix);
+    if (pair >= 4.5 && faint < 4.5) said.push(`The example text in the answer boxes is hard to read: its contrast is ${faint.toFixed(1)}:1, and 4.5:1 is the least that reads well.`);
+  }
   // One node per sentence: the page's translator matches each whole.
   box.replaceChildren(...said.flatMap((x, i) => { const sp = document.createElement("span"); sp.textContent = x; return i ? [" ", sp] : [sp]; }));
   box.classList.toggle("warn", said.length > 0);
 }
 
 /** Uploads a picture as one of the form item's resources under media/, where its other pictures are, and names it. */
-async function fdUploadHeaderPicture(input) {
+async function fdUploadHeaderPicture(input, boxId = "fdSetHeaderImage", statusId = "fdSetHeaderStatus") {
   const file = input.files && input.files[0];
-  const status = $("fdSetHeaderStatus");
+  const status = $(statusId);
   if (!file || !fdState) return;
   const clean = file.name.replace(/[\\/:?#%\s]/g, "_");
   const dot = clean.lastIndexOf(".");
@@ -1886,15 +1915,46 @@ async function fdUploadHeaderPicture(input) {
     body.append("file", file, name);
     const path = op => `/sharing/rest/content/users/${encodeURIComponent(item.owner)}/items/${encodeURIComponent(fdState.id)}/${op}`;
     await api(path("addResources"), { method: "POST", body });
-    const box = $("fdSetHeaderImage");
+    const box = $(boxId);
     box.value = name;
     box.dispatchEvent(new Event("input", { bubbles: true }));
-    status.textContent = `The picture ${name} is uploaded and used as the header picture.`;
+    // One whole sentence each, for the page's translator.
+    status.textContent = boxId === "fdSetPageImage" ? `The picture ${name} is uploaded and used behind the page.`
+      : `The picture ${name} is uploaded and used as the header picture.`;
   } catch (e) {
     status.textContent = `The picture could not be uploaded: ${e.message || e}`;
   } finally {
     input.value = "";
   }
+}
+
+/**
+ * Says when the picture named in a box is not among the form's files (ux review 61): the form would show nothing, and
+ * nothing said so. Asked once the typing stops.
+ */
+function fdCheckPicture(box) {
+  const status = $(box.id === "fdSetPageImage" ? "fdSetPageStatus" : "fdSetHeaderStatus");
+  clearTimeout(box._fdPictureTimer);
+  const name = box.value.trim();
+  if (!name || !fdState?.id) {
+    // An empty box names no picture: nothing is wrong with it (ux review 63).
+    if (status) { status.textContent = ""; status.classList.remove("warn"); }
+    box.removeAttribute("aria-invalid");
+    return;
+  }
+  box._fdPictureTimer = setTimeout(async () => {
+    let found = true;
+    try {
+      const response = await fetch(`/sharing/rest/content/items/${encodeURIComponent(fdState.id)}/resources/media/${encodeURIComponent(name)}`,
+        { credentials: "same-origin", cache: "no-store" });
+      found = response.ok || (response.status !== 404 && response.status !== 400);
+    } catch (e) { return; }
+    if (box.value.trim() !== name || !status) return;
+    status.textContent = found ? "" : `No picture named ${name} is uploaded with this form.`;
+    // Said as the problem it is, as the contrast warnings are, and on the box (ux review 62).
+    status.classList.toggle("warn", !found);
+    if (found) box.removeAttribute("aria-invalid"); else box.setAttribute("aria-invalid", "true");
+  }, 600);
 }
 
 // ------------------------------------------------------------------------------------------------- check and preview
@@ -2159,6 +2219,26 @@ document.addEventListener("click", event => {
 
   if (t.id === "fdSave") { fdSave(); return; }
   if (t.id === "fdThemeCopy") { fdCopyTheme(); return; }
+  // ADR-362 §5.27: Survey123's Use a survey link, as the address of this form's page opening the answer just sent.
+  if (t.id === "fdThanksView" || t.id === "fdThanksEdit") {
+    const box = $("fdSetThanks");
+    // A token, not an address: the page names it and addresses it on its own host (ux review 60).
+    const token = t.id === "fdThanksEdit" ? "{editAnswer}" : "{viewAnswer}";
+    const at = box.selectionStart ?? box.value.length;
+    let to = box.selectionEnd ?? at;
+    // The spaces after the caret would start the next line (ux review 61): they go with the insert.
+    to += /^[ \t]*/.exec(box.value.slice(to))[0].length;
+    const before = box.value.slice(0, at), after = box.value.slice(to);
+    const text = (before && !/\n$/.test(before) ? "\n" : "") + token + (after && !/^\n/.test(after) ? "\n" : "");
+    box.focus();
+    box.setSelectionRange(at, to);
+    // insertText keeps the box's own undo; a browser without it gets setRangeText.
+    if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+      box.setRangeText(text, at, to, "end");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    return;
+  }
   if (t.id === "fdHistUndo" || t.id === "fdHistRedo") {
     fdHistoryStep(t.id === "fdHistUndo" ? -1 : 1);
     // The button stays where the focus was, unless it has nothing more to do.
@@ -2430,10 +2510,11 @@ document.addEventListener("input", event => {
   if (t.dataset.fdSetting) {
     const settings = fdSheet("settings");
     fdPut(settings, settings.rows[0], t.dataset.fdSetting, t.value);
-    fdChanged(t.dataset.fdSetting === "form_title" || /^graticula:(header_color|header_text_color|page_color|description)$/.test(t.dataset.fdSetting));
+    fdChanged(t.dataset.fdSetting === "form_title" || /^graticula:(header_color|header_text_color|page_color|description|input_color|input_text_color|page_image)$/.test(t.dataset.fdSetting));
     const picker = document.querySelector(`[data-fd-colour-for="${t.id}"]`);
     if (picker && /^#[0-9a-f]{6}$/i.test(t.value)) picker.value = t.value.toLowerCase();
     if (picker) fdSayContrast();
+    if (t.id === "fdSetPageImage" || t.id === "fdSetHeaderImage") fdCheckPicture(t);
     if (picker) {
       const now = FD_THEME_BOXES.map(id => ($(id)?.value || "").trim().toLowerCase());
       const match = FD_THEMES.find(([, , colours]) => colours.every((c, i) => c === now[i]));
@@ -2451,6 +2532,7 @@ document.addEventListener("change", event => {
   const row = fdState.selected;
 
   if (t.id === "fdSetHeaderFile") { fdUploadHeaderPicture(t); return; }
+  if (t.id === "fdSetPageFile") { fdUploadHeaderPicture(t, "fdSetPageImage", "fdSetPageStatus"); return; }
   if (t.id === "fdRequired" && row) { fdPut(survey, row, "required", t.checked ? "yes" : ""); fdChanged(); return; }
   if (t.id === "fdReadOnly" && row) {
     const column = fdCol(survey, "readonly") >= 0 && fdCol(survey, "read_only") < 0 ? "readonly" : "read_only";

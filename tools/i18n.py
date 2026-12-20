@@ -24,7 +24,8 @@ LOCALES = os.path.join(WWW, "locales")
 LANGUAGES = ["tr", "de", "es", "hi", "ar"]
 
 # Scripts that are a library's, not ours, and say nothing a reader sees in our words.
-SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js"}
+# forms/api.js runs on another site's page, which loads no locale: its few words are for that site's developer.
+SKIP_SCRIPTS = {"qrcode.js", "zxing.min.js", "ol.js", "i18n.js", "api.js"}
 SKIP_DIRS = {"locales", "symbols", "lib", "vendor"}
 ATTRIBUTES = ("title", "placeholder", "aria-label", "alt", "aria-roledescription", "label")
 

@@ -2033,6 +2033,23 @@ public sealed partial class FormDefinition
             string? headerText = Colour("graticula:header_text_color");
             string? accent = Colour("graticula:accent_color");
             string? page = Colour("graticula:page_color");
+            // ADR-362 §5.28: Survey123's input colours and web page background picture.
+            string? input = Colour("graticula:input_color");
+            string? inputText = Colour("graticula:input_text_color");
+            string? pageImage = columns.Value(row, "graticula:page_image");
+
+            if (pageImage is not null && !IsImageFileName(pageImage))
+            {
+                Refuse("settings", 2, "graticula:page_image",
+                    $"'{pageImage}' is not the name of a picture uploaded with the form: a picture file (.png, .jpg, .gif, .webp, .svg or .bmp), named without a folder.");
+                pageImage = null;
+            }
+
+            if ((input is not null || inputText is not null) && Contrast(input ?? "#ffffff", inputText ?? "#101826") is < 4.5 and var faint)
+            {
+                Notice("settings", 2, inputText is not null ? "graticula:input_text_color" : "graticula:input_color",
+                    $"Answers are hard to read in their boxes: their contrast is {faint:0.0}:1, and 4.5:1 is the least that reads well.");
+            }
 
             if (Contrast(header ?? "#ffffff", headerText ?? "#101826") is < 4.5 and var low && (header is not null || headerText is not null))
             {
@@ -2066,7 +2083,12 @@ public sealed partial class FormDefinition
                 }
             }
 
-            return new FormAppearance(Text("graticula:description", 4000), Text("graticula:footer", 2000), image, header, headerText, accent, page, reload);
+            return new FormAppearance(Text("graticula:description", 4000), Text("graticula:footer", 2000), image, header, headerText, accent, page, reload)
+            {
+                PageImage = pageImage,
+                InputColour = input,
+                InputTextColour = inputText,
+            };
         }
 
         private static string? FirstSetting(ModelSheet? settings, string column)
@@ -2756,6 +2778,15 @@ public sealed record FormAppearance(
 {
     /// <summary>No appearance set.</summary>
     public static FormAppearance None { get; } = new(null, null, null, null, null, null, null, null);
+
+    /// <summary>A picture uploaded with the form, behind the page around it (ADR-362 §5.28).</summary>
+    public string? PageImage { get; init; }
+
+    /// <summary>The answers' boxes' colour, as <c>#rrggbb</c> (ADR-362 §5.28).</summary>
+    public string? InputColour { get; init; }
+
+    /// <summary>The answers' colour in their boxes, as <c>#rrggbb</c> (ADR-362 §5.28).</summary>
+    public string? InputTextColour { get; init; }
 }
 
 /// <summary>One finding, at a sheet, a spreadsheet row (1 is the header; 0 the whole sheet) and a column.</summary>

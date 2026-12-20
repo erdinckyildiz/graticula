@@ -166,6 +166,9 @@ public sealed class AFormIsPublishedAndFilledInTests : ArcGisClient
             (HttpStatusCode clientStatus, string client) = await RequestAsync(HttpMethod.Get, $"{root}/forms/{item}/form.json", token!, null);
             Assert.True(clientStatus == HttpStatusCode.OK, $"The client's form answered {(int)clientStatus}: {client}");
             JsonElement form = JsonDocument.Parse(client).RootElement.GetProperty("form");
+            // ADR-362 §5.29 and §5.27: who it is shared with, and that its owner manages it.
+            Assert.Equal("private", JsonDocument.Parse(client).RootElement.GetProperty("sharing").GetString());
+            Assert.True(JsonDocument.Parse(client).RootElement.GetProperty("manages").GetBoolean(), "The owner was not told they manage the form.");
             JsonElement body = form.GetProperty("root").GetProperty("body");
             JsonElement floorsNode = body.EnumerateArray().First(n => n.GetProperty("name").GetString() == "katlar");
             Assert.Equal("repeat", floorsNode.GetProperty("kind").GetString());
@@ -237,6 +240,8 @@ public sealed class AFormIsPublishedAndFilledInTests : ArcGisClient
             using HttpResponseMessage opened = await Http.SendAsync(open);
             string client = await opened.Content.ReadAsStringAsync();
             Assert.True(opened.StatusCode == HttpStatusCode.OK, $"An anonymous read of a public form answered {(int)opened.StatusCode}: {client}");
+            Assert.Equal("public", JsonDocument.Parse(client).RootElement.GetProperty("sharing").GetString());
+            Assert.False(JsonDocument.Parse(client).RootElement.GetProperty("manages").GetBoolean(), "An anonymous caller was told they manage the form.");
             JsonElement layers = JsonDocument.Parse(client).RootElement.GetProperty("publication").GetProperty("layers");
             string top = layers[0].GetProperty("submitUrl").GetString()!;
             string floors = layers.EnumerateArray().First(l => l.GetProperty("repeat").GetString() == "katlar").GetProperty("submitUrl").GetString()!;

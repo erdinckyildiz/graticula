@@ -76,8 +76,10 @@ thing that does, and everything else works with the library unreachable.
 
 `Graticula:EmbedOrigins` lists the sites that may frame a scene's embed address, `/studio/scene-embed.html?id=…`
 ([ADR-275](adr/ADR-275-a-scene-may-be-embedded-by-the-sites-the-operator-lists.md)): origins only, such as
-`https://maps.example.org`, separated by commas. It is empty by default, and then nothing of this server's may be
-framed. `Graticula:ScenePackageMaxMB` (4096) bounds a scene layer package above `Graticula:DocumentMaxMB`, which is
+`https://maps.example.org`, separated by commas. The same list may frame a form's page, `/forms/{id}`, and use the
+forms embed API, `/forms/api.js`, on a form shared with everyone
+([ADR-362](adr/ADR-362-graticula-forms-takes-survey123s-shape.md) §5.3 and §5.29). It is empty by default, and then
+no other site may frame anything of this server's. `Graticula:ScenePackageMaxMB` (4096) bounds a scene layer package above `Graticula:DocumentMaxMB`, which is
 kept as a file in the server directories ([ADR-274](adr/ADR-274-scene-packages-above-the-document-limit-are-files.md)).
 
 **`Graticula__CorsOrigins`** decides which web pages on other addresses may read the service

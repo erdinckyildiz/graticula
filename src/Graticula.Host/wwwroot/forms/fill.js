@@ -1306,6 +1306,7 @@
         var names = [];
         // The header's picture is kept on the device with the rest (ADR-362 §5.2).
         if (formIn.appearance && formIn.appearance.headerImage) { names.push(formIn.appearance.headerImage); }
+        if (formIn.appearance && formIn.appearance.pageImage) { names.push(formIn.appearance.pageImage); }
         function add(map) { Object.keys(map || {}).forEach(function (k) { if (map[k] && names.indexOf(map[k]) < 0) { names.push(map[k]); } }); }
         (function walk(node) {
             (node.body || []).forEach(function (n) { if (n.kind === 'question') { add(n.images); add(n.audio); } else { walk(n); } });
@@ -1941,7 +1942,7 @@
             var labelTemplate = text(q.labels, q.name);
             var labelText = el('span', { text: interpolate(labelTemplate, inst), dir: 'auto' });
             var star = el('span', { class: 'required-mark', 'aria-hidden': 'true', text: '*', hidden: true });
-            var error = el('p', { class: 'error', id: rid + '-error' });
+            var error = el('p', { class: 'error', id: rid + '-error', translate: 'yes' });
             var th = el('th', { scope: 'row', id: rid + '-label' }, [labelText, star, error]);
             var tr = el('tr', { 'data-key': key, 'data-name': q.name, class: 'matrix-row type-' + q.type }, [th]);
             var controls = [];
@@ -2055,6 +2056,8 @@
         inst.touched[q.name] = true;
         refresh(structural);
         scheduleDraft();
+        // ADR-362 §5.29: the embed API's onQuestionValueChanged, for an answer on the form's first level.
+        if (inst === root && embedValue(value) !== null) { embedTell('questionValueChanged', { field: q.name, value: value }); }
     }
 
     function renderQuestion(inst, q, container) {
@@ -2085,7 +2088,7 @@
         var warning = q.warning ? el('p', { class: 'warning', id: id + '-warning', role: 'status' }) : null;
         var guidance = guidanceNodes(q, id, key);
         // No live region per question: the summary is the one alert, and two announcements per error was noise (UX review).
-        var error = el('p', { class: 'error', id: id + '-error' });
+        var error = el('p', { class: 'error', id: id + '-error', translate: 'yes' });
         var describedBy = (hint ? id + '-hint ' : '') + id + '-error' + (warning ? ' ' + id + '-warning' : '');
 
         var shell = useFieldset ? el('fieldset', { 'aria-describedby': describedBy }) : wrap;
@@ -2898,8 +2901,12 @@
         "Write version as latest. This page always opens the form as last published.": "version değerini latest olarak yazın. Bu sayfa formu her zaman son yayımlandığı haliyle açar.",
         "The parameters in code could not be read; the link may have been cut short.": "code içindeki parametreler okunamadı; bağlantı kısalmış olabilir.",
         "This form is not open to your account": "Bu form hesabınıza açık değil",
+        "Open your answer": "Cevabınızı açın",
+        "Change your answer": "Cevabınızı değiştirin",
         "Sign in to fill in this form": "Bu formu doldurmak için giriş yapın",
         "The form could not be opened": "Form açılamadı",
+        "{0} answers need attention": "{0} cevaba bakmanız gerekiyor",
+        "This form is not available here": "Bu form burada kullanılamıyor",
         "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.": "Hesabınız yalnızca görüntüleyebilir; bu yüzden yalnızca herkesle paylaşılan formları doldurabilir. Bu formu doldurmak için bir yöneticiden hesabınızın rolünü ya da kullanıcı türünü değiştirmesini isteyin.",
         "Go to Studio": "Studio sayfasına git",
         "The form could not be loaded:": "Form şu sebeple yüklenemedi:",
@@ -4762,13 +4769,15 @@
         var summary = $('summary');
         summary.textContent = '';
         summary.appendChild(el('h2', { text: found.length === 1 ? t('One answer needs attention')
-            : (isTurkish() ? found.length + ' cevaba bakmanız gerekiyor' : found.length + ' answers need attention') }));
+            : t('{0} answers need attention').replace('{0}', String(found.length)) }));
         var ul = el('ul');
         found.forEach(function (p) {
             // Which item of which repeat, so three "Floor number" messages say which floors (UX review 2026-11-09).
             var where = chainOf(p.inst).slice(1).map(function (i) { return text(i.node.labels, i.node.name) + ' ' + positionOf(i); });
             where.push(text(p.q.labels, p.q.name));
-            var a = el('a', { href: '#', text: where.join(' › ') + ': ' + p.message });
+            // The labels are the form's and kept from translation; the message is the page's (ux review 63).
+            var a = el('a', { href: '#' }, [el('bdi', { translate: 'no', text: where.join(' › ') }), document.createTextNode(': '),
+                el('span', { translate: 'yes', text: p.message })]);
             a.addEventListener('click', function (e) { e.preventDefault(); focusProblem(p); });
             ul.appendChild(el('li', null, [a]));
         });
@@ -6862,11 +6871,15 @@
         // record the frame shows and offers the one Discard, so the page's own way to a new form and its own Discard
         // are not offered there; in a record opened to change or read, neither is the done screen's new form (UX
         // review 48, round 2: "Start a new form" turned an Edit widget into a new response).
+        if (framedElsewhere()) { document.documentElement.classList.add('framed-elsewhere'); }
         if (framedHere()) {
             document.documentElement.classList.add('framed-here');
             if (link.record) { document.documentElement.classList.add('framed-record'); }
         }
     }
+
+    /** Whether another site's page frames this one (ADR-362 §5.29). */
+    function framedElsewhere() { return window.self !== window.top && !framedHere(); }
 
     /** Whether a page of this origin frames this one. Another site's frame reads as not framed here. */
     function framedHere() {
@@ -6902,7 +6915,147 @@
         return true;
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // ADR-362 §5.29: the embed API, forms/api.js — Survey123's Survey123WebForm, in this server's words. The page that
+    // frames this one says hello by postMessage; this page answers that window only, at the origin it said hello from.
+    // A page of another origin is answered only for a form shared with everyone, a new answer — never a record opened
+    // to read or change — and nobody signed in on this page: what a visitor types into a public form is what the site
+    // that framed it may read, and a member's records and the answers their sign-in fills in are not (INFERRED (bv)).
+    // A page of this origin can already do anything this page can, and is answered as it is.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    var embed = { origin: null, loaded: false, failure: null, height: 0, heightTimer: null };
+
+    /** Why the page that said hello is not answered, or null. Known once the form is loaded. */
+    function embedRefusal() {
+        if (embed.origin === location.origin) { return null; }
+        if (!doc || doc.sharing !== 'public') { return 'notPublic'; }
+        if (link.record) { return 'notNew'; }
+        if (me.name) { return 'signedIn'; }
+        return null;
+    }
+
+    function embedPost(event, data) {
+        if (!embed.origin || window.parent === window) { return; }
+        try { window.parent.postMessage({ type: 'graticula-embed', event: event, data: data || {} }, embed.origin); }
+        catch (e) { /* a parent that cannot be told is not told */ }
+    }
+
+    /** Tells the framing page something, when it said hello and may be told. */
+    function embedTell(event, data) {
+        if (!embed.origin || !embed.loaded || embedRefusal()) { return; }
+        embedPost(event, data);
+    }
+
+    /** Says loaded or failed, once both the hello and the form's outcome are known. */
+    function embedAnnounce() {
+        if (!embed.origin) { return; }
+        if (embed.failure) { embedPost('formFailed', { reason: embed.failure, contentHeight: contentHeight() }); return; }
+        if (!embed.loaded) { return; }
+        var refusal = embedRefusal();
+        if (refusal) { embedPost('formFailed', { reason: refusal, contentHeight: contentHeight() }); return; }
+        embed.height = contentHeight();
+        embedPost('formLoaded', { itemId: itemId, title: doc.title || (form && form.title) || '', questions: embedQuestions(), contentHeight: embed.height });
+    }
+
+    /** The questions a host page may read: on the form's first level. Setting one refuses what a link may not fill. */
+    function embedQuestions() {
+        return Object.keys(defs).filter(function (name) {
+            var d = defs[name];
+            return d.node.kind === 'question' && !d.repeats.length && d.node.type !== 'note';
+        });
+    }
+
+    function embedValue(v) {
+        return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null;
+    }
+
+    function embedValues() {
+        var out = {};
+        if (!root) { return out; }
+        embedQuestions().forEach(function (name) {
+            var v = embedValue(root.values[name]);
+            var type = defs[name].node.type;
+            if ((type === 'integer' || type === 'decimal' || type === 'range') && typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) { v = Number(v); }
+            if (v !== null && v !== '') { out[name] = v; }
+        });
+        return out;
+    }
+
+    /** The page's height, for a host that sizes the frame to it; said again when it changes. */
+    function contentHeight() {
+        // The html box, which has no height of its own, holds the margins that collapse through the body (ux review 63).
+        return Math.ceil(document.documentElement.getBoundingClientRect().height);
+    }
+
+    function embedSize() {
+        var h = contentHeight();
+        if (h !== embed.height) { embed.height = h; embedTell('formResized', { contentHeight: h }); }
+    }
+
+    var embedCalls = {
+        setQuestionValue: function (values) {
+            if (viewing() || $('form').hidden) { return { errors: { '': 'formNotOpen' } }; }
+            var errors = {}, changed = false;
+            Object.keys(values && typeof values === 'object' ? values : {}).forEach(function (name) {
+                var result = prefillValue(name, values[name] === null || values[name] === undefined ? '' : values[name]);
+                if (result.error) { errors[name] = result.error; return; }
+                root.values[name] = result.value;
+                root.touched[name] = true;
+                changed = true;
+            });
+            if (changed) { refresh(true); scheduleDraft(); }
+            return { errors: errors };
+        },
+        getQuestionValue: function () { return embedValues(); },
+        submitForm: async function () {
+            lastFinish = null;
+            await submit();
+            if (!$('done').hidden && lastFinish) {
+                // Kept on the device to send later is not sent: the host hears formSubmitted only for a record sent.
+                return { sent: !!lastFinish.sent, queued: !!lastFinish.queued };
+            }
+            var errors = {};
+            problems().forEach(function (p) { if (errors[p.q.name] === undefined) { errors[p.q.name] = p.message; } });
+            // Nothing wrong with an answer: the form is not published, or the server refused the record (ux review 63).
+            if (!Object.keys(errors).length) { errors[''] = !doc.publication ? 'notPublished' : 'refused'; }
+            return { sent: false, queued: false, errors: errors };
+        }
+    };
+
+    function wireEmbed() {
+        if (window.parent === window) { return; }
+        window.addEventListener('message', function (event) {
+            if (event.source !== window.parent) { return; }
+            var sent = event.data || {};
+            if (sent.type === 'graticula-embed-hello') {
+                embed.origin = event.origin;
+                embed.height = 0;
+                embedPost('connected', {});
+                embedAnnounce();
+                return;
+            }
+            if (sent.type !== 'graticula-embed-call' || event.origin !== embed.origin) { return; }
+            var reply = function (result, error) {
+                embedPost('reply', { id: sent.id, result: result === undefined ? null : result, error: error || null });
+            };
+            var refusal = embed.failure || (!embed.loaded ? 'notLoaded' : embedRefusal());
+            if (refusal) { reply(null, refusal); return; }
+            var call = Object.prototype.hasOwnProperty.call(embedCalls, sent.method) ? embedCalls[sent.method] : null;
+            if (!call) { reply(null, 'unknownMethod'); return; }
+            Promise.resolve().then(function () { return call(sent.args); })
+                .then(function (result) { reply(result); }, function (e) { reply(null, String(e && e.message || e)); });
+        });
+        var schedule = function () {
+            clearTimeout(embed.heightTimer);
+            embed.heightTimer = setTimeout(embedSize, 100);
+        };
+        if (window.ResizeObserver) { new ResizeObserver(schedule).observe(document.body); }
+        window.addEventListener('resize', schedule);
+    }
+
     function tellFramer(kind) {
+        embedTell('formSubmitted', { kind: kind === 'edit' ? 'edit' : 'new', values: embedValues() });
         if (previewing || window.parent === window) { return; }
         try { window.parent.postMessage({ type: 'graticula-form-sent', form: itemId, kind: kind === 'edit' ? 'edit' : 'new' }, location.origin); }
         catch (e) { /* a parent that cannot be told is not told */ }
@@ -7018,6 +7171,53 @@
     // The description and footer are the author's plain text: paragraphs at blank lines, and http(s) addresses as links.
     // ---------------------------------------------------------------------------------------------------------------
 
+    // The thank-you is one paragraph (#done-text, a live region): its lines and links are drawn inside it. An address of
+    // this page opens here, as the answer it names belongs to this form; another site's opens in a new tab.
+    // ADR-362 §5.27: {viewAnswer} and {editAnswer}, which the designer's buttons write, are links to the answer just sent,
+    // named in the reader's language and addressed on this page's own host (ux review 60: a raw address was read out
+    // whole, and the designer's host was baked into it). Somebody who has not signed in is not offered them: an add-only
+    // view gives nobody's rows back to an anonymous caller, so the link could only open to a refusal.
+    function answerLinks(gid) {
+        // Only for somebody who can open it: the form's owner or an administrator, who reads every record, or a member
+        // whose Inbox holds their own (ux review 61). Anybody else signed in would be led to a refusal.
+        if (!me.name || !itemId || !(doc && doc.manages === true || inboxOn())) { return {}; }
+        var at = location.pathname + '?';
+        return {
+            '{viewAnswer}': { href: at + new URLSearchParams({ mode: 'view', globalId: gid }), text: t('Open your answer') },
+            '{editAnswer}': { href: at + new URLSearchParams({ mode: 'edit', globalId: gid }), text: t('Change your answer') },
+        };
+    }
+
+    function inlineText(box, words, tokens) {
+        tokens = tokens || {};
+        box.textContent = '';
+        var lines = String(words).replace(/\r\n?/g, '\n').split('\n');
+        // A line that held only a token nobody may follow goes with it, so no empty line is left.
+        lines = lines.filter(function (line) {
+            var bare = line.replace(/\{(viewAnswer|editAnswer)\}/g, function (k) { return tokens[k] ? k : ''; });
+            return bare.trim() !== '' || line.trim() === '';
+        });
+        lines.forEach(function (line, i) {
+            if (i) { box.appendChild(el('br')); }
+            var at = 0, m, re = /\{(?:viewAnswer|editAnswer)\}|https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
+            while ((m = re.exec(line))) {
+                if (m.index > at) { box.appendChild(document.createTextNode(line.slice(at, m.index))); }
+                if (m[0].charAt(0) === '{') {
+                    var tok = tokens[m[0]];
+                    if (tok) { box.appendChild(el('a', { href: tok.href, text: tok.text, translate: 'yes', dir: 'auto' })); }
+                    at = m.index + m[0].length;
+                    continue;
+                }
+                var here = false;
+                try { here = new URL(m[0]).origin === location.origin; } catch (e) { here = false; }
+                box.appendChild(here ? el('a', { href: m[0], text: m[0] })
+                    : el('a', { href: m[0], target: '_blank', rel: 'noopener noreferrer', text: m[0] }));
+                at = m.index + m[0].length;
+            }
+            if (at < line.length) { box.appendChild(document.createTextNode(line.slice(at))); }
+        });
+    }
+
     function formText(box, words) {
         box.textContent = '';
         box.hidden = !words;
@@ -7038,8 +7238,19 @@
         });
     }
 
+    var appearanceDrawn = null, schemeWatched = false;
+
     function drawAppearance(a) {
         a = a || {};
+        // A phone turns dark at sunset with the form open: the colours chosen for a light page are taken off then, and
+        // put back at sunrise (ux review 61).
+        appearanceDrawn = a;
+        if (!schemeWatched && window.matchMedia) {
+            schemeWatched = true;
+            var query = window.matchMedia('(prefers-color-scheme: dark)');
+            var again = function () { if (appearanceDrawn) { drawAppearance(appearanceDrawn); } };
+            if (query.addEventListener) { query.addEventListener('change', again); } else if (query.addListener) { query.addListener(again); }
+        }
         formText($('form-description'), a.description);
         formText($('form-footer'), a.footer);
         var holder = $('form-header-image');
@@ -7064,6 +7275,19 @@
             if (pair[1] && !dark) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
         });
         if (a.accentColor && !dark) { root.setProperty('--on-accent', '#ffffff'); } else { root.removeProperty('--on-accent'); }
+        // ADR-362 §5.28: the answers' colours and the picture behind the page, light only, as the page colour is: a dark
+        // page keeps its own, because colours chosen for a light one were checked against nothing dark.
+        [['--input', a.inputColor], ['--input-ink', a.inputTextColor]].forEach(function (pair) {
+            if (pair[1] && !dark) { root.setProperty(pair[0], pair[1]); } else { root.removeProperty(pair[0]); }
+        });
+        root.removeProperty('--page-image');
+        if (a.pageImage && !dark) {
+            loadMedia(a.pageImage).then(function (blob) {
+                if (!blob || appearanceDrawn !== a || getComputedStyle(document.documentElement).colorScheme === 'dark') { return; }
+                if (!mediaUrls[a.pageImage]) { mediaUrls[a.pageImage] = URL.createObjectURL(blob); }
+                root.setProperty('--page-image', 'url("' + mediaUrls[a.pageImage] + '")');
+            });
+        }
         document.body.classList.toggle('themed', !!(a.headerColor || a.headerTextColor));
         // ADR-362 §5.20: the page's own look is a sheet — the title in a coloured band over one card of questions — on a
         // page of its own and in the designer's preview. hide=theme keeps the plain page, and so does a frame on another
@@ -7136,7 +7360,10 @@
     // INFERRED: neither is an XLSForm column and neither is in the ADR; they are the form's own settings
     // (graticula:thank_you, graticula:redirect), and a link cannot set a redirect, which would make every form an open
     // redirect for anyone able to write a URL.
+    var lastFinish = null;   // ADR-362 §5.29: how the last Submit ended, for the embed API's submitForm
+
     function finish(message, queued, sent) {
+        lastFinish = { queued: !!queued, sent: !!sent };
         $('form').hidden = true;
         // "Submit sends your changes" means nothing once the form has gone; a new form or the next record redraws it.
         drawEditingBar();
@@ -7145,7 +7372,10 @@
         $('done-heading').textContent = queued ? t('Saved on this device') : STATIC_TEXT['done-heading'][isTurkish() ? 1 : 0];
         // Kept, not sent, is not a success: it is not drawn in the success green (UX review 2026-11-16).
         $('done').classList.toggle('queued', !!queued);
-        $('done-text').textContent = thanks || t(message);
+        // ADR-362 §5.27: {globalId} in the publisher's thank-you is the record just sent, so a link written there (the
+        // designer's Insert a link) opens it; its addresses become links, as the description's do.
+        if (thanks) { thanks = thanks.replace(/\{globalId\}/g, encodeURIComponent(normalGid(root.id))); }
+        if (thanks) { inlineText($('done-text'), thanks, answerLinks(normalGid(root.id))); } else { $('done-text').textContent = t(message); }
         // The author's words are not translated; the page's own sentence is (twenty-fifth review).
         if (thanks) { $('done-text').setAttribute('translate', 'no'); } else { $('done-text').removeAttribute('translate'); }
         $('done-text').setAttribute('dir', 'auto');
@@ -7343,6 +7573,7 @@
         applyHide();
         // ADR-362 §5.25: width= sets the form's column; the header follows it (fill.css --form-width).
         if (link.width) { document.documentElement.style.setProperty('--form-width', link.width); }
+        wireEmbed();
         registerWorker();
         drawConnection();
         window.addEventListener('online', function () { drawConnection(); exchanged = false; sendOutbox(); });
@@ -7394,7 +7625,9 @@
                 $('loading').textContent = t('This form asks you to sign in first. Sign in, then open this link again.') + ' ';
                 $('loading').appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
                 drawLinkNotices();
-                $('form-title').focus();
+                if (!framedElsewhere()) { $('form-title').focus(); }
+                embed.failure = 'signInRequired';
+                embedAnnounce();
                 return;
             }
             if (!me.name && link.signIn === 'show') {
@@ -7406,6 +7639,20 @@
             // page says it in the reader's language; the server's English joined to a translated prefix came out garbled
             // in Turkish and Arabic (ux review 53).
             var viewOnly = e.status === 403 && e.body && e.body.error && e.body.error.reason === 'viewOnly';
+            embed.failure = viewOnly ? 'viewOnly' : e.status === 404 ? 'notFound' : e.network ? 'offline' : 'notOpened';
+            embedAnnounce();
+            if (framedElsewhere()) {
+                // Another site's page: its visitor is not this server's member, and the page they are reading is the
+                // host's. One neutral line, no item id, no sign-in, and the focus left where it is (ux review 62).
+                $('form-title').removeAttribute('translate');
+                $('form-title').removeAttribute('dir');
+                $('form-title').textContent = t('This form is not available here');
+                $('loading').textContent = '';
+                $('outbox-toggle').hidden = true;
+                $('form-main').hidden = true;   // nothing below the line, not an empty band (ux review 64)
+                setTimeout(embedAnnounce, 0);
+                return;
+            }
             // The heading carries the form's own title, kept from translation; here it carries the page's words, so the
             // page's translation reaches it, in the document's direction (ux review 54).
             $('form-title').removeAttribute('translate');
@@ -7440,6 +7687,8 @@
         }
         await begin(loaded);
         if (navigator.onLine) { sendOutbox(); }
+        embed.loaded = true;
+        embedAnnounce();
         readyResolve();
     }
 

@@ -247,7 +247,25 @@ public sealed class AFormTellsItsClientWhatItShowsTests
             ["graticula:redirect", "graticula:auto_reload"], ["https://example.org/", "3"]]))["appearance"]);
     }
 
+    [Fact]
+    public void A_page_picture_and_the_answers_colours_reach_the_client_and_a_faint_pair_is_a_notice()
+    {
+        // ADR-362 §5.28.
+        JsonObject a = Client(Form(["type", "name", "label"], [["text", "a", "A"]], settings: [
+            ["graticula:page_image", "graticula:input_color", "graticula:input_text_color"], ["arka.jpg", "#FFF8E1", "#3D2F1A"]]))["appearance"]!.AsObject();
+        Assert.Equal("arka.jpg", (string?)a["pageImage"]);
+        Assert.Equal("#fff8e1", (string?)a["inputColor"]);
+        Assert.Equal("#3d2f1a", (string?)a["inputTextColor"]);
+
+        FormCheck faint = FormDefinition.Check(Form(["type", "name", "label"], [["text", "a", "A"]], settings: [
+            ["graticula:input_color", "graticula:input_text_color"], ["#ffffff", "#cccccc"]]));
+        Assert.True(faint.Accepted);
+        Assert.Contains(faint.Notices, n => n.Column == "graticula:input_text_color" && n.Message.Contains("contrast", StringComparison.Ordinal));
+    }
+
     [Theory]
+    [InlineData("graticula:page_image", "../back.png", "picture uploaded")]
+    [InlineData("graticula:input_color", "white", "#rrggbb")]
     [InlineData("graticula:header_color", "blue", "#rrggbb")]
     [InlineData("graticula:page_color", "#12345", "#rrggbb")]
     [InlineData("graticula:header_image", "../secret.png", "picture uploaded")]
