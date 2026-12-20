@@ -3740,6 +3740,15 @@ let privileges = new Set();
 
 const may = privilege => !privilege || privileges.has(privilege);
 
+/**
+ * Whether Forms is open to this account — owner decision 2026-12-19, ADR-362 §5.24: a viewer (neither edits features
+ * nor creates content: the Viewer role or the Viewer user type, as the server's Authorize.IsViewer) only views, and the Forms
+ * app is closed to them. They fill in a form shared with everyone from its link, as anybody may. The server refuses the
+ * rest (`form.json`, the add-only view); this keeps Studio from drawing pages that would only be refused.
+ */
+const formsOpenToMe = () => privileges.has("features:edit") || privileges.has("content:create")
+  || privileges.has("admin:manageAllContent");
+
 /** Whether this reader may enter a surface: its `needs` is a privilege, a function (System's), or nothing (Studio). */
 const mayEnter = surface => {
   const needs = SURFACES[surface]?.needs;
@@ -36318,7 +36327,7 @@ async function showDocumentItem(id) {
   await folderOfItem(doc);
   if (docOpen !== doc) return;
   // A form and a dashboard belong to their apps (ADR-353): the way back is the app's gallery, as Survey123's is My surveys.
-  $("docCrumb").innerHTML = doc.kind === "form" || doc.kind === "dashboard"
+  $("docCrumb").innerHTML = (doc.kind === "form" && formsOpenToMe()) || doc.kind === "dashboard"
     ? `<a href="#/${doc.kind}s">${doc.kind === "form" ? "Forms" : "Dashboards"}</a> › <b>${h(doc.title)}</b>`
     : contentCrumb(doc, doc.title);
   // …and the bar marks no section for them, as on the galleries: the reader came from Forms or Dashboards, not Content.
@@ -36364,7 +36373,7 @@ async function showDocumentItem(id) {
     ${doc.kind === "dashboard" && doc.manages ? `<a class="btn" id="docEditDashboard" data-keep href="/studio/dashboard.html?id=${encodeURIComponent(doc.id)}#mode=edit">Edit dashboard</a>` : ""}
     ${doc.kind === "webexperience" && doc.manages ? `<a class="btn primary" id="docEditExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}&amp;draft=true#mode=edit">Edit experience</a>` : ""}
     ${doc.kind === "webexperience" ? `<a class="btn${doc.manages ? "" : " primary"}" id="docOpenExperience" data-keep href="/studio/experience.html?id=${encodeURIComponent(doc.id)}${doc.manages ? "&amp;draft=true" : ""}">Open experience</a>` : ""}
-    ${doc.kind === "form" ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
+    ${doc.kind === "form" && (formsOpenToMe() || doc.sharing === "public") ? `<a class="btn${doc.url ? " primary" : ""}" id="formOpen" href="/forms/${encodeURIComponent(doc.id)}"
       target="_blank" rel="noopener" aria-label="${doc.url ? "Open form" : "Preview form"} (opens in a new tab)">${
       doc.url ? "Open form" : "Preview form"} ${icon("external")}</a>` : ""}
     ${doc.url && doc.kind !== "slpk" && doc.kind !== "3tz" && doc.kind !== "form" && doc.kind !== "dashboard" && doc.kind !== "webexperience" && doc.kind !== "streamservice" && !docIsNet(doc) ? `<a class="btn primary" id="docOpenLink" href="${h(doc.url)}" target="_blank"
@@ -36630,7 +36639,10 @@ function drawDocAbout(editing = false) {
 
   $("docAbout").innerHTML = `
     <h4>Summary</h4>
-    <p>${doc.snippet ? h(doc.snippet) : `<span class="hint">${doc.link
+    <p>${doc.snippet ? h(doc.snippet) : `<span class="hint">${!doc.manages
+      // Advice to write a summary is for whoever can write one; a reader is told only that there is none (ux review 53).
+      ? "No summary."
+      : doc.link
       // Each sentence whole: the page is translated a text at a time, and a fragment put into a frame stayed English.
       ? "No summary yet. A line on what this points to and who runs it makes it easier to find."
       : doc.kind === "webscene" ? "No summary yet. A line on what this scene shows and who uses it makes it easier to find."
@@ -36643,6 +36655,7 @@ function drawDocAbout(editing = false) {
     ${(doc.tags || []).length ? `<p class="tagline">${doc.tags.map(t => `<span class="tag">${h(t)}</span>`).join("")}</p>` : ""}
     <h4>Description</h4>
     ${doc.description ? `<div class="mapdescription">${h(doc.description).replace(/\n/g, "<br>")}</div>`
+      : !doc.manages ? `<p class="hint">No description.</p>`
       : `<p class="hint">No description yet.<span class="widewords"> ${doc.link ? "What it is, who runs it and what it is for."
         : doc.kind === "webscene" ? "What the scene is for, which layers it draws and where its data comes from."
         : doc.kind === "form" ? "What the form is for, who fills it in and where its answers go."
@@ -36681,7 +36694,8 @@ function drawDocTabs() {
   // <b>A form's page has Survey123's tabs — ADR-353</b>: Overview, Design, Analyze, Data and Collaborate. Design is the
   // designer's own page (`#/item/{id}/design`), so it is a link in the strip rather than a panel here; Collaborate is
   // its owner's, as Survey123's is.
-  const form = doc.kind === "form";
+  // ADR-362 §5.24: a viewer's form page is an item's, without Forms' tabs.
+  const form = doc.kind === "form" && formsOpenToMe();
   const tabs = form
     ? [["overview", "Overview"], ...(doc.manages ? [["design", "Design"]] : []), ["analyze", "Analyze"], ["data", "Data"],
        ...(doc.manages ? [["collaborate", "Collaborate"], ["settings", "Settings"]] : [])]
@@ -37401,7 +37415,7 @@ async function drawDocForm(doc) {
   const box = $("docForm");
   const results = $("docFormResults");
   if (!box || !results) return;
-  if (doc.kind !== "form") {
+  if (doc.kind !== "form" || !formsOpenToMe()) {
     box.hidden = true; box.innerHTML = "";
     results.hidden = true; results.innerHTML = "";
     for (const one of ["docFormMetrics", "docFormAnalyze", "docFormCollab"]) { $(one).hidden = true; $(one).innerHTML = ""; }
@@ -46963,7 +46977,7 @@ function imcDraw() {
       ? "This item has a metadata document — ArcGIS, ISO 19139 or FGDC XML — that ArcGIS Pro and other clients read."
       : open.item.manages
       ? "No metadata yet. Upload an ArcGIS, ISO 19139 or FGDC XML document, such as one exported from ArcGIS Pro."
-      : "No metadata yet."}</p>
+      : "No metadata."}</p>
     ${open.metadata || open.item.manages ? `<div class="row">
       ${open.metadata ? `<button type="button" data-imc-download data-imc-focus="download">Download metadata</button>` : ""}
       ${open.item.manages ? `<button type="button" data-imc-upload data-imc-focus="upload">${

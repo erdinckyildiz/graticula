@@ -193,6 +193,58 @@ public sealed class AppGalleryScreenTests : ConsoleTest
         }
     }
 
+    /// <summary>
+    /// Forms is closed to a viewer — owner decision 2026-12-19, ADR-362 §5.24. The gallery says why and lists nothing,
+    /// the launcher does not offer Forms, and a form shared with the organization is an item's page without Forms' tabs.
+    /// </summary>
+    [Fact]
+    public async Task Forms_is_closed_to_a_viewer()
+    {
+        string run = Guid.NewGuid().ToString("N")[..8];
+        string formId = "zz_fgv_" + run;
+        string viewer = "zz_fgv_" + run;
+        string item = await AddAsync(formId);
+        bool memberMade = false;
+
+        try
+        {
+            (int shared, string sharing) = await AdminAsync(HttpMethod.Put, $"/admin/forms/{item}/sharing", "{\"sharing\":\"organization\"}");
+            Assert.True(shared == 200, $"Sharing answered {shared}: {sharing}");
+            string token = await MemberAsync(viewer, role: "viewer");
+            memberMade = true;
+
+            await OpenAsync("/studio/#/forms", token);
+            await WaitForAsync("(document.getElementById('agSays')?.textContent || '').includes('may only view')",
+                "The Forms gallery did not tell a viewer it is closed to them.");
+            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#agGrid > li').length"));
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#agNew")), "A viewer is offered New form.");
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#agScopes")), "A viewer is offered the gallery's lists.");
+            await WaitForAsync("!!document.querySelector('#aplSheet [data-apl=dashboard]') && !!document.querySelector('#aplSheet [data-apl=form]')?.closest('li')?.hidden",
+                "The launcher still offers Forms to a viewer.");
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#agAbout")), "A viewer is shown the gallery's description of an app closed to them.");
+
+            await OpenAsync($"/studio/#/item/{item}", token);
+            await WaitForAsync("document.querySelectorAll('#docTabs a').length > 0", "A viewer's form page drew no tabs.");
+            Assert.Equal(["Overview"],
+                await Browser.EvaluateAsync<string[]>("[...document.querySelectorAll('#docTabs a')].map(a => a.textContent.trim())") ?? []);
+            Assert.False(await Browser.EvaluateAsync<bool>(Shown("#docFormResults")), "A viewer is shown the form's results.");
+            // ux review 53: the page offered to open a form the server then refused, and told a reader to write its summary.
+            Assert.Equal(0, await Browser.EvaluateAsync<int>("document.querySelectorAll('#formOpen').length"));
+            Assert.Equal("No summary.", await Browser.EvaluateAsync<string>("document.querySelector('#docAbout p .hint')?.textContent.trim()"));
+
+            NothingWentWrong(await PageErrorsAsync());
+        }
+        finally
+        {
+            await RemoveAsync(item, formId);
+
+            if (memberMade)
+            {
+                await AdminAsync(HttpMethod.Delete, $"/admin/members/{viewer}");
+            }
+        }
+    }
+
     [Fact]
     public async Task The_dashboards_gallery_opens_and_New_dashboard_is_New_items_dashboard_step()
     {
@@ -282,9 +334,9 @@ public sealed class AppGalleryScreenTests : ConsoleTest
     }
 
     /// <summary>A member with the user role, signed in with the password they chose: a reader who is not the owner.</summary>
-    private async Task<string> MemberAsync(string name)
+    private async Task<string> MemberAsync(string name, string role = "user")
     {
-        (int made, string answer) = await AdminAsync(HttpMethod.Post, "/admin/members", JsonSerializer.Serialize(new { name, role = "user" }));
+        (int made, string answer) = await AdminAsync(HttpMethod.Post, "/admin/members", JsonSerializer.Serialize(new { name, role }));
         Assert.True(made == 201, $"Making {name} answered {made}.");
         string issued = JsonDocument.Parse(answer).RootElement.GetProperty("password").GetString()!;
 

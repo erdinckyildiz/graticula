@@ -2886,6 +2886,11 @@
 
 
     Object.assign(TR, {
+        "This form is not open to your account": "Bu form hesabınıza açık değil",
+        "The form could not be opened": "Form açılamadı",
+        "Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.": "Hesabınız yalnızca görüntüleyebilir; bu yüzden yalnızca herkesle paylaşılan formları doldurabilir. Bu formu doldurmak için bir yöneticiden hesabınızın rolünü ya da kullanıcı türünü değiştirmesini isteyin.",
+        "Go to Studio": "Studio sayfasına git",
+        "The form could not be loaded:": "Form şu sebeple yüklenemedi:",
         "Keep this order": "Bu sırayı koru",
         "Clear the order": "Sıralamayı temizle",
         "Move {0} up": "{0} seçeneğini yukarı taşı",
@@ -7301,15 +7306,40 @@
             await whoAmI();
             loaded = await loadDoc();
         } catch (e) {
-            $('loading').textContent = e.network
-                ? t('The form could not be loaded: you are offline and it has not been downloaded to this device.')
-                : 'The form could not be loaded: ' + e.message;
+            // ADR-362 §5.24: a viewer opening a form not shared with everyone. The server says why with a reason, and the
+            // page says it in the reader's language; the server's English joined to a translated prefix came out garbled
+            // in Turkish and Arabic (ux review 53).
+            var viewOnly = e.status === 403 && e.body && e.body.error && e.body.error.reason === 'viewOnly';
+            // The heading carries the form's own title, kept from translation; here it carries the page's words, so the
+            // page's translation reaches it, in the document's direction (ux review 54).
+            $('form-title').removeAttribute('translate');
+            $('form-title').removeAttribute('dir');
+            $('form-title').setAttribute('tabindex', '-1');
+            if ($('outbox-count').textContent === '0') { $('outbox-toggle').hidden = true; }
+            if (viewOnly) {
+                $('form-title').textContent = t('This form is not open to your account');
+                $('loading').textContent = t("Your account may only view, so it fills in only forms shared with everyone. To fill in this one, ask an administrator to change your account's role or user type.") + ' ';
+                $('loading').appendChild(el('a', { href: '/studio/', text: t('Go to Studio') }));
+                $('form-title').focus();
+                return;
+            }
+            $('form-title').textContent = t('The form could not be opened');
+            $('loading').textContent = '';
+            if (e.network) {
+                $('loading').textContent = t('The form could not be loaded: you are offline and it has not been downloaded to this device.');
+            } else {
+                // The server's words are its own: kept apart from the translated prefix, so a translator does not read the
+                // two as one sentence.
+                $('loading').appendChild(el('span', { text: t('The form could not be loaded:') + ' ' }));
+                $('loading').appendChild(el('span', { translate: 'no', text: e.message }));
+            }
             // Nobody signed in, and the form not found: it may be one shared with the organization, which this page has
             // no way to sign in to — a dead end for the member the Inbox is for (UX review 2026-11-16).
             if (!e.network && !me.name) {
                 $('loading').appendChild(document.createTextNode(' ' + t('If this form is shared with your organization, sign in and open this link again.') + ' '));
                 $('loading').appendChild(el('a', { href: '/studio/', target: '_blank', rel: 'noopener', text: t('Sign in') }));
             }
+            $('form-title').focus();
             return;
         }
         await begin(loaded);

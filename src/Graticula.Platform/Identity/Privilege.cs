@@ -521,7 +521,7 @@ public static class Roles
     /// <summary>A one-line description, for the <c>role</c> table and the admin API.</summary>
     public static string DescriptionOf(string role) => role switch
     {
-        Viewer => "Read items shared with them. Reading is governed by sharing, not by privilege.",
+        Viewer => "Read items shared with them, and fill in forms shared with everyone. Reading is governed by sharing, not by privilege.",
         DataEditor => "Edit features in layers shared with them.",
         User => "Create and own content, and share it with the organisation.",
         Publisher => "Publish hosted layers, register data sources, and share publicly.",
@@ -659,7 +659,7 @@ public static class UserTypes
     public static string DescriptionOf(string userType) => userType switch
     {
         Unrestricted => "No ceiling. Whatever the assigned roles grant.",
-        Viewer => "May only read, whatever role is assigned.",
+        Viewer => "May only read, and fill in forms shared with everyone, whatever role is assigned.",
         Editor => "Contributor: may read and edit features, and make, share and publish nothing.",
         FieldWorker => "Mobile Worker: may read and edit features, and make, share and publish nothing.",
         Creator => "May do everything a publisher does, but never administer.",

@@ -95,6 +95,18 @@ async function showAppGallery(app, scope) {
   agDrawScopes();
   $("agGrid").innerHTML = "";
   agRecordCounts.clear();
+  // ADR-362 §5.24: Forms is closed to a viewer (owner, 2026-12-19). The page says why and offers nothing to press.
+  const closed = agState.app === "forms" && typeof formsOpenToMe === "function" && !formsOpenToMe();
+  $("agNew").hidden = closed || $("agNew").hidden;
+  $("agFilter").hidden = closed || $("agFilter").hidden;
+  $("view-apps").querySelector(".agbar").hidden = closed;
+  $("agAbout").hidden = closed;
+  if (closed) {
+    agState.docs = null;
+    $("agSays").textContent = "Your account may only view, so Forms is not open to it. A form shared with everyone opens for you from the link its owner sends.";
+    $("agTitle").focus();
+    return;
+  }
   $("agSays").textContent = agSay("reading");
   $("agTitle").focus();
   try {
