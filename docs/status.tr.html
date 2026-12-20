@@ -110,7 +110,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="eyebrow">Graticula · Faz 1 — Uygulama</div>
 <h1>Kontrol Odası</h1>
 <p class="lede">Buradaki her şey depodan okunuyor: ADR başlıkları, <code>open-questions.md</code>, <code>architecture-debt.md</code>, <code>architecture-assumptions.md</code> ve git. Hiçbir sayı elle yazılmıyor — elle yazılan iki sürüm bir gün içinde bayatladı. <b>Kayıtların kendisi İngilizce kalıyor</b> (CLAUDE.md §8): proje bağışlanıyor ve gerekçesinin onu devralacak kişi tarafından okunabilmesi gerekiyor.</p>
-<p class="stamp">Şu commit’ten üretildi: <code>e036bf46</code> · 2026-12-20 23:06</p>
+<p class="stamp">Şu commit’ten üretildi: <code>dd429d6f</code> · 2026-12-21 01:14</p>
 </header>
 <section><h2>Durum</h2><div class="kpis">
 <div class="kpi "><div class="kpi-v">335</div><div class="kpi-l">ADR</div><div class="kpi-n">99 koşulsuz kabul</div></div>
@@ -119,7 +119,7 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <div class="kpi warn"><div class="kpi-v">36</div><div class="kpi-l">açık borç</div><div class="kpi-n">428 ödendi · 23 tetiğini bekliyor</div></div>
 <div class="kpi warn"><div class="kpi-v">7/9</div><div class="kpi-l">koşulan kapı</div><div class="kpi-n">1 tanesi dışarıdan bir incelemeci istiyor</div></div>
 <div class="kpi warn"><div class="kpi-v">16/89</div><div class="kpi-l">doğrulanan varsayım</div><div class="kpi-n">geri kalanı kanıtlanmadı</div></div>
-<div class="kpi good"><div class="kpi-v">8358</div><div class="kpi-l">test</div><div class="kpi-n">866 kaynak dosya, 386,349 satır</div></div>
+<div class="kpi good"><div class="kpi-v">8365</div><div class="kpi-l">test</div><div class="kpi-n">866 kaynak dosya, 386,398 satır</div></div>
 </div></section>
 <section><h2>Ne kaldı</h2>
 <p class="sub">Üç kısım, kimin ilerletebileceğine göre ayrılmış. Ayrım türetilmiş: bir madde, soru defteri sahibi işaret ediyorsa <em>sahibin</em>; kapı kendi cümleleriyle “bunu yazmamış biri gerekiyor” diyorsa <em>dışarıdan bir incelemecinin</em>. Geri kalan bizim — ve çalışarak küçülen tek kısım o.</p>
@@ -692,10 +692,10 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <section><h2>Neyin doğrulandığı</h2>
 <p class="sub">Counted from <code>[Fact]</code> and <code>[Theory]</code> attributes in the test sources, so this number cannot drift from the suite that produces it.</p>
 <div class="bars">
-<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3312</div></div>
-<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.7%"></div></div><div class="bar-n">1214</div></div>
+<div class="bar"><div class="bar-l">Host</div><div class="bar-t"><div class="bar-f" style="width:100.0%"></div></div><div class="bar-n">3315</div></div>
+<div class="bar"><div class="bar-l">Core</div><div class="bar-t"><div class="bar-f" style="width:36.6%"></div></div><div class="bar-n">1214</div></div>
 <div class="bar"><div class="bar-l">Conformance</div><div class="bar-t"><div class="bar-f" style="width:33.1%"></div></div><div class="bar-n">1096</div></div>
-<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.1%"></div></div><div class="bar-n">665</div></div>
+<div class="bar"><div class="bar-l">Console</div><div class="bar-t"><div class="bar-f" style="width:20.2%"></div></div><div class="bar-n">669</div></div>
 <div class="bar"><div class="bar-l">Platform.Postgres</div><div class="bar-t"><div class="bar-f" style="width:19.0%"></div></div><div class="bar-n">629</div></div>
 <div class="bar"><div class="bar-l">Api.ArcGis</div><div class="bar-t"><div class="bar-f" style="width:14.9%"></div></div><div class="bar-n">495</div></div>
 <div class="bar"><div class="bar-l">Platform</div><div class="bar-t"><div class="bar-f" style="width:7.4%"></div></div><div class="bar-n">245</div></div>
@@ -755,6 +755,12 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 </tbody></table></div>
 </section>
 <section><h2>Son çalışma</h2><ol class="log">
+<li><code>dd429d6f</code><time>2026-12-21</time><span>Merge branch &#x27;forms-survey123&#x27; into forms-android</span></li>
+<li><code>4f6fc650</code><time>2026-12-21</time><span>Forms: the thank-you links to the answer, a page picture and the answers&#x27; colours, and the JavaScript embed API (ADR-362 §5.27–§5.29)</span></li>
+<li><code>aff08f18</code><time>2026-12-21</time><span>The Android app reads a list from a CSV uploaded with the form (ADR-363 condition 4)</span></li>
+<li><code>a8fabeac</code><time>2026-12-20</time><span>The form designer has Survey123&#x27;s theme gallery and copies another form&#x27;s colours (ADR-362 §5.26)</span></li>
+<li><code>77837908</code><time>2026-12-20</time><span>The fill page reads the rest of Survey123&#x27;s link parameters (ADR-362 §5.25)</span></li>
+<li><code>178ca840</code><time>2026-12-20</time><span>Status pages regenerated after merging the viewer rule</span></li>
 <li><code>e036bf46</code><time>2026-12-20</time><span>Merge branch &#x27;forms-survey123&#x27; into forms-android</span></li>
 <li><code>0c04cd28</code><time>2026-12-20</time><span>A viewer fills in only forms shared with everyone, and Forms is closed to them (ADR-362 §5.24)</span></li>
 <li><code>01f3a5cd</code><time>2026-12-20</time><span>The Android app is held to the web&#x27;s expressions, built by CI, and speaks five languages (ADR-363 conditions 1, 2, 4 and 5)</span></li>
@@ -763,12 +769,6 @@ footer{padding:36px 0;color:var(--ink-3);font-size:13px}
 <li><code>560ecada</code><time>2026-12-19</time><span>Forms for Android: drafts, rotation, TalkBack, and the ux review&#x27;s layout fixes (ADR-363)</span></li>
 <li><code>5c5e8366</code><time>2026-12-19</time><span>Graticula Forms for Android: an untouched repeat item is not held to its rules, and Submit scrolls to the first question that needs attention (ADR-363)</span></li>
 <li><code>16e0a45e</code><time>2026-12-19</time><span>Graticula Forms for Android fills in repeats, locations, photos and signatures (ADR-363)</span></li>
-<li><code>3e137889</code><time>2026-12-19</time><span>Graticula Forms has a native Android app (ADR-363)</span></li>
-<li><code>c95a4eb1</code><time>2026-12-19</time><span>An administrator&#x27;s second gallery list is My organization, not Shared with me (ADR-362 §5.23)</span></li>
-<li><code>68c19e8a</code><time>2026-12-19</time><span>Forms closer to Survey123: a band on the gallery, rings on Overview, the place in Analyze, the fill page&#x27;s look in the designer (ADR-362 §5.22)</span></li>
-<li><code>5bedca64</code><time>2026-12-19</time><span>Owner confirms ADR-362&#x27;s INFERRED (ap)-(ay), the Survey123 look of Forms (2026-12-19)</span></li>
-<li><code>fe775f95</code><time>2026-12-18</time><span>Forms look like Survey123&#x27;s: a coloured band with the tabs, Analyze&#x27;s question list, a date range on three tabs, a wider gallery and a themed fill page (ADR-362 §5.20, §5.21)</span></li>
-<li><code>f80bbdad</code><time>2026-12-18</time><span>Owner decision of 2026-12-18: ADR-361&#x27;s INFERRED (a)-(qq) confirmed as written too</span></li>
 </ol></section>
 <footer><p>Graticula · Community License 1.1 · üreten: <code>tools/status-page.py</code></p></footer>
 </main>
