@@ -39,6 +39,8 @@ data class Question(
     val choiceFilter: String?,
     val appearance: List<String>,
     val parameters: Map<String, String>,
+    /** A select_*_from_file question's CSV, uploaded with the form; its type is read as the plain select's. */
+    val file: String? = null,
 ) : FormNode()
 
 data class Choice(val name: String, val labels: Map<String, String>, val filters: Map<String, String>)
@@ -80,6 +82,11 @@ data class FormDoc(
                     }
                 }
             }
+            // A select_*_from_file question's list is a CSV uploaded with the form. The app downloads each with the form
+            // (Api.formJson) and keeps it inside the form's JSON, so it is there offline too (ADR-363 condition 4).
+            doc.optJSONObject("files")?.let { f ->
+                f.keys().forEach { name -> if (!choices.containsKey(name)) choices[name] = Csv.choices(f.getString(name)) }
+            }
             val pub = doc.optJSONObject("publication")
             val layers = ArrayList<Layer>()
             pub?.optJSONArray("layers")?.let { arr ->
@@ -116,10 +123,12 @@ data class FormDoc(
             val labels = strings(o.optJSONObject("labels"))
             val relevant = o.optStringOrNull("relevant")
             return if (kind == "question") {
+                val type = o.getString("type")
+                val file = if (type.endsWith("_from_file")) o.optStringOrNull("file") else null
                 Question(
                     name, labels, relevant,
-                    o.getString("type"),
-                    o.optStringOrNull("list"),
+                    if (file != null) type.removeSuffix("_from_file") else type,
+                    o.optStringOrNull("list") ?: file,
                     strings(o.optJSONObject("hints")),
                     o.optStringOrNull("required"),
                     strings(o.optJSONObject("requiredMessages")),
@@ -131,6 +140,7 @@ data class FormDoc(
                     o.optStringOrNull("choiceFilter"),
                     o.optJSONArray("appearance").toStrings(),
                     strings(o.optJSONObject("parameters")),
+                    file,
                 )
             } else {
                 val body = o.optJSONArray("body")
@@ -151,6 +161,58 @@ data class FormDoc(
 fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }
 
 fun JSONArray?.toStrings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }
+
+/** A CSV list as XLSForm reads one: a header row, then name, label (or label::language) and filter columns. */
+object Csv {
+    fun rows(text: String): List<List<String>> {
+        val out = ArrayList<List<String>>()
+        var row = ArrayList<String>()
+        val cell = StringBuilder()
+        var quoted = false
+        var i = 0
+        val s = text.removePrefix("\uFEFF")
+        while (i < s.length) {
+            val c = s[i]
+            if (quoted) {
+                if (c == '"' && i + 1 < s.length && s[i + 1] == '"') { cell.append('"'); i++ }
+                else if (c == '"') quoted = false
+                else cell.append(c)
+            } else when (c) {
+                '"' -> quoted = true
+                ',' -> { row.add(cell.toString()); cell.setLength(0) }
+                '\r' -> {}
+                '\n' -> { row.add(cell.toString()); cell.setLength(0); out.add(row); row = ArrayList() }
+                else -> cell.append(c)
+            }
+            i++
+        }
+        if (cell.isNotEmpty() || row.isNotEmpty()) { row.add(cell.toString()); out.add(row) }
+        return out.filter { r -> r.any { it.isNotBlank() } }
+    }
+
+    fun choices(text: String): List<Choice> {
+        val all = rows(text)
+        if (all.isEmpty()) return emptyList()
+        val head = all[0].map { it.trim() }
+        val at = head.indexOf("name")
+        if (at < 0) return emptyList()
+        return all.drop(1).mapNotNull { r ->
+            val name = r.getOrNull(at)?.trim().orEmpty()
+            if (name.isEmpty()) return@mapNotNull null
+            val labels = HashMap<String, String>()
+            val filters = HashMap<String, String>()
+            head.forEachIndexed { i, h ->
+                val v = r.getOrNull(i).orEmpty()
+                when {
+                    h == "label" -> labels[""] = v
+                    h.startsWith("label::") -> labels[h.removePrefix("label::")] = v
+                    h != "name" && h.isNotEmpty() -> filters[h] = v
+                }
+            }
+            Choice(name, labels, filters)
+        }
+    }
+}
 
 /** The question types ADR-363 §5.6's first slice renders. */
 object Supported {
@@ -180,6 +242,7 @@ object Supported {
                     is Question -> {
                         if (n.type !in all) out.add(t("“{0}”, a {1} question", plain(n.labels[""] ?: n.labels.values.firstOrNull() ?: n.name), n.type))
                         if (n.type == "image" && n.appearance.any { it == "draw" || it == "annotate" }) out.add(t("Drawing on a picture ({0})", n.name))
+                        if (n.file != null && form.choices[n.file].isNullOrEmpty()) out.add(t("The list {0}, which was not uploaded with the form or could not be read", n.file))
                         listOf(n.required, n.constraint, n.calculation, n.readOnly, n.choiceFilter).forEach { expr(it, n.name) }
                         if (n.default?.contains("(") == true || n.default?.contains("\${") == true) expr(n.default, n.name)
                     }

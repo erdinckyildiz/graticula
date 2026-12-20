@@ -54,6 +54,31 @@ class FormStateTest {
         assertEquals("/rest/x_submit/0", s.record().getJSONArray("layers").getJSONObject(0).getString("submitUrl"))
     }
 
+    @Test fun a_list_from_a_csv_uploaded_with_the_form_is_its_choices() {
+        // ADR-363 condition 4: select_one_from_file reads the CSV kept inside the form's JSON, header, quotes and all.
+        val csv = "\uFEFFname,label,label::Türkçe (tr),zone\r\noak,Oak,Meşe,north\r\npine,\"Pine, Scots\",Çam,south\r\n\r\n"
+        val json = """{"id":"f2","title":"T","form":{"format":"graticula-form/1","title":"T","root":{"kind":"repeat","name":"","labels":{},
+           "body":[{"kind":"question","name":"zone","type":"text","labels":{"":"Zone"}},
+                   {"kind":"question","name":"tree","type":"select_one_from_file","file":"trees.csv","list":null,"labels":{"":"Tree"},"choiceFilter":"zone = ${'$'}{zone}"}]},
+           "choices":{}},"files":{"trees.csv":${org.json.JSONObject.quote(csv)}},
+           "publication":{"layers":[{"repeat":"","url":"/rest/x/0","submitUrl":"/rest/x_submit/0","columns":{"zone":"zone","tree":"tree"},"attachments":[]}]}}"""
+        val f = FormDoc.parse(json)
+        assertTrue(Supported.gaps(f).isEmpty())
+        val tree = f.root.body[1] as Question
+        assertEquals("select_one", tree.type)
+        assertEquals("trees.csv", tree.list)
+        val s = FormState(f, "Türkçe (tr)", "alex")
+        assertEquals(listOf("oak", "pine"), f.choices["trees.csv"]!!.map { it.name })
+        assertEquals("north", f.choices["trees.csv"]!![0].filters["zone"])
+        assertEquals("Pine, Scots", f.choices["trees.csv"]!![1].labels[""])
+        assertEquals("Çam", s.label(f.choices["trees.csv"]!![1].labels))
+        s.set(s.root, "zone", "south")
+        assertEquals(listOf("pine"), s.choices(s.root, tree).map { it.name })
+        // The list missing — not uploaded, or not read — is a reason the app cannot fill the form in.
+        val missing = FormDoc.parse(json.replace(""""files":{"trees.csv":""", """"nofiles":{"trees.csv":"""))
+        assertEquals(1, Supported.gaps(missing).size)
+    }
+
     @Test fun a_choice_filter_reads_the_choices_columns() {
         val f = doc(q("park", "text"), q("pick", "select_one", ""","choiceFilter":"g = ${'$'}{park}""""))
         val s = FormState(f, "en", "alex")

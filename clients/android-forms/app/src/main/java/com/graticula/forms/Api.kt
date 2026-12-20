@@ -161,7 +161,31 @@ class Api(private val account: Account) {
         }
     }
 
-    suspend fun formJson(id: String): String = getText("$portal/forms/$id/form.json")
+    /**
+     * The form, with each CSV its select_*_from_file questions read put inside it under "files" (ADR-363 condition 4):
+     * kept on the device as one document, the lists are there offline. A CSV that cannot be read is left out, and the
+     * form names it as a reason it cannot be filled in.
+     */
+    suspend fun formJson(id: String): String {
+        val doc = JSONObject(getText("$portal/forms/$id/form.json"))
+        val names = LinkedHashSet<String>()
+        fun walk(n: JSONObject) {
+            if (n.optString("kind") == "question" && n.optString("type").endsWith("_from_file")) n.optStringOrNull("file")?.let { names.add(it) }
+            n.optJSONArray("body")?.let { b -> for (i in 0 until b.length()) walk(b.getJSONObject(i)) }
+        }
+        doc.optJSONObject("form")?.optJSONObject("root")?.let { walk(it) }
+        if (names.isNotEmpty()) {
+            val files = JSONObject()
+            for (name in names) {
+                for (path in listOf(name, "media/$name")) {
+                    val text = runCatching { getText("$portal/sharing/rest/content/items/$id/resources/" + path.split('/').joinToString("/") { enc(it).replace("+", "%20") }) }.getOrNull()
+                    if (text != null && !(text.trimStart().startsWith("{") && text.contains("\"error\""))) { files.put(name, text); break }
+                }
+            }
+            doc.put("files", files)
+        }
+        return doc.toString()
+    }
 
     fun webForm(id: String): Uri = Uri.parse("$portal/forms/$id")
 

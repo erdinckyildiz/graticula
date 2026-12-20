@@ -79,6 +79,7 @@ directory. Nothing in the server's build or tests depends on them, and CI does n
 | A public form's model is readable without signing in | the same request with no token answered 200 | measured 2026-12-19 |
 | A client finds forms with ArcGIS's item search | `/sharing/rest/search?q=type:"Form"` answers the forms the caller may open, public ones to anybody | measured 2026-12-19 |
 | A native app can sign in with OAuth code + PKCE and a custom scheme | the built-in `fieldmaps` client signs ArcGIS Field Maps in through `arcgis-fieldmaps://auth/` (migration 30s, ADR-076); `code_challenge_method=S256` is enforced on exchange | [OAuthEndpoints.cs](../../src/Graticula.Host/OAuthEndpoints.cs), measured with Field Maps 2026-11-08 |
+| The app, signed in as a Viewer, fills in and sends a form shared with everyone | on the dev server, the emulator (Android 15) sent *Android field check* as a Viewer: the rank stored as `litter,lights,paint`, a `repeat_count` of 2 gave two species rows (Oak, Pine), `created_user` the Viewer's name. The file picker was not exercised | measured 2026-12-20 on dev |
 | Survey123's field app refuses a Viewer at sign-in | *"You do not have sufficient user level to access this application"*, Windows field app, portal 2026.1 | measured 2026-12-19 on a production portal (not named) |
 
 ## 5. Decision
@@ -161,14 +162,17 @@ until it is paid the app refuses forms the web fills in (§5.6).
    is the bridge, not the destination. **PARTLY DISCHARGED 2026-12-20.** Added: `rank` (Survey123's Ranking, as
    `fill.js` draws it: an untouched order is no answer, Move up and Move down are buttons), `audio`, `video` and `file`
    (a file from the device, and for `video` the camera's recording, sent as the row's attachment) and `repeat_count`
-   (the items follow the count, 0 to 200, and are sent answered or not, as `fill.js` sends them). **Still refused, each
+   (the items follow the count, 0 to 200, and are sent answered or not, as `fill.js` sends them). Added 2026-12-21:
+   `select_one_from_file` and `select_multiple_from_file`. The app downloads each CSV the form names with the form,
+   from the item's files as `fill.js` does, and keeps it inside the form's JSON on the device, so the list is there
+   offline. A list that is not uploaded or cannot be read is a reason the app gives for not opening the form. The
+   CSV's `name`, `label` and `label::language` columns are the choices, and its other columns are what a
+   `choice_filter` reads. **Still refused, each
    with its reason:**
    - `barcode` — needs a scanner on the device: the camera with a decoder library, or Google's code scanner, which
      brings Google Play services. Neither is chosen yet.
    - `geotrace` and `geoshape` — need a map to draw on. The app has no map, and the choice of one (a tile client and
      whose tiles, offline included) is a decision of its own.
-   - `select_one_from_file` and `select_multiple_from_file` — read a CSV uploaded with the form; the app does not yet
-     download a form's media files.
    - `image` with `draw` or `annotate` — a drawing canvas over a picture.
    The `audio` field picks a recording from the device; it does not record, because Android has no recorder every
    device is sure to answer, and a recorder of the app's own is not written yet.
