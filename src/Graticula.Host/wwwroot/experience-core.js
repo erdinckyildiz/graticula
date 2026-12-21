@@ -844,8 +844,75 @@
       return { index, id: String(q.configId ?? index), name: str(q.name), use: isObject(q.useDataSource) ? q.useDataSource : null,
         label: str(q.attributeFilterLabel), desc: str(q.attributeFilterDesc), fixed: str(expr.sql).trim(),
         join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
-        title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [] };
+        title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [],
+        sort: querySort(q.sortOptions), spatial: querySpatial(q) };
     }).filter(Boolean);
+  }
+
+  /** A query's `sortOptions` (790 of the public survey's 2,879 queries) as `{ field, order }`, in its order. */
+  function querySort(list) {
+    return (Array.isArray(list) ? list : []).filter(s => isObject(s) && typeof (s.jimuFieldName || s.fieldName) === "string" && /^[\w.$]+$/.test(s.jimuFieldName || s.fieldName))
+      .map(s => ({ field: s.jimuFieldName || s.fieldName, order: String(s.order).toUpperCase() === "DESC" ? "DESC" : "ASC" }));
+  }
+
+  /** The shapes a query's spatial filter may be drawn with, in the order Portal's builder lists them. */
+  const QUERY_SHAPES = ["Point", "Polyline", "Polygon", "Rectangle", "Circle"];
+  /** A buffer's unit as the query REST call names it; a yard is sent as metres. */
+  const BUFFER_UNITS = { Meters: ["esriSRUnit_Meter", 1], Kilometers: ["esriSRUnit_Kilometer", 1], Feet: ["esriSRUnit_Foot", 1],
+    Miles: ["esriSRUnit_StatuteMile", 1], NauticalMiles: ["esriSRUnit_NauticalMile", 1], Yards: ["esriSRUnit_Meter", 0.9144] };
+
+  /**
+   * A query's spatial filter (format §5.14; `useSpatialFilter` true in 79 of 2,879): whether the reader may limit it to
+   * the map's current area (`CurrentMapExtent`) or to a shape they draw (`InteractiveDrawMode`, with the shapes
+   * `spatialInteractiveCreateToolTypes` names, all five where it names none), the buffer around a drawn shape, how a
+   * feature must lie against it (`spatialRelations`: within, else intersects), and the maps it is drawn on. Null when
+   * there is no filter, or nothing to choose.
+   */
+  function querySpatial(q) {
+    if (!isObject(q) || q.useSpatialFilter !== true) return null;
+    const types = Array.isArray(q.spatialFilterTypes) ? q.spatialFilterTypes : [];
+    const named = (Array.isArray(q.spatialInteractiveCreateToolTypes) ? q.spatialInteractiveCreateToolTypes : []).filter(x => QUERY_SHAPES.includes(x));
+    const shapes = types.some(x => /^InteractiveDrawMode$/.test(x)) ? (named.length ? QUERY_SHAPES.filter(x => named.includes(x)) : QUERY_SHAPES.slice()) : [];
+    const extent = types.some(x => /^CurrentMapExtent$/.test(x)); // regular expressions: tools/i18n.py reads no name of code
+    if (!extent && !shapes.length) return null;
+    const unit = BUFFER_UNITS[q.spatialInteractiveBufferUnit] ? q.spatialInteractiveBufferUnit : "Meters";
+    const distance = Number(q.spatialInteractiveBufferDistance);
+    const relations = (Array.isArray(q.spatialRelations) ? q.spatialRelations : []).map(r => String(r).toLowerCase());
+    return { extent, shapes, within: relations.length > 0 && relations.every(r => r === "within"),
+      buffer: q.spatialInteractiveEnableBuffer === true ? { distance: Number.isFinite(distance) && distance > 0 ? distance : 0, unit } : null,
+      maps: Array.isArray(q.spatialMapWidgetIds) ? q.spatialMapWidgetIds.filter(x => typeof x === "string") : [] };
+  }
+
+  /** A buffer distance in a unit, as the query REST call's `distance` and `units`. */
+  function bufferParams(distance, unit) {
+    const [units, factor] = BUFFER_UNITS[unit] || BUFFER_UNITS.Meters;
+    return { distance: Number(distance) * factor, units };
+  }
+
+  /**
+   * What a Query widget's messages do on maps (format §6): `set` for its results (`DATA_RECORD_SET_CHANGE`: zoom to
+   * them, 541 in the public survey; pan, 213; show them, 595) and `pick` for a result chosen
+   * (`DATA_RECORDS_SELECTION_CHANGE`: zoom 711, flash 442, pan 288). Each is null where the widget sends no such
+   * message, and the runtime keeps its own default.
+   */
+  function queryMessages(model, widgetId) {
+    const out = { set: null, pick: null };
+    for (const m of Object.values(isObject(model.messageConfigs) ? model.messageConfigs : {})) {
+      if (!isObject(m) || m.widgetId !== widgetId) continue;
+      const key = m.messageType === "DATA_RECORD_SET_CHANGE" ? "set" : m.messageType === "DATA_RECORDS_SELECTION_CHANGE" ? "pick" : null;
+      if (!key) continue;
+      const did = out[key] || (out[key] = { zoom: false, pan: false, flash: false, show: false });
+      for (const a of Array.isArray(m.actions) ? m.actions : []) {
+        if (!isObject(a)) continue;
+        const target = model.widgets[a.widgetId];
+        if (!target || kindOf(target.uri) !== "arcgis/arcgis-map") continue;
+        if (a.actionName === "zoomToFeature") did.zoom = true;
+        else if (a.actionName === "panTo") did.pan = true;
+        else if (a.actionName === "flash") did.flash = true;
+        else if (a.actionName === "showOnMap") did.show = true;
+      }
+    }
+    return out;
   }
 
   // ----------------------------------------------------------------------------------------------- time
@@ -3237,6 +3304,7 @@
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
+    querySort, querySpatial, QUERY_SHAPES, bufferParams, queryMessages,
     queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,

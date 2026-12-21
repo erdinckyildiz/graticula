@@ -1801,9 +1801,9 @@
         // The drawing tools offered and how a shape selects (format §5.4, ADR-361 §5.35 step 8); at least one tool stays.
         const o = X.selectOptions({ dataSources: raw().dataSources || {} }, w);
         const names = { rectangle: "Rectangle", polygon: "Polygon", circle: "Circle", polyline: "Line", point: "Point" };
-        body += `<fieldset class="xbWhen" id="xbSetSelTools"><legend>${h(t("Drawing tools offered"))}</legend>`
+        body += `<fieldset class="xbWhen" id="xbSetSelTools" aria-describedby="xbSetSelTools-hint"><legend>${h(t("Drawing tools offered"))}</legend>`
           + X.SELECT_TOOLS.map(k => `<label class="xbCheck"><input type="checkbox" data-sel-tool="${k}"${o.tools.includes(k) ? " checked" : ""}> ${h(t(names[k]))}</label>`).join("")
-          + `</fieldset><p class="xbHint" id="xbSetSelTools-hint" hidden></p>`
+          + `</fieldset><p class="xbHint" id="xbSetSelTools-hint" role="status" hidden></p>`
           + `<label class="xbCheck"><input id="xbSetSelPartly" type="checkbox"${o.partly ? " checked" : ""} aria-describedby="xbSetSelPartly-hint"> ${h(t("Select features partly inside a shape"))}</label>`
           + `<p class="xbHint" id="xbSetSelPartly-hint">${h(t("When off, a shape selects only the features wholly inside it. A line and a point select what they touch."))}</p>`;
       }
@@ -2021,10 +2021,9 @@
     $("xbSetSelTools")?.addEventListener("change", e => {
       const box = e.target.closest("[data-sel-tool]");
       if (!box) return;
-      before();
-      const it = w.config.interactiveTools = isObject(w.config.interactiveTools) ? w.config.interactiveTools : { partiallyWithin: true };
       const picked = [...$("xbSetSelTools").querySelectorAll("[data-sel-tool]")].filter(x => x.checked).map(x => x.dataset.selTool);
       const hint = $("xbSetSelTools-hint");
+      // A refused click is said (role=status) and makes no undo step (ux review of step 8).
       if (!picked.length) {
         box.checked = true;
         hint.textContent = t("At least one drawing tool stays offered.");
@@ -2032,6 +2031,8 @@
         return;
       }
       hint.hidden = true;
+      before();
+      const it = w.config.interactiveTools = isObject(w.config.interactiveTools) ? w.config.interactiveTools : { partiallyWithin: true };
       it.tools = picked;
       changed("");
     });

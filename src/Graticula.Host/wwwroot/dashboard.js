@@ -959,8 +959,8 @@
     const label = D.stripTags(widget.caption) || widget.name || D.typeName(widget.type);
     const hadFocus = note.contains(document.activeElement);
     note.innerHTML = filters.length
-      ? `<span>${h(said)}</span> <button type="button" class="dbFilterClear" data-clear-filters="${h(widget.id)}"
-          aria-label="Clear the selections that filter ${h(label)}">Clear</button>` : "";
+      ? `<span id="${h(widget.id)}-filtered-by">${h(said)}</span> <button type="button" class="dbFilterClear" data-clear-filters="${h(widget.id)}"
+          aria-describedby="${h(widget.id)}-filtered-by">Clear</button>` : "";
     note.hidden = !filters.length;
     if (hadFocus) (note.querySelector("button") || held.frame).focus({ preventScroll: true });
   }
@@ -2025,7 +2025,7 @@
       held.popupKept = { row, map: kept };
       const asks = [];
       const card = popupMarkup(popupInfo, { ...row }, info, null, 0, kept, asks);
-      const cardTitle = widget.raw.showTitle === false ? card.replace(/^<h4 class="ptitle">[\s\S]*?<\/h4>/, "") : card;
+      const cardTitle = widget.raw.showTitle === false ? card.replace(/^<h4 class="ptitle"[^>]*>[\s\S]*?<\/h4>/, "") : card;
       fill(body, `<div class="dbDetails dbPopBody">${cardTitle}
         ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
           <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
@@ -2526,14 +2526,17 @@
           const title = PC ? PC.titleText(popupInfo, { attributes, info }) : "";
           card.setAttribute("aria-label", title || layerName || "Feature");
           const many = hits.length > 1;
-          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button>
+          // The head — the layer, the pager and Close — stays in view while the body scrolls (ux review of step 6).
+          card.innerHTML = `<div class="dbPopHead"><button type="button" class="close" aria-label="Close">×</button>
             ${layerName ? `<p class="dbPopLayer" translate="no">${h(layerName)}</p>` : ""}
-            ${many ? `<div class="dbPopNav"><button type="button" data-pop-step="-1" aria-label="Previous feature"${at ? "" : " disabled"}>‹</button>
-              <span><bdi dir="ltr">${at + 1} / ${hits.length}</bdi></span>
-              <button type="button" data-pop-step="1" aria-label="Next feature"${at < hits.length - 1 ? "" : " disabled"}>›</button></div>` : ""}
-            <div class="dbPopBody">${body}</div>`;
+            ${many ? `<div class="dbPopNav"><button type="button" data-pop-step="-1" aria-label="Previous feature"${at ? "" : ' aria-disabled="true"'}>‹</button>
+              <span aria-live="polite" aria-atomic="true"><span class="dbSr">Feature</span> <bdi dir="ltr">${at + 1} / ${hits.length}</bdi></span>
+              <button type="button" data-pop-step="1" aria-label="Next feature"${at < hits.length - 1 ? "" : ' aria-disabled="true"'}>›</button></div>` : ""}
+            </div><div class="dbPopBody" translate="no">${body}</div>`;
           card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
+          // A pager button at its end stays focusable and says so (aria-disabled): focus never jumps to Close.
           for (const b of card.querySelectorAll("[data-pop-step]")) b.onclick = () => {
+            if (b.getAttribute("aria-disabled") === "true") return;
             at = Math.max(0, Math.min(hits.length - 1, at + Number(b.dataset.popStep)));
             draw(`[data-pop-step="${b.dataset.popStep}"]`);
             // The feature shown is the one selected, so a widget following the map's selection shows it too.
@@ -2551,7 +2554,7 @@
             const u = a ? await fileUrl(a.url, files) : null;
             if (u) window.open(u, "_blank", "noopener");
           };
-          const back = (focusOn && card.querySelector(`${focusOn}:not(:disabled)`)) || card.querySelector(".close");
+          const back = (focusOn && card.querySelector(focusOn)) || card.querySelector(".close");
           if (opts.focus !== false || focusOn) back.focus({ preventScroll: true });
           if (asks.length) readAsks(asks, held, f, at, kept, turn).then(again => { if (again && turn === popupTurn && card.isConnected) draw(null); });
         };
@@ -2580,8 +2583,20 @@
           const hits = [];
           map.forEachFeatureAtPixel(e.pixel, (f, layer) => { hits.push({ f, layer }); }, { hitTolerance: 4 });
           ctx.lastClick = map.getCoordinateFromPixel(e.pixel);
-          ctx.popup(hits);
+          if (ctx.popup(hits)) keepClear(e.pixel);
         });
+        // A card covering the point clicked moves the map so the point is above it (ux review of step 6); not under
+        // reduced motion, where the map stays.
+        const keepClear = pixel => {
+          const card = target.querySelector(".dbPopup");
+          if (!card || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          const box = card.getBoundingClientRect(), at = target.getBoundingClientRect();
+          const x = at.left + pixel[0], y = at.top + pixel[1];
+          if (x < box.left || x > box.right || y < box.top - 12) return;
+          const by = y - (box.top - 24);
+          const view = map.getView();
+          view.animate({ center: map.getCoordinateFromPixel([map.getSize()[0] / 2, map.getSize()[1] / 2 + by]), duration: 250 });
+        };
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;
       if (problems) {

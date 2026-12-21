@@ -1531,3 +1531,22 @@ test("an Edit draws the web map's form: its fields under their labels, its text,
   const o = X.editOptions({ config: { layersConfig: [{ useDataSource: {}, layerHonorMode: "CUSTOM" }, { useDataSource: {} }] } });
   assert.deepEqual(o.layers.map(l => l.honor), ["custom", "webmap"]);
 });
+
+test("a query's order, its spatial filter and its messages are read as Portal writes them", () => {
+  assert.deepEqual(X.querySort([{ jimuFieldName: "reading", order: "DESC" }, { jimuFieldName: "bad name" }, { jimuFieldName: "station" }]),
+    [{ field: "reading", order: "DESC" }, { field: "station", order: "ASC" }]);
+  assert.equal(X.querySpatial({ useSpatialFilter: false, spatialFilterTypes: ["CurrentMapExtent"] }), null);
+  assert.equal(X.querySpatial({ useSpatialFilter: true, spatialFilterTypes: [] }), null);
+  assert.deepEqual(X.querySpatial({ useSpatialFilter: true, spatialFilterTypes: ["InteractiveDrawMode"], spatialInteractiveCreateToolTypes: ["Circle", "Point", "Lasso"],
+    spatialInteractiveEnableBuffer: true, spatialInteractiveBufferDistance: 2, spatialInteractiveBufferUnit: "Miles", spatialRelations: ["within"], spatialMapWidgetIds: ["widget_2"] }),
+  { extent: false, shapes: ["Point", "Circle"], within: true, buffer: { distance: 2, unit: "Miles" }, maps: ["widget_2"] });
+  const all = X.querySpatial({ useSpatialFilter: true, spatialFilterTypes: ["CurrentMapExtent", "InteractiveDrawMode"], spatialInteractiveBufferUnit: "Parsecs" });
+  assert.deepEqual([all.extent, all.shapes, all.buffer, all.within], [true, X.QUERY_SHAPES, null, false]);
+  assert.deepEqual(X.bufferParams(10, "Yards"), { distance: 9.144, units: "esriSRUnit_Meter" });
+  assert.deepEqual(X.bufferParams(1, "Miles"), { distance: 1, units: "esriSRUnit_StatuteMile" });
+  const model = { widgets: { q: { uri: "widgets/arcgis/query/" }, m: { uri: "widgets/arcgis/arcgis-map/" }, t: { uri: "widgets/common/table/" } }, messageConfigs: {
+    a: { widgetId: "q", messageType: "DATA_RECORD_SET_CHANGE", actions: [{ widgetId: "m", actionName: "zoomToFeature" }, { widgetId: "t", actionName: "filter" }] },
+    b: { widgetId: "q", messageType: "DATA_RECORDS_SELECTION_CHANGE", actions: [{ widgetId: "m", actionName: "panTo" }, { widgetId: "m", actionName: "flash" }] } } };
+  assert.deepEqual(X.queryMessages(model, "q"), { set: { zoom: true, pan: false, flash: false, show: false }, pick: { zoom: false, pan: true, flash: true, show: false } });
+  assert.deepEqual(X.queryMessages(model, "other"), { set: null, pick: null });
+});

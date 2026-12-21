@@ -443,6 +443,14 @@
   .xbEditSure { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--danger, #a5342a); border-radius: 4px; }
   .xbEditSure > span { flex-basis: 100%; }
   .xbEditField { display: flex; flex-direction: column; gap: 2px; }
+  .xbQSpatial { display: flex; flex-direction: column; gap: 4px; }
+  .xbQWhere { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+  .xbQShape { display: flex; flex-direction: column; gap: 6px; padding-inline-start: 24px; }
+  .xbQTools { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+  .xbQTools button { font: inherit; min-height: 34px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
+  .xbQTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .xbQBufRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .xbQBuf { width: 8em; }
   .xbEditGroup { border: 1px solid var(--light-500); border-radius: 4px; padding: 0 8px; }
   .xbEditGroup[open] { padding-block-end: 8px; display: flex; flex-direction: column; gap: 8px; }
   .xbEditGroup > summary { font-weight: 600; min-height: 34px; display: flex; align-items: center; cursor: pointer; }
@@ -453,7 +461,11 @@
   .xbEditField :is(input, textarea)[readonly] { background: var(--light-300, #eef2f6); border-style: dashed; }
   @media (max-width: 599px) { .xbEdit button, .xbEditField :is(input, select) { min-height: 44px; } }
   .xbEdit [aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
-  .xbEditReq { color: var(--dark-600, #4a5560); font-size: 13px; }
+  .xbEditReq { color: var(--dark-600, #4a5560); font-size: 12px; font-weight: 400; margin-inline-start: 4px; padding: 0 6px; border: 1px solid var(--light-500); border-radius: 8px; }
+  .xbEditField [readonly] { cursor: default; }
+  .xbEditText > * { unicode-bidi: plaintext; text-align: match-parent; }
+  .xbEditFields { display: flex; flex-direction: column; gap: 8px; }
+  @media (max-width: 599px) { .xbEditGroup > summary { min-height: 44px; } }
   .xbEdit .xbFieldError { color: var(--danger, #a5342a); font-size: 13px; }
   .xbEdit .xbHint { margin: 0; }
   .xbEditSays > span, .xbEditTitle { unicode-bidi: plaintext; }
@@ -731,6 +743,8 @@
   .xbSelectTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbSelectTools button:disabled { cursor: default; opacity: .6; }
   .xbSelectTools button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .xbSelectDraws { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+  @media (pointer: coarse) { .xbSelectTools button { min-height: 44px; } }
   .xbSelectLayers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .xbSelectLayers li { display: flex; justify-content: space-between; gap: 8px; }
   .xbSelectLayers .n { color: var(--dark-800); font-variant-numeric: tabular-nums; }

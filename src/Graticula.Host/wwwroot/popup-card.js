@@ -104,8 +104,8 @@
     return Object.keys(attributes || {}).filter(key => !systemField(key, info)).map(key => {
       const v = attributes[key];
       const named = codedName(info, key, v, attributes);
-      return `<tr><th scope="row">${esc(aliases.get(key) || key)}</th>
-    <td>${esc(v === null ? "—" : named !== v ? String(named) : formatValue(v, null, types.get(key)))}</td></tr>`;
+      return `<tr><th scope="row" translate="no">${esc(aliases.get(key) || key)}</th>
+    <td translate="no">${esc(v === null ? "—" : named !== v ? String(named) : formatValue(v, null, types.get(key)))}</td></tr>`;
     }).join("");
   }
 
@@ -151,14 +151,15 @@
         || `<tr><td>No attributes besides its identifiers.</td></tr>`}</table>`;
     }
     const { value, formats, types, title } = parts(popup, { attributes, info, expressions });
-    const heading = title ? `<h4 class="ptitle">${esc(title)}</h4>` : "";
+    // What the author wrote and what the feature holds is never put through the page's translation (ux review of step 6).
+    const heading = title ? `<h4 class="ptitle" translate="no">${esc(title)}</h4>` : "";
     const notes = expressions ? expressions.notes() : "";
-    if (elements) return `${heading}${elements({ value, formats, types })}${notes}`;
+    if (elements) return `${heading}<div translate="no">${elements({ value, formats, types })}</div>${notes}`;
     const rows = popup.fieldInfos.filter(f => f && f.visible !== false && f.fieldName)
-      .map(f => `<tr><th scope="row">${esc(f.label || (expressions && expressions.title(f.fieldName)) || f.fieldName)}</th><td>${esc(value(f.fieldName))}</td></tr>`).join("");
+      .map(f => `<tr><th scope="row" translate="no">${esc(f.label || (expressions && expressions.title(f.fieldName)) || f.fieldName)}</th><td translate="no">${esc(value(f.fieldName))}</td></tr>`).join("");
     // ADR-122: text with its fields filled in — drawn as text, whatever markup it holds — and an image from a field.
     const body = popup.description
-      ? `<p class="ptext">${esc(String(popup.description).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())))
+      ? `<p class="ptext" translate="no">${esc(String(popup.description).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())))
           .replace(/\n/g, "<br>")}</p>`
       : `<table class="feature">${rows || `<tr><td>This map's pop-up shows no fields for this layer.</td></tr>`}</table>`;
     const field = imageField(popup);

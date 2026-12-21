@@ -317,8 +317,9 @@ read in §4, and grows as each widget is built.
     to choose from first, and *All queries* returns to it. A set's asking clauses are read as the query's own
     *(INFERRED (aa): how a set joins inside itself is not kept; 18 of 468 parts are sets)*. The builder keeps a
     query as it came and says so. **Not done:** ~~writing or editing a query in the builder~~ *(built 2026-12-21, §5.35
-    step 1, one asking clause a query)*; the spatial filter
-    (`useSpatialFilter`, buffers, drawing); `cascade` between asking clauses; sort options; the result's own data
+    step 1, one asking clause a query)*; ~~the spatial filter
+    (`useSpatialFilter`, buffers, drawing)~~ *(built in §5.35 step 10, apart from `spatialRelationUseDataSources`)*;
+    `cascade` between asking clauses; ~~sort options~~ *(step 10)*; the result's own data
     source (`outputDataSourceId`), so other widgets cannot act on a query's results; `arrangeType` `INLINE`; and
     the date-and-time editor, read as days.
 24. **Print.** *(Added 2026-12-17.)* **Print** (format §5.15) follows a map and asks for a title, a layout and a file
@@ -954,6 +955,43 @@ read in §4, and grows as each widget is built.
     this widget's form holds only what it can save. Attachments and related records are still on the widget's
     **Not done** list.
 
+    **Step 10, built 2026-12-22 — a query's order, its spatial filter and its messages.** The public survey has 1,203
+    Query widgets with 2,879 queries. A query now lists its results in its own order (`sortOptions`, in 790), with
+    the object id last so that a page always holds the same rows. Where `useSpatialFilter` is on (79), the form asks
+    where to search. The reader can choose anywhere, the map's current area (`CurrentMapExtent`), or a shape drawn on
+    the map (`InteractiveDrawMode`). The shapes are the ones `spatialInteractiveCreateToolTypes` names (point, line,
+    polygon, rectangle, circle), and all five where it names none. A distance around the shape is offered where
+    `spatialInteractiveEnableBuffer` is on, set to the author's distance and unit. Apply without a shape is refused,
+    and focus goes to the first tool. Escape stops a drawing, and Reset removes the shape. The widget's own messages
+    are read on maps (format §6). Its results' `DATA_RECORD_SET_CHANGE` zooms (541) or pans (213) the maps to what was
+    found, and shows the results (`showOnMap`, 595). A chosen result's `DATA_RECORDS_SELECTION_CHANGE` zooms (711),
+    pans (288) or flashes (442). A drawn shape, and the Select widget's (step 8), are now sent in the layer's own
+    spatial reference, because the server does not reproject a geometry it is given. A Select on a Web Mercator layer
+    was refused before this. **Not done:** `spatialRelationUseDataSources` (a filter by another layer's features), the
+    builder's settings for the order and the spatial filter (it keeps both as they came), and the actions on data
+    sources rather than widgets.
+    **INFERRED (xxx):** the spatial filter starts at *anywhere*. A query opens with no shape drawn, and an area
+    chosen before the reader asks for one would narrow the first Apply without their knowing.
+    **INFERRED (yyy):** a buffer distance is a distance on the ground. The server buffers in the layer's own units
+    (FeatureServerQueryParameters), and a Web Mercator metre stretches with latitude, so on such a layer the distance
+    is divided by the cosine of the shape's latitude. At Ankara an 800 m buffer otherwise reached about 610 m.
+    **INFERRED (zzz):** a Query widget with no message of a kind keeps the runtime's own behaviour for it: its results
+    are outlined, and a chosen result is zoomed to and flashed, as before. A widget that sends a results message but
+    no `showOnMap` does not outline them.
+    **The ux review of steps 6–9** sent all three pieces back, and its findings were fixed the same day.
+    - *The pop-up card.* The page's translator was rewriting the author's labels and the feature's values: `Open`
+      became `Aç`. The card's body is now kept out of translation, in popup-card.js, so the map viewer's card is
+      fixed too. A pager button at its end now stays focusable (`aria-disabled`), so focus no longer jumps to Close.
+      The counter is a live region. The layer name, pager and Close stay in view while the body scrolls. On a phone
+      the card is docked across the map, and the map moves so that the point clicked is above the card.
+    - *The Select widget.* A tool now says what to do and that Escape stops it. The tools are a labelled group, and
+      they are 44 px on a touch screen. A phone scrolls the map into view, and an empty shape says so.
+    - *The Edit form.* A corrected field loses its error at once. A group with nothing shown is hidden. A calculated
+      field says *Calculated by the form*. Authored text reads in the page's direction.
+    - *Turkish.* A selection's count now says *detay*, the word the rest of Studio uses for a feature.
+    The Feature Info's own Previous and Next stay as text buttons; the reviewer counted them as a second pager design
+    (minor).
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
@@ -1232,7 +1270,7 @@ is held at runtime on the server, and no migration.
   would be recorded so unless the owner said otherwise.
 - INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
   map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
-  widget's form), for the owner's confirmation.
+  widget's form) and (xxx), (yyy) and (zzz) (step 10, the Query widget), for the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`

@@ -849,7 +849,8 @@
       + `<form class="xbQForm" novalidate aria-labelledby="${uid}-h"><p class="dbToolNote">${h(t("Loading the layer…"))}</p></form>`
       + `<p class="xbQSays" role="status" aria-live="polite"></p><ul class="xbQResults" aria-label="${h(t("Results"))}" hidden></ul>`
       + `<div class="xbQPager" hidden><button type="button" data-page="-1">${h(t("Previous"))}</button> <span class="xbQAt"></span> <button type="button" data-page="1">${h(t(lazy ? "Show more" : "Next"))}</button></div>`;
-    if (back) wrap.querySelector(".xbQBack").addEventListener("click", () => { clearQueried(q); back(); });
+    if (back) wrap.querySelector(".xbQBack").addEventListener("click", () => { clearQueried(q); if (typeof leaveQuery === "function") leaveQuery(); back(); });
+    let leaveQuery = null;
     // Opened from the list, the query's name has the focus, so where the reader is is said (tenth ux review, 2.4.3).
     if (back) wrap.querySelector(".xbQHead").focus();
     const form = wrap.querySelector("form"), says = wrap.querySelector(".xbQSays"), results = wrap.querySelector(".xbQResults"), pager = wrap.querySelector(".xbQPager");
@@ -901,8 +902,121 @@
       }
       rows.push(html);
     }
-    form.innerHTML = rows.join("") + `<div class="xbQActions"><button type="submit" class="primary">${h(t("Apply"))}</button>`
+    // The spatial filter (ADR-361 §5.35 step 10): anywhere, the map's current area, or a shape drawn on the map.
+    const sp = q.spatial;
+    const shapeNames = { Point: "Draw a point", Polyline: "Draw a line", Polygon: "Draw a polygon", Rectangle: "Draw a rectangle", Circle: "Draw a circle" };
+    const unitNames = { Meters: "Meters", Kilometers: "Kilometers", Feet: "Feet", Miles: "Miles", NauticalMiles: "Nautical miles", Yards: "Yards" };
+    const where1 = (v, label, on) => `<label class="xbQWhere"><input type="radio" name="${uid}-where" value="${v}"${on ? " checked" : ""}> ${h(t(label))}</label>`;
+    const spatialHtml = !sp ? "" : `<fieldset class="xbQField xbQSpatial"><legend>${h(t("Where"))}</legend>`
+      + where1("", "Anywhere", true) + (sp.extent ? where1("extent", "In the map's current area", false) : "")
+      + (sp.shapes.length ? where1("shape", "Inside a shape drawn on the map", false)
+        + `<div class="xbQShape" hidden><p class="xbQTools">${sp.shapes.map(s => `<button type="button" data-shape="${s}" aria-pressed="false">${h(t(shapeNames[s]))}</button>`).join("")}</p>`
+        + `<p class="xbHint xbQShapeSays" aria-live="polite">${h(t("No shape is drawn yet."))}</p>`
+        + (sp.buffer ? `<label class="xbQBufRow">${h(t("Distance around the shape"))} <input type="number" class="xbQBuf" min="0" step="any" inputmode="decimal" value="${sp.buffer.distance}" data-name="${h(t("Distance around the shape"))}"> <span>${h(t(unitNames[sp.buffer.unit] || sp.buffer.unit))}</span></label>` : "")
+        + `</div>` : "")
+      + `</fieldset>`;
+    form.innerHTML = rows.join("") + spatialHtml + `<div class="xbQActions"><button type="submit" class="primary">${h(t("Apply"))}</button>`
       + `<button type="reset">${h(t("Reset"))}</button></div>`;
+    let shape = null, drawI = null, drawCtx = null;
+    const shapeSays = form.querySelector(".xbQShapeSays");
+    const spMap = async () => {
+      for (const id of sp.maps) if (await whenMap(id)) { const c = await Dash.state.maps.get(id); if (c) return c; }
+      const own = (await queryMaps(q))[0];
+      if (own) return own;
+      for (const id of Object.keys(state.model.widgets)) {
+        if (X.kindOf(state.model.widgets[id].uri) === "arcgis/arcgis-map" && state.dash && state.dash.drawn.has(id)) { const c = await Dash.state.maps.get(id); if (c) return c; }
+      }
+      return null;
+    };
+    const stopDraw = () => {
+      if (drawI && drawCtx) { const c = drawCtx; c.map.removeInteraction(drawI); setTimeout(() => { if (!drawI) c.claimed = false; }, 0); }
+      drawI = null;
+      for (const b of form.querySelectorAll("[data-shape]")) b.setAttribute("aria-pressed", "false");
+    };
+    const clearShape = () => {
+      stopDraw();
+      shape = null;
+      if (drawCtx && drawCtx.xbQShape) drawCtx.xbQShape.getSource().clear();
+      if (shapeSays) shapeSays.textContent = t("No shape is drawn yet.");
+    };
+    if (sp) {
+      form.querySelector(".xbQSpatial").addEventListener("change", e => {
+        if (e.target.name !== `${uid}-where`) return;
+        const box = form.querySelector(".xbQShape");
+        if (box) box.hidden = e.target.value !== "shape";
+        if (e.target.value !== "shape") stopDraw();
+      });
+      form.querySelector(".xbQSpatial").addEventListener("click", async e => {
+        const b = e.target.closest("[data-shape]");
+        if (!b) return;
+        if (b.getAttribute("aria-pressed") === "true") { stopDraw(); shapeSays.textContent = shape ? t("A shape is drawn. Apply to search inside it.") : t("No shape is drawn yet."); return; }
+        const c = await spMap();
+        if (!c) { shapeSays.textContent = t("There is no map to draw on."); return; }
+        stopDraw();
+        drawCtx = c;
+        if (!c.xbQShape) {
+          c.xbQShape = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 62, style: new ol.style.Style({
+            stroke: new ol.style.Stroke({ color: "#b35c00", width: 2, lineDash: [6, 4] }), fill: new ol.style.Fill({ color: "rgba(179,92,0,.1)" }),
+            image: new ol.style.Circle({ radius: 7, stroke: new ol.style.Stroke({ color: "#b35c00", width: 2 }), fill: new ol.style.Fill({ color: "rgba(255,255,255,.8)" }) }) }) });
+          c.map.addLayer(c.xbQShape);
+        }
+        const kind = b.dataset.shape;
+        const type = { Point: "Point", Polyline: "LineString", Polygon: "Polygon", Rectangle: "Circle", Circle: "Circle" }[kind];
+        drawI = new ol.interaction.Draw({ type, ...(kind === "Rectangle" ? { geometryFunction: ol.interaction.Draw.createBox() } : {}) });
+        drawI.on("drawend", ev => {
+          let g = ev.feature.getGeometry();
+          if (kind === "Circle") g = ol.geom.Polygon.fromCircle(g, 64);
+          shape = g;
+          c.xbQShape.getSource().clear();
+          c.xbQShape.getSource().addFeature(new ol.Feature(g));
+          setTimeout(() => { stopDraw(); b.focus(); }, 0);
+          shapeSays.textContent = t("A shape is drawn. Apply to search inside it.");
+        });
+        c.map.addInteraction(drawI);
+        c.claimed = true;
+        b.setAttribute("aria-pressed", "true");
+        shapeSays.textContent = t("Draw on the map. Escape stops.");
+      });
+      document.addEventListener("keydown", e => {
+        if (e.key !== "Escape" || !drawI || !wrap.isConnected) return;
+        const at = document.activeElement;
+        if (at && at !== document.body && !wrap.contains(at) && !(drawCtx && drawCtx.map.getTargetElement().contains(at))) return;
+        const pressed = form.querySelector('[data-shape][aria-pressed="true"]');
+        stopDraw();
+        shapeSays.textContent = shape ? t("A shape is drawn. Apply to search inside it.") : t("No shape is drawn yet.");
+        pressed?.focus();
+      });
+    }
+    // The geometry the spatial filter adds to a query's request, or `{ missing }` when a shape is asked for and none is drawn.
+    const spatialParams = async () => {
+      const mode = sp ? (form.querySelector(`input[name="${uid}-where"]:checked`) || {}).value || "" : "";
+      if (!mode) return {};
+      if (mode === "extent") {
+        const c = await spMap();
+        if (!c) return { noMap: true };
+        const area = ol.geom.Polygon.fromExtent(c.map.getView().calculateExtent(c.map.getSize()));
+        return { ...geometryInLayer(area, c.map.getView().getProjection(), info), spatialRel: "esriSpatialRelIntersects" };
+      }
+      if (!shape) return { missing: true };
+      const inLayer = geometryInLayer(shape, drawCtx.map.getView().getProjection(), info);
+      const gtype = inLayer.geometryType;
+      const buf = form.querySelector(".xbQBuf");
+      const d = buf && buf.value !== "" ? Number(buf.value) : 0;
+      // Within (`spatialRelations`) asks for features wholly inside an area; this server's Contains answers that (V-68).
+      // The server buffers in the layer's own units, and a Web Mercator metre stretches with latitude: the distance the
+      // reader typed is ground distance, so it is scaled at the shape's latitude (INFERRED (yyy)).
+      const buffer = d > 0 && sp.buffer ? X.bufferParams(d, sp.buffer.unit) : null;
+      if (buffer && inLayer.inSR === "3857") {
+        const lat = ol.proj.toLonLat(ol.extent.getCenter(shape.getExtent()), drawCtx.map.getView().getProjection())[1];
+        buffer.distance /= Math.max(0.01, Math.cos(lat * Math.PI / 180));
+      }
+      return { ...inLayer,
+        spatialRel: sp.within && gtype === "esriGeometryPolygon" && !(d > 0) ? "esriSpatialRelContains" : "esriSpatialRelIntersects",
+        ...(buffer || {}) };
+    };
+    let geo = {};
+    const msgs = X.queryMessages(state.model, w.id);
+    leaveQuery = () => { if (sp) clearShape(); };
     const answers = () => {
       const out = {};
       for (const a of q.asks) {
@@ -917,8 +1031,10 @@
     const title = attrs => X.queryTitle(q.title, attrs) || String((attrs[info.displayField] ?? attrs[q.fields[0]] ?? "") || "") || t("Record {0}", attrs[idField]);
     const run = async () => {
       says.textContent = t("Searching…");
+      // The query's own order (`sortOptions`), then the object id, so a page holds the same rows every time.
+      const order = q.sort.length ? [...q.sort.map(s => `${s.field} ${s.order}`), idField].join(",") : idField;
       const body = await Dash.api(`${layer.url}/query`, { f: "json", where, outFields: "*", returnGeometry: true, outSR: 4326,
-        orderByFields: idField, resultOffset: page * size, resultRecordCount: size });
+        orderByFields: order, resultOffset: page * size, resultRecordCount: size, ...geo });
       const feats = body.features || [];
       shown = lazy && page > 0 ? shown.concat(feats) : feats;
       results.innerHTML = shown.map((ft, i) => {
@@ -936,7 +1052,8 @@
       pager.querySelector(".xbQAt").textContent = lazy ? "" : t("Page {0} of {1}", page + 1, pages);
       const first = lazy ? 1 : page * size + 1, last = lazy ? shown.length : page * size + feats.length;
       says.textContent = !total ? t("No results.") : total <= size ? t(total === 1 ? "One result." : "Results: {0}.", total) : t("Showing {0}–{1} of {2} results.", first, last, total);
-      await outline(q, shown.map(ft => ft.geometry).filter(Boolean));
+      // Shown on the maps unless the widget's messages leave showing out (`showOnMap`, format §6).
+      await outline(q, !msgs.set || msgs.set.show ? shown.map(ft => ft.geometry).filter(Boolean) : []);
     };
     form.addEventListener("submit", async e => {
       e.preventDefault();
@@ -962,16 +1079,30 @@
       let sql;
       try { sql = X.querySql(q, answers()); }
       catch (err) { says.textContent = t("The query could not be run: {0}", err.message); return; }
+      geo = await spatialParams();
+      if (geo.missing) {
+        says.textContent = t("Draw a shape on the map first, or choose Anywhere.");
+        form.querySelector("[data-shape]")?.focus();
+        geo = {};
+        return;
+      }
+      if (geo.noMap) { says.textContent = t("There is no map to take the area from."); geo = {}; return; }
       where = def ? `${def} AND (${sql})` : sql;
       page = 0;
       try {
-        const count = await Dash.api(`${layer.url}/query`, { f: "json", where, returnCountOnly: true });
+        const count = await Dash.api(`${layer.url}/query`, { f: "json", where, returnCountOnly: true, ...geo });
         total = Number(count.count) || 0;
         await run();
+        // The results' own message: zoom or pan the maps to what was found.
+        const found = shown.map(ft => ft.geometry).filter(Boolean);
+        if (msgs.set && found.length && (msgs.set.zoom || msgs.set.pan)) {
+          for (const ctx of await queryMaps(q)) { if (msgs.set.zoom) ctx.zoom(found); else ctx.pan(found); }
+        }
       } catch (err) { says.textContent = t("The query could not be run: {0}", err.message); }
     });
     form.addEventListener("reset", () => {
-      where = null; total = 0; shown = [];
+      where = null; total = 0; shown = []; geo = {};
+      if (sp) { clearShape(); const box = form.querySelector(".xbQShape"); if (box) box.hidden = true; }
       results.innerHTML = ""; results.hidden = true; pager.hidden = true;
       says.textContent = t("Cleared.");
       clearQueried(q);
@@ -992,7 +1123,11 @@
       for (const was of results.querySelectorAll("[aria-current]")) was.removeAttribute("aria-current");
       b.setAttribute("aria-current", "true");
       if (!g) return;
-      for (const ctx of await queryMaps(q)) { ctx.zoom([g]); ctx.flash([g]); }
+      const pick = msgs.pick || { zoom: true, flash: true };
+      for (const ctx of await queryMaps(q)) {
+        if (pick.zoom) ctx.zoom([g]); else if (pick.pan) ctx.pan([g]);
+        if (pick.flash) ctx.flash([g]);
+      }
     });
   }
 
@@ -1078,8 +1213,9 @@
     // again or Escape; then what the view holds, without drawing, and Clear (§5.35 step 8).
     const o = X.selectOptions(state.model, w);
     const TOOL = { rectangle: "Select by rectangle", polygon: "Select by polygon", circle: "Select by circle", polyline: "Select by line", point: "Select by point" };
-    wrap.innerHTML = `<div class="xbSelectTools">
-        ${o.tools.map(k => `<button type="button" class="${k === "rectangle" ? "xbSelectBox " : ""}xbSelectDraw" data-tool="${k}" aria-pressed="false">${h(t(TOOL[k]))}</button>`).join("")}
+    // The drawing toggles are one labelled group, the one-shot actions another (ux review of step 8).
+    wrap.innerHTML = `<div class="xbSelectTools"><div class="xbSelectDraws" role="group" aria-label="${h(t("Draw to select"))}">
+        ${o.tools.map(k => `<button type="button" class="${k === "rectangle" ? "xbSelectBox " : ""}xbSelectDraw" data-tool="${k}" aria-pressed="false" aria-keyshortcuts="Escape">${h(t(TOOL[k]))}</button>`).join("")}</div>
         <button type="button" class="xbSelectView">${h(t("Select what is in view"))}</button>
         <button type="button" class="xbSelectClear" disabled>${h(t("Clear selection"))}</button></div>
       <ul class="xbSelectLayers"><li>${h(t("Waiting for the map…"))}</li></ul>
@@ -3283,16 +3419,16 @@
         } else if (f.type === "date") control = `<input type="date" ${common} value="${h(value)}">`;
         // A length past 64 k is a database's "no limit", not a long text (twenty-first review).
         else if (f.type === "text" && f.length > 255 && f.length <= 65535) control = `<textarea ${common} rows="3" maxlength="${f.length}" dir="auto">${h(value)}</textarea>`;
-        else control = `<input type="text" ${common} value="${h(value)}"${f.type === "text" ? ` dir="auto"${f.length && f.length <= 65535 ? ` maxlength="${f.length}"` : ""}` : ` inputmode="${f.type === "integer" ? "numeric" : "decimal"}"`}>`;
-        return `<div class="xbEditField"${key ? ` data-key="${h(key)}"` : ""}><label for="${id}"><span translate="no" dir="auto">${h(f.alias)}</span> <span class="xbEditReq"${f.required ? "" : " hidden"}>${h(t("Required"))}</span></label>
-          ${hint ? `<p class="xbHint" id="${id}-h" translate="no" dir="auto">${h(hint)}</p>` : ""}${control}<p class="xbFieldError" id="${id}-e" hidden></p></div>`;
+        else control = `<input type="text" ${common} value="${h(value)}"${f.type === "text" ? ` dir="auto"${f.length && f.length <= 65535 ? ` maxlength="${f.length}"` : ""}` : ` inputmode="${f.type === "integer" ? (f.range && f.range[0] >= 0 ? "numeric" : "text") : "decimal"}"`}>`;
+        return `<div class="xbEditField"${key ? ` data-key="${h(key)}"` : ""}><label for="${id}"><bdi translate="no">${h(f.alias)}</bdi> <span class="xbEditReq" aria-hidden="true"${f.required ? "" : " hidden"}>${h(t("Required"))}</span></label>
+          ${hint ? `<p class="xbHint" id="${id}-h" translate="no"><bdi>${h(hint)}</bdi></p>` : ""}${control}<p class="xbHint xbEditCalc" id="${id}-c" hidden>${h(t("Calculated by the form"))}</p><p class="xbFieldError" id="${id}-e" hidden></p></div>`;
       };
       // The web map's form: its groups as disclosures, open unless the form says collapsed, and its text.
       const at = new Map(r.fields.map((f, i) => [f.name, i]));
       const item = x => (x.type === "field" ? fieldHtml(x.field, at.get(x.field.name), x.hint, x.key)
-        : x.type === "text" ? `<div class="xbEditText" data-key="${h(x.key)}"${x.markdown ? " data-md" : ""} translate="no" dir="auto"></div>`
-        : `<details class="xbEditGroup" data-key="${h(x.key)}"${x.collapsed ? "" : " open"}><summary translate="no" dir="auto">${h(x.label || t("Group"))}</summary>`
-          + `${x.hint ? `<p class="xbHint" translate="no" dir="auto">${h(x.hint)}</p>` : ""}${x.children.map(item).join("")}</details>`);
+        : x.type === "text" ? `<div class="xbEditText" data-key="${h(x.key)}"${x.markdown ? " data-md" : ""} translate="no"></div>`
+        : `<details class="xbEditGroup" data-key="${h(x.key)}"${x.collapsed ? "" : " open"}><summary><bdi translate="no">${h(x.label || t("Group"))}</bdi></summary>`
+          + `${x.hint ? `<p class="xbHint" translate="no"><bdi>${h(x.hint)}</bdi></p>` : ""}${x.children.map(item).join("")}</details>`);
       fieldsBox.innerHTML = (r.layout ? r.layout.map(item).join("") : r.fields.map((f, i) => fieldHtml(f, i)).join(""))
         || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`;
       // Set here rather than written in the markup: a field that cannot be changed is still read, and a list is shut.
@@ -3350,6 +3486,10 @@
           if (required) el.setAttribute("aria-required", "true"); else el.removeAttribute("aria-required");
           const badge = box.querySelector(".xbEditReq");
           if (badge) badge.hidden = !required;
+          // A calculated field says so, beside its hint (ux review of step 9).
+          const calc = box.querySelector(".xbEditCalc");
+          if (calc) calc.hidden = !(typeof s.element.valueExpression === "string" && !s.editable);
+          describe(el);
           if (current.calculated.has(s.field.name)) {
             const v = X.fieldText(r.fields[i], res.values[s.field.name]);
             if (el.value !== v) {
@@ -3359,7 +3499,27 @@
           }
         }
       }
+      // A group whose every element is hidden is hidden too, as the web map's form does.
+      for (const g of fieldsBox.querySelectorAll("details.xbEditGroup")) g.hidden = ![...g.querySelectorAll(":scope > [data-key]")].some(c => !c.hidden);
     };
+    // What describes a field: its hint, that it is calculated, and its error, whichever are shown.
+    const describe = el => {
+      const ids = [el.dataset.hint, `${el.id}-c`, `${el.id}-e`].filter(x => x && form.querySelector(`#${x}`) && !form.querySelector(`#${x}`).hidden);
+      if (ids.length) el.setAttribute("aria-describedby", ids.join(" ")); else el.removeAttribute("aria-describedby");
+    };
+    // A field corrected after a refused Save loses its error as soon as it is right, not at the next Save.
+    fieldsBox.addEventListener("input", e => {
+      const el = e.target.closest("[aria-invalid=true]");
+      if (!el || !current) return;
+      const i = Number(String(el.id).split("-f").pop());
+      const f = current.r.fields[i];
+      const s = current.states ? [...current.states.values()].find(x => x.type === "field" && x.field && x.field.name === f.name) : null;
+      if (!f || X.readFieldValue(s ? { ...f, required: !!s.required } : f, el.value).error) return;
+      el.removeAttribute("aria-invalid");
+      form.querySelector(`#${el.id}-e`).hidden = true;
+      describe(el);
+      if (!form.querySelector("[aria-invalid=true]")) say("");
+    });
     fieldsBox.addEventListener("input", () => formNow());
     fieldsBox.addEventListener("change", () => formNow());
     const reading = () => {
@@ -3379,13 +3539,13 @@
           err.textContent = t(got.error, ...got.args.map(a => Number(a).toLocaleString(lang)));
           err.hidden = false;
           el.setAttribute("aria-invalid", "true");
-          el.setAttribute("aria-describedby", [hint, err.id].filter(Boolean).join(" "));
+          describe(el);
           first = first || el;
           return;
         }
         err.hidden = true;
         el.removeAttribute("aria-invalid");
-        if (hint) el.setAttribute("aria-describedby", hint); else el.removeAttribute("aria-describedby");
+        describe(el);
         const was = valueOf(current.attrs, f.name);
         if (current.isNew ? got.value !== null : got.value !== (was ?? null)) changed[f.name] = got.value;
       });
@@ -3841,6 +4001,23 @@
 
   const ESRI_JSON = typeof ol !== "undefined" ? new ol.format.EsriJSON() : null;
 
+  /**
+   * A shape drawn on a map as a layer's query takes it: in the layer's own spatial reference, which the page projects
+   * to where OpenLayers knows it, for the server does not reproject a geometry it is given; else in WGS 84.
+   * Answers the query's `geometry`, `geometryType` and `inSR`.
+   */
+  function geometryInLayer(g, viewProjection, info) {
+    const sr = (info && (info.sourceSpatialReference || (info.extent && info.extent.spatialReference) || info.spatialReference)) || {};
+    const wkid = Number(sr.latestWkid || sr.wkid) || 4326;
+    const code = wkid === 102100 || wkid === 102113 || wkid === 900913 ? 3857 : wkid;
+    const proj = ol.proj.get(`EPSG:${code}`) || ol.proj.get("EPSG:4326");
+    const id = Number(String(proj.getCode()).split(":")[1]);
+    const esri = ESRI_JSON.writeGeometryObject(g, { featureProjection: viewProjection, dataProjection: proj });
+    esri.spatialReference = { wkid: id };
+    const type = { Point: "esriGeometryPoint", LineString: "esriGeometryPolyline", Polygon: "esriGeometryPolygon" }[g.getType()] || "esriGeometryPolygon";
+    return { geometry: JSON.stringify(esri), geometryType: type, inSR: String(id) };
+  }
+
   /** The Select widget's tools on one drawn map. */
   function selectTool(w, ctx, wrap) {
     const o = X.selectOptions(state.model, w);
@@ -3898,8 +4075,8 @@
         return;
       }
       says.textContent = t("Selecting…");
-      const shape = ESRI_JSON.writeGeometryObject(geometry, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" });
       const geometryType = geometry.getType() === "Polygon" ? "esriGeometryPolygon" : geometry.getType() === "LineString" ? "esriGeometryPolyline" : "esriGeometryEnvelope";
+      const viewProjection = ctx.map.getView().getProjection();
       const within = !o.partly && geometryType !== "esriGeometryPolyline" && kind !== "point";
       const conditions = D.mapLayerConditions(Dash.state.model, ctx.widget.id, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
       let total = 0, capped = false, failed = 0;
@@ -3911,7 +4088,7 @@
         const where = [own, cond].filter(Boolean).map(x => `(${x})`).join(" AND ") || "1=1";
         let feats = [];
         try {
-          const body = await Dash.api(`${l.url}/query`, { f: "json", where, geometry: JSON.stringify(shape), geometryType, inSR: "4326",
+          const body = await Dash.api(`${l.url}/query`, { f: "json", where, ...geometryInLayer(geometry, viewProjection, l.info),
             spatialRel: within ? "esriSpatialRelContains" : "esriSpatialRelIntersects", outFields: idField, returnGeometry: "true", outSR: "4326",
             resultRecordCount: String(CAP) });
           feats = (body && body.features) || [];
@@ -3933,7 +4110,8 @@
         await share(l, ids, geometries, idField);
       }
       draw();
-      says.textContent = [t(total === 1 ? "One feature selected." : "{0} features selected.", total),
+      says.dataset.how = "";
+      says.textContent = [total === 0 && geometry && kind !== "view" ? t("Nothing is inside the shape.") : t(total === 1 ? "One feature selected." : "{0} features selected.", total),
         capped ? t("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
         failed ? t("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
     };
@@ -3951,6 +4129,8 @@
       if (interaction) { ctx.map.removeInteraction(interaction); interaction = null; setTimeout(() => { if (!interaction) ctx.claimed = false; }, 0); }
       for (const b of toolBtns) b.setAttribute("aria-pressed", "false");
       ctx.map.getTargetElement().classList.remove("xbBoxing");
+      if (active && says.dataset.how === "1") says.textContent = "";
+      says.dataset.how = "";
       active = null;
     };
     const start = kind => {
@@ -3974,6 +4154,15 @@
       }
       ctx.map.addInteraction(interaction);
       wrap.querySelector(`[data-tool="${kind}"]`).setAttribute("aria-pressed", "true");
+      // What to do with the tool, and how to stop (ux review of step 8); and the map brought into view on a phone.
+      says.textContent = t({ rectangle: "Drag on the map to draw a rectangle. Press Escape to stop.",
+        polygon: "Click on the map to add points, and double-click to finish. Press Escape to stop.",
+        circle: "Click on the map for the centre, then click for the edge. Press Escape to stop.",
+        polyline: "Click on the map to add points, and double-click to finish. Press Escape to stop.",
+        point: "Click a feature on the map. Press Escape to stop." }[kind]);
+      says.dataset.how = "1";
+      const m = ctx.map.getTargetElement().getBoundingClientRect();
+      if (m.bottom < 0 || m.top > window.innerHeight) ctx.map.getTargetElement().scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     };
     for (const b of toolBtns) b.addEventListener("click", () => (active === b.dataset.tool ? stop() : start(b.dataset.tool)));
     // Without a drag (WCAG 2.5.7): what the map shows now.

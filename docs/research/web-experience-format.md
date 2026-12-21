@@ -371,6 +371,16 @@ those clauses alone (`displaySQL` shows the asking ones as `?`). Operators seen:
 `MULTIPLE_PREDEFINED_SELECTOR` 1 (their `value` the list, `{ value, label }`). `resultTitleExpression` names fields
 in braces (`{Survey_Township}`), and is absent in 214.
 
+**Read again 2026-12-22 from the 10,002 items: 1,203 Query widgets, 2,879 queries.** `sortOptions` is filled in 790, each
+`{ jimuFieldName, order: "ASC" | "DESC" }` (one field in 635, up to six). `useSpatialFilter` is written in 955 and true in
+79. `spatialFilterTypes` holds `InteractiveDrawMode` (372 alone, 70 with `CurrentMapExtent`), `CurrentMapExtent` alone
+(42) and `ReturnAllFeatures` (1). `spatialInteractiveCreateToolTypes` names `Point`, `Polyline`, `Polygon`, `Rectangle`
+and `Circle`, and is absent in 48 of the 79. `spatialInteractiveEnableBuffer` is true in 397, with
+`spatialInteractiveBufferDistance` and `spatialInteractiveBufferUnit` (`Miles`, `Kilometers`, `Meters`, `Feet`).
+`spatialRelations` is rare: `intersects`, `Intersect` or `within`. `arrangeType` is `BLOCK` in 1,152, `POPPER` in 26 and
+`INLINE` in 25. `outputDataSourceId` is in every query, and another widget reads it in 23 items, a text, button, chart,
+table or list.
+
 Read again on 2026-12-21 over 3,002 public items, for the editors of a date clause that asks: `IS_BETWEEN` with
 `DOUBLE_DATE_PICKER` 239 (`DOUBLE_DATE_TIME_PICKER` 5); `IS_ON` with `DATE_PICKER` 43 (`SIMPLE_SELECT`/`UNIQUE` 6,
 `DATE_TIME_PICKER` 4); `IS_ON_OR_AFTER` 31 and `IS_ON_OR_BEFORE` 22 with `DATE_PICKER`; `IS_AFTER` 15 and `IS_BEFORE` 8
@@ -696,7 +706,10 @@ sender's and the receiver's data sources and, with `connectionType: "SET_CUSTOM_
 Studio reads `zoomToFeature`, `panTo`, `flash` and `filter` on a table's, list's or chart's selection (ADR-361 §5.10),
 and the same four on maps from a map's own selection (§5.35 step 6), a map extent's `zoomToFeature` and `panTo` on
 other maps and its `filter data record action` filtering by the area (§5.35 step 7), and keeps every other message and
-action as it came.
+action as it came. A Query widget sends messages too (read 2026-12-22 from the 10,002 items): `DATA_RECORD_SET_CHANGE`
+589 times, with `showOnMap` 595, `zoomToFeature` 541 and `panTo` 213 on maps, and `DATA_RECORDS_SELECTION_CHANGE` 744
+times, with `zoomToFeature` 711, `flash` 442, `panTo` 288, `filter` 145 and `select data record action` 378. Studio reads
+the zooms, pans, flashes and `showOnMap` on maps (§5.35 step 10).
 
 ## 7. Not yet read
 
