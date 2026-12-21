@@ -352,6 +352,16 @@ those clauses alone (`displaySQL` shows the asking ones as `?`). Operators seen:
 `MULTIPLE_PREDEFINED_SELECTOR` 1 (their `value` the list, `{ value, label }`). `resultTitleExpression` names fields
 in braces (`{Survey_Township}`), and is absent in 214.
 
+Read again on 2026-12-21 over 3,002 public items, for the editors of a date clause that asks: `IS_BETWEEN` with
+`DOUBLE_DATE_PICKER` 239 (`DOUBLE_DATE_TIME_PICKER` 5); `IS_ON` with `DATE_PICKER` 43 (`SIMPLE_SELECT`/`UNIQUE` 6,
+`DATE_TIME_PICKER` 4); `IS_ON_OR_AFTER` 31 and `IS_ON_OR_BEFORE` 22 with `DATE_PICKER`; `IS_AFTER` 15 and `IS_BEFORE` 8
+with `DATE_PICKER`; `IS_IN_THE_LAST` 29 with `NUMBER_LIST_SELECTOR`. A query's result is written as a data source of its
+own, as Portal's builder wrote it for an item made on the QA portal: the widget's `outputDataSources` lists
+`<widgetId>_output_<configId>` for each query, and `dataSources` holds each as
+`{ id, label: "<layer> result", type: "FEATURE_LAYER", url, originDataSources: [the queried use], isOutputFromWidget: true, sourceLabel }`;
+the widget's `useDataSources` are the layers it queries. Studio's builder (ADR-361 §5.35) writes one asking clause a
+query, with the editors above.
+
 ### 5.15 Print (`common/print`)
 
 Five in the templates and samples, three distinct configurations; it follows a map by `useMapWidgetIds` (two) and

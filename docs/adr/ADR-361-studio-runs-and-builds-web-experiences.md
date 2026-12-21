@@ -632,6 +632,59 @@ read in §4, and grows as each widget is built.
     page offered *Start a new form*, which is no longer offered there (ADR-362 §5.11, INFERRED). Checked by
     `exb_survey_check.py` (English and Arabic) and `forms_edit_check.py`, both passing.
 
+35. **The rest of Experience Builder (2026-12-21).** *(Added 2026-12-21, by owner decision: "experience builder
+    eksiklerine başlayalım. Gece".)* Esri's widget overview lists 66 widgets in six groups (read 2026-12-21). Studio
+    draws 44 of them, Section counted as Esri counts it; the builder adds 36, and adds nothing into a grid, a flow row or an accordion. The work is
+    taken in this order, each step with its review, its check script and CI before the next:
+
+    1. **The builder's layout widgets.** Fixed panel, Row, Column, Sidebar, Grid, Flow row and Accordion are offered
+       in a *Layout* group. A widget is added into a grid, a flow row and an accordion, and moved and spanned inside a
+       row and a column. Query is offered, which the runtime already draws (§5.23).
+    2. **Menu and toolbar.** Login, Language Switcher and Theme Mode Switcher.
+    3. **Data.** Date Filter, Timeline and Feature Report. Feature Report uses this server's feature reports
+       ([ADR-301](ADR-301-a-feature-report-is-a-word-template-filled-per-record.md)).
+    4. **The header and the footer**, drawn and edited (§8 left them out of the first set).
+    5. **Placeholder**, and Analysis over this server's geoprocessing services.
+
+    Each format is read from the public Web Experience items of §4's survey, widened on 2026-12-21 from 600 to 3,000
+    items, or from an item made in Portal's builder on the QA portal, as Query's was. Esri's widget code is not read
+    (clean room, §5 of CLAUDE.md).
+
+    **INFERRED (zz).** These widgets are not built, and each says so by name as any widget not drawn here does (§5.4):
+    - Business Analyst: its infographics are made from Esri's demographic data, which this server does not have.
+    - Document Explorer, Document Viewer and Link Explorer: they read Autodesk Construction Cloud.
+    - QuickCapture: it opens Esri's field app.
+    - Floor Filter: it needs ArcGIS Indoors' floor-aware layers.
+    - Oriented Imagery Viewer: it needs an oriented imagery layer, which this server does not serve.
+    - The four imagery widgets (Processing Templates, Image Display Order, Image Collection Explorer, Image Change
+      Detection), Suitability Modeler, 3D Toolbox, Fly Controller and Building Explorer: each needs a server capability
+      or a 3D map that Studio's experiences do not have yet. Each is a decision of its own when that capability exists.
+
+    **Step 1, built 2026-12-21.** The *Layout* group offers the seven layout widgets, each written with the layouts it
+    holds (a sidebar two `FIXED` panes, `FIRST` and `SECOND`; the others one). A widget added into a grid fills its first
+    pending leaf, or a new leaf beside the others with the shares made even; into a flow row it is 240 × 160 px, into an
+    accordion 300 px high, into a row the columns after the last element (a new line of twelve when none are left) with
+    `heightMode: "fit"`. Each widget inside a container is moved earlier or later, and inside a row given its starting
+    column and its span; a row is laid out again from column 0 after a move, each element keeping its span. A grid's
+    split is across, down or tabs. Query is offered with an editor for one asking clause per query: the layer, the field,
+    a condition by the field's kind (text: is, contains, starts with, is any of; number: is, at least, at most, between;
+    date: between, on, before, after — the commonest of the survey for each), the layer's own values as a list, the
+    label and hint the reader sees, and the result title. Each query writes its result data source as Portal's builder
+    does (format §5.14). A query made elsewhere that asks more than that is kept as it came, its name alone editable.
+    **INFERRED (aaa):** a new sidebar is side by side, folds its `FIRST` pane, is 300 px and opens unfolded
+    (`defaultState: 1`). Measured over the 9,214 sidebars of the 3,002 public items: `HORIZONTAL` 4,809 to 4,405,
+    `300px` 2,872 (the next, `350px`, 587), `defaultState` 1 in 4,929 to 0 in 4,285 — **but `collapseSide` is `SECOND`
+    in 5,008 and `FIRST` in 4,206**, so the folding pane is not the survey's commonest. It is chosen because a pane
+    that folds on the reading side, before the map, is what the word *sidebar* promises, and the author changes it in
+    one field. The format does not say which Esri's builder writes first.
+    *(2026-12-21, ux review of §5.35 step 1: **rework**, then **rework** with one Major. Fixed: a condition that forced
+    the list left it ticked after it was left; a complete query said nothing of what the reader gets, and now says it
+    in one sentence under its name; a row's start could overlap a neighbour, and now pushes the later ones along and
+    names them; the Turkish and Arabic move buttons used the words for stacking order; a gap or size past its bounds
+    was saved as another number than the field showed; *Equals* was left in English; under 900 px the builder laid
+    the page out at no width, and now stacks page, settings and Insert; the reader read a query's label twice. The
+    single date conditions write `DATE_PICKER`, as 43 of the survey's 49 `IS_ON` clauses do, not a text box.)*
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
@@ -900,9 +953,11 @@ is held at runtime on the server, and no migration.
   ediyorum"*), (vv) by name: a form's own page may be framed by this origin. (a)–(qq) **confirmed by the owner the same day, all as
   written**, in answer to a question that named them. The text that marks them `INFERRED` is kept as the record of how
   each was reached.
-- The builder's first version (§5.3): moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
-  §5.16), a `ROW`'s span, and a link from a widget drawn as a box to the Developer Edition (ADR-321) are not built. Each
-  is a step of condition 4, not a new decision.
+- The builder's first version (§5.3): ~~moving a widget inside a `ROW` or `COLUMN` (adding and removing there work since
+  §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
+  a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
+  a new decision.
+- INFERRED (zz) and (aaa) (§5.35), for the owner's confirmation.
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.

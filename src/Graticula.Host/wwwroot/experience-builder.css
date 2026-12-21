@@ -10,6 +10,12 @@ body.xbDesigning {
 body.xbDesigning #xbBar { grid-area: bar; }
 body.xbDesigning #xbInsert { grid-area: insert; }
 body.xbDesigning #xbSettings { grid-area: settings; }
+/* A narrow window stacks them, the page first, so nothing is laid out at no width (ux review 1 of ADR-361 §5.35: at
+   390 px the page was 0 px wide and the document 528 px). */
+@media (max-width: 900px) {
+  body.xbDesigning { height: auto; min-height: 100vh; overflow: visible; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 70vh auto auto; grid-template-areas: "bar" "page" "settings" "insert"; }
+}
 body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px var(--rule-strong), var(--float); overflow: auto; }
 
 #xbBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding-block: 6px; padding-inline: 8px 12px; box-sizing: border-box;
@@ -26,7 +32,7 @@ html[dir="rtl"] #xbBack { transform: scaleX(-1); }
 @media (max-width: 1200px) { #xbBarSays { order: 10; flex: 1 0 100%; white-space: normal; } }
 #xbBar button, #xbBar a#xbPreview { font: inherit; font-size: 13px; height: 32px; padding-inline: 12px; border-radius: 4px; border: 1px solid var(--control-edge);
   background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
-#xbBar button:hover:not(:disabled), #xbBar a#xbPreview:hover { background: var(--surface-2); }
+#xbBar button:hover:not(:disabled):not([aria-pressed="true"]), #xbBar a#xbPreview:hover { background: var(--surface-2); }
 #xbBar button:disabled { color: var(--faint); cursor: default; }
 #xbBar button[aria-busy="true"] { cursor: progress; }
 #xbBar button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -90,6 +96,8 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
 .xbField .xbHint { margin: 0; }
 .xbPlace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin: 0 0 12px; padding: 8px 10px 0; border: 1px solid var(--rule-strong); border-radius: 4px; }
 .xbPlace legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
+.xbPlace > .xbHint, .xbPlace > .xbActions { grid-column: 1 / -1; }
+.xbPlace > .xbActions { margin: 0 0 8px; }
 .xbWhen { margin: 16px 0 0; padding: 8px 10px 4px; border: 1px solid var(--rule-strong); border-radius: 4px; }
 .xbWhen legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
 .xbNmRows { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

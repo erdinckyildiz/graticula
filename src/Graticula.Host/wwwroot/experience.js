@@ -839,7 +839,8 @@
     const uid = `xbQ-${String(w.id).replace(/[^\w-]/g, "_")}-${q.index}`;
     wrap.innerHTML = (back ? `<button type="button" class="xbQBack">${h(t("All queries"))}</button>` : "")
       + `<h3 class="xbQHead" id="${uid}-h" tabindex="-1" translate="no" dir="auto">${h(q.name || D.stripTags(w.label || "") || t("Query"))}</h3>`
-      + (q.label ? `<p class="xbQLabel" translate="no" dir="auto">${h(q.label)}</p>` : "")
+      // Not when a field already says it: the label was read twice (ux review 1 of ADR-361 §5.35).
+      + (q.label && !q.asks.some(a => String(a.label || "").replace(/\s*:\s*$/, "") === String(q.label).replace(/\s*:\s*$/, "")) ? `<p class="xbQLabel" translate="no"><bdi>${h(q.label)}</bdi></p>` : "")
       + (q.desc ? `<p class="xbHint" translate="no" dir="auto">${h(q.desc)}</p>` : "")
       + `<form class="xbQForm" novalidate aria-labelledby="${uid}-h"><p class="dbToolNote">${h(t("Loading the layer…"))}</p></form>`
       + `<p class="xbQSays" role="status" aria-live="polite"></p><ul class="xbQResults" aria-label="${h(t("Results"))}" hidden></ul>`
@@ -867,7 +868,7 @@
       const f = fieldOf(a.field);
       const name = (a.label || f.alias || a.field).replace(/\s*:\s*$/, "");
       const id = `${uid}-${a.key}`;
-      const hint = a.hint ? `<span class="xbHint" id="${id}-hint" translate="no" dir="auto">${h(a.hint)}</span>` : "";
+      const hint = a.hint ? `<span class="xbHint" id="${id}-hint" translate="no"><bdi>${h(a.hint)}</bdi></span>` : "";
       // Each control is described by the hint, not only its group (tenth ux review).
       const described = a.hint ? ` aria-describedby="${id}-hint"` : "";
       const between = /_IS_BETWEEN$/.test(a.operator);
@@ -879,19 +880,19 @@
       let html;
       if (between) {
         const type = date ? "date" : "number";
-        html = `<fieldset class="xbQField xbQRange"${described}><legend translate="no" dir="auto">${h(name)}</legend>`
+        html = `<fieldset class="xbQField xbQRange"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend>`
           + `<label>${h(t("From"))} <input type="${type}" data-ask="${a.key}" data-end="from" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>`
           + `<label>${h(t("To"))} <input type="${type}" data-ask="${a.key}" data-end="to" data-name="${h(name)}"${type === "number" ? ' inputmode="decimal"' : ""}${described}></label>${hint}</fieldset>`;
       } else if (picks.length && many) {
-        html = `<fieldset class="xbQField xbQMany"${described}><legend translate="no">${h(name)}</legend><div class="xbQChecks">`
+        html = `<fieldset class="xbQField xbQMany"${described}><legend translate="no"><bdi>${h(name)}</bdi></legend><div class="xbQChecks">`
           + picks.map(p => `<label><input type="checkbox" data-ask="${a.key}" value="${h(String(p.value))}"> <span translate="no">${h(p.label)}</span></label>`).join("")
           + `</div>${hint}</fieldset>`;
       } else if (picks.length) {
-        html = `<div class="xbQField"><label for="${id}" translate="no" dir="auto">${h(name)}</label>`
+        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
           + `<select id="${id}" data-ask="${a.key}"${described}><option value="">${h(t("Any"))}</option>`
           + picks.map(p => `<option value="${h(String(p.value))}" translate="no">${h(p.label)}</option>`).join("") + `</select>${hint}</div>`;
       } else {
-        html = `<div class="xbQField"><label for="${id}" translate="no" dir="auto">${h(name)}</label>`
+        html = `<div class="xbQField"><label for="${id}" translate="no"><bdi>${h(name)}</bdi></label>`
           + `<input id="${id}" data-ask="${a.key}" data-name="${h(name)}" type="${date ? "date" : "text"}"${number ? ' inputmode="decimal"' : ""}${described}>${hint}</div>`;
       }
       rows.push(html);

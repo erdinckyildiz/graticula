@@ -146,7 +146,7 @@ test("the widgets ADR-361 draws are the first set; a route-event widget is not",
   assert.ok(!X.FIRST_SET.has("lrs/add-point-event"));
   assert.equal(X.kindOf("widgets/common/share/"), "common/share");
   assert.equal(X.kindName("arcgis/arcgis-map"), "Map");
-  assert.equal(X.kindName("common/feature-report"), "Survey123");
+  assert.equal(X.kindName("common/feature-report"), "Feature report");
 });
 
 test("an image kept with the item is addressed through its resources", () => {
@@ -1122,4 +1122,120 @@ test("a table or a list on the layer a Survey123 widget follows lets its rows be
     "a new response that reads nothing from the layer");
   assert.deepEqual(picked(null), { tb: false, li: false, other: false });
   assert.deepEqual(X.layerSource(base(null), use[0]), { type: "layerDataSource", itemId: "map0001", layerId: "tbl-1" }, "a table's id is read as a layer's");
+});
+
+// ------------------------------------------------------------------------------------- layout widgets (ADR-361 §5.35)
+
+test("a new layout widget holds the layout its kind draws, a sidebar two FIXED panes and a grid two empty halves", () => {
+  const raw = { layouts: { layout_0: { type: "FIXED", content: {} } } };
+  const row = X.newHeldLayouts(raw, "layout/row");
+  assert.equal(raw.layouts[row.DEFAULT.LARGE].type, "ROW");
+  const side = X.newHeldLayouts(raw, "layout/sidebar");
+  assert.notEqual(side.FIRST.LARGE, side.SECOND.LARGE);
+  assert.equal(raw.layouts[side.SECOND.LARGE].type, "FIXED");
+  const grid = raw.layouts[X.newHeldLayouts(raw, "layout/grid").DEFAULT.LARGE];
+  assert.deepEqual(X.gridLeaves(grid), ["1", "2"]);
+  assert.equal(grid.content[1].isPending, true);
+  assert.equal(X.newHeldLayouts(raw, "common/text"), null);
+});
+
+test("a widget goes into a grid's first empty place, then a new place beside the others, the shares made equal", () => {
+  const g = X.blankGrid();
+  assert.equal(X.placeIn(g, { type: "WIDGET", widgetId: "w1" }), "1");
+  assert.equal(g.content[1].isPending, undefined);
+  assert.equal(g.content[1].gridType, 3);
+  assert.equal(X.placeIn(g, { type: "WIDGET", widgetId: "w2" }), "2");
+  const k = X.placeIn(g, { type: "WIDGET", widgetId: "w3" });
+  assert.deepEqual(g.content[0].children, ["1", "2", k]);
+  assert.deepEqual(g.content[0].children.map(c => g.content[c].bbox.width), [33.3, 33.3, 33.4]);
+  assert.equal(g.content[k].parent, "0");
+});
+
+test("a grid whose root is a single place is split to take a second", () => {
+  const g = { type: "GRID", content: { 5: { gridType: 3, type: "WIDGET", widgetId: "a", bbox: { width: 100 } } }, setting: { rootItem: "5" } };
+  const k = X.placeIn(g, { type: "WIDGET", widgetId: "b" });
+  const root = g.content[g.setting.rootItem];
+  assert.deepEqual(root.children, ["5", k]);
+  assert.equal(g.content[5].parent, g.setting.rootItem);
+  assert.deepEqual(X.gridLeaves(g), ["5", k]);
+});
+
+test("a flow row, an accordion, a column and a row each place a new widget as Experience Builder writes it", () => {
+  const f = { type: "FLEX_ROW", content: {}, order: [] };
+  const fk = X.placeIn(f, { type: "WIDGET", widgetId: "a" });
+  assert.deepEqual(f.content[fk].bbox, { width: "240px", height: "160px" });
+  assert.deepEqual(f.order, [fk]);
+  const acc = { type: "ACCORDION", content: {}, order: [] };
+  assert.deepEqual(acc.content[X.placeIn(acc, { type: "WIDGET", widgetId: "a" })].setting, { autoProps: { height: "AUTO" } });
+  const col = { type: "COLUMN", content: {}, order: [] };
+  assert.equal(col.content[X.placeIn(col, { type: "WIDGET", widgetId: "a" })].bbox.height, "300px");
+  const row = { type: "ROW", content: { 0: { type: "WIDGET", widgetId: "a", bbox: { left: 0, width: 8 } } }, order: ["0"] };
+  const rk = X.placeIn(row, { type: "WIDGET", widgetId: "b" });
+  assert.deepEqual([row.content[rk].bbox.left, row.content[rk].bbox.width], [8, 4]);
+  const rk2 = X.placeIn(row, { type: "WIDGET", widgetId: "c" });
+  assert.deepEqual([row.content[rk2].bbox.left, row.content[rk2].bbox.width], [0, 12]);
+});
+
+test("moving in a row lays it out again from the first column, each element keeping its span", () => {
+  const row = { type: "ROW", content: { 0: { bbox: { left: 0, width: 8 }, widgetId: "a" }, 1: { bbox: { left: 8, width: 4 }, widgetId: "b" } }, order: ["0", "1"] };
+  assert.equal(X.moveIn(row, "1", -1), true);
+  assert.deepEqual(row.order, ["1", "0"]);
+  assert.deepEqual([row.content[1].bbox.left, row.content[0].bbox.left], [0, 4]);
+  assert.equal(X.moveIn(row, "1", -1), false);
+  assert.deepEqual(X.placeAmong(row, "0"), { at: 2, of: 2 });
+});
+
+test("moving in a grid changes places among the siblings, and the root's split is read and set", () => {
+  const g = X.blankGrid();
+  X.placeIn(g, { type: "WIDGET", widgetId: "a" });
+  X.placeIn(g, { type: "WIDGET", widgetId: "b" });
+  assert.equal(X.moveIn(g, "2", -1), true);
+  assert.deepEqual(g.content[0].children, ["2", "1"]);
+  assert.deepEqual(X.placeAmong(g, "1"), { at: 2, of: 2 });
+  assert.equal(X.gridSplit(g), "across");
+  X.setGridSplit(g, "tabs");
+  assert.equal(X.gridSplit(g), "tabs");
+  assert.equal(g.content[0].activeTab, 0);
+});
+
+test("a row span is kept inside the twelve columns", () => {
+  const one = { type: "ROW", order: ["0"], content: { 0: { type: "WIDGET", widgetId: "a", bbox: { left: 0, width: 12 } } } };
+  assert.deepEqual(X.rowSpan(one, "0", 9, 6), { left: 9, width: 3, moved: [] });
+  assert.deepEqual(X.rowSpan(one, "0", -2, 0), { left: 0, width: 12, moved: [] });
+});
+
+test("a row start never overlaps a neighbour: the later ones move along, the earlier one holds it back", () => {
+  const row = { type: "ROW", order: ["0", "1"], content: {
+    0: { type: "WIDGET", widgetId: "a", bbox: { left: 0, width: 4 } }, 1: { type: "WIDGET", widgetId: "b", bbox: { left: 4, width: 8 } } } };
+  // The first asked to start at the last column: the second goes to a new line.
+  const r = X.rowSpan(row, "0", 11, 1);
+  assert.deepEqual([r.left, r.width], [11, 1]);
+  assert.deepEqual(r.moved, [{ key: "1", left: 0 }]);
+  // The second asked to start inside the first: it starts after it.
+  X.rowSpan(row, "0", 0, 4);
+  const s = X.rowSpan(row, "1", 2, 6);
+  assert.deepEqual([s.left, s.width], [4, 6]);
+});
+
+test("a query the builder writes asks one clause, with the editor its condition takes, and reads back", () => {
+  const use = { dataSourceId: "ds-1", mainDataSourceId: "ds-1", rootDataSourceId: "ds" };
+  const q = X.queryItem({ widgetId: "widget_3", configId: "17", name: "By owner", use, fieldName: "OWNER", kind: "STRING", condition: "CONTAINS", label: "Owner", hint: "Part of a name", titleField: "ADDRESS" });
+  assert.equal(q.outputDataSourceId, "widget_3_output_17");
+  assert.equal(q.sqlExprObj.sql, "");
+  assert.equal(q.sqlExprObj.displaySQL, "(OWNER contains ?)");
+  assert.equal(q.sqlExprObj.parts[0].valueOptions.inputEditor, "TEXT_BOX");
+  assert.equal(q.resultTitleExpression, "{ADDRESS}");
+  const read = X.queryItems({ config: { queryItems: [q] } })[0];
+  assert.equal(read.asks[0].field, "OWNER");
+  assert.equal(read.asks[0].operator, "STRING_OPERATOR_CONTAINS");
+  assert.equal(read.label, "Owner");
+  assert.deepEqual(X.queryAsk(q), { field: "OWNER", kind: "STRING", condition: "CONTAINS", list: false, label: "Owner", hint: "Part of a name" });
+  const list = X.queryItem({ widgetId: "w", configId: "1", fieldName: "ZONE", kind: "STRING", condition: "IS", list: true });
+  assert.equal(list.sqlExprObj.parts[0].valueOptions.inputEditor, "SIMPLE_SELECT");
+  assert.equal(list.sqlExprObj.parts[0].valueOptions.sourceType, "UNIQUE");
+  assert.equal(X.queryItem({ widgetId: "w", configId: "1", fieldName: "D", kind: "DATE", condition: "IS_BETWEEN" }).sqlExprObj.parts[0].valueOptions.inputEditor, "DOUBLE_DATE_PICKER");
+  // One day asks with a date picker, as 43 of the survey's 49 IS_ON clauses do, never a text box (format §5.14).
+  assert.equal(X.queryItem({ widgetId: "w", configId: "1", fieldName: "D", kind: "DATE", condition: "IS_ON", list: true }).sqlExprObj.parts[0].valueOptions.inputEditor, "DATE_PICKER");
+  assert.throws(() => X.queryItem({ widgetId: "w", configId: "1", fieldName: "X; drop", kind: "STRING", condition: "IS" }));
+  assert.throws(() => X.queryItem({ widgetId: "w", configId: "1", fieldName: "N", kind: "NUMBER", condition: "CONTAINS" }));
 });

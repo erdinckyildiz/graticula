@@ -54,6 +54,16 @@
       { kind: "common/share", name: "Share", icon: "share", w: 36, h: 10 },
       { kind: "common/controller", name: "Widget controller", icon: "controller", w: 20, h: 7 },
     ] },
+    // Experience Builder's layout widgets (ADR-361 §5.35 step 1): each holds a layout of its own, filled as the page is.
+    { group: "Layout", items: [
+      { kind: "layout/fixed", name: "Fixed panel", icon: "fixedpanel", w: 40, h: 40 },
+      { kind: "layout/row", name: "Row", icon: "row", w: 60, h: 25 },
+      { kind: "layout/column", name: "Column", icon: "column", w: 25, h: 55 },
+      { kind: "layout/sidebar", name: "Sidebar", icon: "sidebar", w: 70, h: 60 },
+      { kind: "layout/grid", name: "Grid", icon: "grid", w: 60, h: 50 },
+      { kind: "layout/flowrow", name: "Flow row", icon: "flowrow", w: 60, h: 18 },
+      { kind: "layout/accordion", name: "Accordion", icon: "accordion", w: 25, h: 55 },
+    ] },
     { group: "Map", items: [
       { kind: "arcgis/arcgis-map", name: "Map", icon: "map", w: 60, h: 60 },
       { kind: "arcgis/legend", name: "Legend", icon: "legend", w: 20, h: 30 },
@@ -81,12 +91,13 @@
       { kind: "common/chart", name: "Chart", icon: "chart", w: 35, h: 40 },
       { kind: "common/filter", name: "Filter", icon: "filter", w: 22, h: 20 },
       { kind: "arcgis/feature-info", name: "Feature info", icon: "info", w: 25, h: 40 },
+      { kind: "arcgis/query", name: "Query", icon: "query", w: 26, h: 55 },
       { kind: "survey123", name: "Survey123", icon: "survey", w: 30, h: 70 },
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
-  const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar"]);
+  const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar", "layout/grid", "layout/flowrow", "layout/accordion"]);
   const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
@@ -175,6 +186,19 @@
       // The Filter widget's defaults as the templates write them (format §5.3); its filters are added in its settings.
       case "common/filter": return JSON.parse('{"logicalOperator":"AND","filterItems":[],"arrangeType":"BLOCK","triggerType":"TOGGLE",'
         + '"omitInternalStyle":false,"resetAll":false,"turnOffAll":false,"groupByLayer":false,"custom":false}');
+      // No query yet, each written in its settings; pages of results, as 70 of the survey's 104 widgets (format §5.14).
+      case "arcgis/query": return { queryItems: [], arrangeType: "BLOCK", resultPagingStyle: "MultiPage" };
+      // The layout widgets' settings as the public survey writes them most (format §4, §4.2, §4.3).
+      case "layout/fixed": case "layout/grid": return {};
+      case "layout/row": return { space: 10, style: { padding: { number: [0, 0, 0, 0], unit: "px" } } };
+      case "layout/column": return { space: 10, style: { padding: { number: [0, 0, 0, 0], unit: "px" }, justifyContent: "flex-start", alignItems: "stretch" } };
+      case "layout/flowrow": return { space: 10, style: { padding: { number: [10], unit: "px" }, justifyContent: "flex-start", alignItems: "stretch" } };
+      case "layout/accordion": return { gap: 4, padding: { number: [0], unit: "px" }, header: { showWidgetIcon: true }, panel: {}, singleMode: false, showToggleAll: false, useQuickStyle: 1, expandedItems: [] };
+      // The first pane folds, 300 px wide, with a line and a button to fold it (format §5, the survey's common case
+      // folds the second; the first is chosen here so a new sidebar reads as a side panel beside the page, INFERRED (aaa)).
+      case "layout/sidebar": return { direction: "HORIZONTAL", collapseSide: "FIRST", overlay: false, size: "300px",
+        divider: { visible: true, lineStyle: { type: "solid", color: "var(--light-500)", width: "1px" } }, resizable: true,
+        toggleBtn: { visible: true, icon: "LEFT", offsetX: 0, offsetY: 0, position: "CENTER", iconSize: 14, width: 15, height: 60 }, defaultState: 1 };
       default: return {};
     }
   }
@@ -290,12 +314,6 @@
     const layoutId = pageLayoutId();
     const layout = layoutId && raw().layouts[layoutId];
     if (!offer || !layout) return;
-    // Where a grid, a flow row or an accordion puts a new widget is not decided yet (ADR-361 §5.21): nothing is added
-    // into one, and the builder says so rather than placing it somewhere the reader would not find it.
-    if (["GRID", "FLEX_ROW", "ACCORDION"].includes(layout.type)) {
-      tell(t("Studio cannot add widgets to a grid, a flow row or an accordion yet. Go back to the page to add it there."), true);
-      return;
-    }
     snapshot();
     if (kind === "section") {
       const spot = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
@@ -315,21 +333,23 @@
     // A card holds a layout of its own, empty, FIXED as every template's is (format §5.7).
     if (kind === "common/card") w.layouts = { DEFAULT: { LARGE: newLayout() } };
     if (kind === "common/controller") w.layouts = { controller: { LARGE: newLayout() } };
+    if (X.LAYOUT_KINDS[kind]) w.layouts = X.newHeldLayouts(raw(), kind);
     // A navigator follows a section of the page it is added to, or else the experience's first (format §5.6).
     if (kind === "common/navigator") w.config.data.section = sectionsHere()[0] || Object.keys(isObject(raw().sections) ? raw().sections : {})[0] || "";
     raw().widgets[id] = w;
-    layout.content = isObject(layout.content) ? layout.content : {};
-    layout.order = Array.isArray(layout.order) ? layout.order : [];
-    const key = X.nextKey(layout);
-    const el = { type: "WIDGET", widgetId: id };
-    if (layout.type === "ROW") el.bbox = { left: 0, width: 12, height: "300px" };
-    else if (layout.type === "COLUMN") el.bbox = { height: "300px" };
+    // A grid, a flow row, an accordion, a row and a column place it as Experience Builder does (X.placeIn); a FIXED
+    // layout where it was dropped, or in the first free spot.
+    if (layout.type && layout.type !== "FIXED") X.placeIn(layout, { type: "WIDGET", widgetId: id });
     else {
+      layout.content = isObject(layout.content) ? layout.content : {};
+      layout.order = Array.isArray(layout.order) ? layout.order : [];
+      const key = X.nextKey(layout);
+      const el = { type: "WIDGET", widgetId: id };
       const spot = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
       X.placeAt(el, { l: clamp(spot.l, 0, 100 - offer.w), t: clamp(spot.t, 0, 100 - offer.h), w: offer.w, h: offer.h });
+      layout.content[key] = el;
+      layout.order.push(key);
     }
-    layout.content[key] = el;
-    layout.order.push(key);
     chosen = id;
     changed(`“${w.label}” added. Not saved yet.`);
     drawSettings();
@@ -470,6 +490,10 @@
       if (Array.isArray(m.actions)) m.actions = m.actions.filter(a => !isObject(a) || raw().widgets[a.widgetId]);
       if (Array.isArray(m.actions) && !m.actions.length) delete raw().messageConfigs[mid];
     }
+    // A data source a removed widget gave (a Query's results) goes with it.
+    for (const [id, d] of Object.entries(isObject(raw().dataSources) ? raw().dataSources : {})) {
+      if (isObject(d) && d.isOutputFromWidget && !Object.keys(raw().widgets).some(wid => id.startsWith(`${wid}_output_`))) delete raw().dataSources[id];
+    }
     // A legend or layer list that followed a removed map follows nothing.
     for (const x of Object.values(raw().widgets)) if (Array.isArray(x.useMapWidgetIds)) x.useMapWidgetIds = x.useMapWidgetIds.filter(m => raw().widgets[m]);
   }
@@ -607,21 +631,6 @@
     // A widget chosen in a tab not shown brings its tab forward, so what is chosen is seen (eighth ux review, 2.4.11).
     const hiddenChosen = chosen && $("xbApp").querySelector(`.xbTabPanel[hidden] .xbWidget[data-widget="${CSS.escape(chosen)}"]`);
     if (hiddenChosen) document.getElementById(hiddenChosen.closest(".xbTabPanel").getAttribute("aria-labelledby"))?.click();
-    const heldKind = S.held && raw().widgets[S.held.widget] ? X.kindOf(raw().widgets[S.held.widget].uri) : "";
-    const closed = ["layout/grid", "layout/flowrow", "layout/accordion"].includes(heldKind);
-    let note = $("xbInsertClosed");
-    if (!note) {
-      note = document.createElement("p");
-      note.id = "xbInsertClosed";
-      note.className = "xbHint xbClosed";
-      note.textContent = t("Studio cannot add widgets to a grid, a flow row or an accordion yet. Go back to the page to add it there.");
-      $("xbInsert").querySelector(".xbHint")?.after(note);
-    }
-    note.hidden = !closed;
-    for (const tile of $("xbInsert").querySelectorAll(".xbTile")) {
-      if (closed) { tile.setAttribute("aria-disabled", "true"); tile.setAttribute("aria-describedby", "xbInsertClosed"); }
-      else { tile.removeAttribute("aria-disabled"); tile.removeAttribute("aria-describedby"); }
-    }
     for (const frame of $("xbApp").querySelectorAll(".xbWidget[data-widget]")) {
       // What is in a section's view or a card is chosen while it is edited on its own, not through it on the page.
       if (frame.parentElement && frame.parentElement.closest('.xbSectionFrame, .xbWidget[data-kind="common/card"]')) continue;
@@ -851,7 +860,7 @@
       const w = raw().widgets[S.held.widget];
       return `<h2>${h(t(S.held.slot === "HOVER" ? "When pointed at" : "What it holds"))}</h2>`
         + `<p class="xbHint">${h(t(S.held.slot === "HOVER" ? "What “{0}” shows while it is pointed at or has the focus. Widgets added now go here."
-          : ["layout/grid", "layout/flowrow", "layout/accordion"].includes(X.kindOf(w.uri)) ? "Inside “{0}”. Choose a widget to change its settings; Studio cannot add widgets here yet."
+          : X.kindOf(w.uri) === "layout/grid" ? "Inside “{0}”. A widget added now fills its first empty place, or a new place beside the others."
           : "Inside “{0}”. Widgets added now go here.", labelOf(w)))}</p>`
         + (X.kindOf(w.uri) === "common/controller" ? ctlOrder(w) : "")
         + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
@@ -1185,7 +1194,7 @@
     const c = isObject(w.config) ? w.config : (w.config = {});
     let body = field("xbSetLabel", "Name", `<input id="xbSetLabel" type="text" value="${h(labelOf(w))}" translate="no">`);
     const at = placeOf(w.id);
-    body += placeFields(at);
+    body += placeFields(at) + arrangeFields(at);
     if (kind === "common/text") {
       const size = (/font-size:\s*(\d+)px/.exec(c.text || "") || [])[1] || "";
       const align = (/text-align:\s*(left|center|right|start|end)/.exec(c.text || "") || [])[1] || "start";
@@ -1356,8 +1365,7 @@
           + field("xbSetVal", "Value field", `<select id="xbSetVal" data-now="${h(st.statisticType && st.statisticType !== "count" ? st.onStatisticField || "" : "")}"></select>`);
       }
     } else if (kind === "arcgis/query") {
-      const n = X.queryItems(w).length;
-      body += `<p class="xbHint">${h(t(n === 1 ? "One query. Studio keeps it as it came; it does not edit queries yet." : "{0} queries. Studio keeps them as they came; it does not edit queries yet.", n))}</p>`;
+      body += querySettings(w);
     } else if (kind === "common/filter") {
       body += filterSettings(w);
     } else if (kind === "common/navigator") {
@@ -1370,6 +1378,23 @@
         : `<p class="xbHint">${h(t("Add a section first: a navigator changes the view a section shows."))}</p>`;
     } else if (kind === "survey123") {
       body += surveySettings(w);
+    } else if (["layout/row", "layout/column", "layout/flowrow"].includes(kind)) {
+      const gap = typeof c.space === "number" ? c.space : isObject(c.space) && Number.isFinite(Number(c.space.distance)) && c.space.distance !== null ? Number(c.space.distance) : "";
+      body += field("xbSetGap", "Space between widgets, in pixels", `<input id="xbSetGap" type="number" min="0" max="200" step="1" value="${h(gap)}" placeholder="0">`);
+    } else if (kind === "layout/accordion") {
+      body += `<label class="xbCheck"><input id="xbSetAccOne" type="checkbox"${c.singleMode === true ? " checked" : ""}> ${h(t("One panel open at a time"))}</label>`
+        + `<label class="xbCheck"><input id="xbSetAccAll" type="checkbox"${c.showToggleAll === true ? " checked" : ""}${c.singleMode === true ? " disabled" : ""} aria-describedby="xbSetAccAll-hint"> ${h(t("A button that opens or closes them all"))}</label>`
+        + `<p class="xbHint" id="xbSetAccAll-hint">${h(t("Not offered when one panel is open at a time."))}</p>`;
+    } else if (kind === "layout/sidebar") {
+      body += field("xbSetSideDir", "Panes", `<select id="xbSetSideDir">${options([["HORIZONTAL", t("Side by side")], ["VERTICAL", t("One above the other")]], c.direction === "VERTICAL" ? "VERTICAL" : "HORIZONTAL")}</select>`)
+        + field("xbSetSideFolds", "The pane that folds away", `<select id="xbSetSideFolds">${options([["FIRST", t("The first")], ["SECOND", t("The second")]], c.collapseSide === "SECOND" ? "SECOND" : "FIRST")}</select>`)
+        + field("xbSetSideSize", "Its size, in pixels", `<input id="xbSetSideSize" type="number" min="40" max="2000" step="1" value="${h(parseInt(c.size, 10) || 300)}">`);
+    } else if (kind === "layout/grid") {
+      const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE");
+      const L = lid && raw().layouts[lid];
+      if (L) body += field("xbSetGridSplit", "Its places are", `<select id="xbSetGridSplit">${options([["across", t("Side by side")], ["down", t("One above the other")], ["tabs", t("Tabs, one shown at a time")]], X.gridSplit(L))}</select>`);
+    } else if (kind === "layout/fixed") {
+      body += `<p class="xbHint">${h(t("A panel whose widgets are placed freely, as on the page."))}</p>`;
     } else {
       if (!heldSlots(w).length) body += `<p class="xbHint">${h(t("{0} is not drawn in Studio yet. Its settings are kept as they came.", X.kindName(kind)))}</p>`;
     }
@@ -1427,6 +1452,19 @@
     $("xbSettings").onfocusin = () => { snapped = false; };
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => { before(); fn(el); changed(""); }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
+    // What is saved is what the field shows: a value past its bounds is brought inside them, and said (ux review 1).
+    const bounded = (el, lo, hi, dflt) => {
+      const n = Math.min(hi, Math.max(lo, Math.round(Number(el.value) || dflt)));
+      if (String(n) !== el.value) { el.value = n; tell(t("“{0}” goes from {1} to {2}, so {3} was kept.", (el.labels && el.labels[0] ? el.labels[0].textContent.trim() : ""), lo, hi, n)); }
+      return n;
+    };
+    on("xbSetGap", "change", el => { const n = bounded(el, 0, 200, 0); w.config.space = kind === "layout/column" && isObject(w.config.space) ? { ...w.config.space, distance: n } : n; });
+    on("xbSetAccOne", "change", el => { w.config.singleMode = el.checked; if (el.checked) w.config.showToggleAll = false; drawSettings(); $("xbSetAccOne")?.focus(); });
+    on("xbSetAccAll", "change", el => { w.config.showToggleAll = el.checked; });
+    on("xbSetSideDir", "change", el => { w.config.direction = el.value; });
+    on("xbSetSideFolds", "change", el => { w.config.collapseSide = el.value; });
+    on("xbSetSideSize", "change", el => { w.config.size = `${bounded(el, 40, 2000, 300)}px`; });
+    on("xbSetGridSplit", "change", el => { const lid = X.widgetLayout(w, "DEFAULT", "LARGE", "LARGE"); if (lid && raw().layouts[lid]) X.setGridSplit(raw().layouts[lid], el.value); });
     on("xbSetFiTitle", "change", el => { w.config.title = el.checked; });
     // One of distance and area stays on: a Measurement with neither would offer nothing.
     on("xbSetMeDist", "change", el => { w.config.enableDistance = el.checked; if (!el.checked) { w.config.enableArea = true; const a = $("xbSetMeArea"); if (a) a.checked = true; } });
@@ -1681,6 +1719,8 @@
       wireActions(w);
     } else if (kind === "common/filter") {
       wireFilters(w);
+    } else if (kind === "arcgis/query") {
+      wireQueries(w);
     } else if (kind === "survey123") {
       wireSurvey(w, on, before);
     } else if (kind === "common/navigator") {
@@ -1881,9 +1921,71 @@
       + num("xbPosL", "From the start", p.l) + num("xbPosT", "From the top", p.t) + num("xbPosW", "Width", p.w) + num("xbPosH", "Height", p.h) + `</fieldset>`;
   }
 
+  /**
+   * Where an element sits in a row, a column, a flow row, an accordion or a grid, and buttons that move it one place —
+   * the way to rearrange one without a drag (WCAG 2.5.7). In a row, the column it starts at and how many it spans.
+   */
+  function arrangeFields(at) {
+    if (!at || isFixed(at)) return "";
+    const place = X.placeAmong(at.layout, at.key);
+    if (!place) return "";
+    const grid = at.layout.type === "GRID";
+    let out = `<fieldset class="xbPlace"><legend>${h(t(grid ? "Place in the grid" : "Place in its container"))}</legend>`
+      + `<p class="xbHint" id="xbArrangeSays">${h(t("Place {0} of {1}.", place.at, place.of))}</p>`
+      + `<div class="xbActions"><button type="button" id="xbMoveEarlier" aria-describedby="xbArrangeSays"${place.at === 1 ? " disabled" : ""}>${h(t("Move earlier"))}</button>`
+      + `<button type="button" id="xbMoveLater" aria-describedby="xbArrangeSays"${place.at === place.of ? " disabled" : ""}>${h(t("Move later"))}</button></div>`;
+    if (at.layout.type === "ROW") {
+      const b = isObject(at.el.bbox) ? at.el.bbox : {};
+      const left = Math.round(Number(b.left) || 0), span = Math.round(Number(b.width) || 12);
+      out += `<div class="xbField"><label for="xbRowStart">${h(t("Starts at column"))}</label><input id="xbRowStart" type="number" min="1" max="12" step="1" value="${left + 1}"></div>`
+        + `<div class="xbField"><label for="xbRowSpan">${h(t("Columns wide"))}</label><input id="xbRowSpan" type="number" min="1" max="12" step="1" value="${span}"></div>`;
+    }
+    return out + `</fieldset>`;
+  }
+
+  function wireArrange(id, before) {
+    const step = n => {
+      const at = placeOf(id);
+      if (!at) return;
+      snapshot();
+      if (!X.moveIn(at.layout, at.key, n)) return;
+      changed("");
+      drawSettings();
+      const now = X.placeAmong(at.layout, at.key);
+      tell(t(n < 0 ? "Moved “{0}” earlier: place {1} of {2}. Not saved yet." : "Moved “{0}” later: place {1} of {2}. Not saved yet.", labelOf(itemOf(id)), now.at, now.of));
+      ($(n < 0 ? "xbMoveEarlier" : "xbMoveLater").disabled ? $(n < 0 ? "xbMoveLater" : "xbMoveEarlier") : $(n < 0 ? "xbMoveEarlier" : "xbMoveLater"))?.focus();
+    };
+    $("xbMoveEarlier")?.addEventListener("click", () => step(-1));
+    $("xbMoveLater")?.addEventListener("click", () => step(1));
+    const span = () => {
+      const at = placeOf(id);
+      if (!at) return;
+      before();
+      const asked = Math.round(Number($("xbRowSpan").value) || 12);
+      const r = X.rowSpan(at.layout, at.key, Number($("xbRowStart").value) - 1, asked);
+      if (!r) return;
+      // A span cut short by the row's end says why (ux review 2).
+      if (asked > r.width && !r.moved.length) {
+        $("xbRowStart").value = r.left + 1; $("xbRowSpan").value = r.width;
+        changed(t("From column {0}, “{1}” can be at most {2} columns wide, so {2} was kept. Not saved yet.", r.left + 1, labelOf(itemOf(id)), r.width));
+        return;
+      }
+      $("xbRowStart").value = r.left + 1;
+      $("xbRowSpan").value = r.width;
+      // The others it pushed are named, so a start that moved a neighbour is not a surprise (ux review 1 of §5.35).
+      const names = r.moved.map(m => `“${labelOf(itemOf(at.layout.content[m.key].widgetId || at.layout.content[m.key].sectionId))}”`).join(", ");
+      changed(names
+        ? t("“{0}” starts at column {1} and spans {2}; {3} moved along after it. Not saved yet.", labelOf(itemOf(id)), r.left + 1, r.width, names)
+        : t("“{0}” starts at column {1} and spans {2}. Not saved yet.", labelOf(itemOf(id)), r.left + 1, r.width));
+    };
+    $("xbRowStart")?.addEventListener("change", span);
+    $("xbRowSpan")?.addEventListener("change", span);
+  }
+
   /** Remove, front and back, the position fields and Escape: the same for a widget and a section. */
   function wireCommon(id, before) {
     $("xbRemove").addEventListener("click", () => removeWidget(id));
+    wireArrange(id, before);
     $("xbFront")?.addEventListener("click", () => restack(id, true));
     $("xbBack2")?.addEventListener("click", () => restack(id, false));
     if ($("xbPosL")) {
@@ -1913,7 +2015,7 @@
     const arrows = isObject(s.arrowsNav) && s.arrowsNav.visible === true, dots = isObject(s.dotsNav) && s.dotsNav.visible === true;
     return `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(t("Section"))}</p>`
       + field("xbSetLabel", "Name", `<input id="xbSetLabel" type="text" value="${h(labelOf(s))}" translate="no">`)
-      + placeFields(at)
+      + placeFields(at) + arrangeFields(at)
       + `<h3 id="xbViewsHead">${h(t("Views"))}</h3><p class="xbHint" id="xbViewsHint">${h(t("Choose a view to edit what is in it. The first is shown when the page opens."))}</p>`
       + `<ul class="xbTargets" aria-labelledby="xbViewsHead" aria-describedby="xbViewsHint">${views.map(v => `<li><button type="button" data-edit-view="${h(v)}" translate="no">${h(viewLabel(s.id, v))}</button></li>`).join("")}</ul>`
       + `<button type="button" id="xbAddView" class="xbAddTarget">${h(t("Add a view"))}</button>`
@@ -2356,6 +2458,197 @@
     val?.addEventListener("change", write);
     $(`xbFName-${i}`).addEventListener("change", write);
     $(`xbFAuto-${i}`).addEventListener("change", write);
+  }
+
+  // ------------------------------------------------------------------------------------------- queries
+
+  const DATE_FIELD = new Set(["esriFieldTypeDate", "esriFieldTypeDateOnly", "esriFieldTypeTimestampOffset"]);
+  const STRING_FIELD = new Set(["esriFieldTypeString", "esriFieldTypeGUID", "esriFieldTypeGlobalID"]);
+  const fieldKind = f => (!f ? "" : DATE_FIELD.has(f.type) ? "DATE" : NUMERIC.has(f.type) ? "NUMBER" : STRING_FIELD.has(f.type) ? "STRING" : "");
+  const QUERY_CONDITION_NAMES = { IS: "Is", CONTAINS: "Contains", STARTS_WITH: "Starts with", IS_ANY_OF: "Is any of",
+    IS_AT_LEAST: "Is at least", IS_AT_MOST: "Is at most", IS_BETWEEN: "Is between", IS_ON: "Is on", IS_BEFORE: "Is before", IS_AFTER: "Is after" };
+  const queryConditions = kind => (X.QUERY_ASKS[kind] || []).map(c => [c, t(kind === "NUMBER" && c === "IS" ? "Equals" : QUERY_CONDITION_NAMES[c])]);
+
+  /**
+   * A Query's queries (ADR-361 §5.35 step 1): each a name, a layer and one thing it asks the reader — a field, a
+   * condition, a list of the layer's own values or a box to type in, the words the reader sees — and the field its
+   * results are titled by. A query made in Portal's builder that asks more than one thing is kept as it came.
+   */
+  function querySettings(w) {
+    const raws = Array.isArray(w.config.queryItems) ? w.config.queryItems : [];
+    let body = "";
+    raws.forEach((q, i) => {
+      const ask = X.queryAsk(q);
+      const made = isObject(q) && isObject(q.sqlExprObj) && !ask;
+      // The legend names it and the sentence under it says what the reader gets, first (ux review 1 of §5.35).
+      body += `<fieldset class="xbFilterSet" data-qi="${i}"><legend><span>${h(t("Query {0}", i + 1))}</span><span id="xbQLegend-${i}" translate="no">${h(legendName(q && q.name, i))}</span></legend>`
+        + `<p class="xbHint xbFilterSays" id="xbQSays-${i}" aria-live="polite"></p>`
+        + field(`xbQName-${i}`, "Name", `<input id="xbQName-${i}" type="text" value="${h((q && q.name) || "")}" translate="no">`)
+        + (made
+          ? `<p class="xbHint">${h(t("It was made elsewhere and asks more than Studio edits; it is kept as it came."))}</p>`
+          : field(`xbQLayer-${i}`, "Layer", `<select id="xbQLayer-${i}"><option value="">${h(t("Loading the layers…"))}</option></select>`)
+            + field(`xbQField-${i}`, "It asks the reader for", `<select id="xbQField-${i}"></select>`)
+            + field(`xbQCond-${i}`, "Condition", `<select id="xbQCond-${i}"></select>`)
+            + `<label class="xbCheck"><input id="xbQList-${i}" type="checkbox"${ask && ask.list ? " checked" : ""}${ask && ask.list ? ' data-chosen="1"' : ""} aria-describedby="xbQList-${i}-hint"> ${h(t("Offer the layer's own values as a list"))}</label>`
+            + `<p class="xbHint" id="xbQList-${i}-hint">${h(t("Otherwise the reader types the value. Always a list for “Is any of”; not offered for a date or a range."))}</p>`
+            + field(`xbQLabel-${i}`, "What the reader sees", `<input id="xbQLabel-${i}" type="text" value="${h(ask ? ask.label : "")}" translate="no">`, "Left empty, the field's name is shown.")
+            + field(`xbQHint-${i}`, "A hint under it", `<input id="xbQHint-${i}" type="text" value="${h(ask ? ask.hint : "")}" translate="no">`)
+            + field(`xbQTitle-${i}`, "Each result is titled by", `<select id="xbQTitle-${i}"></select>`))
+        + `<button type="button" class="danger" data-qremove="${i}">${h(t("Remove this query"))}</button></fieldset>`;
+    });
+    if (!raws.length) body += `<p class="xbHint">${h(t("No query yet. Each query asks the reader for a value and lists the features that match it."))}</p>`;
+    return body + `<button type="button" id="xbQAdd">${h(t("Add a query"))}</button>`;
+  }
+
+  /** A query's name beside "Query n" in its legend, unless it is still the name it was given (ux review 2). */
+  function legendName(name, i) {
+    const n = String(name || "").trim();
+    return !n || n === `${authored("Query")} ${i + 1}` || n === `Query ${i + 1}` ? "" : ` — ${n}`;
+  }
+
+  async function wireQueries(w) {
+    const c = w.config;
+    c.queryItems = Array.isArray(c.queryItems) ? c.queryItems : [];
+    const label = labelOf(w);
+    $("xbQAdd").addEventListener("click", () => {
+      snapshot();
+      const configId = `${Date.now()}${Math.floor(Math.random() * 1000)}`.slice(-16);
+      c.queryItems.push({ configId, name: `${authored("Query")} ${c.queryItems.length + 1}`, useDataSource: null,
+        outputDataSourceId: `${w.id}_output_${configId}`, spatialRelationUseDataSources: [] });
+      changed(`A query was added to “${label}”. Not saved yet.`);
+      drawSettings();
+      $(`xbQName-${c.queryItems.length - 1}`)?.focus();
+    });
+    for (const b of document.querySelectorAll("#xbSettings [data-qremove]")) b.addEventListener("click", () => {
+      snapshot();
+      c.queryItems.splice(Number(b.dataset.qremove), 1);
+      syncQueryOutputs(w, []);
+      changed(`A query was removed from “${label}”. Not saved yet.`);
+      drawSettings();
+      $("xbQAdd")?.focus();
+    });
+    const choices = await layerChoices({ tables: true });
+    if (!$("xbQAdd")) return;
+    c.queryItems.forEach((q, i) => wireQuery(w, i, choices));
+  }
+
+  /**
+   * What a Query reads and gives, written as Portal's builder writes it (format §5.14): its layers as `useDataSources`,
+   * and for each query on a layer a result data source — `outputDataSources` on the widget, and an entry in the
+   * experience's `dataSources` marked `isOutputFromWidget` — so the item opens in Portal's builder with its results.
+   */
+  function syncQueryOutputs(w, choices) {
+    const items = (Array.isArray(w.config.queryItems) ? w.config.queryItems : []).filter(q => isObject(q) && isObject(q.useDataSource) && q.outputDataSourceId);
+    const ds = raw().dataSources = isObject(raw().dataSources) ? raw().dataSources : {};
+    const was = {};
+    for (const [id, d] of Object.entries(ds)) if (isObject(d) && d.isOutputFromWidget && id.startsWith(`${w.id}_output_`)) { was[id] = d; delete ds[id]; }
+    const uses = new Map();
+    for (const q of items) {
+      const use = q.useDataSource;
+      if (!uses.has(use.dataSourceId)) uses.set(use.dataSourceId, { ...use });
+      const pick = choices.find(x => `${x.dsId}-${x.layerId}` === use.dataSourceId);
+      const before = was[q.outputDataSourceId] || {};
+      const name = pick ? pick.label.split(" › ").pop() : String(before.sourceLabel || q.name || "");
+      const url = pick ? pick.url : before.url;
+      ds[q.outputDataSourceId] = { id: q.outputDataSourceId, label: `${name} result`, type: "FEATURE_LAYER", ...(url ? { url } : {}),
+        originDataSources: [{ ...use }], isOutputFromWidget: true, sourceLabel: name };
+    }
+    w.useDataSources = [...uses.values()];
+    w.outputDataSources = items.map(q => q.outputDataSourceId);
+  }
+
+  /** What the reader gets from a complete query, in one sentence (ux review 1 of §5.35). */
+  function querySays(f, cond, listed, titled) {
+    const name = f ? f.alias || f.name : "";
+    // From the condition's English name, translated here: an option just redrawn may not be translated yet (ux review 2).
+    const v0 = cond.value, en = fieldKind(f) === "NUMBER" && v0 === "IS" ? "Equals" : QUERY_CONDITION_NAMES[v0] || "";
+    const how = en ? authored(en) : "";
+    const by = titled ? `“${titled.alias || titled.name}”` : t("the layer's display field");
+    const v = cond.value;
+    // Written inside t(…), so the catalogue finds each sentence (tools/i18n.py reads the literals given to t).
+    return t(v === "IS_ANY_OF" ? "The reader picks any of the layer's values of “{0}”. Condition: {1}. The features that match are listed, each titled by {2}."
+      : v === "IS_BETWEEN" ? "The reader gives a range of “{0}”. Condition: {1}. The features that match are listed, each titled by {2}."
+      : fieldKind(f) === "DATE" ? "The reader picks a date for “{0}”. Condition: {1}. The features that match are listed, each titled by {2}."
+      : listed ? "The reader chooses one of the layer's values of “{0}”. Condition: {1}. The features that match are listed, each titled by {2}."
+      : "The reader types a value of “{0}”. Condition: {1}. The features that match are listed, each titled by {2}.", name, how, by);
+  }
+
+  /** One query's fields: its layer's fields listed, and every change written back as the query item. */
+  async function wireQuery(w, i, choices) {
+    const c = w.config;
+    const q = c.queryItems[i] || {};
+    const name = $(`xbQName-${i}`), layer = $(`xbQLayer-${i}`), fieldEl = $(`xbQField-${i}`), cond = $(`xbQCond-${i}`);
+    const list = $(`xbQList-${i}`), lbl = $(`xbQLabel-${i}`), hint = $(`xbQHint-${i}`), title = $(`xbQTitle-${i}`), says = $(`xbQSays-${i}`);
+    if (!layer) {
+      // Made elsewhere: its name is all that is edited here.
+      name.addEventListener("change", () => { snapshot(); c.queryItems[i] = { ...q, name: name.value.trim() }; changed(""); });
+      return;
+    }
+    name.addEventListener("input", () => { const l = $(`xbQLegend-${i}`); if (l) l.textContent = legendName(name.value, i); });
+    const ask = X.queryAsk(q);
+    const nowLayer = isObject(q.useDataSource) ? q.useDataSource.dataSourceId || "" : "";
+    layer.innerHTML = choices.length
+      ? options([["", t("Choose a layer")], ...choices.map(x => [`${x.dsId}-${x.layerId}`, x.label])], nowLayer)
+      : `<option value="">${h(t("Add a map and choose its web map first"))}</option>`;
+    let fields = [];
+    const kindNow = () => fieldKind(fields.find(f => f.name === fieldEl.value));
+    const fillConds = want => {
+      const k = kindNow();
+      const list2 = k ? queryConditions(k) : [];
+      cond.innerHTML = options(list2, list2.some(([v]) => v === want) ? want : (list2[0] || [""])[0]);
+      cond.disabled = !list2.length;
+      const listable = k && k !== "DATE" && cond.value !== "IS_BETWEEN" && cond.value !== "IS_ANY_OF";
+      list.disabled = !listable;
+      // A condition that forces the box sets it for as long as it is chosen; leaving it gives the author's own back.
+      list.checked = listable ? list.dataset.chosen === "1" : cond.value === "IS_ANY_OF";
+    };
+    list.addEventListener("change", () => { list.dataset.chosen = list.checked ? "1" : ""; });
+    let all = [];
+    const fillFields = async () => {
+      const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layer.value);
+      const info = pick ? await layerInfo(pick.url) : null;
+      fields = ((info && info.fields) || []).filter(f => f && fieldKind(f));
+      all = ((info && info.fields) || []).filter(f => f && f.type !== "esriFieldTypeGeometry");
+      const nowField = fieldEl.value || (ask ? ask.field : "");
+      fieldEl.innerHTML = options([["", t("Choose a field")], ...fields.map(f => [f.name, f.alias || f.name])], nowField);
+      const nowTitle = title.value || (/^\{(.+)\}$/.exec(String(q.resultTitleExpression || "")) || [])[1] || "";
+      title.innerHTML = options([["", t("The layer's display field")], ...all.map(f => [f.name, f.alias || f.name])], nowTitle);
+      fillConds(cond.value || (ask ? ask.condition : ""));
+    };
+    await fillFields();
+    if (fieldEl.value && cond.value) says.textContent = querySays(fields.find(f => f.name === fieldEl.value), cond, list.checked && !list.disabled, all.find(f => f.name === title.value));
+    const write = () => {
+      snapshot();
+      const old = c.queryItems[i] || {};
+      const pick = choices.find(x => `${x.dsId}-${x.layerId}` === layer.value);
+      const use = pick ? useOf(pick.dsId, pick.layerId) : null;
+      says.textContent = "";
+      if (!use || !fieldEl.value || !cond.value) {
+        c.queryItems[i] = { ...old, name: name.value.trim(), useDataSource: use };
+        delete c.queryItems[i].sqlExprObj;
+        says.textContent = t("Choose a layer and a field; until then the reader is not offered this query.");
+      } else {
+        try {
+          const made = X.queryItem({ widgetId: w.id, configId: old.configId || `${Date.now()}`, name: name.value.trim(), use,
+            fieldName: fieldEl.value, kind: kindNow(), condition: cond.value, list: list.checked && !list.disabled,
+            label: lbl.value.trim(), hint: hint.value.trim(), titleField: title.value });
+          // What Studio does not edit — the results' fields, sorting, a spatial filter — is kept as it came.
+          const keep = { ...old };
+          delete keep.resultTitleExpression; delete keep.attributeFilterLabel;
+          c.queryItems[i] = { ...keep, ...made };
+          says.textContent = querySays(fields.find(f => f.name === fieldEl.value), cond, list.checked && !list.disabled, all.find(f => f.name === title.value));
+        } catch (e) {
+          says.textContent = t("Not written: {0}", e.message);
+          return;
+        }
+      }
+      syncQueryOutputs(w, choices);
+      changed(`The query “${name.value.trim() || t("Query")}” of “${labelOf(w)}” was changed. Not saved yet.`);
+    };
+    layer.addEventListener("change", async () => { fieldEl.value = ""; title.value = ""; await fillFields(); write(); });
+    fieldEl.addEventListener("change", () => { fillConds(cond.value); write(); });
+    cond.addEventListener("change", () => { fillConds(cond.value); write(); });
+    for (const el of [list, lbl, hint, title, name]) el.addEventListener("change", write);
   }
 
   // ------------------------------------------------------------------------------------------- saving

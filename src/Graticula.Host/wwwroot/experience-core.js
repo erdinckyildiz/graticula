@@ -333,6 +333,13 @@
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     survey: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+    fixedpanel: '<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="6" height="5"/><rect x="11" y="12" width="7" height="5"/>',
+    row: '<rect x="3" y="7" width="5" height="10" rx="1"/><rect x="9.5" y="7" width="5" height="10" rx="1"/><rect x="16" y="7" width="5" height="10" rx="1"/>',
+    column: '<rect x="7" y="3" width="10" height="5" rx="1"/><rect x="7" y="9.5" width="10" height="5" rx="1"/><rect x="7" y="16" width="10" height="5" rx="1"/>',
+    sidebar: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5"/>',
+    grid: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M12 12h9"/>',
+    flowrow: '<rect x="3" y="6" width="7" height="5" rx="1"/><rect x="12" y="6" width="9" height="5" rx="1"/><rect x="3" y="13" width="10" height="5" rx="1"/>',
+    accordion: '<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="7" rx="1"/><rect x="3" y="19" width="18" height="2" rx="1"/>',
     widget: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/>',
   });
 
@@ -354,7 +361,8 @@
       "arcgis/arcgis-map": "map", "arcgis/legend": "legend", "arcgis/map-layers": "layers", "arcgis/bookmark": "bookmark", "common/search": "search",
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
-      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey" };
+      "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey",
+      "layout/fixed": "fixedpanel", "layout/row": "row", "layout/column": "column", "layout/sidebar": "sidebar", "layout/grid": "grid", "layout/flowrow": "flowrow", "layout/accordion": "accordion" };
     return ICON[by[kind]] || ICON.widget;
   }
 
@@ -452,7 +460,7 @@
   function kindName(kind) {
     const last = String(kind || "").split("/").pop() || "widget";
     const named = { "arcgis-map": "Map", "map-layers": "Map layers", "feature-info": "Feature info", "basemap-gallery": "Basemap gallery",
-      "fly-controller": "Fly controller", "feature-report": "Survey123", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row" };
+      "fly-controller": "Fly controller", "feature-report": "Feature report", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row", fixed: "Fixed panel" };
     return named[last] || last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, " ");
   }
 
@@ -750,6 +758,60 @@
         join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
         title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [] };
     }).filter(Boolean);
+  }
+
+  /**
+   * The conditions the builder offers a Query's asking clause, by the field's kind (ADR-361 §5.35 step 1): the
+   * survey's commonest for each (format §5.14), each with the editor Experience Builder writes for it.
+   */
+  const QUERY_ASKS = Object.freeze({
+    STRING: ["IS", "CONTAINS", "STARTS_WITH", "IS_ANY_OF"],
+    NUMBER: ["IS", "IS_AT_LEAST", "IS_AT_MOST", "IS_BETWEEN"],
+    DATE: ["IS_BETWEEN", "IS_ON", "IS_BEFORE", "IS_AFTER"],
+  });
+
+  /** What a condition reads as in `displaySQL`, the asked value written `?` (format §5.14). */
+  const QUERY_WORDS = Object.freeze({ IS: "=", CONTAINS: "contains", STARTS_WITH: "starts with", IS_ANY_OF: "is any of",
+    IS_AT_LEAST: ">=", IS_AT_MOST: "<=", IS_BETWEEN: "is between", IS_ON: "is on", IS_BEFORE: "is before", IS_AFTER: "is after" });
+
+  /**
+   * One query as the builder writes it (format §5.14): a name, a layer, one clause that asks the reader — its field,
+   * condition, label and hint — the editor its condition takes (a list of the layer's own values when `list`), and a
+   * result title of one field. `sql` is empty, as it is in 233 of the survey's 245 expressions: the clause asks.
+   */
+  function queryItem({ widgetId, configId, name, use, fieldName, kind, condition, list = false, label = "", hint = "", titleField = "" }) {
+    const f = String(fieldName || "");
+    if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(f)) throw new Error(`"${f}" is not a field name.`);
+    const k = QUERY_ASKS[kind] ? kind : "STRING";
+    if (!QUERY_ASKS[k].includes(condition)) throw new Error(`"${condition}" is not a condition Studio writes for this field.`);
+    const operator = `${k}_OPERATOR_${condition}`;
+    const between = condition === "IS_BETWEEN", many = condition === "IS_ANY_OF";
+    const editor = between ? (k === "DATE" ? "DOUBLE_DATE_PICKER" : "DOUBLE_NUMBER_SELECTOR")
+      : many ? "MULTIPLE_SELECT" : k === "DATE" ? "DATE_PICKER" : list ? "SIMPLE_SELECT" : "TEXT_BOX";
+    const source = many ? "MULTIPLE" : editor === "SIMPLE_SELECT" ? "UNIQUE" : "USER_INPUT";
+    const id = String(configId);
+    const out = {
+      configId: id, name: String(name || ""), useDataSource: use || null,
+      outputDataSourceId: `${widgetId}_output_${id}`, spatialRelationUseDataSources: [],
+      sqlExprObj: { logicalOperator: "AND", parts: [{ type: "SINGLE", jimuFieldName: f, operator,
+        valueOptions: { sourceType: source, inputEditor: editor, value: null }, displayType: "USE_ASK_FOR_VALUE",
+        askForValueOptions: { label: String(label || ""), hint: String(hint || "") }, caseSensitive: false }],
+        sql: "", displaySQL: `(${f} ${QUERY_WORDS[condition]} ?)` },
+    };
+    if (label) out.attributeFilterLabel = String(label);
+    if (titleField && /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(titleField)) out.resultTitleExpression = `{${titleField}}`;
+    return out;
+  }
+
+  /** A query's one asking clause as the builder's fields read it back, or null when it has none or more than one. */
+  function queryAsk(item) {
+    const parts = isObject(item && item.sqlExprObj) && Array.isArray(item.sqlExprObj.parts) ? item.sqlExprObj.parts : [];
+    if (parts.length !== 1 || !isObject(parts[0]) || parts[0].type !== "SINGLE" || parts[0].displayType !== "USE_ASK_FOR_VALUE") return null;
+    const p = parts[0];
+    const m = /^(STRING|NUMBER|DATE)_OPERATOR_(.+)$/.exec(String(p.operator || ""));
+    const vo = isObject(p.valueOptions) ? p.valueOptions : {}, ao = isObject(p.askForValueOptions) ? p.askForValueOptions : {};
+    return m ? { field: String(p.jimuFieldName || ""), kind: m[1], condition: m[2], list: vo.inputEditor === "SIMPLE_SELECT",
+      label: String(ao.label || ""), hint: String(ao.hint || "") } : null;
   }
 
   /** The operators a Query's asking clause is read with, by kind of value (format §5.14). */
@@ -2081,13 +2143,13 @@
     const id = nextId(raw.sections, "section");
     raw.sections[id] = { id, label: String(label || id), views: [] };
     addView(raw, id, viewLabel);
+    // Any layout that is not FIXED places it as it places a widget (placeIn); a FIXED one at `r`.
+    if (layout.type && layout.type !== "FIXED") { placeIn(layout, { type: "SECTION", sectionId: id }); return id; }
     layout.content = isObject(layout.content) ? layout.content : {};
     layout.order = Array.isArray(layout.order) ? layout.order : [];
     const key = nextKey(layout);
     const el = { type: "SECTION", sectionId: id };
-    if (layout.type === "ROW") el.bbox = { left: 0, width: 12, height: "300px" };
-    else if (layout.type === "COLUMN") el.bbox = { height: "300px" };
-    else placeAt(el, r);
+    placeAt(el, r);
     layout.content[key] = el;
     layout.order.push(key);
     return id;
@@ -2124,6 +2186,212 @@
   function nextKey(layout) {
     const keys = Object.keys((layout && layout.content) || {}).map(Number).filter(Number.isFinite);
     return String(keys.length ? Math.max(...keys) + 1 : 0);
+  }
+
+  // ------------------------------------------------------------------------------------------- layout widgets
+
+  /** The layout each layout widget holds (format §4, §5); a sidebar holds two FIXED panes. */
+  const LAYOUT_KINDS = Object.freeze({
+    "layout/fixed": "FIXED", "layout/row": "ROW", "layout/column": "COLUMN", "layout/sidebar": "FIXED",
+    "layout/grid": "GRID", "layout/flowrow": "FLEX_ROW", "layout/accordion": "ACCORDION",
+  });
+
+  /**
+   * A new grid: two empty places side by side, half each (format §4.1, `gridType` 0 as INFERRED (y) reads it). Places
+   * are filled in tree order as widgets are added, and a third is a new place beside them.
+   */
+  function blankGrid() {
+    return { type: "GRID", content: {
+      0: { gridType: 0, bbox: { width: 100 }, children: ["1", "2"] },
+      1: { gridType: 3, isPending: true, parent: "0", bbox: { width: 50 } },
+      2: { gridType: 3, isPending: true, parent: "0", bbox: { width: 50 } },
+    }, setting: { rootItem: "0", splitSize: 1, splitColor: "rgba(0,0,0,0)", resizable: false } };
+  }
+
+  /** The layouts a new layout widget holds, created empty in `raw.layouts`: `{ DEFAULT: { LARGE: id } }`, or null. */
+  function newHeldLayouts(raw, kind) {
+    const type = LAYOUT_KINDS[kind];
+    if (!type) return null;
+    raw.layouts = isObject(raw.layouts) ? raw.layouts : {};
+    const make = t => {
+      const id = nextId(raw.layouts, "layout");
+      raw.layouts[id] = t === "GRID" ? blankGrid() : { type: t, content: {}, order: [] };
+      return id;
+    };
+    if (kind === "layout/sidebar") return { FIRST: { LARGE: make("FIXED") }, SECOND: { LARGE: make("FIXED") } };
+    return { DEFAULT: { LARGE: make(type) } };
+  }
+
+  /** A grid's leaves in tree order from its root: each place a reader sees, left to right and top to bottom. */
+  function gridLeaves(layout) {
+    const content = isObject(layout && layout.content) ? layout.content : {};
+    const root = layout && isObject(layout.setting) ? String(layout.setting.rootItem ?? "") : "";
+    const out = [], seen = new Set();
+    const walk = k => {
+      const n = content[k];
+      if (!isObject(n) || seen.has(k)) return;
+      seen.add(k);
+      if (Array.isArray(n.children) && n.children.length) n.children.forEach(c => walk(String(c)));
+      else out.push(k);
+    };
+    walk(root);
+    return out;
+  }
+
+  /** Shares that add to 100, one decimal each, the last taking what rounding left. */
+  function evenShares(n) {
+    const each = Math.round((100 / n) * 10) / 10;
+    return Array.from({ length: n }, (_, i) => (i === n - 1 ? Math.round((100 - each * (n - 1)) * 10) / 10 : each));
+  }
+
+  /**
+   * Puts `ref` — `{ type: "WIDGET", widgetId }` or `{ type: "SECTION", sectionId }` — into a layout that is not FIXED,
+   * as Experience Builder writes each (format §4): a grid's first empty place, or a new place beside the others at its
+   * root, the shares made equal; a flow row's box 240 × 160 px; an accordion's panel 300 px high; a row's columns after
+   * the last element, or a new line of twelve, filling the row's height; a column's 300 px. Returns the element's key.
+   */
+  function placeIn(layout, ref) {
+    layout.content = isObject(layout.content) ? layout.content : {};
+    const content = layout.content;
+    if (layout.type === "GRID") {
+      const empty = gridLeaves(layout).find(k => content[k].isPending && !content[k].widgetId && !content[k].sectionId);
+      if (empty) {
+        const n = content[empty];
+        delete n.isPending;
+        Object.assign(n, ref, { gridType: 3 });
+        return empty;
+      }
+      const set = layout.setting = isObject(layout.setting) ? layout.setting : {};
+      let root = content[set.rootItem];
+      if (!isObject(root) || !Array.isArray(root.children)) {
+        // A grid whose root is one place, or nothing: a split now holds it.
+        const rk = nextKey(layout);
+        content[rk] = { gridType: 0, bbox: { width: 100 }, children: isObject(root) ? [String(set.rootItem)] : [] };
+        if (isObject(root)) root.parent = rk;
+        set.rootItem = rk;
+        root = content[rk];
+      }
+      const k = nextKey(layout);
+      content[k] = { ...ref, gridType: 3, parent: String(set.rootItem), bbox: { width: 0 } };
+      root.children.push(k);
+      const shares = evenShares(root.children.length);
+      root.children.forEach((c, i) => {
+        const n = content[c];
+        if (isObject(n)) n.bbox = { ...(isObject(n.bbox) ? n.bbox : {}), width: shares[i] };
+      });
+      return k;
+    }
+    layout.order = Array.isArray(layout.order) ? layout.order : [];
+    const key = nextKey(layout);
+    const el = { ...ref };
+    if (layout.type === "FLEX_ROW") {
+      el.bbox = { width: "240px", height: "160px" };
+      el.setting = { autoProps: { width: "CUSTOM", height: "CUSTOM" } };
+    } else if (layout.type === "ACCORDION") {
+      el.bbox = { height: "300px" };
+      el.setting = { autoProps: { height: "AUTO" } };
+    } else if (layout.type === "ROW") {
+      const used = elements(layout).reduce((m, e) => {
+        const b = isObject(e.bbox) ? e.bbox : {};
+        return Math.max(m, (Number(b.left) || 0) + (Number(b.width) || 12));
+      }, 0);
+      // It fills the row's height (`heightMode: "fit"`, format §4), so a widget is never taller than the row it is in.
+      el.bbox = used > 0 && used < 12 ? { left: used, width: 12 - used, height: "auto" } : { left: 0, width: 12, height: "auto" };
+      el.setting = { heightMode: "fit" };
+    } else {
+      el.bbox = { height: "300px" };
+    }
+    content[key] = el;
+    layout.order.push(key);
+    return key;
+  }
+
+  /**
+   * Moves an element one place earlier (-1) or later (+1) where it sits: in `order` for a row, a column, a flow row and
+   * an accordion, among its siblings for a grid. A row is laid out again from its first column in the new order, each
+   * element keeping its span, a new line when one would pass the twelfth column. Returns whether it moved.
+   */
+  function moveIn(layout, key, step) {
+    if (!isObject(layout) || !isObject(layout.content) || !isObject(layout.content[key])) return false;
+    if (layout.type === "GRID") {
+      const parent = layout.content[layout.content[key].parent];
+      if (!isObject(parent) || !Array.isArray(parent.children)) return false;
+      const kids = parent.children.map(String);
+      const i = kids.indexOf(String(key));
+      if (i < 0 || i + step < 0 || i + step >= kids.length) return false;
+      [kids[i], kids[i + step]] = [kids[i + step], kids[i]];
+      parent.children = kids;
+      return true;
+    }
+    const keys = elements(layout).map(e => e.key);
+    const i = keys.indexOf(String(key));
+    if (i < 0 || i + step < 0 || i + step >= keys.length) return false;
+    [keys[i], keys[i + step]] = [keys[i + step], keys[i]];
+    layout.order = keys;
+    if (layout.type === "ROW") relayRow(layout);
+    return true;
+  }
+
+  /**
+   * A row laid out in its order (format §4): each element after the one before it, on a new line of twelve when it
+   * does not fit. `fixed` keeps the start asked of it when nothing before it reaches there (ux review 1 of §5.35: a
+   * start that overlapped its neighbour was saved). Returns the other elements that moved, with their new start.
+   */
+  function relayRow(layout, fixed = null, askedLeft = 0, askedSpan = 12) {
+    const moved = [];
+    let at = 0;
+    for (const e of elements(layout)) {
+      const b = layout.content[e.key].bbox = isObject(layout.content[e.key].bbox) ? layout.content[e.key].bbox : {};
+      const mine = e.key === String(fixed);
+      const span = mine ? askedSpan : clampTo(Math.round(Number(b.width) || 12), 1, 12);
+      let left = mine ? Math.max(askedLeft, at) : at;
+      if (left + span > 12) left = mine ? askedLeft : 0;
+      if (!mine && Math.round(Number(b.left) || 0) !== left) moved.push({ key: e.key, left });
+      b.left = left;
+      b.width = span;
+      at = left + span;
+    }
+    return moved;
+  }
+
+  /**
+   * Where an element starts in a row and how many of the twelve columns it spans, kept inside the row; the elements
+   * after it move along so none overlaps it. Returns its start and span, and the others that moved.
+   */
+  function rowSpan(layout, key, left, width) {
+    const el = isObject(layout) && isObject(layout.content) ? layout.content[key] : null;
+    if (!isObject(el)) return null;
+    const l = clampTo(Math.round(Number(left) || 0), 0, 11);
+    const w = clampTo(Math.round(Number(width) || 12), 1, 12 - l);
+    const moved = relayRow(layout, key, l, w);
+    return { left: el.bbox.left, width: el.bbox.width, moved };
+  }
+
+  /** The place an element has where it sits, counted from 1, and how many there are: "2 of 3". */
+  function placeAmong(layout, key) {
+    if (!isObject(layout) || !isObject(layout.content)) return null;
+    if (layout.type === "GRID") {
+      const parent = layout.content[(layout.content[key] || {}).parent];
+      const kids = isObject(parent) && Array.isArray(parent.children) ? parent.children.map(String) : [];
+      return kids.includes(String(key)) ? { at: kids.indexOf(String(key)) + 1, of: kids.length } : null;
+    }
+    const keys = elements(layout).map(e => e.key);
+    return keys.includes(String(key)) ? { at: keys.indexOf(String(key)) + 1, of: keys.length } : null;
+  }
+
+  /** The way a grid's root splits: "across" (0), "down" (1) or "tabs" (2) (format §4.1, INFERRED (y)). */
+  function gridSplit(layout) {
+    const root = isObject(layout && layout.content) && layout.setting ? layout.content[layout.setting.rootItem] : null;
+    const g = isObject(root) ? Number(root.gridType) : 0;
+    return g === 2 ? "tabs" : g === 1 ? "down" : "across";
+  }
+
+  function setGridSplit(layout, how) {
+    const root = isObject(layout && layout.content) && layout.setting ? layout.content[layout.setting.rootItem] : null;
+    if (!isObject(root) || !Array.isArray(root.children)) return false;
+    root.gridType = how === "tabs" ? 2 : how === "down" ? 1 : 0;
+    if (root.gridType === 2 && !Number.isInteger(root.activeTab)) root.activeTab = 0;
+    return true;
   }
 
   // ------------------------------------------------------------------------------------------- what the builder writes
@@ -2210,10 +2478,11 @@
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
-    queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle,
+    queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,
     SHARE_ITEMS, shareItems, shareTarget, holdsControls, ICON, iconOf, controllerWidgets,
+    LAYOUT_KINDS, blankGrid, newHeldLayouts, gridLeaves, placeIn, moveIn, rowSpan, placeAmong, gridSplit, setGridSplit,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GraticulaExperience = api;
