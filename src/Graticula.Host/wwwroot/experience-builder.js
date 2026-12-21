@@ -222,6 +222,7 @@
   const raw = () => S.raw;
   const pageLayoutId = () => {
     if (S.held) return raw().widgets[S.held.widget] ? X.widgetLayout(raw().widgets[S.held.widget], S.held.slot, "LARGE", "LARGE") : null;
+    if (S.band) return isObject(raw()[S.band]) ? X.layoutFor(raw()[S.band].layout, "LARGE", "LARGE") : null;
     const v = S.view && isObject(raw().views) ? raw().views[S.view.view] : null;
     if (v) return X.layoutFor(v.layout, "LARGE", "LARGE");
     const d = S.window && isObject(raw().dialogs) ? raw().dialogs[S.window] : null;
@@ -232,7 +233,7 @@
   const size = () => S.editSize || "LARGE";
   /** Whether the page being edited follows a larger size's layout at the size shown, rather than having its own. */
   const following = () => {
-    if (S.window || S.view || S.held || size() === "LARGE") return false;
+    if (S.window || S.view || S.held || S.band || size() === "LARGE") return false;
     const p = raw().pages[S.page];
     return !(p && isObject(p.layout) && p.layout[size()]);
   };
@@ -324,7 +325,9 @@
 
   /** A new widget on the page: at `at` (percent of the page layout) or a little below the last one added. */
   function addWidget(kind, at = null) {
-    const offer = OFFERED.get(kind);
+    const offered = OFFERED.get(kind);
+    // In a header or a footer a widget fills most of its height: the page's offer there is a sliver (step 4 ux review 1).
+    const offer = offered && S.band ? { ...offered, h: 80 } : offered;
     const layoutId = pageLayoutId();
     const layout = layoutId && raw().layouts[layoutId];
     if (!offer || !layout) return;
@@ -413,6 +416,7 @@
     const drawn = $("xbApp").querySelector(`.xbWidget[data-widget="${CSS.escape(id)}"]`);
     const r = drawn ? drawn.getBoundingClientRect() : null;
     const px = (n, lo, fallback) => (r && n >= lo ? `${Math.round(n)}px` : fallback);
+    S.band = null;
     S.held = X.kindOf(w.uri) === "common/controller" ? { widget: id, slot, width: "320px", height: "auto" }
       : { widget: id, slot, width: px(r && r.width, 120, "600px"), height: px(r && r.height, 80, "400px") };
     S.window = null;
@@ -428,6 +432,7 @@
   function leaveHeld() {
     const id = S.held && S.held.widget;
     S.held = null;
+    S.band = null;
     chosen = id && raw().widgets[id] ? id : null;
     page.render();
     drawSettings();
@@ -659,9 +664,24 @@
     // A widget chosen in a tab not shown brings its tab forward, so what is chosen is seen (eighth ux review, 2.4.11).
     const hiddenChosen = chosen && $("xbApp").querySelector(`.xbTabPanel[hidden] .xbWidget[data-widget="${CSS.escape(chosen)}"]`);
     if (hiddenChosen) document.getElementById(hiddenChosen.closest(".xbTabPanel").getAttribute("aria-labelledby"))?.click();
+    // The header and the footer are chosen whole on the page, and edited on their own (step 4 ux review 1: one way to edit).
+    if (!S.band) for (const strip of $("xbApp").querySelectorAll(":scope > .xbHeader, :scope > .xbFooter")) {
+      const which = strip.classList.contains("xbHeader") ? "header" : "footer";
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.className = "xbBandShield";
+      pick.id = `xbBandShield-${which}`;
+      pick.dataset.band = which;
+      // Shown by CSS, which the page's translator does not reach: translated here (step 4 ux review 2).
+      pick.dataset.tag = authored(which === "header" ? "Page header" : "Page footer");
+      pick.setAttribute("aria-label", t(which === "header" ? "Edit the header" : "Edit the footer"));
+      strip.appendChild(pick);
+    }
     for (const frame of $("xbApp").querySelectorAll(".xbWidget[data-widget]")) {
       // What is in a section's view or a card is chosen while it is edited on its own, not through it on the page.
       if (frame.parentElement && frame.parentElement.closest('.xbSectionFrame, .xbWidget[data-kind="common/card"]')) continue;
+      // So is what is in the header or the footer.
+      if (!S.band && frame.closest("#xbApp > .xbHeader, #xbApp > .xbFooter")) continue;
       const id = frame.dataset.widget;
       const w = itemOf(id);
       const cell = frame.parentElement;
@@ -719,7 +739,9 @@
     const empty = !(lid && raw().layouts[lid] && X.elements(raw().layouts[lid]).some(el => (el.widgetId && raw().widgets[el.widgetId]) || (el.sectionId && sectionOf(el.sectionId))));
     $("xbApp").classList.toggle("xbEmptyPage", empty);
     if (empty && !$("xbApp").querySelector(".xbEmptyNote")) {
-      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.held
+      $("xbApp").querySelector(".xbPage")?.insertAdjacentHTML("beforeend", `<p class="xbEmptyNote">${h(t(S.band
+        ? "Empty. Add widgets from Insert."
+        : S.held
         ? "This is empty. Drag a widget here from Insert, or choose one there."
         : S.view
         ? "This view is empty. Drag a widget here from Insert, or choose one there."
@@ -734,7 +756,7 @@
   function drawTargets() {
     const m = X.read(raw());
     const had = document.activeElement && document.activeElement.dataset ? (document.activeElement.dataset.targetPage || document.activeElement.dataset.targetWindow) : null;
-    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && !S.view && !S.held && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
+    $("xbPages").innerHTML = m.pageOrder.map(id => `<li><button type="button" data-target-page="${h(id)}"${!S.window && !S.view && !S.held && !S.band && id === S.page ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(m.pages[id].label || "") || id)}${id === m.home ? ` <span class="xbHome">${h(authored("home page"))}</span>` : ""}</button></li>`).join("");
     const windows = Object.values(m.dialogs).filter(isObject).sort((a, b) => (a.index || 0) - (b.index || 0));
     $("xbWindows").innerHTML = windows.map(d => `<li><button type="button" data-target-window="${h(d.id)}"${S.window === d.id ? ' aria-current="true"' : ""} translate="no">${h(D.stripTags(d.label || "") || d.id)}</button></li>`).join("")
       || `<li class="xbHint">${h(t("None yet. A window opens from a button, or when the experience starts."))}</li>`;
@@ -748,6 +770,7 @@
     S.window = null;
     S.view = null;
     S.held = null;
+    S.band = null;
     chosen = null;
     page.render();
     drawSettings();
@@ -764,6 +787,7 @@
     S.window = windowId;
     S.view = null;
     S.held = null;
+    S.band = null;
     if (pageId && pageId !== S.page) {
       // The page is in the address, as a reader's is, so the builder's own Preview opens the same page.
       history.replaceState(null, "", `#mode=edit&page=${encodeURIComponent(pageId)}`);
@@ -788,6 +812,7 @@
     S.view = { section: sid, view: vid, width: px(r && r.width, 120, "800px"), height: px(r && r.height, 80, "400px") };
     S.window = null;
     S.held = null;
+    S.band = null;
     S.editSize = "LARGE";
     S.views.set(sid, vid);
     chosen = null;
@@ -893,6 +918,22 @@
         + (X.kindOf(w.uri) === "common/controller" ? ctlOrder(w) : "")
         + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
     }
+    if (S.band && isObject(raw()[S.band])) {
+      const b = raw()[S.band];
+      const bg = hexColour(b.backgroundColor), ink = hexColour(b.textColor);
+      const own = !!(b.backgroundColor || b.textColor);
+      const kept = v => typeof v === "string" && v && !hexColour(v) ? t("Kept as it came: {0}. Choosing a colour replaces it.", v) : "";
+      return `<h2>${h(t(S.band === "header" ? "Page header" : "Page footer"))}</h2>`
+        + `<p class="xbHint">${h(t(S.band === "header" ? "Shown above every page that shows the header. Widgets added now go into it." : "Shown below every page that shows the footer. Widgets added now go into it."))}</p>`
+        + field("xbTgBandH", "Height in pixels", `<input id="xbTgBandH" type="number" min="20" max="400" step="1" value="${h(bandHeight(b))}">`, "From 20 to 400.")
+        + `<label class="xbCheck"><input id="xbTgBandOwn" type="checkbox"${own ? " checked" : ""}> ${h(t("Colours of its own"))}</label>`
+        + `<div id="xbTgBandColours"${own ? "" : " hidden"}>`
+        + field("xbTgBandBg", "Background colour", `<input id="xbTgBandBg" type="color" value="${h(bg || "#ffffff")}">`, kept(b.backgroundColor))
+        + field("xbTgBandInk", "Text colour", `<input id="xbTgBandInk" type="color" value="${h(ink || "#1a1a1a")}">`, kept(b.textColor))
+        + `<p class="xbHint" id="xbTgBandRead" aria-live="polite">${h(own && bg && ink ? readability(bg, ink) : "")}</p></div>`
+        + (S.band === "header" ? `<label class="xbCheck"><input id="xbTgBandSticky" type="checkbox"${b.sticky === true ? " checked" : ""}> ${h(t("Stays at the top when the page scrolls"))}</label>` : "")
+        + `<div class="xbActions"><button type="button" id="xbTgBack">${h(t("Back to the page"))}</button></div>`;
+    }
     if (S.view && sectionOf(S.view.section) && isObject(m.views[S.view.view])) {
       const v = m.views[S.view.view];
       const only = sectionOf(S.view.section).views.length < 2;
@@ -926,9 +967,95 @@
       + `<label class="xbCheck"><input id="xbTgHome" type="checkbox"${pid === m.home ? [" checked", " disabled"].join("") : ""}> ${h(t("The page the experience opens on"))}</label>`
       + `<label class="xbCheck"><input id="xbTgMenu" type="checkbox"${p.isVisible !== false ? " checked" : ""}> ${h(t("Listed in a menu"))}</label>`
       + sizeSettings(p)
+      + bandSettings(p, m)
       + `<p class="xbHint">${h(t("Choose a widget on the page to set it."))}</p>`
       + `<div class="xbActions"><button type="button" id="xbTgRemove" class="danger"${only ? [" disabled", ' aria-describedby="xbTgOnly"'].join("") : ""}>${h(t("Remove this page"))}</button></div>`
       + (only ? `<p class="xbHint" id="xbTgOnly">${h(t("An experience keeps at least one page."))}</p>` : "");
+  }
+
+  /** A colour as the colour field holds it, #rrggbb, or "" for one written another way (kept as it came). */
+  function hexColour(v) { return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : ""; }
+
+  /** The contrast of two #rrggbb colours, 1 to 21 (WCAG 2.2, relative luminance). */
+  function contrastOf(a, b) {
+    const y = hex => {
+      const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const [hi, lo] = [y(a), y(b)].sort((p, q) => q - p);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  /** What the band's colours say: nothing when its text can be read, the contrast when it is below 4.5 to 1. */
+  function readability(bg, ink) {
+    const r = contrastOf(bg, ink);
+    return r < 4.5 ? t("Hard to read: {0} to 1. Text needs at least 4.5 to 1.", (Math.floor(r * 10) / 10).toFixed(1)) : "";
+  }
+
+  /** The text colour that reads best on a background: near-black or white. */
+  function inkFor(bg) { return contrastOf(bg, "#000000") >= contrastOf(bg, "#ffffff") ? "#000000" : "#ffffff"; }
+
+  /** A band's height at large screens in pixels: a number, or "50px" (format §3). */
+  function bandHeight(b) {
+    const v = isObject(b.height) ? b.height.LARGE : null;
+    const n = typeof v === "number" ? v : parseFloat(String(v || ""));
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 75;
+  }
+
+  /**
+   * The page's header and footer (ADR-361 §5.35 step 4, format §3): whether this page shows each, and a way to edit
+   * it. One header and one footer serve the experience; each page says whether it shows them. A page shows the header
+   * unless it says otherwise, and the footer only when it says so, as the runtime draws them.
+   */
+  function bandSettings(p, m) {
+    const row = (which, on, label, edit) => `<div class="xbBandRow"><label class="xbCheck"><input id="xbTgShow${which}" type="checkbox"${on ? " checked" : ""}> ${h(t(label))}</label>`
+      + `<button type="button" id="xbTgEdit${which}">${h(t(edit))}</button></div>`;
+    return `<fieldset class="xbWhen"><legend>${h(t("Header and footer"))}</legend>`
+      + row("Header", !!m.header && p.header !== false, "Show the header on this page", m.header ? "Edit the header" : "Add a header")
+      + row("Footer", !!m.footer && p.footer === true, "Show the footer on this page", m.footer ? "Edit the footer" : "Add a footer")
+      + `<p class="xbHint">${h(t("One header and one footer serve every page; each page shows them or not."))}</p></fieldset>`;
+  }
+
+  /** The header or the footer, made when there is none: an empty FIXED layout, 75 pixels high as most are (format §3). */
+  function ensureBand(which) {
+    if (isObject(raw()[which]) && isObject(raw()[which].layout) && X.layoutFor(raw()[which].layout, "LARGE", "LARGE")) return false;
+    raw()[which] = { layout: { LARGE: newLayout() }, height: { LARGE: 75 } };
+    return true;
+  }
+
+  /** Edits the header or the footer alone on the canvas; widgets added go into it. Back to the page from its settings. */
+  function editBand(which) {
+    S.band = which;
+    S.window = null;
+    S.view = null;
+    S.held = null;
+    S.editSize = "LARGE";
+    chosen = null;
+    page.render();
+    drawSettings();
+    tell(which === "header" ? "Editing the header." : "Editing the footer.");
+    focusSettings();
+  }
+
+  /** On a widget chosen in the header or the footer, the way back to the band's own settings. */
+  function bandBack() {
+    return S.band ? `<button type="button" id="xbBandBack">${h(t(S.band === "header" ? "Back to the header" : "Back to the footer"))}</button>` : "";
+  }
+
+  document.addEventListener("click", e => {
+    if (!S || !S.designing) return;
+    const pick = e.target.closest(".xbBandShield");
+    if (pick) { editBand(pick.dataset.band); return; }
+    if (e.target.closest("#xbBandBack")) { chosen = null; page.render(); drawSettings(); focusSettings(); }
+  });
+
+  function leaveBand() {
+    const was = S.band;
+    S.band = null;
+    page.render();
+    drawSettings();
+    tell(`Editing the page “${D.stripTags((raw().pages[S.page] || {}).label || "") || S.page}”.`);
+    $(was === "footer" ? "xbTgEditFooter" : "xbTgEditHeader")?.focus();
   }
 
   /** The page's layout at the size being edited: its own, or the larger one's it follows. */
@@ -970,6 +1097,44 @@
       $("xbSettings").onkeydown = null;
       return;
     }
+    if (S.band) {
+      const b = raw()[S.band];
+      on("xbTgBandH", el => {
+        const asked = Number(el.value);
+        const n = Math.min(400, Math.max(20, Math.round(asked || 75)));
+        el.value = n;
+        b.height = { ...(isObject(b.height) ? b.height : {}), LARGE: n };
+        // A height outside 20 to 400 is put inside it, and said (step 4 ux review 1).
+        if (asked !== n) tell(t("The height is {0} pixels: it is from 20 to 400.", n));
+      });
+      const said = note => { $("xbTgBandRead").textContent = note || readability($("xbTgBandBg").value, $("xbTgBandInk").value); };
+      // A background chosen keeps its text readable: text that would fall below 4.5 to 1 turns near-black or white.
+      const fitInk = () => {
+        const bg = $("xbTgBandBg").value;
+        if (contrastOf(bg, $("xbTgBandInk").value) >= 4.5) return "";
+        $("xbTgBandInk").value = inkFor(bg);
+        b.textColor = $("xbTgBandInk").value;
+        const hard = readability(bg, $("xbTgBandInk").value);
+        // Neither black nor white reaches 4.5 to 1 on a mid grey: the best of them is taken, and said not to be enough.
+        if (hard) return t($("xbTgBandInk").value === "#ffffff" ? "The text colour is now white, the most readable here." : "The text colour is now black, the most readable here.") + " " + hard;
+        return t($("xbTgBandInk").value === "#ffffff" ? "The text colour is now white, so that it can be read." : "The text colour is now black, so that it can be read.");
+      };
+      on("xbTgBandOwn", el => {
+        $("xbTgBandColours").hidden = !el.checked;
+        if (el.checked) {
+          b.backgroundColor = $("xbTgBandBg").value;
+          b.textColor = $("xbTgBandInk").value;
+          said(fitInk());
+        } else { delete b.backgroundColor; delete b.textColor; }
+      });
+      on("xbTgBandBg", el => { b.backgroundColor = el.value; if (!hexColour(b.textColor)) b.textColor = $("xbTgBandInk").value; said(fitInk()); });
+      on("xbTgBandInk", el => { b.textColor = el.value; if (!hexColour(b.backgroundColor)) b.backgroundColor = $("xbTgBandBg").value; said(""); });
+      on("xbTgBandSticky", el => { b.sticky = el.checked; });
+      $("xbTgBack")?.addEventListener("click", leaveBand);
+      // Escape in its settings goes back to the page, as Back does; the focus arrives here on the first field.
+      $("xbSettings").onkeydown = e => { if (e.key === "Escape" && !e.target.closest("select")) { e.preventDefault(); leaveBand(); } };
+      return;
+    }
     if (S.view) {
       const v = raw().views[S.view.view];
       on("xbTgName", el => { v.label = el.value.trim() || v.id; });
@@ -997,6 +1162,27 @@
       on("xbTgName", el => { p.label = el.value.trim() || p.id; });
       on("xbTgHome", el => { if (el.checked) for (const x of Object.values(raw().pages)) if (isObject(x)) x.isDefault = x.id === p.id; });
       on("xbTgMenu", el => { p.isVisible = el.checked; });
+      // Showing a header or footer there is none of makes it, empty; the page shows it from then on.
+      for (const [which, Which] of [["header", "Header"], ["footer", "Footer"]]) {
+        $(`xbTgShow${Which}`)?.addEventListener("change", e => {
+          snapshot();
+          const made = e.target.checked && ensureBand(which);
+          p[which] = e.target.checked;
+          changed(made ? (which === "header" ? "A header was added, empty, and this page shows it. Not saved yet." : "A footer was added, empty, and this page shows it. Not saved yet.")
+            : e.target.checked ? (which === "header" ? "This page shows the header. Not saved yet." : "This page shows the footer. Not saved yet.")
+            : which === "header" ? "This page does not show the header. Not saved yet." : "This page does not show the footer. Not saved yet.");
+          page.render();
+          drawSettings();
+          $(`xbTgShow${Which}`)?.focus();
+        });
+        $(`xbTgEdit${Which}`)?.addEventListener("click", () => {
+          snapshot();
+          // Editing one there is none of makes it; the page is not made to show it (its switch says that).
+          if (ensureBand(which)) changed(which === "header" ? "A header was added, empty. Every page shows it unless the page is set not to. Not saved yet."
+            : "A footer was added, empty. A page shows it only when the page is set to. Not saved yet.");
+          editBand(which);
+        });
+      }
     }
     $("xbTgRemove")?.addEventListener("click", removeTarget);
     $("xbSettings").onkeydown = null;
@@ -1032,7 +1218,16 @@
     if (!S || !S.designing || e.button !== 0) return;
     const handle = e.target.closest(".xbHandle");
     const shield = handle ? null : e.target.closest(".xbShield");
-    if (!handle && !shield) return;
+    if (!handle && !shield) {
+      if (S.band && chosen && e.target.closest("#xbApp")) {
+        e.preventDefault();
+        chosen = null;
+        page.render();
+        drawSettings();
+        focusSettings();
+      }
+      return;
+    }
     const frame = (handle || shield).closest(".xbWidget");
     const id = frame.dataset.widget;
     if (shield && pressedTwice(id)) { e.preventDefault(); return; }
@@ -1114,7 +1309,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || !S || !S.designing || chosen || e.defaultPrevented) return;
     if (e.target.closest && e.target.closest("input, select, textarea, dialog, .xbShield")) return;
-    if (S.held) { e.preventDefault(); leaveHeld(); } else if (S.view) { e.preventDefault(); leaveView(); }
+    if (S.held) { e.preventDefault(); leaveHeld(); } else if (S.band) { e.preventDefault(); leaveBand(); } else if (S.view) { e.preventDefault(); leaveView(); }
   });
 
   // Keys on a chosen widget: arrows move, Shift by more, Ctrl resizes; Delete removes; Escape lets go.
@@ -1125,7 +1320,7 @@
     if (e.key === "Enter") { e.preventDefault(); choose(id); focusSettings(); return; }
     if (e.key === " ") { e.preventDefault(); choose(id); focusShield(id); return; }
     // With nothing chosen, Escape on a shield inside a held layout or a view goes back to the page (fourth ux review).
-    if (e.key === "Escape" && !chosen && (S.held || S.view)) { e.preventDefault(); if (S.held) leaveHeld(); else leaveView(); return; }
+    if (e.key === "Escape" && !chosen && (S.held || S.view || S.band)) { e.preventDefault(); if (S.held) leaveHeld(); else if (S.band) leaveBand(); else leaveView(); return; }
     if (e.key === "Escape") { chosen = null; page.render(); drawSettings(); focusShield(id); return; }
     if (/^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); removeWidget(id); return; }
     const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0;
@@ -1448,7 +1643,7 @@
     if (READS_LAYER.has(kind) && kind !== "arcgis/feature-info") body += actionsSettings(w);
     const slots = heldSlots(w);
     if (slots.length) body += `<div class="xbActions xbHeld">${slots.map(([slot, label]) => `<button type="button" data-edit-held="${h(slot)}">${h(t(label))}</button>`).join("")}</div>`;
-    body += `<div class="xbActions">${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
+    body += `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
     panel.innerHTML = `<h2>${h(t("Settings"))}</h2><p class="xbKind">${h(X.kindName(kind))}</p>${body}`;
     wireSettings(w, kind);
   }
@@ -1980,8 +2175,9 @@
     if (!isFixed(at)) return "";
     const p = placed(at.el);
     const num = (id, label, v) => `<div class="xbField"><label for="${id}">${h(t(label))}</label><input id="${id}" type="number" min="0" max="100" step="1" value="${v ?? ""}"></div>`;
-    return `<fieldset class="xbPlace"><legend>${h(t("Position and size, in % of the page"))}</legend>`
-      + num("xbPosL", "From the start", p.l) + num("xbPosT", "From the top", p.t) + num("xbPosW", "Width", p.w) + num("xbPosH", "Height", p.h) + `</fieldset>`;
+    const of = S.band === "header" ? "Position and size, in % of the header" : S.band === "footer" ? "Position and size, in % of the footer" : "Position and size, in % of the page";
+    return `<fieldset class="xbPlace"><legend>${h(t(of))}</legend>`
+      + num("xbPosL", "From the left", p.l) + num("xbPosT", "From the top", p.t) + num("xbPosW", "Width", p.w) + num("xbPosH", "Height", p.h) + `</fieldset>`;
   }
 
   /**
@@ -2086,7 +2282,7 @@
       + `<label class="xbCheck"><input id="xbSetArrows" type="checkbox"${arrows ? " checked" : ""}> ${h(t("Arrows at its sides"))}</label>`
       + `<label class="xbCheck"><input id="xbSetDots" type="checkbox"${dots ? " checked" : ""}> ${h(t("Dots along its bottom"))}</label>`
       + `<p class="xbHint">${h(t("A Navigator widget, or a button that opens a view, changes it too."))}</p></fieldset>`
-      + `<div class="xbActions">${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
+      + `<div class="xbActions">${bandBack()}${isFixed(at) ? `<button type="button" id="xbFront">Bring to front</button><button type="button" id="xbBack2">Send to back</button>` : ""}<button type="button" id="xbRemove" class="danger">Remove</button></div>`;
   }
 
   function wireSection(s) {

@@ -157,6 +157,17 @@ body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: n
 #xbApp.xbDropping .xbPage > .xbLayout { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .xbGhost { position: fixed; z-index: 100; pointer-events: none; padding: 6px 10px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: 12px; box-shadow: var(--float); }
 .xbEmptyNote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px; text-align: center; color: #5a6573; pointer-events: none; }
+/* A band is short: its note is one line (step 4 ux review 1). */
+.xbAsBand .xbEmptyNote { padding: 2px 12px; font-size: 13px; }
+/* The header or the footer on the page: chosen whole, with its name shown while pointed at or focused. */
+.xbBandShield { position: absolute; inset: 0; z-index: 22; margin: 0; padding: 0; border: 2px dashed transparent; background: transparent; cursor: pointer; }
+.xbBandShield:hover { border-color: var(--accent-line); }
+.xbBandShield:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-color: var(--accent); box-shadow: inset 0 0 0 4px var(--surface); }
+.xbBandShield::after { content: attr(data-tag); position: absolute; inset-block-start: 100%; inset-inline-start: 0; padding: 2px 8px; font-size: 12px; background: var(--accent); color: var(--on-accent); visibility: hidden; }
+.xbFooter > .xbBandShield::after { inset-block-start: auto; inset-block-end: 100%; }
+.xbBandShield:hover::after, .xbBandShield:focus-visible::after { visibility: visible; }
+.xbBandRow { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.xbBandRow + .xbBandRow { margin-block-start: 16px; }
 
 @media (forced-colors: active) {
   .xbChosen > .xbShield, .xbHandle { border-color: Highlight; }

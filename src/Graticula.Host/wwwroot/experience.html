@@ -150,6 +150,9 @@
   #xbApp.scrolls { height: auto; }
   .xbHeader, .xbFooter { flex: 0 0 auto; position: relative; }
   .xbHeader > .xbLayout, .xbFooter > .xbLayout { height: 100%; }
+  .xbHeader.xbSticky { position: sticky; top: 0; z-index: 5; }
+  /* The builder's header or footer alone: the page's width, its own height (ADR-361 §5.35 step 4). */
+  .xbPage.xbAsBand { width: calc(100% - 48px); height: auto; overflow: visible; }
   .xbPage { flex: 1 1 auto; position: relative; min-height: 0; }
   .xbPage > .xbLayout { position: absolute; inset: 0; }
   #xbApp.scrolls .xbPage > .xbLayout { position: relative; min-height: 100vh; }

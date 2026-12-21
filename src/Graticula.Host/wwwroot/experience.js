@@ -88,6 +88,7 @@
     tabs: new Map(),     // a grid's tabs (layout id + node key) → the tab the reader chose
     view: null,          // the builder's: the view being edited, { section, view, width, height }
     held: null,          // the builder's: a widget's own layout being edited, { widget, slot, width, height }
+    band: null,          // the builder's: "header" or "footer", being edited alone
     window: null,     // the builder's: the window being edited instead of a page
     editSize: "LARGE", // the builder's: the screen size being edited
     splashed: false,  // whether the windows that open with the experience have opened
@@ -4720,6 +4721,10 @@
     el.style.height = hgt;
     const bg = colour(spec.backgroundColor);
     if (bg) el.style.background = bg;
+    const ink = colour(spec.textColor);
+    if (ink) el.style.color = ink;
+    // A sticky header stays at the top of a page that scrolls (format §3: `sticky`, 200 of 2,119 headers).
+    if (cls === "xbHeader" && spec.sticky === true) el.classList.add("xbSticky");
     const id = X.layoutFor(spec.layout, state.size, state.model.mainSize);
     if (id) el.appendChild(drawLayout(id, document.createElement("div")));
     return el;
@@ -4772,7 +4777,8 @@
     const bg = colour(page.bodyBackgroundColor);
     app.style.background = bg || "var(--light)";
     app.classList.toggle("scrolls", page.mode && page.mode !== "FIT_WINDOW");
-    if (m.header && page.header !== false) app.appendChild(band(m.header, "xbHeader"));
+    const bandOnly = state.designing && (state.band === "header" || state.band === "footer") && isObj(m[state.band]) ? state.band : null;
+    if (m.header && page.header !== false && !bandOnly) app.appendChild(band(m.header, "xbHeader"));
     const main = document.createElement("main");
     main.className = "xbPage";
     main.tabIndex = -1;
@@ -4822,6 +4828,16 @@
       if (bg) main.style.background = bg;
       main.setAttribute("aria-label", viewName(state.view.section, state.view.view));
       main.appendChild(drawLayout(X.layoutFor(view.layout, "LARGE"), document.createElement("div")));
+      app.appendChild(main);
+      if (typeof state.onRendered === "function") state.onRendered();
+      return;
+    }
+    // The builder edits the header or the footer alone, at the page's width and its own height (ADR-361 §5.35 step 4).
+    if (bandOnly) {
+      main.classList.add("xbAsWindow", "xbAsBand");
+      main.dataset.band = bandOnly;
+      main.setAttribute("aria-label", t(bandOnly === "header" ? "Page header" : "Page footer"));
+      main.appendChild(band(m[bandOnly], bandOnly === "header" ? "xbHeader" : "xbFooter"));
       app.appendChild(main);
       if (typeof state.onRendered === "function") state.onRendered();
       return;

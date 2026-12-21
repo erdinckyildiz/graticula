@@ -52,6 +52,12 @@ A page holds **one layout per screen size**. A size with no entry uses another's
 `mode` is `FIT_WINDOW` or a scrolling mode; `header` turns the app's header on for the page.
 
 `header` and `footer` at the top level have the same per-size `layout`, a per-size `height` and a `backgroundColor`.
+In the widened survey (3,000 items) a header is in 2,119 and a footer in 1,324. Their layouts are `FIXED` in all but 56;
+`height` is a number of pixels (`75` the most common, in 714 headers and 518 footers) or a string such as `"50px"`.
+`backgroundColor` is in 1,314 headers and 709 footers, `textColor` in 114 and 41, and a header's `sticky` in 200. A page
+says `header: true` in 3,970, `false` in 2,865 and nothing in 1,687; `footer: true` in 1,758, `false` in 3,690 and
+nothing in 3,074. Studio shows the header unless a page says `false`, and the footer only when it says `true`; one
+header and one footer serve every page (ADR-361 §5.35 step 4).
 
 `pageStructure` orders the pages, a list of one-key objects whose value lists the pages under it
 (`[{ "page_2": [] }, { "page_1": [] }]`); the page with `isDefault` is the one the experience opens on. A link to a page

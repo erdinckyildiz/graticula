@@ -741,6 +741,34 @@ read in §4, and grows as each widget is built.
     marked when Apply finds it, and put right the line says again what is applied; the Arabic "Day" read as "today".)*
     *(Found by the owner the same night: Preview opened the saved draft, so changes not saved yet were not in it and a
     new experience showed as empty. Preview now saves them first, as Experience Builder keeps its draft saved.)*
+
+    **Step 4, built 2026-12-21 — the header and the footer.** The page's settings show the header and the footer on
+    that page or not, and edit them; showing or editing one the experience has none of makes it, empty and 75 pixels
+    high, as most are (format §3). Editing one shows it alone on the canvas at the page's width, and widgets added go
+    into it; its settings are its height, a background colour of its own and, for the header, staying at the top when
+    the page scrolls. Escape or Back returns to the page. The reader draws a sticky header and a band's text colour.
+    Only the large screen's layout and height are edited, as a window's are; a medium or phone layout of a band an
+    item came with is kept and drawn.
+    The first ux review sent it back, and what it changed is the shape rather than the wording. A widget inserted into
+    a band took the page's offer, so a Text was six pixels high: it now fills 80% of the band. A dark background left
+    the text unreadable at 1.03 to 1, so the colours became a pair, background and text (`textColor`), with the text
+    turned near-black or white when a background would push it below 4.5 to 1, and the contrast said when the author
+    picks text below that. Editing was half in place and half alone: on the page the header and the footer are now
+    each chosen whole, and what is in them is chosen only while the band is edited on its own. Once a widget there was
+    chosen, only Escape led back to the band's settings: a press on the band's empty part and a Back button now do too.
+    The second review passed it with six minors, all taken: the band's tag on the canvas was English in every
+    language (a data attribute shown by CSS, which the page's translator does not reach); the position field said
+    "From the start" in Arabic while the format stores, and the reader draws, a physical left, so it says "From the
+    left" in every language; the automatic text colour chooses black or white and says when even the better of them
+    stays under 4.5 to 1 (a mid grey); a press that lets go puts the focus on the band's settings, and does so
+    anywhere on the canvas; the tag hangs outside the band, not over its words.
+    **The canvas, by owner decision 2026-12-21.** Asked whether Portal's builder looks like this one — *"sadece dışı
+    gözüküyor ve etrafı belli değil"* — Esri's builder was run (Developer Edition 1.17 against the ADR-321 fixture)
+    and compared: there the page stands on a dark surround so its edge is plain, a widget pointed at has a dashed
+    outline, a chosen one has corner marks, a small toolbar beside it and a path (*Page › Sidebar › Map*) at the
+    bottom; here the page is white on near-white, and a widget has no edge until it is chosen. The owner chose
+    *"ArcGIS gibi tuval"*: Studio's panels stay light, and the canvas takes that behaviour. It is the next piece of
+    work, before step 5.
     Not done: `INLINE` is drawn as the date box, not as a calendar on the page; Feature Report (one item in the survey,
     with no survey named) waits for an item made in Portal's builder.
 
