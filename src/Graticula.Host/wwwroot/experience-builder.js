@@ -563,6 +563,7 @@
     const bar = document.createElement("header");
     bar.id = "xbBar";
     bar.innerHTML = `
+      <a id="xbSkip" href="#xbApp">${h(t("Skip to the page"))}</a>
       <a id="xbBack" href="/studio/item/${encodeURIComponent(page.itemId)}" aria-label="${h(t("Back to the item"))}">‹</a>
       <span id="xbName" translate="no">${h(S.item.title || "")}</span>
       <span id="xbState"></span>
@@ -599,9 +600,25 @@
     settings.id = "xbSettings";
     settings.setAttribute("aria-label", t("Widget settings"));
     document.body.appendChild(settings);
+    // Where the chosen widget is, as ArcGIS's builder shows it under its canvas (owner decision 2026-12-21).
+    const path = document.createElement("nav");
+    path.id = "xbPath";
+    path.setAttribute("aria-label", t("Where you are"));
+    path.innerHTML = "<ol></ol>";
+    document.body.insertBefore(path, settings);
+    path.addEventListener("click", e => {
+      const b = e.target.closest("[data-crumb]");
+      if (b && crumbActs[Number(b.dataset.crumb)]) crumbActs[Number(b.dataset.crumb)]();
+    });
 
     $("xbSizes").addEventListener("click", e => { const b = e.target.closest("[data-size]"); if (b) editSize(b.dataset.size); });
     $("xbUndo").addEventListener("click", undo);
+    watchInner();
+    $("xbSkip").addEventListener("click", e => {
+      e.preventDefault();
+      const first = (chosen && $(`xbShield-${chosen}`)) || $("xbApp").querySelector(".xbShield, .xbBandShield");
+      if (first) first.focus(); else { $("xbApp").tabIndex = -1; $("xbApp").focus(); }
+    });
     $("xbSave").addEventListener("click", () => save());
     // Preview opens what is saved. With changes not saved yet it saves them first, as Experience Builder keeps its
     // draft saved as it goes: the owner pressed Preview on 2026-12-21 and was shown an empty experience. The tab is
@@ -696,6 +713,8 @@
       const lower = [name, kind].map(s => String(s).toLowerCase());
       shield.setAttribute("aria-label", lower[1].includes(lower[0]) ? kind : lower[0].includes(lower[1]) ? name : `${name}, ${kind}`);
       shield.setAttribute("aria-pressed", String(id === chosen));
+      shield.dataset.name = D.stripTags(name);
+      if (frame.getBoundingClientRect().top - $("xbApp").getBoundingClientRect().top < 20) shield.classList.add("xbTagIn");
       const holds = isSection(itemOf(id)) || (raw().widgets[id] && heldSlots(raw().widgets[id]).length > 0);
       const described = [fixed ? "xbMoveHow" : "", holds ? "xbHoldHow" : ""].filter(Boolean).join(" ");
       if (described) shield.setAttribute("aria-describedby", described);
@@ -748,9 +767,120 @@
         : S.window ? "This window is empty. Drag a widget here from Insert, or choose one there."
         : "This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
     }
+    drawTools();
+    drawPath();
+    muteInner();
   }
 
-  function focusShield(id) { requestAnimationFrame(() => $(`xbShield-${id}`)?.focus()); }
+  /**
+   * While designing, a widget's own controls — a timeline's buttons, a map's zoom — are not in the Tab order: the
+   * keyboard goes from shield to shield, then the path, then Settings (canvas ux review 1: five stops in a timeline).
+   * `inert` is not used, as it would take a row's nested shields with it.
+   */
+  function muteInner() {
+    for (const el of $("xbApp").querySelectorAll(".xbWidget a[href], .xbWidget button, .xbWidget input, .xbWidget select, .xbWidget textarea, .xbWidget iframe, .xbWidget [tabindex]")) {
+      if (el.closest(".xbShield, .xbTools, .xbHandle, .xbBandShield") || el.tabIndex === -1) continue;
+      el.tabIndex = -1;
+    }
+  }
+  let muting = 0;
+  /** Widgets that draw late — a timeline once its layer answers — are muted as they draw. */
+  function watchInner() {
+    new MutationObserver(() => {
+      if (!S || !S.designing || muting) return;
+      muting = requestAnimationFrame(() => { muting = 0; muteInner(); });
+    }).observe($("xbApp"), { childList: true, subtree: true });
+  }
+
+  const TOOL_ICON = {
+    front: '<path d="M4 8v12h12"/><path d="M8 4h12v12H8z"/><path d="M14 13V7M11.5 9.5 14 7l2.5 2.5"/>',
+    back: '<path d="M4 8v12h12"/><path d="M8 4h12v12H8z"/><path d="M14 7v6M11.5 10.5 14 13l2.5-2.5"/>',
+    settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    remove: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+  };
+
+  /**
+   * The chosen widget's toolbar, beside it on the canvas as ArcGIS's builder has one (owner decision 2026-12-21): its
+   * place in the stack where it is placed freely, its settings, and Remove. Each presses the settings' own button, so
+   * the two cannot do different things. Above the widget, or inside its top corner when there is no room above.
+   */
+  function drawTools() {
+    const frame = chosen && $("xbApp").querySelector(`.xbWidget[data-widget="${CSS.escape(chosen)}"]`);
+    if (!frame || frame.querySelector(":scope > .xbTools")) return;
+    const fixed = isFixed(placeOf(chosen));
+    const tools = [...(fixed ? [["front", "Bring to front"], ["back", "Send to back"]] : []), ["settings", "Settings"], ["remove", "Remove"]];
+    const bar = document.createElement("div");
+    bar.className = "xbTools";
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", t(authored("Tools for “{0}”"), D.stripTags(labelOf(itemOf(chosen)))));
+    bar.innerHTML = tools.map(([act, label]) => `<button type="button" data-act="${act}" aria-label="${h(authored(label))}" title="${h(authored(label))}"`
+      + `${act === "remove" ? ' class="danger"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${TOOL_ICON[act]}</svg></button>`).join("");
+    frame.appendChild(bar);
+    const app = $("xbApp").getBoundingClientRect(), r = frame.getBoundingClientRect();
+    // With no room above, inside its top corner, as ArcGIS's does: below it would cover the widget underneath.
+    // A short one keeps its face free: the toolbar goes below it (a widget in a header is 48 pixels).
+    if (r.top - app.top < 44) bar.classList.add(r.height >= 96 ? "inside" : "below");
+    // Kept on the canvas: a toolbar wider than a narrow widget at either edge is moved back by what sticks out
+    // (canvas ux review 2: anchoring it to the other end sent it the wrong way at the start edge).
+    const b = bar.getBoundingClientRect();
+    const dx = b.right > app.right ? app.right - b.right : b.left < app.left ? app.left - b.left : 0;
+    if (dx) bar.style.transform = `translateX(${Math.round(dx)}px)`;
+  }
+
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".xbTools [data-act]");
+    if (!b || !S || !S.designing) return;
+    const act = b.dataset.act;
+    if (act === "settings") { focusSettings(); return; }
+    $({ front: "xbFront", back: "xbBack2", remove: "xbRemove" }[act])?.click();
+    if (act !== "remove" && chosen) requestAnimationFrame(() => $("xbApp").querySelector(`.xbTools [data-act="${act}"]`)?.focus());
+  });
+
+  let crumbActs = [];
+
+  /**
+   * The path under the canvas: the page (or the window), what is being edited in it — the header, a section's view,
+   * what a widget holds — the widgets the chosen one is inside, and the chosen one. Each but the last goes there.
+   */
+  function drawPath() {
+    const list = $("xbPath") && $("xbPath").querySelector("ol");
+    if (!list) return;
+    const m = X.read(raw());
+    const crumbs = [];
+    const unchoose = () => { chosen = null; page.render(); drawSettings(); focusSettings(); };
+    if (S.window && m.dialogs[S.window]) crumbs.push([D.stripTags(m.dialogs[S.window].label || "") || S.window, unchoose]);
+    else {
+      const p = m.pages[S.page || m.home];
+      crumbs.push([D.stripTags((p && p.label) || "") || S.page, () => (S.band ? leaveBand() : S.held ? leaveHeld() : S.view ? leaveView() : unchoose())]);
+      if (S.band) crumbs.push([authored(S.band === "header" ? "Page header" : "Page footer"), unchoose]);
+      if (S.view && sectionOf(S.view.section)) {
+        crumbs.push([labelOf(sectionOf(S.view.section)), leaveView]);
+        crumbs.push([viewLabel(S.view.section, S.view.view), unchoose]);
+      }
+      if (S.held && raw().widgets[S.held.widget]) crumbs.push([labelOf(raw().widgets[S.held.widget]), unchoose]);
+    }
+    const frame = chosen && $("xbApp").querySelector(`.xbWidget[data-widget="${CSS.escape(chosen)}"]`);
+    if (frame) {
+      const outer = [];
+      for (let f = frame.parentElement && frame.parentElement.closest(".xbWidget[data-widget]"); f; f = f.parentElement && f.parentElement.closest(".xbWidget[data-widget]")) {
+        if (itemOf(f.dataset.widget)) outer.unshift(f.dataset.widget);
+      }
+      for (const id of outer) crumbs.push([labelOf(itemOf(id)), () => { choose(id); focusShield(id); }]);
+      crumbs.push([labelOf(itemOf(chosen)), null]);
+    }
+    const had = document.activeElement && document.activeElement.closest && document.activeElement.closest("#xbPath") ? document.activeElement.dataset.crumb : null;
+    crumbActs = crumbs.map(c => c[1]);
+    list.innerHTML = crumbs.map(([name, act], i) => i === crumbs.length - 1
+      ? `<li><span aria-current="location" translate="no">${h(name)}</span></li>`
+      : `<li><button type="button" data-crumb="${i}" translate="no">${h(name)}</button></li>`).join("");
+    if (had !== null && had !== undefined) (list.querySelector(`[data-crumb="${had}"]`) || list.querySelector("span"))?.focus();
+  }
+
+  // A choice made with the pointer is shown by the chosen border alone, not by a focus ring as well (canvas ux review 2).
+  let byPointer = false;
+  document.addEventListener("pointerdown", () => { byPointer = true; }, true);
+  document.addEventListener("keydown", () => { byPointer = false; }, true);
+  function focusShield(id) { requestAnimationFrame(() => $(`xbShield-${id}`)?.focus({ focusVisible: !byPointer })); }
 
   /** Insert's pages and windows, the one being edited pressed. */
   function drawTargets() {
@@ -1216,6 +1346,7 @@
   // Pointer on the canvas: a shield chooses and moves; a handle resizes. The change is drawn live and written on release.
   document.addEventListener("pointerdown", e => {
     if (!S || !S.designing || e.button !== 0) return;
+    if (e.target.closest(".xbTools")) return;
     const handle = e.target.closest(".xbHandle");
     const shield = handle ? null : e.target.closest(".xbShield");
     if (!handle && !shield) {

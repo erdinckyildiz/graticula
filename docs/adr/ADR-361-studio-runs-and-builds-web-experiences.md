@@ -769,6 +769,19 @@ read in §4, and grows as each widget is built.
     bottom; here the page is white on near-white, and a widget has no edge until it is chosen. The owner chose
     *"ArcGIS gibi tuval"*: Studio's panels stay light, and the canvas takes that behaviour. It is the next piece of
     work, before step 5.
+    **The canvas, built 2026-12-21.** The page stands on a dark stage (#3b4250, and #02060d in the dark theme),
+    measured at 10:1 and 20:1 against the page. A widget pointed at, or focused, has a dashed edge and its name above
+    it, inside its top corner where the canvas would cut it. A chosen one keeps its border and handles, its corners
+    are marked where it has no handles, and a toolbar stands above it — its place in the stack where it is placed
+    freely, its settings, Remove — each button pressing the settings' own, so the two cannot differ; with no room
+    above it goes inside the widget's far corner, or below a short one. Under the canvas a path reads Page › what is
+    being edited › the widgets the chosen one is inside › the chosen one, each step but the last a way there. A
+    first Tab stop skips Insert to the page. The first review found that a widget's own controls (a timeline's five)
+    still took the keyboard while designing, a comment saying the opposite: they are taken out of the Tab order as
+    they are drawn, late ones included. The second found the toolbar of a narrow widget at the start edge sent off
+    the canvas; it is now moved back by what sticks out, at either edge. The third passed it. Left as a known minor:
+    a widget's handles at the page's edge make the canvas scroll sideways by a few pixels. Not taken from ArcGIS: its lock and duplicate buttons (duplicating copies a
+    widget's nested layouts, and is work of its own) and its dark panels, which the owner did not choose.
     Not done: `INLINE` is drawn as the date box, not as a calendar on the page; Feature Report (one item in the survey,
     with no survey named) waits for an item made in Portal's builder.
 

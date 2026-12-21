@@ -3,10 +3,13 @@
    the console's tokens (dashboard.css carries them, light and dark), so the builder follows the reader's theme. */
 body.xbDesigning {
   display: grid; height: 100vh; overflow: hidden;
-  grid-template-columns: 232px minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas: "bar bar bar" "insert page settings";
-  background: var(--paper);
+  grid-template-columns: 232px minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "bar bar bar" "insert page settings" "insert path settings";
+  /* The page stands on a dark stage, so its edge is plain, as in ArcGIS's builder (owner decision 2026-12-21). */
+  --xb-stage: #3b4250;
+  background: var(--xb-stage);
 }
+:root[data-theme="dark"] body.xbDesigning { --xb-stage: #02060d; }
 body.xbDesigning #xbBar { grid-area: bar; }
 body.xbDesigning #xbInsert { grid-area: insert; }
 body.xbDesigning #xbSettings { grid-area: settings; }
@@ -14,9 +17,19 @@ body.xbDesigning #xbSettings { grid-area: settings; }
    390 px the page was 0 px wide and the document 528 px). */
 @media (max-width: 900px) {
   body.xbDesigning { height: auto; min-height: 100vh; overflow: visible; grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 70vh auto auto; grid-template-areas: "bar" "page" "settings" "insert"; }
+    grid-template-rows: auto 70vh auto auto auto; grid-template-areas: "bar" "page" "path" "settings" "insert"; }
 }
-body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px var(--rule-strong), var(--float); overflow: auto; }
+body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 24px rgba(0, 0, 0, .45); overflow: auto; }
+/* The path: Page › … › the chosen widget, under the canvas. */
+#xbPath { grid-area: path; min-width: 0; padding: 4px 16px; background: var(--surface); color: var(--ink); border-block-start: 1px solid var(--rule-strong); font-size: 12px; }
+#xbPath ol { display: flex; flex-wrap: wrap; align-items: center; list-style: none; margin: 0; padding: 0; }
+#xbPath li { display: flex; align-items: center; min-width: 0; }
+#xbPath li + li::before { content: "›" / ""; padding-inline: 6px; color: var(--muted); }
+#xbPath button, #xbPath span { font: inherit; min-height: 24px; padding: 2px 6px; border: 0; border-radius: 3px; background: none; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 24ch; display: inline-flex; align-items: center; }
+#xbPath button { color: var(--accent-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+#xbPath button:hover { background: var(--surface-2); }
+#xbPath span { font-weight: 600; }
+#xbPath :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 #xbBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding-block: 6px; padding-inline: 8px 12px; box-sizing: border-box;
   background: var(--surface); color: var(--ink); border-block-end: 1px solid var(--rule-strong); z-index: 5; }
@@ -123,11 +136,16 @@ body.xbDesigning #xbApp[data-size="SMALL"] > * { min-inline-size: 390px; box-siz
 
 /* The canvas: a shield over each widget takes the pointer and the keyboard, so a map does not pan and a link does not open. */
 body.xbDesigning .xbWidget { overflow: visible; }
-body.xbDesigning .xbWidget > :not(.xbShield, .xbHandle) { pointer-events: none; }
+body.xbDesigning .xbWidget > :not(.xbShield, .xbHandle, .xbTools) { pointer-events: none; }
 /* A text that does not fit is cut, not scrolled, while designing: nothing inside a widget takes focus here. */
 body.xbDesigning .xbText { overflow: hidden; }
 .xbShield { position: absolute; inset: 0; z-index: 20; margin: 0; padding: 0; border: 1px dashed transparent; background: transparent; cursor: move; }
-.xbShield:hover { border-color: var(--accent-line); }
+/* Pointed at: a dashed edge and the widget's name above it, as ArcGIS's builder shows one. */
+.xbShield:hover { border-color: var(--accent); }
+.xbShield:is(:hover, :focus-visible)::after { content: attr(data-name); position: absolute; inset-block-end: 100%; inset-inline-start: -1px; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 6px; font-size: 11px; line-height: 16px; background: var(--accent); color: var(--on-accent); border-radius: 3px 3px 0 0; pointer-events: none; }
+.xbChosen > .xbShield:is(:hover, :focus-visible)::after { content: none; }
+.xbShield.xbTagIn:is(:hover, :focus-visible)::after { inset-block-end: auto; inset-block-start: 0; inset-inline-start: 0; border-radius: 0; border-end-end-radius: 3px; }
 /* A widget with no surface of its own shows its edge while designing: 3.5:1 on white, either theme (third ux review). */
 .xbShield.xbEdge { border-color: var(--control-edge); }
 .xbShield.xbEdge:hover { border-color: var(--accent-line); }
@@ -140,6 +158,25 @@ body.xbDesigning .xbText { overflow: hidden; }
 /* A view is opened from its row: the arrow says so. */
 .xbTargets [data-edit-view]::after { content: " ›" / ""; }
 .xbChosen > .xbShield { border: 2px solid var(--accent); }
+/* Where the chosen one has no handles (a row, a column, a flow), its corners are marked. */
+.xbChosen:not(:has(> .xbHandle)) > .xbShield::before { content: ""; position: absolute; inset: -6px; pointer-events: none;
+  --m: linear-gradient(var(--accent), var(--accent));
+  background: var(--m) top left / 12px 3px, var(--m) top left / 3px 12px, var(--m) top right / 12px 3px, var(--m) top right / 3px 12px,
+    var(--m) bottom left / 12px 3px, var(--m) bottom left / 3px 12px, var(--m) bottom right / 12px 3px, var(--m) bottom right / 3px 12px;
+  background-repeat: no-repeat; }
+/* The chosen one's toolbar: above it, below when there is no room, inside when neither. */
+body.xbDesigning .xbWidget > .xbTools { pointer-events: auto; }
+.xbTools { position: absolute; z-index: 24; inset-block-end: calc(100% + 8px); inset-inline-start: 0; display: flex; gap: 2px; padding: 2px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--control-edge); border-radius: 4px; box-shadow: var(--float); }
+.xbTools.below { inset-block-end: auto; inset-block-start: calc(100% + 8px); }
+.xbTools.inside { inset-block-end: auto; inset-block-start: 6px; inset-inline-start: auto; inset-inline-end: 6px; }
+#xbSkip { position: absolute; inset-inline-start: 8px; inset-block-start: -48px; padding: 6px 12px; background: var(--surface); color: var(--accent-ink); border: 2px solid var(--accent); border-radius: 4px; z-index: 50; }
+#xbSkip:focus { inset-block-start: 8px; }
+.xbTools button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
+.xbTools button:hover { background: var(--surface-2); }
+.xbTools button.danger { color: var(--alert); }
+.xbTools button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.xbTools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* Focus is not the chosen border: a dark ring outside a light one, on either theme. */
 .xbShield:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
 .xbHandle { position: absolute; z-index: 21; width: 10px; height: 10px; background: var(--surface); border: 2px solid var(--accent); border-radius: 2px; box-sizing: border-box; touch-action: none; }
