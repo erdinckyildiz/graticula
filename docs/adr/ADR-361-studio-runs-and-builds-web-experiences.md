@@ -784,6 +784,22 @@ read in §4, and grows as each widget is built.
     widget's nested layouts, and is work of its own) and its dark panels, which the owner did not choose.
     Not done: `INLINE` is drawn as the date box, not as a calendar on the page; Feature Report (one item in the survey,
     with no survey named) waits for an item made in Portal's builder.
+    **Step 5, first half, built 2026-12-21 — Placeholder** (format §5.31). An empty place is drawn on the canvas, dashed,
+    with a + and its name, and chosen as a widget is; its settings are its position, where it is placed freely, and
+    Remove. Insert offers one (Layout › Empty place: one name, in the tile, the path and the settings). With an empty place chosen, choosing a widget in Insert puts it
+    there, at the place's position and size, and a widget dragged onto one goes into it. The reader draws nothing for
+    an empty place. Checked with the format's own: a public item's window with two empty places opens with both
+    drawn, and its reader shows neither.
+    Two ux rounds. The first sent it back for seven things: Insert did not say that a tile now fills the place, a drag
+    over a place lit the page and the place both, the path's last crumb was English, focus after Remove went to the
+    settings, two names were used for one thing, a place over a widget hid that widget's words, and a chosen place had
+    no toolbar. The second shipped it, with two minors taken: focus after Remove goes to the place's neighbour in its
+    layout, not to the first shield on the canvas, and an idle place over a widget keeps a small + in its corner so it
+    still reads as a place.
+    **INFERRED (ggg):** the reader shows nothing for an empty place, not a frame or a note — it is a place the author
+    left for later, and a reader has nothing to do with it; `placeholderStyle` (92 of 873) is kept, not drawn.
+    **INFERRED (hhh):** with an empty place chosen, choosing any widget in Insert fills it rather than adding the
+    widget elsewhere; a section, and a second placeholder, are added as before.
 
 ## 6. Consequences
 
@@ -1057,7 +1073,7 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
-- INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee) and (fff) (§5.35), for the owner's confirmation.
+- INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg) and (hhh) (§5.35), for the owner's confirmation.
 - A Date Filter's `INLINE` style as a calendar on the page, and the Feature Report widget, whose format is not yet read
   (§5.35 step 3).
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.

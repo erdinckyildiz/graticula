@@ -30,6 +30,7 @@
   let page = null;      // GraticulaExperiencePage
   let S = null;         // its state
   let chosen = null;    // the chosen widget's id
+  let spot = null;      // the chosen empty place (a placeholder): { layoutId, key }, when no widget is chosen
   let dirty = false;
   let busy = false;
   const undos = [];     // configurations before each change, newest last
@@ -60,6 +61,7 @@
     ] },
     // Experience Builder's layout widgets (ADR-361 §5.35 step 1): each holds a layout of its own, filled as the page is.
     { group: "Layout", items: [
+      { kind: "placeholder", name: "Empty place", icon: "placeholder", w: 20, h: 20 },
       { kind: "layout/fixed", name: "Fixed panel", icon: "fixedpanel", w: 40, h: 40 },
       { kind: "layout/row", name: "Row", icon: "row", w: 60, h: 25 },
       { kind: "layout/column", name: "Column", icon: "column", w: 25, h: 55 },
@@ -250,6 +252,16 @@
     return (v && typeof v.label === "string" && v.label) || t("View {0}", at + 1);
   };
 
+  /** The chosen empty place, while it is still empty and drawn: { layoutId, layout, key, el }, or null. */
+  function spotAt() {
+    if (!spot || chosen) return null;
+    const layout = raw().layouts[spot.layoutId];
+    const el = isObject(layout) && isObject(layout.content) ? layout.content[spot.key] : null;
+    if (!isObject(el) || el.widgetId || el.sectionId || (el.type && el.type !== "WIDGET")) return null;
+    if (!$("xbApp").querySelector(`[data-layout="${CSS.escape(spot.layoutId)}"] > .xbPlaceCell[data-key="${CSS.escape(spot.key)}"]`)) return null;
+    return { layoutId: spot.layoutId, layout, key: spot.key, el };
+  }
+
   /** Where a widget sits: the layout and the element's key, or null. */
   function placeOf(id) {
     const own = pageLayoutId();
@@ -332,6 +344,27 @@
     const layout = layoutId && raw().layouts[layoutId];
     if (!offer || !layout) return;
     snapshot();
+    if (kind === "placeholder") {
+      let key;
+      if (layout.type && layout.type !== "FIXED") key = X.placeIn(layout, { type: "WIDGET" });
+      else {
+        layout.content = isObject(layout.content) ? layout.content : {};
+        layout.order = Array.isArray(layout.order) ? layout.order : [];
+        key = X.nextKey(layout);
+        const el = { type: "WIDGET" };
+        const where = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
+        X.placeAt(el, { l: clamp(where.l, 0, 100 - offer.w), t: clamp(where.t, 0, 100 - offer.h), w: offer.w, h: offer.h });
+        layout.content[key] = el;
+        layout.order.push(key);
+      }
+      chosen = null;
+      spot = { layoutId, key: String(key) };
+      changed("An empty place was added. Choose a widget in Insert to put in it. Not saved yet.");
+      drawSettings();
+      focusPlace();
+      return;
+    }
+    const into = kind !== "section" ? spotAt() : null;
     if (kind === "section") {
       const spot = at ? { l: at.x - offer.w / 2, t: at.y - offer.h / 2 } : X.freeSpot(layout, offer.w, offer.h);
       const n = Object.keys(isObject(raw().sections) ? raw().sections : {}).length;
@@ -354,6 +387,18 @@
     // A navigator follows a section of the page it is added to, or else the experience's first (format §5.6).
     if (kind === "common/navigator") w.config.data.section = sectionsHere()[0] || Object.keys(isObject(raw().sections) ? raw().sections : {})[0] || "";
     raw().widgets[id] = w;
+    // The chosen empty place takes it, where the place is and at its size (format §5.31).
+    if (into) {
+      into.el.type = "WIDGET";
+      into.el.widgetId = id;
+      delete into.el.isPending;
+      spot = null;
+      chosen = id;
+      changed(`“${w.label}” put in the empty place. Not saved yet.`);
+      drawSettings();
+      focusShield(id);
+      return;
+    }
     // A grid, a flow row, an accordion, a row and a column place it as Experience Builder does (X.placeIn); a FIXED
     // layout where it was dropped, or in the first free spot.
     if (layout.type && layout.type !== "FIXED") X.placeIn(layout, { type: "WIDGET", widgetId: id });
@@ -583,7 +628,7 @@
     const insert = document.createElement("aside");
     insert.id = "xbInsert";
     insert.setAttribute("aria-label", t("Insert widgets"));
-    insert.innerHTML = `<h2>Insert</h2><p class="xbHint">Drag a widget onto the page, or choose it to add it.</p>`
+    insert.innerHTML = `<h2>Insert</h2><p class="xbHint" id="xbInsertSays">Drag a widget onto the page, or choose it to add it.</p>`
       + OFFER.map(g => `<h3>${h(t(g.group))}</h3><div class="xbTiles">${g.items.map(i =>
         `<button type="button" class="xbTile" data-kind="${h(i.kind)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i.icon]}</svg><span>${h(t(i.name))}</span></button>`).join("")}</div>`).join("")
       // The pages and windows, each edited here in turn (ADR-361 §5.13).
@@ -595,6 +640,7 @@
       + `<h3 id="xbOutlineHead">On this page</h3><ul id="xbOutline" aria-labelledby="xbOutlineHead"></ul>`;
     // Before the page in the document, so the keyboard reaches Insert, then the page, then Settings, as they are seen.
     document.body.insertBefore(insert, $("xbApp"));
+    insert.addEventListener("keydown", e => { if (e.key === "Escape" && spotAt() && leavePlace()) e.preventDefault(); });
 
     const settings = document.createElement("aside");
     settings.id = "xbSettings";
@@ -767,10 +813,70 @@
         : S.window ? "This window is empty. Drag a widget here from Insert, or choose one there."
         : "This page is empty. Drag a widget here from Insert, or choose one there."))}</p>`);
     }
+    if (chosen) spot = null;
+    for (const cell of $("xbApp").querySelectorAll(".xbPlaceCell")) {
+      if (cell.closest('.xbSectionFrame .xbPlaceCell, .xbWidget[data-kind="common/card"] .xbPlaceCell')) continue;
+      if (!S.band && cell.closest("#xbApp > .xbHeader, #xbApp > .xbFooter")) continue;
+      const layoutId = cell.parentElement && cell.parentElement.dataset.layout;
+      if (!layoutId) continue;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "xbPlaceShield";
+      b.dataset.placeLayout = layoutId;
+      b.dataset.placeKey = cell.dataset.key;
+      b.id = `xbPlace-${layoutId}-${cell.dataset.key}`;
+      const on = !!spot && spot.layoutId === layoutId && spot.key === cell.dataset.key;
+      b.setAttribute("aria-pressed", String(on));
+      b.setAttribute("aria-label", authored("Empty place"));
+      b.innerHTML = `<span aria-hidden="true">+</span><span aria-hidden="true">${h(authored("Empty place"))}</span>`;
+      cell.classList.toggle("xbChosenPlace", on);
+      const r = cell.getBoundingClientRect();
+      const over = [...cell.parentElement.children].some(o => o !== cell && !o.classList.contains("xbPlaceCell") && o.querySelector(".xbWidget") && (() => {
+        const q = o.getBoundingClientRect();
+        return q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom;
+      })());
+      cell.classList.toggle("xbPlaceOver", over);
+      cell.appendChild(b);
+    }
     drawTools();
     drawPath();
     muteInner();
+    sayInsert();
   }
+
+  /** Insert's line: what choosing a tile does now — adds it, or fills the chosen empty place (place ux review 1). */
+  function sayInsert() {
+    const says = $("xbInsertSays");
+    if (!says) return;
+    const filling = !!spotAt();
+    says.textContent = authored(filling ? "Choose a widget to put it in the empty place. Press Escape to stop." : "Drag a widget onto the page, or choose it to add it.");
+    says.classList.toggle("xbFilling", filling);
+    for (const tile of $("xbInsert").querySelectorAll(".xbTile")) tile.setAttribute("aria-describedby", "xbInsertSays");
+  }
+
+  /** Lets go of the chosen empty place, and says so. */
+  function leavePlace() {
+    if (!spot) return false;
+    spot = null;
+    page.render();
+    drawSettings();
+    tell("The empty place is no longer chosen.");
+    return true;
+  }
+
+  function focusPlace() {
+    requestAnimationFrame(() => { if (spot) $(`xbPlace-${spot.layoutId}-${spot.key}`)?.focus({ focusVisible: !byPointer }); });
+  }
+
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".xbPlaceShield");
+    if (!b || !S || !S.designing) return;
+    chosen = null;
+    spot = { layoutId: b.dataset.placeLayout, key: b.dataset.placeKey };
+    page.render();
+    drawSettings();
+    focusPlace();
+  });
 
   /**
    * While designing, a widget's own controls — a timeline's buttons, a map's zoom — are not in the Tab order: the
@@ -779,7 +885,7 @@
    */
   function muteInner() {
     for (const el of $("xbApp").querySelectorAll(".xbWidget a[href], .xbWidget button, .xbWidget input, .xbWidget select, .xbWidget textarea, .xbWidget iframe, .xbWidget [tabindex]")) {
-      if (el.closest(".xbShield, .xbTools, .xbHandle, .xbBandShield") || el.tabIndex === -1) continue;
+      if (el.closest(".xbShield, .xbTools, .xbHandle, .xbBandShield, .xbPlaceShield") || el.tabIndex === -1) continue;
       el.tabIndex = -1;
     }
   }
@@ -805,6 +911,18 @@
    * the two cannot do different things. Above the widget, or inside its top corner when there is no room above.
    */
   function drawTools() {
+    const place = spotAt();
+    const cell = place && $("xbApp").querySelector(`[data-layout="${CSS.escape(place.layoutId)}"] > .xbPlaceCell[data-key="${CSS.escape(place.key)}"]`);
+    if (cell && !cell.querySelector(":scope > .xbTools")) {
+      const bar = document.createElement("div");
+      bar.className = "xbTools";
+      bar.setAttribute("role", "toolbar");
+      bar.setAttribute("aria-label", t(authored("Tools for “{0}”"), authored("Empty place")));
+      bar.innerHTML = `<button type="button" data-act="placeRemove" aria-label="${h(authored("Remove this place"))}" title="${h(authored("Remove this place"))}" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true">${TOOL_ICON.remove}</svg></button>`;
+      cell.appendChild(bar);
+      const app = $("xbApp").getBoundingClientRect(), r = cell.getBoundingClientRect();
+      if (r.top - app.top < 44) bar.classList.add(r.height >= 96 ? "inside" : "below");
+    }
     const frame = chosen && $("xbApp").querySelector(`.xbWidget[data-widget="${CSS.escape(chosen)}"]`);
     if (!frame || frame.querySelector(":scope > .xbTools")) return;
     const fixed = isFixed(placeOf(chosen));
@@ -832,6 +950,7 @@
     if (!b || !S || !S.designing) return;
     const act = b.dataset.act;
     if (act === "settings") { focusSettings(); return; }
+    if (act === "placeRemove") { $("xbPlaceRemove")?.click(); return; }
     $({ front: "xbFront", back: "xbBack2", remove: "xbRemove" }[act])?.click();
     if (act !== "remove" && chosen) requestAnimationFrame(() => $("xbApp").querySelector(`.xbTools [data-act="${act}"]`)?.focus());
   });
@@ -867,7 +986,7 @@
       }
       for (const id of outer) crumbs.push([labelOf(itemOf(id)), () => { choose(id); focusShield(id); }]);
       crumbs.push([labelOf(itemOf(chosen)), null]);
-    }
+    } else if (spotAt()) crumbs.push([authored("Empty place"), null]);
     const had = document.activeElement && document.activeElement.closest && document.activeElement.closest("#xbPath") ? document.activeElement.dataset.crumb : null;
     crumbActs = crumbs.map(c => c[1]);
     list.innerHTML = crumbs.map(([name, act], i) => i === crumbs.length - 1
@@ -1494,7 +1613,11 @@
       }
       ghost.style.left = `${ev.clientX + 8}px`;
       ghost.style.top = `${ev.clientY + 8}px`;
-      const over = pageLayoutHost(ev.clientX, ev.clientY);
+      const into = kind !== "placeholder" && kind !== "section" ? document.elementFromPoint(ev.clientX, ev.clientY)?.closest("#xbApp .xbPlaceCell") : null;
+      for (const c of $("xbApp").querySelectorAll(".xbDropInto")) if (c !== into) c.classList.remove("xbDropInto");
+      if (into) into.classList.add("xbDropInto");
+      ghost.textContent = into ? t(authored("{0} into the empty place"), tile.textContent.trim()) : tile.textContent.trim();
+      const over = !into && pageLayoutHost(ev.clientX, ev.clientY);
       $("xbApp").classList.toggle("xbDropping", !!over);
     };
     const onUp = ev => {
@@ -1503,8 +1626,17 @@
       document.removeEventListener("pointercancel", onUp);
       document.body.classList.remove("xbDragging");
       $("xbApp").classList.remove("xbDropping");
+      for (const c of $("xbApp").querySelectorAll(".xbDropInto")) c.classList.remove("xbDropInto");
       if (!ghost) return;
       ghost.remove();
+      const place = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("#xbApp .xbPlaceCell");
+      const placeHost = place && place.parentElement && place.parentElement.dataset.layout;
+      if (place && placeHost && kind !== "placeholder" && kind !== "section") {
+        chosen = null;
+        spot = { layoutId: placeHost, key: place.dataset.key };
+        addWidget(kind);
+        return;
+      }
       const host = pageLayoutHost(ev.clientX, ev.clientY);
       if (!host) { tell("Not added: drop it on the page."); return; }
       const r = host.getBoundingClientRect();
@@ -1539,6 +1671,15 @@
       return;
     }
     const w = chosen && raw().widgets[chosen];
+    const place = !w ? spotAt() : null;
+    if (place) {
+      panel.innerHTML = `<h2>${h(t("Empty place"))}</h2>`
+        + `<p class="xbHint">${h(t("A place kept for a widget; readers see nothing here. Choose a widget in Insert, or drag one onto it, to put it here."))}</p>`
+        + placeFields(place)
+        + `<div class="xbActions"><button type="button" id="xbPlaceRemove" class="danger">${h(t("Remove this place"))}</button></div>`;
+      wirePlace(place);
+      return;
+    }
     if (!w) {
       panel.innerHTML = targetSettings();
       wireTarget();
@@ -2370,6 +2511,44 @@
     };
     $("xbRowStart")?.addEventListener("change", span);
     $("xbRowSpan")?.addEventListener("change", span);
+  }
+
+  /** An empty place's settings: its position where it is placed freely, Remove, and Escape back to it. */
+  function wirePlace(place) {
+    if ($("xbPosL")) {
+      for (const f of ["xbPosL", "xbPosT", "xbPosW", "xbPosH"]) $(f).addEventListener("change", () => {
+        const v = id => Number($(id).value);
+        const r = { l: v("xbPosL"), t: v("xbPosT"), w: v("xbPosW"), h: v("xbPosH") };
+        if (Object.values(r).some(n => !Number.isFinite(n))) return;
+        snapshot();
+        X.placeAt(place.el, r);
+        const p = placed(place.el);
+        changed(f === "xbPosW" || f === "xbPosH" ? `The empty place resized: ${p.w}% wide, ${p.h}% high. Not saved yet.` : `The empty place moved: ${p.l}% across, ${p.t}% down. Not saved yet.`);
+        $("xbPosL").value = p.l; $("xbPosT").value = p.t; $("xbPosW").value = p.w; $("xbPosH").value = p.h;
+      });
+    }
+    $("xbPlaceRemove").addEventListener("click", () => {
+      snapshot();
+      // The neighbour in the same layout is found before the key goes: the next one, else the one before (ux round 2).
+      const keys = (Array.isArray(place.layout.order) ? place.layout.order : Object.keys(place.layout.content || {})).map(String);
+      const at = keys.indexOf(String(place.key));
+      const near = [...keys.slice(at + 1), ...keys.slice(0, Math.max(0, at)).reverse()];
+      delete place.layout.content[place.key];
+      if (Array.isArray(place.layout.order)) place.layout.order = place.layout.order.filter(k => String(k) !== String(place.key));
+      spot = null;
+      changed("The empty place was removed. Not saved yet.");
+      drawSettings();
+      requestAnimationFrame(() => {
+        const shieldOf = k => {
+          const el = (place.layout.content || {})[k];
+          if (!isObject(el)) return null;
+          return el.widgetId ? $(`xbShield-${el.widgetId}`) : $(`xbPlace-${place.layoutId}-${k}`);
+        };
+        const next = near.map(shieldOf).find(Boolean) || $("xbApp").querySelector(".xbShield, .xbPlaceShield, .xbBandShield");
+        if (next) next.focus(); else focusSettings();
+      });
+    });
+    $("xbSettings").onkeydown = e => { if (e.key === "Escape" && !e.target.closest("select")) { e.preventDefault(); focusPlace(); } };
   }
 
   /** Remove, front and back, the position fields and Escape: the same for a widget and a section. */

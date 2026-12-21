@@ -587,6 +587,19 @@ One item in the public survey holds it, with `{ "surveyItemId": null }` and noth
 an item made in Portal's builder (ADR-301), with a survey that has a report template; until then Studio keeps it as it
 came.
 
+### 5.31 Placeholder — an empty place for a widget
+
+Not a widget: a layout element of `type: "WIDGET"` with no `widgetId`. Outside grids (whose empty leaves are §4.1's)
+the 3,002 public items hold 873 of them in 258 items: 723 in `FIXED` layouts, 70 in `COLUMN`, 57 in `FLEX_ROW`, 16 in
+`ROW`, 7 in a layout with no `type`. They sit in pages, windows, what a widget holds, and often in a medium or phone
+layout only. The element has what any element has where it stands — `bbox`, `setting` (`autoProps`, `hCenter`,
+`vCenter`, and in 92 a `placeholderStyle` with a border or a background) — and 88 carry `isPending: true`.
+
+Read so: the reader draws nothing there, and the place keeps its box; the builder draws it so that it can be chosen,
+and a widget put in it takes the place's element — its key, box and setting — by gaining a `widgetId`. Studio writes
+one as `{ "type": "WIDGET", "bbox": …, "setting": … }` in a `FIXED` layout and as `X.placeIn` places any element
+elsewhere; `placeholderStyle` is kept as it came and not drawn.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

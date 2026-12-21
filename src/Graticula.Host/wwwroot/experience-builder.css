@@ -20,6 +20,30 @@ body.xbDesigning #xbSettings { grid-area: settings; }
     grid-template-rows: auto 70vh auto auto auto; grid-template-areas: "bar" "page" "path" "settings" "insert"; }
 }
 body.xbDesigning #xbApp { grid-area: page; margin: 16px; height: auto; min-height: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 24px rgba(0, 0, 0, .45); overflow: auto; }
+/* An empty place (a placeholder, format §5.31): dashed, and said, while designing; a reader sees nothing. */
+/* Positioned, and never too small to find: a FIXED cell's inline position stays absolute. */
+body.xbDesigning .xbPlaceCell { position: relative; box-sizing: border-box; min-height: 48px; min-width: 48px; }
+.xbPlaceShield { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0; padding: 4px;
+  border: 1px dashed var(--control-edge); border-radius: 2px; background: color-mix(in srgb, var(--accent) 5%, transparent); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; overflow: hidden; }
+.xbPlaceShield > span:first-child { font-size: 20px; line-height: 1; }
+/* A small place shows its + alone; its name is still its label. */
+body.xbDesigning .xbPlaceCell { container-type: size; }
+@container (max-height: 60px) { .xbPlaceShield { flex-direction: row; gap: 6px; } }
+@container (max-width: 110px) { .xbPlaceShield > span:last-child { display: none; } }
+.xbPlaceShield:hover { border-color: var(--accent); color: var(--accent-ink); }
+.xbPlaceShield[aria-pressed="true"] { border: 2px solid var(--accent); color: var(--accent-ink); }
+.xbPlaceShield:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+/* Over a widget it shows only its edge at rest, so the widget's words stay readable (place ux review 1). */
+.xbPlaceOver:not(.xbChosenPlace) > .xbPlaceShield:not(:hover, :focus-visible) { background: transparent; }
+.xbPlaceOver:not(.xbChosenPlace) > .xbPlaceShield:not(:hover, :focus-visible) > span:last-child { visibility: hidden; }
+/* Its "+" stays, small, in the start corner, so it still reads as a place and not as a section's edge (ux round 2). */
+.xbPlaceOver:not(.xbChosenPlace) > .xbPlaceShield:not(:hover, :focus-visible) > span:first-child { position: absolute; inset-block-start: 2px; inset-inline-start: 4px; font-size: 14px; }
+/* A widget dragged over it goes into it: the place is the target, not the page. */
+.xbPlaceCell.xbDropInto > .xbPlaceShield { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); }
+.xbPlaceCell.xbDropInto > .xbPlaceShield > span { visibility: visible; }
+/* Insert, while an empty place is chosen: choosing fills it. */
+#xbInsertSays.xbFilling { padding: 6px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+body.xbDesigning .xbPlaceCell > .xbTools { pointer-events: auto; }
 /* The path: Page › … › the chosen widget, under the canvas. */
 #xbPath { grid-area: path; min-width: 0; padding: 4px 16px; background: var(--surface); color: var(--ink); border-block-start: 1px solid var(--rule-strong); font-size: 12px; }
 #xbPath ol { display: flex; flex-wrap: wrap; align-items: center; list-style: none; margin: 0; padding: 0; }

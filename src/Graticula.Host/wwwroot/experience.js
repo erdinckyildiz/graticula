@@ -164,6 +164,9 @@
       else if (type === "FLEX_ROW") styleOf(cell, X.flowStyle(el));
       if (section) cell.appendChild(drawSection(section));
       else if (el.widgetId) cell.appendChild(drawWidget(el.widgetId));
+      // A placeholder (format §5.31): a WIDGET element no widget fills. The reader sees nothing there; the builder
+      // draws it, so that it can be chosen and filled.
+      else if (state.designing) cell.classList.add("xbPlaceCell");
       host.appendChild(cell);
     }
     return host;
