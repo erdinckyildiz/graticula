@@ -499,6 +499,31 @@ as the builder found it (`id`, `value`, `title`, `label`, `created`, `formItemIn
 layer in `layerViewInfo` (`{ jimuMapViewId, jimuLayerId, datasourceId, rootDatasourceId }`), follow the map
 (`useMapWidgetIds`) and have an empty `useDataSources`. No message's action targets a Survey123 widget.
 
+### 5.26 Login, Language Switcher, and the languages (`common/login`, `common/language-switcher`)
+
+Read on 2026-12-21 from the 3,002 public items: 3 `common/login`, 20 `common/language-switcher`. A Login's config is
+`{ functionConfig: { quickStyleMode?: "DEFAULT" | "ICON_ONLY", afterLoginLinkParam?, afterLogoutLinkParam?, loginOptions? },
+styleConfig? }`; the two links are a link of §6's shape (`{ linkType: "PAGE", value: "page_3", openType: "_self" }`),
+and `loginOptions` (`useAdvanceLogin`, `userProfile`, `userSetting`, `resourceCredentialList`, `logoutAllResources`)
+are Esri's sign-in dialog's and are not read. A Language Switcher's is `{ type: "dropdown" | "button", useIcon, icon? }`
+— `dropdown` in 19 of 20.
+
+The languages are the experience's, not the widget's: at the top level, `mainLocale` (the one the configuration is
+written in: of the 10 items holding a switcher, `"en"` in 5, `"en-us"` in 4 and `"de"` in 1) and `translations`, the list offered,
+`[{ value: "en", label: "English / English" }, { value: "es", label: "Español / Spanish" }]` — the main one among them —
+and `changedTranslationValues`, the keys whose main text changed after they were translated. **The words are item
+resources**, one file a language: `translations/<locale>.json` for what is published and `draft/translations/<locale>.json`
+for the draft, read from one public item's resource list. A file maps a path into the configuration to its text in that
+language — `"widgets.widget_65.config.text": "<h1>…</h1>"`, `"widgets.widget_71.config.dataSourceConfigWithMapCentric['widget_23-dataSource_1'].dataSourceConfig[0].label"`
+— and the main language's file writes every key with `""`. A Text's translation is HTML, as its `config.text` is.
+
+### 5.27 Theme Mode Switcher (`common/theme-mode`)
+
+11 in the public survey. Its config is `{}` in 7, and otherwise `iconColor` (4: a colour or a theme variable) and
+`iconSize` (1, in pixels). The items holding it write the light and dark colours in `customThemeOptions.sys.color`
+(`mode: "light"`, then a `light` and a `dark` set); Studio's runtime does not read an experience's own theme colours
+(§2), and draws dark with Studio's own dark values (ADR-361 §5.35 step 2).
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

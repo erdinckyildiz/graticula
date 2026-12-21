@@ -685,6 +685,29 @@ read in §4, and grows as each widget is built.
     the page out at no width, and now stacks page, settings and Insert; the reader read a query's label twice. The
     single date conditions write `DATE_PICKER`, as 43 of the survey's 49 `IS_ON` clauses do, not a text box.)*
 
+    **Step 2, built 2026-12-21.** Login, Language Switcher and Theme Mode Switcher are drawn and offered (format
+    §5.26–5.27). Login signs in through this server's own sign-in page (`/rest/login?return=`), which brings the reader
+    back to the experience — to the page `afterLoginLinkParam` names, when it names one — and signs out through
+    `/rest/auth/logout`. The Language Switcher lists the experience's `translations`; a choice opens it again with
+    `?locale=`, and the reader sees the configuration with each translated text put at its key, a key left empty
+    keeping the main language's. The builder sets the main language and the languages offered, and writes each one's
+    words — widget names, a Text's words, a Query's names, page names — to `draft/translations/` on saving and to
+    `translations/` as well on publishing. A path in a translation file reaches only a text already in the
+    configuration; one that would reach an object's prototype is refused.
+    **INFERRED (bbb):** the switcher changes the experience's own words, not the page's — its buttons and messages stay
+    in the reader's Studio language (ADR-351, ADR-357), which is the reader's choice for every page and is not taken
+    away by one experience. The reader's choice of language, and of light or dark, is kept per experience in the
+    browser's local storage.
+    **INFERRED (ccc):** dark is Studio's dark, not the experience's: the runtime reads no experience's theme colours
+    (format §2), so the dark palette is the console's dark values with the theme's light and dark exchanged. An
+    experience whose author chose dark colours of their own is drawn with Studio's.
+    *(2026-12-21, ux review of step 2: **rework** with one Critical, then **pass**. Fixed: the button variant's list was
+    clipped by its widget's box — the switcher is now a button opening a menu over the page, in both variants, since a
+    `<select>` that reloads on an arrow key moves the reader without asking (WCAG 3.2.2); the focus is back on it after
+    the reload; settings that redraw lost the focus; the languages overflowed the panel and were sorted by code — they are
+    sorted by name, the chosen first, with a search; the words to translate are grouped by widget, the original above
+    each field; an icon-only Login looked the same signed in and out, and now shows the initials and says *Sign out*.)*
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
@@ -957,7 +980,7 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
-- INFERRED (zz) and (aaa) (§5.35), for the owner's confirmation.
+- INFERRED (zz), (aaa), (bbb) and (ccc) (§5.35), for the owner's confirmation.
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.

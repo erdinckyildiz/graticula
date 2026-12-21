@@ -63,6 +63,52 @@
     --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
     --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink); --ol-subtle-foreground-color: var(--muted);
   }
+  /* Dark, when the reader turns a Theme Mode Switcher (ADR-361 §5.35 step 2): the theme's light and dark change
+     places, the steps near the page mixed toward the page and the strong ones toward white, and the console's tokens
+     the data widgets use take their dark values (dashboard.css). */
+  #xbApp.xbDark {
+    color-scheme: dark; color: #e6ebf4; background: #0f1828;
+    --light: #0f1828; --dark: #c3ccd9; --white: #0f1828; --black: #ffffff;
+    --dark-100: color-mix(in srgb, var(--dark) 20%, var(--light)); --dark-200: color-mix(in srgb, var(--dark) 40%, var(--light)); --dark-300: color-mix(in srgb, var(--dark) 60%, var(--light)); --dark-400: color-mix(in srgb, var(--dark) 80%, var(--light));
+    --dark-600: color-mix(in srgb, var(--dark) 80%, white); --dark-700: color-mix(in srgb, var(--dark) 60%, white); --dark-800: color-mix(in srgb, var(--dark) 40%, white); --dark-900: color-mix(in srgb, var(--dark) 20%, white);
+    --primary-100: color-mix(in srgb, var(--primary) 20%, var(--light)); --primary-200: color-mix(in srgb, var(--primary) 40%, var(--light)); --primary-300: color-mix(in srgb, var(--primary) 60%, var(--light)); --primary-400: color-mix(in srgb, var(--primary) 80%, var(--light));
+    --primary-600: color-mix(in srgb, var(--primary) 70%, white); --primary-700: color-mix(in srgb, var(--primary) 55%, white); --primary-800: color-mix(in srgb, var(--primary) 40%, white); --primary-900: color-mix(in srgb, var(--primary) 25%, white);
+    --paper: #0a1120; --surface: #0f1828; --surface-2: #142034; --surface-3: #1b2840;
+    --ink: #e6ebf4; --muted: #9aa7bd; --faint: #8592aa;
+    --rule: #1f2b40; --rule-strong: #2b3a55; --control-edge: #62739a;
+    --accent: #2563eb; --accent-soft: #11264a; --accent-ink: #6aa6ff; --accent-line: #24497f;
+    --alert: #f58a7f; --alert-soft: #3a1714; --alert-line: #6a2a24;
+    --warn: #f0bd5c; --warn-soft: #33260c; --warn-line: #5a4416;
+    --veil: rgba(15, 24, 40, .94); --map-bg: #13233a;
+    --c1: #6aa6ff; --c2: #f58a7f; --c3: #6fcf9b; --c4: #f0bd5c; --c5: #c39bf0; --c6: #4fd1c5; --c7: #f08cbf; --c8: #a9b6cc;
+    --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
+    --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink); --ol-subtle-foreground-color: var(--muted);
+  }
+  /* Login, Language Switcher and Theme Mode Switcher (ADR-361 §5.35 step 2). */
+  .xbLogin, .xbLang { box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: center; gap: 8px; position: relative; }
+  .xbLoginWho { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .xbLoginBtn, .xbLangBtn, .xbThemeMode, .xbLangList button { font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--dark-300);
+    border-radius: 4px; background: var(--white); color: var(--dark-800); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-decoration: none; }
+  .xbThemeMode { min-width: 32px; justify-content: center; padding: 4px; }
+  .xbLoginBtn svg, .xbLangBtn svg, .xbThemeMode svg, .xbLangIcon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; flex: 0 0 auto; }
+  .xbThemeMode[aria-pressed="true"] { background: var(--dark-800); color: var(--white); }
+  .xbLangIcon { display: inline-flex; color: var(--dark-800); }
+  .xbLangList { position: fixed; z-index: 50; margin: 0; padding: 4px; list-style: none; max-height: min(60vh, 320px); overflow: auto;
+    background: var(--white); border: 1px solid var(--dark-300); border-radius: 4px; box-shadow: 0 6px 16px rgba(0, 0, 0, .18); min-width: 180px; }
+  .xbLangList button { width: 100%; border: 0; justify-content: flex-start; }
+  .xbLangList button[aria-checked="true"] { font-weight: 600; background: var(--light-300); }
+  .xbLangList button::before { content: ""; display: inline-block; width: 1em; }
+  .xbLangList button[aria-checked="true"]::before { content: "✓"; }
+  .xbLangBtn { max-width: 100%; min-width: 0; }
+  .xbLangBtn > span[lang] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xbLangCaret { font-size: 11px; }
+  .xbLoginInitials { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--dark-800); color: var(--white); font-size: 11px; font-weight: 600; }
+  /* A focus ring that stands out on the dark page too (ux review of §5.35 step 2). */
+  #xbApp.xbDark :focus-visible { outline-color: #7fb0ff !important; }
+  :is(.xbLoginBtn, .xbLangBtn, .xbThemeMode, .xbLangList button):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  :is(.xbLoginBtn, .xbLangBtn, .xbThemeMode, .xbLangList button):hover { background: var(--light-300); }
+  .xbThemeMode[aria-pressed="true"]:hover { background: var(--dark-700); }
   /* The app fills the window: header, page, footer. A page in FIT_WINDOW mode fits; another scrolls. */
   #xbApp { display: flex; flex-direction: column; min-height: 100%; height: 100%; }
   #xbApp.scrolls { height: auto; }

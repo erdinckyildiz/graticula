@@ -292,10 +292,14 @@
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
     "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
+    "common/login", "common/language-switcher", "common/theme-mode",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
   const ICON = Object.freeze({
+    login: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+    language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    thememode: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
     text: '<path d="M5 6h14M12 6v13M9 19h6"/>',
     image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
     button: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M9 12h6"/>',
@@ -362,6 +366,7 @@
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
       "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey",
+      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode",
       "layout/fixed": "fixedpanel", "layout/row": "row", "layout/column": "column", "layout/sidebar": "sidebar", "layout/grid": "grid", "layout/flowrow": "flowrow", "layout/accordion": "accordion" };
     return ICON[by[kind]] || ICON.widget;
   }
@@ -433,7 +438,8 @@
   /** The kinds a card's link cannot wrap: a control inside a link is two things under one click (HTML forbids it). */
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
-    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123"]);
+    "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
+    "common/login", "common/language-switcher", "common/theme-mode"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -460,7 +466,8 @@
   function kindName(kind) {
     const last = String(kind || "").split("/").pop() || "widget";
     const named = { "arcgis-map": "Map", "map-layers": "Map layers", "feature-info": "Feature info", "basemap-gallery": "Basemap gallery",
-      "fly-controller": "Fly controller", "feature-report": "Feature report", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row", fixed: "Fixed panel" };
+      "fly-controller": "Fly controller", "feature-report": "Feature report", "add-data": "Add data", "near-me": "Near me", "elevation-profile": "Elevation profile", flowrow: "Flow row", fixed: "Fixed panel",
+      "theme-mode": "Theme mode switcher" };
     return named[last] || last.charAt(0).toUpperCase() + last.slice(1).replace(/-/g, " ");
   }
 
@@ -758,6 +765,107 @@
         join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
         title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [] };
     }).filter(Boolean);
+  }
+
+  // ----------------------------------------------------------------------------------------- translations
+
+  /** A locale as Experience Builder names one (`en`, `es`, `zh-CN`, `pt-BR`); anything else is not a locale. */
+  const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+  /**
+   * The languages an experience is written in (format §5.26): `mainLocale`, the one its configuration is written in,
+   * and `translations`, the list a Language Switcher offers (`{ value, label }`), the main one among them. A list
+   * without the main language gets it first; entries that name no locale are dropped.
+   */
+  function languagesOf(raw) {
+    const main = LOCALE.test(String(raw && raw.mainLocale || "")) ? String(raw.mainLocale) : "en";
+    const seen = new Set(), list = [];
+    for (const t of Array.isArray(raw && raw.translations) ? raw.translations : []) {
+      const v = isObject(t) ? String(t.value || "") : "";
+      if (!LOCALE.test(v) || seen.has(v)) continue;
+      seen.add(v); list.push({ value: v, label: String(t.label || v) });
+    }
+    if (!seen.has(main)) {
+      let own = main;
+      try { own = new Intl.DisplayNames([main], { type: "language" }).of(main) || main; } catch { /* an old runtime */ }
+      list.unshift({ value: main, label: own.charAt(0).toLocaleUpperCase(main) + own.slice(1) });
+    }
+    return { main, list };
+  }
+
+  /**
+   * A translation key as path steps: `widgets.widget_71.config.dataSourceConfigWithMapCentric['widget_23-dataSource_1'].dataSourceConfig[0].label`
+   * → `["widgets", "widget_71", "config", "dataSourceConfigWithMapCentric", "widget_23-dataSource_1", "dataSourceConfig", 0, "label"]`.
+   * Null for a key that is not one, or that would reach an object's prototype.
+   */
+  function translationPath(key) {
+    const steps = [];
+    const re = /([^.[\]]+)|\[(\d+)\]|\['([^']*)'\]|\["([^"]*)"\]|(\.)/gy;
+    const text = String(key || "");
+    let m, dot = true;
+    re.lastIndex = 0;
+    while (re.lastIndex < text.length && (m = re.exec(text))) {
+      if (m[5]) { if (dot) return null; dot = true; continue; }
+      if (m[1] !== undefined) { if (!dot) return null; steps.push(m[1]); }
+      else if (m[2] !== undefined) steps.push(Number(m[2]));
+      else steps.push(m[3] !== undefined ? m[3] : m[4]);
+      dot = false;
+    }
+    if (re.lastIndex !== text.length || dot || !steps.length) return null;
+    if (steps.some(x => x === "__proto__" || x === "constructor" || x === "prototype")) return null;
+    return steps;
+  }
+
+  /**
+   * A configuration in another language (format §5.26): a copy with each translated text put at its key. Only a
+   * string already there is replaced, and only by a string that is not empty — an empty one is "not translated",
+   * as the main language's own file writes every key empty. Returns the copy and how many texts it took.
+   */
+  function translated(raw, words) {
+    const copy = JSON.parse(JSON.stringify(raw || {}));
+    let n = 0;
+    if (!isObject(words)) return { raw: copy, count: 0 };
+    for (const [key, value] of Object.entries(words)) {
+      if (typeof value !== "string" || !value) continue;
+      const steps = translationPath(key);
+      if (!steps) continue;
+      let at = copy;
+      for (let i = 0; i < steps.length - 1 && at !== undefined; i++) at = at !== null && typeof at === "object" && Object.prototype.hasOwnProperty.call(at, steps[i]) ? at[steps[i]] : undefined;
+      const last = steps[steps.length - 1];
+      if (at !== null && typeof at === "object" && Object.prototype.hasOwnProperty.call(at, last) && typeof at[last] === "string") { at[last] = value; n++; }
+    }
+    return { raw: copy, count: n };
+  }
+
+  /**
+   * The texts an author translates in Studio's builder (ADR-361 §5.35 step 2): each widget's label, and a Text's,
+   * Button's and Query's words, as the keys Experience Builder writes for them (format §5.26), in the widgets' order.
+   */
+  function translatableTexts(raw) {
+    const out = [];
+    const widgets = isObject(raw && raw.widgets) ? raw.widgets : {};
+    for (const [id, w] of Object.entries(widgets)) {
+      if (!isObject(w)) continue;
+      const k = `widgets.${id}`;
+      if (typeof w.label === "string" && w.label) out.push({ key: `${k}.label`, text: w.label, widget: id, what: "label" });
+      const c = isObject(w.config) ? w.config : {};
+      if (typeof c.text === "string" && c.text) out.push({ key: `${k}.config.text`, text: c.text, widget: id, what: "text" });
+      if (isObject(c.functionConfig) && typeof c.functionConfig.text === "string" && c.functionConfig.text)
+        out.push({ key: `${k}.config.functionConfig.text`, text: c.functionConfig.text, widget: id, what: "text" });
+      if (Array.isArray(c.queryItems)) c.queryItems.forEach((q, i) => {
+        if (isObject(q) && typeof q.name === "string" && q.name) out.push({ key: `${k}.config.queryItems[${i}].name`, text: q.name, widget: id, what: "query" });
+      });
+    }
+    const pages = isObject(raw && raw.pages) ? raw.pages : {};
+    for (const [id, p] of Object.entries(pages)) if (isObject(p) && typeof p.label === "string" && p.label) out.push({ key: `pages.${id}.label`, text: p.label, page: id, what: "page" });
+    return out;
+  }
+
+  /** The locale a reader asked for: `?locale=` when the experience is written in it, else the one they chose before, else none. */
+  function readerLocale(raw, asked, kept) {
+    const { main, list } = languagesOf(raw);
+    const has = v => typeof v === "string" && list.some(l => l.value === v);
+    return has(asked) ? asked : has(kept) ? kept : main;
   }
 
   /**
@@ -2473,6 +2581,7 @@
   }
 
   const api = {
+    languagesOf, translationPath, translated, translatableTexts, readerLocale, LOCALE,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,

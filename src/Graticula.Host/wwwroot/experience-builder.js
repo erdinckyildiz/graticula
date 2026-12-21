@@ -53,6 +53,10 @@
       { kind: "common/card", name: "Card", icon: "card", w: 25, h: 30 },
       { kind: "common/share", name: "Share", icon: "share", w: 36, h: 10 },
       { kind: "common/controller", name: "Widget controller", icon: "controller", w: 20, h: 7 },
+      // Menu and toolbar (ADR-361 §5.35 step 2).
+      { kind: "common/login", name: "Login", icon: "login", w: 14, h: 6 },
+      { kind: "common/language-switcher", name: "Language switcher", icon: "language", w: 16, h: 6 },
+      { kind: "common/theme-mode", name: "Theme mode switcher", icon: "thememode", w: 5, h: 6 },
     ] },
     // Experience Builder's layout widgets (ADR-361 §5.35 step 1): each holds a layout of its own, filled as the page is.
     { group: "Layout", items: [
@@ -199,6 +203,10 @@
       case "layout/sidebar": return { direction: "HORIZONTAL", collapseSide: "FIRST", overlay: false, size: "300px",
         divider: { visible: true, lineStyle: { type: "solid", color: "var(--light-500)", width: "1px" } }, resizable: true,
         toggleBtn: { visible: true, icon: "LEFT", offsetX: 0, offsetY: 0, position: "CENTER", iconSize: 14, width: 15, height: 60 }, defaultState: 1 };
+      // As the public survey's widgets write them (format §5.26–5.27).
+      case "common/login": return { functionConfig: { quickStyleMode: "DEFAULT" } };
+      case "common/language-switcher": return { type: "dropdown", useIcon: true };
+      case "common/theme-mode": return {};
       default: return {};
     }
   }
@@ -1229,6 +1237,21 @@
         + `<fieldset class="xbWhen"><legend>${h(t("Ways to share"))}</legend>`
         + X.SHARE_ITEMS.map(id => `<label class="xbCheck"><input type="checkbox" data-share-item="${h(id)}"${items.has(id) ? " checked" : ""}> ${["facebook", "twitter", "linkedin", "pinterest"].includes(id) ? `<span translate="no">${h(names[id])}</span>` : h(t(names[id]))}</label>`).join("")
         + `<p class="xbHint">${h(t("Facebook, X, LinkedIn and Pinterest open that site with this experience's address."))}</p></fieldset>`;
+    } else if (kind === "common/login") {
+      const f = c.functionConfig = isObject(c.functionConfig) ? c.functionConfig : {};
+      const m = X.read(raw());
+      const pages = [["", t("The page the reader was on")], ...m.pageOrder.map(id => [id, t("The page “{0}”", D.stripTags(m.pages[id].label || "") || id)])];
+      const pageOf = l => (isObject(l) && l.linkType === "PAGE" ? l.value : "");
+      body += field("xbSetLoginLook", "Shown as", `<select id="xbSetLoginLook">${options([["DEFAULT", t("An icon and its words")], ["ICON_ONLY", t("An icon only")]], f.quickStyleMode === "ICON_ONLY" ? "ICON_ONLY" : "DEFAULT")}</select>`)
+        + field("xbSetLoginAfter", "After signing in, show", `<select id="xbSetLoginAfter">${options(pages, pageOf(f.afterLoginLinkParam))}</select>`)
+        + field("xbSetLogoutAfter", "After signing out, show", `<select id="xbSetLogoutAfter">${options(pages, pageOf(f.afterLogoutLinkParam))}</select>`)
+        + `<p class="xbHint">${h(t("Signing in uses this server's sign-in page, which brings the reader back here."))}</p>`;
+    } else if (kind === "common/language-switcher") {
+      body += field("xbSetLangLook", "Shown as", `<select id="xbSetLangLook">${options([["dropdown", t("A list")], ["button", t("A button that opens a list")]], c.type === "button" ? "button" : "dropdown")}</select>`)
+        + `<label class="xbCheck"><input id="xbSetLangIcon" type="checkbox"${c.useIcon !== false ? " checked" : ""}> ${h(t("A globe beside it"))}</label>`
+        + languageSettings();
+    } else if (kind === "common/theme-mode") {
+      body += `<p class="xbHint">${h(t("A switch between light and dark for the reader, kept for this experience in their browser. It works in Preview, not here."))}</p>`;
     } else if (kind === "common/divider") {
       body += field("xbSetDir", "Direction", `<select id="xbSetDir">${options([[FORMAT.across, t("Across")], [FORMAT.upDown, t("Up and down")]], /^vertical$/i.test(c.direction || "") ? FORMAT.upDown : FORMAT.across)}</select>`);
     } else if (kind === "common/embed") {
@@ -1450,7 +1473,11 @@
     // One undo step per visit to a field, not one per key typed.
     const before = () => { if (!snapped) { snapshot(); snapped = true; } };
     $("xbSettings").onfocusin = () => { snapped = false; };
-    const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => { before(); fn(el); changed(""); }); };
+    // A change that redraws the settings gives the focus back to the field it came from (ux review of §5.35 step 2).
+    const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, () => {
+      before(); fn(el); changed("");
+      if (!document.activeElement || document.activeElement === document.body) $(id)?.focus();
+    }); };
     on("xbSetLabel", "change", el => { w.label = el.value.trim() || X.kindName(kind); });
     // What is saved is what the field shows: a value past its bounds is brought inside them, and said (ux review 1).
     const bounded = (el, lo, hi, dflt) => {
@@ -1677,6 +1704,16 @@
           changed("");
         });
       }
+    } else if (kind === "common/login") {
+      const f = () => (c.functionConfig = isObject(c.functionConfig) ? c.functionConfig : {});
+      const link = v => (v ? { linkType: "PAGE", value: v, openType: "_self" } : undefined);
+      on("xbSetLoginLook", "change", el => { f().quickStyleMode = el.value; });
+      on("xbSetLoginAfter", "change", el => { const l = link(el.value); if (l) f().afterLoginLinkParam = l; else delete f().afterLoginLinkParam; });
+      on("xbSetLogoutAfter", "change", el => { const l = link(el.value); if (l) f().afterLogoutLinkParam = l; else delete f().afterLogoutLinkParam; });
+    } else if (kind === "common/language-switcher") {
+      on("xbSetLangLook", "change", el => { c.type = el.value; });
+      on("xbSetLangIcon", "change", el => { c.useIcon = el.checked; });
+      wireLanguages(before);
     } else if (kind === "common/divider") {
       on("xbSetDir", "change", el => { c.direction = el.value; });
     } else if (kind === "common/embed") {
@@ -2651,6 +2688,164 @@
     for (const el of [list, lbl, hint, title, name]) el.addEventListener("change", write);
   }
 
+  // ------------------------------------------------------------------------------------------- languages
+
+  /**
+   * The languages Experience Builder writes an experience in (format §5.26), by the names it gives them. Studio's
+   * builder offers these; a language an item came with that is not among them is kept and listed.
+   */
+  const LOCALES = ["ar", "bg", "bs", "ca", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "he", "hi", "hr", "hu", "id", "it", "ja",
+    "ko", "lt", "lv", "nb", "nl", "pl", "pt-BR", "pt-PT", "ro", "ru", "sk", "sl", "sr", "sv", "th", "tr", "uk", "vi", "zh-CN", "zh-HK", "zh-TW"];
+
+  /** A language's name as Experience Builder lists it, "Español / Spanish": its own name, then English's. */
+  function localeLabel(v, forItem = false) {
+    let own = v, en = v;
+    try { own = new Intl.DisplayNames([v], { type: "language" }).of(v) || v; } catch { /* an old browser */ }
+    // Its second name in the page's language, not always English (ux review of §5.35 step 2); written into the item, in English.
+    try { en = new Intl.DisplayNames([forItem ? "en" : document.documentElement.lang || "en"], { type: "language" }).of(v) || v; } catch { /* an old browser */ }
+    own = own.charAt(0).toLocaleUpperCase(v) + own.slice(1);
+    return own === en ? own : `${own} / ${en}`;
+  }
+
+  /** The words of each language read or typed in this visit, by locale: `{ key: text }`, and which were changed. */
+  const words = new Map();
+  const wordsChanged = new Set();
+
+  async function wordsOf(locale) {
+    if (words.has(locale)) return words.get(locale);
+    const base = `/sharing/rest/content/items/${encodeURIComponent(page.itemId)}/resources/`;
+    let w = null;
+    for (const where of [`draft/translations/${locale}.json`, `translations/${locale}.json`]) {
+      try { w = await page.api(base + where); if (isObject(w)) break; } catch { w = null; }
+    }
+    words.set(locale, isObject(w) ? w : {});
+    return words.get(locale);
+  }
+
+  function languageSettings() {
+    const langs = X.languagesOf(raw());
+    const have = new Set(langs.list.map(l => l.value));
+    const all = [...new Set([...LOCALES, ...have])];
+    // By the name in the page's language — the second half of "Español / Spanish" (second ux round).
+    const uiName = v => { const l = localeLabel(v); return l.includes(" / ") ? l.split(" / ").pop() : l; };
+    const byName = (a, b) => uiName(a).localeCompare(uiName(b), document.documentElement.lang || undefined);
+    const others = langs.list.filter(l => l.value !== langs.main);
+    const box = v => `<label class="xbCheck" translate="no" data-name="${h(localeLabel(v).toLocaleLowerCase())}"><input type="checkbox" data-locale="${h(v)}"${have.has(v) ? " checked" : ""}> ${h(localeLabel(v))}</label>`;
+    const chosen = all.filter(v => v !== langs.main && have.has(v)).sort(byName);
+    const rest = all.filter(v => v !== langs.main && !have.has(v)).sort(byName);
+    return `<fieldset class="xbWhen xbLangSet"><legend>${h(t("The experience's languages"))}</legend>`
+      + field("xbSetLangMain", "Written in", `<select id="xbSetLangMain" translate="no">${options([...all].sort(byName).map(v => [v, localeLabel(v)]), langs.main)}</select>`,
+        "The language its pages are written in here.")
+      + `<p class="xbHint" id="xbSetLangAlso-hint">${h(t("Also offered in: {0} chosen.", chosen.length))}</p>`
+      + field("xbSetLangFind", "Find a language", `<input id="xbSetLangFind" type="search" autocomplete="off">`)
+      + `<p class="xbHint" id="xbSetLangNone" role="status"></p>`
+      + `<div class="xbLangChecks" role="group" aria-labelledby="xbSetLangAlso-hint">`
+      + chosen.map(box).join("") + (chosen.length && rest.length ? `<hr class="xbLangRule">` : "") + rest.map(box).join("")
+      + `</div></fieldset>`
+      + (others.length
+        ? `<fieldset class="xbWhen xbLangSet"><legend>${h(t("Its words in another language"))}</legend>`
+          + field("xbSetLangWords", "Language", `<select id="xbSetLangWords" translate="no">${options(others.map(l => [l.value, localeLabel(l.value)]), others[0].value)}</select>`)
+          + `<div id="xbLangWords" aria-live="polite"><p class="xbHint">${h(t("Loading its words…"))}</p></div></fieldset>`
+        : `<p class="xbHint">${h(t("Offer a second language to write the experience's words in it."))}</p>`);
+  }
+
+  function wireLanguages(before) {
+    const setList = list => { raw().translations = list.map(v => ({ value: v, label: localeLabel(v, true) })); };
+    const now = () => X.languagesOf(raw());
+    $("xbSetLangMain")?.addEventListener("change", e => {
+      before();
+      const main = e.target.value;
+      raw().mainLocale = main;
+      setList([main, ...now().list.map(l => l.value).filter(v => v !== main)]);
+      changed(t("The experience is written in {0}. Not saved yet.", localeLabel(main)));
+      drawSettings();
+      $("xbSetLangMain")?.focus();
+    });
+    for (const box of $("xbSettings").querySelectorAll("[data-locale]")) box.addEventListener("change", () => {
+      before();
+      const v = box.dataset.locale;
+      const list = now().list.map(l => l.value).filter(x => x !== v);
+      if (box.checked) list.push(v);
+      setList(list);
+      changed(t(box.checked ? "{0} is offered. Not saved yet." : "{0} is no longer offered; its words are kept with the item. Not saved yet.", localeLabel(v)));
+      drawSettings();
+      $("xbSettings").querySelector(`[data-locale="${CSS.escape(v)}"]`)?.focus();
+    });
+    $("xbSetLangFind")?.addEventListener("input", e => {
+      const q = e.target.value.trim().toLocaleLowerCase();
+      let seen = 0;
+      for (const l of $("xbSettings").querySelectorAll(".xbLangChecks label")) {
+        l.hidden = !!q && !l.dataset.name.includes(q) && !l.querySelector("input").dataset.locale.toLowerCase().startsWith(q);
+        if (!l.hidden) seen++;
+      }
+      $("xbSetLangNone").textContent = seen ? "" : t("No language matches “{0}”.", e.target.value.trim());
+    });
+    const sel = $("xbSetLangWords");
+    if (!sel) return;
+    const fill = async () => {
+      const locale = sel.value;
+      const box = $("xbLangWords");
+      const have = await wordsOf(locale);
+      if ($("xbSetLangWords") !== sel || sel.value !== locale) return;
+      const texts = X.translatableTexts(raw());
+      if (!texts.length) { box.innerHTML = `<p class="xbHint">${h(t("Nothing here has words to translate yet."))}</p>`; return; }
+      // Grouped by the widget or page they belong to, each with its words as written here above its field (ux review).
+      const groups = new Map();
+      texts.forEach((x, i) => {
+        const g = x.widget || `page:${x.page}`;
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push([x, i]);
+      });
+      const WHAT = { label: "Name", text: "Words", query: "A query's name", page: "Name" };
+      box.innerHTML = `<p class="xbHint">${h(t("Left empty, the reader sees the words as they are written here."))}</p>`
+        + [...groups.entries()].map(([g, rows]) => {
+          const wd = g.startsWith("page:") ? null : raw().widgets[g];
+          const kn = wd ? X.kindName(X.kindOf(wd.uri)) : "", wl = wd ? D.stripTags(wd.label || "") : "";
+          const title = wd ? (wl && wl !== kn ? `${kn} · ${wl}` : kn) : t("The page “{0}”", D.stripTags((raw().pages[g.slice(5)] || {}).label || "") || g.slice(5));
+          return `<fieldset class="xbLangGroup"><legend translate="no"><bdi>${h(title)}</bdi></legend>` + rows.map(([x, i]) => {
+            const shown = x.what === "text" ? X.textLines(x.text) : x.text;
+            const kept = typeof have[x.key] === "string" ? (x.what === "text" ? X.textLines(have[x.key]) : have[x.key]) : "";
+            const id = `xbLangW-${i}`;
+            const control = x.what === "text"
+              ? `<textarea id="${id}" rows="2" lang="${h(locale)}" data-key="${h(x.key)}" aria-describedby="${id}-was" translate="no">${h(kept)}</textarea>`
+              : `<input id="${id}" type="text" lang="${h(locale)}" data-key="${h(x.key)}" value="${h(kept)}" aria-describedby="${id}-was" translate="no">`;
+            return `<div class="xbField"><label for="${id}">${h(t(WHAT[x.what] || "Words"))}</label>`
+              + `<p class="xbHint xbLangWas" id="${id}-was" translate="no"><bdi>${h(shown.replace(/\s+/g, " ").slice(0, 160))}</bdi></p>${control}</div>`;
+          }).join("") + `</fieldset>`;
+        }).join("");
+      for (const el of box.querySelectorAll("[data-key]")) el.addEventListener("change", () => {
+        const x = texts.find(y => y.key === el.dataset.key);
+        const value = el.value.trim();
+        const map = words.get(locale);
+        if (!value) map[x.key] = "";
+        else if (x.what === "text") {
+          // Its words in the original's paragraphs, size and alignment (format §5.26: a Text's translation is HTML).
+          const size = (/font-size:\s*(\d+)px/.exec(x.text) || [])[1] || "";
+          const align = (/text-align:\s*(left|center|right|start|end)/.exec(x.text) || [])[1] || "";
+          map[x.key] = X.textHtml(value, size, align === "left" ? "start" : align === "right" ? "end" : align);
+        } else map[x.key] = value;
+        wordsChanged.add(locale);
+        changed(t("Words in {0} changed. Not saved yet.", localeLabel(locale)), false);
+      });
+    };
+    sel.addEventListener("change", fill);
+    fill();
+  }
+
+  /** Each language whose words changed, as the resources Experience Builder keeps them: the draft's, and on publishing the published ones. */
+  async function saveWords(published) {
+    for (const locale of wordsChanged) {
+      const text = JSON.stringify(words.get(locale) || {});
+      const path = op => `/sharing/rest/content/users/${encodeURIComponent(owner())}/items/${encodeURIComponent(page.itemId)}/${op}`;
+      for (const prefix of published ? ["draft/translations", "translations"] : ["draft/translations"]) {
+        const params = { f: "json", resourcesPrefix: prefix, fileName: `${locale}.json`, text };
+        try { await page.api(path("updateResources"), params, { method: "POST" }); }
+        catch (e) { if (e.status === 404 || e.status === 409 || e.status === 400) await page.api(path("addResources"), params, { method: "POST" }); else throw e; }
+      }
+    }
+    if (published) wordsChanged.clear();
+  }
+
   // ------------------------------------------------------------------------------------------- saving
 
   const owner = () => (S.item && S.item.owner) || (S.me && S.me.name) || "";
@@ -2671,6 +2866,7 @@
         if (e.status === 409 || e.status === 404) await page.api(path(S.hasDraft ? "addResources" : "updateResources"), params, { method: "POST" });
         else throw e;
       }
+      await saveWords(false);
       S.hasDraft = true;
       dirty = false;
       sayState();
@@ -2694,6 +2890,7 @@
       const keywords = [...new Set([...keep, FORMAT.exb, FORMAT.web, FORMAT.published, FORMAT.version + v])];
       await page.api(`/sharing/rest/content/users/${encodeURIComponent(owner())}/items/${encodeURIComponent(page.itemId)}/update`,
         { f: "json", text: JSON.stringify(raw()), typeKeywords: keywords.join(",") }, { method: "POST" });
+      await saveWords(true);
       S.item.typeKeywords = keywords;
       S.published = true;
       S.publishedText = JSON.stringify(raw());

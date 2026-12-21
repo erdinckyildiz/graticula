@@ -167,3 +167,13 @@ body.xbDragging, body.xbDragging * { cursor: grabbing !important; user-select: n
 
 /* A section's edge, for its author only: a reader's page draws none (ADR-361 §5.15), in the control edge's colour. */
 body.xbDesigning .xbSectionFrame > .xbSection { outline: 1px dashed var(--control-edge); outline-offset: -1px; }
+/* The languages an experience is offered in (ADR-361 §5.35 step 2): forty of them, in a box that scrolls. */
+/* A fieldset is as wide as its widest content unless told otherwise, and the languages' was wider than the panel. */
+.xbLangSet, .xbLangGroup { min-width: 0; }
+.xbLangSet select, .xbLangSet input[type=search] { width: 100%; max-width: 100%; box-sizing: border-box; }
+.xbLangGroup { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 4px; }
+.xbLangGroup legend { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xbLangWas { margin: 0 0 2px; color: var(--muted); }
+.xbLangRule { border: 0; border-top: 1px solid var(--rule); margin: 4px 0; width: 100%; }
+.xbLangChecks label[hidden] { display: none; }
+.xbLangChecks { max-height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--rule-strong); border-radius: 4px; margin: 0 0 8px; }

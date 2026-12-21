@@ -3723,6 +3723,170 @@
   }
 
   /** A Share widget (ADR-361 §5.16, format §5.8): its tools in a row (`INLINE`), or behind one Share button (`POPUP`). */
+  /**
+   * Login (ADR-361 §5.35 step 2, format §5.26): *Sign in* for a reader who is not, through this server's sign-in page,
+   * which brings them back here — to the page `afterLoginLinkParam` names, when it names one; the account's name and
+   * *Sign out* for one who is. `quickStyleMode: "ICON_ONLY"` draws the button as an icon with its name.
+   */
+  DRAW["common/login"] = (w, frame) => {
+    const f = isObj(w.config) && isObj(w.config.functionConfig) ? w.config.functionConfig : {};
+    const iconOnly = f.quickStyleMode === "ICON_ONLY";
+    const wrap = document.createElement("div");
+    wrap.className = "xbLogin";
+    const me = state.me && state.me.authenticated ? state.me : null;
+    const icon = `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf("common/login")}</svg>`;
+    const pageAfter = l => (isObj(l) && l.linkType === "PAGE" && state.model.pages[l.value] ? `#page=${encodeURIComponent(l.value)}` : "");
+    if (!me) {
+      const a = document.createElement("a");
+      a.className = "xbLoginBtn";
+      const back = location.pathname + location.search + (pageAfter(f.afterLoginLinkParam) || location.hash);
+      a.href = `/rest/login?return=${encodeURIComponent(back)}`;
+      a.innerHTML = iconOnly ? `${icon}<span class="xbSr">${h(t("Sign in"))}</span>` : `${icon}<span>${h(t("Sign in"))}</span>`;
+      if (state.designing) a.addEventListener("click", e => e.preventDefault());
+      wrap.appendChild(a);
+    } else {
+      const who = document.createElement("span");
+      who.className = iconOnly ? "xbSr" : "xbLoginWho";
+      who.setAttribute("translate", "no");
+      who.textContent = me.fullName || me.name || "";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "xbLoginBtn";
+      // Icon only, signed in: the account's initials, not the sign-in glyph, and the button says whose session it ends
+      // (ux review of §5.35 step 2: both states looked the same).
+      const whoName = me.fullName || me.name || "";
+      const initials = whoName.split(/[\s._@-]+/).filter(Boolean).slice(0, 2).map(x => x.charAt(0).toLocaleUpperCase()).join("") || "?";
+      b.innerHTML = iconOnly ? `<span class="xbLoginInitials" aria-hidden="true" translate="no">${h(initials)}</span><span aria-hidden="true">${h(t("Sign out"))}</span><span class="xbSr">${h(t("Sign out, {0}", whoName))}</span>` : `<span>${h(t("Sign out"))}</span>`;
+      if (iconOnly) b.title = t("Sign out, {0}", whoName);
+      b.addEventListener("click", async () => {
+        if (state.designing) return;
+        b.disabled = true;
+        try { await api("/rest/auth/logout", { f: "json" }, { method: "POST" }); } catch { /* the session may be gone already */ }
+        try { sessionStorage.removeItem("gis-token"); } catch { /* private mode */ }
+        const after = pageAfter(f.afterLogoutLinkParam);
+        if (after) location.hash = after;
+        location.reload();
+      });
+      wrap.append(who, b);
+    }
+    frame.appendChild(wrap);
+  };
+
+  /**
+   * Language Switcher (format §5.26): a button naming the language shown (`type: "dropdown"`), or a globe alone
+   * (`"button"`), opening the experience's languages as a menu. A choice opens the experience again in that language
+   * and is kept for it; the focus comes back to the switcher. Not a `<select>`: one that reloads on an arrow key takes
+   * the reader somewhere they did not ask to go (WCAG 3.2.2, ux review of §5.35 step 2). The menu is drawn over the
+   * page, not inside the widget's box, which clips it.
+   */
+  DRAW["common/language-switcher"] = (w, frame) => {
+    const c = isObj(w.config) ? w.config : {};
+    const langs = X.languagesOf(state.raw);
+    const now = state.designing ? langs.main : state.locale || langs.main;
+    const nowLabel = (langs.list.find(l => l.value === now) || {}).label || now;
+    const name = D.stripTags(w.label || "") || t("Language");
+    const iconOnly = c.type === "button";
+    const wrap = document.createElement("div");
+    wrap.className = "xbLang";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "xbLangBtn";
+    b.dataset.langOf = w.id;
+    b.setAttribute("aria-haspopup", "menu");
+    b.setAttribute("aria-expanded", "false");
+    const icon = c.useIcon !== false || iconOnly ? `<svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf("common/language-switcher")}</svg>` : "";
+    b.innerHTML = iconOnly
+      ? `${icon}<span class="xbSr">${h(t("Language: {0}", nowLabel))}</span>`
+      : `${icon}<span translate="no" lang="${h(now)}">${h(nowLabel)}</span><span class="xbLangCaret" aria-hidden="true">▾</span>`;
+    if (iconOnly) b.title = t("Language: {0}", nowLabel);
+    else b.setAttribute("aria-label", t("Language: {0}", nowLabel));
+    const go = v => {
+      if (state.designing || v === now) return;
+      keep("locale", v === langs.main ? "" : v);
+      try { sessionStorage.setItem("graticula-xb-refocus", `lang:${w.id}`); } catch { /* private mode */ }
+      const q = new URLSearchParams(location.search);
+      q.delete("locale");
+      if (v !== langs.main) q.set("locale", v);
+      location.assign(`${location.pathname}?${q}${location.hash}`);
+    };
+    let menu = null;
+    const close = back => {
+      if (!menu) return;
+      // Cleared before it is removed: removing it blurs its focused item, and that focusout closes it again.
+      const m = menu; menu = null; m.remove();
+      b.setAttribute("aria-expanded", "false");
+      if (back) b.focus();
+    };
+    const open = () => {
+      menu = document.createElement("ul");
+      menu.className = "xbLangList";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", name);
+      for (const l of langs.list) {
+        const li = document.createElement("li");
+        li.setAttribute("role", "none");
+        const o = document.createElement("button");
+        o.type = "button";
+        o.setAttribute("role", "menuitemradio");
+        o.setAttribute("aria-checked", String(l.value === now));
+        o.tabIndex = -1;
+        o.lang = l.value;
+        o.setAttribute("translate", "no");
+        o.textContent = l.label;
+        o.addEventListener("click", () => { close(false); go(l.value); });
+        li.appendChild(o);
+        menu.appendChild(li);
+      }
+      // Placed under the button, over the page, kept inside the window (or above the button when there is no room below).
+      $("xbApp").appendChild(menu);
+      const r = b.getBoundingClientRect(), mh = menu.offsetHeight, rtl = getComputedStyle(b).direction === "rtl";
+      const below = window.innerHeight - r.bottom - 8 >= Math.min(mh, 160) || r.top < mh;
+      menu.style.top = `${Math.max(4, below ? r.bottom + 4 : r.top - mh - 4)}px`;
+      if (rtl) menu.style.right = `${Math.max(4, window.innerWidth - r.right)}px`; else menu.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - menu.offsetWidth - 4))}px`;
+      b.setAttribute("aria-expanded", "true");
+      const items = [...menu.querySelectorAll("button")];
+      (items.find(x => x.getAttribute("aria-checked") === "true") || items[0])?.focus();
+      menu.addEventListener("keydown", e => {
+        const at = items.indexOf(document.activeElement);
+        const to = e.key === "ArrowDown" ? (at + 1) % items.length : e.key === "ArrowUp" ? (at - 1 + items.length) % items.length
+          : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
+        if (to >= 0) { e.preventDefault(); items[to].focus(); }
+        else if (e.key === "Escape") { e.preventDefault(); close(true); }
+        else if (e.key === "Tab") close(false);
+      });
+      menu.addEventListener("focusout", e => { if (menu && !menu.contains(e.relatedTarget) && e.relatedTarget !== b) close(false); });
+    };
+    b.addEventListener("click", () => { if (menu) close(true); else open(); });
+    b.addEventListener("keydown", e => { if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !menu) { e.preventDefault(); open(); } });
+    document.addEventListener("pointerdown", e => { if (menu && !menu.contains(e.target) && !b.contains(e.target)) close(false); });
+    wrap.appendChild(b);
+    frame.appendChild(wrap);
+  };
+
+  /**
+   * Theme Mode Switcher (format §5.27): light or dark, a switch the reader turns, kept for this experience in this
+   * browser. `iconColor` and `iconSize` style its icon, as the survey's widgets set them.
+   */
+  DRAW["common/theme-mode"] = (w, frame) => {
+    const c = isObj(w.config) ? w.config : {};
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "xbThemeMode";
+    b.setAttribute("aria-pressed", String(state.mode === "dark"));
+    b.setAttribute("aria-label", D.stripTags(w.label || "") && !/^Theme mode/i.test(D.stripTags(w.label || "")) ? D.stripTags(w.label) : t("Dark mode"));
+    const size = Number(c.iconSize);
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"${Number.isFinite(size) && size >= 12 && size <= 96 ? ` width="${size}" height="${size}"` : ""}>${X.iconOf("common/theme-mode")}</svg>`;
+    if (typeof c.iconColor === "string" && /^(#[0-9a-f]{3,8}|var\(--[\w-]+\)|rgba?\([\d\s.,%]+\))$/i.test(c.iconColor.trim())) b.style.color = c.iconColor.trim();
+    b.addEventListener("click", () => {
+      if (state.designing) return;
+      const next = state.mode === "dark" ? "light" : "dark";
+      keep("mode", next === "dark" ? "dark" : "");
+      themeMode(next);
+      for (const x of document.querySelectorAll(".xbThemeMode")) x.setAttribute("aria-pressed", String(next === "dark"));
+    });
+    frame.appendChild(b);
+  };
+
   DRAW["common/share"] = (w, frame) => {
     const c = isObj(w.config) ? w.config : {};
     const label = D.stripTags(w.label || "") || t("Share");
@@ -4363,7 +4527,7 @@
   }
 
   function render() {
-    state.model = X.read(state.raw);
+    state.model = X.read(!state.designing && state.shown ? state.shown : state.raw);
     // The builder edits the large layout (ADR-361 §5.3); a reader gets the size of their window.
     state.size = state.designing ? state.editSize || "LARGE" : X.sizeFor(window.innerWidth);
     const before = state.page;
@@ -4373,6 +4537,9 @@
     const app = $("xbApp");
     app.innerHTML = "";
     app.dataset.size = state.size;
+    app.classList.toggle("xbDark", !state.designing && state.mode === "dark");
+    // The experience's words are in its language, which may not be the page's (WCAG 3.1.2).
+    if (!state.designing && state.locale) app.lang = state.locale; else app.removeAttribute("lang");
     const m = state.model;
     // The data widgets as a dashboard, handed to the dashboard runtime before anything asks it to draw (ADR-361 §5.4).
     state.dash = X.toDashboard(m);
@@ -4480,6 +4647,44 @@
     if (typeof state.onRendered === "function") state.onRendered();
   }
 
+  // ------------------------------------------------------------------------------------------ language and theme
+
+  /** Where a reader's choice of language and of light or dark is kept for this experience, in this browser. */
+  const KEPT = what => `graticula-xb-${what}:${ITEM_ID}`;
+  const kept = what => { try { return localStorage.getItem(KEPT(what)); } catch { return null; } };
+  const keep = (what, value) => { try { if (value) localStorage.setItem(KEPT(what), value); else localStorage.removeItem(KEPT(what)); } catch { /* private mode */ } };
+
+  /**
+   * The experience in the language the reader asked for (ADR-361 §5.35 step 2, format §5.26): `?locale=`, else the one
+   * they chose here before, when the experience is written in it. Its words are the item's resource
+   * `translations/<locale>.json` (`draft/translations/` for a draft); a key left empty, or missing, keeps the main
+   * language's text. The page's own words — buttons, messages — stay in the reader's Studio language (ADR-351).
+   */
+  async function readTranslation() {
+    state.shown = null;
+    const langs = X.languagesOf(state.raw);
+    state.locale = X.readerLocale(state.raw, QUERY.get("locale"), kept("locale"));
+    if (state.locale === langs.main) return;
+    const where = `${state.draft ? "draft/" : ""}translations/${encodeURIComponent(state.locale)}.json`;
+    try {
+      const words = await api(`/sharing/rest/content/items/${encodeURIComponent(ITEM_ID)}/resources/${where}`);
+      state.shown = X.translated(state.raw, words).raw;
+    } catch (e) {
+      say(t("This experience has no words in {0} yet; it is shown in {1}.", langLabel(state.locale), langLabel(langs.main)));
+      state.locale = langs.main;
+    }
+  }
+
+  const langLabel = v => (X.languagesOf(state.raw).list.find(l => l.value === v) || {}).label || v;
+
+  /** Light or dark, as the reader chose it here; the experience's own default is light (format §5.27). */
+  const storedMode = () => (kept("mode") === "dark" ? "dark" : "light");
+  function themeMode(mode) {
+    const app = $("xbApp");
+    if (app) app.classList.toggle("xbDark", mode === "dark");
+    state.mode = mode;
+  }
+
   async function start() {
     if (!ITEM_ID || !/^[A-Za-z0-9_-]{1,64}$/.test(ITEM_ID)) {
       say("This page opens an experience: its address needs ?id= and the experience item's id.", true);
@@ -4524,8 +4729,15 @@
     else if (state.hasDraft && state.manages) { state.raw = draft; state.draft = true; }
     else { say(state.manages ? "This experience is empty." : "This experience has not been published yet.", true); return; }
 
+    if (!editing) await readTranslation();
+    themeMode(storedMode());
     if (editing && window.GraticulaExperienceBuilder) { state.designing = true; window.GraticulaExperienceBuilder.open(page); }
     render();
+    try {
+      const back = sessionStorage.getItem("graticula-xb-refocus") || "";
+      sessionStorage.removeItem("graticula-xb-refocus");
+      if (back.startsWith("lang:")) document.querySelector(`.xbLangBtn[data-lang-of="${CSS.escape(back.slice(5))}"]`)?.focus();
+    } catch { /* private mode */ }
     let last = state.size;
     window.addEventListener("resize", () => { if (state.designing) return; const now = X.sizeFor(window.innerWidth); if (now !== last) { last = now; render(); } });
     window.addEventListener("hashchange", () => {

@@ -1239,3 +1239,35 @@ test("a query the builder writes asks one clause, with the editor its condition 
   assert.throws(() => X.queryItem({ widgetId: "w", configId: "1", fieldName: "X; drop", kind: "STRING", condition: "IS" }));
   assert.throws(() => X.queryItem({ widgetId: "w", configId: "1", fieldName: "N", kind: "NUMBER", condition: "CONTAINS" }));
 });
+
+test("an experience's languages, its translation keys, and a translated copy (format §5.26)", () => {
+  const raw = { mainLocale: "en", translations: [{ value: "es", label: "Español / Spanish" }, { value: "../x" }, { value: "es" }],
+    widgets: { widget_1: { label: "Title", config: { text: "<p>Hello</p>", list: [{ label: "a" }] } } }, pages: { page_1: { label: "Home" } } };
+  const l = X.languagesOf(raw);
+  assert.equal(l.main, "en");
+  assert.deepEqual(l.list.map(x => x.value), ["en", "es"]);
+  assert.deepEqual(X.translationPath("widgets.widget_71.config.d['widget_23-dataSource_1'].c[0].label"),
+    ["widgets", "widget_71", "config", "d", "widget_23-dataSource_1", "c", 0, "label"]);
+  for (const bad of ["", "a..b", "a.", ".a", "a[x]", "__proto__.polluted", "a.constructor.prototype"]) assert.equal(X.translationPath(bad), null, bad);
+  const done = X.translated(raw, { "widgets.widget_1.label": "Título", "widgets.widget_1.config.text": "", "widgets.widget_1.config.list[0].label": "b",
+    "widgets.widget_1.config.missing": "x", "widgets.widget_1.config": "not a string there", "__proto__.polluted": "yes" });
+  assert.equal(done.count, 2);
+  assert.equal(done.raw.widgets.widget_1.label, "Título");
+  assert.equal(done.raw.widgets.widget_1.config.text, "<p>Hello</p>");
+  assert.equal(done.raw.widgets.widget_1.config.list[0].label, "b");
+  assert.equal(raw.widgets.widget_1.label, "Title");
+  assert.equal({}.polluted, undefined);
+  assert.equal(X.readerLocale(raw, "es", null), "es");
+  assert.equal(X.readerLocale(raw, "fr", "es"), "es");
+  assert.equal(X.readerLocale(raw, "fr", null), "en");
+  assert.deepEqual(X.translatableTexts(raw).map(x => x.key), ["widgets.widget_1.label", "widgets.widget_1.config.text", "pages.page_1.label"]);
+});
+
+test("Login, Language Switcher and Theme Mode Switcher are drawn, with icons and names", () => {
+  for (const k of ["common/login", "common/language-switcher", "common/theme-mode"]) {
+    assert.ok(X.FIRST_SET.has(k), k);
+    assert.notEqual(X.iconOf(k), X.iconOf("common/unknown-kind"));
+  }
+  assert.equal(X.kindName("common/theme-mode"), "Theme mode switcher");
+  assert.equal(X.kindName("common/language-switcher"), "Language switcher");
+});
