@@ -782,6 +782,11 @@ read in §4, and grows as each widget is built.
     the canvas; it is now moved back by what sticks out, at either edge. The third passed it. Left as a known minor:
     a widget's handles at the page's edge make the canvas scroll sideways by a few pixels. Not taken from ArcGIS: its lock and duplicate buttons (duplicating copies a
     widget's nested layouts, and is work of its own) and its dark panels, which the owner did not choose.
+    The owner then found Map layers with no edge at all: the resting dashed edge had been given to a list of kinds
+    rather than to every widget. Every widget but the Map, which draws its own, now has it; pointing at one turns
+    it solid in the accent colour (the first try used the faint accent line, which made a widget fainter on hover,
+    and the review caught it); and a widget's own content is inert while designing, so a table's scroller no
+    longer takes a Tab stop.
     Not done: `INLINE` is drawn as the date box, not as a calendar on the page; Feature Report (one item in the survey,
     with no survey named) waits for an item made in Portal's builder.
     **Step 5, first half, built 2026-12-21 — Placeholder** (format §5.31). An empty place is drawn on the canvas, dashed,

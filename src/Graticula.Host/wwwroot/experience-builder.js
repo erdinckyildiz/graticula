@@ -105,8 +105,11 @@
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
-  /** Widgets that draw no surface of their own: their shields show an edge while designing. */
-  const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar", "layout/grid", "layout/flowrow", "layout/accordion"]);
+  /**
+   * Widgets that draw an edge of their own on the canvas; every other shows one while designing. It was a list of the
+   * edged ones until the owner pointed at a Map layers with no edge at all (2026-12-21): most widgets draw none.
+   */
+  const OWN_EDGE = new Set(["arcgis/arcgis-map"]);
   const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline", "arcgis/analysis"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
@@ -763,13 +766,15 @@
       shield.setAttribute("aria-label", lower[1].includes(lower[0]) ? kind : lower[0].includes(lower[1]) ? name : `${name}, ${kind}`);
       shield.setAttribute("aria-pressed", String(id === chosen));
       shield.dataset.name = D.stripTags(name);
-      if (frame.getBoundingClientRect().top - $("xbApp").getBoundingClientRect().top < 20) shield.classList.add("xbTagIn");
+      // Inside when there is no room above it: at the page's top, or just under the page's header band.
+      const roof = Math.max($("xbApp").getBoundingClientRect().top, ...[...$("xbApp").querySelectorAll(":scope > .xbHeader")].map(x => x.getBoundingClientRect().bottom));
+      if (frame.getBoundingClientRect().top - roof < 20) shield.classList.add("xbTagIn");
       const holds = isSection(itemOf(id)) || (raw().widgets[id] && heldSlots(raw().widgets[id]).length > 0);
       const described = [fixed ? "xbMoveHow" : "", holds ? "xbHoldHow" : ""].filter(Boolean).join(" ");
       if (described) shield.setAttribute("aria-describedby", described);
       if (holds) shield.title = t("Press it twice to edit what it holds");
-      // Widgets with no surface of their own have an edge while designing (third ux review, WCAG 1.4.11).
-      if (EDGED.has(frame.dataset.kind)) shield.classList.add("xbEdge");
+      // A widget shows its edge while designing, unless it draws its own (third ux review, WCAG 1.4.11).
+      if (!OWN_EDGE.has(frame.dataset.kind)) shield.classList.add("xbEdge");
       frame.appendChild(shield);
       if (id === chosen) {
         frame.classList.add("xbChosen");
@@ -887,6 +892,11 @@
    * `inert` is not used, as it would take a row's nested shields with it.
    */
   function muteInner() {
+    // A widget's own content, where nothing in it is chosen on the canvas, is inert: that also takes out what no
+    // selector finds — a scrolling body, which Chrome gives the keyboard with no tabindex (a table's, 2026-12-21).
+    for (const part of $("xbApp").querySelectorAll(".xbWidget > :not(.xbShield, .xbTools, .xbHandle)")) {
+      if (!part.inert && !part.querySelector(".xbWidget, .xbShield, .xbPlaceShield, .xbBandShield")) part.inert = true;
+    }
     for (const el of $("xbApp").querySelectorAll(".xbWidget a[href], .xbWidget button, .xbWidget input, .xbWidget select, .xbWidget textarea, .xbWidget iframe, .xbWidget [tabindex]")) {
       if (el.closest(".xbShield, .xbTools, .xbHandle, .xbBandShield, .xbPlaceShield") || el.tabIndex === -1) continue;
       el.tabIndex = -1;
