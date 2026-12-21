@@ -292,11 +292,13 @@
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
     "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
-    "common/login", "common/language-switcher", "common/theme-mode",
+    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
   const ICON = Object.freeze({
+    timeline: '<path d="M3 16h18M6 13v6M12 13v6M18 13v6"/><circle cx="12" cy="7" r="3"/><path d="M12 5.5V7l1 1"/>',
+    datefilter: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 14h4l-2 3"/>',
     login: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
     language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     thememode: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
@@ -366,7 +368,7 @@
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
       "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey",
-      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode",
+      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode", "common/timeline": "timeline", "common/date-filter": "datefilter",
       "layout/fixed": "fixedpanel", "layout/row": "row", "layout/column": "column", "layout/sidebar": "sidebar", "layout/grid": "grid", "layout/flowrow": "flowrow", "layout/accordion": "accordion" };
     return ICON[by[kind]] || ICON.widget;
   }
@@ -439,7 +441,7 @@
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
     "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
-    "common/login", "common/language-switcher", "common/theme-mode"]);
+    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -765,6 +767,236 @@
         join: String(expr.logicalOperator).toUpperCase() === "OR" ? "OR" : "AND", asks,
         title: str(q.resultTitleExpression), fields: Array.isArray(q.resultDisplayFields) ? q.resultDisplayFields.filter(f => typeof f === "string") : [] };
     }).filter(Boolean);
+  }
+
+  // ----------------------------------------------------------------------------------------------- time
+
+  const TIME_UNIT_MS = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5 };
+  const ESRI_TIME_UNITS = { esriTimeUnitsSeconds: "second", esriTimeUnitsMinutes: "minute", esriTimeUnitsHours: "hour", esriTimeUnitsDays: "day",
+    esriTimeUnitsWeeks: "week", esriTimeUnitsMonths: "month", esriTimeUnitsYears: "year", esriTimeUnitsDecades: "decade", esriTimeUnitsCenturies: "century" };
+  const okAccuracy = a => !!TIME_UNIT_MS[a] || a === "month" || a === "year";
+  /** Milliseconds between two of a Timeline's frames, by `speed` (format §5.28); the survey's commonest when absent. */
+  const TIME_SPEEDS = Object.freeze({ SLOWEST: 4000, SLOW: 2500, MEDIUM: 1500, FAST: 1000, FASTEST: 500 });
+
+  /** A time moved by a number of units, months and years as the calendar counts them (UTC). */
+  function timeAdd(ms, val, unit) {
+    const n = Number(val) || 0;
+    const u = ESRI_TIME_UNITS[unit] || unit;
+    if (u === "month" || u === "year" || u === "decade" || u === "century") {
+      const months = n * ({ month: 1, year: 12, decade: 120, century: 1200 })[u];
+      const d = new Date(ms);
+      d.setUTCMonth(d.getUTCMonth() + months);
+      return d.getTime();
+    }
+    return ms + n * (TIME_UNIT_MS[u] || TIME_UNIT_MS.day);
+  }
+
+  /**
+   * A Timeline's settings (format §5.28): its own `timeSettings`, unless it honours the web map's time slider or has
+   * none, when the web map's `widgets.timeSlider.properties` give them. Values the survey writes are kept as written.
+   */
+  function timelineOptions(widget, webMap = null) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const own = isObject(c.timeSettings) ? c.timeSettings : null;
+    const slider = isObject(webMap) && isObject(webMap.widgets) && isObject(webMap.widgets.timeSlider) && isObject(webMap.widgets.timeSlider.properties)
+      ? webMap.widgets.timeSlider.properties : null;
+    const out = {
+      source: String(c.dataSourceType || "WEB_MAP").toUpperCase() === "FEATURE_LAYER" ? "FEATURE_LAYER" : "WEB_MAP",
+      play: c.enablePlayControl !== false, autoPlay: c.autoPlay === true, loop: c.LoopContinuously === true,
+      // Filtering is on unless the widget says it is not (90 of 107 say nothing; INFERRED (ddd)).
+      filter: c.applyFilteringByDefault !== false,
+      accuracy: c.enableDisplayAccuracy !== false && okAccuracy(c.displayAccuracy) ? c.displayAccuracy : "",
+      start: { value: "MIN" }, end: { value: "MAX" }, step: null, count: null, strategy: "CURRENT", speed: TIME_SPEEDS.MEDIUM, at: null,
+    };
+    if (own && !(c.honorTimeSettings === true && slider)) {
+      if (isObject(own.startTime)) out.start = own.startTime;
+      if (isObject(own.endTime)) out.end = own.endTime;
+      if (isObject(own.stepLength) && Number(own.stepLength.val) > 0) out.step = { val: Number(own.stepLength.val), unit: String(own.stepLength.unit || "day") };
+      if (Number(own.dividedCount) > 0) out.count = Math.min(1000, Math.round(Number(own.dividedCount)));
+      out.strategy = own.timeDisplayStrategy === "CUMULATIVE" ? "CUMULATIVE" : own.timeDisplayStrategy === "INSTANT" ? "INSTANT" : "CURRENT";
+      out.speed = TIME_SPEEDS[own.speed] || TIME_SPEEDS.MEDIUM;
+      if (!out.accuracy && okAccuracy(own.accuracy)) out.accuracy = own.accuracy;
+    } else if (slider) {
+      if (Number.isFinite(Number(slider.startTime))) out.start = { value: Number(slider.startTime) };
+      if (Number.isFinite(Number(slider.endTime))) out.end = { value: Number(slider.endTime) };
+      const iv = isObject(slider.timeStopInterval) ? slider.timeStopInterval : null;
+      if (iv && Number(iv.interval) > 0 && ESRI_TIME_UNITS[iv.units]) out.step = { val: Number(iv.interval), unit: ESRI_TIME_UNITS[iv.units] };
+      else if (Number(slider.numberOfStops) > 1) out.count = Math.min(1000, Math.round(Number(slider.numberOfStops)) - 1);
+      out.strategy = Number(slider.thumbCount) === 1 ? "INSTANT" : "CURRENT";
+      if (Number(slider.thumbMovingRate) >= 100) out.speed = Math.min(10000, Number(slider.thumbMovingRate));
+      if (Array.isArray(slider.currentTimeExtent) && Number.isFinite(Number(slider.currentTimeExtent[0]))) out.at = Number(slider.currentTimeExtent[0]);
+    }
+    if (!out.step && !out.count) out.count = 10;
+    return out;
+  }
+
+  /**
+   * One end of a Timeline's span as a time (format §5.28): a number is itself; `MIN` and `MAX` the layers' own extent;
+   * `NOW` this moment and `TODAY` the start of this day (UTC), each moved by its `offset`.
+   */
+  function timeBound(spec, extent, now = Date.now()) {
+    const v = isObject(spec) ? spec.value : spec;
+    let ms;
+    if (Number.isFinite(Number(v)) && v !== null && v !== "") ms = Number(v);
+    else if (v === "MIN") ms = extent ? extent[0] : null;
+    else if (v === "MAX") ms = extent ? extent[1] : null;
+    else if (v === "NOW") ms = now;
+    else if (v === "TODAY") { const d = new Date(now); ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+    else ms = null;
+    const off = isObject(spec) && isObject(spec.offset) ? spec.offset : null;
+    return ms !== null && off ? timeAdd(ms, off.val, off.unit) : ms;
+  }
+
+  /** The instants a Timeline stops at, from its start to its end: by its step, else in `count` equal parts. At most 1,001. */
+  function timeStops(start, end, o) {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return Number.isFinite(start) ? [start] : [];
+    const out = [start];
+    if (o.step) {
+      let t = start;
+      while (out.length <= 1000) { t = timeAdd(t, o.step.val, o.step.unit); if (t >= end) break; out.push(t); }
+    } else {
+      const n = Math.max(1, o.count || 10);
+      for (let i = 1; i < n; i++) out.push(start + ((end - start) * i) / n);
+    }
+    out.push(end);
+    return out;
+  }
+
+  /** The time shown at stop `i`: `CURRENT` the step from it to the next, `CUMULATIVE` from the start to the next, `INSTANT` the stop alone. */
+  function timeWindow(stops, i, strategy) {
+    const k = clampTo(Math.round(Number(i) || 0), 0, Math.max(0, stops.length - 2));
+    if (strategy === "INSTANT") return [stops[k], stops[k]];
+    return [strategy === "CUMULATIVE" ? stops[0] : stops[k], stops[Math.min(k + 1, stops.length - 1)]];
+  }
+
+  const sqlTime = ms => `TIMESTAMP '${new Date(ms).toISOString().slice(0, 19).replace("T", " ")}'`;
+
+  /**
+   * The SQL keeping a layer's features in a time (format §5.28): with a start and an end field, those whose span meets
+   * it; with a start alone, those inside it. "" when the layer has no time field. A field name that is not one throws.
+   */
+  function timeWhere(timeInfo, lo, hi, closedEnd = true) {
+    const ti = isObject(timeInfo) ? timeInfo : {};
+    const name = f => { if (!/^[\p{L}_][\p{L}\p{N}_]*$/u.test(String(f))) throw new Error(`"${f}" is not a field name.`); return String(f); };
+    if (!ti.startTimeField || !Number.isFinite(lo) || !Number.isFinite(hi)) return "";
+    const s = name(ti.startTimeField);
+    if (ti.endTimeField) {
+      const e = name(ti.endTimeField);
+      return `${s} ${closedEnd ? "<=" : "<"} ${sqlTime(hi)} AND (${e} >= ${sqlTime(lo)} OR ${e} IS NULL)`;
+    }
+    // A step's end is the next one's start: open, so a feature at it is in one step only, unless it is the last.
+    return lo === hi ? `${s} = ${sqlTime(lo)}` : `${s} >= ${sqlTime(lo)} AND ${s} ${closedEnd ? "<=" : "<"} ${sqlTime(hi)}`;
+  }
+
+  /**
+   * A Date Filter's settings (format §5.29): one day or a range of days, whether a choice filters at once or waits for
+   * Apply, and the day or days it opens on — `defaultDay` is `"TODAY"`, a `YYYY-MM-DD` day, or for a range a pair of
+   * them, `""` leaving that end open. Today is the reader's own day.
+   */
+  function dateFilterOptions(widget, now = Date.now()) {
+    const c = isObject(widget) && isObject(widget.config) ? widget.config : {};
+    const range = c.selectionMode === "RANGE";
+    const d = new Date(now);
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const day = v => (v === "TODAY" ? today : typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+    const dd = c.defaultDay;
+    return { range, inline: c.filterStyle === "INLINE", auto: c.autoApply !== false,
+      from: day(range ? (Array.isArray(dd) ? dd[0] : "") : dd), to: range ? day(Array.isArray(dd) ? dd[1] : "") : "" };
+  }
+
+  /**
+   * A Date Filter's layers (format §5.29): each its data source and its start and end fields — from the widget's own
+   * `layerConfigList` when it was given its layers, or from each map's in `mapViewConfigList` when it follows maps.
+   */
+  function dateFilterLayers(widget) {
+    const c = isObject(widget) && isObject(widget.config) ? widget.config : {};
+    const lists = c.addSourceByData === false && isObject(c.mapViewConfigList)
+      ? Object.values(c.mapViewConfigList).map(v => (isObject(v) && Array.isArray(v.layerConfigList) ? v.layerConfigList : []))
+      : [Array.isArray(c.layerConfigList) ? c.layerConfigList : []];
+    const out = [];
+    for (const l of lists.flat()) {
+      if (!isObject(l) || !isObject(l.useDataSource) || typeof l.startField !== "string" || !l.startField) continue;
+      const ds = l.useDataSource.mainDataSourceId || l.useDataSource.dataSourceId;
+      if (!ds || out.some(x => x.ds === ds)) continue;
+      out.push({ ds, use: l.useDataSource, start: l.startField, end: typeof l.endField === "string" && l.endField ? l.endField : null });
+    }
+    return out;
+  }
+
+  /**
+   * The SQL keeping a layer's features on the days chosen (format §5.29): a day is from its midnight to the next, in
+   * UTC as the layers' times are (INFERRED (eee)); `from` or `to` may be "" for an open end. With an end field, the
+   * features whose span meets the days; "" when no day is chosen. A field name that is not one throws.
+   */
+  function dateWhere(layer, from, to) {
+    const name = f => { if (!/^[\p{L}_][\p{L}\p{N}_]*$/u.test(String(f))) throw new Error(`"${f}" is not a field name.`); return String(f); };
+    const at = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN);
+    const lo = at(from), hi = at(to || "") + 864e5;
+    const hiDay = Number.isFinite(hi) ? hi : (to === undefined || to === null) && Number.isFinite(lo) ? lo + 864e5 : NaN;
+    if (!isObject(layer) || !layer.start || (!Number.isFinite(lo) && !Number.isFinite(hiDay))) return "";
+    const s = name(layer.start), parts = [];
+    if (layer.end) {
+      const e = name(layer.end);
+      if (Number.isFinite(hiDay)) parts.push(`${s} < ${sqlTime(hiDay)}`);
+      if (Number.isFinite(lo)) parts.push(`(${e} >= ${sqlTime(lo)} OR ${e} IS NULL)`);
+    } else {
+      if (Number.isFinite(lo)) parts.push(`${s} >= ${sqlTime(lo)}`);
+      if (Number.isFinite(hiDay)) parts.push(`${s} < ${sqlTime(hiDay)}`);
+    }
+    return parts.join(" AND ");
+  }
+
+  /** A time put back to the start of its unit in UTC: the day's midnight, the month's first, the week's Monday. */
+  function timeFloor(ms, unit) {
+    const d = new Date(ms);
+    const u = String(unit || "").replace(/^esriTimeUnits/, "").toLowerCase().replace(/s$/, "");
+    if (u === "year") return Date.UTC(d.getUTCFullYear(), 0, 1);
+    if (u === "month") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+    const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    if (u === "day") return day;
+    if (u === "week") return day - ((d.getUTCDay() + 6) % 7) * 864e5;
+    if (u === "hour") return Math.floor(ms / 36e5) * 36e5;
+    if (u === "minute") return Math.floor(ms / 6e4) * 6e4;
+    return ms;
+  }
+
+  /** The union of layers' `timeInfo.timeExtent`s, or null. */
+  function timeExtentOf(infos) {
+    let lo = Infinity, hi = -Infinity;
+    for (const ti of infos) {
+      const x = isObject(ti) && Array.isArray(ti.timeExtent) ? ti.timeExtent.map(Number) : [];
+      if (x.length === 2 && x.every(Number.isFinite)) { lo = Math.min(lo, x[0]); hi = Math.max(hi, x[1]); }
+    }
+    return lo <= hi ? [lo, hi] : null;
+  }
+
+  /** A time as a reader reads it, to the accuracy the widget asks (`year` … `second`), in a language; UTC, as the data is. */
+  function timeText(ms, accuracy, lang) {
+    try { return new Intl.DateTimeFormat(lang || undefined, timeFormat(accuracy)).format(new Date(ms)); } catch { return new Date(ms).toISOString(); }
+  }
+
+  function timeFormat(accuracy) {
+    const o = { timeZone: "UTC", year: "numeric" };
+    const a = accuracy || "minute";
+    if (a !== "year") o.month = "short";
+    if (!["year", "month"].includes(a)) o.day = "numeric";
+    if (["hour", "minute", "second"].includes(a)) { o.hour = "2-digit"; o.minute = "2-digit"; }
+    if (a === "second") o.second = "2-digit";
+    return o;
+  }
+
+  /**
+   * A span as a reader reads it: both ends in the language's own range ("12–13 Aug 2025"), one time when both fall on
+   * the same one at that accuracy. Not "{0} to {1}": a word between two dates is English in every other language, and
+   * turns an Arabic line's direction around it (ux review of §5.35 step 3).
+   */
+  function timeRangeText(lo, hi, accuracy, lang) {
+    try {
+      const f = new Intl.DateTimeFormat(lang || undefined, timeFormat(accuracy));
+      if (typeof f.formatRange === "function") return f.formatRange(new Date(lo), new Date(hi));
+      const a = f.format(new Date(lo)), b = f.format(new Date(hi));
+      return a === b ? a : `${a} – ${b}`;
+    } catch { return `${new Date(lo).toISOString()} – ${new Date(hi).toISOString()}`; }
   }
 
   // ----------------------------------------------------------------------------------------- translations
@@ -2103,6 +2335,31 @@
           events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
       }
     }
+    // A Timeline on its own layers (not a web map's): one source a layer, filtering what reads it (ADR-361 §5.35 step 3).
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || kindOf(w.uri) !== "common/timeline") continue;
+      if (timelineOptions(w).source !== "FEATURE_LAYER") continue;
+      for (const use of Array.isArray(w.useDataSources) ? w.useDataSources : []) {
+        const ds = use && (use.mainDataSourceId || use.dataSourceId);
+        if (!ds) continue;
+        const targets = layerTargets(model, use);
+        const sid = `xbt:${id}:${ds}`;
+        filters.set(sid, { widgetId: id, targets });
+        if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
+          events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
+      }
+    }
+    // A Date Filter: one source a layer, as a Filter widget's, filtering every map layer and widget reading it (§5.29).
+    for (const [id, w] of Object.entries(model.widgets)) {
+      if (!isObject(w) || kindOf(w.uri) !== "common/date-filter") continue;
+      for (const l of dateFilterLayers(w)) {
+        const targets = layerTargets(model, l.use);
+        const sid = `xbd:${id}:${l.ds}`;
+        filters.set(sid, { widgetId: id, targets });
+        if (targets.length) widgets.push({ type: "xbFilter", id: sid, name: typeof w.label === "string" ? w.label : "",
+          events: [{ type: "selectionChanged", actions: [{ type: "filter", targets }] }] });
+      }
+    }
     const raw = {
       version: "4.30.0", authoringApp: "graticula-experience", timeZone: "system",
       desktopView: { type: "desktop", widgets,
@@ -2582,6 +2839,8 @@
 
   const api = {
     languagesOf, translationPath, translated, translatableTexts, readerLocale, LOCALE,
+    timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
+    dateFilterOptions, dateFilterLayers, dateWhere, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,

@@ -1271,3 +1271,85 @@ test("Login, Language Switcher and Theme Mode Switcher are drawn, with icons and
   assert.equal(X.kindName("common/theme-mode"), "Theme mode switcher");
   assert.equal(X.kindName("common/language-switcher"), "Language switcher");
 });
+
+test("a timeline's time: its settings, its span, its steps and the SQL of a step (format §5.28)", () => {
+  const own = X.timelineOptions({ config: { dataSourceType: "FEATURE_LAYER", applyFilteringByDefault: false, displayAccuracy: "day",
+    timeSettings: { startTime: { value: "MIN" }, endTime: { value: "MAX" }, timeDisplayStrategy: "CUMULATIVE", stepLength: { val: 10, unit: "day" }, speed: "FAST" } } });
+  assert.deepEqual([own.source, own.filter, own.strategy, own.speed, own.accuracy], ["FEATURE_LAYER", false, "CUMULATIVE", 1000, "day"]);
+  const ext = [Date.UTC(2026, 0, 1), Date.UTC(2026, 1, 1)];
+  const stops = X.timeStops(X.timeBound(own.start, ext), X.timeBound(own.end, ext), own);
+  assert.deepEqual(stops.map(x => new Date(x).toISOString().slice(0, 10)), ["2026-01-01", "2026-01-11", "2026-01-21", "2026-01-31", "2026-02-01"]);
+  assert.deepEqual(X.timeWindow(stops, 2, "CUMULATIVE"), [stops[0], stops[3]]);
+  assert.deepEqual(X.timeWindow(stops, 2, "CURRENT"), [stops[2], stops[3]]);
+  assert.deepEqual(X.timeWindow(stops, 99, "CURRENT"), [stops[3], stops[4]]);
+  assert.equal(X.timeWhere({ startTimeField: "t" }, stops[0], stops[1], false), "t >= TIMESTAMP '2026-01-01 00:00:00' AND t < TIMESTAMP '2026-01-11 00:00:00'");
+  assert.equal(X.timeWhere({ startTimeField: "s", endTimeField: "e" }, stops[0], stops[1]), "s <= TIMESTAMP '2026-01-11 00:00:00' AND (e >= TIMESTAMP '2026-01-01 00:00:00' OR e IS NULL)");
+  assert.equal(X.timeWhere({}, 1, 2), "");
+  assert.throws(() => X.timeWhere({ startTimeField: "t; drop" }, 1, 2));
+  // TODAY is the start of this day, moved by its offset; a month is the calendar's.
+  const now = Date.UTC(2026, 11, 21, 15, 30);
+  assert.equal(X.timeBound({ value: "TODAY", offset: { val: -1, unit: "day" } }, null, now), Date.UTC(2026, 11, 20));
+  assert.equal(X.timeBound({ value: "NOW" }, null, now), now);
+  assert.equal(X.timeAdd(Date.UTC(2026, 0, 15), 1, "month"), Date.UTC(2026, 1, 15));
+  assert.equal(X.timeAdd(0, 2, "esriTimeUnitsHours"), 72e5);
+  // The web map's time slider, when the widget honours it.
+  const wm = X.timelineOptions({ config: { honorTimeSettings: true, timeSettings: { stepLength: { val: 5, unit: "day" } } } },
+    { widgets: { timeSlider: { properties: { startTime: 10, endTime: 20, thumbCount: 1, thumbMovingRate: 2000, timeStopInterval: { interval: 1, units: "esriTimeUnitsHours" } } } } });
+  assert.deepEqual([wm.start.value, wm.end.value, wm.step.unit, wm.strategy, wm.speed], [10, 20, "hour", "INSTANT", 2000]);
+  assert.equal(X.timelineOptions({ config: {} }).count, 10);
+  assert.deepEqual(X.timeExtentOf([{ timeExtent: [5, 9] }, { timeExtent: [1, 7] }, {}]), [1, 9]);
+  assert.equal(X.timeStops(1000, 1000, own).length, 1);
+  assert.ok(X.timeStops(0, 1e15, { step: { val: 1, unit: "second" } }).length <= 1002);
+});
+
+test("a date filter's days, its layers by either route, and the SQL of a day or a range (format §5.29)", () => {
+  const now = new Date(2026, 11, 21, 15).getTime();
+  assert.deepEqual(X.dateFilterOptions({ config: { selectionMode: "SINGLE", defaultDay: "TODAY" } }, now), { range: false, inline: false, auto: true, from: "2026-12-21", to: "" });
+  assert.deepEqual(X.dateFilterOptions({ config: { selectionMode: "RANGE", filterStyle: "INLINE", autoApply: false, defaultDay: ["2024-01-01", "TODAY"] } }, now),
+    { range: true, inline: true, auto: false, from: "2024-01-01", to: "2026-12-21" });
+  assert.deepEqual(X.dateFilterOptions({ config: { selectionMode: "RANGE", defaultDay: ["", ""] } }, now).from, "");
+  assert.equal(X.dateFilterOptions({ config: { defaultDay: "not a day" } }, now).from, "");
+  const use = id => ({ dataSourceId: id, mainDataSourceId: id, rootDataSourceId: "dataSource_1" });
+  const own = X.dateFilterLayers({ config: { addSourceByData: true, layerConfigList: [{ useDataSource: use("dataSource_1-0"), startField: "Fecha", endField: null }, { useDataSource: use("dataSource_1-1") }] } });
+  assert.deepEqual(own.map(l => [l.ds, l.start, l.end]), [["dataSource_1-0", "Fecha", null]]);
+  const maps = X.dateFilterLayers({ config: { addSourceByData: false, mapViewConfigList: { "widget_1-dataSource_1": { layerConfigList: [{ useDataSource: use("dataSource_1-a"), startField: "s", endField: "e" }] } } } });
+  assert.deepEqual(maps.map(l => [l.ds, l.start, l.end]), [["dataSource_1-a", "s", "e"]]);
+  assert.equal(X.dateWhere({ start: "t" }, "2025-08-13"), "t >= TIMESTAMP '2025-08-13 00:00:00' AND t < TIMESTAMP '2025-08-14 00:00:00'");
+  assert.equal(X.dateWhere({ start: "t" }, "2025-08-13", "2025-08-15"), "t >= TIMESTAMP '2025-08-13 00:00:00' AND t < TIMESTAMP '2025-08-16 00:00:00'");
+  assert.equal(X.dateWhere({ start: "t" }, "", "2025-08-15"), "t < TIMESTAMP '2025-08-16 00:00:00'");
+  assert.equal(X.dateWhere({ start: "t" }, "2025-08-13", ""), "t >= TIMESTAMP '2025-08-13 00:00:00'");
+  assert.equal(X.dateWhere({ start: "s", end: "e" }, "2025-08-13"), "s < TIMESTAMP '2025-08-14 00:00:00' AND (e >= TIMESTAMP '2025-08-13 00:00:00' OR e IS NULL)");
+  assert.equal(X.dateWhere({ start: "t" }, "", ""), "");
+  assert.equal(X.dateWhere({ start: "t" }, ""), "");
+  assert.throws(() => X.dateWhere({ start: "t or 1=1" }, "2025-08-13"));
+});
+
+test("a date filter's layers are sources filtering the map layer and the widgets reading them", () => {
+  const raw = { dataSources: { dataSource_1: { id: "dataSource_1", type: "WEB_MAP", itemId: "wm1" } },
+    widgets: {
+      widget_1: { id: "widget_1", uri: "widgets/arcgis/arcgis-map/", useDataSources: [{ dataSourceId: "dataSource_1" }], config: { initialMapDataSourceID: "dataSource_1" } },
+      widget_2: { id: "widget_2", uri: "widgets/common/date-filter/", config: { addSourceByData: true, selectionMode: "SINGLE", autoApply: true,
+        layerConfigList: [{ useDataSource: { dataSourceId: "dataSource_1-obs", mainDataSourceId: "dataSource_1-obs", rootDataSourceId: "dataSource_1" }, startField: "observed", endField: null }] } } },
+    pages: { page_1: { id: "page_1", layout: {} } }, layouts: {} };
+  const d = X.toDashboard(X.read(raw));
+  const f = d.raw.desktopView.widgets.find(w => w.id === "xbd:widget_2:dataSource_1-obs");
+  assert.ok(f && f.type === "xbFilter");
+  assert.deepEqual(f.events[0].actions[0].targets, [{ targetId: "widget_1#obs", by: "whereClause" }]);
+});
+
+test("a span is written in the language's own range, one date when both ends fall on it", () => {
+  const a = Date.UTC(2025, 7, 12, 12), b = Date.UTC(2025, 7, 13, 11, 59);
+  assert.ok(!/ to /.test(X.timeRangeText(a, b, "day", "tr")));
+  assert.equal(X.timeRangeText(Date.UTC(2025, 7, 12), Date.UTC(2025, 7, 12, 23), "day", "en"), X.timeText(Date.UTC(2025, 7, 12), "day", "en"));
+  assert.match(X.timeRangeText(a, b, "day", "en"), /12.+13/);
+});
+
+test("a time put back to the start of its unit, in UTC", () => {
+  const t0 = Date.UTC(2025, 7, 13, 12, 34, 56); // a Wednesday
+  assert.equal(X.timeFloor(t0, "day"), Date.UTC(2025, 7, 13));
+  assert.equal(X.timeFloor(t0, "esriTimeUnitsMonths"), Date.UTC(2025, 7, 1));
+  assert.equal(X.timeFloor(t0, "year"), Date.UTC(2025, 0, 1));
+  assert.equal(X.timeFloor(t0, "week"), Date.UTC(2025, 7, 11));
+  assert.equal(X.timeFloor(t0, "hour"), Date.UTC(2025, 7, 13, 12));
+  assert.equal(X.timeFloor(t0, "second"), t0);
+});

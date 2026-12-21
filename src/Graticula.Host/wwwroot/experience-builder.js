@@ -96,13 +96,15 @@
       { kind: "common/filter", name: "Filter", icon: "filter", w: 22, h: 20 },
       { kind: "arcgis/feature-info", name: "Feature info", icon: "info", w: 25, h: 40 },
       { kind: "arcgis/query", name: "Query", icon: "query", w: 26, h: 55 },
+      { kind: "common/timeline", name: "Timeline", icon: "timeline", w: 50, h: 18 },
+      { kind: "common/date-filter", name: "Date filter", icon: "datefilter", w: 26, h: 22 },
       { kind: "survey123", name: "Survey123", icon: "survey", w: 30, h: 70 },
     ] },
   ];
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar", "layout/grid", "layout/flowrow", "layout/accordion"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -207,6 +209,10 @@
       case "common/login": return { functionConfig: { quickStyleMode: "DEFAULT" } };
       case "common/language-switcher": return { type: "dropdown", useIcon: true };
       case "common/theme-mode": return {};
+      // The web map's own time settings, as 57 of the survey's 107 timelines take them (format §5.28).
+      case "common/date-filter": return { addSourceByData: true, filterStyle: "INPUT", selectionMode: "SINGLE", autoApply: true, defaultDay: null, layerConfigList: [] };
+      case "common/timeline": return { dataSourceType: "WEB_MAP", honorTimeSettings: true, timeStyle: "CLASSIC", enablePlayControl: true,
+        autoPlay: false, LoopContinuously: false, timeSettings: null };
       default: return {};
     }
   }
@@ -592,6 +598,20 @@
     $("xbSizes").addEventListener("click", e => { const b = e.target.closest("[data-size]"); if (b) editSize(b.dataset.size); });
     $("xbUndo").addEventListener("click", undo);
     $("xbSave").addEventListener("click", () => save());
+    // Preview opens what is saved. With changes not saved yet it saves them first, as Experience Builder keeps its
+    // draft saved as it goes: the owner pressed Preview on 2026-12-21 and was shown an empty experience. The tab is
+    // opened within the click, so no pop-up blocker stops it, and is sent to the preview once the draft is saved.
+    $("xbPreview").addEventListener("click", async e => {
+      if (!dirty) return;
+      e.preventDefault();
+      const href = $("xbPreview").href;
+      const win = window.open("about:blank", "_blank");
+      if (await save(true)) {
+        tell("Saved as a draft, and opened in Preview.");
+        if (win) { try { win.opener = null; } catch { /* already its own */ } win.location.href = href; }
+        else window.open(href, "_blank", "noopener");
+      } else if (win) win.close();
+    });
     $("xbPublish").addEventListener("click", publish);
     insert.addEventListener("pointerdown", startInsertDrag);
     insert.addEventListener("click", e => {
@@ -1270,6 +1290,8 @@
           `<p class="xbHint" data-add-curated><span translate="no" dir="auto">${h(x.customLabel || t("Curated"))}</span> — ${h(t("a curated search, kept as it came"))}</p>`).join("")}<p class="xbHint" id="xbAdScopesHint">${h(curated.length ? t("My content, My groups and My organization need the reader to be signed in.") : t("At least one stays offered. My content, My groups and My organization need the reader to be signed in."))}</p></fieldset>`
         + field("xbSetAdEmpty", "Text before anything is added", `<input id="xbSetAdEmpty" type="text" dir="auto" maxlength="200" value="${h(c.placeholderText || "")}" placeholder="${h(t("Nothing has been added yet."))}">`, "Left empty, readers see “Nothing has been added yet.”")
         + `<p class="xbHint">${h(t("What a reader adds is drawn on this page's map for that visit and is not saved. Only layers and files of this server, and files from the reader's computer, can be added."))}</p>`;
+    } else if (kind === "common/date-filter") {
+      body += dateFilterFields(c);
     } else if (kind === "arcgis/arcgis-map") {
       body += field("xbSetMap", "Web map", `<select id="xbSetMap"><option value="">${h(t("Loading the web maps…"))}</option></select>`)
         + `<div class="xbField"><label><input id="xbSetZoom" type="checkbox"${c.toolConfig && c.toolConfig.canZoom === false ? "" : " checked"}> ${h(t("Zoom buttons"))}</label></div>`;
@@ -1279,6 +1301,7 @@
       body += maps.length
         ? field("xbSetFollow", "Map", `<select id="xbSetFollow">${options([["", t("None")], ...maps.map(m => [m.id, labelOf(m)])], now)}</select>`)
         : `<p class="xbHint">${h(t("Add a map first: this widget shows what a map holds."))}</p>`;
+      if (kind === "common/timeline") body += timelineFields(c);
       if (kind === "arcgis/measurement") {
         const o = X.measureOptions(w);
         const lengths = [["metric", t("Metric")], ["imperial", t("Imperial")], ["meters", t("Meters")], ["kilometers", t("Kilometers")], ["feet", t("Feet")],
@@ -1300,7 +1323,7 @@
           + field("xbSetNmPrompt", "Prompt", `<input id="xbSetNmPrompt" type="text" dir="auto" maxlength="300" value="${h(o.prompt)}">`, "Shown above the search buttons.")
           + field("xbSetNmDist", "Distance", `<input id="xbSetNmDist" type="number" min="0" step="any" value="${o.distance || ""}">`, "How far from the location to search.")
           + `<p class="xbFieldError" id="xbSetNmDistErr" hidden></p>`
-          + field("xbSetNmUnit", "Unit", `<select id="xbSetNmUnit">${options(Object.keys(unitName).map(u => [u, t(unitName[u])]), o.unit)}</select>`)
+          + field("xbSetNmUnit", "Distance unit", `<select id="xbSetNmUnit">${options(Object.keys(unitName).map(u => [u, t(unitName[u])]), o.unit)}</select>`)
           + `<label class="xbCheck"><input id="xbSetNmChange" type="checkbox"${o.changeDistance ? " checked" : ""}> ${h(t("The reader can change the distance"))}</label>`
           + `<label class="xbCheck"><input id="xbSetNmArea" type="checkbox"${o.area ? " checked" : ""}> ${h(t("Offer a search of the map's area"))}</label>`
           + field("xbSetNmNone", "When nothing is found", `<input id="xbSetNmNone" type="text" dir="auto" maxlength="200" value="${h(o.noResults)}" placeholder="${h(t("No results found."))}">`)
@@ -1743,12 +1766,15 @@
         changed("");
       });
       on("xbSetAdEmpty", "change", el => { c.placeholderText = el.value.trim(); });
+    } else if (kind === "common/date-filter") {
+      wireDateFilter(w, on);
     } else if (kind === "arcgis/arcgis-map") {
       fillWebMaps(w);
       on("xbSetMap", "change", el => setWebMap(w, el.value, el.selectedOptions[0] ? el.selectedOptions[0].textContent : ""));
       on("xbSetZoom", "change", el => { c.toolConfig = { ...(c.toolConfig || {}), canZoom: el.checked }; });
     } else if (FOLLOWS_MAP.has(kind)) {
       on("xbSetFollow", "change", el => { w.useMapWidgetIds = el.value ? [el.value] : []; });
+      if (kind === "common/timeline") wireTimeline(w, on);
       // Near Me's layers are the followed map's: another map lists its own.
       if (kind === "arcgis/near-me" || kind === "arcgis/swipe" || kind === "common/edit" || kind === "arcgis/elevation-profile") $("xbSetFollow")?.addEventListener("change", () => { drawSettings(); $("xbSetFollow")?.focus(); });
     } else if (READS_LAYER.has(kind)) {
@@ -2686,6 +2712,151 @@
     fieldEl.addEventListener("change", () => { fillConds(cond.value); write(); });
     cond.addEventListener("change", () => { fillConds(cond.value); write(); });
     for (const el of [list, lbl, hint, title, name]) el.addEventListener("change", write);
+  }
+
+  // ------------------------------------------------------------------------------------------- the timeline
+
+  const TL_UNITS = [["minute", "Minutes"], ["hour", "Hours"], ["day", "Days"], ["week", "Weeks"], ["month", "Months"], ["year", "Years"]];
+  const TL_SPEEDS = [["SLOWEST", "Slowest"], ["SLOW", "Slow"], ["MEDIUM", "Medium"], ["FAST", "Fast"], ["FASTEST", "Fastest"]];
+  const TL_ACCURACY = [["", "Same as the step"], ["year", "Years"], ["month", "Months"], ["day", "Days"], ["hour", "Hours"], ["minute", "Minutes"], ["second", "Seconds"]];
+
+  /**
+   * A Timeline's settings (ADR-361 §5.35 step 3, format §5.28): the web map's own time settings, or its own — the span
+   * from the layers' first time to their last, a step, and whether each step shows its own time or all time up to it.
+   */
+  function timelineFields(c) {
+    const own = c.honorTimeSettings !== true && isObject(c.timeSettings);
+    const ts = isObject(c.timeSettings) ? c.timeSettings : {};
+    const step = isObject(ts.stepLength) ? ts.stepLength : { val: 1, unit: "day" };
+    const units = TL_UNITS.map(([v, l]) => [v, t(l)]);
+    return `<fieldset class="xbWhen"><legend>${h(t("Time settings"))}</legend>`
+      + `<label class="xbCheck"><input id="xbSetTlHonor" type="checkbox"${own ? "" : " checked"} aria-describedby="xbSetTlHonor-hint"> ${h(t("Use the web map's time settings"))}</label>`
+      + `<p class="xbHint" id="xbSetTlHonor-hint">${h(t("Uses the steps and speed set on the web map's time slider. If it has none: ten equal steps across the layers' time."))}</p>`
+      + `<div id="xbTlOwn"${own ? "" : " hidden"}>`
+      + `<div class="xbTlStepRow">` + field("xbSetTlStep", "Step length", `<input id="xbSetTlStep" type="number" min="1" max="1000" step="1" value="${h(Number(step.val) || 1)}">`)
+      + field("xbSetTlUnit", "Step unit", `<select id="xbSetTlUnit">${options(units, TL_UNITS.some(([v]) => v === step.unit) ? step.unit : "day")}</select>`) + `</div>`
+      + field("xbSetTlShow", "Each step shows", `<select id="xbSetTlShow">${options([["CURRENT", t("Only that step")], ["CUMULATIVE", t("Everything up to that step")]], ts.timeDisplayStrategy === "CUMULATIVE" ? "CUMULATIVE" : "CURRENT")}</select>`)
+      + field("xbSetTlSpeed", "Speed", `<select id="xbSetTlSpeed">${options(TL_SPEEDS.map(([v, l]) => [v, t(l)]), TL_SPEEDS.some(([v]) => v === ts.speed) ? ts.speed : "MEDIUM")}</select>`)
+      + `</div></fieldset>`
+      + field("xbSetTlAccuracy", "Date precision", `<select id="xbSetTlAccuracy">${options(TL_ACCURACY.map(([v, l]) => [v, t(l)]), c.enableDisplayAccuracy === false ? "" : c.displayAccuracy || "")}</select>`)
+      + `<label class="xbCheck"><input id="xbSetTlPlay" type="checkbox"${c.enablePlayControl !== false ? " checked" : ""}> ${h(t("Show Play button"))}</label>`
+      + `<label class="xbCheck"><input id="xbSetTlAuto" type="checkbox"${c.autoPlay === true ? " checked" : ""}${c.enablePlayControl === false ? " disabled" : ""} aria-describedby="xbSetTlAuto-hint"> ${h(t("Play on open"))}</label>`
+      + `<p class="xbHint" id="xbSetTlAuto-hint">${h(t("Skipped for readers who turned on reduced motion. Needs the Play button."))}</p>`
+      + `<label class="xbCheck"><input id="xbSetTlLoop" type="checkbox"${c.LoopContinuously === true ? " checked" : ""}> ${h(t("Loop after the last step"))}</label>`
+      + `<label class="xbCheck"><input id="xbSetTlFilter" type="checkbox"${c.applyFilteringByDefault !== false ? " checked" : ""}> ${h(t("Show only the chosen time on open"))}</label>`;
+  }
+
+  function wireTimeline(w, on) {
+    const c = w.config;
+    const ts = () => (c.timeSettings = isObject(c.timeSettings) ? c.timeSettings
+      : { speed: "MEDIUM", layerList: null, startTime: { value: "MIN" }, endTime: { value: "MAX" }, timeDisplayStrategy: "CURRENT",
+        accuracy: "day", stepLength: { val: 1, unit: "day" }, dividedCount: null });
+    on("xbSetTlHonor", "change", el => {
+      c.honorTimeSettings = el.checked;
+      if (!el.checked) ts();
+      $("xbTlOwn").hidden = el.checked;
+    });
+    on("xbSetTlStep", "change", el => {
+      const n = Math.min(1000, Math.max(1, Math.round(Number(el.value) || 1)));
+      el.value = n;
+      ts().stepLength = { val: n, unit: $("xbSetTlUnit").value };
+    });
+    on("xbSetTlUnit", "change", el => { ts().stepLength = { val: Math.max(1, Number($("xbSetTlStep").value) || 1), unit: el.value }; ts().accuracy = el.value; });
+    on("xbSetTlShow", "change", el => { ts().timeDisplayStrategy = el.value; });
+    on("xbSetTlSpeed", "change", el => { ts().speed = el.value; });
+    on("xbSetTlAccuracy", "change", el => { c.enableDisplayAccuracy = !!el.value; if (el.value) c.displayAccuracy = el.value; else delete c.displayAccuracy; });
+    on("xbSetTlPlay", "change", el => { c.enablePlayControl = el.checked; if (!el.checked) c.autoPlay = false; const a = $("xbSetTlAuto"); if (a) { a.disabled = !el.checked; if (!el.checked) a.checked = false; } });
+    on("xbSetTlAuto", "change", el => { c.autoPlay = el.checked; });
+    on("xbSetTlLoop", "change", el => { c.LoopContinuously = el.checked; });
+    on("xbSetTlFilter", "change", el => { c.applyFilteringByDefault = el.checked; });
+  }
+
+  // ------------------------------------------------------------------------------------------- the date filter
+
+  /**
+   * A Date Filter's settings (ADR-361 §5.35 step 3, format §5.29): one day or a range, at once or on Apply, the day it
+   * opens on, and its layers — each with the date field it filters by and, for features that last, their end field.
+   * One that follows its maps' layers (`addSourceByData: false`), as Portal's builder can make, keeps them as they came.
+   */
+  function dateFilterFields(c) {
+    const range = c.selectionMode === "RANGE";
+    const dd = c.defaultDay;
+    const opens = range ? (Array.isArray(dd) && dd[1] === "TODAY" ? "TODAY" : "") : dd === "TODAY" ? "TODAY" : "";
+    return field("xbSetDfMode", "The reader chooses", `<select id="xbSetDfMode">${options([["SINGLE", t("One day")], ["RANGE", t("A range of days")]], range ? "RANGE" : "SINGLE")}</select>`)
+      + field("xbSetDfOpens", "On open, show", `<select id="xbSetDfOpens">${options([["", t("Every day")], ["TODAY", range ? t("Every day up to today") : t("Today only")]], opens)}</select>`)
+      + (c.filterStyle === "INLINE" ? `<p class="xbHint">${h(t("Its calendar style is drawn here as a date box; the calendar on the page is not drawn yet."))}</p>` : "")
+      + `<label class="xbCheck"><input id="xbSetDfAuto" type="checkbox"${c.autoApply !== false ? " checked" : ""} aria-describedby="xbSetDfAuto-hint"> ${h(t("Filters as soon as a day is chosen"))}</label>`
+      + `<p class="xbHint" id="xbSetDfAuto-hint">${h(t("Otherwise the reader presses Apply."))}</p>`
+      + (c.addSourceByData === false
+        ? `<p class="xbHint">${h(t("Its layers were chosen on its maps in another builder; they are kept as they are."))}</p>`
+        : `<fieldset class="xbWhen"><legend>${h(t("Layers to filter"))}</legend><p class="xbHint" id="xbDfLayersHint">${h(t("Give a layer a date field to filter it."))}</p>`
+          + `<div id="xbDfLayers"><p class="xbHint">${h(t("Loading the layers…"))}</p></div></fieldset>`);
+  }
+
+  function wireDateFilter(w, on) {
+    const c = w.config;
+    on("xbSetDfMode", "change", el => {
+      c.selectionMode = el.value;
+      const today = $("xbSetDfOpens") && $("xbSetDfOpens").value === "TODAY";
+      c.defaultDay = el.value === "RANGE" ? (today ? ["", "TODAY"] : ["", ""]) : today ? "TODAY" : null;
+      drawSettings();
+      $("xbSetDfMode")?.focus();
+    });
+    on("xbSetDfOpens", "change", el => {
+      const today = el.value === "TODAY";
+      c.defaultDay = c.selectionMode === "RANGE" ? ["", today ? "TODAY" : ""] : today ? "TODAY" : null;
+    });
+    on("xbSetDfAuto", "change", el => { c.autoApply = el.checked; });
+    if (c.addSourceByData !== false) dateFilterLayersOf(w);
+  }
+
+  /** The web maps' layers, each with a date field and an end field to choose; a change writes the layer list. */
+  async function dateFilterLayersOf(w) {
+    const c = w.config;
+    const host = $("xbDfLayers");
+    const choices = await layerChoices({ tables: true });
+    if ($("xbDfLayers") !== host) return;
+    if (!choices.length) { host.innerHTML = `<p class="xbHint">${h(t("Add a map and choose its web map first"))}</p>`; return; }
+    const list = Array.isArray(c.layerConfigList) ? c.layerConfigList : (c.layerConfigList = []);
+    const rows = [];
+    for (const [i, x] of choices.entries()) {
+      const info = await layerInfo(x.url).catch(() => null);
+      if ($("xbDfLayers") !== host) return;
+      const dates = ((info && info.fields) || []).filter(f => f && fieldKind(f) === "DATE");
+      if (!dates.length) continue;
+      const dsId = `${x.dsId}-${x.layerId}`;
+      const now = list.find(l => isObject(l) && isObject(l.useDataSource) && l.useDataSource.dataSourceId === dsId) || {};
+      const opts = [["", t("Not filtered")], ...dates.map(f => [f.name, f.alias || f.name])];
+      const ends = [["", t("None")], ...dates.map(f => [f.name, f.alias || f.name])];
+      rows.push(`<fieldset class="xbDfLayer" data-ds="${h(dsId)}" data-i="${i}"><legend>${h(x.label)}</legend>`
+        + field(`xbDfStart-${i}`, "Date field", `<select id="xbDfStart-${i}" data-df="start">${options(opts, now.startField || "")}</select>`)
+        + field(`xbDfEnd-${i}`, "End date field", `<select id="xbDfEnd-${i}" data-df="end"${now.startField ? "" : " disabled"}>${options(ends, now.endField || "")}</select>`, "Leave as None when each feature is a single moment.")
+        + `</fieldset>`);
+    }
+    host.innerHTML = rows.length ? rows.join("") : `<p class="xbHint">${h(t("None of the web map's layers has a date field."))}</p>`;
+    for (const fs of host.querySelectorAll(".xbDfLayer")) {
+      const v = fs.querySelector('[data-df="start"]').value;
+      for (const op of fs.querySelector('[data-df="end"]').options) op.hidden = !!op.value && op.value === v;
+    }
+    const write = () => {
+      snapshot();
+      const next = [];
+      for (const fs of host.querySelectorAll(".xbDfLayer")) {
+        const start = fs.querySelector('[data-df="start"]'), end = fs.querySelector('[data-df="end"]');
+        end.disabled = !start.value;
+        const keepEnd = end.value !== start.value ? end.value : "";
+        for (const op of end.options) op.hidden = !!op.value && op.value === start.value;
+        end.value = keepEnd;
+        if (!start.value) continue;
+        const x = choices[Number(fs.dataset.i)];
+        next.push({ useDataSource: useOf(x.dsId, x.layerId), startField: start.value, endField: end.value || null });
+      }
+      c.layerConfigList = next;
+      c.addSourceByData = true;
+      w.useDataSources = next.map(l => ({ ...l.useDataSource }));
+      changed(`The layers of “${labelOf(w)}” were changed. Not saved yet.`);
+    };
+    for (const s of host.querySelectorAll("select")) s.addEventListener("change", write);
   }
 
   // ------------------------------------------------------------------------------------------- languages

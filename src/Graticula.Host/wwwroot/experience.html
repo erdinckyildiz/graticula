@@ -36,7 +36,7 @@
   /* The theme variables an experience writes its colours with (experience-core.js THEME_NAMES), as Studio's colours:
      500 is the colour, lower steps mixed toward white, higher toward black. The light scale runs from white to grey. */
   #xbApp {
-    --primary: #1565d8; --secondary: #f2b82e; --dark: #3b4450; --light: #ffffff; --black: #000000; --white: #ffffff;
+    --primary: #1565d8; --secondary: #f2b82e; --dark: #3b4450; --light: #ffffff; --black: #000000; --white: #ffffff; --on-primary: #ffffff;
     --primary-100: color-mix(in srgb, var(--primary) 20%, white); --primary-200: color-mix(in srgb, var(--primary) 40%, white); --primary-300: color-mix(in srgb, var(--primary) 60%, white); --primary-400: color-mix(in srgb, var(--primary) 80%, white); --primary-500: var(--primary);
     --primary-600: color-mix(in srgb, var(--primary) 80%, black); --primary-700: color-mix(in srgb, var(--primary) 60%, black); --primary-800: color-mix(in srgb, var(--primary) 40%, black); --primary-900: color-mix(in srgb, var(--primary) 20%, black);
     --secondary-100: color-mix(in srgb, var(--secondary) 20%, white); --secondary-200: color-mix(in srgb, var(--secondary) 40%, white); --secondary-300: color-mix(in srgb, var(--secondary) 60%, white); --secondary-400: color-mix(in srgb, var(--secondary) 80%, white); --secondary-500: var(--secondary);
@@ -84,6 +84,42 @@
     --ol-background-color: var(--surface); --ol-accent-background-color: var(--surface-2);
     --ol-partial-background-color: var(--veil); --ol-foreground-color: var(--ink); --ol-subtle-foreground-color: var(--muted);
   }
+  /* Timeline (ADR-361 §5.35 step 3). */
+  .xbTimeline { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px;
+    container-type: inline-size; }
+  /* Narrow, the slider has a line of its own, and its end times room under it (ux review 3 of step 3). */
+  @container (max-width: 440px) { .xbTlBar { flex-wrap: wrap; } .xbTlTrack { flex: 1 1 100%; }
+    .xbTlEnds { flex-wrap: wrap; } .xbTlEnds span:last-child { margin-inline-start: auto; } }
+  .xbTlNow { margin: 0; font-weight: 600; }
+  .xbTlBar { display: flex; align-items: flex-start; gap: 6px; }
+  .xbTlBar button { font: inherit; min-height: 32px; min-width: 32px; padding: 2px 10px; border: 1px solid var(--dark-300); border-radius: 4px;
+    background: var(--white); color: var(--dark-800); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .xbTlBar .xbTlStep { padding: 2px 6px; }
+  .xbTlBar button[aria-disabled="true"] { color: var(--dark-400); cursor: default; }
+  .xbTlBar button[data-playing="true"] { background: var(--dark-800); color: var(--white); }
+  .xbTimeline:dir(rtl) .xbTlStep svg { transform: scaleX(-1); }
+  .xbTlBar button:focus-visible, .xbTlRange:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbTlTrack { flex: 1 1 auto; min-width: 80px; display: flex; flex-direction: column; }
+  .xbTlRange { width: 100%; margin: 8px 0 0; accent-color: var(--primary); }
+  .xbTlOff .xbTlRange { accent-color: var(--dark-400); }
+  .xbTlEnds { margin: 0; display: flex; justify-content: space-between; gap: 8px; color: var(--dark-500); font-size: 12px; }
+  .xbTlEnds span { white-space: nowrap; }
+  .xbTlHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+  .xbTlHead .xbCheck { margin: 0; }
+  @media (pointer: coarse) { .xbTlBar button { min-height: 44px; min-width: 44px; } .xbTlRange { margin-top: 14px; } }
+  /* Date Filter (ADR-361 §5.35 step 3). */
+  .xbDateFilter { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .xbDfDays { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
+  .xbDfDays input { font: inherit; min-height: 32px; min-width: 0; padding: 2px 6px; border: 1px solid var(--dark-300); border-radius: 4px;
+    background: var(--white); color: var(--dark-800); }
+  .xbDfDays input[aria-invalid="true"] { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
+  .xbDfForm { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+  .xbDfActs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .xbDfActs button { font: inherit; min-height: 32px; padding: 2px 12px; border: 1px solid var(--dark-300); border-radius: 4px;
+    background: var(--white); color: var(--dark-800); cursor: pointer; }
+  .xbDfActs .xbDfApply { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .xbDfDays input:focus-visible, .xbDfActs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbDfSays { margin: 0; color: var(--dark-600); }
   /* Login, Language Switcher and Theme Mode Switcher (ADR-361 §5.35 step 2). */
   .xbLogin, .xbLang { box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: center; gap: 8px; position: relative; }
   .xbLoginWho { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -155,7 +191,7 @@
   .xbQChecks label { display: flex; align-items: center; gap: 6px; min-height: 28px; }
   .xbQActions { display: flex; gap: 8px; }
   .xbQActions button { font: inherit; min-height: 34px; padding: 4px 14px; border-radius: 4px; border: 1px solid var(--light-500); background: var(--light); cursor: pointer; }
-  .xbQActions button.primary { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbQActions button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbQSays { margin: 0; color: var(--dark-800); }
   .xbQResults { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .xbQMore { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 10px 4px; color: var(--dark-700); font-size: 13px; }
@@ -168,7 +204,7 @@
   .xbPrint > label { font-weight: 600; margin-top: 6px; }
   .xbPrint input, .xbPrint select { font: inherit; min-height: 34px; box-sizing: border-box; max-width: 100%; }
   .xbPActions { margin-top: 10px; }
-  .xbPGo { font: inherit; min-height: 36px; padding: 4px 18px; border-radius: 4px; border: 1px solid var(--primary); background: var(--primary); color: var(--white, #fff); cursor: pointer; }
+  .xbPGo { font: inherit; min-height: 36px; padding: 4px 18px; border-radius: 4px; border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); cursor: pointer; }
   .xbPGo[aria-disabled=true] { opacity: .6; cursor: progress; }
   .xbPGo:hover:not([aria-disabled=true]) { background: var(--primary-600); border-color: var(--primary-600); }
   .xbPClear { align-self: flex-start; font: inherit; min-height: 32px; padding: 4px 10px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
@@ -187,7 +223,7 @@
   .xbDraw button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbDraw button[hidden] { display: none; }
   .xbDraw button:disabled { opacity: .55; cursor: default; }
-  .xbDraw button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbDraw button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDraw button[aria-pressed="true"]:hover:not(:disabled) { color: var(--white, #fff); }
   .xbDrawSays { margin: 0; color: var(--dark-800); }
   .xbDraw button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -201,7 +237,7 @@
   .xbConvRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
   .xbConvRow input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
   .xbConv button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
-  .xbConv button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbConv button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbConv button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbConv .xbHint { margin: 0; }
   .xbConvEx { display: block; unicode-bidi: isolate; text-align: start; }
@@ -242,7 +278,7 @@
   .xbDirRow input { flex: 1; min-width: 0; font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; }
   .xbDir input[aria-invalid=true] { border-color: var(--danger, #a5342a); box-shadow: 0 0 0 1px var(--danger, #a5342a); }
   .xbDir button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
-  .xbDir button[aria-pressed="true"], .xbDir .xbDirGo { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbDir button[aria-pressed="true"], .xbDir .xbDirGo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDir button:disabled { cursor: default; opacity: .7; }
   .xbDirActs { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbDirGo { margin-inline-start: auto; }
@@ -267,7 +303,7 @@
   .xbEditAdd { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .xbEditAdd button { width: 100%; text-align: start; }
   .xbEdit button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
-  .xbEdit button[aria-pressed="true"], .xbEdit .xbEditSave { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbEdit button[aria-pressed="true"], .xbEdit .xbEditSave { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbEdit .xbEditSave[aria-disabled="true"] { opacity: .7; cursor: progress; }
   .xbEditActs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .xbEdit .xbEditDel { margin-inline-start: auto; color: var(--danger, #a5342a); border-color: var(--danger, #a5342a); }
@@ -304,7 +340,7 @@
   .xbElevDraw, .xbElevOut { display: flex; flex-direction: column; gap: 8px; }
   .xbElevActs { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbElev button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
-  .xbElev .xbElevHome button { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbElev .xbElevHome button { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbElev .xbElevHome button:hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); color: var(--white, #fff); }
   .xbElevHead { font-size: 14px; margin: 4px 0 0; }
   .xbElevChart { border-radius: 4px; touch-action: pan-y; }
@@ -327,7 +363,7 @@
   @media (forced-colors: active) { .xbConv button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
   .xbSwipe, .xbLoc { box-sizing: border-box; height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
   .xbSwipe button, .xbLoc button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; align-self: flex-start; }
-  .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbSwipe button[aria-pressed="true"]:hover, .xbLoc button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbSwipe input[type=range] { width: 100%; min-height: 24px; }
   .xbSwipeSides { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
@@ -348,7 +384,7 @@
   @media (forced-colors: active) { .xbSwipe button[aria-pressed="true"], .xbLoc button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } .xbSwipeBar { forced-color-adjust: none; background: CanvasText; } .xbSwipeHandle { forced-color-adjust: none; background: ButtonText; border-color: ButtonFace; } .xbSwipeHandle::before { border-color: ButtonFace; } }
   .xbNearWhere { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbNear button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; text-align: start; }
-  .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white, #fff); }
+  .xbNear button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbNear button[aria-pressed="true"]:hover { color: var(--white, #fff); }
   .xbNear button[hidden] { display: none; }
   .xbNearDist { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
@@ -436,7 +472,7 @@
   .xbImage { display: block; width: 100%; height: 100%; }
   .xbImage.empty { background: var(--light-300); }
   .xbButton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: 100%; height: 100%;
-    min-height: 32px; padding: 4px 12px; border: 1px solid var(--primary); border-radius: 4px; background: var(--primary); color: var(--white);
+    min-height: 32px; padding: 4px 12px; border: 1px solid var(--primary); border-radius: 4px; background: var(--primary); color: var(--on-primary);
     font: inherit; text-decoration: none; cursor: pointer; }
   .xbButton:hover { background: var(--primary-600); }
   .xbButton:focus-visible { outline: 2px solid var(--dark-800); outline-offset: 2px; }
@@ -495,7 +531,7 @@
   .xbNav button { min-height: 32px; padding: 4px 12px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--dark-800); font: inherit; cursor: pointer; }
   .xbNav button:hover { background: var(--light-300); }
   .xbNav button[aria-current="true"] { color: var(--primary-700); box-shadow: inset 0 -2px 0 var(--primary); font-weight: 600; }
-  .xbNav.pills button[aria-current="true"] { background: var(--primary); color: #fff; box-shadow: none; }
+  .xbNav.pills button[aria-current="true"] { background: var(--primary); color: var(--on-primary); box-shadow: none; }
   .xbNav.steps { display: flex; align-items: center; gap: 8px; height: 100%; }
   .xbNav.steps button { border-color: var(--light-400); }
   .xbStepAt { flex: 1 1 auto; text-align: center; }
@@ -520,7 +556,7 @@
     border-radius: 18px; background: var(--white); color: var(--dark-800); font: inherit; cursor: pointer; }
   .xbController > button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .xbController > button:hover { background: var(--light-300); }
-  .xbController > button[aria-expanded="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .xbController > button[aria-expanded="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbController > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .xbCtlHeld { min-height: 160px; }
   .xbCtlList { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -569,7 +605,7 @@
   .xbSelectTools { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbSelectTools button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--dark-300); border-radius: 4px; background: var(--white);
     color: var(--dark-800); font: inherit; cursor: pointer; }
-  .xbSelectTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--white); }
+  .xbSelectTools button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbSelectTools button:disabled { cursor: default; opacity: .6; }
   .xbSelectTools button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .xbSelectLayers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

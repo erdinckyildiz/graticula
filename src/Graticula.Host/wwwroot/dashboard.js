@@ -2405,7 +2405,9 @@
           const filters = D.mapLayerConditions(state.model, widget.id, state.selections, { wiring: state.wiring });
           let refused = 0;
           await Promise.all([...layers.values()].filter(l => l.source).map(async l => {
-            const where = D.and((l.op.layerDefinition || {}).definitionExpression || "", filters[l.op.id] || "");
+            // A time an experience's Timeline shows, for the layers it filters (ADR-361 §5.35 step 3); none elsewhere.
+            const timed = typeof state.layerTime === "function" ? state.layerTime(widget.id, l) || "" : "";
+            const where = D.and(D.and((l.op.layerDefinition || {}).definitionExpression || "", filters[l.op.id] || ""), timed);
             try {
               const body = await api(`${l.url}/query`, { f: "json", where, outFields: "*", returnGeometry: "true", outSR: "4326", resultRecordCount: String(Math.min(state.model.maxPaginationRecords, 5000)) });
               const features = ESRI.readFeatures(body, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" });

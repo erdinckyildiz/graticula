@@ -708,6 +708,42 @@ read in §4, and grows as each widget is built.
     sorted by name, the chosen first, with a search; the words to translate are grouped by widget, the original above
     each field; an icon-only Login looked the same signed in and out, and now shows the initials and says *Sign out*.)*
 
+    **Step 3, built 2026-12-21 — Timeline and Date Filter; Feature Report not yet.** The Timeline (format §5.28) steps
+    the time of the layers of the map it follows, or of its own layers, by a slider, the arrows beside it, or Play; the
+    map's layers with time are filtered by SQL on their time fields, its own layers as a Filter widget's are, every
+    widget reading them with them. It honours the web map's time slider when told to; otherwise its own step, what each
+    step shows, and its speed. A switch on the widget shows all time again. Play does not start by itself for a reader
+    who asks for less motion. The Date Filter (format §5.29) keeps the features of its layers on a day or a range of
+    days, at once or on Apply; the builder lists the web map's layers that have a date field, each with its date field
+    and, for features that last, its end field. Two widgets filtering one map layer by time both hold: their conditions
+    are joined.
+    **INFERRED (ddd):** a Timeline whose `applyFilteringByDefault` is absent filters — it is absent in 90 of 107 items,
+    and without it the widget moves a slider and changes nothing on the map.
+    **INFERRED (eee):** a Date Filter's day is a UTC day, as the layers' times are kept and the Timeline writes them; a
+    reader east or west of UTC sees the day the data says, not the day on their own clock.
+    **INFERRED (fff):** a Date Filter's opening days filter as it opens even when it waits for Apply — the boxes show
+    them, and a box showing a day the map does not would say one thing and show another; Apply waits for the reader's
+    own changes.
+    *(2026-12-21, ux review of step 3: the Timeline **rework**, then Timeline and Date Filter together **rework**.
+    Fixed: a span was written "X to Y" in every language — it is the language's own range now, an open step end said
+    as the last moment in it; the arrows disabled themselves under the focus, which fell to the page; *Unit* was the
+    address key (tr *Daire*), and Near Me's distance unit had the same word — both have their own now; Play said
+    *Pause, pressed*; the arrows were not mirrored right to left; the builder's words; the end dates sat under the
+    buttons; a day's step ran noon to noon from the layers' first time, which is now put back to its unit's start; the
+    widgets said *Shown* while another widget's condition left the map empty — they say what they chose; a reversed
+    range was not tied to its boxes and did not clear; Enter in a box did nothing. Found on the way and fixed across
+    the reader: the text on every primary-filled button, twelve rules, was the dark theme's navy in dark mode
+    (3.3:1), since `--white` is remapped there — `--on-primary` is not. Left: a message when the joined conditions
+    leave nothing, the map's first unfiltered query before the time arrives, and a start, end and number of steps in
+    the Timeline's own settings.)* *(Third round: **rework**, small — at 390 px the Timeline's end times overflowed its
+    track, which now takes a line of its own when the widget is narrow; the refusal of a reversed range fell below the
+    Date Filter's frame, which is taller by default now and scrolls the message into view; a pair typed reversed is
+    marked when Apply finds it, and put right the line says again what is applied; the Arabic "Day" read as "today".)*
+    *(Found by the owner the same night: Preview opened the saved draft, so changes not saved yet were not in it and a
+    new experience showed as empty. Preview now saves them first, as Experience Builder keeps its draft saved.)*
+    Not done: `INLINE` is drawn as the date box, not as a calendar on the page; Feature Report (one item in the survey,
+    with no survey named) waits for an item made in Portal's builder.
+
 ## 6. Consequences
 
 **Positive.** Content › Create app › Experience Builder works as an analyst expects, with no install. Existing
@@ -980,7 +1016,9 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
-- INFERRED (zz), (aaa), (bbb) and (ccc) (§5.35), for the owner's confirmation.
+- INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee) and (fff) (§5.35), for the owner's confirmation.
+- A Date Filter's `INLINE` style as a calendar on the page, and the Feature Report widget, whose format is not yet read
+  (§5.35 step 3).
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.

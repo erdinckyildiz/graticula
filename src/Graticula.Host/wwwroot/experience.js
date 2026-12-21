@@ -1036,6 +1036,16 @@
         if (where) Dash.state.selections[s.id] = { where };
       }
     }
+    // A Date Filter's opening days filter from the start, on Apply or not: Apply waits for the reader's own changes.
+    for (const w of Object.values(state.model.widgets)) {
+      if (!w || X.kindOf(w.uri) !== "common/date-filter") continue;
+      const o = X.dateFilterOptions(w);
+      for (const l of X.dateFilterLayers(w)) {
+        let where = "";
+        try { where = X.dateWhere(l, o.from, o.range ? o.to : undefined); } catch { where = ""; }
+        if (where) Dash.state.selections[`xbd:${w.id}:${l.ds}`] = { where };
+      }
+    }
   }
 
   /** A Filter widget's switches changed: each of its layers' sources selects again, and what reads them is drawn again. */
@@ -1366,7 +1376,7 @@
       + (o.changeDistance ? `<div class="xbNearDist"><label for="${uid}-d">${h(t("Distance"))}</label>
           <input type="number" id="${uid}-d" min="0" step="any" inputmode="decimal" value="${o.distance || ""}">
           <p class="xbNearError" id="${uid}-de" hidden></p>
-          <label for="${uid}-u">${h(t("Unit"))}</label><select id="${uid}-u">${Object.keys(unitName).map(u =>
+          <label for="${uid}-u">${h(t("Distance unit"))}</label><select id="${uid}-u">${Object.keys(unitName).map(u =>
             `<option value="${u}"${u === o.unit ? " selected" : ""}>${h(t(unitName[u]))}</option>`).join("")}</select></div>` : "")
       + `<p class="xbNearSays" role="status" aria-live="polite"></p><div class="xbNearResults"></div>
          <button type="button" class="xbNearClear" hidden>${h(t("Clear results"))}</button>`;
@@ -3885,6 +3895,207 @@
       for (const x of document.querySelectorAll(".xbThemeMode")) x.setAttribute("aria-pressed", String(next === "dark"));
     });
     frame.appendChild(b);
+  };
+
+  /**
+   * Timeline (ADR-361 §5.35 step 3, format §5.28): the time the layers are shown at, stepped by a slider, the arrows
+   * beside it, or Play. On a web map it filters the map's layers that have time; on layers of its own, every map
+   * layer, table, list and chart reading them. A switch turns the filtering off, and the layers show all their time.
+   * Play does not start by itself for a reader who asks for less motion, and the sentence saying the time is spoken
+   * when it stops, not at every frame.
+   */
+  DRAW["common/timeline"] = (w, frame) => {
+    const label = D.stripTags(w.label || "") || t("Timeline");
+    const wrap = document.createElement("div");
+    wrap.className = "xbTimeline";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    const uid = `xbTl-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    wrap.innerHTML = `<p class="xbTlNow" id="${uid}-now" aria-live="polite">${h(t("Reading the layers' time…"))}</p>`;
+    frame.appendChild(wrap);
+    timelineStart(w, wrap, uid, label).catch(e => { wrap.innerHTML = `<p class="xbBox">${h(t("Could not be drawn: {0}", failure(e)))}</p>`; });
+  };
+
+  /** The layers a Timeline filters and how, read once its map or layers are ready. */
+  async function timelineStart(w, wrap, uid, label) {
+    const m = state.model;
+    const own = X.timelineOptions(w).source === "FEATURE_LAYER";
+    let ctx = null, timed = [];
+    if (own) {
+      for (const use of Array.isArray(w.useDataSources) ? w.useDataSources : []) {
+        const ds = use && (use.mainDataSourceId || use.dataSourceId);
+        const src = X.layerSource(m, use);
+        if (!ds || !src) continue;
+        const layer = await Dash.layerFor(src).catch(() => null);
+        const ti = layer && layer.info && layer.info.timeInfo;
+        if (ti && ti.startTimeField) timed.push({ sid: `xbt:${w.id}:${ds}`, ti });
+      }
+    } else {
+      const mapId = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : [])[0]
+        || Object.keys(m.widgets).find(id => X.kindOf(m.widgets[id].uri) === "arcgis/arcgis-map");
+      // The map may be drawn after this widget: it is waited for, a few seconds at most.
+      for (let i = 0; mapId && !Dash.state.maps.has(mapId) && i < 50 && wrap.isConnected; i++) await new Promise(r => setTimeout(r, 200));
+      ctx = mapId && Dash.state.maps.has(mapId) ? await Dash.state.maps.get(mapId) : null;
+      if (!ctx) { wrap.innerHTML = `<p class="xbBox">${h(t("{0} follows a map, and there is none drawn here.", label))}</p>`; return; }
+      timed = [...ctx.layers.values()].filter(l => l.info && l.info.timeInfo && l.info.timeInfo.startTimeField).map(l => ({ layer: l, ti: l.info.timeInfo }));
+    }
+    if (!timed.length) { wrap.innerHTML = `<p class="xbBox">${h(t("No layer here has time, so {0} has nothing to show.", label))}</p>`; return; }
+    const o = X.timelineOptions(w, ctx ? ctx.webmap : null);
+    const extent = X.timeExtentOf(timed.map(x => x.ti));
+    const fromMin = o.start && o.start.value === "MIN" && !(o.start.offset && Number(o.start.offset.val));
+    const start = fromMin && extent ? X.timeFloor(extent[0], o.step && o.step.unit) : X.timeBound(o.start, extent), end = X.timeBound(o.end, extent);
+    const stops = X.timeStops(start, end, o);
+    if (stops.length < 2) { wrap.innerHTML = `<p class="xbBox">${h(t("The layers' time has no span to step through."))}</p>`; return; }
+    const last = stops.length - 2;
+    const lang = document.documentElement.lang || undefined;
+    let at = o.at !== null ? Math.max(0, stops.findIndex((s, i) => i <= last && stops[i + 1] > o.at)) : 0;
+    let on = o.filter, playing = null;
+    // A step's end is open — the next one's start — so it is said as the last moment inside it (ux review of step 3).
+    const say = (lo, hi, closed) => (lo === hi ? X.timeText(lo, o.accuracy, lang) : X.timeRangeText(lo, closed ? hi : Math.max(lo, hi - 1), o.accuracy, lang));
+    wrap.innerHTML = `<div class="xbTlHead"><p class="xbTlNow" id="${uid}-now" aria-live="polite"></p>`
+      + `<label class="xbCheck"><input type="checkbox" class="xbTlOn"${on ? " checked" : ""}> ${h(t("Show only this time"))}</label></div>`
+      + `<div class="xbTlBar">`
+      + `<button type="button" class="xbTlStep" data-step="-1" aria-label="${h(t("Earlier"))}" title="${h(t("Earlier"))}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+      + (o.play ? `<button type="button" class="xbTlPlay">${h(t("Play"))}</button>` : "")
+      + `<button type="button" class="xbTlStep" data-step="1" aria-label="${h(t("Later"))}" title="${h(t("Later"))}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+      + `<div class="xbTlTrack"><input type="range" class="xbTlRange" id="${uid}-r" min="0" max="${last}" step="1" value="${at}" aria-label="${h(t("Time shown"))}">`
+      // The slider's own value says the time; its ends are for the eye only.
+      + `<p class="xbTlEnds" aria-hidden="true"><span>${h(X.timeText(stops[0], o.accuracy, lang))}</span><span>${h(X.timeText(stops[stops.length - 1], o.accuracy, lang))}</span></p></div>`
+      + `</div>`;
+    const now = wrap.querySelector(".xbTlNow"), range = wrap.querySelector(".xbTlRange"), play = wrap.querySelector(".xbTlPlay"), box = wrap.querySelector(".xbTlOn");
+    const where = new Map(); // a map layer's op id, or a source id → its SQL
+    const apply = async () => {
+      const [lo, hi] = X.timeWindow(stops, at, o.strategy);
+      const text = say(lo, hi, at === last || o.strategy === "INSTANT");
+      now.textContent = on ? t("Time: {0}", text) : t("All time is shown; the slider is at {0}.", text);
+      range.value = at;
+      range.setAttribute("aria-valuetext", text);
+      wrap.classList.toggle("xbTlOff", !on);
+      // Dimmed, not disabled: a button that disables itself under the focus drops it to the page (WCAG 2.4.3).
+      for (const b of wrap.querySelectorAll(".xbTlStep")) b.setAttribute("aria-disabled", String(Number(b.dataset.step) < 0 ? at <= 0 : at >= last));
+      if (state.designing) return;
+      where.clear();
+      for (const x of timed) {
+        let sql = "";
+        try { sql = on ? X.timeWhere(x.ti, lo, hi, at === last || o.strategy === "INSTANT") : ""; } catch { sql = ""; }
+        where.set(x.sid || x.layer.op.id, sql);
+      }
+      if (ctx) await ctx.refilter();
+      else for (const x of timed) await Dash.select(x.sid, where.get(x.sid) ? { where: where.get(x.sid) } : null, [], { quiet: true });
+    };
+    if (ctx) {
+      // The map asks each of its layers for its time when it filters them; another map's layers are not this one's.
+      const timelines = Dash.state.timelines instanceof Map ? Dash.state.timelines : (Dash.state.timelines = new Map());
+      timelines.set(w.id, { mapId: ctx.widget.id, where });
+      Dash.state.layerTime = (id, l) => {
+        const parts = [...timelines.values()].filter(r => r.mapId === id && r.where.get(l.op.id)).map(r => r.where.get(l.op.id));
+        return parts.length > 1 ? parts.map(p => `(${p})`).join(" AND ") : parts[0] || "";
+      };
+    }
+    const stop = () => {
+      if (!playing) return;
+      clearInterval(playing); playing = null;
+      if (play) { play.textContent = t("Play"); delete play.dataset.playing; }
+      if (document.activeElement !== range) now.setAttribute("aria-live", "polite");
+      apply();
+    };
+    const go = to => { at = Math.max(0, Math.min(last, to)); return apply(); };
+    for (const b of wrap.querySelectorAll(".xbTlStep")) b.addEventListener("click", () => {
+      if (b.getAttribute("aria-disabled") === "true") return;
+      stop(); go(at + Number(b.dataset.step));
+    });
+    range.addEventListener("input", () => { stop(); go(Number(range.value)); });
+    // On the slider its value is spoken; the sentence above would say the same again (ux review of step 3).
+    range.addEventListener("focus", () => now.setAttribute("aria-live", "off"));
+    range.addEventListener("blur", () => { if (!playing) now.setAttribute("aria-live", "polite"); });
+    box.addEventListener("change", () => { on = box.checked; apply(); });
+    const start2 = () => {
+      if (state.designing || playing) return;
+      if (at >= last) at = -1;
+      if (play) { play.textContent = t("Pause"); play.dataset.playing = "true"; }
+      // While it plays the sentence is not spoken at every frame; it is when it stops.
+      now.setAttribute("aria-live", "off");
+      playing = setInterval(() => {
+        if (!wrap.isConnected) { clearInterval(playing); playing = null; return; }
+        if (at >= last) { if (o.loop) at = -1; else { stop(); return; } }
+        go(at + 1);
+      }, o.speed);
+    };
+    if (play) play.addEventListener("click", () => (playing ? stop() : start2()));
+    await apply();
+    const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (o.autoPlay && o.play && !calm) start2();
+  }
+
+  /**
+   * Date Filter (ADR-361 §5.35 step 3, format §5.29): a day, or a range of days, keeping the features of its layers on
+   * them — every map layer and widget reading those layers. A choice filters at once, or on Apply when the widget says
+   * so; Clear shows every day again. A range whose first day is after its last is said so and not applied.
+   */
+  DRAW["common/date-filter"] = (w, frame) => {
+    const label = D.stripTags(w.label || "") || t("Date filter");
+    const o = X.dateFilterOptions(w);
+    const layers = X.dateFilterLayers(w);
+    const wrap = document.createElement("div");
+    wrap.className = "xbDateFilter";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", label);
+    frame.appendChild(wrap);
+    if (!layers.length) {
+      wrap.innerHTML = `<p class="xbBox">${h(state.designing ? t("Choose the layers {0} filters, and their date fields, in its settings.", label) : t("{0} has no layer to filter.", label))}</p>`;
+      return;
+    }
+    const uid = `xbDf-${String(w.id).replace(/[^\w-]/g, "_")}`;
+    const kept = state.dateOn instanceof Map ? state.dateOn.get(w.id) : null;
+    const val = kept || { from: o.from, to: o.to };
+    // A form, so Enter in a box applies as Apply does (ux review 2 of step 3); the line under it describes both boxes.
+    wrap.innerHTML = `<form class="xbDfForm" novalidate><div class="xbDfDays">`
+      + `<label for="${uid}-from">${h(o.range ? t("From") : t("Day"))}</label><input type="date" id="${uid}-from" class="xbDfFrom" value="${h(val.from)}" aria-describedby="${uid}-says">`
+      + (o.range ? `<label for="${uid}-to">${h(t("To"))}</label><input type="date" id="${uid}-to" class="xbDfTo" value="${h(val.to)}" aria-describedby="${uid}-says">` : "")
+      + `</div><div class="xbDfActs">`
+      + (o.auto ? "" : `<button type="submit" class="xbDfApply">${h(t("Apply"))}</button>`)
+      + `<button type="button" class="xbDfClear">${h(t("Clear"))}</button></div></form>`
+      + `<p class="xbDfSays" id="${uid}-says" aria-live="polite"></p>`;
+    const from = wrap.querySelector(".xbDfFrom"), to = wrap.querySelector(".xbDfTo"), says = wrap.querySelector(".xbDfSays");
+    const lang = document.documentElement.lang || undefined;
+    const dayText = v => X.timeText(Date.parse(`${v}T00:00:00Z`), "day", lang);
+    const tell = (a, b) => {
+      says.textContent = !a && !b ? t("Every day is shown.")
+        : !o.range ? t("Day: {0}", dayText(a))
+        : a && b ? t("Days: {0}", X.timeRangeText(Date.parse(`${a}T00:00:00Z`), Date.parse(`${b}T00:00:00Z`), "day", lang))
+        : a ? t("Days: from {0}", dayText(a)) : t("Days: up to {0}", dayText(b));
+    };
+    tell(val.from, o.range ? val.to : "");
+    // A reversed pair is said under both boxes, and the last day has the focus to be put right; it clears once it is.
+    const wrongNow = () => !!(o.range && from.value && to.value && from.value > to.value);
+    const mark = wrong => { for (const el of [from, to]) if (el) el.setAttribute("aria-invalid", wrong ? "true" : "false"); };
+    let refused = false, applied = { a: val.from, b: o.range ? val.to : "" };
+    const apply = async () => {
+      const a = from.value, b = to ? to.value : "";
+      if (wrongNow()) {
+        refused = true; mark(true);
+        says.textContent = t("The first day is after the last. Nothing was applied.");
+        to.focus();
+        says.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      refused = false; mark(false);
+      applied = { a, b };
+      if (state.designing) { tell(a, b); return; }
+      (state.dateOn instanceof Map ? state.dateOn : (state.dateOn = new Map())).set(w.id, { from: a, to: b });
+      tell(a, b);
+      for (const l of layers) {
+        let where = "";
+        try { where = X.dateWhere(l, a, o.range ? b : undefined); } catch { where = ""; }
+        await Dash.select(`xbd:${w.id}:${l.ds}`, where ? { where } : null, [], { quiet: true });
+      }
+    };
+    for (const el of [from, to]) if (el) el.addEventListener("change", () => {
+      if (o.auto) { apply(); return; }
+      if (refused && !wrongNow()) { refused = false; mark(false); tell(applied.a, applied.b); }
+    });
+    wrap.querySelector(".xbDfForm").addEventListener("submit", e => { e.preventDefault(); apply(); });
+    wrap.querySelector(".xbDfClear").addEventListener("click", () => { from.value = ""; if (to) to.value = ""; apply(); from.focus(); });
   };
 
   DRAW["common/share"] = (w, frame) => {

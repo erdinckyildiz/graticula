@@ -524,6 +524,63 @@ language — `"widgets.widget_65.config.text": "<h1>…</h1>"`, `"widgets.widget
 (`mode: "light"`, then a `light` and a `dark` set); Studio's runtime does not read an experience's own theme colours
 (§2), and draws dark with Studio's own dark values (ADR-361 §5.35 step 2).
 
+### 5.28 Timeline (`common/timeline`)
+
+107 in the public survey. `dataSourceType` is `WEB_MAP` in 85 and `FEATURE_LAYER` in 16. With `WEB_MAP` the widget
+names the map widget in `useMapWidgetIds`; with `FEATURE_LAYER` it names its layers in `useDataSources`. The keys:
+
+```jsonc
+{ "dataSourceType": "WEB_MAP", "honorTimeSettings": true,     // true in 57: the web map's own time slider settings
+  "timeStyle": "CLASSIC", "enablePlayControl": true, "autoPlay": true,   // autoPlay true in 66
+  "LoopContinuously": false,                                    // capital L, as written; false in all 107
+  "applyFilteringByDefault": true,                              // absent in 90, true in 13, false in 4
+  "enableDisplayAccuracy": true, "displayAccuracy": "day",
+  "timeSettings": {                                             // null in 59
+    "speed": "MEDIUM",                                          // SLOWEST, SLOW, MEDIUM, FAST, FASTEST
+    "startTime": { "value": "MIN" }, "endTime": { "value": "MAX" },   // or a number, NOW, TODAY; each with an optional offset { val, unit }
+    "timeDisplayStrategy": "CURRENT",                           // CURRENT, CUMULATIVE, INSTANT
+    "accuracy": "day", "stepLength": { "val": 1, "unit": "day" }, "dividedCount": null, "layerList": null } }
+```
+
+When it honours the web map, the web map's `widgets.timeSlider.properties` give the span (`startTime`, `endTime`), the
+step (`timeStopInterval { interval, units: esriTimeUnits… }` or `numberOfStops`), one thumb or two (`thumbCount`: one is
+an instant, two a window) and the speed (`thumbMovingRate`, milliseconds) — the public web map specification's keys.
+Without them, ten equal steps over the layers' `timeInfo.timeExtent`.
+
+Studio filters each layer with a `timeInfo.startTimeField` by SQL on that field (and `endTimeField` when there is one): a
+step's end is open, so a feature at a step boundary is in one step only, except at the last. An absent
+`applyFilteringByDefault` filters, as in 90 of 107 items it is absent and the widget would otherwise do nothing visible
+(INFERRED (ddd)). Speeds are 4, 2.5, 1.5, 1 and 0.5 seconds a step, Studio's own figures. A span starting at `MIN` starts at
+the layers' first time put back to the start of the step's unit in UTC — a day's step runs midnight to midnight.
+
+### 5.29 Date Filter (`common/date-filter`)
+
+11 in the public survey. Its config:
+
+```jsonc
+{ "addSourceByData": true,             // true in 8: the widget's own layers; false in 3: the layers of the maps it follows
+  "filterStyle": "INPUT",              // INPUT, INLINE
+  "selectionMode": "SINGLE",           // SINGLE, RANGE
+  "autoApply": true,                   // false in 1
+  "defaultDay": "TODAY",               // SINGLE: null or "TODAY"; RANGE: a pair, each "", "TODAY" or "YYYY-MM-DD"
+  "layerConfigList": [ { "useDataSource": { … }, "startField": "Fecha", "endField": null } ] }
+```
+
+With `addSourceByData: false` the layers are in `mapViewConfigList`, keyed `<map widget>-<web map data source>`, each
+`{ customizeLayers, displayRuntimeLayers, customJimuLayerViewIds, layerConfigList }`, and the widget names its maps in
+`useMapWidgetIds`. Either way it names every layer in `useDataSources`.
+
+Studio keeps a layer's features whose date field falls on the days chosen, or whose span from the date field to the end
+field meets them. A day runs from midnight to midnight in UTC, as the layers' times are kept (INFERRED (eee)); "today" is
+the reader's own day. `INLINE` is drawn as `INPUT` is: the browser's date box, not a calendar on the page (a gap, listed
+in ADR-361's open points).
+
+### 5.30 Feature Report — not yet read
+
+One item in the public survey holds it, with `{ "surveyItemId": null }` and nothing else. Its format is to be read from
+an item made in Portal's builder (ADR-301), with a survey that has a report template; until then Studio keeps it as it
+came.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is
