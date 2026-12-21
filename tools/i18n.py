@@ -38,7 +38,9 @@ def squash(text):
 # like code, a selector, a path, an identifier or a format.
 CODEISH = re.compile(r"^[#.\[:@/]|=>|\b(function|return|const|let|var)\b|[{};]$|^[a-z]+[A-Z]\w*$|^[a-z0-9_\-]+$|^[A-Z0-9_]+$"
                      r"|^\w+://|\.(js|css|html|json|png|svg|glb|pbf)\b|^[\w\-]+(\s*,\s*[\w\-]+)+$|^\s*$|^[^A-Za-z]*$"
-                     r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$")
+                     r"|^(GET|POST|PUT|DELETE|PATCH)\b|^(application|text|image)/|^--|^data-|^aria-|^on[a-z]+$"
+                     # A run of HTML attributes, as a template's ' translate="no" dir="auto"' (2026-12-21).
+                     r'|^([\w\-]+="[^"]*"\s*)+$')
 
 
 def is_word(text, markup=False):

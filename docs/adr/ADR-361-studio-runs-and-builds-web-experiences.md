@@ -796,6 +796,29 @@ read in §4, and grows as each widget is built.
     no toolbar. The second shipped it, with two minors taken: focus after Remove goes to the place's neighbour in its
     layout, not to the first shield on the canvas, and an idle place over a widget keeps a small + in its corner so it
     still reads as a place.
+    **Step 5, second half, built 2026-12-21 — Analysis** (format §5.32). The reader lists the widget's tools; choosing
+    one opens a form made from its task's parameters — text, a choice, several choices, a number or whole number, yes
+    or no, a distance with its unit, a date, an address, and a layer chosen from the map's layers of this server — with
+    the name of each new layer a tool makes. Run checks each field and says on it what is wrong, then runs the task
+    (`execute` or `submitJob`, followed to its end, with Cancel), and lists what came back under Results: a value as
+    it is, a new layer drawn on the map with Zoom to and Remove, or with Add to the map where the author said not to
+    put it there. The builder offers the tile (Map › Analysis) and, in its settings, every tool of this server's
+    toolboxes to add, each tool's name, whether its new layers go on the map, and Remove. Run against a toolbox
+    published for the check — a text back, a count of a map layer, a buffer that comes back as a layer — in English,
+    Turkish and Arabic. Two ux rounds. The first sent it back: every layer result was named tool — output, so two runs
+    gave two rows nobody could tell apart. Results are now named by the layer's own name, and a repeated value is
+    numbered. A refused Run's status repeats the field's own message. Required fields are said required. Each tool's
+    row in the builder names its task as Add a tool does. The page's Edit button no longer covers the widget's end.
+    The second shipped it. A count of wrong fields was taken out of the status, because Arabic's dual reads wrongly
+    with a figure. A cancelled job no longer says that nothing was made: the server may have finished before the
+    cancel reached it.
+    **INFERRED (iii):** a tool is offered only where this server runs it. A tool at another address is listed with why
+    it cannot be run — the page's policy keeps its requests on this origin, as Add data's do — and a tool of ArcGIS's
+    own analysis engine (none in the public set) is listed as not offered. Studio adds tools from this server's
+    toolboxes; the Spatial Analysis Service's tasks (ADR-222) are not offered here yet.
+    **INFERRED (jjj):** a new layer goes on the map unless `addResultLayersToMapAuto` says `false` for it — all 36
+    public entries say `true`, and a tool's whole point is usually the layer. It stays for the visit; the layer the
+    server made is the reader's own content, as a toolbox run makes it in Content.
     **INFERRED (ggg):** the reader shows nothing for an empty place, not a frame or a note — it is a place the author
     left for later, and a reader has nothing to do with it; `placeholderStyle` (92 of 873) is kept, not drawn.
     **INFERRED (hhh):** with an empty place chosen, choosing any widget in Insert fills it rather than adding the
@@ -1073,7 +1096,7 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
-- INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg) and (hhh) (§5.35), for the owner's confirmation.
+- INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's confirmation.
 - A Date Filter's `INLINE` style as a calendar on the page, and the Feature Report widget, whose format is not yet read
   (§5.35 step 3).
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.

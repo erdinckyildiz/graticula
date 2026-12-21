@@ -600,6 +600,32 @@ and a widget put in it takes the place's element — its key, box and setting �
 one as `{ "type": "WIDGET", "bbox": …, "setting": … }` in a `FIXED` layout and as `X.placeIn` places any element
 elsewhere; `placeholderStyle` is kept as it came and not drawn.
 
+### 5.32 Analysis — geoprocessing tools run from the page
+
+`widgets/arcgis/analysis/`: 41 widgets in 15 of the 3,002 public items, 40 of them with tools. Every one follows a map
+through `useMapWidgetIds`. `config.toolList` lists the tools — one each in all 40 — as
+`{ id, type, toolName, analysisEngine, config }`; every public one is `type: "custom"` with `analysisEngine:
+"standard"`, a geoprocessing task the author added by its address. Its `config` holds:
+
+- `toolUrl` — the task's whole address (`…/GPServer/<task>`); the 40 point at nine hosts, none of them Esri's;
+- `toolInfo` — a copy of the task's own description as the GPServer gives it at `?f=json`: `name`, `displayName`,
+  `description`, `helpUrl`, `executionType` (33 asynchronous, 7 synchronous) and `parameters`, each with `name`,
+  `dataType`, `displayName`, `direction`, `parameterType`, `defaultValue` and `choiceList`. Of the inputs, 64 are
+  `GPString`, 46 `GPFeatureRecordSetLayer`, 13 `GPLinearUnit`, 11 `GPDataFile`, 6 `GPDouble`, one `GPLong` and one
+  `GPMultiValue:GPString`;
+- `output` — `addResultLayersToMapAuto` (an output parameter's name to `true` or `false`; 36 entries, all `true`),
+  and `ignored`, `allowExport`, `decimalPlace`, `dateFormat`, `timeFormat` by the same keys;
+- `option` — `toolDisplayName` (the name readers see), `showHelpLink` (37) and `link`;
+- `utility` — the organization utility the task was chosen from, when it was.
+
+Six widgets carry `displayToolHistoryFromMap`. A tool of ArcGIS's own engine would have another `type` and no
+`toolUrl`; none is in the public set.
+
+Read so: each `custom` tool is run at its `toolUrl` with the parameters the reader filled in, by `execute` when
+`executionType` is synchronous and `submitJob` otherwise, and its results are read from the job; a layer result goes
+on the followed map unless `addResultLayersToMapAuto` says `false` for it. Studio writes a tool the same way, from a
+task of this server, with `toolInfo` copied from the task and `toolUrl` kept whole, as Experience Builder keeps it.
+
 ## 6. Messages and actions
 
 `messageConfigs` is an object of messages keyed by id. A message is

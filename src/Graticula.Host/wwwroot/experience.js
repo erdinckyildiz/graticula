@@ -2031,6 +2031,329 @@
   /** The colours added layers are drawn in, in turn, where they bring no drawing of their own. */
   const ADD_COLOURS = ["#c2410c", "#0f766e", "#7c3aed", "#b91c1c", "#1d4ed8", "#4d7c0f"];
 
+  /**
+   * A feature layer's features, read a page at a time up to 10,000, in a map's projection: Add data's and Analysis's.
+   * Null when not even the first page could be read; what was read when a later page fails.
+   */
+  async function readPages(url, info, proj) {
+    const features = [];
+    const page = Math.min(2000, Number(info && info.maxRecordCount) || 2000);
+    for (let offset = 0; offset < 10000; offset += page) {
+      let body;
+      try { body = await Dash.api(`${url}/query`, { f: "json", where: "1=1", outFields: "*", returnGeometry: "true", outSR: "4326", resultOffset: String(offset), resultRecordCount: String(page) }); }
+      catch { if (!features.length) return null; break; }
+      features.push(...ESRI_JSON.readFeatures(body, { dataProjection: "EPSG:4326", featureProjection: proj }));
+      if (!body.exceededTransferLimit || !(body.features || []).length) break;
+    }
+    return features;
+  }
+
+  /**
+   * An Analysis (ADR-361 §5.35 step 5, format §5.32): the tools the author chose, each a task of a geoprocessing service of
+   * this server, asked as a form made from the task's parameters and run as a job. A layer it makes goes on the map
+   * the widget follows, and is listed under Results until the reader removes it; nothing is kept past the visit but
+   * the layer the server made. A tool on another server is listed and not run: this page may not reach one.
+   */
+  DRAW["arcgis/analysis"] = (w, frame) => {
+    const tools = X.analysisTools(w, location.origin);
+    const uid = `xbAn${++analysisCount}`;
+    const mapIds = (Array.isArray(w.useMapWidgetIds) ? w.useMapWidgetIds : []).filter(id => state.dash && state.dash.drawn.has(id));
+    const wrap = document.createElement("div");
+    wrap.className = "xbAn";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", D.stripTags(w.label || "") || t("Analysis"));
+    frame.appendChild(wrap);
+    if (!tools.length) {
+      wrap.innerHTML = `<p class="xbHint">${h(t("No tool is chosen for this analysis yet."))}</p>`;
+      return;
+    }
+    const lang = document.documentElement.lang || undefined;
+    const count = n => new Intl.NumberFormat(lang).format(n);
+    const own = s => `\u2066${s}\u2069`;
+    const why = tool => (!tool.custom ? t("This tool is ArcGIS's own and is not offered on this server.")
+      : !tool.url ? t("This tool has no address.")
+      : !tool.here ? t("This tool is on another server, which this page may not reach.") : "");
+    wrap.innerHTML = `<div class="xbAnBody"></div>
+      <p class="xbAnSays" role="status" aria-live="polite"></p>
+      <h3 class="xbAnHead" tabindex="-1" hidden>${h(t("Results"))}</h3>
+      <ul class="xbAnResults" hidden></ul>`;
+    const body = wrap.querySelector(".xbAnBody"), says = wrap.querySelector(".xbAnSays");
+    const head = wrap.querySelector(".xbAnHead"), list = wrap.querySelector(".xbAnResults");
+    const say = (...sentences) => says.replaceChildren(...sentences.filter(Boolean).flatMap((x, i) => {
+      const sp = document.createElement("span");
+      sp.textContent = x;
+      return i ? [" ", sp] : [sp];
+    }));
+    const ctxOf = async () => (mapIds.length && (await whenMap(mapIds[0])) ? Dash.state.maps.get(mapIds[0]) : null);
+    let run = null;      // { url, job } while a job runs, which Cancel stops
+    let made = 0;
+    const resultRuns = new Map();   // a result's name -> how many times it came back
+
+    // ---------------------------------------------------------------- the list of tools
+    const showList = focusId => {
+      body.innerHTML = `<ul class="xbAnTools">${tools.map((tool, i) => {
+        const note = why(tool) || tool.description;
+        return `<li><button type="button" class="xbAnTool" data-tool="${i}"${note ? ` aria-describedby="${uid}-d${i}"` : ""}${why(tool) ? ' aria-disabled="true"' : ""}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">${X.iconOf("arcgis/analysis")}</svg><span translate="no" dir="auto">${h(tool.label || tool.name)}</span></button>
+          ${note ? `<p class="xbHint" id="${uid}-d${i}"${why(tool) ? "" : AN_AUTHORED}>${h(note)}</p>` : ""}</li>`;
+      }).join("")}</ul>`;
+      for (const b of body.querySelectorAll("[data-tool]")) b.addEventListener("click", () => {
+        const tool = tools[Number(b.dataset.tool)];
+        if (why(tool)) { say(t("{0} cannot be run here.", own(tool.label || tool.name)), why(tool)); return; }
+        showTool(Number(b.dataset.tool));
+      });
+      if (focusId !== undefined) body.querySelector(`[data-tool="${focusId}"]`)?.focus();
+    };
+
+    // ---------------------------------------------------------------- one tool's form
+    const showTool = i => {
+      const tool = tools[i];
+      const fid = p => `${uid}-${i}-${String(p).replace(/[^\w-]/g, "_")}`;
+      const optional = x => (x.required ? "" : ` <span class="xbHint">${h(t("(may be left empty)"))}</span>`);
+      const label = x => `<label for="${fid(x.name)}"><span translate="no" dir="auto">${h(x.label)}</span>${optional(x)}</label>`;
+      const err = x => `<p class="xbFieldError" id="${fid(x.name)}-err" hidden></p>`;
+      const req = x => (x.required ? ' aria-required="true"' : "");
+      const field = x => {
+        const id = fid(x.name);
+        if (x.kind === "boolean") return `<div class="xbAnField"><label class="xbCheck"><input type="checkbox" id="${id}" data-in="${h(x.name)}"${x.start ? " checked" : ""}> <span translate="no" dir="auto">${h(x.label)}</span></label></div>`;
+        if (x.kind === "choice") return `<div class="xbAnField">${label(x)}<select id="${id}" data-in="${h(x.name)}"${req(x)}>${x.required ? "" : `<option value="">${h(t("None"))}</option>`}${x.choices.map(c =>
+          `<option value="${h(c)}" translate="no"${c === x.start ? " selected" : ""}>${h(c)}</option>`).join("")}</select>${err(x)}</div>`;
+        if (x.kind === "multi") return `<fieldset class="xbAnField" id="${id}" data-in="${h(x.name)}"><legend><span translate="no" dir="auto">${h(x.label)}</span>${optional(x)}</legend>${x.choices.map((c, k) =>
+          `<label class="xbCheck"><input type="checkbox" value="${h(c)}" id="${id}-${k}"${x.start.includes(c) ? " checked" : ""}> <span translate="no" dir="auto">${h(c)}</span></label>`).join("")}${err(x)}</fieldset>`;
+        if (x.kind === "distance") return `<fieldset class="xbAnField xbAnDist" id="${id}" data-in="${h(x.name)}"><legend><span translate="no" dir="auto">${h(x.label)}</span>${optional(x)}</legend>
+            <input type="text" inputmode="decimal" id="${id}-n" aria-label="${h(t("Distance"))}"${req(x)} value="${h(x.start.distance)}">
+            <select id="${id}-u" aria-label="${h(t("Unit"))}">${X.GP_UNITS.map(u => `<option value="${u}"${u === x.start.units ? " selected" : ""}>${h(t(X.GP_UNIT_NAMES[u]))}</option>`).join("")}</select>${err(x)}</fieldset>`;
+        if (x.kind === "layer") return `<div class="xbAnField">${label(x)}<select id="${id}" data-in="${h(x.name)}" data-layer${req(x)}><option value="">${h(t("Loading the map's layers…"))}</option></select>${err(x)}</div>`;
+        const type = x.kind === "date" ? "date" : x.kind === "address" ? "url" : "text";
+        const extra = AN_FIELD_EXTRA[x.kind] || AN_FIELD_EXTRA.text;
+        return `<div class="xbAnField">${label(x)}<input type="${type}" id="${id}" data-in="${h(x.name)}"${extra}${req(x)} value="${h(x.start)}">${err(x)}</div>`;
+      };
+      // A layer the tool makes is named by the reader, as a web tool asks in ArcGIS; the server names one left empty.
+      const layerOuts = tool.outputs.filter(o => o.type === "GPFeatureRecordSetLayer");
+      body.innerHTML = `<form class="xbAnForm" novalidate>
+          ${tools.length > 1 ? `<button type="button" class="xbAnBack">${h(t("All tools"))}</button>` : ""}
+          <h3 class="xbAnTitle" translate="no" dir="auto" tabindex="-1">${h(tool.label || tool.name)}</h3>
+          ${tool.description ? `<p class="xbHint" translate="no" dir="auto">${h(tool.description)}</p>` : ""}
+          ${tool.inputs.map(field).join("")}
+          ${layerOuts.map(o => `<div class="xbAnField"><label for="${fid(o.name)}">${h(t("Name for the new layer:"))} <span translate="no" dir="auto">${h(o.label)}</span> <span class="xbHint">${h(t("(may be left empty)"))}</span></label>
+            <input type="text" id="${fid(o.name)}" data-out="${h(o.name)}" maxlength="40" dir="auto" autocomplete="off" spellcheck="false"></div>`).join("")}
+          ${tool.help ? `<p><a href="${h(tool.help)}" target="_blank" rel="noopener">${h(t("Help for this tool"))}<span class="xbSr"> ${h(t("(opens in a new tab)"))}</span></a></p>` : ""}
+          <div class="xbAnActs"><button type="submit" class="xbAnRun">${h(t("Run"))}</button><button type="button" class="xbAnStop" hidden>${h(t("Cancel"))}</button></div>
+        </form>`;
+      const form = body.querySelector("form"), go = form.querySelector(".xbAnRun"), stop = form.querySelector(".xbAnStop");
+      form.querySelector(".xbAnBack")?.addEventListener("click", () => { if (!run) showList(i); });
+      // The map's layers that have an address of this server: those a tool can be given.
+      if (form.querySelector("[data-layer]")) ctxOf().then(ctx => {
+        const choices = ctx ? [...ctx.layers.values()].filter(l => l.url && /\/(FeatureServer|MapServer)\/\d+$/.test(new URL(l.url, location.href).pathname)
+          && new URL(l.url, location.href).origin === location.origin) : [];
+        for (const sel of form.querySelectorAll("[data-layer]")) {
+          sel.innerHTML = choices.length
+            ? `<option value="">${h(t("Choose a layer"))}</option>${choices.map(l => `<option value="${h(new URL(l.url, location.href).href)}" translate="no">${h((l.op && l.op.title) || l.url)}</option>`).join("")}`
+            : `<option value="">${h(t(ctx ? "The map has no layer a tool can be given." : "No map is drawn here to choose a layer from."))}</option>`;
+        }
+      });
+      const fieldOf = x => form.querySelector(`[data-in="${CSS.escape(x.name)}"]`);
+      const rawOf = x => {
+        const el = fieldOf(x);
+        if (!el) return "";
+        if (x.kind === "boolean") return el.checked;
+        if (x.kind === "multi") return [...el.querySelectorAll("input:checked")].map(b => b.value);
+        if (x.kind === "distance") return { distance: el.querySelector(`#${fid(x.name)}-n`).value, units: el.querySelector(`#${fid(x.name)}-u`).value };
+        return el.value;
+      };
+      const messages = { required: "Enter a value: it is required.", number: "Enter a number.", integer: "Enter a whole number.",
+        address: "Enter an address that starts with https://.", date: "Enter a date." };
+      form.addEventListener("input", e => {
+        const holder = e.target.closest("[data-in]") || e.target;
+        const box = holder.closest(".xbAnField");
+        const er = box && box.querySelector(".xbFieldError");
+        if (er && !er.hidden) { er.hidden = true; for (const el of box.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid"); }
+      });
+      stop.addEventListener("click", async () => {
+        if (!run) return;
+        stop.setAttribute("aria-disabled", "true");
+        say(t("Cancelling…"));
+        await Dash.api(`${run.url}/jobs/${encodeURIComponent(run.job)}/cancel`, { f: "json" }, { method: "POST" }).catch(() => null);
+      });
+      form.addEventListener("submit", async e => {
+        e.preventDefault();
+        if (run || go.getAttribute("aria-disabled") === "true") return;
+        const params = { f: "json" };
+        let first = null, wrong = 0;
+        for (const x of tool.inputs) {
+          const r = X.gpValue(x, rawOf(x));
+          const box = fieldOf(x) && fieldOf(x).closest(".xbAnField");
+          const er = box && box.querySelector(".xbFieldError");
+          const target = x.kind === "distance" ? form.querySelector(`#${fid(x.name)}-n`) : x.kind === "multi" ? form.querySelector(`#${fid(x.name)}-0`) : fieldOf(x);
+          if (r.error) {
+            if (er) { er.textContent = t(messages[r.error]); er.hidden = false; er.id = `${fid(x.name)}-err`; }
+            if (target) { target.setAttribute("aria-invalid", "true"); target.setAttribute("aria-describedby", `${fid(x.name)}-err`); }
+            wrong += 1;
+            if (!first) first = { x, target, message: t(messages[r.error]) };
+          } else if (r.value !== "") params[x.name] = r.value;
+        }
+        if (first) {
+          say(wrong === 1 ? t("Not run: {0}.", own(first.x.label)) : // No count in it: a number of fields takes a plural form some languages have more of (ux round 2, Arabic).
+          t("Not run: more than one field needs a change. The first is {0}.", own(first.x.label)), first.message);
+          (first.target || go).focus();
+          return;
+        }
+        for (const o of form.querySelectorAll("[data-out]")) if (o.value.trim()) params[o.dataset.out] = o.value.trim();
+        go.setAttribute("aria-disabled", "true");
+        const name = tool.label || tool.name;
+        say(t("Running {0}…", own(name)));
+        try {
+          let results;
+          if (tool.sync) {
+            const answer = await Dash.api(`${tool.url}/execute`, params, { method: "POST" });
+            results = (Array.isArray(answer && answer.results) ? answer.results : []).map(r => ({ name: r.paramName, value: r.value }));
+          } else {
+            const job = await Dash.api(`${tool.url}/submitJob`, params, { method: "POST" });
+            if (!job || !job.jobId) throw new Error(t("the server did not start the job"));
+            run = { url: tool.url, job: job.jobId };
+            stop.hidden = false;
+            stop.removeAttribute("aria-disabled");
+            const ends = ["esriJobSucceeded", "esriJobFailed", "esriJobCancelled", "esriJobTimedOut"];
+            const until = Date.now() + 35 * 60 * 1000;
+            let status = null;
+            while (Date.now() < until && wrap.isConnected) {
+              await new Promise(done => setTimeout(done, 1500));
+              status = await Dash.api(`${tool.url}/jobs/${encodeURIComponent(job.jobId)}`, { f: "json" }).catch(() => status);
+              if (status && ends.includes(status.jobStatus)) break;
+            }
+            if (!wrap.isConnected) return;
+            if (!status || !ends.includes(status.jobStatus)) { say(t("{0} has not ended after 35 minutes; the page stopped asking.", own(name))); return; }
+            if (status.jobStatus === "esriJobCancelled") { // Not "nothing was made": a job can end on the server before the cancel reaches it (ux round 2).
+              say(t("{0} was cancelled. Anything it made before it stopped is in your content.", own(name))); return; }
+            if (status.jobStatus !== "esriJobSucceeded") {
+              const last = [...(status.messages || [])].reverse().find(m => m && m.type === "esriJobMessageTypeError");
+              say(t("{0} did not succeed.", own(name)), last && last.description ? String(last.description) : t("The server did not say why."));
+              return;
+            }
+            results = [];
+            for (const param of Object.keys(status.results || {})) {
+              const r = await Dash.api(`${tool.url}/jobs/${encodeURIComponent(job.jobId)}/results/${encodeURIComponent(param)}`, { f: "json" }).catch(() => null);
+              if (r) results.push({ name: param, value: r.value });
+            }
+          }
+          let shown = 0, onMap = 0;
+          for (const r of results) {
+            const out = tool.outputs.find(o => o.name === r.name) || { name: r.name, label: r.name, toMap: true };
+            const n = await showResult(tool, out, r.value, params[r.name] || "");
+            shown += 1;
+            if (n > 0) onMap += 1;
+          }
+          say(t("{0} has finished.", own(name)), !shown ? t("It gave nothing back.")
+            : onMap ? (onMap === 1 ? t("1 layer is on the map and listed under Results.") : t("{0} layers are on the map and listed under Results.", count(onMap)))
+            : t("Its results are listed under Results."));
+        } catch (err) {
+          say(t("{0} was not run.", own(name)), failure(err));
+        } finally {
+          run = null;
+          stop.hidden = true;
+          go.removeAttribute("aria-disabled");
+          if (wrap.contains(document.activeElement) === false || document.activeElement === stop) go.focus();
+        }
+      });
+      form.querySelector(".xbAnTitle").focus();
+    };
+
+    // ---------------------------------------------------------------- results
+    /** One result: a layer goes on the map (or waits for Add to the map), a value is said. The features drawn, or 0. */
+    const showResult = async (tool, out, value, given) => {
+      const li = document.createElement("li");
+      // The tool, and the output where it is not the tool's own name again; a second run of it is numbered.
+      const toolName = tool.label || tool.name;
+      const base = out.label && out.label !== toolName ? `${toolName} — ${out.label}` : toolName;
+      const runs = (resultRuns.get(base) || 0) + 1;
+      resultRuns.set(base, runs);
+      let title = runs > 1 ? `${base} (${count(runs)})` : base;
+      li.innerHTML = `<span class="xbAnName" translate="no" dir="auto"></span> <span class="xbAnValue"></span> <span class="xbAnActs"></span>`;
+      li.querySelector(".xbAnName").textContent = title;
+      const val = li.querySelector(".xbAnValue"), acts = li.querySelector(".xbAnActs");
+      list.prepend(li);
+      list.hidden = false;
+      head.hidden = false;
+      const url = value && typeof value === "object" && typeof value.url === "string" ? value.url : "";
+      const features = value && typeof value === "object" && Array.isArray(value.features) ? value : null;
+      if (!url && !features) {
+        val.textContent = value === null || value === undefined || value === "" ? t("Nothing was given back.") : typeof value === "object" ? JSON.stringify(value) : String(value);
+        val.setAttribute("translate", "no");
+        val.setAttribute("dir", "auto");
+        return 0;
+      }
+      const draw = async () => {
+        const ctx = await ctxOf();
+        if (!ctx) { val.textContent = t("No map is drawn here to show it on."); return 0; }
+        const proj = ctx.map.getView().getProjection();
+        let info = null, read;
+        if (url) {
+          try { info = await Dash.api(url, { f: "json" }); } catch { val.textContent = t("The new layer could not be read."); return 0; }
+          read = info && info.geometryType ? await readPages(url, info, proj) : [];
+        } else {
+          read = ESRI_JSON.readFeatures(features, { dataProjection: features.spatialReference && features.spatialReference.wkid === 4326 ? "EPSG:4326" : "EPSG:3857", featureProjection: proj });
+        }
+        if (!read) { val.textContent = t("The new layer could not be read."); return 0; }
+        // A layer is named by its own name — the one the reader gave, or the server's — before the tool that made it.
+        const layerName = String(given || (info && info.name) || "").trim();
+        if (layerName) { title = `${layerName} — ${toolName}`; li.querySelector(".xbAnName").textContent = title; }
+        if (!read.length) { val.textContent = t("It has no features to draw."); return 0; }
+        const source = new ol.source.Vector({ features: read });
+        const look = Dash.rendererStyle(info && info.drawingInfo, ADD_COLOURS[made % ADD_COLOURS.length]);
+        const layer = new ol.layer.Vector({ source, style: look.style, zIndex: 40 });
+        ctx.map.addLayer(layer);
+        const id = `analysis-${uid}-${++made}`;
+        ctx.layers.set(id, { op: { id, title }, layer, info, url: url || null, added: true, features: source });
+        val.textContent = read.length === 1 ? t("1 feature") : t("{0} features", count(read.length));
+        acts.innerHTML = `<button type="button" data-act="zoom"></button><button type="button" data-act="remove"></button>`;
+        const zoom = acts.querySelector('[data-act="zoom"]'), remove = acts.querySelector('[data-act="remove"]');
+        zoom.textContent = t("Zoom to");
+        remove.textContent = t("Remove");
+        zoom.setAttribute("aria-label", t("Zoom to {0}", title));
+        remove.setAttribute("aria-label", t("Remove {0}", title));
+        const fit = () => {
+          const e = source.getExtent();
+          if (!ol.extent.isEmpty(e)) ctx.map.getView().fit(e, { padding: [40, 40, 40, 40], maxZoom: 17, duration: 300 });
+        };
+        zoom.addEventListener("click", fit);
+        remove.addEventListener("click", () => {
+          ctx.map.removeLayer(layer);
+          ctx.layers.delete(id);
+          const next = li.nextElementSibling || li.previousElementSibling;
+          li.remove();
+          list.hidden = head.hidden = !list.children.length;
+          say(t("Removed {0}.", own(title)));
+          // The next result's own button, else the tool's Run, else the first control of the widget.
+          ((next && (next.querySelector('[data-act="remove"]') || next.querySelector("button"))) || body.querySelector(".xbAnRun") || body.querySelector("button"))?.focus();
+        });
+        fit();
+        return read.length;
+      };
+      if (out.toMap && mapIds.length) return draw();
+      if (!mapIds.length) { val.textContent = t("A new layer. No map is drawn here to show it on."); return 0; }
+      val.textContent = t("A new layer.");
+      acts.innerHTML = `<button type="button" data-act="add"></button>`;
+      const add = acts.querySelector("button");
+      add.textContent = t("Add to the map");
+      add.setAttribute("aria-label", t("Add {0} to the map", title));
+      add.addEventListener("click", async () => {
+        acts.replaceChildren();
+        const n = await draw();
+        if (n) { say(t("Added {0}.", own(title))); acts.querySelector('[data-act="zoom"]')?.focus(); }
+      });
+      return 0;
+    };
+
+    if (tools.length === 1) {
+      if (why(tools[0])) { showList(); say(why(tools[0])); }
+      else { showTool(0); document.activeElement && wrap.contains(document.activeElement) && document.activeElement.blur(); }
+    } else showList();
+  };
+  let analysisCount = 0;
+  /** What a field of the Analysis form carries besides its value, by kind; an author's text is read in its own direction. */
+  const AN_FIELD_EXTRA = { integer: ' inputmode="numeric"', number: ' inputmode="decimal"', address: ' placeholder="https://" dir="ltr"', text: ' dir="auto"' };
+  const AN_AUTHORED = ' translate="no" dir="auto"';
+
   /** Add Data on the page's maps. */
   function addDataTool(o, mapIds, wrap, uid) {
     const says = wrap.querySelector(".xbAddSays"), list = wrap.querySelector(".xbAddList"), none = wrap.querySelector(".xbAddNone");
@@ -2165,15 +2488,8 @@
       const title = (info && info.name) || fallbackTitle || url;
       if (!info || !info.geometryType) { say(t("{0} is not a layer with features to draw.", name(title))); return; }
       say(t("Reading {0}…", name(title)));
-      const features = [];
-      const page = Math.min(2000, Number(info.maxRecordCount) || 2000);
-      for (let offset = 0; offset < 10000; offset += page) {
-        let body;
-        try { body = await Dash.api(`${url}/query`, { f: "json", where: "1=1", outFields: "*", returnGeometry: "true", outSR: "4326", resultOffset: String(offset), resultRecordCount: String(page) }); }
-        catch { if (!features.length) { say(t("{0} could not be read.", name(title))); return; } break; }
-        features.push(...ESRI_JSON.readFeatures(body, { dataProjection: "EPSG:4326", featureProjection: ctx.map.getView().getProjection() }));
-        if (!body.exceededTransferLimit || !(body.features || []).length) break;
-      }
+      const features = await readPages(url, info, ctx.map.getView().getProjection());
+      if (!features) { say(t("{0} could not be read.", name(title))); return; }
       const look = Dash.rendererStyle(info.drawingInfo, ADD_COLOURS[added % ADD_COLOURS.length]);
       const n = await place(title, features, look.style, { info, url, key: url, from });
       if (n) say(t("Added {0}.", name(title)), n === 1 ? t("It has 1 feature.") : t("It has {0} features.", count(n)), n >= 10000 ? t("Only the first 10,000 are drawn.") : "");

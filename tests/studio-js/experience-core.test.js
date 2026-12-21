@@ -1353,3 +1353,51 @@ test("a time put back to the start of its unit, in UTC", () => {
   assert.equal(X.timeFloor(t0, "hour"), Date.UTC(2025, 7, 13, 12));
   assert.equal(X.timeFloor(t0, "second"), t0);
 });
+
+// ---- Analysis (format §5.32)
+
+test("an Analysis's tools: the name shown, the inputs asked, the outputs, and whether this page can reach each", () => {
+  const info = { name: "Halo", displayName: "Halo", executionType: "esriExecutionTypeSynchronous", parameters: [
+    { name: "in_features", dataType: "GPFeatureRecordSetLayer", direction: "esriGPParameterDirectionInput", parameterType: "esriGPParameterTypeRequired" },
+    { name: "how_far", dataType: "GPLinearUnit", direction: "esriGPParameterDirectionInput", parameterType: "esriGPParameterTypeOptional", defaultValue: { distance: 5, units: "esriKilometers" } },
+    { name: "kind", displayName: "Kind", dataType: "GPString", choiceList: ["a", "b"], defaultValue: "b", direction: "esriGPParameterDirectionInput" },
+    { name: "out_layer", displayName: "Out", dataType: "GPFeatureRecordSetLayer", direction: "esriGPParameterDirectionOutput" },
+  ] };
+  const w = { config: { toolList: [
+    { id: "1", type: "custom", toolName: "Halo", config: { toolInfo: info, toolUrl: "https://here.example/rest/services/Tools/t/GPServer/Halo",
+      option: { toolDisplayName: "Ring" }, output: { addResultLayersToMapAuto: { out_layer: false } } } },
+    { id: "2", type: "custom", toolName: "Far", config: { toolInfo: { name: "Far" }, toolUrl: "https://elsewhere.example/GPServer/Far" } },
+  ] } };
+  const [ring, far] = X.analysisTools(w, "https://here.example");
+  assert.equal(ring.label, "Ring");
+  assert.equal(ring.here, true);
+  assert.equal(ring.sync, true);
+  assert.deepEqual(ring.inputs.map(i => [i.name, i.kind, i.required]), [["in_features", "layer", true], ["how_far", "distance", false], ["kind", "choice", true]]);
+  assert.deepEqual(ring.inputs[1].start, { distance: 5, units: "esriKilometers" });
+  assert.equal(ring.inputs[1].label, "How far");
+  assert.equal(ring.inputs[2].start, "b");
+  assert.deepEqual(ring.outputs.map(o => [o.name, o.toMap]), [["out_layer", false]]);
+  assert.equal(far.here, false);
+});
+
+test("what a field sends for its parameter, or why it cannot", () => {
+  assert.deepEqual(X.gpValue({ kind: "text", required: true }, ""), { error: "required" });
+  assert.deepEqual(X.gpValue({ kind: "text", required: false }, " "), { value: "" });
+  assert.deepEqual(X.gpValue({ kind: "integer", required: false }, "2.5"), { error: "integer" });
+  assert.deepEqual(X.gpValue({ kind: "number", required: true }, "2,5"), { value: "2.5" });
+  assert.deepEqual(X.gpValue({ kind: "distance", required: true }, { distance: "3", units: "esriMiles" }), { value: '{"distance":3,"units":"esriMiles"}' });
+  assert.deepEqual(X.gpValue({ kind: "layer", required: true }, "https://h/x/FeatureServer/0"), { value: '{"url":"https://h/x/FeatureServer/0"}' });
+  assert.deepEqual(X.gpValue({ kind: "address", required: true }, "http://h/f.zip"), { error: "address" });
+  assert.deepEqual(X.gpValue({ kind: "multi", required: false }, ["a", "b"]), { value: '["a","b"]' });
+  assert.deepEqual(X.gpValue({ kind: "boolean", required: false }, false), { value: "false" });
+  assert.deepEqual(X.gpValue({ kind: "date", required: true }, "2026-12-21"), { value: String(Date.UTC(2026, 11, 21)) });
+});
+
+test("a tool added from this server is kept as Experience Builder keeps one", () => {
+  const e = X.analysisEntry("https://h/rest/services/Tools/t/GPServer/Count", { name: "Count", displayName: "Count features", parameters: [] }, "id-1");
+  assert.equal(e.type, "custom");
+  assert.equal(e.analysisEngine, "standard");
+  assert.equal(e.toolName, "Count");
+  assert.equal(e.config.toolUrl, "https://h/rest/services/Tools/t/GPServer/Count");
+  assert.equal(e.config.option.toolDisplayName, "Count features");
+});

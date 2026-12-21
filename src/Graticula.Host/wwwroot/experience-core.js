@@ -292,7 +292,7 @@
     "common/table", "common/list", "common/chart", "common/filter", "common/select", "common/menu",
     "common/navigator", "common/card", "common/share", "common/controller", "arcgis/basemap-gallery", "arcgis/coordinates",
     "arcgis/feature-info", "layout/grid", "layout/flowrow", "layout/accordion", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
-    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter",
+    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter", "arcgis/analysis",
   ]);
 
   /** The widgets' icons, 24-unit line drawings: the builder's tiles and the reader's controller draw the same ones. */
@@ -337,6 +337,7 @@
     draw: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
     print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     query: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.5 10h5"/>',
+    analysis: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="8" r="2.5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
     survey: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
     placeholder: '<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/><path d="M12 9v6M9 12h6"/>',
@@ -369,7 +370,7 @@
       "common/table": "table", "common/list": "list", "common/chart": "chart", "common/filter": "filter", "common/select": "select",
       "common/menu": "menu", "common/navigator": "navigator", "common/card": "card", "common/share": "share", "common/controller": "controller",
       "arcgis/basemap-gallery": "basemap", "arcgis/coordinates": "coordinates", "arcgis/feature-info": "info", "arcgis/measurement": "measure", "arcgis/query": "query", "common/print": "print", "arcgis/draw": "draw", "arcgis/near-me": "nearme", "arcgis/swipe": "swipe", "arcgis/my-location": "mylocation", "arcgis/coordinate-conversion": "convert", "common/add-data": "adddata", "arcgis/directions": "directions", "common/edit": "edit", "arcgis/elevation-profile": "profile", survey123: "survey",
-      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode", "common/timeline": "timeline", "common/date-filter": "datefilter",
+      "common/login": "login", "common/language-switcher": "language", "common/theme-mode": "thememode", "common/timeline": "timeline", "common/date-filter": "datefilter", "arcgis/analysis": "analysis",
       "layout/fixed": "fixedpanel", "layout/row": "row", "layout/column": "column", "layout/sidebar": "sidebar", "layout/grid": "grid", "layout/flowrow": "flowrow", "layout/accordion": "accordion" };
     return ICON[by[kind]] || ICON.widget;
   }
@@ -442,7 +443,7 @@
   const CONTROLS = new Set(["common/button", "common/embed", "arcgis/arcgis-map", "common/search", "common/filter", "common/select",
     "common/menu", "common/navigator", "common/table", "common/list", "common/share", "layout/sidebar", "arcgis/map-layers", "arcgis/bookmark",
     "arcgis/feature-info", "arcgis/basemap-gallery", "arcgis/coordinates", "common/controller", "arcgis/measurement", "arcgis/query", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "common/add-data", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "survey123",
-    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter"]);
+    "common/login", "common/language-switcher", "common/theme-mode", "common/timeline", "common/date-filter", "arcgis/analysis"]);
 
   /** Whether a widget's layouts hold a control, or a text or image that links somewhere. */
   function holdsControls(model, widget, seen = new Set()) {
@@ -1942,6 +1943,128 @@
     "Letter ANSI A Portrait", "Tabloid ANSI B Landscape", "Tabloid ANSI B Portrait", "MAP_ONLY"]);
   const PRINT_FORMATS = Object.freeze(["pdf", "png32", "png8", "jpg"]);
 
+  // ------------------------------------------------------------------------------------------- Analysis
+
+  /** The units a distance parameter is given in, in the order offered, and their names. */
+  const GP_UNITS = ["esriMeters", "esriKilometers", "esriFeet", "esriYards", "esriMiles", "esriNauticalMiles"];
+  const GP_UNIT_NAMES = { esriMeters: "Meters", esriKilometers: "Kilometers", esriFeet: "Feet", esriYards: "Yards", esriMiles: "Miles", esriNauticalMiles: "Nautical miles" };
+
+  /** A parameter's label: its display name, or its name made into words when the author gave none. */
+  function gpLabel(p) {
+    const name = String((p && p.name) || "");
+    const shown = p && typeof p.displayName === "string" ? p.displayName.trim() : "";
+    return shown && shown !== name ? shown : name.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+  }
+
+  /**
+   * An input parameter as the form asks it: the kind of field, whether it is required, and what it starts with.
+   * A kind this page has no field for is asked as text and sent as typed.
+   */
+  function gpInput(p) {
+    const type = String(p.dataType || "GPString");
+    const choices = Array.isArray(p.choiceList) ? p.choiceList.map(String) : [];
+    const kind = choices.length && type.startsWith("GPMultiValue") ? "multi"
+      : choices.length ? "choice"
+      : type === "GPBoolean" ? "boolean"
+      : type === "GPLong" ? "integer"
+      : type === "GPDouble" ? "number"
+      : type === "GPLinearUnit" ? "distance"
+      : type === "GPFeatureRecordSetLayer" || type === "GPRecordSet" ? "layer"
+      : type === "GPDataFile" || type === "GPRasterDataLayer" || type === "GPRasterData" ? "address"
+      : type === "GPDate" ? "date"
+      : "text";
+    const d = p.defaultValue;
+    const start = kind === "distance"
+      ? { distance: isObject(d) && Number.isFinite(Number(d.distance)) ? Number(d.distance) : "", units: isObject(d) && GP_UNITS.includes(d.units) ? d.units : "esriMeters" }
+      : kind === "multi" ? (Array.isArray(d) ? d.map(String) : [])
+      : kind === "boolean" ? d === true || d === "true"
+      : kind === "layer" || kind === "address" ? ""
+      : kind === "date" ? (Number.isFinite(Number(d)) && d !== null && d !== "" ? new Date(Number(d)).toISOString().slice(0, 10) : "")
+      : d === null || d === undefined || isObject(d) || Array.isArray(d) ? "" : String(d);
+    return { name: String(p.name || ""), label: gpLabel(p), type, kind, choices, start,
+      required: p.parameterType !== "esriGPParameterTypeOptional" && p.parameterType !== "esriGPParameterTypeDerived" };
+  }
+
+  /**
+   * An Analysis widget's tools (format §5.32): each custom tool by its task address and the copy of the task's
+   * description the widget keeps, its name as the author gave it, the inputs a reader fills in and the outputs it
+   * gives back. A tool on another server is listed as one, because this page may not reach it; a tool of ArcGIS's
+   * own analysis engine is listed as not offered (INFERRED (iii)).
+   */
+  function analysisTools(widget, origin) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    return (Array.isArray(c.toolList) ? c.toolList : []).filter(isObject).map(tool => {
+      const cfg = isObject(tool.config) ? tool.config : {};
+      const info = isObject(cfg.toolInfo) ? cfg.toolInfo : {};
+      const option = isObject(cfg.option) ? cfg.option : {};
+      const output = isObject(cfg.output) ? cfg.output : {};
+      const auto = isObject(output.addResultLayersToMapAuto) ? output.addResultLayersToMapAuto : {};
+      const url = typeof cfg.toolUrl === "string" ? cfg.toolUrl.trim() : "";
+      let here = false;
+      try { here = !!url && new URL(url, origin).origin === origin; } catch { here = false; }
+      const params = (Array.isArray(info.parameters) ? info.parameters : []).filter(isObject);
+      const name = String(tool.toolName || info.name || "");
+      const link = typeof option.link === "string" && option.link ? option.link : typeof info.helpUrl === "string" ? info.helpUrl : "";
+      return {
+        id: String(tool.id || name), custom: tool.type === "custom", name,
+        label: String(option.toolDisplayName || info.displayName || name || "").trim(),
+        description: typeof info.description === "string" && info.description !== info.displayName ? info.description.trim() : "",
+        url, here, sync: info.executionType === "esriExecutionTypeSynchronous",
+        inputs: params.filter(p => p.direction !== "esriGPParameterDirectionOutput").map(gpInput),
+        outputs: params.filter(p => p.direction === "esriGPParameterDirectionOutput").map(p => ({
+          name: String(p.name || ""), label: gpLabel(p), type: String(p.dataType || ""),
+          // A layer result goes on the map unless the author said not (INFERRED (jjj)).
+          toMap: auto[p.name] !== false })),
+        help: option.showHelpLink === true && /^https?:\/\//i.test(link) ? link : "",
+      };
+    });
+  }
+
+  /**
+   * What one field sends for its parameter, or why it cannot: `{ value }` (a string, as the task takes it; empty
+   * when nothing is given) or `{ error }`, a sentence key for the field's message.
+   */
+  function gpValue(input, raw) {
+    const blank = raw === "" || raw === null || raw === undefined || (Array.isArray(raw) && !raw.length);
+    if (input.kind === "boolean") return { value: raw ? "true" : "false" };
+    if (input.kind === "distance") {
+      const text = String(raw && raw.distance !== undefined ? raw.distance : "").trim();
+      if (!text) return input.required ? { error: "required" } : { value: "" };
+      const n = Number(text.replace(",", "."));
+      if (!Number.isFinite(n) || n < 0) return { error: "number" };
+      return { value: JSON.stringify({ distance: n, units: GP_UNITS.includes(raw.units) ? raw.units : "esriMeters" }) };
+    }
+    if (blank) return input.required ? { error: "required" } : { value: "" };
+    if (input.kind === "multi") return { value: JSON.stringify(raw.map(String)) };
+    if (input.kind === "layer" || input.kind === "address") {
+      const text = String(raw).trim();
+      if (input.kind === "address" && !/^https:\/\//i.test(text)) return { error: "address" };
+      return { value: JSON.stringify({ url: text }) };
+    }
+    if (input.kind === "integer" || input.kind === "number") {
+      const n = Number(String(raw).trim().replace(",", "."));
+      if (!Number.isFinite(n)) return { error: "number" };
+      if (input.kind === "integer" && !Number.isInteger(n)) return { error: "integer" };
+      return { value: String(n) };
+    }
+    if (input.kind === "date") {
+      const ms = Date.parse(`${raw}T00:00:00Z`);
+      return Number.isFinite(ms) ? { value: String(ms) } : { error: "date" };
+    }
+    return { value: String(raw).trim() };
+  }
+
+  /**
+   * A tool entry as the widget keeps it (format §5.32), made from a task's description read from this server.
+   * The address is kept whole, as ArcGIS keeps it.
+   */
+  function analysisEntry(taskUrl, info, id) {
+    const name = String((info && info.name) || "");
+    return { id, type: "custom", toolName: name, analysisEngine: "standard",
+      config: { toolInfo: info, toolUrl: taskUrl, output: { ignored: {}, allowExport: {}, addResultLayersToMapAuto: {} },
+        option: { showHelpLink: false, link: "", toolDisplayName: String((info && info.displayName) || name) } } };
+  }
+
   /**
    * A Print's choices (format §5.15): its own templates where it lists them, else every layout the print service has;
    * the formats it allows of those the service writes; the title it starts with. A template naming a layout this
@@ -2843,7 +2966,7 @@
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
     dateFilterOptions, dateFilterLayers, dateWhere, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
-    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
+    space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
     selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
     filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,

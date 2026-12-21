@@ -88,6 +88,7 @@
       { kind: "arcgis/directions", name: "Directions", icon: "directions", w: 26, h: 60 },
       { kind: "common/edit", name: "Edit", icon: "edit", w: 26, h: 60 },
       { kind: "arcgis/elevation-profile", name: "Elevation profile", icon: "profile", w: 30, h: 50 },
+      { kind: "arcgis/analysis", name: "Analysis", icon: "analysis", w: 28, h: 60 },
       { kind: "common/search", name: "Search", icon: "search", w: 25, h: 8 },
       { kind: "common/select", name: "Select", icon: "select", w: 22, h: 22 },
     ] },
@@ -106,7 +107,7 @@
   const OFFERED = new Map(OFFER.flatMap(g => g.items).map(i => [i.kind, i]));
   /** Widgets that draw no surface of their own: their shields show an edge while designing. */
   const EDGED = new Set(["common/card", "common/controller", "common/share", "common/navigator", "layout/fixed", "layout/row", "layout/column", "layout/sidebar", "layout/grid", "layout/flowrow", "layout/accordion"]);
-  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline"]);
+  const FOLLOWS_MAP = new Set(["arcgis/legend", "arcgis/map-layers", "arcgis/bookmark", "common/search", "common/select", "arcgis/basemap-gallery", "arcgis/coordinates", "arcgis/measurement", "common/print", "arcgis/draw", "arcgis/near-me", "arcgis/swipe", "arcgis/my-location", "arcgis/coordinate-conversion", "arcgis/directions", "common/edit", "arcgis/elevation-profile", "common/timeline", "arcgis/analysis"]);
   const READS_LAYER = new Set(["common/table", "common/list", "common/chart", "arcgis/feature-info"]);
 
   /** A new widget's configuration, Studio's own minimal one in the format's shape (format §5.1). */
@@ -131,6 +132,8 @@
       // The shapes Studio draws, kept on after each drawing, lengths and areas not said: the survey's common case (format §5.16).
       case "arcgis/draw": return { drawMode: "continuous", drawingTools: [...X.DRAW_TOOLS], measurementsInfo: { enableMeasurements: false } };
       // Its search is per map, keyed by the map's data source, and written when a layer is chosen (format §5.17).
+      // No tool yet: the author adds this server's, each kept with its task's description (format §5.32).
+      case "arcgis/analysis": return { toolList: [] };
       case "arcgis/near-me": return { configInfo: {}, generalSettings: { noResultsFoundText: "", promptTextMessage: "", keepResultsWhenClosed: true } };
       // One map, divided down the middle and on when the page opens: the survey's common case (format §5.18).
       case "arcgis/swipe": return { swipeMode: "SWIPE_BETWEEN_LAYERS_OF_ONE_MAP", swipeStyle: "SIMPLE_HORIZONTAL", swipeMapViewList: {},
@@ -1852,6 +1855,10 @@
           + `<label class="xbCheck"><input id="xbSetDrMeasure" type="checkbox"${o.measure ? " checked" : ""}> ${h(t("Say each drawing's length or area"))}</label>`
           + `<p class="xbHint">${h(t("What a reader draws stays on their screen for that visit; it is not saved."))}</p>`;
       }
+      if (kind === "arcgis/analysis") {
+        body += `<fieldset class="xbWhen" id="xbSetAnTools"><legend>${h(t("Tools"))}</legend><p class="xbHint">${h(t("Loading this server's tools…"))}</p></fieldset>`
+          + `<p class="xbHint">${h(t("A tool is a task of a geoprocessing service on this server. Readers fill in its form and run it; a layer it makes goes on the map this widget follows."))}</p>`;
+      }
       if (kind === "common/print") {
         const o = X.printOptions(w);
         const names = { pdf: "PDF", png32: "PNG (32-bit)", png8: "PNG (8-bit)", jpg: "JPG" };
@@ -2116,6 +2123,7 @@
       e.groundLayerId = id;
     });
     if (kind === "common/edit") fillEditLayers(w);
+    if (kind === "arcgis/analysis") fillAnalysisTools(w);
     // Which route service the page will use, said where the author can act on it.
     if ($("xbDirRoute")) page.api("/sharing/rest/portals/self", { f: "json" }).then(self => {
       const o = X.directionsOptions(w, raw());
@@ -2687,6 +2695,92 @@
    * one for. A layer may be searched twice — every feature within the distance, and the nearest — so a row is an
    * analysis, not a layer, and changing one leaves the others as they were.
    */
+  /**
+   * An Analysis's tools (ADR-361 §5.35 step 5): each one it lists, with the name readers see, whether a layer it makes goes
+   * on the map, and Remove; and the tools of this server's toolboxes to add. A tool is kept as Experience Builder
+   * keeps it, with a copy of its task's description (format §5.32).
+   */
+  async function fillAnalysisTools(w) {
+    const box = $("xbSetAnTools");
+    if (!box) return;
+    let offer = [], unread = "";
+    const offeredAs = new Map();   // a task's address -> its toolbox's title and the tool's, as Add a tool says them
+    try {
+      const answer = await page.api("/content/toolboxes", { f: "json" });
+      offer = ((answer && answer.toolboxes) || []).flatMap(tb => (tb.tools || []).map(tl => ({
+        url: `${tb.url}/${encodeURIComponent(tl.name)}`, label: `${tb.title || tb.name} › ${tl.label || tl.name}` })));
+      for (const o of offer) offeredAs.set(o.url, o.label);
+    } catch (e) { unread = e.message || String(e); }
+    if ($("xbSetAnTools") !== box) return;
+    const list = () => (w.config.toolList = (Array.isArray(w.config.toolList) ? w.config.toolList : []).filter(isObject));
+    const cfgOf = i => { const e = list()[i]; e.config = isObject(e.config) ? e.config : {}; return e.config; };
+    // The task as its server names it — service › task — which stays when the author renames the tool.
+    const taskOf = x => {
+      if (offeredAs.has(x.url)) return offeredAs.get(x.url);
+      try {
+        const parts = new URL(x.url, location.href).pathname.split("/").filter(Boolean).map(decodeURIComponent);
+        const at = parts.indexOf("GPServer");
+        return at > 0 ? `${parts[at - 1]} › ${parts.slice(at + 1).join("/") || x.name}` : x.name;
+      } catch { return x.name || x.label; }
+    };
+    const render = focus => {
+      const tools = X.analysisTools(w, location.origin);
+      const have = new Set(tools.map(x => x.url));
+      const free = offer.filter(o => !have.has(o.url));
+      box.innerHTML = `<legend>${h(t("Tools"))}</legend>`
+        + (tools.length ? `<ul class="xbAnRows">${tools.map((x, i) => {
+          const where = !x.custom ? t("ArcGIS's own tool: readers cannot run it here.") : !x.here ? t("On another server: readers cannot run it here.") : "";
+          const outs = x.outputs.filter(o => o.type === "GPFeatureRecordSetLayer");
+          return `<li><fieldset class="xbAnRow"><legend translate="no" dir="auto">${h(taskOf(x))}</legend><div class="xbField"><label for="xbAnName${i}">${h(t("Name shown to readers"))}</label><input type="text" id="xbAnName${i}" data-an-name="${i}" dir="auto" maxlength="120" value="${h(x.label)}"${where ? ` aria-describedby="xbAnWhere${i}"` : ""}>
+              ${where ? `<p class="xbHint" id="xbAnWhere${i}">${h(where)}</p>` : ""}</div>
+            ${outs.map(o => `<label class="xbCheck"><input type="checkbox" data-an-out="${i}" data-out="${h(o.name)}"${o.toMap ? " checked" : ""}> ${h(t("Put the new layer on the map:"))} <span translate="no" dir="auto">${h(o.label)}</span></label>`).join("")}
+            <button type="button" class="xbNmRemove" data-an-remove="${i}" aria-label="${h(t("Remove {0}", x.label))}">${h(t("Remove"))}</button></fieldset></li>`;
+        }).join("")}</ul>` : `<p class="xbHint">${h(t("No tool is chosen yet."))}</p>`)
+        + (unread ? `<p class="xbHint xbFieldError">${h(t("This server's tools could not be read: {0}", unread))}</p>`
+          : free.length ? `<div class="xbField"><label for="xbAnAdd">${h(t("Add a tool"))}</label><select id="xbAnAdd">${free.map(o => `<option value="${h(o.url)}" translate="no">${h(o.label)}</option>`).join("")}</select>
+              <button type="button" id="xbAnAddGo" class="xbNmAddGo">${h(t("Add"))}</button></div>`
+          : `<p class="xbHint">${h(t(offer.length ? "Every tool of this server is chosen." : "This server has no tool you can run. A Python toolbox published in Content gives one for each of its tools."))}</p>`);
+      for (const el of box.querySelectorAll("[data-an-name]")) el.addEventListener("change", () => {
+        snapshot();
+        const c = cfgOf(Number(el.dataset.anName));
+        const tool = X.analysisTools(w, location.origin)[Number(el.dataset.anName)];
+        c.option = { ...(isObject(c.option) ? c.option : {}), toolDisplayName: el.value.trim() || (isObject(c.toolInfo) && c.toolInfo.displayName) || tool.name };
+        el.value = c.option.toolDisplayName;
+        changed("");
+      });
+      for (const el of box.querySelectorAll("[data-an-out]")) el.addEventListener("change", () => {
+        snapshot();
+        const c = cfgOf(Number(el.dataset.anOut));
+        c.output = isObject(c.output) ? c.output : {};
+        c.output.addResultLayersToMapAuto = { ...(isObject(c.output.addResultLayersToMapAuto) ? c.output.addResultLayersToMapAuto : {}), [el.dataset.out]: el.checked };
+        changed("");
+      });
+      for (const b of box.querySelectorAll("[data-an-remove]")) b.addEventListener("click", () => {
+        snapshot();
+        const rows = list(), i = Number(b.dataset.anRemove);
+        const gone = X.analysisTools(w, location.origin)[i];
+        rows.splice(i, 1);
+        changed(`“${gone ? gone.label : ""}” removed from the tools. Not saved yet.`);
+        render(rows.length ? `[data-an-name="${Math.min(i, rows.length - 1)}"]` : "#xbAnAdd");
+      });
+      $("xbAnAddGo")?.addEventListener("click", async () => {
+        const pick = offer.find(o => o.url === $("xbAnAdd").value);
+        if (!pick) return;
+        let info;
+        try { info = await page.api(pick.url, { f: "json" }); }
+        catch (e) { tell(t("“{0}” could not be read: {1}", pick.label, e.message || String(e))); return; }
+        if ($("xbSetAnTools") !== box) return;
+        snapshot();
+        const id = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `tool-${Date.now()}`;
+        list().push(X.analysisEntry(pick.url, info, id));
+        changed(`“${(info && info.displayName) || pick.label}” added to the tools. Not saved yet.`);
+        render(`[data-an-name="${list().length - 1}"]`);
+      });
+      if (focus) box.querySelector(focus)?.focus();
+    };
+    render();
+  }
+
   async function fillNearLayers(w, nearOf) {
     const box = $("xbSetNmLayers");
     if (!box) return;
