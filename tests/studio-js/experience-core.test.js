@@ -1401,3 +1401,21 @@ test("a tool added from this server is kept as Experience Builder keeps one", ()
   assert.equal(e.config.toolUrl, "https://h/rest/services/Tools/t/GPServer/Count");
   assert.equal(e.config.option.toolDisplayName, "Count features");
 });
+
+test("a date filter's calendar: the week's first day by language, six weeks a month, and months moved (ADR-361 §5.35)", () => {
+  assert.equal(X.weekStart("tr"), 1);
+  assert.equal(X.weekStart("en-US"), 0);
+  assert.equal(X.weekStart("ar"), 6);
+  const dec = X.calendarWeeks(2026, 11, 1);
+  assert.equal(dec.length, 6);
+  assert.ok(dec.every(w => w.length === 7));
+  assert.deepEqual(dec[0][0], { iso: "2026-11-30", day: 30, inMonth: false });
+  assert.deepEqual(dec[0][1], { iso: "2026-12-01", day: 1, inMonth: true });
+  assert.equal(dec.flat().filter(d => d.inMonth).length, 31);
+  assert.equal(X.calendarWeeks(2026, 11, 0)[0][2].iso, "2026-12-01");
+  assert.equal(X.calendarWeeks(2026, 1, 6)[0][0].iso, "2026-01-31");
+  assert.equal(X.addMonths("2026-01-31", 1), "2026-02-28");
+  assert.equal(X.addMonths("2024-03-31", -1), "2024-02-29");
+  assert.equal(X.addMonths("2026-12-15", 1), "2027-01-15");
+  assert.equal(X.addMonths("2026-05-10", -12), "2025-05-10");
+});

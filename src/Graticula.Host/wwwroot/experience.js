@@ -4369,22 +4369,31 @@
     const kept = state.dateOn instanceof Map ? state.dateOn.get(w.id) : null;
     const val = kept || { from: o.from, to: o.to };
     // A form, so Enter in a box applies as Apply does (ux review 2 of step 3); the line under it describes both boxes.
-    wrap.innerHTML = `<form class="xbDfForm" novalidate><div class="xbDfDays">`
-      + `<label for="${uid}-from">${h(o.range ? t("From") : t("Day"))}</label><input type="date" id="${uid}-from" class="xbDfFrom" value="${h(val.from)}" aria-describedby="${uid}-says">`
-      + (o.range ? `<label for="${uid}-to">${h(t("To"))}</label><input type="date" id="${uid}-to" class="xbDfTo" value="${h(val.to)}" aria-describedby="${uid}-says">` : "")
-      + `</div><div class="xbDfActs">`
+    // INLINE is a calendar on the page (ADR-361 §5.35); the days it chooses are kept where the boxes keep them.
+    wrap.innerHTML = `<form class="xbDfForm" novalidate>`
+      + (o.inline
+        ? `<input type="hidden" class="xbDfFrom" value="${h(val.from)}">` + (o.range ? `<input type="hidden" class="xbDfTo" value="${h(val.to)}">` : "")
+          + `<div class="xbDfCal" role="group" aria-labelledby="${uid}-month" aria-describedby="${uid}-says"></div>`
+        : `<div class="xbDfDays">`
+          + `<label for="${uid}-from">${h(o.range ? t("From") : t("Day"))}</label><input type="date" id="${uid}-from" class="xbDfFrom" value="${h(val.from)}" aria-describedby="${uid}-says">`
+          + (o.range ? `<label for="${uid}-to">${h(t("To"))}</label><input type="date" id="${uid}-to" class="xbDfTo" value="${h(val.to)}" aria-describedby="${uid}-says">` : "")
+          + `</div>`)
+      + `<div class="xbDfActs">`
       + (o.auto ? "" : `<button type="submit" class="xbDfApply">${h(t("Apply"))}</button>`)
       + `<button type="button" class="xbDfClear">${h(t("Clear"))}</button></div></form>`
       + `<p class="xbDfSays" id="${uid}-says" aria-live="polite"></p>`;
     const from = wrap.querySelector(".xbDfFrom"), to = wrap.querySelector(".xbDfTo"), says = wrap.querySelector(".xbDfSays");
     const lang = document.documentElement.lang || undefined;
     const dayText = v => X.timeText(Date.parse(`${v}T00:00:00Z`), "day", lang);
-    const tell = (a, b) => {
-      says.textContent = !a && !b ? t("Every day is shown.")
+    const tell = (a, b) => { says.textContent = sentence(a, b); };
+    const sentence = (a, b) => {
+      return !a && !b ? t("Every day is shown.")
         : !o.range ? t("Day: {0}", dayText(a))
         : a && b ? t("Days: {0}", X.timeRangeText(Date.parse(`${a}T00:00:00Z`), Date.parse(`${b}T00:00:00Z`), "day", lang))
         : a ? t("Days: from {0}", dayText(a)) : t("Days: up to {0}", dayText(b));
     };
+    // The calendar shows a choice before it is applied, so the line says so, and what to do next (ux review 1).
+    const spanText = (a, b) => (o.range && a && b ? X.timeRangeText(Date.parse(`${a}T00:00:00Z`), Date.parse(`${b}T00:00:00Z`), "day", lang) : dayText(a));
     tell(val.from, o.range ? val.to : "");
     // A reversed pair is said under both boxes, and the last day has the focus to be put right; it clears once it is.
     const wrongNow = () => !!(o.range && from.value && to.value && from.value > to.value);
@@ -4411,12 +4420,168 @@
       }
     };
     for (const el of [from, to]) if (el) el.addEventListener("change", () => {
+      // A range on the calendar waits for its last day, so one choice does not change the map twice (ux review 1).
+      if (o.inline && o.range && from.value && !to.value) {
+        says.textContent = t(o.auto ? "From {0}. Choose the last day." : "From {0}. Choose the last day, then Apply.", dayText(from.value));
+        return;
+      }
       if (o.auto) { apply(); return; }
       if (refused && !wrongNow()) { refused = false; mark(false); tell(applied.a, applied.b); }
+      if (o.inline && (from.value !== applied.a || (to ? to.value : "") !== applied.b)) {
+        // And what the map shows meanwhile, which the calendar no longer marks (ux review 2).
+        const chosen = spanText(from.value, to ? to.value : "");
+        says.textContent = !applied.a && !applied.b ? t("Chosen: {0}. Press Apply to show it. Every day is shown now.", chosen)
+          : !o.range || (applied.a && applied.b) ? t("Chosen: {0}. Press Apply to show it. Shown now: {1}.", chosen, spanText(applied.a, applied.b))
+          : `${t("Chosen: {0}. Press Apply to show it.", chosen)} ${sentence(applied.a, applied.b)}`;
+      }
     });
     wrap.querySelector(".xbDfForm").addEventListener("submit", e => { e.preventDefault(); apply(); });
-    wrap.querySelector(".xbDfClear").addEventListener("click", () => { from.value = ""; if (to) to.value = ""; apply(); from.focus(); });
+    const cal = o.inline ? dateCalendar(wrap.querySelector(".xbDfCal"), uid, from, to, o.range, lang) : null;
+    if (cal && !from.value) {
+      // Opening on no day, the calendar shows the month of the first layer's latest day rather than today's.
+      (async () => {
+        try {
+          const l = layers[0];
+          const layer = await Dash.layerFor(X.layerSource(state.model, l.use));
+          const body = await Dash.api(`${layer.url}/query`, { f: "json", where: "1=1",
+            outStatistics: JSON.stringify([{ statisticType: "max", onStatisticField: l.start, outStatisticFieldName: "latest" }]) });
+          const v = body && Array.isArray(body.features) && body.features[0] && body.features[0].attributes
+            ? Object.values(body.features[0].attributes)[0] : null;
+          const ms = typeof v === "number" ? v : typeof v === "string" ? Date.parse(v) : NaN;
+          if (Number.isFinite(ms)) cal.showMonth(new Date(ms).toISOString().slice(0, 10));
+        } catch { /* today's month stays */ }
+      })();
+    }
+    wrap.querySelector(".xbDfClear").addEventListener("click", () => {
+      from.value = ""; if (to) to.value = "";
+      apply();
+      if (cal) cal.redraw(true); else from.focus();
+    });
   };
+
+  /**
+   * A Date Filter's calendar on the page (`INLINE`, ADR-361 §5.35): a month as a grid, its days chosen by pointer or
+   * keyboard as a date picker's are — the arrows a day or a week, Home and End the week's ends, Page Up and Page Down a
+   * month (with Shift a year), Enter or Space to choose. A month and a year are also chosen from two lists above it,
+   * so a pointer reaches a far month without a click a month (ux review 1). One day, or for a range its first and then
+   * its last day; a day before the first starts the range there, and a third choice starts a new one. What it chooses
+   * is written to the form's own `from` and `to`, and their change event does the rest, as the date boxes' does. The
+   * header is drawn once and only the weeks are drawn again, so the lists keep the focus and nothing is re-announced.
+   */
+  function dateCalendar(cal, uid, from, to, range, lang) {
+    const first = X.weekStart(lang);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const at = v => Date.parse(`${v}T00:00:00Z`);
+    const fmt = opts => new Intl.DateTimeFormat(lang, { timeZone: "UTC", ...opts });
+    const monthName = fmt({ month: "long", year: "numeric" }), monthOnly = fmt({ month: "long" }), monthShort = fmt({ month: "short" });
+    const dayName = fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    // Short names (Pzt Sal Çar …): the narrow ones repeat a letter in Turkish, where P is Monday, Thursday and Sunday
+    // (ux review 1). The narrow ones are kept for a calendar too narrow for the short, by a container query.
+    const shortDay = fmt({ weekday: "short" }), narrowDay = fmt({ weekday: "narrow" }), longDay = fmt({ weekday: "long" });
+    // 2026-12-20 is a Sunday: the week's names from the language's first day.
+    const names = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, 20 + (first + i) % 7)));
+    let focus = from.value || today, moved = false;
+    const chev = d => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    cal.innerHTML = `<div class="xbDfCalHead">`
+      + `<button type="button" class="xbDfCalMove" data-move="-1" aria-label="${h(t("Previous month"))}" title="${h(t("Previous month"))}">${chev("M10 3 5 8l5 5")}</button>`
+      + `<div class="xbDfCalPick"><label class="xbSr" for="${uid}-m">${h(t("Month"))}</label><select id="${uid}-m" class="xbDfCalM">`
+      + Array.from({ length: 12 }, (_, i) => `<option value="${i}">${h(monthOnly.format(new Date(Date.UTC(2026, i, 1))))}</option>`).join("")
+      + `</select><label class="xbSr" for="${uid}-y">${h(t("Year"))}</label><select id="${uid}-y" class="xbDfCalY"></select></div>`
+      + `<button type="button" class="xbDfCalMove" data-move="1" aria-label="${h(t("Next month"))}" title="${h(t("Next month"))}">${chev("M6 3l5 5-5 5")}</button></div>`
+      + `<table class="xbDfCalGrid" role="grid"><thead><tr>`
+      + names.map(d => `<th scope="col" abbr="${h(longDay.format(d))}"><span class="xbDfWdS">${h(shortDay.format(d))}</span><span class="xbDfWdN">${h(narrowDay.format(d))}</span></th>`).join("")
+      + `</tr></thead><tbody></tbody></table>`;
+    const mSel = cal.querySelector(".xbDfCalM"), ySel = cal.querySelector(".xbDfCalY");
+    // Under 300 px the months are named short (Aug, Ağu), so the list shows a whole name beside the year (ux review 2).
+    let short = null;
+    const nameMonths = () => {
+      const want = cal.clientWidth > 0 && cal.clientWidth < 300;
+      if (want === short) return;
+      short = want;
+      [...mSel.options].forEach((o, i) => { o.textContent = (want ? monthShort : monthOnly).format(new Date(Date.UTC(2026, i, 1))); });
+    };
+    if (typeof ResizeObserver === "function") new ResizeObserver(nameMonths).observe(cal);
+    const grid = cal.querySelector(".xbDfCalGrid"), body = grid.querySelector("tbody");
+    const redraw = focusDay => {
+      const f = new Date(at(focus));
+      const y = f.getUTCFullYear(), mo = f.getUTCMonth();
+      const lo = Math.min(now.getFullYear() - 30, y), hi = Math.max(now.getFullYear() + 5, y);
+      if (Number(ySel.options[0]?.value) !== lo || Number(ySel.options[ySel.options.length - 1]?.value) !== hi) {
+        ySel.innerHTML = Array.from({ length: hi - lo + 1 }, (_, i) => `<option value="${lo + i}">${lo + i}</option>`).join("");
+      }
+      mSel.value = String(mo); ySel.value = String(y);
+      grid.setAttribute("aria-label", monthName.format(f));
+      const a = from.value, b = to ? to.value : "";
+      const span = range && a && b && a !== b;
+      body.innerHTML = X.calendarWeeks(y, mo, first).map(row => `<tr>${row.map(c => {
+        const end = c.iso === a || (range && c.iso === b);
+        const between = span && c.iso > a && c.iso < b;
+        const cls = [c.inMonth ? "" : "xbDfOut", end ? "xbDfPick" : "", between ? "xbDfBetween" : "", span && c.iso === a ? "xbDfStart" : "", span && c.iso === b ? "xbDfEnd" : ""].filter(Boolean).join(" ");
+        const name = dayName.format(new Date(at(c.iso)));
+        // Every day of a range is selected, and its ends say which they are (ux review 1).
+        const label = span && c.iso === a ? t("{0}, first day of the range", name) : span && c.iso === b ? t("{0}, last day of the range", name) : name;
+        return `<td data-day="${c.iso}" tabindex="${c.iso === focus ? 0 : -1}" aria-selected="${end || between}"${cls ? ` class="${cls}"` : ""}`
+          + `${c.iso === today ? ' aria-current="date"' : ""} aria-label="${h(label)}">${c.day}</td>`;
+      }).join("")}</tr>`).join("");
+      if (focusDay) { const td = body.querySelector(`td[data-day="${focus}"]`); if (td) td.focus(); }
+    };
+    const choose = iso => {
+      if (!range) from.value = iso;
+      else if (!from.value || to.value) { from.value = iso; to.value = ""; }
+      else if (iso < from.value) from.value = iso;
+      else to.value = iso;
+      focus = iso;
+      redraw(true);
+      from.dispatchEvent(new Event("change"));
+    };
+    const pick = () => {
+      const y = Number(ySel.value), mo = Number(mSel.value);
+      const day = Math.min(new Date(at(focus)).getUTCDate(), new Date(Date.UTC(y, mo + 1, 0)).getUTCDate());
+      focus = new Date(Date.UTC(y, mo, day)).toISOString().slice(0, 10);
+      moved = true;
+      redraw(false);
+    };
+    mSel.addEventListener("change", pick);
+    ySel.addEventListener("change", pick);
+    for (const move of cal.querySelectorAll(".xbDfCalMove")) move.addEventListener("click", () => {
+      focus = X.addMonths(focus, Number(move.dataset.move)); moved = true; redraw(false);
+    });
+    body.addEventListener("click", e => {
+      const td = e.target.closest("td[data-day]");
+      if (td) choose(td.dataset.day);
+    });
+    body.addEventListener("keydown", e => {
+      const td = e.target.closest("td[data-day]");
+      if (!td) return;
+      const rtl = getComputedStyle(cal).direction === "rtl";
+      const day = n => new Date(at(focus) + n * 864e5).toISOString().slice(0, 10);
+      const dow = (new Date(at(focus)).getUTCDay() - first + 7) % 7;
+      let next;
+      switch (e.key) {
+        case "ArrowLeft": next = day(rtl ? 1 : -1); break;
+        case "ArrowRight": next = day(rtl ? -1 : 1); break;
+        case "ArrowUp": next = day(-7); break;
+        case "ArrowDown": next = day(7); break;
+        case "Home": next = day(-dow); break;
+        case "End": next = day(6 - dow); break;
+        case "PageUp": next = X.addMonths(focus, e.shiftKey ? -12 : -1); break;
+        case "PageDown": next = X.addMonths(focus, e.shiftKey ? 12 : 1); break;
+        case "Enter": case " ": e.preventDefault(); choose(td.dataset.day); return;
+        default: return;
+      }
+      e.preventDefault();
+      focus = next; moved = true;
+      redraw(true);
+    });
+    redraw(false);
+    return {
+      redraw: focusDay => { focus = from.value || focus; redraw(focusDay); },
+      // The month of the layers' latest day, for a calendar that opens on no day and has not been moved yet: the data
+      // may be months behind today, and paging there a month at a time is what the reader should not have to do.
+      showMonth: iso => { if (!moved && !from.value && iso) { focus = iso; redraw(false); } },
+    };
+  }
 
   DRAW["common/share"] = (w, frame) => {
     const c = isObj(w.config) ? w.config : {};

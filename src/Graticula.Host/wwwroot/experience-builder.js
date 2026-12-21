@@ -3394,7 +3394,7 @@
     const opens = range ? (Array.isArray(dd) && dd[1] === "TODAY" ? "TODAY" : "") : dd === "TODAY" ? "TODAY" : "";
     return field("xbSetDfMode", "The reader chooses", `<select id="xbSetDfMode">${options([["SINGLE", t("One day")], ["RANGE", t("A range of days")]], range ? "RANGE" : "SINGLE")}</select>`)
       + field("xbSetDfOpens", "On open, show", `<select id="xbSetDfOpens">${options([["", t("Every day")], ["TODAY", range ? t("Every day up to today") : t("Today only")]], opens)}</select>`)
-      + (c.filterStyle === "INLINE" ? `<p class="xbHint">${h(t("Its calendar style is drawn here as a date box; the calendar on the page is not drawn yet."))}</p>` : "")
+      + field("xbSetDfStyle", "Shown as", `<select id="xbSetDfStyle">${options([["INPUT", t("Date boxes")], ["INLINE", t("A calendar on the page")]], c.filterStyle === "INLINE" ? "INLINE" : "INPUT")}</select>`)
       + `<label class="xbCheck"><input id="xbSetDfAuto" type="checkbox"${c.autoApply !== false ? " checked" : ""} aria-describedby="xbSetDfAuto-hint"> ${h(t("Filters as soon as a day is chosen"))}</label>`
       + `<p class="xbHint" id="xbSetDfAuto-hint">${h(t("Otherwise the reader presses Apply."))}</p>`
       + (c.addSourceByData === false
@@ -3417,6 +3417,20 @@
       c.defaultDay = c.selectionMode === "RANGE" ? ["", today ? "TODAY" : ""] : today ? "TODAY" : null;
     });
     on("xbSetDfAuto", "change", el => { c.autoApply = el.checked; });
+    // A calendar needs about 340 px: a placed widget shorter than that grows to it, as far as the page goes, so the
+    // calendar is not drawn cut off in a frame of the date boxes' size (found on its first render).
+    on("xbSetDfStyle", "change", el => {
+      c.filterStyle = el.value;
+      if (el.value !== "INLINE") return;
+      const shield = $(`xbShield-${w.id}`);
+      const cell = shield && shield.closest(".xbWidget") ? shield.closest(".xbWidget").parentElement : null;
+      const at = placeOf(w.id);
+      if (!cell || !at || cell.parentElement.dataset.layoutType !== "FIXED") return;
+      const host = cell.parentElement.getBoundingClientRect().height;
+      if (!host || cell.getBoundingClientRect().height >= 340) return;
+      const r = rectOf(cell);
+      X.placeAt(at.el, { ...r, h: Math.max(r.h, Math.min((340 / host) * 100, 100 - r.t)) });
+    });
     if (c.addSourceByData !== false) dateFilterLayersOf(w);
   }
 

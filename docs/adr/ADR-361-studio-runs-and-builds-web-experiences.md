@@ -741,6 +741,28 @@ read in §4, and grows as each widget is built.
     marked when Apply finds it, and put right the line says again what is applied; the Arabic "Day" read as "today".)*
     *(Found by the owner the same night: Preview opened the saved draft, so changes not saved yet were not in it and a
     new experience showed as empty. Preview now saves them first, as Experience Builder keeps its draft saved.)*
+    **The calendar on the page, built 2026-12-21.** A Date Filter whose `filterStyle` is `INLINE` is drawn as a month
+    (format §5.29), the week starting on the language's own first day — Sunday in American English, Monday in Turkish,
+    Saturday in Arabic — and its days chosen as a date picker's are: the arrows, Home and End, Page Up and Page Down,
+    Enter; a month and a year from two lists; one day, or a range by its first and last day. The builder's settings
+    choose it (*Shown as*), and a widget too short for a month grows to hold one. On a phone the calendar takes the
+    height it needs.
+    **INFERRED (kkk):** a range on the calendar filters when its last day is chosen, not at its first — otherwise one
+    choice changes the map twice; the line under it asks for the last day meanwhile. The date boxes are unchanged.
+    **INFERRED (lll):** a calendar that opens on no day shows the month of its first layer's latest day, not today's:
+    the data may be months behind today, and the reader should not page back to it a month at a time.
+    *(2026-12-21, ux review of the calendar: **rework** with six majors — Apply and the line hidden under the widget's
+    own scroll on a phone; the line saying what was applied while the grid showed what was not; days outside the month
+    1.75:1 from the month's own; Apply's text gone on hover, from a list of filled buttons whose hover text was the
+    dark theme's navy — the whole list is fixed; the calendar opening on today, sixteen months from the data; Turkish
+    weekday letters repeating P and C — all fixed, with five minors: hover not the range's fill, a stronger band in
+    dark, today a dot rather than a second ring, every day of a range selected for a screen reader and its ends named,
+    the header drawn once. Second round: **rework** for one major — the Month and Year lists shrank in a narrow widget
+    until the year read "20"; the year keeps its width now, the months are short under 300 px, and the header wraps
+    under 260 px. Its two minors were taken: the line says what is shown while a choice waits for Apply, and Arabic's
+    weekday names, whole words, are its single letters under 340 px. The reviewer said that with the major fixed it
+    ships; the fix was measured, not reviewed a third time. Left: the builder's toolbar over a widget at the page's top
+    edge, as for every widget.)*
 
     **Step 4, built 2026-12-21 — the header and the footer.** The page's settings show the header and the footer on
     that page or not, and edit them; showing or editing one the experience has none of makes it, empty and 75 pixels
@@ -787,7 +809,7 @@ read in §4, and grows as each widget is built.
     it solid in the accent colour (the first try used the faint accent line, which made a widget fainter on hover,
     and the review caught it); and a widget's own content is inert while designing, so a table's scroller no
     longer takes a Tab stop.
-    Not done: `INLINE` is drawn as the date box, not as a calendar on the page; Feature Report (one item in the survey,
+    Not done: Feature Report (one item in the survey,
     with no survey named) waits for an item made in Portal's builder.
     **Step 5, first half, built 2026-12-21 — Placeholder** (format §5.31). An empty place is drawn on the canvas, dashed,
     with a + and its name, and chosen as a widget is; its settings are its position, where it is placed freely, and
@@ -1101,12 +1123,13 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
+- INFERRED (kkk) and (lll) (§5.35, the Date Filter's calendar), for the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
   is kept as the record of how each was reached.
-- A Date Filter's `INLINE` style as a calendar on the page, and the Feature Report widget, whose format is not yet read
-  (§5.35 step 3).
+- ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, and the Feature
+  Report widget, whose format is not yet read (§5.35 step 3).
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.

@@ -578,8 +578,8 @@ With `addSourceByData: false` the layers are in `mapViewConfigList`, keyed `<map
 
 Studio keeps a layer's features whose date field falls on the days chosen, or whose span from the date field to the end
 field meets them. A day runs from midnight to midnight in UTC, as the layers' times are kept (INFERRED (eee)); "today" is
-the reader's own day. `INLINE` is drawn as `INPUT` is: the browser's date box, not a calendar on the page (a gap, listed
-in ADR-361's open points).
+the reader's own day. `INPUT` is the browser's date box; `INLINE` is a month on the page, the week starting on the
+language's own first day, one day or a range chosen on it (ADR-361 §5.35, since 2026-12-21).
 
 ### 5.30 Feature Report — not yet read
 

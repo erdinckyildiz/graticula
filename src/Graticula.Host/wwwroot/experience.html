@@ -120,6 +120,51 @@
   .xbDfActs .xbDfApply { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .xbDfDays input:focus-visible, .xbDfActs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   .xbDfSays { margin: 0; color: var(--dark-600); }
+  /* A Date Filter's calendar on the page (INLINE, ADR-361 §5.35). */
+  .xbDfCal { display: flex; flex-direction: column; gap: 4px; container-type: inline-size; }
+  .xbDfCalHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .xbDfCalPick { display: flex; gap: 4px; flex: 1; justify-content: center; min-width: 0; }
+  .xbDfCalPick select { font: inherit; font-weight: 600; min-height: 32px; min-width: 0; padding: 2px 4px; border: 1px solid var(--dark-300);
+    border-radius: 4px; background: var(--white); color: var(--dark-800); }
+  /* The year never shrinks; the month gives way, and its names are short in a narrow calendar (ux review 2). */
+  .xbDfCalPick .xbDfCalM { flex: 0 1 auto; }
+  .xbDfCalPick .xbDfCalY { flex: none; min-width: 7ch; }
+  @container (max-width: 260px) { .xbDfCalHead { flex-wrap: wrap; } .xbDfCalPick { order: -1; flex-basis: 100%; } }
+  .xbDfCalPick select:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbDfWdN { display: none; }
+  @container (max-width: 280px) { .xbDfWdS { display: none; } .xbDfWdN { display: inline; } }
+  /* Arabic's short names are the whole words, which run together under 340 px; its narrow letters are distinct. */
+  @container (max-width: 339px) { :lang(ar) .xbDfWdS { display: none; } :lang(ar) .xbDfWdN { display: inline; } }
+  .xbDfCalMove { min-width: 32px; min-height: 32px; display: inline-grid; place-items: center; border: 1px solid var(--dark-300);
+    border-radius: 4px; background: var(--white); color: var(--dark-800); cursor: pointer; }
+  .xbDfCal:dir(rtl) .xbDfCalMove svg { transform: scaleX(-1); }
+  .xbDfCalGrid { border-collapse: separate; border-spacing: 0 2px; width: 100%; table-layout: fixed; }
+  .xbDfCalGrid th { font-weight: 600; font-size: 12px; color: var(--dark-600); padding: 2px 0; text-align: center; }
+  .xbDfCalGrid td { text-align: center; height: 32px; padding: 0; cursor: pointer; color: var(--dark-800); border-radius: 4px; position: relative; }
+  /* Out of the month: 3:1 apart from the month's days and still 4.5:1 on the page, since they can be chosen (ux review 1). */
+  .xbDfCalGrid td.xbDfOut { color: var(--dark-400); }
+  #xbApp.xbDark .xbDfCalGrid td.xbDfOut { color: var(--dark-300); }
+  /* Hover is a ring, not the range's fill, so pointing at a day does not look like choosing it (ux review 1). */
+  .xbDfCalGrid td:hover { box-shadow: inset 0 0 0 1px var(--primary); }
+  /* Today is a dot under its number, so it is not a second ring beside the focus's (ux review 1). */
+  .xbDfCalGrid td[aria-current="date"] { font-weight: 600; }
+  .xbDfCalGrid td[aria-current="date"]::after { content: ""; position: absolute; inset-inline: 0; bottom: 3px; width: 4px; height: 4px;
+    margin-inline: auto; border-radius: 50%; background: currentColor; }
+  .xbDfCalGrid td.xbDfBetween { background: var(--primary-100); border-radius: 0; }
+  #xbApp.xbDark .xbDfCalGrid td.xbDfBetween { background: var(--primary-200); }
+  .xbDfCalGrid td.xbDfStart { border-start-end-radius: 0; border-end-end-radius: 0; }
+  .xbDfCalGrid td.xbDfEnd { border-start-start-radius: 0; border-end-start-radius: 0; }
+  .xbDfCalGrid td.xbDfPick { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+  .xbDfCalGrid td:focus-visible, .xbDfCalMove:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .xbDfCalGrid td.xbDfPick:focus-visible { outline-color: var(--dark-800); }
+  @media (pointer: coarse) { .xbDfCalGrid td { height: 44px; } .xbDfCalMove, .xbDfCalPick select { min-width: 44px; min-height: 44px; }
+    .xbDfActs button { min-height: 44px; } }
+  /* On a phone the page is one column that scrolls: a calendar takes the height it needs there, so Apply and the line
+     under it are not hidden under its own scroll (ux review 1). */
+  #xbApp.stacked .xbCell:has(.xbDfCal) { height: auto !important; min-height: 0 !important; }
+  #xbApp.stacked .xbCell:has(.xbDfCal) .xbWidget, #xbApp.stacked .xbDateFilter:has(.xbDfCal) { height: auto !important; overflow: visible; }
+  @media (forced-colors: active) { .xbDfCalGrid td.xbDfPick { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    .xbDfCalGrid td.xbDfBetween { outline: 1px dashed CanvasText; outline-offset: -3px; } }
   /* Login, Language Switcher and Theme Mode Switcher (ADR-361 §5.35 step 2). */
   .xbLogin, .xbLang { box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: center; gap: 8px; position: relative; }
   .xbLoginWho { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -214,8 +259,10 @@
   .xbPClear[hidden], .xbPResults[hidden] { display: none; }
   @media (max-width: 599px) { .xbPGo { width: 100%; min-height: 44px; } }
   /* The dashboard's button:hover turns text to the accent's ink, which on a filled accent button reads as nothing. */
-  :is(.xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun):hover:not(:disabled) {
-    color: var(--white, #fff); }
+  /* --on-primary, not --white: the dark theme remaps --white to its navy, which on the filled button is 3.3:1 (ux review
+     1 of the calendar, the Apply button; the rest of the list carried the same fault). */
+  :is(.xbPGo, .xbQActions button.primary, .xbSelectTools button[aria-pressed="true"], .xbController > button[aria-expanded="true"], button.xbButton, .xbDir .xbDirGo, .xbDir button[aria-pressed="true"], .xbEdit .xbEditSave, .xbEdit button[aria-pressed="true"], .xbAnRun, .xbDfApply):hover:not(:disabled) {
+    color: var(--on-primary, #fff); }
   .xbPSays { margin: 4px 0 0; color: var(--dark-800); }
   .xbPHead { margin: 8px 0 0; font-size: 1rem; }
   .xbPResults { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
@@ -383,7 +430,7 @@
   .xbElevActs { display: flex; flex-wrap: wrap; gap: 6px; }
   .xbElev button { font: inherit; min-height: 34px; padding: 4px 12px; border: 1px solid var(--light-500); border-radius: 4px; background: var(--light); cursor: pointer; }
   .xbElev .xbElevHome button { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  .xbElev .xbElevHome button:hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); color: var(--white, #fff); }
+  .xbElev .xbElevHome button:hover:not(:disabled) { background: var(--primary-600); border-color: var(--primary-600); color: var(--on-primary, #fff); }
   .xbElevHead { font-size: 14px; margin: 4px 0 0; }
   .xbElevChart { border-radius: 4px; touch-action: pan-y; }
   .xbElevChart svg { display: block; max-width: 100%; direction: ltr; }

@@ -907,6 +907,48 @@
   }
 
   /**
+   * The first day of the week in a language, 0 for Sunday to 6 for Saturday: the browser's week data where it has it
+   * (Saturday in Arabic, Monday in Turkish, Sunday in American English), Monday where it has none.
+   */
+  function weekStart(lang) {
+    try {
+      const l = new Intl.Locale(lang || "en-US");
+      const info = typeof l.getWeekInfo === "function" ? l.getWeekInfo() : l.weekInfo;
+      if (info && Number.isInteger(info.firstDay)) return info.firstDay % 7;
+    } catch { /* an unknown language falls through */ }
+    return /^en(-US)?$/i.test(String(lang || "")) ? 0 : 1;
+  }
+
+  /**
+   * A month as a calendar shows it (ADR-361 §5.35, a Date Filter's `INLINE` style): six weeks of seven days from the
+   * week holding its first day, each day `{ iso, day, inMonth }`, in UTC as a Date Filter's days are (INFERRED (eee)).
+   * Six always, so the calendar does not change height from month to month.
+   */
+  function calendarWeeks(year, month, firstDay = 1) {
+    const first = Date.UTC(year, month, 1);
+    const back = (new Date(first).getUTCDay() - firstDay + 7) % 7;
+    let at = first - back * 864e5;
+    const weeks = [];
+    for (let w = 0; w < 6; w++) {
+      const row = [];
+      for (let d = 0; d < 7; d++, at += 864e5) {
+        const x = new Date(at);
+        row.push({ iso: x.toISOString().slice(0, 10), day: x.getUTCDate(), inMonth: x.getUTCMonth() === month });
+      }
+      weeks.push(row);
+    }
+    return weeks;
+  }
+
+  /** A `YYYY-MM-DD` day moved by whole months, its day of the month kept where the month has it, else its last. */
+  function addMonths(iso, n) {
+    const d = new Date(Date.parse(`${iso}T00:00:00Z`));
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + n;
+    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last))).toISOString().slice(0, 10);
+  }
+
+  /**
    * A Date Filter's layers (format §5.29): each its data source and its start and end fields — from the widget's own
    * `layerConfigList` when it was given its layers, or from each map's in `mapViewConfigList` when it follows maps.
    */
@@ -2964,7 +3006,7 @@
   const api = {
     languagesOf, translationPath, translated, translatableTexts, readerLocale, LOCALE,
     timeAdd, timelineOptions, timeBound, timeStops, timeWindow, timeWhere, timeExtentOf, timeText, TIME_SPEEDS,
-    dateFilterOptions, dateFilterLayers, dateWhere, timeRangeText, timeFloor,
+    dateFilterOptions, dateFilterLayers, dateWhere, weekStart, calendarWeeks, addMonths, timeRangeText, timeFloor,
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
