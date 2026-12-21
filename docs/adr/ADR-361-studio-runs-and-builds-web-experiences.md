@@ -1096,7 +1096,10 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
-- INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's confirmation.
+- ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
+  confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
+  night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
+  is kept as the record of how each was reached.
 - A Date Filter's `INLINE` style as a calendar on the page, and the Feature Report widget, whose format is not yet read
   (§5.35 step 3).
 - Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
