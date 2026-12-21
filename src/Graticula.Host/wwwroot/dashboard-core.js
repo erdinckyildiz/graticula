@@ -2831,7 +2831,7 @@
 
   const api = {
     DRAWN, KNOWN_NOT_DRAWN, typeName, isDrawn,
-    read, layoutIds, wiring, sourceKey, sourceOf,
+    read, layoutIds, wiring, sourceKey, sourceOf, normaliseEvent,
     filterSql, ruleSql, period, timestamp, literal, and, field,
     statisticQuery, featureQuery, clientStatistics,
     selectionField, selectionPredicate, datasetCondition, mapLayerConditions,

@@ -193,6 +193,13 @@ widget that holds others — a layout widget, a map, a list, a sidebar — names
 | `common/list` | 27 | `cardConfigs` (`DEFAULT`/`HOVER`/`SELECTED`, each with a per-size `cardSize`), `layoutType`, `direction`, `itemsPerPage`, `pageStyle`, `sorts`, `filters`, `searchFields`; a card's content is a layout of widgets bound to the record |
 | `common/chart` | 57 | `template` (`pie` …) and `webChart`: a `dataSource.query` with `groupByFieldsForStatistics` and `outStatistics`, and `series[]` of `pieSeries` / `barSeries` / `lineSeries` with `x`, `y`, symbols and labels. The same series vocabulary Studio's dashboard runtime already draws (ADR-320). Its `useDataSources[0].fields` lists the fields it reads (`["status", "OBJECTID"]` on QA item `accd12d4…`) |
 
+**The map's pop-up and selection** *(read 2026-12-22 from the 10,138 maps of the widened survey)*. `disablePopUp` is
+in 2,472 — `true` in 1,586 — and turns the map's pop-ups off. `showPopupUponSelection` (2,316: `true` 996) opens a
+record's pop-up when it is selected in another widget. `popupDockPosition` (2,032: empty 908, `auto` 369, a corner in
+the rest) docks the pop-up; `selectionHighlightColor` (1,227) and `selectionHighlightHaloColor` (936) colour what is
+selected — `rgba(0,255,255,0)`, transparent, in 326 and 205, `#00FFFF` in 107 and 98. A map's `toolConfig` also
+carries `canSelect` and `canSelectState` (true in 340 each), the selection tool, which is §5.12's Select.
+
 ### 5.2 Data sources
 
 ```json
@@ -245,9 +252,15 @@ Observed in the templates (`useMapWidgetIds` names the map it selects on; `useDa
                         "buffer": { "enable": false, "distance": 0, "unit": "Meters" } } }
 ```
 
-`mapInfo` was empty in every one read, so what it holds when an author limits the selectable layers is not known;
-Studio takes an empty one as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds` and
-`partiallyWithin` (a feature touching the rectangle is selected) and keeps the rest as it came.
+~~`mapInfo` was empty in every one read, so what it holds when an author limits the selectable layers is not known;~~
+`mapInfo` was empty in every template read. **Read again 2026-12-22 from the public survey's 530 Select widgets:** it is
+filled in 410, keyed by the map's data source id, with `dataSourceItems` naming each selectable layer by its
+`useDataSource` and, in 25, `syncWithMap: true`, which makes every layer of the map selectable. `interactiveTools.tools`
+names all five tools — `rectangle`, `polygon`, `circle`, `polyline`, `point` — in 269 and the rectangle alone in 141;
+`partiallyWithin` is true in 525. `dataAttributeInfo` carries an expression in 8, and `spatialSelection.enable` is
+true in 119.
+Studio takes an empty `mapInfo` as *every layer of the map* (ADR-361 (o)). Studio reads `useMapWidgetIds`,
+`interactiveTools` and `mapInfo` (ADR-361 §5.35 step 8) and keeps the rest as it came.
 
 ### 5.5 Menu (`common/menu`)
 
@@ -474,6 +487,13 @@ editable, editAuthority, esriType, type, format, subDescription }` — `editable
 (text), `selfSnapping`, `featureSnapping`, `defaultSnapLayers`, `snapSettingMode` (`FLEXIBLE`), `relatedRecords`,
 `templateFilter`, `tooltip`, `liveDataEditing`, `initialReshapeMode`, and `mapViewsConfig.<view>.customizeLayers`.
 
+**Read again 2026-12-22 from the 7,000 newest public items together with the 3,002 above:** 762 Edit widgets and 696
+layer entries. `layerHonorMode` is `WEBMAP` in 593 entries and `CUSTOM` in 103. `relatedRecords` is true in 549
+widgets, `templateFilter` in 524 and `tooltip` in 528. Snapping: `featureSnapping` is true in 111, `selfSnapping` in
+67, `gridSnapping` in 24, and `defaultSnapLayers` is filled in 54. `liveDataEditing` is true in 37. Some keys are
+written by fewer widgets: `batchEditing` in 184, `advancedEditingTools` in 137, `segmentLabel` in 110, `copyPaste`
+in 62, `splitButton` in 58 and `mergeButton` in 11. Studio reads `layerHonorMode` (ADR-361 §5.35 step 9).
+
 ### 5.24 Elevation Profile (`arcgis/elevation-profile`)
 
 40 in the public survey, 38 distinct. All follow a map (`useMapWidgetIds`, with `useMapWidget: true`). `config` is
@@ -664,8 +684,19 @@ the widget that acts, the widget that sent the message, and what it does. Names 
 ```
 
 A filter on a map filters the layer of `actionUseDataSource`, which is the sender's own layer when the map shows it.
-Studio reads `zoomToFeature`, `panTo`, `flash` and `filter` on a table's, list's or chart's selection (ADR-361 §5.10) and
-keeps every other message and action as it came.
+
+A map sends messages too (818 of the 3,002 items): `EXTENT_CHANGE` 2,722, `DATA_RECORDS_SELECTION_CHANGE` 1,128 —
+a feature clicked — and `LOCATION_CHANGE` 17. A map's selection has `zoomToFeature` 327, `panTo` 59, `filter` 46 and
+`flash` 5 on maps; `displayFeature` 119 on a Feature Info; `openSidebar` 128; `locate` 71 on Near Me; `openWidget` 30
+on a controller (`config.widgetIds`); `change view action` 92; and two actions on data sources rather than widgets,
+with no `widgetId`: `select data record action` 1,562 and `filter data record action` 471, whose `config` names the
+sender's and the receiver's data sources and, with `connectionType: "SET_CUSTOM_FIELDS"`, the fields joining them. A
+`zoomToFeature` may carry `isUseCustomZoomToOption` and `zoomToOption: { scale }`. A map's extent has `zoomToFeature`
+22,290 and `panTo` 4,800 on other maps — keeping them on the same place — and `filter data record action` 836.
+Studio reads `zoomToFeature`, `panTo`, `flash` and `filter` on a table's, list's or chart's selection (ADR-361 §5.10),
+and the same four on maps from a map's own selection (§5.35 step 6), a map extent's `zoomToFeature` and `panTo` on
+other maps and its `filter data record action` filtering by the area (§5.35 step 7), and keeps every other message and
+action as it came.
 
 ## 7. Not yet read
 

@@ -2748,13 +2748,7 @@ function wmQueryable({ visibleOnly }) {
  * database row rather than as a place.
  */
 function wmSystemField(name, info) {
-  const lower = String(name).toLowerCase();
-  if (info) {
-    if ([info.objectIdField, info.globalIdField].filter(Boolean).some(n => n.toLowerCase() === lower)) return true;
-    const field = (info.fields || []).find(f => f.name && f.name.toLowerCase() === lower);
-    if (field && ["esriFieldTypeOID", "esriFieldTypeGlobalID", "esriFieldTypeGeometry"].includes(field.type)) return true;
-  }
-  return /^(objectid|fid|globalid|shape__?(area|length)|shape_(area|length)|st_(area|length)\(.*\))$/i.test(lower);
+  return GraticulaPopupCard.systemField(name, info);
 }
 
 /**
@@ -2763,20 +2757,7 @@ function wmSystemField(name, info) {
  * pop-up and the table while its list said "Airbus" (ADR-312 design re-review 2026-11-23, N5).
  */
 function wmCodedName(info, name, value, attributes = null) {
-  if (value === null || value === undefined || !info) return value;
-  const field = (info.fields || []).find(f => f.name && f.name.toLowerCase() === String(name).toLowerCase());
-  if (!field) return value;
-  let domain = field.domain;
-  const typeField = info.subtypeField || info.typeIdField;
-  const typeCode = typeField && attributes ? attributes[typeField] : null;
-  if (typeCode !== null && typeCode !== undefined) {
-    const kind = (info.types || []).find(t => String(t.id) === String(typeCode));
-    const own = kind && kind.domains && kind.domains[field.name];
-    if (own && own.type === "codedValue") domain = own;
-  }
-  if (!domain || domain.type !== "codedValue") return value;
-  const coded = (domain.codedValues || []).find(c => String(c.code) === String(value));
-  return coded ? coded.name : value;
+  return GraticulaPopupCard.codedName(info, name, value, attributes);
 }
 
 /**
@@ -2784,62 +2765,21 @@ function wmCodedName(info, name, value, attributes = null) {
  * written with `{field}` and the fields shown, in order, under their labels — otherwise every attribute, as before.
  */
 function wmPopupMarkup(layer, attributes, info, feature = null, key = null) {
+  const PC = GraticulaPopupCard;
   const popup = layer.popupInfo;
   // D-569: a pop-up Map Viewer wrote as `popupElements` is drawn from them (popup-elements.js, webmap-popup-elements.js).
   const byElements = typeof wmpeUses === "function" && wmpeUses(popup);
-
-  if (!popup || (!byElements && !Array.isArray(popup.fieldInfos))) {
-    return `<table class="feature">${wmAttributeRows(attributes, info)
-      || `<tr><td>No attributes besides its identifiers.</td></tr>`}</table>`;
-  }
-
-  // ADR-118: a field's value in the format the map's pop-up gives it.
-  const formats = new Map((popup.fieldInfos || []).filter(f => f && f.format).map(f => [f.fieldName, f.format]));
-  const types = new Map(((info && info.fields) || []).map(f => [f.name, f.type]));
+  if (!PC.hasOwn(popup, byElements)) return PC.markup(null, { attributes, info });
   // D-552: `{expression/name}` and an `expression/name` field are the pop-up's Arcade (webmap-popup-arcade.js).
   const expressions = typeof wmpaEvaluate === "function" ? wmpaEvaluate(layer, attributes, info, feature, key) : null;
-  // D-604: a fields element's own field info may carry its own format, which wins over the pop-up's.
-  const value = (name, own = null) => {
-    const format = own || formats.get(name);
-    const said = expressions ? expressions.get(name) : undefined;
-    if (said) {
-      if (said.pending) return "…";
-      if (said.error || said.value === null || said.value === undefined) return "—";
-      return typeof said.value === "number" ? wmFormatValue(said.value, format, "esriFieldTypeDouble") : String(said.value);
-    }
-    const v = (attributes || {})[name];
-    if (v === null || v === undefined) return "—";
-    const named = wmCodedName(info, name, v, attributes);
-    return named !== v ? String(named) : wmFormatValue(v, format, types.get(name));
-  };
-  const title = popup.title ? String(popup.title).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())) : "";
-  if (byElements) {
-    const body = wmpeMarkup(layer, popup, { attributes, info, feature, key, value, formats, types, expressions });
-    return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${expressions ? expressions.notes() : ""}`;
-  }
-  const rows = popup.fieldInfos.filter(f => f && f.visible !== false && f.fieldName)
-    .map(f => `<tr><th scope="row">${wmEscape(f.label || (expressions && expressions.title(f.fieldName)) || f.fieldName)}</th><td>${wmEscape(value(f.fieldName))}</td></tr>`).join("");
-
-  // ADR-122: text with its fields filled in — drawn as text, whatever markup it holds — and an image from a field.
-  const body = popup.description
-    ? `<p class="ptext">${wmEscape(String(popup.description).replace(/\{([^}]+)\}/g, (_, name) => value(name.trim())))
-        .replace(/\n/g, "<br>")}</p>`
-    : `<table class="feature">${rows || `<tr><td>This map's pop-up shows no fields for this layer.</td></tr>`}</table>`;
-  const imageField = wmPopupImageField(popup);
-  const source = imageField ? String((attributes || {})[imageField] ?? "") : "";
-  const image = /^https?:\/\//i.test(source)
-    ? `<img class="pimage" src="${wmEscape(source)}" alt="${wmEscape(title || "Image")}" loading="lazy" referrerpolicy="no-referrer">`
-    : "";
-
-  return `${title ? `<h4 class="ptitle">${wmEscape(title)}</h4>` : ""}${body}${image}${expressions ? expressions.notes() : ""}`;
+  // The drawing is popup-card.js's since 2026-12-22, shared with dashboards and experiences (ADR-361 §5.35 step 6).
+  return PC.markup(popup, { attributes, info, expressions, elements: byElements
+    ? ({ value, formats, types }) => wmpeMarkup(layer, popup, { attributes, info, feature, key, value, formats, types, expressions })
+    : null });
 }
 
 function wmAttributeRows(attributes, info) {
-  const aliases = new Map(((info && info.fields) || []).map(f => [f.name, f.alias || f.name]));
-  const types = new Map(((info && info.fields) || []).map(f => [f.name, f.type]));
-  return Object.keys(attributes || {}).filter(key => !wmSystemField(key, info)).map(key => `<tr><th scope="row">${wmEscape(aliases.get(key) || key)}</th>
-    <td>${wmEscape(attributes[key] === null ? "—" : wmCodedName(info, key, attributes[key], attributes) !== attributes[key]
-      ? String(wmCodedName(info, key, attributes[key], attributes)) : wmFormatValue(attributes[key], null, types.get(key)))}</td></tr>`).join("");
+  return GraticulaPopupCard.attributeRows(attributes, info);
 }
 
 let wmIdentifyTurn = 0;
@@ -4926,33 +4866,7 @@ function wmReadFormat(panel, name) {
 
 /** A value in its format: a number with its places and separators, a date in the format named. */
 function wmFormatValue(value, format, type) {
-  if (type === "esriFieldTypeDate" && Number.isFinite(Number(value))) {
-    const d = new Date(Number(value));
-    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-      "November", "December"];
-    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const [day, month, year] = [d.getDate(), d.getMonth(), d.getFullYear()];
-    const h12 = d.getHours() % 12 || 12;
-    const time = `${h12}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "AM" : "PM"}`;
-    const us = `${month + 1}/${day}/${year}`;
-    const le = `${day}/${month + 1}/${year}`;
-    return ({
-      shortDate: us,
-      dayShortMonthYear: `${day} ${months[month].slice(0, 3)} ${year}`,
-      longMonthDayYear: `${months[month]} ${day}, ${year}`,
-      longDate: `${days[d.getDay()]}, ${months[month]} ${day}, ${year}`,
-      shortDateShortTime: `${us} ${time}`,
-      shortDateLE: le,
-      shortDateLEShortTime: `${le} ${time}`,
-    })[(format && format.dateFormat) || "shortDateShortTime"] || `${us} ${time}`;
-  }
-  if (WM_NUMBER_TYPES.has(type) && format && Number.isFinite(Number(value))) {
-    const places = Number.isFinite(Number(format.places)) ? Number(format.places) : undefined;
-    return Number(value).toLocaleString("en-US", {
-      minimumFractionDigits: places, maximumFractionDigits: places ?? 20, useGrouping: !!format.digitSeparator,
-    });
-  }
-  return String(value);
+  return GraticulaPopupCard.formatValue(value, format, type);
 }
 
 
@@ -6823,10 +6737,7 @@ function wmHeatLayer(source, renderer) {
 
 /** The field a pop-up's image comes from — `mediaInfos[0]` of type image whose address is one `{field}` — or null. */
 function wmPopupImageField(popup) {
-  const media = popup && Array.isArray(popup.mediaInfos) ? popup.mediaInfos.find(m => m && m.type === "image") : null;
-  const url = media && media.value && media.value.sourceURL;
-  const m = /^\s*\{([^}]+)\}\s*$/.exec(url || "");
-  return m ? m[1].trim() : null;
+  return GraticulaPopupCard.imageField(popup);
 }
 
 

@@ -151,7 +151,8 @@ read in §4, and grows as each widget is built.
     it*, and *shows only what is chosen*; for each other table, list or chart, *filters it* *(INFERRED (l): one choice of
     movement per map, because Portal's builder lets an author add several and the runtime can do only one at a time)*.
     Actions of other names in the same message — Portal's *show on map*, a sidebar's open and toggle — are kept as they
-    came and not offered. **What is not done:** a map's own selection (clicking a feature) as a message, `BUTTON_CLICK`
+    came and not offered. **What is not done:** ~~a map's own selection (clicking a feature) as a message~~ *(built
+    2026-12-22, §5.35 step 6, for its actions on maps)*, `BUTTON_CLICK`
     and `VIEW_CHANGE` messages, a filter's own SQL on the action (`sqlExprObj` is written `null`), and Portal's implicit
     behaviour, if it has one, when an experience has no message at all — Studio's runtime then does nothing
     *(INFERRED (m): only what the configuration says; nothing in the nine QA items or the templates shows the implicit
@@ -174,8 +175,9 @@ read in §4, and grows as each widget is built.
     set to zoom to its selection zoomed the map after every Select, so *Select what is in view* pressed twice selected 14
     and then 11 (second ux review). A row picked in the table still does. It narrows nothing
     by itself. Every layer of the map is selectable while `mapInfo` is empty *(INFERRED (o); format §5.4)*. **Not done:**
-    selecting by attributes, by another layer's shapes (`spatialSelection`), shapes other than the rectangle, and
-    features the map has not drawn — the selection is of what the map holds, not a query of the whole layer.
+    selecting by attributes, by another layer's shapes (`spatialSelection`), ~~shapes other than the rectangle, and
+    features the map has not drawn — the selection is of what the map holds, not a query of the whole layer~~ — the
+    other shapes, the layers `mapInfo` names, and a query of the whole layer were built in §5.35 step 8.
 13. **Pages, windows and the menu.** *(Added 2026-12-16.)* The builder lists the pages and the windows under Insert, and
     edits one at a time: a page as before, a window at its own size in the middle of the canvas. *Add a page* and *Add a
     window* make one with its own empty `FIXED` layout (format §3, §3.1); with nothing chosen, Settings is the page's —
@@ -232,8 +234,8 @@ read in §4, and grows as each widget is built.
     open alone on the canvas at the widget's size, as a window and a view are, and widgets added go into them — which is
     how an experience made in Portal, with its widgets inside such layouts, becomes editable here. A new card's
     pointed-at layout starts empty: a copy would put the same widgets in two layouts. **Not done:** a card's background
-    image, its `itemStyle` presets and its transition; Share's `hideLabel`, colours and sizes; moving a widget inside a
-    row or a column (adding and removing work).
+    image, its `itemStyle` presets and its transition; Share's `hideLabel`, colours and sizes; ~~moving a widget inside a
+    row or a column (adding and removing work)~~ *(built 2026-12-21, §5.35 step 1)*.
 17. **The Widget Controller.** *(Added 2026-12-17.)* A **Widget Controller** (format §5.9) is a row of buttons, or a
     column of them, each opening one widget — a legend, a layer list, a search, whatever the author put in it — in a
     panel beside the row. The panel is a non-modal window: the reader can go on using the map while a legend is open.
@@ -272,8 +274,9 @@ read in §4, and grows as each widget is built.
     is for, not measured; Studio writes it as the filter a dashboard's table puts on its details, which makes such a
     table's rows pickable even where the experience names no action)*. `title` shows the layer's name and the
     record's display value above it, and `noDataMessage` replaces *No data.* A Feature Info following a map alone,
-    with no layer of its own, is drawn as its box. **Not done:** the web map's pop-up — its field list, expressions,
-    media and attachments (`styleType: usePopupDefined`) — for which every field is listed instead; `lastEditInfo`;
+    with no layer of its own, is drawn as its box. **Not done:** ~~the web map's pop-up — its field list, expressions,
+    media and attachments (`styleType: usePopupDefined`) — for which every field is listed instead~~ *(built
+    2026-12-22, §5.35 step 6)*; `lastEditInfo`;
     `limitGraphics`; its style.
 21. **Grid, flow row and accordion.** *(Added 2026-12-17.)* The three layouts an imported experience most often
     holds that Studio did not draw (format §4.1–4.3). A **grid** is a tree: its splits share their place by the
@@ -289,8 +292,9 @@ read in §4, and grows as each widget is built.
     nothing at first sight)*. While designing, every panel is open so each widget can be chosen.
     In the builder, what each holds is edited on its own, as a row's is (§5.16): its widgets are chosen and
     their settings changed, and a widget removed from a grid leaves its place empty, as the format keeps one, so
-    the other parts keep their shares. **Not done:** adding a widget into any of the three — where it would go is
-    not decided, and the builder says so rather than placing it where the reader would not find it; dragging a
+    the other parts keep their shares. **Not done:** ~~adding a widget into any of the three — where it would go is
+    not decided, and the builder says so rather than placing it where the reader would not find it~~ *(built
+    2026-12-21, §5.35 step 1)*; dragging a
     split (`resizable`); a grid's `style`, `expandable` and `paddingColor`; an accordion's header colours,
     icons and widget icons; the `FLOW` layout, still drawn stacked.
 22. **Measurement.** *(Added 2026-12-17.)* **Measurement** (format §5.13) follows a map and is the dashboard
@@ -312,7 +316,8 @@ read in §4, and grows as each widget is built.
     flashes it. Text is compared without case unless the clause says `caseSensitive`. More than one query is a list
     to choose from first, and *All queries* returns to it. A set's asking clauses are read as the query's own
     *(INFERRED (aa): how a set joins inside itself is not kept; 18 of 468 parts are sets)*. The builder keeps a
-    query as it came and says so. **Not done:** writing or editing a query in the builder; the spatial filter
+    query as it came and says so. **Not done:** ~~writing or editing a query in the builder~~ *(built 2026-12-21, §5.35
+    step 1, one asking clause a query)*; the spatial filter
     (`useSpatialFilter`, buffers, drawing); `cascade` between asking clauses; sort options; the result's own data
     source (`outputDataSourceId`), so other widgets cannot act on a query's results; `arrangeType` `INLINE`; and
     the date-and-time editor, read as days.
@@ -449,15 +454,15 @@ read in §4, and grows as each widget is built.
     centre, saves, or deletes it after a confirmation. Saving is one `applyEdits` on the layer; the map is asked again
     afterwards. The form shows the fields the widget lists, in its order, and every field the layer lets be edited
     where it lists none — whichever `layerHonorMode` it names, as the web map's form is not read on this page
-    *(INFERRED (ll))*; never the object id, the global id, editor tracking or the shape's length and area. A field is
+    *(INFERRED (ll); the web map's form is read since §5.35 step 9)*; never the object id, the global id, editor tracking or the shape's length and area. A field is
     typed by its kind — text, whole number, number, date, or a list for a coded domain — and a wrong value is refused
     at its field, with a range domain and a text length kept. Attribute mode (`editMode: "ATTRIBUTE"`), which edits
     the records other widgets select without a map, is drawn as a box *(INFERRED (mm))* — none of the six surveyed
     uses it. The builder lists the map's layers to add, and for each one its four choices. **Not done:** snapping
     (`featureSnapping`, `selfSnapping`, `defaultSnapLayers`, `snapSettingMode`), related records, attachments,
     templates and their filter, grouped fields shown as groups — no surveyed widget has one, and an entry with
-    `children` is read as its fields in its place *(INFERRED (nn))* — the
-    web map's form, `liveDataEditing`, `initialReshapeMode`, and a keyboard way to move one point of a line or area —
+    `children` is read as its fields in its place *(INFERRED (nn))* — ~~the
+    web map's form~~ *(built in §5.35 step 9)*, `liveDataEditing`, `initialReshapeMode`, and a keyboard way to move one point of a line or area —
     a shape is moved whole to the map's centre instead.
 33. **Elevation profile.** *(Added 2026-12-18.)* **Elevation profile** (format §5.24) follows a map. A reader draws
     a line — clicks, or Enter on the map for its centre and Shift+Enter to finish — and the line is sampled at two
@@ -645,6 +650,8 @@ read in §4, and grows as each widget is built.
        ([ADR-301](ADR-301-a-feature-report-is-a-word-template-filled-per-record.md)).
     4. **The header and the footer**, drawn and edited (§8 left them out of the first set).
     5. **Placeholder**, and Analysis over this server's geoprocessing services.
+    6. *(Added 2026-12-22, by owner decision: "pop-up ve tıklayarak seçimle devam et", and the widgets' own
+       not-done lists after it.)* **The web map's pop-up, and a click on the map that selects.**
 
     Each format is read from the public Web Experience items of §4's survey, widened on 2026-12-21 from 600 to 3,000
     items, or from an item made in Portal's builder on the QA portal, as Query's was. Esri's widget code is not read
@@ -872,6 +879,80 @@ read in §4, and grows as each widget is built.
     left for later, and a reader has nothing to do with it; `placeholderStyle` (92 of 873) is kept, not drawn.
     **INFERRED (hhh):** with an empty place chosen, choosing any widget in Insert fills it rather than adding the
     widget elsewhere; a section, and a second placeholder, are added as before.
+
+    **Step 6, built 2026-12-22 — the web map's pop-up, and a click that selects.** Until now a map in an experience,
+    and in a dashboard, drew a feature's every attribute when clicked, whatever the web map said, while the map viewer
+    drew the web map's pop-up (ADR-110, ADR-118, ADR-122, D-569). The drawing is now one file, `popup-card.js`, and the
+    three draw through it: the pop-up's title with its fields filled in, the fields it shows in order under their
+    labels, each in its format, a coded value by its name, the text, the image from a field, a pop-up made of elements,
+    and its Arcade expressions; a layer with no pop-up of its own lists its fields as before, and a layer whose pop-up
+    is off (`disablePopup`) opens none, as the web map specification says. Several features under one click are one
+    card with Previous and Next. A Feature Info whose `styleType` is `usePopupDefined` shows the same card for its
+    record. An experience's map reads `disablePopUp` (2,472 of the public survey's 10,138 maps carry it, 1,586 true),
+    `showPopupUponSelection` (a row picked in a table or a list of one of the map's layers opens its pop-up; 996 true)
+    and `selectionHighlightColor`.
+    A click on a feature selects it in its layer, as in Portal's builder; a click on nothing, or on the chosen feature
+    again, lets it go, and Previous and Next in the card select the feature they show. The selection is the layer's:
+    a Feature Report, a Survey123 widget and a Feature Info reading the layer follow it, and the map's own
+    `DATA_RECORDS_SELECTION_CHANGE` message (1,128 in the public survey) runs its zoom, pan, flash and filter on maps.
+    Its actions on data sources rather than widgets — *select data record* (1,562) and *filter data record* (471), which
+    join two layers by fields — and opening a sidebar (128) or a controller's widget (30) are kept as they came and not
+    done. The map's `EXTENT_CHANGE` message (2,722: keeping another map on the same place, 27,090 actions, and
+    filtering by the map's area, 836) is not read yet; the dashboard runtime already does both for dashboards.
+    *(Read since — step 7.)*
+    **INFERRED (nnn):** `$layer`, `$map` and `$datastore` are not lent to a pop-up's Arcade here, as the map viewer
+    lends them: an expression reading one is named under the card with why. The page fetches no FeatureSets for a
+    click it may not need.
+    **INFERRED (ooo):** a `selectionHighlightColor` that is transparent (326 of 1,227 are `rgba(0,255,255,0)`) is
+    ignored and the runtime's own highlight is drawn: an outline of nothing would leave a click with nothing to show.
+    **INFERRED (ppp):** a Feature Info reading one of a map's layers follows a click on that map with no message saying
+    so, as a table's selection reaches it under INFERRED (x): in Portal a selection is the data source's.
+    **INFERRED (qqq):** a Feature Info with no `styleType` written shows the web map's pop-up, as one with
+    `usePopupDefined` does — five of the seven template widgets say so, and the other two are empty.
+
+    **Step 7, built 2026-12-22 — a map that moves another, and filters by its own area.** A map's `EXTENT_CHANGE`
+    message becomes the dashboard runtime's `extentChanged` event, which dashboards already run: `zoomToFeature` and
+    `panTo` on another map keep that map on this one's place, and a *filter data record* entry filters every widget
+    reading its data source to what this map shows. An entry's `config` is one data source or a list of them, and both
+    are read. Widgets on the moving map itself are not filtered by it. An entry that filters by an expression of its
+    own rather than by the area is kept as it came and not done.
+    **INFERRED (rrr):** a *filter data record* entry with no `enableQueryWithCurrentExtent` written filters by the
+    map's area, as one saying `true` does: the area is the only thing an `EXTENT_CHANGE` carries, and an entry with no
+    expression of its own would otherwise do nothing.
+
+    **Step 8, built 2026-12-22 — the Select widget's own tools.** The Select widget now offers the drawing tools its
+    `interactiveTools.tools` names, in Portal's order — rectangle, polygon, circle, line and point (all five in 269 of
+    the public survey's 530, the rectangle alone in 141) — and selects in the layers its `mapInfo` names (filled in
+    410; with `syncWithMap`, in 25, or none named, every layer of the map, as before). A shape is no longer matched
+    against what the map has drawn: each layer is asked on the server, within the layer's own definition expression
+    and the filters on the page, so a feature off screen or not yet drawn is selected too. With `partiallyWithin`
+    false a polygon, a circle or a rectangle selects only what lies wholly inside it. The builder offers each tool and
+    *Select features partly inside a shape*, and keeps one tool on. Several layers get a checkbox each, so a reader can
+    leave one out. Escape stops a drawing. **Not done:** selecting by attributes (`dataAttributeInfo`, 8 with an
+    expression), by another layer's shapes (`spatialSelection`, on in 119), and `allowGenerated`.
+    **INFERRED (sss):** a line and a point select what they touch whatever `partiallyWithin` says: nothing lies
+    wholly inside either.
+    **INFERRED (ttt):** a Select with no tool named offers the rectangle, which is what Portal's builder writes for a
+    new one.
+    **INFERRED (uuu):** a shape selects at most 2,000 features of a layer, and says so when it stops there: a
+    selection is drawn and sent to every widget reading the layer, and a larger one would stall the page.
+
+    **Step 9, built 2026-12-22 — the Edit widget fills in the web map's form.** The public survey has 762 Edit
+    widgets and 696 layer entries; 593 entries say `layerHonorMode: "WEBMAP"`, which means the layer is edited as its
+    web map says. The Edit widget now draws that layer's `formInfo` (ADR-313) when it has one. The fields come in the
+    form's order and under its labels, and each description is the field's hint. A text element is drawn, and its
+    markdown too. A group becomes a disclosure, which starts closed when the form says `collapsed`. The form's
+    expressions are run each time a value changes, with form-info.js, the same logic as the map viewer's editing
+    card. A field is shown, required or editable as its expressions say. A calculated value fills its field and is
+    saved with the rest. A field that is hidden is not read, and a value that becomes hidden is cleared unless the form
+    keeps it. An entry that says `CUSTOM`, or a layer with no form, works as before.
+    **INFERRED (vvv):** a `WEBMAP` entry on a layer with no form shows the fields the widget lists, or else every
+    field it can edit, as before. Portal's widget then uses the layer's pop-up fields, which this widget has not been
+    shown to do.
+    **INFERRED (www):** a field the layer does not let be edited is not drawn. Neither is an attachment element, a
+    related-records element or a group with no field left. The map viewer's editing card shows the first read-only;
+    this widget's form holds only what it can save. Attachments and related records are still on the widget's
+    **Not done** list.
 
 ## 6. Consequences
 
@@ -1145,15 +1226,21 @@ is held at runtime on the server, and no migration.
   §5.16), a `ROW`'s span,~~ *(built 2026-12-21, §5.35 step 1, with adding into a grid, a flow row and an accordion)* and
   a link from a widget drawn as a box to the Developer Edition (ADR-321) is not built. It is a step of condition 4, not
   a new decision.
-- INFERRED (kkk) and (lll) (§5.35, the Date Filter's calendar) and (mmm) (§5.35, the Feature Report's templates), for
-  the owner's confirmation.
+- ~~INFERRED (kkk) and (lll) (§5.35, the Date Filter's calendar) and (mmm) (§5.35, the Feature Report's templates), for
+  the owner's confirmation.~~ **Confirmed by the owner 2026-12-22, all as written** (*"tamam"*), in answer to the
+  night's report, which asked for the three by letter and said what each decides; the reply after it said the answer
+  would be recorded so unless the owner said otherwise.
+- INFERRED (nnn), (ooo), (ppp) and (qqq) (§5.35 step 6, the pop-up and the map's selection), (rrr) (step 7, the
+  map's area), (sss), (ttt) and (uuu) (step 8, the Select widget's tools) and (vvv) and (www) (step 9, the Edit
+  widget's form), for the owner's confirmation.
 - ~~INFERRED (zz), (aaa), (bbb), (ccc), (ddd), (eee), (fff), (ggg), (hhh), (iii) and (jjj) (§5.35), for the owner's
   confirmation.~~ **(zz)–(jjj) confirmed by the owner 2026-12-21, all as written** (*"Onayladım"*), in answer to the
   night's report, which listed each of the eleven by letter and what it decides. The text that marks them `INFERRED`
   is kept as the record of how each was reached.
 - ~~A Date Filter's `INLINE` style as a calendar on the page~~ *(built 2026-12-21, §5.35 step 3)*, ~~and the Feature
   Report widget, whose format is not yet read (§5.35 step 3)~~ *(read and built 2026-12-21, §5.35 step 3)*.
-- Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.
+- ~~Header and footer are not in the first set. They are read and kept, and drawn as far as §5.4's widgets need them.~~
+  *(Drawn and edited since 2026-12-21, §5.35 step 4.)*
   Windows (`dialogs`) joined it on 2026-12-16 (§5.13), sections and views on 2026-12-17 (§5.15). Messages between
   widgets are §5.10, as far as a selection goes.
 

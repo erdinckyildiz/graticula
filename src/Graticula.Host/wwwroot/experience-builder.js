@@ -1797,6 +1797,16 @@
           + field("xbSetMeAreaUnit", "Area unit", `<select id="xbSetMeAreaUnit">${options(areas, o.areaUnit)}</select>`)
           + `<p class="xbHint">${h(t("The reader can change the unit while measuring."))}</p>`;
       }
+      if (kind === "common/select") {
+        // The drawing tools offered and how a shape selects (format §5.4, ADR-361 §5.35 step 8); at least one tool stays.
+        const o = X.selectOptions({ dataSources: raw().dataSources || {} }, w);
+        const names = { rectangle: "Rectangle", polygon: "Polygon", circle: "Circle", polyline: "Line", point: "Point" };
+        body += `<fieldset class="xbWhen" id="xbSetSelTools"><legend>${h(t("Drawing tools offered"))}</legend>`
+          + X.SELECT_TOOLS.map(k => `<label class="xbCheck"><input type="checkbox" data-sel-tool="${k}"${o.tools.includes(k) ? " checked" : ""}> ${h(t(names[k]))}</label>`).join("")
+          + `</fieldset><p class="xbHint" id="xbSetSelTools-hint" hidden></p>`
+          + `<label class="xbCheck"><input id="xbSetSelPartly" type="checkbox"${o.partly ? " checked" : ""} aria-describedby="xbSetSelPartly-hint"> ${h(t("Select features partly inside a shape"))}</label>`
+          + `<p class="xbHint" id="xbSetSelPartly-hint">${h(t("When off, a shape selects only the features wholly inside it. A line and a point select what they touch."))}</p>`;
+      }
       if (kind === "arcgis/near-me") {
         const mapDs = (((raw().widgets[now] || {}).useDataSources || [])[0] || {}).dataSourceId || "";
         const o = X.nearMeOptions(w, mapDs);
@@ -2008,6 +2018,27 @@
     on("xbSetMeDist", "change", el => { w.config.enableDistance = el.checked; if (!el.checked) { w.config.enableArea = true; const a = $("xbSetMeArea"); if (a) a.checked = true; } });
     on("xbSetMeArea", "change", el => { w.config.enableArea = el.checked; if (!el.checked) { w.config.enableDistance = true; const d = $("xbSetMeDist"); if (d) d.checked = true; } });
     on("xbSetMeDistUnit", "change", el => { w.config.defaultDistanceUnit = el.value; });
+    $("xbSetSelTools")?.addEventListener("change", e => {
+      const box = e.target.closest("[data-sel-tool]");
+      if (!box) return;
+      before();
+      const it = w.config.interactiveTools = isObject(w.config.interactiveTools) ? w.config.interactiveTools : { partiallyWithin: true };
+      const picked = [...$("xbSetSelTools").querySelectorAll("[data-sel-tool]")].filter(x => x.checked).map(x => x.dataset.selTool);
+      const hint = $("xbSetSelTools-hint");
+      if (!picked.length) {
+        box.checked = true;
+        hint.textContent = t("At least one drawing tool stays offered.");
+        hint.hidden = false;
+        return;
+      }
+      hint.hidden = true;
+      it.tools = picked;
+      changed("");
+    });
+    on("xbSetSelPartly", "change", el => {
+      const it = w.config.interactiveTools = isObject(w.config.interactiveTools) ? w.config.interactiveTools : { tools: ["rectangle"] };
+      it.partiallyWithin = el.checked;
+    });
     on("xbSetMeAreaUnit", "change", el => { w.config.defaultAreaUnit = el.value; });
     on("xbSetPrTitle", "change", el => {
       const cs = w.config.commonSetting = isObject(w.config.commonSetting) ? w.config.commonSetting : {};

@@ -582,6 +582,80 @@
     return out;
   }
 
+  /**
+   * What a click on a map's feature does besides selecting it (ADR-361 §5.35 step 6): the map's own
+   * `DATA_RECORDS_SELECTION_CHANGE` message (format §6; 1,128 in the public survey), its actions on maps — zoom, pan,
+   * flash, and a filter on one of a map's layers — as `selectionActions` reads a table's. Actions on data sources
+   * rather than widgets (*select data record*, *filter data record*), and opening a sidebar or a widget, are kept as
+   * they came and not done.
+   */
+  function mapClickActions(model, mapId) {
+    const out = [];
+    for (const m of Object.values(isObject(model.messageConfigs) ? model.messageConfigs : {})) {
+      if (!isObject(m) || m.messageType !== "DATA_RECORDS_SELECTION_CHANGE" || m.widgetId !== mapId) continue;
+      for (const a of Array.isArray(m.actions) ? m.actions : []) {
+        const action = isObject(a) && SELECTION_ACTIONS[a.actionName];
+        const target = action && model.widgets[a.widgetId];
+        if (!target || kindOf(target.uri) !== "arcgis/arcgis-map") continue;
+        const layer = action === "filter" ? opLayerOf(model, isObject(a.config) ? a.config.actionUseDataSource : null) : null;
+        if (action === "filter" && !layer) continue;
+        out.push({ action, target: a.widgetId, layer });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * A map's `EXTENT_CHANGE` message (format §6; 2,722 in the public survey) as the dashboard runtime's `extentChanged`
+   * events (dashboards-item-format.md §5.5): `zoomToFeature` and `panTo` on another map keep it on this map's place
+   * (`setExtent`; 27,049 of the actions), and a *filter data record* entry whose `enableQueryWithCurrentExtent` is on
+   * filters every widget reading its data source to this map's visible area (`filter`; its `config` is one entry or a
+   * list of them, one a data source). An entry that filters by an expression of its own instead is not read yet.
+   */
+  function mapExtentEvents(model, mapId) {
+    const follow = [];
+    const filters = new Map();
+    for (const m of Object.values(isObject(model.messageConfigs) ? model.messageConfigs : {})) {
+      if (!isObject(m) || m.messageType !== "EXTENT_CHANGE" || m.widgetId !== mapId) continue;
+      for (const a of Array.isArray(m.actions) ? m.actions : []) {
+        if (!isObject(a)) continue;
+        if (a.actionName === "zoomToFeature" || a.actionName === "panTo") {
+          const target = model.widgets[a.widgetId];
+          if (target && a.widgetId !== mapId && kindOf(target.uri) === "arcgis/arcgis-map" && !follow.includes(a.widgetId)) follow.push(a.widgetId);
+        } else if (/^filter data record action$/.test(a.actionName)) { // a regular expression: tools/i18n.py reads no name of code
+          for (const c of Array.isArray(a.config) ? a.config : [a.config]) {
+            if (!isObject(c) || !c.actionUseDataSource || c.enableQueryWithCurrentExtent === false) continue;
+            for (const t of layerTargets(model, c.actionUseDataSource)) if (!t.targetId.startsWith(`${mapId}#`)) filters.set(t.targetId, t);
+          }
+        }
+      }
+    }
+    const actions = [];
+    if (follow.length) actions.push({ type: "setExtent", targets: follow.map(id => ({ targetId: id })) });
+    if (filters.size) actions.push({ type: "filter", targets: [...filters.values()] });
+    return actions.length ? [{ type: "extentChanged", actions }] : [];
+  }
+
+  /**
+   * A map's selection highlight (`selectionHighlightColor`) as `{ colour, fill }`, or null for none or a transparent
+   * one — 326 of the public survey's 1,227 are `rgba(0,255,255,0)`, which would outline nothing (INFERRED (ooo)).
+   */
+  function highlightOf(value) {
+    const v = typeof value === "string" ? value.trim() : "";
+    let r, g, b, alpha = 1;
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v);
+    const fn = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(v);
+    if (hex) {
+      const x = hex[1].length === 3 ? hex[1].split("").map(c => c + c).join("") : hex[1];
+      [r, g, b] = [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16));
+    } else if (fn) {
+      [r, g, b] = [fn[1], fn[2], fn[3]].map(Number);
+      if (fn[4] !== undefined) alpha = Number(fn[4]);
+    } else return null;
+    if (![r, g, b].every(n => n >= 0 && n <= 255) || !(alpha > 0)) return null;
+    return { colour: `rgb(${r},${g},${b})`, fill: `rgba(${r},${g},${b},0.15)` };
+  }
+
   /** The dashboard runtime's events for one source widget's actions (dashboards-item-format.md §5.5). */
   function dashboardEvents(actions) {
     const by = new Map();
@@ -1588,7 +1662,7 @@
       const fields = grouped.length ? grouped : shown;
       const attributes = flag(l.updateAttributes, true), geometry = flag(l.updateGeometries, true);
       return { id: typeof l.id === "string" ? l.id : "", name: typeof l.name === "string" ? l.name : "", use: l.useDataSource,
-        add: flag(l.addRecords, true), update: flag(l.updateRecords, true) && (attributes || geometry), attributes, geometry,
+        honor: l.layerHonorMode === "CUSTOM" ? "custom" : "webmap", add: flag(l.addRecords, true), update: flag(l.updateRecords, true) && (attributes || geometry), attributes, geometry,
         delete: flag(l.deleteRecords, false), fields: fields.map(f => f.name), locked: fields.filter(f => !f.editable).map(f => f.name) };
     });
     return { mode: c.editMode === "ATTRIBUTE" ? "attribute" : "geometry", layers,
@@ -1605,6 +1679,41 @@
     const all = !named && caps.has("editing");
     return { add: all || caps.has("create"), update: all || caps.has("update"), delete: all || caps.has("delete"),
       geometry: (all || caps.has("update")) && !(isObject(info) && info.allowGeometryUpdates === false) };
+  }
+
+  /**
+   * The web map's form as an Edit draws it (ADR-361 §5.35 step 9; formInfo in the web map specification): its field,
+   * text and group elements in order. Each field is one of `fields` — editableFields' answer for every field the layer
+   * lets be edited — under the element's label, with its description as a hint. A field the layer does not let be
+   * edited, an attachment element and a related-records element are passed over, and so is a group left with no field
+   * (INFERRED (www)). Answers `[{ type: "field", key, field, hint } | { type: "text", key, markdown } |
+   * { type: "group", key, label, hint, collapsed, children }]`, keyed as form-info.js keys them ("2", "2.0").
+   */
+  function editFormLayout(formInfo, fields) {
+    const byName = new Map((Array.isArray(fields) ? fields : []).map(f => [String(f.name).toLowerCase(), f]));
+    const text = v => (typeof v === "string" ? v.trim() : "");
+    const one = (e, key) => {
+      if (!isObject(e)) return null;
+      if (e.type === "field") {
+        const f = byName.get(String(e.fieldName || "").toLowerCase());
+        return f ? { type: "field", key, field: { ...f, alias: text(e.label) || f.alias }, hint: text(e.description) } : null;
+      }
+      if (e.type === "text") return text(e.text) ? { type: "text", key, markdown: e.textFormat === "markdown" } : null;
+      return null;
+    };
+    const out = [];
+    (isObject(formInfo) && Array.isArray(formInfo.formElements) ? formInfo.formElements : []).forEach((e, i) => {
+      if (isObject(e) && e.type === "group") {
+        const children = (Array.isArray(e.formElements) ? e.formElements : []).map((c, j) => one(c, `${i}.${j}`)).filter(Boolean);
+        if (children.some(c => c.type === "field")) {
+          out.push({ type: "group", key: String(i), label: text(e.label), hint: text(e.description), collapsed: e.initialState === "collapsed", children });
+        }
+      } else {
+        const x = one(e, String(i));
+        if (x) out.push(x);
+      }
+    });
+    return out.some(x => x.type === "field" || x.type === "group") ? out : [];
   }
 
   /** The field types an Edit's form writes, by the kind of control each is typed in. */
@@ -2416,6 +2525,32 @@
     return config;
   }
 
+  /** The drawing tools a Select widget offers, in the order Portal's builder lists them (format §5.4). */
+  const SELECT_TOOLS = ["rectangle", "polygon", "circle", "polyline", "point"];
+
+  /**
+   * A Select widget's options (format §5.4, read again 2026-12-22 from 530 public widgets): its drawing tools
+   * (`interactiveTools.tools`; all five in 269, the rectangle alone in 141), whether a feature partly inside a shape is
+   * selected (`partiallyWithin`, true in 525), and the layers it selects in. `mapInfo` (filled in 410) holds, for the
+   * map's data source, `dataSourceItems` naming each selectable layer; with `syncWithMap` (25) or none named, every
+   * layer of the map is selectable (INFERRED (o)). `layers` is null for every layer, else the operational layers' ids.
+   */
+  function selectOptions(model, widget) {
+    const c = isObject(widget && widget.config) ? widget.config : {};
+    const it = isObject(c.interactiveTools) ? c.interactiveTools : {};
+    const named = (Array.isArray(it.tools) ? it.tools : []).filter(x => SELECT_TOOLS.includes(x));
+    const tools = named.length ? SELECT_TOOLS.filter(x => named.includes(x)) : ["rectangle"];
+    let layers = null;
+    for (const v of Object.values(isObject(c.mapInfo) ? c.mapInfo : {})) {
+      if (!isObject(v) || v.syncWithMap === true) continue;
+      for (const item of Array.isArray(v.dataSourceItems) ? v.dataSourceItems : []) {
+        const id = isObject(item) ? opLayerOf(model, item.useDataSource) : null;
+        if (id) (layers = layers || []).push(id);
+      }
+    }
+    return { tools, partly: it.partiallyWithin !== false, layers };
+  }
+
   /**
    * The tables and lists that read one layer of a web map, by id: what a Select widget's selection on that layer is
    * shared with (ADR-361 §5.12), as Experience Builder shares a selection with every widget of the same data source.
@@ -2451,13 +2586,19 @@
         if (tools.canBaseMap) mapTools.push({ type: "basemapGalleryTool" });
         if (tools.canLayers || tools.canMapLayers) mapTools.push({ type: "mapContentsTool" });
         if (tools.canLegend) mapTools.push({ type: "legendTool" });
-        widgets.push({ type: "mapWidget", id, name, caption: "", itemId, mapTools, showNavigation: tools.canZoom !== false, showPopup: true });
+        // `disablePopUp` (2,472 of the public survey's 10,138 maps carry it, 1,586 true) turns the map's pop-ups off.
+        // A click on a feature selects it in its layer, as in Portal's Experience Builder (ADR-361 §5.35 step 6).
+        widgets.push({ type: "mapWidget", id, name, caption: "", itemId, mapTools, showNavigation: tools.canZoom !== false,
+          showPopup: c.disablePopUp !== true, selectLayers: { events: dashboardEvents(mapClickActions(model, id)), follow: {}, ...(highlightOf(c.selectionHighlightColor) || {}) } });
         drawn.add(id);
       } else if (kind === "arcgis/feature-info") {
         // The dashboard runtime's details widget: one record at a time with Previous and Next (format §5.12).
         const source = layerSource(model, useOf(w));
         if (!source) continue;
+        // `styleType` `usePopupDefined` — the web map's pop-up decides what is shown (format §5.12) — or none written,
+        // which is read as it (INFERRED (qqq)); any other style lists the fields, as before.
         widgets.push({ type: "detailsWidget", id, name, caption: "", showTitle: c.title !== false,
+          usePopup: c.styleType === undefined || c.styleType === "usePopupDefined",
           ...(typeof c.noDataMessage === "string" && c.noDataMessage.trim() ? { noDataState: { text: c.noDataMessage.trim() } } : {}),
           datasets: [main(source, { outFields: ["*"], maxFeatures: 2000 })] });
         drawn.add(id);
@@ -2519,7 +2660,35 @@
         acts.set(sid, list);
       }
     }
+    // A Feature Info reading one of a map's layers shows the feature clicked there: in Portal a selection is the data
+    // source's, and every widget reading it shows it (INFERRED (x), and (ppp) for the map's own).
+    for (const mw of widgets) {
+      if (mw.type !== "mapWidget") continue;
+      for (const [fid, fw] of Object.entries(model.widgets)) {
+        if (!isObject(fw) || kindOf(fw.uri) !== "arcgis/feature-info" || !drawn.has(fid)) continue;
+        const s = layerSource(model, useOf(fw));
+        if (!s || s.type !== "layerDataSource" || String(s.itemId) !== String(mw.itemId)) continue;
+        (mw.selectLayers.follow[s.layerId] = mw.selectLayers.follow[s.layerId] || []).push(fid);
+      }
+      // `showPopupUponSelection`: a record picked in a table or a list of one of this map's layers opens its pop-up.
+      const mc = isObject(model.widgets[mw.id] && model.widgets[mw.id].config) ? model.widgets[mw.id].config : {};
+      if (mc.showPopupUponSelection !== true || !mw.showPopup) continue;
+      for (const [sid, sw] of Object.entries(model.widgets)) {
+        if (!isObject(sw) || !drawn.has(sid) || !["common/table", "common/list"].includes(kindOf(sw.uri))) continue;
+        const s = layerSource(model, useOf(sw));
+        if (!s || s.type !== "layerDataSource" || String(s.itemId) !== String(mw.itemId)) continue;
+        const list = acts.get(sid) || [];
+        if (!list.some(a => a.action === "identify" && a.target === mw.id)) list.push({ action: "identify", target: mw.id, layer: null });
+        acts.set(sid, list);
+      }
+    }
     for (const w of widgets) { const events = dashboardEvents(acts.get(w.id)); if (events.length) w.events = events; }
+    // A map's own extent: other maps kept on its place, and widgets filtered to its area (§5.35 step 7).
+    for (const w of widgets) {
+      if (w.type !== "mapWidget") continue;
+      const moved = mapExtentEvents(model, w.id);
+      if (moved.length) w.events = [...(w.events || []), ...moved];
+    }
     // A table or a list reading the layer a Survey123 widget opens records of, or fills a new response from, lets its
     // rows be picked even with no action of its own: picking one is how a record reaches the form (UX review 48). The
     // runtime makes a widget's rows pickable where it is the source of an action, or where it says `selectable`.
@@ -3066,8 +3235,8 @@
     SIZES, sizeFor, layoutFor, kindOf, read, visiblePages, elements, length, fixedStyle, rowStyle, columnStyle, padding,
     space, THEME_NAMES, FIRST_SET, coordinateSystems, coordinateText, gridTree, flowStyle, accordionOpen, measureOptions, printOptions, printWebMap, analysisTools, analysisEntry, gpValue, GP_UNITS, GP_UNIT_NAMES, PRINT_LAYOUTS, PRINT_FORMATS, drawOptions, DRAW_TOOLS, nearMeOptions, nearSorted, NEAR_UNITS, swipeOptions, myLocationOptions, utmZone, toUtm, fromUtm, toMgrs, fromMgrs, coordinateFormats, parseCoordinate, conversionOptions, addDataOptions, addDataQuery, addDataUrl, csvPoints, ADD_SCOPES, ADD_TYPES, elevationOptions, groundServiceUrl, geodesicMetres, profileOf, profileStats, niceTicks, profileCsv, PROFILE_STATS, SURVEY_HIDES, SURVEY_MODES, surveyOptions, surveyWhere, surveyUrl, surveyQuestions, surveyLayerMatches, surveySelected, setSurveyMapping, schemeOf, surveyMapFields, editOptions, editCapabilities, editableFields, readFieldValue, fieldText, EDIT_KINDS, directionsOptions, routeServiceUrl, routeStops, routeSteps, ROUTE_SENTENCES, routeSentence, kindName, widgetLayout, resourceUrl, layerSource, opLayerOf, webMapOf, toDashboard, stacked, blank, nextId, nextKey,
     placeAt, freeSpot, chartOf, textLines, textHtml, CATEGORY_TYPES, NUMBER_TYPES,
-    selectionActions, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
-    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders,
+    selectionActions, mapClickActions, mapExtentEvents, highlightOf, dashboardEvents, setSelectionActions, choicesOf, useOf, SELECTION_SOURCES,
+    filterItems, filterJoin, CLAUSES, clauseSql, filterItem, layerTargets, filterSources, filterWhere, layerReaders, selectOptions, SELECT_TOOLS, editFormLayout,
     queryItems, QUERY_OPERATORS, queryClause, querySql, queryTitle, QUERY_ASKS, queryItem, queryAsk,
     addPage, addDialog, dialogSize, ownLayout, followLayout,
     sectionViews, navigatorViews, viewLink, addView, addSection, unplacedSections,

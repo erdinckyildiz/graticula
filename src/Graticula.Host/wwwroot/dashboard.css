@@ -354,6 +354,21 @@ body.designing .dbWidget.dbTooSmall { overflow: visible; }
            padding: 8px 10px; font-size: 12.5px; }
 .dbPopup button.close { position: absolute; top: 2px; inset-inline-end: 2px; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0;
                         background: none; font-size: 18px; }
+/* The web map's own pop-up (popup-card.js, ADR-361 §5.35 step 6): as the map viewer draws it, in this page's tokens. */
+.dbPopup { --link: var(--accent-ink); width: min(320px, calc(100% - 16px)); }
+.dbPopLayer { margin: 0 0 4px; margin-inline-end: 32px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.dbPopNav { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.dbPopNav button { width: 32px; height: 28px; min-height: 28px; padding: 0; font-size: 16px; line-height: 1; }
+.dbPopBody .ptitle { font-size: 14px; font-weight: 600; margin: 0 0 6px; overflow-wrap: anywhere; }
+.dbPopBody .ptext { margin: 4px 0 8px; line-height: 1.45; overflow-wrap: anywhere; }
+.dbPopBody table.feature { border-collapse: collapse; width: 100%; }
+.dbPopBody table.feature th, .dbPopBody table.feature td { text-align: start; vertical-align: top; padding: 3px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.dbPopBody table.feature th { font-weight: 500; color: var(--muted); padding-inline-end: 10px; width: 40%; }
+.dbPopBody .pimage { display: block; max-width: 100%; max-height: 220px; margin-top: 6px; border-radius: 4px; }
+.dbPopBody .pnote { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.dbPopBody .pnote p { margin: 0 0 2px; }
+.dbPopBody .pnote ul { margin: 0; padding-inline-start: 18px; }
+@media (pointer: coarse) { .dbPopNav button { width: 44px; height: 44px; } .dbPopup button.close { width: 44px; height: 44px; } }
 
 .dbSelector { display: flex; flex-direction: column; gap: 4px; }
 .dbSelector label, .dbSelector legend { font-size: 12.5px; color: var(--muted); }

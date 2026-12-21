@@ -28,6 +28,7 @@
 <script src="ol.js"></script>
 <!-- The dashboard runtime draws an experience's map, table, list and chart (ADR-361 §5.4), in its own styles. -->
 <link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="webmap-popup.css">
 <link rel="stylesheet" href="experience-builder.css">
 
 <style>
@@ -442,6 +443,12 @@
   .xbEditSure { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--danger, #a5342a); border-radius: 4px; }
   .xbEditSure > span { flex-basis: 100%; }
   .xbEditField { display: flex; flex-direction: column; gap: 2px; }
+  .xbEditGroup { border: 1px solid var(--light-500); border-radius: 4px; padding: 0 8px; }
+  .xbEditGroup[open] { padding-block-end: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .xbEditGroup > summary { font-weight: 600; min-height: 34px; display: flex; align-items: center; cursor: pointer; }
+  .xbEditText { overflow-wrap: anywhere; }
+  .xbEditText :is(p, ul, ol, h1, h2, h3, h4) { margin: 0 0 4px; }
+  .xbEditText :is(h1, h2, h3, h4) { font-size: 14px; }
   .xbEditField :is(input, select, textarea) { font: inherit; min-height: 34px; box-sizing: border-box; padding: 4px 8px; width: 100%; }
   .xbEditField :is(input, textarea)[readonly] { background: var(--light-300, #eef2f6); border-style: dashed; }
   @media (max-width: 599px) { .xbEdit button, .xbEditField :is(input, select) { min-height: 44px; } }
@@ -785,6 +792,11 @@
 <p id="xbHeard" class="xbSr" aria-live="polite"></p>
 <script src="arcade.js" defer></script>
 <script src="arcade-featureset.js" defer></script>
+<script src="number-text.js" defer></script>
+<script src="form-info.js" defer></script>
+<script src="popup-arcade.js" defer></script>
+<script src="popup-elements.js" defer></script>
+<script src="popup-card.js" defer></script>
 <script src="dashboard-core.js" defer></script>
 <script src="esri-symbols.js" defer></script>
 <script src="vector-tiles.js" defer></script>

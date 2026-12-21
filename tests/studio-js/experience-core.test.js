@@ -830,7 +830,7 @@ test("an Edit reads its layers, what each allows and the fields it shows", () =>
   ] } };
   const o = X.editOptions(w);
   assert.equal(o.mode, "geometry"); assert.equal(o.description, "Report a pothole"); assert.equal(o.layers.length, 2);
-  assert.deepEqual(o.layers[0], { id: "L1", name: "Potholes", use: { dataSourceId: "ds-1" }, add: true, update: true, attributes: true, geometry: false,
+  assert.deepEqual(o.layers[0], { id: "L1", name: "Potholes", use: { dataSourceId: "ds-1" }, honor: "webmap", add: true, update: true, attributes: true, geometry: false,
     delete: true, fields: ["kind", "depth", "note"], locked: ["note"] });
   assert.deepEqual([o.layers[1].add, o.layers[1].update, o.layers[1].delete, o.layers[1].fields], [true, true, false, ["name"]], "flags it does not write");
   assert.equal(X.editOptions({ config: { editMode: "ATTRIBUTE" } }).mode, "attribute");
@@ -1437,4 +1437,97 @@ test("a feature report's choices, the templates it offers, and a record's line (
   assert.equal(X.reportLine("Código: {CODIGO}  {missing}", { codigo: "R-12" }), "Código: R-12");
   assert.equal(X.reportLine("", { a: 1 }), "");
   assert.ok(X.FIRST_SET.has("common/feature-report"));
+});
+
+test("an experience's map: its pop-ups as `disablePopUp` says, and a click selects on its layers with the map's own actions (§5.35 step 6)", () => {
+  const m = X.read({
+    pages: { p: { id: "p", layout: { LARGE: "l" } } },
+    dataSources: { ds1: { id: "ds1", type: "WEB_MAP", itemId: "map0001" }, ds2: { id: "ds2", type: "WEB_MAP", itemId: "map0002" } },
+    widgets: {
+      m: { id: "m", uri: "widgets/arcgis/arcgis-map/", config: { disablePopUp: true, selectionHighlightColor: "#fbad51" }, useDataSources: [{ dataSourceId: "ds1" }] },
+      m2: { id: "m2", uri: "widgets/arcgis/arcgis-map/", config: { showPopupUponSelection: true, selectionHighlightColor: "rgba(0,255,255,0)" }, useDataSources: [{ dataSourceId: "ds2" }] },
+      fi: { id: "fi", uri: "widgets/arcgis/feature-info/", config: { styleType: "usePopupDefined" }, useDataSources: [{ dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }] },
+      fc: { id: "fc", uri: "widgets/arcgis/feature-info/", config: { styleType: "custom" }, useDataSources: [{ dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }] },
+      tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds2-op-1", rootDataSourceId: "ds2" }, tableFields: [] }] } },
+    },
+    messageConfigs: {
+      mc1: { id: "mc1", widgetId: "m", messageType: "DATA_RECORDS_SELECTION_CHANGE", actions: [
+        { widgetId: "m2", actionName: "zoomToFeature" }, { widgetId: "x", actionName: "openSidebar" }, { actionName: "select data record action" }] },
+    },
+  });
+  assert.deepEqual(X.mapClickActions(m, "m"), [{ action: "zoom", target: "m2", layer: null }]);
+  const byId = Object.fromEntries(X.toDashboard(m).raw.desktopView.widgets.map(w => [w.id, w]));
+  assert.equal(byId.m.showPopup, false);
+  assert.equal(byId.m2.showPopup, true);
+  assert.deepEqual(byId.m.selectLayers.events, [{ type: "selectionChanged", actions: [{ type: "zoom", targets: [{ targetId: "m2", by: "whereClause" }] }] }]);
+  assert.deepEqual(byId.m.selectLayers.follow, { "op-7": ["fi"] });
+  assert.equal(byId.m.selectLayers.colour, "rgb(251,173,81)");
+  assert.equal(byId.m2.selectLayers.colour, undefined);
+  assert.equal(byId.fi.usePopup, true);
+  assert.equal(byId.fc.usePopup, false);
+  // showPopupUponSelection: a row picked in a table of one of the map's layers opens its pop-up.
+  assert.deepEqual(byId.tb.events[0].actions.find(a => a.type === "identify"), { type: "identify", targets: [{ targetId: "m2", by: "whereClause" }] });
+});
+
+test("a map's EXTENT_CHANGE keeps other maps on its place and filters widgets to its area (§5.35 step 7)", () => {
+  const m = X.read({
+    pages: { p: { id: "p", layout: { LARGE: "l" } } },
+    dataSources: { ds1: { id: "ds1", type: "WEB_MAP", itemId: "map0001" } },
+    widgets: {
+      a: { id: "a", uri: "widgets/arcgis/arcgis-map/", config: {}, useDataSources: [{ dataSourceId: "ds1" }] },
+      b: { id: "b", uri: "widgets/arcgis/arcgis-map/", config: {}, useDataSources: [{ dataSourceId: "ds1" }] },
+      tb: { id: "tb", uri: "widgets/common/table/", config: { layersConfig: [{ useDataSource: { dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }, tableFields: [] }] } },
+    },
+    messageConfigs: {
+      e1: { id: "e1", widgetId: "a", messageType: "EXTENT_CHANGE", actions: [
+        { widgetId: "b", actionName: "zoomToFeature" }, { widgetId: "a", actionName: "panTo" },
+        { actionName: "filter data record action", config: [
+          { actionUseDataSource: { dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }, enableQueryWithCurrentExtent: true },
+          { actionUseDataSource: { dataSourceId: "ds1-op-7", rootDataSourceId: "ds1" }, enableQueryWithCurrentExtent: false }] }] },
+    },
+  });
+  const events = X.mapExtentEvents(m, "a");
+  assert.deepEqual(events[0].actions[0], { type: "setExtent", targets: [{ targetId: "b" }] });
+  // The table and map b's layer read the data source; map a's own layer is not filtered by its own area.
+  assert.deepEqual(events[0].actions[1].targets.map(t => t.targetId).sort(), ["b#op-7", "tb#main"]);
+  const byId = Object.fromEntries(X.toDashboard(m).raw.desktopView.widgets.map(w => [w.id, w]));
+  assert.equal(byId.a.events.at(-1).type, "extentChanged");
+  assert.equal(byId.b.events, undefined);
+});
+
+test("a Select widget offers its own tools in Portal's order, and selects in the layers its map info names", () => {
+  const model = { dataSources: { ds: { id: "ds", type: "WEB_MAP", itemId: "wm" } } };
+  assert.deepEqual(X.selectOptions(model, { config: {} }), { tools: ["rectangle"], partly: true, layers: null });
+  const w = {
+    config: {
+      interactiveTools: { tools: ["point", "rectangle", "lasso"], partiallyWithin: false },
+      mapInfo: { ds: { dataSourceItems: [{ useDataSource: { dataSourceId: "ds-roads", mainDataSourceId: "ds-roads", rootDataSourceId: "ds" } }] } },
+    },
+  };
+  assert.deepEqual(X.selectOptions(model, w), { tools: ["rectangle", "point"], partly: false, layers: ["roads"] });
+  w.config.mapInfo.ds.syncWithMap = true;
+  assert.equal(X.selectOptions(model, w).layers, null);
+});
+
+test("an Edit draws the web map's form: its fields under their labels, its text, and a group that keeps a field", () => {
+  const fields = [{ name: "reading", alias: "reading" }, { name: "station", alias: "station" }];
+  const form = { formElements: [
+    { type: "text", text: "Fill in **this**.", textFormat: "markdown" },
+    { type: "field", fieldName: "READING", label: "Reading value", description: "Whole numbers" },
+    { type: "field", fieldName: "objectid" },
+    { type: "group", label: "More", initialState: "collapsed", formElements: [{ type: "field", fieldName: "station" }, { type: "attachment" }] },
+    { type: "group", label: "Empty", formElements: [{ type: "field", fieldName: "globalid" }] },
+    { type: "relationship" },
+  ] };
+  const out = X.editFormLayout(form, fields);
+  assert.deepEqual(out.map(x => [x.type, x.key]), [["text", "0"], ["field", "1"], ["group", "3"]]);
+  assert.equal(out[0].markdown, true);
+  assert.equal(out[1].field.alias, "Reading value");
+  assert.equal(out[1].hint, "Whole numbers");
+  assert.equal(out[2].collapsed, true);
+  assert.deepEqual(out[2].children.map(c => [c.key, c.field.alias]), [["3.0", "station"]]);
+  assert.deepEqual(X.editFormLayout({ formElements: [{ type: "text", text: "Only words" }] }, fields), []);
+  assert.deepEqual(X.editFormLayout(null, fields), []);
+  const o = X.editOptions({ config: { layersConfig: [{ useDataSource: {}, layerHonorMode: "CUSTOM" }, { useDataSource: {} }] } });
+  assert.deepEqual(o.layers.map(l => l.honor), ["custom", "webmap"]);
 });

@@ -1074,8 +1074,12 @@
     wrap.className = "xbSelect";
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", label);
+    // The drawing tools the widget offers (`interactiveTools.tools`), each a button that holds the map until pressed
+    // again or Escape; then what the view holds, without drawing, and Clear (§5.35 step 8).
+    const o = X.selectOptions(state.model, w);
+    const TOOL = { rectangle: "Select by rectangle", polygon: "Select by polygon", circle: "Select by circle", polyline: "Select by line", point: "Select by point" };
     wrap.innerHTML = `<div class="xbSelectTools">
-        <button type="button" class="xbSelectBox" aria-pressed="false">${h(t("Select by rectangle"))}</button>
+        ${o.tools.map(k => `<button type="button" class="${k === "rectangle" ? "xbSelectBox " : ""}xbSelectDraw" data-tool="${k}" aria-pressed="false">${h(t(TOOL[k]))}</button>`).join("")}
         <button type="button" class="xbSelectView">${h(t("Select what is in view"))}</button>
         <button type="button" class="xbSelectClear" disabled>${h(t("Clear selection"))}</button></div>
       <ul class="xbSelectLayers"><li>${h(t("Waiting for the map…"))}</li></ul>
@@ -3062,11 +3066,17 @@
       const caps = X.editCapabilities(layer.info);
       const type = { esriGeometryPoint: "Point", esriGeometryPolyline: "LineString", esriGeometryPolygon: "Polygon" }[layer.info.geometryType] || null;
       const onMap = !!(drawn && drawn.layer);
+      // The web map's form, where the widget honours the web map (`layerHonorMode`, 593 of 696 public entries) and the
+      // layer has one (§5.35 step 9); else the fields the widget lists, as before (INFERRED (vvv)).
+      const FI = window.GraticulaFormInfo;
+      const layout = l.honor === "webmap" && FI && layer.formInfo ? X.editFormLayout(layer.formInfo, X.editableFields(layer.info, [], [])) : [];
+      const flat = layout.flatMap(x => (x.type === "group" ? x.children : [x])).filter(x => x.type === "field").map(x => x.field);
       ready.push({ url: layer.url, info: layer.info, title: l.name || layer.title || layer.info.name || "", drawn, type,
         oidField: layer.info.objectIdField || "objectid",
         add: l.add && caps.add && !!type, update: l.update && caps.update && onMap, attributes: l.attributes,
         geometry: l.geometry && caps.geometry && !!type, delete: l.delete && caps.delete && onMap,
-        fields: X.editableFields(layer.info, l.fields, l.locked) });
+        fields: layout.length ? flat : X.editableFields(layer.info, l.fields, l.locked),
+        layout: layout.length ? layout : null, form: layout.length ? FI.compile(layer.formInfo) : null });
     }
     const adders = ready.filter(r => r.add), pickable = ready.filter(r => r.update || r.delete);
     if (!adders.length && !pickable.length) { say(o.noData || t("You cannot edit any of this widget's layers.")); return; }
@@ -3244,7 +3254,7 @@
       const canShape = isNew || (r.update && r.geometry);
       if (canShape) {
         modify = new ol.interaction.Modify({ source: sketch });
-        modify.on("modifyend", () => { if (current) { current.moved = true; say(t("The shape is changed. Save to keep it.")); } });
+        modify.on("modifyend", () => { if (current) { current.moved = true; formNow(); say(t("The shape is changed. Save to keep it.")); } });
         ctx.map.addInteraction(modify);
         ctx.claimed = true;
       }
@@ -3259,11 +3269,12 @@
       shapeHint.hidden = !canShape;
       wrap.querySelector(".xbEditMove").hidden = !canShape;
       const fixed = !isNew && !(r.update && r.attributes);
-      fieldsBox.innerHTML = r.fields.map((f, i) => {
+      current.fixed = fixed;
+      const fieldHtml = (f, i, hint = "", key = "") => {
         const id = `${uid}-f${i}`;
         const value = X.fieldText(f, valueOf(attrs, f.name));
         const ro = fixed || f.readOnly;
-        const common = `id="${id}" name="${h(f.name)}"${ro ? " data-ro" : ""}${f.required ? " aria-required=\"true\"" : ""}`;
+        const common = `id="${id}" name="${h(f.name)}"${ro ? " data-ro" : ""}${f.required ? " aria-required=\"true\"" : ""}${hint ? ` aria-describedby="${id}-h" data-hint="${id}-h"` : ""}`;
         let control;
         if (f.kind === "coded") {
           const known = f.codes.some(c => String(c.code) === value);
@@ -3273,9 +3284,17 @@
         // A length past 64 k is a database's "no limit", not a long text (twenty-first review).
         else if (f.type === "text" && f.length > 255 && f.length <= 65535) control = `<textarea ${common} rows="3" maxlength="${f.length}" dir="auto">${h(value)}</textarea>`;
         else control = `<input type="text" ${common} value="${h(value)}"${f.type === "text" ? ` dir="auto"${f.length && f.length <= 65535 ? ` maxlength="${f.length}"` : ""}` : ` inputmode="${f.type === "integer" ? "numeric" : "decimal"}"`}>`;
-        return `<div class="xbEditField"><label for="${id}"><span translate="no" dir="auto">${h(f.alias)}</span>${f.required ? ` <span class="xbEditReq">${h(t("Required"))}</span>` : ""}</label>
-          ${control}<p class="xbFieldError" id="${id}-e" hidden></p></div>`;
-      }).join("") || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`;
+        return `<div class="xbEditField"${key ? ` data-key="${h(key)}"` : ""}><label for="${id}"><span translate="no" dir="auto">${h(f.alias)}</span> <span class="xbEditReq"${f.required ? "" : " hidden"}>${h(t("Required"))}</span></label>
+          ${hint ? `<p class="xbHint" id="${id}-h" translate="no" dir="auto">${h(hint)}</p>` : ""}${control}<p class="xbFieldError" id="${id}-e" hidden></p></div>`;
+      };
+      // The web map's form: its groups as disclosures, open unless the form says collapsed, and its text.
+      const at = new Map(r.fields.map((f, i) => [f.name, i]));
+      const item = x => (x.type === "field" ? fieldHtml(x.field, at.get(x.field.name), x.hint, x.key)
+        : x.type === "text" ? `<div class="xbEditText" data-key="${h(x.key)}"${x.markdown ? " data-md" : ""} translate="no" dir="auto"></div>`
+        : `<details class="xbEditGroup" data-key="${h(x.key)}"${x.collapsed ? "" : " open"}><summary translate="no" dir="auto">${h(x.label || t("Group"))}</summary>`
+          + `${x.hint ? `<p class="xbHint" translate="no" dir="auto">${h(x.hint)}</p>` : ""}${x.children.map(item).join("")}</details>`);
+      fieldsBox.innerHTML = (r.layout ? r.layout.map(item).join("") : r.fields.map((f, i) => fieldHtml(f, i)).join(""))
+        || `<p class="xbHint">${h(t("This layer has no fields you can change here."))}</p>`;
       // Set here rather than written in the markup: a field that cannot be changed is still read, and a list is shut.
       for (const el of fieldsBox.querySelectorAll("[data-ro]")) {
         if (el.tagName === "SELECT") el.disabled = true; else el.readOnly = true;
@@ -3284,30 +3303,98 @@
       wrap.querySelector(".xbEditDel").hidden = isNew || !r.delete;
       save.hidden = !isNew && !(r.update && (r.attributes || r.geometry));
       home.hidden = true; drawBox.hidden = true; form.hidden = false;
+      current.visible = null;
+      formNow();
       say(isNew ? t("Fill in the new feature, then choose Save.") : "");
       title.focus();
     };
+    // ---- the web map's form, evaluated as it is filled in (form-info.js): what is shown, required and editable, and
+    // the values it calculates or clears.
+    const setRo = (el, on) => {
+      if (el.tagName === "SELECT") el.disabled = on; else el.readOnly = on;
+      if (on) el.setAttribute("aria-readonly", "true"); else el.removeAttribute("aria-readonly");
+    };
+    const formNow = () => {
+      if (!current || !current.r.form) return;
+      const { r } = current;
+      const values = {};
+      for (const f of Array.isArray(r.info.fields) ? r.info.fields : []) if (f && f.name) values[f.name] = valueOf(current.attrs, f.name);
+      r.fields.forEach((f, i) => {
+        const el = form.querySelector(`#${uid}-f${i}`);
+        if (!el) return;
+        const got = X.readFieldValue({ ...f, required: false }, el.value);
+        if (!got.error) values[f.name] = got.value;
+      });
+      let res;
+      try {
+        res = window.GraticulaFormInfo.evaluate(r.form, { fields: r.info.fields || [], values, original: current.isNew ? null : current.attrs,
+          editType: current.isNew ? "INSERT" : "UPDATE", geometry: current.shape ? shapeOf() : null, layer: r.info, previousVisible: current.visible });
+      } catch { return; }
+      current.visible = res.visible;
+      current.values = res.values;
+      current.calculated = new Set([...res.calculated, ...res.cleared]);
+      current.states = new Map(res.elements.map(s => [s.key, s]));
+      for (const box of fieldsBox.querySelectorAll("[data-key]")) {
+        const s = current.states.get(box.dataset.key);
+        if (!s) continue;
+        box.hidden = !s.visible;
+        if (s.type === "text") {
+          const text = String(s.text || "");
+          if (box.hasAttribute("data-md")) box.innerHTML = window.GraticulaFormInfo.markdownHtml(text); else box.textContent = text;
+        } else if (s.type === "field" && s.field) {
+          const i = r.fields.findIndex(f => f.name === s.field.name);
+          const el = i < 0 ? null : form.querySelector(`#${uid}-f${i}`);
+          if (!el) continue;
+          setRo(el, current.fixed || r.fields[i].readOnly || !s.editable);
+          const required = !!s.required && s.visible;
+          if (required) el.setAttribute("aria-required", "true"); else el.removeAttribute("aria-required");
+          const badge = box.querySelector(".xbEditReq");
+          if (badge) badge.hidden = !required;
+          if (current.calculated.has(s.field.name)) {
+            const v = X.fieldText(r.fields[i], res.values[s.field.name]);
+            if (el.value !== v) {
+              if (el.tagName === "SELECT" && v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v));
+              el.value = v;
+            }
+          }
+        }
+      }
+    };
+    fieldsBox.addEventListener("input", () => formNow());
+    fieldsBox.addEventListener("change", () => formNow());
     const reading = () => {
       const changed = {};
       let first = null;
+      formNow();
+      const byName = new Map(current.states ? [...current.states.values()].filter(s => s.type === "field" && s.field).map(s => [s.field.name, s]) : []);
       current.r.fields.forEach((f, i) => {
         const el = form.querySelector(`#${uid}-f${i}`), err = form.querySelector(`#${uid}-f${i}-e`);
         if (!el || el.readOnly || el.disabled) return;
-        const got = X.readFieldValue(f, el.value);
+        const s = byName.get(f.name);
+        // A field the form hides is not read, and one it makes required is, while it is shown.
+        if (s && !s.visible) return;
+        const got = X.readFieldValue(s ? { ...f, required: !!s.required } : f, el.value);
+        const hint = el.dataset.hint || "";
         if (got.error) {
           err.textContent = t(got.error, ...got.args.map(a => Number(a).toLocaleString(lang)));
           err.hidden = false;
           el.setAttribute("aria-invalid", "true");
-          el.setAttribute("aria-describedby", err.id);
+          el.setAttribute("aria-describedby", [hint, err.id].filter(Boolean).join(" "));
           first = first || el;
           return;
         }
         err.hidden = true;
         el.removeAttribute("aria-invalid");
-        el.removeAttribute("aria-describedby");
+        if (hint) el.setAttribute("aria-describedby", hint); else el.removeAttribute("aria-describedby");
         const was = valueOf(current.attrs, f.name);
         if (current.isNew ? got.value !== null : got.value !== (was ?? null)) changed[f.name] = got.value;
       });
+      // What the form calculated or cleared goes with the rest, though its control is not typed in.
+      for (const name of current.calculated || []) {
+        const v = current.values[name] ?? null, was = valueOf(current.attrs, name);
+        if (current.isNew ? v !== null : v !== (was ?? null)) changed[name] = v;
+      }
+      if (first) first.closest("details")?.setAttribute("open", "");
       return { changed, first };
     };
     const shapeOf = () => {
@@ -3756,55 +3843,152 @@
 
   /** The Select widget's tools on one drawn map. */
   function selectTool(w, ctx, wrap) {
-    const layers = [...ctx.layers.values()].filter(l => l.source && l.info);
+    const o = X.selectOptions(state.model, w);
+    const all = [...ctx.layers.values()].filter(l => l.source && l.info);
+    // The layers `mapInfo` names, when it names any of the map's; a name matching none of them is read as every layer.
+    const named = o.layers ? all.filter(l => o.layers.includes(String(l.op.id))) : [];
+    const layers = named.length ? named : all;
     const list = wrap.querySelector(".xbSelectLayers");
     const says = wrap.querySelector(".xbSelectSays");
-    const boxBtn = wrap.querySelector(".xbSelectBox"), viewBtn = wrap.querySelector(".xbSelectView"), clearBtn = wrap.querySelector(".xbSelectClear");
-    const chosen = new Map(); // operational layer id → selected features
+    const viewBtn = wrap.querySelector(".xbSelectView"), clearBtn = wrap.querySelector(".xbSelectClear");
+    const toolBtns = [...wrap.querySelectorAll("[data-tool]")];
+    const chosen = new Map(); // operational layer id → selected object ids
+    const off = new Set();    // layers the reader has turned off for selecting
     const name = l => l.op.title || l.info.name || l.op.id;
+    const uid = `xbSel-${String(w.id).replace(/[^\w-]/g, "_")}`;
     const draw = () => {
-      list.innerHTML = layers.length ? layers.map(l => `<li><span translate="no">${h(name(l))}</span> <span class="n">${h(t("{0} selected", (chosen.get(l.op.id) || []).length))}</span></li>`).join("")
-        : `<li>${h(t("This map has no layer to select from."))}</li>`;
+      // A checkbox a layer when there are several, so the reader chooses where a shape selects (format §5.4).
+      list.innerHTML = layers.length ? layers.map((l, i) => {
+        const n = h(t("{0} selected", (chosen.get(l.op.id) || []).length));
+        return layers.length > 1
+          ? `<li><label for="${uid}-${i}"><input type="checkbox" id="${uid}-${i}" data-layer="${h(l.op.id)}"${off.has(l.op.id) ? "" : " checked"}> <span translate="no">${h(name(l))}</span></label> <span class="n">${n}</span></li>`
+          : `<li><span translate="no">${h(name(l))}</span> <span class="n">${n}</span></li>`;
+      }).join("") : `<li>${h(t("This map has no layer to select from."))}</li>`;
       clearBtn.disabled = ![...chosen.values()].some(a => a.length);
     };
     draw();
+    list.addEventListener("change", e => {
+      const box = e.target.closest("[data-layer]");
+      if (!box) return;
+      if (box.checked) off.delete(box.dataset.layer); else off.add(box.dataset.layer);
+    });
+    const plan = ctx.widget.raw.selectLayers;
+    const tint = (plan && plan.colour) || "#00a3ff";
     if (!ctx.xbSelected) {
       ctx.xbSelected = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 60, style: new ol.style.Style({
-        image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }) }),
-        stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.15)" }) }) });
+        image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: tint, width: 3 }) }),
+        stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: (plan && plan.fill) || "rgba(0,163,255,.15)" }) }) });
       ctx.map.addLayer(ctx.xbSelected);
     }
-    const readers = new Set();
-    const apply = async extent => {
+    const CAP = 2000;
+    let turn = 0;
+    /**
+     * Selects in each layer what a shape (map coordinates) holds, asked of the layer's service rather than of what the
+     * map has drawn, so a feature the map did not fetch is selected too (§5.35 step 8). A line and a point select what
+     * they touch; another shape what it touches, or with `partiallyWithin` off what lies wholly inside it.
+     */
+    const apply = async (geometry, kind) => {
+      const mine = ++turn;
       ctx.xbSelected.getSource().clear();
       chosen.clear();
-      let total = 0;
+      if (!geometry) {
+        for (const l of layers) await share(l, [], []);
+        draw();
+        says.textContent = t("Selection cleared.");
+        return;
+      }
+      says.textContent = t("Selecting…");
+      const shape = ESRI_JSON.writeGeometryObject(geometry, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" });
+      const geometryType = geometry.getType() === "Polygon" ? "esriGeometryPolygon" : geometry.getType() === "LineString" ? "esriGeometryPolyline" : "esriGeometryEnvelope";
+      const within = !o.partly && geometryType !== "esriGeometryPolyline" && kind !== "point";
+      const conditions = D.mapLayerConditions(Dash.state.model, ctx.widget.id, Dash.state.selections, { wiring: Dash.state.wiring }) || {};
+      let total = 0, capped = false, failed = 0;
       for (const l of layers) {
-        const hit = extent ? l.source.getFeatures().filter(f => f.getGeometry() && f.getGeometry().intersectsExtent(extent)) : [];
-        chosen.set(l.op.id, hit);
-        total += hit.length;
-        for (const f of hit) ctx.xbSelected.getSource().addFeature(new ol.Feature(f.getGeometry().clone()));
+        if (off.has(l.op.id)) { await share(l, [], []); continue; }
         const idField = l.info.objectIdField || "OBJECTID";
-        const ids = hit.map(f => { const p = f.getProperties(); const k = Object.keys(p).find(x => x.toLowerCase() === idField.toLowerCase()); return k ? p[k] : null; }).filter(v => v !== null);
-        const geometries = ESRI_JSON ? hit.map(f => ESRI_JSON.writeGeometryObject(f.getGeometry(), { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" })) : [];
-        for (const id of X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
-          readers.add(id);
-          await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true, act: false });
+        const own = (l.op.layerDefinition && l.op.layerDefinition.definitionExpression) || "";
+        const cond = conditions[l.op.id] && conditions[l.op.id].where;
+        const where = [own, cond].filter(Boolean).map(x => `(${x})`).join(" AND ") || "1=1";
+        let feats = [];
+        try {
+          const body = await Dash.api(`${l.url}/query`, { f: "json", where, geometry: JSON.stringify(shape), geometryType, inSR: "4326",
+            spatialRel: within ? "esriSpatialRelContains" : "esriSpatialRelIntersects", outFields: idField, returnGeometry: "true", outSR: "4326",
+            resultRecordCount: String(CAP) });
+          feats = (body && body.features) || [];
+          if (body && body.exceededTransferLimit) capped = true;
+        } catch { failed++; }
+        if (mine !== turn) return;
+        const ids = [], geometries = [];
+        for (const f of feats) {
+          const a = f.attributes || {};
+          const k = Object.keys(a).find(x => x.toLowerCase() === idField.toLowerCase());
+          if (k !== undefined && a[k] !== null) ids.push(a[k]);
+          if (f.geometry) {
+            geometries.push(f.geometry);
+            try { ctx.xbSelected.getSource().addFeature(new ol.Feature(ESRI_JSON.readGeometry(f.geometry, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" }))); } catch { /* a shape the map cannot draw */ }
+          }
         }
+        chosen.set(l.op.id, ids);
+        total += ids.length;
+        await share(l, ids, geometries, idField);
       }
       draw();
-      says.textContent = extent ? t(total === 1 ? "One feature selected." : "{0} features selected.", total) : t("Selection cleared.");
+      says.textContent = [t(total === 1 ? "One feature selected." : "{0} features selected.", total),
+        capped ? t("Only the first {0} of a layer are selected.", CAP.toLocaleString(document.documentElement.lang || undefined)) : "",
+        failed ? t("Some layers could not be asked.") : ""].filter(Boolean).join(" ");
     };
-    const box = new ol.interaction.DragBox({ condition: ol.events.condition.always });
-    box.setActive(false);
-    ctx.map.addInteraction(box);
-    box.on("boxend", () => apply(box.getGeometry().getExtent()));
-    const press = on => { box.setActive(on); boxBtn.setAttribute("aria-pressed", String(on)); ctx.map.getTargetElement().classList.toggle("xbBoxing", on); };
-    boxBtn.addEventListener("click", () => press(boxBtn.getAttribute("aria-pressed") !== "true"));
+    const readers = new Set();
+    /** Hands a layer's selection to every table and list reading it, as its own (format §5.4). */
+    const share = async (l, ids, geometries, idField = l.info.objectIdField || "OBJECTID") => {
+      for (const id of X.layerReaders(state.model, ctx.widget.raw.itemId, l.op.id)) {
+        readers.add(id);
+        await Dash.select(id, ids.length ? { objectIds: ids, idField, geometries, label: name(l) } : null, geometries, { quiet: true, act: false });
+      }
+    };
+    // One tool at a time holds the map's clicks (ctx.claimed), as every drawing widget here does.
+    let active = null, interaction = null;
+    const stop = () => {
+      if (interaction) { ctx.map.removeInteraction(interaction); interaction = null; setTimeout(() => { if (!interaction) ctx.claimed = false; }, 0); }
+      for (const b of toolBtns) b.setAttribute("aria-pressed", "false");
+      ctx.map.getTargetElement().classList.remove("xbBoxing");
+      active = null;
+    };
+    const start = kind => {
+      stop();
+      active = kind;
+      ctx.claimed = true;
+      if (kind === "rectangle") {
+        interaction = new ol.interaction.DragBox({ condition: ol.events.condition.always });
+        interaction.on("boxend", () => apply(ol.geom.Polygon.fromExtent(interaction.getGeometry().getExtent()), kind));
+        ctx.map.getTargetElement().classList.add("xbBoxing");
+      } else {
+        const type = { polygon: "Polygon", circle: "Circle", polyline: "LineString", point: "Point" }[kind];
+        interaction = new ol.interaction.Draw({ type, source: new ol.source.Vector() });
+        interaction.on("drawend", e => {
+          let g = e.feature.getGeometry();
+          if (kind === "circle") g = ol.geom.Polygon.fromCircle(g, 64);
+          // A point selects what is drawn under it: six pixels around it, as a click on the map finds a feature.
+          if (kind === "point") g = ol.geom.Polygon.fromExtent(ol.extent.buffer(ol.extent.boundingExtent([g.getCoordinates()]), ctx.map.getView().getResolution() * 6));
+          apply(g, kind);
+        });
+      }
+      ctx.map.addInteraction(interaction);
+      wrap.querySelector(`[data-tool="${kind}"]`).setAttribute("aria-pressed", "true");
+    };
+    for (const b of toolBtns) b.addEventListener("click", () => (active === b.dataset.tool ? stop() : start(b.dataset.tool)));
     // Without a drag (WCAG 2.5.7): what the map shows now.
-    viewBtn.addEventListener("click", () => apply(ctx.map.getView().calculateExtent(ctx.map.getSize())));
-    clearBtn.addEventListener("click", () => { press(false); apply(null); viewBtn.focus(); });
-    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && boxBtn.getAttribute("aria-pressed") === "true") { press(false); boxBtn.focus(); } });
+    viewBtn.addEventListener("click", () => apply(ol.geom.Polygon.fromExtent(ctx.map.getView().calculateExtent(ctx.map.getSize())), "view"));
+    clearBtn.addEventListener("click", () => { stop(); apply(null); viewBtn.focus(); });
+    // Escape stops a drawing wherever focus is — in the widget, on the map, or nowhere after a click on the canvas —
+    // but not inside another widget's own controls, which may use it.
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || !active || !wrap.isConnected) return;
+      const at = document.activeElement;
+      if (at && at !== document.body && !wrap.contains(at) && !ctx.map.getTargetElement().contains(at)) return;
+      const was = active;
+      stop();
+      wrap.querySelector(`[data-tool="${was}"]`)?.focus();
+    });
   }
 
   /**

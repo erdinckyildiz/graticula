@@ -155,7 +155,8 @@
       const u = String(base).replace(/\/+$/, "");
       const url = inner && inner.url ? u : /\/(FeatureServer|MapServer)$/i.test(u) ? `${u}/${source.sublayerId ?? 0}` : u;
       const def = ((inner && inner.layerDefinition) || {}).definitionExpression || "";
-      return { url, info: await layerInfoOf(url), definitionExpression: def, refreshInterval: Number(op.refreshInterval) || 0, title: (inner && inner.title) || op.title || "" };
+      return { url, info: await layerInfoOf(url), definitionExpression: def, refreshInterval: Number(op.refreshInterval) || 0, title: (inner && inner.title) || op.title || "",
+        popupInfo: (inner && inner.popupInfo) || null, formInfo: (inner && inner.formInfo) || null };
     }
     if (!source) throw new Error("This dataset names no data source.");
     // The Dashboards app writes `layerDataSource` for both a web map's layer (`itemId` the map's, `layerId` the operational
@@ -178,7 +179,8 @@
       if (!op || !op.url) throw new Error(`The map has no layer "${source.layerId}" this dashboard can read.`);
       const url = layerUrl(op.url, op.layerId);
       return { url, info: await layerInfoOf(url), definitionExpression: (op.layerDefinition || {}).definitionExpression || "",
-        refreshInterval: Number(op.refreshInterval) || 0, title: op.title || "" };
+        refreshInterval: Number(op.refreshInterval) || 0, title: op.title || "", popupInfo: op.popupInfo || null,
+        formInfo: op.formInfo || null };
     }
     const item = await itemOf(source.itemId);
     if (!item || !item.url) throw new Error(`The item ${source.itemId} has no service address.`);
@@ -2015,6 +2017,25 @@
     const row = result.rows[at];
     const values = {};
     for (const k of Object.keys(row)) values[k] = displayValue(info, k, row[k]);
+    // An experience's Feature Info whose `styleType` is `usePopupDefined` shows the web map's pop-up for its layer, as a
+    // map's card does (popup-card.js; ADR-361 §5.35 step 6). Without a pop-up in the map, every field, as before.
+    const popupInfo = widget.raw.usePopup && PC ? result.layer.popupInfo : null;
+    if (popupInfo) {
+      const kept = held.popupKept && held.popupKept.row === row ? held.popupKept.map : new Map();
+      held.popupKept = { row, map: kept };
+      const asks = [];
+      const card = popupMarkup(popupInfo, { ...row }, info, null, 0, kept, asks);
+      const cardTitle = widget.raw.showTitle === false ? card.replace(/^<h4 class="ptitle">[\s\S]*?<\/h4>/, "") : card;
+      fill(body, `<div class="dbDetails dbPopBody">${cardTitle}
+        ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
+          <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
+          <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
+      if (asks.length) {
+        const gen = held.gen;
+        readAsks(asks, { url: result.layer.url, info }, { getProperties: () => row }, 0, kept, popupTurn)
+          .then(again => { if (again && held.gen === gen && body.isConnected) DRAW.detailsWidget(widget, body, plan); });
+      }
+    }
     const content = typeof widget.raw.text === "string" && widget.raw.text.trim()
       ? `<div class="dbRich">${D.fillTemplate(widget.raw.text, values, undefined, itemContext())}</div>`
       : `<dl>${Object.keys(row).filter(k => k !== result.idField && !((fieldOf(info, k) || {}).type === "esriFieldTypeGlobalID")).map(k => {
@@ -2024,9 +2045,9 @@
     // The current family's details widget has no template: the app titled it "layer: display field value" and left the
     // object id and global id out (observed, 4.33.0, ADR-320 condition 3).
     const display = info && info.displayField && row[info.displayField] !== undefined ? values[info.displayField] : null;
-    const title = widget.raw.showTitle === true && !(typeof widget.raw.text === "string" && widget.raw.text.trim())
+    const title = popupInfo ? "" : widget.raw.showTitle === true && !(typeof widget.raw.text === "string" && widget.raw.text.trim())
       ? `<p class="dbDetailsTitle" translate="no">${h(info && info.name ? `${info.name}${display !== null && display !== "" ? `: ${display}` : ""}` : display ?? "")}</p>` : "";
-    fill(body, `<div class="dbDetails">${title}${content}
+    if (!popupInfo) fill(body, `<div class="dbDetails">${title}${content}
       ${result.rows.length > 1 ? `<div class="dbPager"><button type="button" data-step="-1" data-key="prev" ${at === 0 ? "disabled" : ""}>Previous</button>
         <span><bdi dir="ltr">${at + 1} / ${result.rows.length}</bdi></span>
         <button type="button" data-step="1" data-key="next" ${at >= result.rows.length - 1 ? "disabled" : ""}>Next</button></div>` : ""}</div>`);
@@ -2469,22 +2490,74 @@
       followExtent(ctx);
       selectableLayers(ctx, target);
 
-      /** The pop-up of a feature drawn on this map: its layer's title and its fields. */
-      ctx.popup = hit => {
-          target.querySelector(".dbPopup")?.remove();
-          if (!hit || hit.layer === flashLayer || hit.layer === ctx.selectedLayer) return;
-          const held = [...layers.values()].find(l => l.layer === hit.layer);
-          const props = { ...hit.f.getProperties() };
-          delete props.geometry;
-          const card = document.createElement("div");
-          card.className = "dbPopup";
-          card.setAttribute("role", "dialog");
-          card.setAttribute("aria-label", held ? held.op.title || "Feature" : "Feature");
-          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button><b translate="no">${h(held ? held.op.title || "" : "")}</b>
-            <div class="dbDetails"><dl translate="no">${Object.entries(props).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(held && held.info, k) || {}).alias || k)}</dt><dd>${h(displayValue(held && held.info, k, v))}</dd>`).join("")}</dl></div>`;
+      /**
+       * The pop-up of the features drawn here under a click: each as the web map's pop-up for its layer says
+       * (popup-card.js — its title, fields, formats, text, elements and Arcade, as the map viewer draws it), or every
+       * field where the layer has none; a layer whose pop-up is off (`disablePopup`) opens none, as in ArcGIS. Several
+       * features are one card with Previous and Next (ADR-361 §5.35 step 6).
+       */
+      ctx.popup = (found, opts = {}) => {
+        target.querySelector(".dbPopup")?.remove();
+        const seen = new Set();
+        const hits = (Array.isArray(found) ? found : found ? [found] : [])
+          .filter(x => x && x.f && x.layer !== flashLayer && x.layer !== ctx.selectedLayer && !seen.has(x.f) && seen.add(x.f))
+          .map(x => ({ f: x.f, held: [...layers.values()].find(l => l.layer === x.layer) || null }))
+          .filter(x => !(x.held && x.held.op && x.held.op.disablePopup === true));
+        if (!hits.length) return false;
+        const turn = ++popupTurn;
+        let at = 0;
+        const kept = new Map(); // `${at}|att`, `${at}|rel|${id}`: what the elements asked for, read once per card
+        for (const u of popupFiles.values()) Promise.resolve(u).then(v => { if (v) URL.revokeObjectURL(v); });
+        popupFiles.clear();
+        const files = popupFiles;
+        const card = document.createElement("div");
+        card.className = "dbPopup";
+        card.setAttribute("role", "dialog");
+        const draw = focusOn => {
+          const { f, held } = hits[at];
+          const attributes = { ...f.getProperties() };
+          delete attributes.geometry;
+          for (const k of Object.keys(attributes)) if (k.startsWith("__")) delete attributes[k];
+          const info = held && held.info;
+          const popupInfo = held && held.op && held.op.popupInfo;
+          const layerName = held ? held.op.title || (info && info.name) || "" : "";
+          const asks = [];
+          const body = popupMarkup(popupInfo, attributes, info, f, at, kept, asks);
+          const title = PC ? PC.titleText(popupInfo, { attributes, info }) : "";
+          card.setAttribute("aria-label", title || layerName || "Feature");
+          const many = hits.length > 1;
+          card.innerHTML = `<button type="button" class="close" aria-label="Close">×</button>
+            ${layerName ? `<p class="dbPopLayer" translate="no">${h(layerName)}</p>` : ""}
+            ${many ? `<div class="dbPopNav"><button type="button" data-pop-step="-1" aria-label="Previous feature"${at ? "" : " disabled"}>‹</button>
+              <span><bdi dir="ltr">${at + 1} / ${hits.length}</bdi></span>
+              <button type="button" data-pop-step="1" aria-label="Next feature"${at < hits.length - 1 ? "" : " disabled"}>›</button></div>` : ""}
+            <div class="dbPopBody">${body}</div>`;
           card.querySelector(".close").onclick = () => { card.remove(); target.querySelector(".ol-viewport")?.focus(); };
-          target.appendChild(card);
-          card.querySelector(".close").focus({ preventScroll: true });
+          for (const b of card.querySelectorAll("[data-pop-step]")) b.onclick = () => {
+            at = Math.max(0, Math.min(hits.length - 1, at + Number(b.dataset.popStep)));
+            draw(`[data-pop-step="${b.dataset.popStep}"]`);
+            // The feature shown is the one selected, so a widget following the map's selection shows it too.
+            if (ctx.chooseFeature && !opts.fromSelection) ctx.chooseFeature(hits[at].f, hits[at].held);
+          };
+          // An attachment's picture and Open read the file with this page's token, as the map viewer's card does.
+          const att = kept.get(`${at}|att`);
+          const fileOf = id => att && att.infos ? att.infos.find(x => String(x.id) === String(id)) : null;
+          for (const img of card.querySelectorAll("img.pe-thumb")) {
+            const a = fileOf(img.dataset.peThumb);
+            if (a) fileUrl(a.url, files).then(u => { if (u) img.src = u; });
+          }
+          for (const btn of card.querySelectorAll("[data-pe-open]")) btn.onclick = async () => {
+            const a = fileOf(btn.dataset.peOpen);
+            const u = a ? await fileUrl(a.url, files) : null;
+            if (u) window.open(u, "_blank", "noopener");
+          };
+          const back = (focusOn && card.querySelector(`${focusOn}:not(:disabled)`)) || card.querySelector(".close");
+          if (opts.focus !== false || focusOn) back.focus({ preventScroll: true });
+          if (asks.length) readAsks(asks, held, f, at, kept, turn).then(again => { if (again && turn === popupTurn && card.isConnected) draw(null); });
+        };
+        target.appendChild(card);
+        draw(null);
+        return true;
       };
       /** An action's pop-up: the feature drawn here under the selection's middle, found as a click would find it. */
       ctx.identify = geometries => {
@@ -2502,7 +2575,13 @@
       };
       if (widget.raw.showPopup !== false) {
         // A tool holding the map's clicks (measuring, drawing, choosing a point) is not also a request for a popup.
-        map.on("singleclick", e => { if (!ctx.claimed) ctx.popup(map.forEachFeatureAtPixel(e.pixel, (f, layer) => ({ f, layer }), { hitTolerance: 4 })); });
+        map.on("singleclick", e => {
+          if (ctx.claimed) return;
+          const hits = [];
+          map.forEachFeatureAtPixel(e.pixel, (f, layer) => { hits.push({ f, layer }); }, { hitTolerance: 4 });
+          ctx.lastClick = map.getCoordinateFromPixel(e.pixel);
+          ctx.popup(hits);
+        });
       }
       const problems = [...layers.values()].filter(l => l.error).length + refused;
       if (problems) {
@@ -2517,6 +2596,164 @@
     state.maps.set(widget.id, made.catch(() => null));
     await made;
   };
+
+  // --------------------------------------------------------------------------------------- a feature's pop-up
+
+  const PC = window.GraticulaPopupCard;
+  const PE = window.GraticulaPopupElements;
+  const PA = window.GraticulaPopupArcade;
+  let popupTurn = 0;
+  /** The object URLs of the open card's attachments, let go when another card opens. */
+  const popupFiles = new Map();
+
+  /** An attachment of this server as an object URL, read with the page's token; null when it cannot be read. */
+  function fileUrl(url, files) {
+    if (!files.has(url)) {
+      files.set(url, (async () => {
+        let where = null;
+        try { where = new URL(url, location.href); } catch { return null; }
+        const own = where.origin === location.origin;
+        try {
+          const r = await fetch(url, { headers: token && own ? { Authorization: "Bearer " + token } : {}, credentials: own ? "same-origin" : "omit" });
+          return r.ok ? URL.createObjectURL(await r.blob()) : null;
+        } catch { return null; }
+      })());
+    }
+    return files.get(url);
+  }
+  const compiledPopups = new WeakMap();
+
+  /**
+   * The pop-up's Arcade answers for one feature (popup-arcade.js), in the shape popup-card.js asks for. `$layer`, `$map`
+   * and `$datastore` are not lent here: an expression reading one is named under the card with why, as the map
+   * viewer names one that fails (INFERRED (nnn), ADR-361).
+   */
+  function popupExpressions(popup, attributes, info, feature) {
+    if (!PA || !popup) return null;
+    const hasInfos = Array.isArray(popup.expressionInfos) && popup.expressionInfos.length > 0;
+    const hasElements = PA.usesElements(popup) && popup.popupElements.some(e => e && e.type === "expression" && e.expressionInfo);
+    if (!hasInfos && !hasElements) return null;
+    let compiled = compiledPopups.get(popup);
+    if (!compiled) { compiled = PA.compile(popup); compiledPopups.set(popup, compiled); }
+    if (!compiled.referenced.size) return null;
+    let geometry = null;
+    try { geometry = feature ? ESRI.writeGeometryObject(feature.getGeometry(), { dataProjection: "EPSG:3857", featureProjection: "EPSG:3857" }) : null; } catch { geometry = null; }
+    const result = PA.evaluate(compiled, {
+      attributes, fields: (info && info.fields) || [],
+      geometry: geometry ? { spatialReference: { wkid: 102100, latestWkid: 3857 }, ...geometry } : null,
+      layer: { objectIdField: info && info.objectIdField, globalIdField: info && info.globalIdField, geometryType: info && info.geometryType },
+      locale: navigator.language || "en-US",
+    });
+    return {
+      get(fieldName) {
+        const name = PA.expressionName(fieldName);
+        if (name === null) return undefined;
+        if (result.errors.has(name)) return { error: result.errors.get(name).message };
+        return { value: PA.display(result.values.get(name)) };
+      },
+      element(index) {
+        const name = PA.elementKey(index);
+        if (!compiled.byName.has(name)) return null;
+        if (result.errors.has(name)) return { error: result.errors.get(name).message };
+        if (!result.values.has(name)) return null;
+        try { return { value: PA.elementValue(result.values.get(name)) }; } catch (e) { return { error: e.message || String(e) }; }
+      },
+      title(fieldName) {
+        const name = PA.expressionName(fieldName);
+        const entry = name === null ? null : compiled.byName.get(name);
+        return entry ? entry.title : null;
+      },
+      notes() {
+        if (!result.errors.size) return "";
+        const lines = [...result.errors].map(([name, { message, failedLayer }]) => {
+          const row = (popup.fieldInfos || []).find(f => f && PA.expressionName(f.fieldName) === name);
+          const entry = compiled.byName.get(name);
+          const label = (row && row.label) || (entry && entry.title) || name;
+          return `<li><b>${h(label)}</b>: ${h(PA.readerNote(message, failedLayer))}</li>`;
+        });
+        return `<div class="pnote"><p>${result.errors.size === 1 ? "An expression in this pop-up was" : `${result.errors.size} expressions in this pop-up were`} not calculated, and ${result.errors.size === 1 ? "its value is" : "their values are"} shown as a dash:</p><ul>${lines.join("")}</ul></div>`;
+      },
+    };
+  }
+
+  /**
+   * One feature's card body. With the shared drawing loaded, the web map's pop-up decides; without it — a page that
+   * did not load popup-card.js — the layer's fields, as before 2026-12-22. `asks` collects what the elements wait for.
+   */
+  function popupMarkup(popup, attributes, info, feature, at, kept, asks) {
+    if (!PC) {
+      return `<div class="dbDetails"><dl translate="no">${Object.entries(attributes).slice(0, 14).map(([k, v]) => `<dt>${h((fieldOf(info, k) || {}).alias || k)}</dt><dd>${h(displayValue(info, k, v))}</dd>`).join("")}</dl></div>`;
+    }
+    const byElements = !!(PE && PE.usesElements(popup));
+    if (!PC.hasOwn(popup, byElements)) return PC.markup(null, { attributes, info });
+    const expressions = popupExpressions(popup, attributes, info, feature);
+    const oid = info ? valueOf(attributes, info.objectIdField || "objectid") : null;
+    return PC.markup(popup, { attributes, info, expressions, elements: byElements ? ({ value, formats, types }) => {
+      const labels = new Map((popup.fieldInfos || []).filter(f => f && f.fieldName && f.label).map(f => [f.fieldName.toLowerCase(), f.label]));
+      const raw = name => {
+        const said = expressions ? expressions.get(name) : undefined;
+        if (said) return said.value ?? null;
+        return valueOf(attributes, name);
+      };
+      return PE.render(popup, {
+        key: String(at), attributes, value, raw,
+        number: name => { const v = raw(name); return v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); },
+        label: name => labels.get(String(name).toLowerCase()) || (fieldOf(info, name) || {}).alias || (expressions && expressions.title(name)) || name,
+        formatNumber: (n, name) => PC.formatValue(n, formats.get(name), types.get(name) === "esriFieldTypeInteger" ? types.get(name) : "esriFieldTypeDouble"),
+        isSystem: name => PC.systemField(name, info),
+        element: index => (expressions ? expressions.element(index) : null),
+        attachments: () => {
+          if (!info || !info.hasAttachments) return { infos: [] };
+          if (oid === null || oid === undefined) return { error: "the feature has no object id to read them by" };
+          const k = kept.get(`${at}|att`);
+          if (k) return k;
+          asks.push("att");
+          return { pending: true };
+        },
+        related: element => {
+          const id = element.relationshipId;
+          const relation = ((info && info.relationships) || []).find(r => String(r.id) === String(id));
+          if (!relation) return { error: `this layer has no relationship ${id}` };
+          if (oid === null || oid === undefined) return { error: "the feature has no object id to read them by" };
+          const k = kept.get(`${at}|rel|${id}`);
+          if (k) return k;
+          asks.push(`rel|${id}`);
+          return { pending: true };
+        },
+      });
+    } : null });
+  }
+
+  /** Reads what a card's elements wait for — the feature's attachments, its related records — and answers whether any came. */
+  async function readAsks(asks, held, feature, at, kept, turn) {
+    const info = held && held.info;
+    const oid = info ? valueOf(feature.getProperties(), info.objectIdField || "objectid") : null;
+    let any = false;
+    for (const need of [...new Set(asks)]) {
+      let answer;
+      try {
+        if (need === "att") {
+          const body = await api(`${held.url}/${encodeURIComponent(oid)}/attachments`, { f: "json" });
+          answer = { infos: ((body && body.attachmentInfos) || []).map(a => ({ ...a, url: `${held.url}/${encodeURIComponent(oid)}/attachments/${a.id}` })) };
+        } else {
+          const id = need.slice(4);
+          const relation = (info.relationships || []).find(r => String(r.id) === String(id)) || {};
+          const tableUrl = `${String(held.url).replace(/\/\d+\/?$/, "")}/${relation.relatedTableId}`;
+          let table = {};
+          try { table = await layerInfoOf(tableUrl); } catch { table = {}; }
+          const body = await api(`${held.url}/queryRelatedRecords`, { objectIds: String(oid), relationshipId: String(id), outFields: "*", returnGeometry: "false", f: "json" });
+          const group = ((body && body.relatedRecordGroups) || [])[0];
+          answer = { records: (group && group.relatedRecords) || [], displayField: table.displayField || null, table: table.name || relation.name || null };
+        }
+      } catch (e) {
+        answer = { error: e.message || String(e) };
+      }
+      if (turn !== popupTurn) return false;
+      kept.set(`${at}|${need}`, answer);
+      any = true;
+    }
+    return any;
+  }
 
   /** A map's visible area in WGS84, clamped to the world, as an Esri envelope. */
   function visibleArea(map) {
@@ -2565,12 +2802,38 @@
    * cleared — by clicking it again, by clicking where there is nothing, or by the dashboard's Clear selections.
    */
   function selectableLayers(ctx, target) {
+    // An experience's map (ADR-361 §5.35 step 6): every feature layer drawn here is a source, its click a selection on
+    // that layer, as in Portal's Experience Builder; `selectLayers` carries the map's own actions (`events`, for every
+    // layer) and, by layer, the widgets reading it that follow its selection (`follow`). Registered here, once the web
+    // map's layers are known, the way dashboard-core.js registers a dashboard's named ones.
+    const plan = ctx.widget.raw.selectLayers;
+    let added = 0;
+    if (plan && state.model.layerSources) {
+      for (const [layerId, held] of ctx.layers) {
+        if (!held.layer || held.skipped || held.error) continue;
+        const key = `${ctx.widget.id}|${layerId}`;
+        if (state.model.layerSources.has(key)) continue;
+        const follow = (plan.follow && plan.follow[layerId]) || [];
+        const raw = { layerId, events: [...(plan.events || []), ...(follow.length ? [{ type: "selectionChanged", actions: [{ type: "filter", targets: follow.map(id => ({ targetId: `${id}#main`, by: "whereClause" })) }] }] : [])] };
+        state.model.layerSources.set(key, {
+          id: key, type: "mapLayer", mapId: ctx.widget.id, layerId, name: ctx.widget.name, caption: ctx.widget.caption, description: "",
+          drawn: false, selector: false, place: "map", multiple: true, raw, events: raw.events.map(D.normaliseEvent),
+          datasets: [{ name: "main", type: "service", source: { type: "layerDataSource", itemId: ctx.widget.raw.itemId, layerId },
+            groupBy: [], statistics: [], orderBy: [], filter: null, maxFeatures: 0, clientSide: false, refreshInterval: 0 }],
+        });
+        added++;
+      }
+    }
+    // What each widget listens to is read from the sources once (D.wiring); sources added now are read into it again.
+    if (added) state.wiring = D.wiring(state.model);
     const keys = new Map();
     for (const [key, source] of state.model.layerSources || []) if (source.mapId === ctx.widget.id) keys.set(source.layerId, key);
     if (!keys.size) return;
+    // An experience's map may name its highlight (`selectionHighlightColor`); a transparent one is ignored (INFERRED (ooo)).
+    const tint = (plan && plan.colour) || "#00a3ff";
     ctx.selectedLayer = new ol.layer.Vector({ source: new ol.source.Vector(), zIndex: 50, style: new ol.style.Style({
-      image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }) }),
-      stroke: new ol.style.Stroke({ color: "#00a3ff", width: 3 }), fill: new ol.style.Fill({ color: "rgba(0,163,255,.12)" }) }) });
+      image: new ol.style.Circle({ radius: 9, stroke: new ol.style.Stroke({ color: tint, width: 3 }) }),
+      stroke: new ol.style.Stroke({ color: tint, width: 3 }), fill: new ol.style.Fill({ color: plan && plan.colour ? plan.fill : "rgba(0,163,255,.12)" }) }) });
     ctx.map.addLayer(ctx.selectedLayer);
     ctx.map.on("singleclick", async e => {
       if (ctx.claimed) return;
@@ -2579,7 +2842,15 @@
         const held = [...ctx.layers.values()].find(l => l.layer === layer);
         if (held && keys.has(held.op.id) && !hit) hit = { f, held };
       }, { hitTolerance: 4 });
+      await choose(hit, true);
+    });
+    /**
+     * Selects one feature on this map — or none — as a click does: `again` true lets a second click on the chosen one
+     * let it go. The pop-up's Previous and Next call it with false (ADR-361 §5.35 step 6).
+     */
+    const choose = async (hit, again) => {
       const chosen = ctx.selectedLayer.getSource().getFeatures()[0];
+      if (hit && !again && chosen && chosen.get("__of") === hit.f) return;
       ctx.selectedLayer.getSource().clear();
       // Every other layer of this map lets go of what it had selected: one selection on a map at a time, as ArcGIS does.
       for (const [layerId, key] of keys) {
@@ -2596,7 +2867,8 @@
       ctx.selectedLayer.getSource().addFeature(outline);
       await select(keys.get(hit.held.op.id), { objectIds: oid === null ? [] : [oid], idField, geometries: [geometry],
         extent: extentOf([geometry]), label: hit.held.op.title || "A feature" }, [geometry]);
-    });
+    };
+    ctx.chooseFeature = (f, held) => (held && keys.has(held.op.id) ? choose({ f, held }, false) : null);
     ctx.clearSelection = () => ctx.selectedLayer.getSource().clear();
   }
 
