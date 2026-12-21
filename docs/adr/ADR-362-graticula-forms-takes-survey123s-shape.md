@@ -1571,7 +1571,20 @@ gallery is §5.26's.
 - ~~INFERRED (bd)–(bf) in §5.23 and (bg)–(bk) in §5.24, for the owner's confirmation.~~ **Confirmed by the owner
   2026-12-19, all as written** (*"onayladım"*). The text that marks them `INFERRED` is kept as the record of how each
   was reached.
-- An administrator's *Shared with me* beside *My organization*, as Survey123 has (review 52): not built.
+- ~~An administrator's *Shared with me* beside *My organization*, as Survey123 has (review 52): not built.~~
+  **Corrected 2026-12-21.** Survey123 has no list named *Shared with me*. Review 52 read our code, not Survey123,
+  and the sentence repeated its wording as a fact. Esri's documentation, read 2026-12-21 and not measured on a
+  server, gives two places:
+  - the *My Surveys* page, where a drop-down choice *Surveys I can submit* lists the surveys shared with the reader;
+  - a separate *Organization* page, with an *All surveys* tab and a *Settings* tab, open to administrators and to
+    any role that holds the Organization website privilege.
+
+  An administrator there reaches both. Here the administrator's *My organization* takes the place of the shared
+  list, which is (bd). Everything shared with an administrator is also in the organization's list. (bd) stands as
+  confirmed on 2026-12-19. The owner was shown this difference on 2026-12-21 and asked only that this line be
+  corrected (*"Yap"*). Sources:
+  [Organization survey and settings management](https://doc.esri.com/en/arcgis-survey123/latest/get-started/organizationsettings.html),
+  [Share surveys](https://doc.esri.com/en/arcgis-survey123/latest/analyze/sharesurvey.html).
 - Not done in step 1: CAPTCHA. ~~Background pictures, input colours.~~ Built in §5.28.
 - INFERRED (bt)–(bu) in §5.28, for the owner's confirmation. ~~The thank-you's link to edit the
   response.~~ Built in §5.27.
